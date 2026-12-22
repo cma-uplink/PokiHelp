@@ -48,7 +48,7 @@ class TypeChipFlowTest {
 
     /** The letter width the list rule assumes is the label font's own. */
     @Test fun labelLetterWidthMatchesTheFont() {
-        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/departure_mono.otf")).deriveFont(1000f)
+        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/app_pixel.ttf")).deriveFont(1000f)
         for (t in ALL_TYPES) {
             val w = font.getStringBounds(t.uppercase(), java.awt.font.FontRenderContext(null, true, true)).width / 1000 / t.length
             assertEquals(t, LABEL_LETTER_EM - 0.01, w, 0.001)

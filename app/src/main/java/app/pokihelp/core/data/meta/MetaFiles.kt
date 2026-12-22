@@ -11,6 +11,9 @@ import kotlinx.serialization.Serializable
 /** [spread] is Smogon's "Adamant:2/32/0/0/0/32" (nature, then SP HP/Atk/Def/SpA/SpD/Spe). */
 @Serializable data class SpreadShare(val spread: String, val p: Double)
 
+/** Live ladder SP spreads, which the API lists apart from natures: [sp] is HP/Atk/Def/SpA/SpD/Spe. */
+@Serializable data class SpShare(val sp: List<Int>, val p: Double)
+
 @Serializable
 data class UsageMon(
     val id: String,                    // champions.json species id; Megas are their own entries
@@ -28,6 +31,9 @@ data class UsageMon(
     val teammates: List<Share>,        // top 10, species ids
     val otherItems: Double = 0.0,      // share not in [items]
     val otherSpreads: Double = 0.0,    // share not in [spreads]
+    // Live ladder only, held apart because the API never pairs them: natures alone (ids "jolly") and SP spreads alone.
+    val natures: List<Share> = emptyList(),
+    val statPoints: List<SpShare> = emptyList(),
 )
 
 /** An item, ability or move across the whole format. [pct] is the share of all Pokémon on teams that run it, 0..1 (moves sum to about 4). */
@@ -47,6 +53,8 @@ data class UsageFormat(
     val itemUsage: List<OverallShare> = emptyList(), // "no item" is left out
     val abilityUsage: List<OverallShare> = emptyList(),
     val moveUsage: List<OverallShare> = emptyList(),
+    // Ranks only (live ladder data): UsageMon.usage is 0.0 because the source has no usage share, so screens show rank, not %.
+    val rankOnly: Boolean = false,
 )
 
 @Serializable

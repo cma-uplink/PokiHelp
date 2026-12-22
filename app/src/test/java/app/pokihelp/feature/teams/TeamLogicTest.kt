@@ -71,6 +71,12 @@ class TeamLogicTest {
         assertEquals(null to 2, field("Slot 3 is empty"))
     }
 
+    @Test fun theSpeciesClauseNamesFormsAsTheScreensDo() {
+        val w = validateTeam(team(TeamSlot("garchompmega", moves = listOf("earthquake", null, null, null)), chomp), data).map { it.text }
+        assertTrue(w.toString(), w.any { it.startsWith("Species Clause: Mega Garchomp and Garchomp") || it.startsWith("Species Clause: Garchomp and Mega Garchomp") })
+        assertTrue(w.toString(), w.none { "Garchomp-Mega" in it })
+    }
+
     @Test fun warnsAboutEmptySlotsIllegalPicksAndClauses() {
         val w = validateTeam(
             team(
@@ -86,10 +92,10 @@ class TeamLogicTest {
         assertTrue(w.contains("Garchomp can't learn Fake Out."))
         assertTrue(w.contains("Garchomp has Earthquake twice."))
         assertTrue(w.contains("Garchomp can't have Intimidate."))
-        assertTrue(w.contains("Garchomp-Mega is not legal in ${data.regulation}."))
+        assertTrue(w.contains("Mega Garchomp is not legal in ${data.regulation}."))
         assertTrue(w.contains("Slot 4: this Pokémon is not in the game data."))
         assertTrue(w.contains("Incineroar has no moves."))
-        assertTrue(w.any { it.startsWith("Species Clause: Garchomp and Garchomp and Garchomp-Mega") })
+        assertTrue(w.any { it.startsWith("Species Clause: Garchomp and Garchomp and Mega Garchomp") })
         assertTrue(w.contains("Item Clause: more than one Pokémon holds Life Orb."))
     }
 

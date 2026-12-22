@@ -1,11 +1,11 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.feature.teams.assumedAbility
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
 import app.pokihelp.core.domain.pro.MANY_HITS
@@ -18,7 +18,6 @@ import app.pokihelp.feature.calc.abilityOf
 import app.pokihelp.feature.calc.blockedReason
 import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.calc.sideSpeed
-import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
 import app.pokihelp.feature.teams.Hit
@@ -58,6 +57,15 @@ data class DamageDuel(
     val mySpeed: Int, val foeSpeed: Int, val field: Field, val setters: String?, val calc: CalcInputs?,
 )
 
+/** The line under the Damage card saying where [foe]'s set comes from; null for a team's own set or no foe. */
+internal fun foeNote(data: GameData, foes: Foes, foe: Foe?): String? = when {
+    foe == null -> null
+    foe.edited -> "Your changes to its set"
+    foes is Foes.Team -> null // its own set
+    foe.fromUsage -> topSetNote(data, foes as Foes.Top, foe.key)
+    else -> DEFAULT_BUILD_NOTE
+}
+
 fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), checkCancel: () -> Unit): DamagePart {
     val data = input.data
     val members = input.slots.mapIndexedNotNull { i, s -> battleSpecies(data, s)?.let { DamageMember(i, it) } }
@@ -67,13 +75,7 @@ fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), che
     val foe = list.firstOrNull { it.key == picked }
         ?: (input.foes as? Foes.Top)?.let { top -> picked?.let { topFoe(data, top, it) } }
         ?: list.firstOrNull()
-    val note = when {
-        foe == null -> null
-        foe.edited -> "Your changes to its set"
-        input.foes is Foes.Team -> null // its own set
-        foe.fromUsage -> "Most used set: " + ((input.foes as Foes.Top).label?.let { "$it, ${monthText(input.foes.usage!!.month)}" } ?: SAMPLE_LABEL)
-        else -> DEFAULT_BUILD_NOTE
-    }
+    val note = foeNote(data, input.foes, foe)
     val duel = if (member == null || foe == null) null
         // Turn 1's weather and terrain, by the Speed tab's rule: your six and the foe team, or the chosen top foe.
         else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, turnOneFor(data, input.slots, turnOneFoes(input, list, foe)), checkCancel)
@@ -122,7 +124,7 @@ private fun damageDuel(
 fun assumedAbilities(data: GameData, slots: List<TeamSlot>): List<String> = slots.mapNotNull { slot ->
     val form = battleSpecies(data, slot)?.takeIf { slot.ability == null && !it.isMega } ?: return@mapNotNull null
     val ability = assumedAbility(form).takeIf { it in MODELLED_ABILITIES && it != "intimidate" } ?: return@mapNotNull null
-    "${form.name} has no ability yet. Counted as ${data.abilitiesById[ability]?.name ?: ability}."
+    "${displayName(form)} has no ability yet. Counted as ${data.abilitiesById[ability]?.name ?: ability}."
 }
 
 private fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
@@ -130,8 +132,8 @@ private fun turns(n: Int) = if (n == 1) "1 turn" else "$n turns"
 
 /** Who wins and why, in a sentence that names both: "Garchomp wins: likely KO in 1 turn, Sneasler needs 2." */
 fun duelSentence(d: DamageDuel): String {
-    val me = d.verdict.species.name
-    val foe = d.foe.name
+    val me = displayName(d.verdict.species)
+    val foe = displayName(d.foe)
     val (m, t) = d.mineTurns to d.theirsTurns
     if (m == null && t == null) return "Neither gets a likely KO in $MAX_HITS turns."
     if (d.verdict.matchup == Matchup.SPEED_TIE) return "Speed tie: whoever moves first wins, with a likely KO in ${turns(m ?: t!!)}."
@@ -147,8 +149,8 @@ fun duelSentence(d: DamageDuel): String {
 
 /** "Sneasler is faster: 172 to 169 Speed." and, when priority turns that round, the move that does. */
 fun speedSentence(d: DamageDuel): String {
-    val me = d.verdict.species.name
-    val foe = d.foe.name
+    val me = displayName(d.verdict.species)
+    val foe = displayName(d.foe)
     val speed = when {
         d.mySpeed == d.foeSpeed -> "Speed tie at ${d.mySpeed}."
         d.mySpeed > d.foeSpeed -> "$me is faster: ${d.mySpeed} to ${d.foeSpeed} Speed."

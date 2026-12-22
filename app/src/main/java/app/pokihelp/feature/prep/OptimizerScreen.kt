@@ -1,5 +1,7 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -36,11 +38,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -71,8 +73,10 @@ import app.pokihelp.feature.calc.calcItems
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.defaultMoveId
 import app.pokihelp.feature.calc.itemName
+import app.pokihelp.feature.calc.liveSetNote
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.calc.withSpecies
+import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.teams.ItemSheet
@@ -162,8 +166,9 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
         return
     }
-    val usage = rememberUsage(doubles)
-    val threats = remember(usage, data) { usage?.let { threatSets(it.second, data, 20) }.orEmpty() }
+    // Live sets when the ladder's top 20 all have them, else the Smogon file; the source line under Goals names it.
+    val usage = rememberBestUsage(data, doubles, OPTIMIZER_THREATS, fetch = true)
+    val threats = remember(usage, data) { usage?.format?.let { threatSets(it, data, OPTIMIZER_THREATS) }.orEmpty() }
     var changing by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val total = data.rules.maxSpTotal
@@ -173,14 +178,14 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Rhythm.block),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Your Pokémon", icon = VoxelIcons.tiers) {
+        SectionCard("Your Pokémon") {
             SetHeader(data, me, st.source, onChange = { changing = true })
         }
         SectionCard("Goals") {
             st.notice?.let { HonestyNote(it) }
             if (st.goals.isEmpty()) Text("Add up to $MAX_GOALS goals: survive a hit, KO a Pokémon, or outspeed one.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             st.goals.forEachIndexed { i, g ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(goalLabel(data, g), style = MaterialTheme.pokiType.body)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Row(Modifier.weight(1f)) { SwitchRow("Must", null, g.must) { on -> st.goals = st.goals.mapIndexed { j, x -> if (j == i) x.withMust(on) else x }; st.changed() } }
@@ -191,6 +196,8 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
             if (st.goals.size >= MAX_GOALS) Text("Remove a goal to add another.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else PixelButton("Add goal", { adding = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
         }
+        // The top threats' sets come from it: never inside a card, as on the other tools.
+        if (threats.isNotEmpty()) usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
         SectionCard("Leftover to") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target spaces the rows
                 Stat.entries.forEach { s ->
@@ -208,8 +215,9 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         st.plans?.let { plans ->
             if (plans.isEmpty()) HonestyNote("No spread meets every Must goal. Turn off Must on a goal, or remove one.")
             plans.forEachIndexed { i, plan ->
-                SectionCard(planTitle(plan, i)) {
-                    Text(spLine(plan.sp, total), style = MaterialTheme.pokiType.table14)
+                SectionCard("Plan ${i + 1}") {
+                    Text(plan.nature.displayName, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(spLine(plan.sp, total), style = MaterialTheme.pokiType.numberDense)
                     plan.results.forEach { r ->
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
                             if (r.met) StatusTag("Met", PixelIcons.check, StatusTone.GOOD) else StatusTag("Missed", PixelIcons.warn, StatusTone.BAD)
@@ -225,11 +233,11 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
                         st.teamId != null && teams == null -> {}
                         st.teamId != null && team == null -> HonestyNote("That team is gone, so this spread can't be saved to it.")
                         st.teamId != null && updated == null -> HonestyNote("Slot ${(idx ?: 0) + 1} of ${team?.name ?: "the team"} holds a different Pokémon now, so this spread wasn't saved.")
-                        updated != null -> PixelButton("Use this spread", {
+                        updated != null -> PixelButton("Use spread", {
                             container.teamEdits.apply(updated)
                             st.applied = i
                         }, style = PixelButtonStyle.Secondary, shorter = listOf("Use"), spokenText = "Use plan ${i + 1} on ${team?.name}")
-                        onUseInCalc != null && calc != null -> PixelButton("Use in the calc", {
+                        onUseInCalc != null && calc != null -> PixelButton("To calc", {
                             onUseInCalc(calc.copy(attacker = me.copy(nature = plan.nature, sp = plan.sp)))
                             st.applied = i
                         }, style = PixelButtonStyle.Secondary, shorter = listOf("Use"), spokenText = "Use plan ${i + 1} in the calc")
@@ -250,13 +258,13 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
             (species.baseSpecies?.let(data.speciesById::get)?.learnset.orEmpty())
         val kept = st.goals.filter { it !is Goal.Ko || it.moveId in learns }
         val dropped = st.goals.size - kept.size
-        st.notice = if (dropped > 0) "Removed $dropped KO goal${if (dropped > 1) "s" else ""}: ${species.name} doesn't learn ${if (dropped > 1) "those moves" else "that move"}." else null
+        st.notice = if (dropped > 0) "Removed $dropped KO goal${if (dropped > 1) "s" else ""}: ${displayName(species)} doesn't learn ${if (dropped > 1) "those moves" else "that move"}." else null
         st.goals = kept
         st.order = defaultLeftoverOrder(species.baseStats)
         st.changed()
         changing = false
     }, { changing = false })
-    if (adding) AddGoalSheet(data, me, doubles, threats, onAdd = { st.goals = st.goals + it; st.changed(); adding = false }, onDismiss = { adding = false })
+    if (adding) AddGoalSheet(data, me, doubles, threats, usage, onAdd = { st.goals = st.goals + it; st.changed(); adding = false }, onDismiss = { adding = false })
 }
 
 private fun Goal.withMust(on: Boolean): Goal = when (this) {
@@ -265,13 +273,15 @@ private fun Goal.withMust(on: Boolean): Goal = when (this) {
     is Goal.Outspeed -> copy(must = on)
 }
 
+private const val OPTIMIZER_THREATS = 20
+
 /** The opponent a goal is about: a usage threat's top set, or a custom build. */
 private fun threatSideOf(data: GameData, t: ThreatSet): Side? = battleSpecies(data, t.slot)?.let { memberSide(data, t.slot, it) }
 
 /** "Add goal" (spec 8.6): Survive a hit, KO a Pokémon, or Outspeed; opponents from the top threats or custom. */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: List<ThreatSet>, onAdd: (Goal) -> Unit, onDismiss: () -> Unit) {
+private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: List<ThreatSet>, usage: BestUsage?, onAdd: (Goal) -> Unit, onDismiss: () -> Unit) {
     var kind by rememberSaveable { mutableIntStateOf(0) } // Survive, KO, Outspeed
     // Defaults follow the usage data: if it loads while the sheet is open, Top threats becomes the default.
     var customPick by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -315,7 +325,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
             val mods = SpeedMods(tailwind = tailwind, scarf = scarf)
             when (speedFrom) {
                 0 -> threat?.let { t -> threatSpeed(data, t)?.let { Goal.Outspeed(it, t.label, mods, trickRoom, must) } }
-                1 -> speciesId?.let { id -> Goal.Outspeed(maxSpeed(data, id), "max Speed ${data.speciesById.getValue(id).name}", mods, trickRoom, must) }
+                1 -> speciesId?.let { id -> Goal.Outspeed(maxSpeed(data, id), "max Speed ${displayName(data, id)}", mods, trickRoom, must) }
                 else -> Goal.Outspeed(number, "Speed $number", mods, trickRoom, must)
             }
         }
@@ -330,9 +340,12 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
             SegmentedControl(listOf("Survive a hit", "KO a Pokémon", "Outspeed"), kind, { kind = it; theirMove = null })
             if (kind < 2) {
                 if (threats.isNotEmpty()) SegmentedControl(listOf("Top threats", "Custom"), if (custom) 1 else 0, { customPick = it == 1; theirMove = null })
-                if (!custom) ThreatChips(threats, threatId) { threatId = it; theirMove = null }
+                if (!custom) {
+                    ThreatChips(threats, threatId) { threatId = it; theirMove = null }
+                    ThreatSource(data, usage, threat)
+                }
                 else {
-                    PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                    PixelButton(speciesId?.let { data.speciesById[it]?.let(::displayName) } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Preset.entries.forEach { p -> PixelFilterChip(p.label, preset == p, { preset = p; theirMove = null }) }
                     }
@@ -350,8 +363,11 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                 SegmentedControl(if (threats.isEmpty()) listOf("Max speed", "Number") else listOf("Threat", "Max speed", "Number"),
                     if (threats.isEmpty()) speedFrom - 1 else speedFrom, { speedPick = if (threats.isEmpty()) it + 1 else it })
                 when (speedFrom) {
-                    0 -> ThreatChips(threats, threatId, speed = { threatSpeed(data, it) }) { threatId = it }
-                    1 -> PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                    0 -> {
+                        ThreatChips(threats, threatId, speed = { threatSpeed(data, it) }) { threatId = it }
+                        ThreatSource(data, usage, threat)
+                    }
+                    1 -> PixelButton(speciesId?.let { data.speciesById[it]?.let(::displayName) } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
                     else -> {
                         PixelSlider(number, { number = it.coerceAtLeast(1) }, 400, "Target Speed", "$number")
                         Stepper("Target Speed", number, { number = (number + it).coerceIn(1, 400) }, range = 1..400, signed = false)
@@ -376,6 +392,15 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
         "theirMove" -> opponent?.let { o -> MovePickerSheet(moveOptions(data, data.speciesById.getValue(o.speciesId)), { theirMove = it; sheet = null }, { sheet = null }) }
         "myMove" -> MovePickerSheet(moveOptions(data, data.speciesById.getValue(me.speciesId)), { myMove = it; sheet = null }, { sheet = null })
     }
+}
+
+/** Under the top threats: how the picked threat's live set was read (liveSetNote), then the usage source line with its credit. */
+@Composable
+private fun ThreatSource(data: GameData, usage: BestUsage?, threat: ThreatSet?) {
+    threat?.let { liveSetNote(data, usage, it.mon.id) }?.let {
+        Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

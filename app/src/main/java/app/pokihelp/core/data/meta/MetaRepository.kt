@@ -8,13 +8,20 @@ import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.data.sample.SampleRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,6 +32,9 @@ import java.nio.file.StandardCopyOption
 /** How many of the most used Pokémon a team is checked against. */
 const val TOP_THREATS = 20
 
+/** What a meta screen shows for one format: live ladder data when usable ([updated] "2026-12-22", the day the site built it), else the Smogon file's format. */
+data class ShownUsage(val format: UsageFormat?, val live: Boolean, val updated: String?)
+
 /** The files beside champions.json (spec 5.2; regulations and effects from Release K, team lists from 0.14.0): DataRepository's bundled / downloaded / atomic-replace pattern. */
 class MetaRepository(
     private val bundled: (String) -> String,   // file name -> text, from assets/meta/
@@ -32,6 +42,8 @@ class MetaRepository(
     private val fetcher: Fetcher,
     private val baseUrl: String,               // DATA_URL without "/champions.json"
     private val now: () -> Long = System::currentTimeMillis,
+    private val live: BattleDataSource? = null, // Pokémon Champions Battle Data; null = the Smogon file only
+    private val snapshots: RankSnapshots? = null, // the phone's own daily live ranks, for live movers; null = Smogon movers only
 ) {
     /** One meta file: how to parse it, when it is usable, and its version. */
     private inner class Slot<T : Any>(val name: String, val parse: (String) -> T, val problems: (T) -> List<String>, val optional: Boolean = false, val version: (T) -> Long) {
@@ -84,11 +96,17 @@ class MetaRepository(
     private val checkLock = Mutex() // launch check and the Meta tab's Check now must not interleave file writes (held for writes only)
 
     val usage: StateFlow<UsageFile?> = usageSlot.state.asStateFlow()
+    /** The monthly Smogon file's stamp (generatedAt), for the "new meta" greeting on Home. Not display data: shown usage comes from [shownUsage]. */
+    val usageStamp: Flow<String?> = usage.map { it?.generatedAt }
     val tournaments: StateFlow<TournamentFile?> = tournamentSlot.state.asStateFlow()
     val regulations: StateFlow<RegulationFile?> = regulationSlot.state.asStateFlow()
     val effects: StateFlow<EffectFile?> = effectSlot.state.asStateFlow()
     /** Team lists from recent online tournaments, for the picker's Most used and Win rate (core/domain/TeamListStats.kt). */
     val teamLists: StateFlow<TeamListFile?> = teamListSlot.state.asStateFlow()
+
+    private val _loaded = MutableStateFlow(false)
+    /** True once [load] has read the files, so a still-null [usage] then means there is none (Home's new-data check). */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     private val _metaSource = MutableStateFlow(SampleMetaSource)
     val metaSource: StateFlow<MetaSourceInfo> = _metaSource.asStateFlow()
@@ -97,6 +115,7 @@ class MetaRepository(
     fun load() {
         slots.forEach { it.load() }
         _metaSource.value = brainMetaTeams(tournaments.value, null).second
+        _loaded.value = true
     }
 
     /**
@@ -118,15 +137,145 @@ class MetaRepository(
         }
     }
 
-    /** The format for the app toggle; null when the file has none. */
+    private val liveRankings = mapOf(true to MutableStateFlow<LiveRankings?>(null), false to MutableStateFlow<LiveRankings?>(null))
+
+    /**
+     * Live ladder data for [doubles] when usable, else the Smogon file's format; the source line reads [ShownUsage.live] and
+     * [ShownUsage.updated]. Ranks for showing, sets or not: the Meta usage list, Home's Meta now and the Pokémon page's Usage
+     * tab. Every feature that needs sets (Calc, Drills, TeamSheet, set inference, MetaSpeed, itemUsers, threats) reads
+     * [bestUsage], which is live only once the sets it needs are held.
+     */
+    fun shownUsage(doubles: Boolean): Flow<ShownUsage> = combine(usage, liveRankings.getValue(doubles)) { f, all ->
+        val l = all?.takeIf { it.usableAt(now()) } // held data can pass 7 days inside one long-lived process
+        if (l != null) ShownUsage(l.format, live = true, updated = l.updated) else ShownUsage(if (doubles) f?.doubles else f?.singles, live = false, updated = null)
+    }
+
+    /**
+     * The Smogon file's format for the app toggle, whatever live data says. Features read [bestUsage]; this is for the few
+     * places that must name the monthly file itself. Null when the file has none.
+     */
     fun usageFor(doubles: Boolean): Flow<UsageFormat?> = usage.map { f -> if (doubles) f?.doubles else f?.singles }
 
-    /** The team page's top foes: usage ids by rank (the first [TOP_THREATS], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
+    /**
+     * Live rankings for one format (BattleDataSource's cache and load limits apply); null live data shows the Smogon file again.
+     * Sets already merged by [liveDetails] stay. Never throws (but cancellation). True when live data is shown afterwards.
+     */
+    suspend fun refreshLive(doubles: Boolean): Boolean {
+        val source = live ?: return false
+        val fresh = withContext(Dispatchers.IO) { source.liveRankings(doubles) }
+        fresh?.let { snapshots?.record(doubles, it) } // today's ranks, kept on the phone for the movers
+        liveRankings.getValue(doubles).update { old ->
+            val sets = old?.format?.pokemon.orEmpty().associateBy { it.id }
+            fresh?.let { l -> l.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> sets[m.id]?.copy(rank = m.rank) ?: m })) }
+        }
+        return fresh != null
+    }
+
+    /**
+     * Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). The
+     * Pokémon page's Usage tab and the team page's threat list ask. [fetch] false takes only what is cached, with no request.
+     */
+    suspend fun liveDetails(doubles: Boolean, ids: Collection<String>, fetch: Boolean = true) {
+        val source = live ?: return
+        val got = withContext(Dispatchers.IO) { coroutineScope { ids.distinct().map { async { source.details(doubles, it, fetch) } }.awaitAll() } }
+            .filterNotNull().associateBy { it.id }
+        if (got.isEmpty()) return
+        liveRankings.getValue(doubles).update { l -> l?.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> got[m.id]?.copy(rank = m.rank) ?: m })) }
+    }
+
+    /** Live rankings for [doubles] while still fit to show (built under 7 days ago), with the sets merged so far; null otherwise. */
+    fun liveNow(doubles: Boolean): LiveRankings? = liveRankings.getValue(doubles).value?.takeIf { it.usableAt(now()) }
+
+    /**
+     * Live movers for [doubles]: rank changes since the newest of the phone's own snapshots at least 7 days old, while live ranks are shown;
+     * null until a snapshot 7 days old exists, so the movers stay on Smogon. Reads local files only, never a request.
+     */
+    suspend fun liveMovers(doubles: Boolean): LiveMovers? {
+        val l = liveNow(doubles) ?: return null
+        return app.pokihelp.core.data.meta.liveMovers(l, snapshots?.all(doubles) ?: return null)
+    }
+
+    /** Emits when live rankings or their sets change, in either format: threat lists read [topThreats] again. */
+    val liveChanges: Flow<Any?> = combine(liveRankings.getValue(true), liveRankings.getValue(false)) { d, s -> d to s }
+
+    /**
+     * The usage maths should read for [doubles], for any consumer: live ranks with their most common sets once the top [n]
+     * all have sets ([liveUsage]), else the Smogon file's format under its label. Never a request: a screen that needs live sets
+     * calls [loadLiveSets] when it opens (or [cachedBestUsage] where it must not fetch), then reads this again on [liveChanges].
+     */
+    fun bestUsage(doubles: Boolean, data: GameData, n: Int = TOP_THREATS): BestUsage {
+        val file = usage.value
+        val format = if (doubles) file?.doubles else file?.singles
+        return liveUsage(liveNow(doubles), format, data, n) ?: file.asBest(doubles)
+    }
+
+    /** [bestUsage] for both formats. */
+    fun bestUsagePair(data: GameData, n: Int = TOP_THREATS): BestUsagePair = BestUsagePair(bestUsage(true, data, n), bestUsage(false, data, n))
+
+    /**
+     * [bestUsagePair], read again whenever the usage file, live ranks or live sets change. Never a request: a screen that wants
+     * live sets also calls [loadLiveSets] when it opens. Worked out off the main thread (it pairs a spread for every live
+     * species). Live data ageing past 7 days is noticed at the next change, not on the hour.
+     */
+    fun bestUsageFlow(data: GameData, n: Int = TOP_THREATS): Flow<BestUsagePair> =
+        combine(usage, liveChanges) { _, _ -> bestUsagePair(data, n) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    /** The live top [n] whose sets are not held yet; empty when live ranks are not shown. */
+    private fun setsMissing(doubles: Boolean, data: GameData, n: Int): List<String> {
+        val f = liveNow(doubles)?.format ?: return emptyList()
+        val byId = f.pokemon.associateBy { it.id }
+        return liveThreatIds(f, data, n).filter { byId[it]?.let(::hasSets) != true }
+    }
+
+    /**
+     * Asks for the sets of the live top [n] that have none yet, when live ranks are shown. A screen calls this when the user
+     * opens it, never in the background; BattleDataSource's daily cache, 4-at-once limit and back-off decide whether each
+     * request goes out, and sets already held are not asked for again in this process. True when live ranks were shown, so
+     * the ask could be made; false means nothing was asked, and a later call (once ranks arrive) should try again.
+     */
+    suspend fun loadLiveSets(doubles: Boolean, data: GameData, n: Int = TOP_THREATS): Boolean {
+        if (liveNow(doubles) == null) return false
+        setsMissing(doubles, data, n).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it) }
+        return true
+    }
+
+    /**
+     * Asks for [ids]' sets when live ranks are shown and they have none yet: a screen that judges particular Pokémon (a replay's
+     * teams, the counter finder's threat) calls this when the user opens it. The same limits as [loadLiveSets] apply.
+     */
+    suspend fun loadLiveSetsOf(doubles: Boolean, ids: Collection<String>) {
+        val f = liveNow(doubles)?.format ?: return
+        val byId = f.pokemon.associateBy { it.id }
+        ids.filter { id -> byId[id]?.let { !hasSets(it) } == true }.takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it) }
+    }
+
+    /** [bestUsage] after taking live sets from the cache alone: never a request (Home's grade at app start). */
+    suspend fun cachedBestUsage(doubles: Boolean, data: GameData, n: Int = TOP_THREATS): BestUsage {
+        setsMissing(doubles, data, n).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it, fetch = false) }
+        return bestUsage(doubles, data, n)
+    }
+
+    /**
+     * The threat list, on [bestUsage]: the live ladder's top [TOP_THREATS] when live, else the Smogon list as [threatIds] gives
+     * it, under the Smogon file's label (null for the sample file). Never a request.
+     */
+    fun topThreats(doubles: Boolean, data: GameData, samples: SampleRepository): TopThreats = threatsOf(bestUsage(doubles, data), doubles, data, samples)
+
+    /** For Home's grade: the live threat list from sets already cached, with no request; null when it is not live. */
+    suspend fun cachedLiveThreats(doubles: Boolean, data: GameData): TopThreats? =
+        cachedBestUsage(doubles, data).takeIf { it.live }?.let { threatsOf(it, doubles, data, null) }
+
+    private fun threatsOf(best: BestUsage, doubles: Boolean, data: GameData, samples: SampleRepository?): TopThreats = when {
+        best.live -> TopThreats(liveThreatIds(best.format!!, data), best.format, best.label, best.updated)
+        else -> TopThreats(samples?.let { threatIds(doubles, data, it) }.orEmpty(), best.format, best.label.takeIf { it != SAMPLE_LABEL && best.format != null })
+    }
+
+    /** The Smogon threat list ([topThreats] without live data): usage ids by rank (the first [TOP_THREATS], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
     fun threatIds(doubles: Boolean, data: GameData, samples: SampleRepository): List<String> {
         val f = usage.value?.takeIf { it.label != SAMPLE_LABEL }
         val format = if (doubles) f?.doubles else f?.singles
         if (format != null) {
-            return format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).map { it.id }.filter { it in data.speciesById }.distinct().take(TOP_THREATS)
+            return liveThreatIds(format, data)
         }
         return runCatching { samples.threatIds().take(TOP_THREATS) }.getOrDefault(emptyList()) // a broken sample file only hides the threats
     }
@@ -136,4 +285,12 @@ class MetaRepository(
         val sample = runCatching { samples.metaSample() }.getOrNull() // read once per collector; a broken file means no sample teams
         emitAll(tournaments.map { brainMetaTeams(it, sample).first })
     }
+}
+
+/**
+ * Calls [refresh] with the selected format each time the app comes on screen ([open] turns true) and when the format
+ * changes while it is open. BattleDataSource's daily cache and back-off decide whether a request goes out.
+ */
+suspend fun refreshOnForeground(open: Flow<Boolean>, doubles: Flow<Boolean>, refresh: suspend (Boolean) -> Unit) {
+    combine(open, doubles) { o, d -> if (o) d else null }.collect { d -> if (d != null) refresh(d) }
 }

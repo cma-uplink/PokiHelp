@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.CollectionStore
@@ -20,6 +21,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
+private const val NEW_BUILD_ID = "new_build_id"
+
 sealed interface OwnedBuildState {
     data object Loading : OwnedBuildState
     /** The species or the build isn't there (deleted elsewhere, or not in this data). */
@@ -32,10 +35,11 @@ sealed interface OwnedBuildState {
 /**
  * One owned build (spec 6.6), saved on every change. A new build ([buildId] null) is written on its first change, so opening
  * and leaving adds nothing. Saves run in [saveScope] (the app scope), so the last change survives leaving the screen.
+ * A new build's id is kept in [handle], so after process death the page reopens that build instead of a blank second one.
  */
 class OwnedBuildViewModel(
     data: GameData, private val store: CollectionStore, speciesId: String, buildId: String?, private val saveScope: CoroutineScope,
-    clock: () -> Long = System::currentTimeMillis, newId: () -> String = { UUID.randomUUID().toString() },
+    handle: SavedStateHandle, clock: () -> Long = System::currentTimeMillis, newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
     private val writer = CollectionWriter(store, clock)
     private val edits = BuildEdits(data)
@@ -53,10 +57,13 @@ class OwnedBuildViewModel(
             val s = store.state.first()
             val base = key?.let(data.speciesById::get)
             val builds = s.entries.firstOrNull { it.speciesId == key }?.builds.orEmpty()
+            val fresh = if (buildId == null) handle.get<String>(NEW_BUILD_ID) ?: newId().also { handle[NEW_BUILD_ID] = it } else null
+            val written = fresh?.let { id -> builds.indexOfFirst { it.id == id } } ?: -1 // written before the process went
             _state.value = when {
                 s.error -> OwnedBuildState.Unreadable
                 base == null -> OwnedBuildState.Missing
-                buildId == null -> OwnedBuildState.Ready(OwnedBuild(newId(), slot = slotWithSpecies(TeamSlot(), base)), builds.size)
+                written >= 0 -> OwnedBuildState.Ready(builds[written], written).also { saved = builds[written] }
+                fresh != null -> OwnedBuildState.Ready(OwnedBuild(fresh, slot = slotWithSpecies(TeamSlot(), base)), builds.size)
                 else -> builds.indexOfFirst { it.id == buildId }.let { i ->
                     if (i < 0) OwnedBuildState.Missing else OwnedBuildState.Ready(builds[i], i).also { saved = builds[i] }
                 }

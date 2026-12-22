@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.share
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.domain.displayName
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,7 +25,7 @@ fun cardMembers(team: Team, data: GameData): List<CardMember> {
     return team.slots.mapNotNull { slot ->
         val sp = slot.speciesId?.let(data.speciesById::get) ?: return@mapNotNull null
         CardMember(
-            name = sp.name, spriteId = sp.spriteId, type = sp.types.first(),
+            name = displayName(sp), spriteId = sp.spriteId, type = sp.types.first(),
             itemId = slot.item, itemMegaTypes = slot.item?.let(mega::get),
             itemName = slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item",
             ability = slot.ability?.let { data.abilitiesById[it]?.name ?: it } ?: "No ability",
@@ -64,7 +66,7 @@ object CardSpec {
     const val SPRITE = 192 // a 96 px gen5 sprite at 2x
     const val ICON = 64 // a 32-grid item icon at 2x
     const val ICON_GAP = 12
-    const val FOOTER = "Made with Bitto"
+    const val FOOTER = "Made with ${AppIdentity.APP_NAME}"
 }
 
 /** Width in px of a text drawn in a style: the renderer passes Paint.measureText, so CJK, emoji and fallback fonts measure true. */

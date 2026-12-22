@@ -1,5 +1,6 @@
 package app.pokihelp.core.data
 
+import app.pokihelp.core.designsystem.mascot.MascotSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -47,6 +48,8 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
     private val hapticsKey = booleanPreferencesKey("haptics")
     private val soundsKey = booleanPreferencesKey("sounds")
+    private val mascotKey = stringPreferencesKey("mascot")
+    private val lastSeenMetaKey = stringPreferencesKey("last_seen_meta_stamp")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
@@ -67,6 +70,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
 
     /** 8-bit blips made in code (spec §3.1); off by default, and they follow silent mode. */
     val sounds: Flow<Boolean> = data.map { it[soundsKey] ?: false }
+
+    /** How lively the mascot is: Lively by default. */
+    val mascot: Flow<MascotSetting> = data.map { MascotSetting.parse(it[mascotKey]) }
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
     val favoriteSpecies: Flow<Set<String>> = data.map { it[favoritesKey] ?: emptySet() }.distinctUntilChanged()
@@ -117,6 +123,11 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     suspend fun setReducedMotion(v: Boolean) = edit { it[reducedMotionKey] = v }
     suspend fun setHaptics(v: Boolean) = edit { it[hapticsKey] = v }
     suspend fun setSounds(v: Boolean) = edit { it[soundsKey] = v }
+    suspend fun setMascot(v: MascotSetting) = edit { it[mascotKey] = v.name }
+
+    /** The usage file's stamp when Home last saw it, so the mascot can tell new meta data; per phone, not backed up. */
+    val lastSeenMetaStamp: Flow<String?> = data.map { it[lastSeenMetaKey] }.distinctUntilChanged()
+    suspend fun setLastSeenMetaStamp(v: String) = edit { it[lastSeenMetaKey] = v }
 
     suspend fun setFavorite(id: String, on: Boolean) = edit { p ->
         val now = p[favoritesKey] ?: emptySet()
@@ -147,7 +158,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     suspend fun startFresh(): Boolean = file?.startFresh(store, savedCalcsKey, ::readable) ?: false
 
     /** The settings a backup carries, with the values each may have. */
-    private val textSettings = mapOf(formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name })
+    private val textSettings = mapOf(
+        formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name }, mascotKey to MascotSetting.entries.map { it.name },
+    )
     private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
 
     /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */

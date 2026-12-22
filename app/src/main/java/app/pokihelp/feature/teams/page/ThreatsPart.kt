@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.data.Species
@@ -71,9 +72,9 @@ private fun turnNote(duels: List<Triple<Member, Judged, TurnDuel?>>, turn: TurnO
     if (who.isEmpty()) return null
     val t = who.first().third!!
     val what = turn.setters.filter { (_, w) -> t.field.weather != t.own.weather && w == weatherWord(t.field.weather) || t.field.terrain != t.own.terrain && w == terrainWord(t.field.terrain) }
-        .joinToString(" and ") { (sp, w) -> "${if (sp.id in mine) "your" else "their"} ${sp.name}'s $w" }
+        .joinToString(" and ") { (sp, w) -> "${if (sp.id in mine) "your" else "their"} ${displayName(sp)}'s $w" }
     if (what.isEmpty()) return null
-    val names = who.map { it.first.species.name }.distinct()
+    val names = who.map { displayName(it.first.species) }.distinct()
     return "${names.joinToString(" and ")} ${if (names.size == 1) (if (win) "wins" else "loses") else (if (win) "win" else "lose")} in $what"
 }
 
@@ -98,5 +99,5 @@ fun threatHeadline(part: ThreatsPart): String {
 /** "Garchomp is your only answer to 5 of them": the member most foes hang on, from three foes up. */
 fun onlyAnswer(part: ThreatsPart): String? {
     val (_, rows) = part.rows.filter { it.level == ThreatLevel.WATCH }.groupBy { it.best.slot }.maxByOrNull { it.value.size } ?: return null
-    return if (rows.size < 3) null else "${rows.first().best.species.name} is your only answer to ${rows.size} of them."
+    return if (rows.size < 3) null else "${displayName(rows.first().best.species)} is your only answer to ${rows.size} of them."
 }

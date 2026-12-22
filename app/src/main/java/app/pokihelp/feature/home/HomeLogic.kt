@@ -1,11 +1,18 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.ShownUsage
+import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
+import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.pro.MatchRecord
@@ -14,7 +21,11 @@ import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.meta.buildMetaState
+import app.pokihelp.feature.meta.liveMoverSections
+import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.meta.liveHeaderText
 import app.pokihelp.feature.meta.shownTeams
+import app.pokihelp.feature.meta.usageRows
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.Season
@@ -26,6 +37,7 @@ import app.pokihelp.feature.ranked.winLoss
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.teams.page.AnalysisInput
 import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.foesLabel
 import app.pokihelp.feature.teams.page.threatsPart
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.TypeCoverage
@@ -46,6 +58,19 @@ const val MAX_HOME_TEAMS = 5
 const val MAX_ATTENTION = 2
 const val MAX_HOME_MOVERS = 3
 
+/** The usage file changed since Home last saw it. Unknown on either side is not new, so the first launch isn't "new data". */
+fun hasNewMeta(current: String?, lastSeen: String?): Boolean = current != null && lastSeen != null && current != lastSeen
+
+/** Whether Home has new meta data: null (undecided) while the meta files still load with no usage file yet; after loading, none is not new. */
+fun homeNewData(loaded: Boolean, current: String?, lastSeen: String?): Boolean? =
+    if (current == null && !loaded) null else hasNewMeta(current, lastSeen)
+
+/** A greeting (or the new-data surprise) counts once the spot really showed it; one dropped for width waits for a visit that shows it. */
+fun homeGreetedBy(cue: MascotCue, spotShown: Boolean): Boolean = spotShown && cue.moment != null
+
+/** Set once Home has greeted: held for the app process, so rotating or coming back to Home doesn't greet again. */
+@Volatile internal var homeGreeted = false
+
 /** Edited last first; teams with no saved version keep the list's order after those. */
 fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = teams.sortedByDescending { editedAt[it.id] ?: 0L }
 
@@ -53,7 +78,9 @@ fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = te
 data class Attention(val text: String, val route: String)
 
 /** What a team's card adds once it is worked out. [grade] null: the team brain is unavailable. [fine]: the one line shown when [attention] is empty. */
-data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE)
+/** [source]: where the threats it checked come from ("Top 6 · Smogon, Nov 2026"); null when there were none to check. */
+/** [sourceUrl]: set when the threats are live ladder data, so [source] carries their credit and links to their site. */
+data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE, val source: String? = null, val sourceUrl: String? = null)
 
 const val FINE = "No open weakness, answers all top threats"
 const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
@@ -77,15 +104,26 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
 /** How many of the most used Pokémon Home checks a team against: a glance, lighter than the team page's full list. */
 private const val HOME_THREATS = 6
 
-/** The team editor's own numbers for [team]: grade, shared weak spots, and the [threatIds] no member beats. CPU work: not for the main thread. */
-fun teamGlance(team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}, usage: UsageFormat? = null): TeamGlance {
+/**
+ * The team editor's own numbers for [team]: grade, shared weak spots, and the [threatIds] no member beats. [label] and [updated]
+ * name the threats' source as the team page's top list does (null label: the sample order). CPU work: not for the main thread.
+ */
+fun teamGlance(
+    team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}, usage: UsageFormat? = null,
+    label: String? = null, updated: String? = null,
+): TeamGlance {
     val filled = team.slots.count { it.speciesId in data.speciesById }
     val threats = threatIds.filter { it in data.speciesById }.take(HOME_THREATS)
     // The Threats tab's own judge, foes and sets ([usage]'s most used), so Home never disagrees with the team page.
     val unanswered = if (filled == 0 || threats.isEmpty()) emptyList()
         else threatsPart(AnalysisInput(data, emptySet(), team.slots, doubles, brain, Foes.Top(threats, null, usage))) { checkCancel() }.rows.filter { it.level == ThreatLevel.DANGER }.map { it.species }
     val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-    return TeamGlance(score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE)
+    // Live threats carry their credit in full ("Top 6 · Battle data provided by ... · updated 22 Dec 2026"), with the link.
+    val source = threats.takeIf { it.isNotEmpty() }?.let { if (updated != null) "Top ${it.size} · ${liveHeaderText(updated)}" else foesLabel(Foes.Top(it, label, usage, updated = null)) }
+    return TeamGlance(
+        score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE, source,
+        sourceUrl = BATTLE_DATA_SITE.takeIf { updated != null && source != null },
+    )
 }
 
 enum class PickUpKind { BATTLE, CALC, POKEMON }
@@ -105,28 +143,64 @@ fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, dat
         val where = if (battle.stage == TrackerStage.PREVIEW) "team preview" else "turn ${battle.game.turns.size}"
         return PickUp(PickUpKind.BATTLE, listOf("Continue battle, $where", "Battle, $where"), Routes.tracker())
     }
-    val attacker = calc?.let { data.speciesById[it.attacker.speciesId]?.name }
-    val defender = calc?.let { data.speciesById[it.defender.speciesId]?.name }
+    val attacker = calc?.let { data.speciesById[it.attacker.speciesId]?.let(::displayName) }
+    val defender = calc?.let { data.speciesById[it.defender.speciesId]?.let(::displayName) }
     if (attacker != null && defender != null) {
         val move = calc.attacker.moveId?.let { data.movesById[it]?.name }
         return PickUp(PickUpKind.CALC, listOfNotNull(move?.let { "$attacker, $it vs $defender" }, "$attacker vs $defender"), Routes.CALC)
     }
-    return lastSpecies?.let(data.speciesById::get)?.let { PickUp(PickUpKind.POKEMON, listOf("Back to ${it.name}", it.name), Routes.pokemon(it.id), it) }
+    return lastSpecies?.let(data.speciesById::get)?.let { PickUp(PickUpKind.POKEMON, listOf("Back to ${displayName(it)}", displayName(it)), Routes.pokemon(it.id), it) }
 }
 
-/** The month's biggest [movers] and the newest tournament's winner; either may be missing, never both. The source is the movers', or the winner's without any. */
-data class MetaNow(val movers: List<UsageRow>, val label: String, val source: String, val sourceUrl: String?, val winner: Pair<Tournament, TourTeam>?, val winnerLabel: String)
+/**
+ * The month's biggest [movers] and the newest tournament's winner; either may be missing, never both. The source is the movers', or the winner's without any.
+ * [moversTitle] says what the movers are (they are not the most used); [regulationNote] when their usage is from another regulation than the app's.
+ * [top]: with live ladder data, its top ranks instead of movers (it has no history to move), under its own source.
+ */
+data class MetaNow(
+    val movers: List<UsageRow>, val label: String, val source: String, val sourceUrl: String?, val winner: Pair<Tournament, TourTeam>?, val winnerLabel: String,
+    val moversTitle: String? = null, val regulationNote: String? = null, val top: List<UsageRow> = emptyList(),
+) {
+    /** The usage rows the card lists: the movers, or the live top ranks. */
+    val rows: List<UsageRow> get() = movers.ifEmpty { top }
+}
 
-/** Null when there is nothing to show. Tournament teams are Doubles only, so Singles shows the movers alone. */
-fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean): MetaNow? {
+const val MOVERS_TITLE = "Biggest movers since last month"
+const val LIVE_TOP_TITLE = "Top of the ladder"
+
+/** "Biggest movers since 15 Dec 2026": live movers, compared with the phone's own snapshot from [since]. */
+fun liveMoversTitle(since: String): String = "Biggest movers since ${dateText(since)}"
+
+/**
+ * Null when there is nothing to show. Tournament teams are Doubles only, so Singles shows the movers alone. [shown] is
+ * MetaRepository.shownUsage: live ladder data replaces the Smogon movers, so one card never mixes the two sources.
+ * [movers]: MetaRepository.liveMovers; with live data shown they are the card's rows (places moved), else its top ranks.
+ */
+fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean, shown: ShownUsage? = null, movers: LiveMovers? = null): MetaNow? {
+    // The newest tournament whose winning team this app's data can show and copy whole.
+    val winner = tournaments?.takeIf { doubles }?.tournaments?.firstNotNullOfOrNull { t -> shownTeams(t, data).firstOrNull { it.placing == 1 }?.let { t to it } }
+    val live = shown?.takeIf { it.live }
+    val liveFormat = live?.format
+    if (live != null && liveFormat != null) {
+        val source = sourceLabel(live = true, updated = dateText(live.updated.orEmpty()))
+        val m = movers?.let { liveMoverSections(it, data) }
+        val liveMoved = m?.let { (it.rising + it.falling).sortedByDescending { r -> abs(r.mover!!.delta) } + it.new }.orEmpty().take(MAX_HOME_MOVERS)
+        if (liveMoved.isNotEmpty()) return MetaNow(
+            liveMoved, BATTLE_DATA_NAME, source, BATTLE_DATA_SITE, winner, tournaments?.label.orEmpty(), liveMoversTitle(movers!!.since),
+        )
+        val top = usageRows(liveFormat, data).take(MAX_HOME_MOVERS)
+        if (top.isNotEmpty()) return MetaNow(
+            emptyList(), BATTLE_DATA_NAME, source, BATTLE_DATA_SITE, winner,
+            tournaments?.label.orEmpty(), LIVE_TOP_TITLE, top = top,
+        )
+        return winner?.let { MetaNow(emptyList(), tournaments.label, tournaments.source, tournaments.sourceUrl, it, tournaments.label) }
+    }
     val s = buildMetaState(data, usage, null, doubles)
     val moved = (s.movers.rising + s.movers.falling).sortedByDescending { abs(it.mover!!.delta) }
     val movers = (moved + s.movers.new).take(MAX_HOME_MOVERS)
-    // The newest tournament whose winning team this app's data can show and copy whole.
-    val winner = tournaments?.takeIf { doubles }?.tournaments?.firstNotNullOfOrNull { t -> shownTeams(t, data).firstOrNull { it.placing == 1 }?.let { t to it } }
     if (movers.isEmpty() && winner == null) return null
     val format = s.format.takeIf { movers.isNotEmpty() } // with no movers the source is the tournament's
-    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty())
+    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty(), MOVERS_TITLE, s.regulationNote)
     else MetaNow(movers, tournaments!!.label, tournaments.source, tournaments.sourceUrl, winner, tournaments.label)
 }
 

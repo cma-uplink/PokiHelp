@@ -4,6 +4,8 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.previewGroup
+import app.pokihelp.core.data.meta.usageWeight
+import app.pokihelp.core.data.meta.hasSets
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
 import app.pokihelp.core.domain.damage.MULTI_HIT
@@ -81,14 +83,15 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
 
     /** The battle forms a team species can be, by form id: its usage entries (base first), or wide options with no usage. */
     fun forms(speciesId: String): Map<String, FormOptions> = groups.getOrPut(speciesId) {
-        val group = usage?.let { previewGroup(it, speciesId) }.orEmpty().filter { it.id in data.speciesById }
-        val total = group.sumOf { it.usage }
-        val forms = group.mapNotNull { m -> formOptions(data, m, if (total > 0) m.usage / total else 1.0 / group.size, stones) }
+        // A live (rank-only) entry weighs by its rank (rankWeight), a Smogon one by its share; a live rank without sets is no option.
+        val group = usage?.let { u -> previewGroup(u, speciesId).filter { it.id in data.speciesById && (!u.rankOnly || hasSets(it)) } }.orEmpty()
+        val total = group.sumOf { usageWeight(it, usage) }
+        val forms = group.mapNotNull { m -> formOptions(data, m, if (total > 0) usageWeight(m, usage) / total else 1.0 / group.size, stones) }
         val out = if (forms.isNotEmpty()) forms else listOfNotNull(data.speciesById[speciesId]?.let { wideOptions(data, it) })
         out.associateBy { it.formId }
     }
 
-    private fun hasUsage(speciesId: String) = usage?.let { u -> previewGroup(u, speciesId).any { it.id in data.speciesById } } == true
+    private fun hasUsage(speciesId: String) = usage?.let { u -> previewGroup(u, speciesId).any { it.id in data.speciesById && (!u.rankOnly || hasSets(it)) } } == true
 
     override fun prior(speciesId: String): Belief = prior(speciesId) {}
 
@@ -109,26 +112,48 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
     fun update(belief: Belief, obs: Observation, checkCancel: () -> Unit): Belief {
         checkCancel()
         val seen = belief.observations + obs
-        val sets = (obs as? Observation.MegaEvolved)?.let { megaShift(belief, it.formId) } ?: belief.sets
+        val (sets, fitted) = setsFor(belief, obs)
         val forms = forms(belief.speciesId)
         val floor = floorOf(obs)
         val mine = Mine(obs)
-        val weights = sets.mapIndexed { i, w ->
+        val raw = sets.mapIndexed { i, w ->
             if (i % CANCEL_EVERY == 0) checkCancel()
-            w.p * maxOf(floor, likelihood(w.value, obs, forms, mine))
+            likelihood(w.value, obs, forms, mine)
         }
+        val weights = sets.indices.map { sets[it].p * maxOf(floor, raw[it]) }
+        // Spec 10: no set that fit the earlier logs explains this one, so every guess from here on came from floors. The next
+        // logs are judged afresh against what the floors kept.
+        val misfit = fitEvidence(sets, fitted, raw) < MISFIT
         val total = weights.sum()
         // No set fits a hard fact (a wrong tap): keep the sets, so a belief is never emptied.
-        val next = if (total <= 0.0 || total.isNaN()) sets else sets.indices.filter { weights[it] > 0.0 }.map { sets[it].copy(p = weights[it] / total) }
-        return Belief(belief.speciesId, next, moveGuesses(belief.speciesId, next, seen), seen, belief.noUsage)
+        val kept = if (total <= 0.0 || total.isNaN()) sets.indices.toList() else sets.indices.filter { weights[it] > 0.0 }
+        val next = if (total <= 0.0 || total.isNaN()) sets else kept.map { sets[it].copy(p = weights[it] / total) }
+        val fits = if (misfit) emptyList() else kept.map { fitted[it] && raw[it] > 0.0 }.takeIf { false in it }.orEmpty()
+        val misfitAt = if (misfit) belief.misfitAt + belief.observations.size else belief.misfitAt
+        return Belief(belief.speciesId, next, moveGuesses(belief.speciesId, next, seen), seen, belief.noUsage, fits, misfitAt)
     }
 
-    /** The raw fit of [obs] (no floors): below [MISFIT] the logs fit no usual set and the screen says so (spec 10). */
+    /** The sets [obs] is weighed against (a Mega shift's, when it makes one) and which of them fit the earlier logs. */
+    private fun setsFor(belief: Belief, obs: Observation): Pair<List<Weighted<SetGuess>>, List<Boolean>> {
+        val shifted = (obs as? Observation.MegaEvolved)?.let { megaShift(belief, it.formId) }
+        // A shift makes new synthetic sets: they start out fitting.
+        if (shifted != null) return shifted to List(shifted.size) { true }
+        return belief.sets to belief.fits.ifEmpty { List(belief.sets.size) { true } }
+    }
+
+    /** The raw evidence of a log over the sets that fit the earlier ones: what [evidence] says and what raises a misfit. */
+    private fun fitEvidence(sets: List<Weighted<SetGuess>>, fitted: List<Boolean>, raw: List<Double>): Double =
+        sets.indices.sumOf { if (fitted[it]) sets[it].p * raw[it] else 0.0 }
+
+    /**
+     * The raw fit of [obs] (no floors) over the sets that fit the earlier logs: below [MISFIT] the logs fit no usual set, [update]
+     * adds it to [Belief.misfitAt] and the screen says so (spec 10).
+     */
     override fun evidence(belief: Belief, obs: Observation): Double {
-        val sets = (obs as? Observation.MegaEvolved)?.let { megaShift(belief, it.formId) } ?: belief.sets
+        val (sets, fitted) = setsFor(belief, obs)
         val forms = forms(belief.speciesId)
         val mine = Mine(obs)
-        return sets.sumOf { it.p * likelihood(it.value, obs, forms, mine) }
+        return fitEvidence(sets, fitted, sets.map { likelihood(it.value, obs, forms, mine) })
     }
 
     override fun speed(belief: Belief, state: TheirSpeedState, field: FieldState): SpeedRange {
@@ -214,7 +239,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
         val move = mine.move ?: return 1.0
         val form = formOf(data, s, o.state.mega) ?: return 1.0
         val def = mine.side ?: return 1.0
-        val atk = theirSide(data, s, form, o.state.hpPercent, o.state.itemGone)
+        val atk = theirSide(data, s, form, o.state.hpPercent, o.state.itemGone, o.state.intimidated)
         val field = mine.field!!
         val r = rolls(atk, attackKey(atk, form, move.id), move, def, def, field) ?: return 1.0
         // defender.hp is the HP before the hit (BattleApi). A loss of all of it (or more, if a caller passed the HP after the

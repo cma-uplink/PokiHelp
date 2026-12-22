@@ -10,9 +10,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The Compare header's defender name, measured with the app's own Inter: no word of any name in the data is split or shrunk. */
+/** The Compare header's defender name, measured with the phone's body font (Roboto): no word of any name in the data is split or shrunk. */
 class CompareHeaderFitTest {
-    private val inter = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/inter.ttf"))
+    private val inter = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/Roboto-Regular.ttf"))
     private val frc = FontRenderContext(null, true, true)
     private fun dp(text: String, sp: Float, scale: Float) = inter.deriveFont(sp * scale).getStringBounds(text, frc).width.toFloat()
 

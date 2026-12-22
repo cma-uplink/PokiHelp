@@ -1,0 +1,93 @@
+package app.pokihelp.core.designsystem.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.meta.safeLink
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.usageRegulationNote
+
+/**
+ * The line a data source gets: [source] ("Smogon · Reg M-C · Nov 2026"). When the data is another regulation's than the one
+ * picked, the regulation note leads ("Usage from Reg M-C. … · Smogon …") and [warn] is true, so a cut-off line still says it.
+ */
+fun sourceLineText(source: String, dataRegulation: String?, selectedRegulation: String?): Pair<String, Boolean> {
+    val note = if (dataRegulation != null && selectedRegulation != null) usageRegulationNote(dataRegulation, selectedRegulation) else null
+    return if (note == null) source to false else "$note · $source" to true
+}
+
+/**
+ * Only the closed, plain source label ("Smogon · Reg M-C") is a caption. A regulation warning and anything opened are text the
+ * player has to read, so they keep the 14sp body size.
+ */
+internal fun sourceTextIsBody(warn: Boolean, open: Boolean): Boolean = warn || open
+
+/**
+ * One caption line for [sourceLineText] with a warning glyph when [warn]. A tap opens the whole text and the [details] (the
+ * wrapped text is the same words); [collapsed] is a shorter form of the source for the closed line. [url] is a separate
+ * "Source" link ([label] names it for TalkBack), shown beside the line, or in the open state when the line can open.
+ */
+@Composable
+fun DataSourceLine(
+    source: String, dataRegulation: String?, selectedRegulation: String?, modifier: Modifier = Modifier, url: String? = null,
+    collapsed: String? = null, details: List<String> = emptyList(), label: String? = null,
+) {
+    val (text, warn) = sourceLineText(source, dataRegulation, selectedRegulation)
+    val shown = if (warn) text else collapsed ?: text
+    val expandable = warn || details.isNotEmpty() || shown != text
+    var open by rememberSaveable(text) { mutableStateOf(false) }
+    val c = MaterialTheme.colorScheme
+    val link = safeLink(url)
+    val uri = LocalUriHandler.current
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp).then(
+                    if (expandable) Modifier.clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
+                        .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" }
+                    else Modifier,
+                ),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PixelIcon(if (warn) PixelIcons.warn else PixelIcons.info, null, size = 16.dp, tint = if (warn) c.error else c.onSurfaceVariant)
+                Text(
+                    if (open) text else shown, Modifier.weight(1f, fill = false),
+                    style = if (sourceTextIsBody(warn, open)) MaterialTheme.pokiType.body else MaterialTheme.pokiType.caption, color = c.onSurfaceVariant,
+                    maxLines = if (open || !expandable) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (expandable) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
+            }
+            if (link != null && (open || !expandable)) Box(
+                Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (label == null) "Open the source" else "Open the source: $label") { runCatching { uri.openUri(link) } },
+                contentAlignment = Alignment.Center,
+            ) { Text("Source", style = MaterialTheme.pokiType.caption, color = c.primary, textDecoration = TextDecoration.Underline) }
+        }
+        // Start inset = the 16dp glyph plus its 8dp gap, so the details line up under the text.
+        if (open && details.isNotEmpty()) Column(Modifier.padding(start = 24.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            details.forEach { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+        }
+    }
+}

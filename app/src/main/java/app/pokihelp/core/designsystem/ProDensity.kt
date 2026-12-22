@@ -13,6 +13,6 @@ val StandardDense = DenseTokens(
     Dense.cardPad, Dense.cardPadNarrow, Dense.cardGap, Dense.headerGap, Dense.rowMin, Dense.spriteRowMin, Dense.listSprite,
     Dense.chipTile, Dense.iconTile, Dense.emptyArt, Dense.topBar,
 )
-val ProDense = DenseTokens(8.dp, 6.dp, 4.dp, 2.dp, 48.dp, 48.dp, 32.dp, 28.dp, 36.dp, 40.dp, 48.dp)
+val ProDense = DenseTokens(8.dp, 8.dp, 4.dp, 4.dp, 48.dp, 48.dp, 32.dp, 28.dp, 36.dp, 40.dp, 48.dp)
 val LocalProMode = staticCompositionLocalOf { false }
 val LocalDenseTokens = staticCompositionLocalOf { StandardDense }

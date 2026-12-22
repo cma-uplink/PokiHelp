@@ -19,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.pokihelp.core.data.meta.asBest
 
 class CounterScreenTest {
     private val data = RealData.data
@@ -36,7 +37,7 @@ class CounterScreenTest {
     private val format = UsageFormat("f", "Reg M-C", "2026-11", 1630, 1000, listOf("2026-11"), pokemon = listOf(chompMon))
     private val usage = UsageFile(1, 1, "now", "Smogon", "Smogon usage", "https://www.smogon.com/stats/", doubles = format, singles = format)
 
-    private fun state(choice: CounterChoice, saved: List<app.pokihelp.core.data.Team> = teams) = buildCounterState(data, choice, saved, true, roster, usage)
+    private fun state(choice: CounterChoice, saved: List<app.pokihelp.core.data.Team> = teams) = buildCounterState(data, choice, saved, true, roster, usage.asBest(true))
 
     @Test fun theThreatStartsAsItsTopRealSetAndTheTeamDefaultsToTheFirst() {
         val s = state(CounterChoice("garchomp", null))
@@ -131,10 +132,10 @@ class CounterScreenTest {
     /** Review I1: a newer choice must stop a stale run, so the finder's cancel check reaches every member. */
     @Test fun aStaleRunStopsAtTheCancelCheck() {
         var checks = 0
-        buildCounterState(data, CounterChoice("garchomp", "a", compare = true), teams, true, roster, usage) { checks++ }
+        buildCounterState(data, CounterChoice("garchomp", "a", compare = true), teams, true, roster, usage.asBest(true)) { checks++ }
         assertEquals(2, checks) // one member, item A and item B
         org.junit.Assert.assertThrows(kotlinx.coroutines.CancellationException::class.java) {
-            buildCounterState(data, CounterChoice("garchomp", "a"), teams, true, roster, usage) { throw kotlinx.coroutines.CancellationException("newer") }
+            buildCounterState(data, CounterChoice("garchomp", "a"), teams, true, roster, usage.asBest(true)) { throw kotlinx.coroutines.CancellationException("newer") }
         }
     }
 
@@ -169,6 +170,30 @@ class CounterScreenTest {
         val s = state(CounterChoice("garchomp", null, builds = mega))
         assertEquals("garchompmega", s.threat!!.id)
         assertEquals(listOf("choicescarf", "lifeorb"), s.items.map { it.first.id })
+    }
+
+    /** Review: "Survives Weather Ball 170.1–200.6%" read as a bug; a Focus Sash is why, so the line says so. */
+    @Test fun aHitOverFullHpSaysWhatHoldsOn() {
+        val zard = TeamSlot("charizard", "blaze", "charizarditey", Nature.MODEST, Stats(32, 0, 13, 21, 0, 0), listOf("solarbeam", "dragonpulse", "weatherball", "roost"))
+        val leki = TeamSlot("regieleki", "transistor", "focussash", Nature.TIMID, Stats(2, 0, 0, 32, 0, 32), listOf("voltswitch", "electroweb", "thunderbolt", "protect"))
+        val row = countersAgainst(data, listOf(leki), threatOf(data, zard)!!, doubles = true).single()
+        val taken = row.taken!!
+        assertTrue(taken.damage.maxPercent > 100.0)
+        assertEquals(2, taken.ko!!.hits) // the Sash takes the first hit
+        assertTrue(takenVerdict(taken), takenVerdict(taken).startsWith("Survives ${taken.move.name} "))
+        assertTrue(takenVerdict(taken), takenVerdict(taken).contains("with Focus Sash · 2HKO"))
+        val eq = data.movesById.getValue("earthquake")
+        val sturdy = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { 240 }, 200, 1.0)), sturdy = true), KoResult(2, 1.0), 2)
+        assertEquals("Survives Earthquake 120.0–120.0% with Sturdy · 2HKO", takenVerdict(sturdy))
+        // Not from full HP: nothing holds on, so nothing is named.
+        val hurt = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { 120 }, 200, 1.0)), startHp = 150, sash = true), KoResult(2, 1.0), 2)
+        assertEquals("Survives Earthquake 60.0–60.0% · 2HKO", takenVerdict(hurt))
+    }
+
+    /** Review: the ability chips came in slot order, so a 0.1% ability led; most used first, unused ones after in slot order. */
+    @Test fun abilityChipsGoMostUsedFirst() {
+        assertEquals(listOf("b", "c", "a", "d"), abilitiesByUse(listOf("a", "b", "c", "d"), mapOf("a" to 0.001, "b" to 0.7, "c" to 0.3)))
+        assertEquals(listOf("a", "b"), abilitiesByUse(listOf("a", "b"), emptyMap()))
     }
 
     @Test fun aNearlyCertainKoReadsAsCertain() {

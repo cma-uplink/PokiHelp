@@ -31,7 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
-import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.PokiTypography
+import app.pokihelp.core.designsystem.tabLabel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,7 +81,7 @@ internal fun squeezedTabs(availablePx: Float, textPx: List<Float>, minPadPx: Flo
 }
 
 /**
- * M3 tab row restyled: label-style words as written, a square 4dp gold block under the selected tab, a 1dp outlineVariant rule.
+ * M3 tab row restyled: label-style words as written ([tabLabel]: Inter caps above 1.15x), a square 4dp gold block under the selected tab, a 1dp outlineVariant rule.
  * The block wipes in over [PokiMotion.tabWipeFrames] hard frames (snaps under reduced motion); no sliding indicator.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,16 +108,18 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
                     val h = round(4.dp.toPx())
                     drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(round(size.width * wipe), h))
                 }) {
-                    PixelText(t, Modifier.align(Alignment.Center).padding(vertical = 4.dp))
+                    val (shown, style) = tabLabelNow(t)
+                    PixelText(shown, Modifier.align(Alignment.Center).padding(vertical = 4.dp), style = style, spokenText = t)
                 }
             }
         }
     }
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.pokiType.label
     val density = LocalDensity.current
+    // Measured as drawn (caps and Inter above 1.15x), so the fit and squeeze decisions match the labels.
+    val labels = tabs.map { tabLabel(density.fontScale, PokiTypography.Default.label, it) }
     BoxWithConstraints(modifier) {
-        val textPx = tabs.map { measurer.measure(it, style, maxLines = 1).size.width.toFloat() }
+        val textPx = labels.map { (shown, style) -> measurer.measure(shown, style, maxLines = 1).size.width.toFloat() }
         val natural = textPx.map { with(density) { maxOf(48.dp.toPx(), it + 2 * TAB_PAD.toPx()) } }
         val avail = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY
         val fits = tabsFit(avail, natural, scrollable, with(density) { 16.dp.toPx() })
@@ -152,7 +155,10 @@ private fun PixelTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
                         drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(round(size.width * wipe), h))
                     },
                 contentAlignment = Alignment.Center,
-            ) { PixelText(t, color = if (on) c.onSurface else c.onSurfaceVariant) }
+            ) {
+                val (shown, style) = tabLabelNow(t)
+                PixelText(shown, style = style, color = if (on) c.onSurface else c.onSurfaceVariant, spokenText = t)
+            }
         }
     }
 }
@@ -193,6 +199,11 @@ private fun ScrollingTabs(tabs: List<String>, naturalPx: List<Float>, selected: 
         divider()
     }
 }
+
+/** [tabLabel] at the current font scale, from the unscaled label (the theme's label already carries the 1.15x chrome cap). */
+@Composable
+private fun tabLabelNow(t: String): Pair<String, androidx.compose.ui.text.TextStyle> =
+    tabLabel(LocalDensity.current.fontScale, PokiTypography.Default.label, t)
 
 @Composable
 internal fun PixelTabRowSamples() = Column(Modifier.padding(vertical = 16.dp)) {

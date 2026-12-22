@@ -29,6 +29,14 @@ class MatchEditTest {
         assertEquals(2, leadCap(BattleFormat.DOUBLES)); assertEquals(1, leadCap(BattleFormat.SINGLES))
     }
 
+    @Test fun leavingAsksOnlyWhenTheDraftDiffersFromWhereItStarted() {
+        val start = MatchRecord("m", 1, BattleFormat.DOUBLES, MatchResult.WIN)
+        assertFalse(unsavedMatchEdit(null, null)) // still loading
+        assertFalse(unsavedMatchEdit(start, start))
+        assertTrue(unsavedMatchEdit(start.copy(note = "gg"), start))
+        assertFalse(unsavedMatchEdit(start.copy(note = "gg").copy(note = ""), start)) // typed and cleared again
+    }
+
     @Test fun leadsAreAlwaysAmongTheBrought() {
         assertEquals(listOf("a") to listOf("a"), pickLead(emptyList(), emptyList(), "a", 4, 2)) // a lead joins brought
         assertEquals(listOf("a", "b", "c", "d") to emptyList<String>(), pickLead(listOf("a", "b", "c", "d"), emptyList(), "e", 4, 2)) // brought full: refused

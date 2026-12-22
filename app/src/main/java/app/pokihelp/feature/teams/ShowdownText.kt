@@ -125,6 +125,13 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
             notes += "${species.name} was imported as ${base.name}$how."
             species = base
         }
+    } else if (species.isBattleOnly) {
+        // Aegislash-Blade, Mimikyu-Busted...: a team can't start in that form, so it would show as not legal.
+        val base = species.battleOnly?.let { lookup.species[normalizeForSearch(it)] }
+        if (base != null) {
+            notes += "${species.name} was imported as ${base.name}: it takes that form only in battle."
+            species = base
+        }
     }
     // With a choice to make, the player makes it: nothing is picked for them (as in the editor).
     var slot = TeamSlot(speciesId = species.id, ability = abilityIds(species).singleOrNull(), item = item?.id)

@@ -115,6 +115,22 @@ class KoOddsTest {
         assertTrue("koOdds took $ms ms of CPU", ms < 60) // spec 11.2 JVM limit
     }
 
+    @Test fun aPartnersHitDoesNotCountAsTheNextAttackersOwnUse() {
+        // Fake Out lands first; Draco Meteor's first use must still be at full SpA (its own -2 comes only after it lands).
+        val def = Side("incineroar", Nature.HARDY, Stats.ZERO, null, null)
+        val fakeOut = Side("incineroar", Nature.ADAMANT, Stats(32, 32, 0, 0, 0, 2), null, "fakeout")
+        val draco = Side("garchomp", Nature.MODEST, Stats(2, 0, 0, 32, 0, 32), null, "dracometeor")
+        val fo = damageOf(data, CalcInputs(fakeOut, def, Field())).hits.single().rolls
+        val dm = damageOf(data, CalcInputs(draco, def, Field())).hits.single().rolls
+        val maxHp = app.pokihelp.feature.calc.defenderBattler(data, def).stats.hp
+        val percent = (fo.average() + dm.average()) * 100.0 / maxHp
+        val startHp = oddsStartHp(maxHp, percent)
+        val expected = fo.sumOf { f -> dm.count { d -> f + d >= startHp } } / 256.0
+        assertTrue("the test needs a real roll, got $expected", expected > 0.0 && expected < 1.0)
+        val odds = koOdds(data, OddsInput(def, percent, listOf(OddsTurn(listOf(hit(fakeOut), hit(draco)), none)), countCrits = false, countAccuracy = false))
+        assertEquals(expected, odds.byTurn.single(), 1e-12)
+    }
+
     @Test fun aHitWithNoMoveDoesNothingAndArmorStopsCrits() {
         val ditto = Side("ditto", Nature.HARDY, Stats.ZERO, null, null)
         val odds = koOdds(data, twoTurns(base.defender, hit(ditto), crits = true, acc = true))
@@ -122,5 +138,13 @@ class KoOddsTest {
         val shell = Side("torkoal", Nature.HARDY, Stats.ZERO, null, null).copy(ability = "shellarmor")
         assertEquals(0.0, oddsHit(data, base.attacker.copy(moveId = "stoneedge"), shell, Field())!!.critRate, 0.0)
         assertEquals(1.0 / 8, oddsHit(data, base.attacker.copy(moveId = "stoneedge"), base.defender, Field())!!.critRate, 0.0)
+    }
+    @Test fun aSpreadHitOnOneTargetDoesFullDamage() {
+        // Doubles Earthquake: x0.75 on two targets, full damage when it hits one (the switch sets spreadHitsMultiple = false).
+        fun odds(field: Field) = koOdds(data, twoTurns(base.defender, oddsHit(data, base.attacker, base.defender, field)!!, hp = 60.0)).byTurn
+        val both = odds(Field(doubles = true))
+        val one = odds(Field(doubles = true, spreadHitsMultiple = false))
+        assertEquals(odds(Field(doubles = false)), one) // the same as Singles: no spread cut
+        assertTrue("$one vs $both", one.zip(both).all { (a, b) -> a >= b } && one != both)
     }
 }

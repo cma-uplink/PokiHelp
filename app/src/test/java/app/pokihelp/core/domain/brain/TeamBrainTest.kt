@@ -212,6 +212,19 @@ class TeamBrainTest {
         }
     }
 
+    /**
+     * Review: Meta check rated a team Even under two green lines while its Battle plan showed every foe beaten. Both use the same
+     * plan; the verdict also counts foes with only one answer and members of the four that lose to 3 or more of theirs, and the
+     * card (2 lines) never said so. A verdict below Good now leads with what holds it back.
+     */
+    @Test fun aMetaCheckBelowGoodLeadsWithWhatHoldsItBack() {
+        val m = b.metaCheck(BrainFixtures.reviewTeam1)
+        val held = m.filter { it.verdict != MatchVerdict.GOOD }
+        assertTrue(held.isNotEmpty())
+        held.forEach { assertTrue(it.reasons.map { r -> r.text }.toString(), it.reasons.first().tone != Tone.GOOD) }
+        assertTrue(m.flatMap { it.reasons }.any { it.tone == Tone.WARN && it.text.endsWith(" to 3 or more of theirs") })
+    }
+
     @Test fun strongPicksAreNotOwnedAndExplained() {
         val picks = BrainFixtures.fresh(owned = listOf(OwnedEntry("garchomp"))).strongPicks(10)
         assertEquals(10, picks.size)
@@ -240,6 +253,18 @@ class TeamBrainTest {
         assertEquals(best.copy(evaluated = 0), BrainFixtures.fresh(owned = owned).bestSix().copy(evaluated = 0))
         val keep = brain.bestSix(BestSixOptions(mustInclude = setOf("sinistcha"), exclude = setOf("garchomp")))
         assertTrue(keep.slots.any { it.speciesId == "sinistcha" } && keep.slots.none { it.speciesId == "garchomp" })
+    }
+
+    /** Review: Best 6 gave an owned Incineroar only Fake Out, Flare Blitz and Parting Shot: Knock Off was dropped as not learnable, and nothing took its place. */
+    @Test fun bestSixFillsTheMoveAnOwnedBuildLostToCleaning() {
+        val build = mon("incineroar", "fakeout", "flareblitz", "knockoff", "partingshot", item = "sitrusberry", ability = "intimidate")
+        val best = fresh(owned = listOf(OwnedEntry("incineroar", listOf(OwnedBuild("b", "", build))))).bestSix(BestSixOptions(mustInclude = setOf("incineroar")))
+        val pick = best.members.single { it.candidate.speciesId == "incineroar" }
+        val moves = pick.candidate.slot.moves
+        assertEquals(listOf("fakeout", "flareblitz", "partingshot"), moves.filterIndexed { i, _ -> i != 2 })
+        val added = moves[2]
+        assertTrue("$moves", added != null && added != "knockoff" && added in data.speciesById.getValue("incineroar").learnset)
+        assertTrue(pick.candidate.slot == best.slots[pick.slotIndex])
     }
 
     @Test fun bestSixFillsFromAllPokemonWhenFewAreOwned() {

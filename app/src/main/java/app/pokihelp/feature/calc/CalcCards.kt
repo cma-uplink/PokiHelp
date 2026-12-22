@@ -1,12 +1,13 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.domain.displayName
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 
-import app.pokihelp.core.designsystem.art.VoxelIcons
 
-import app.pokihelp.core.designsystem.components.VoxelIcon
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -92,11 +93,11 @@ internal fun AttackerCard(
     // Foul Play uses the target's Attack, so the user's own Attack and its SP are not the numbers in play.
     val targetAttack = state.move.id in TARGET_ATTACK
     SectionCard(title = null, modifier) {
-        CardLabel("ATTACKER", VoxelIcons.calc) { SideTools(state, CalcSide.ATTACKER, actions) }
+        CardLabel("ATTACKER") { SideTools(state, CalcSide.ATTACKER, actions) }
         MetaSetNote(state, CalcSide.ATTACKER)
         val statLine = if (targetAttack) "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}" else "${stat.short} ${state.attacker.stats[stat]}"
         SpeciesRow(state.attacker, side, statLine, onPickSpecies)
-        MoveRow(state.move, onPickMove)
+        MoveRow(state.move, state.inputs.field.doubles, onPickMove)
         Stepper(boostLabel(state.move), side.boost, actions::onBoost)
         state.hitRange?.takeIf { it.min < it.max }?.let { r ->
             // 2–5 hit moves: Showdown's odds or a fixed count, as chips; longer ranges (Population Bomb) keep the stepper.
@@ -121,7 +122,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
     val stat = defenseStat(state.move) // Psyshock: Def
     val stats = state.defender.stats
     SectionCard(title = null, modifier) {
-        CardLabel("DEFENDER", VoxelIcons.shield) { SideTools(state, CalcSide.DEFENDER, actions) }
+        CardLabel("DEFENDER") { SideTools(state, CalcSide.DEFENDER, actions) }
         MetaSetNote(state, CalcSide.DEFENDER)
         SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies)
         NaturePicker(side.nature) { actions.onNature(CalcSide.DEFENDER, it) }
@@ -141,11 +142,11 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
 @Composable
 internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onClick, enabled = enabled, container = MaterialTheme.colorScheme.tertiaryContainer)
+        PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onClick, enabled = enabled)
     }
 }
 
-/** Title with the switch (and its ON/OFF word) at the end; the description runs full width underneath, never beside the word. */
+/** Title with the switch at the end; the description runs full width underneath, never beside the switch. */
 @Composable
 internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
     val fire = rememberFeedback()
@@ -164,7 +165,7 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, icon:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardLabel(text: String, icon: ImageVector, action: (@Composable () -> Unit)? = null) {
+private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
     // FlowRow: the action drops below the title when there is no room, so the title never breaks mid-word.
     FlowRow(
         Modifier.fillMaxWidth().heightIn(min = if (action != null) 40.dp else 0.dp),
@@ -172,8 +173,7 @@ private fun CardLabel(text: String, icon: ImageVector, action: (@Composable () -
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            VoxelIcon(icon, null)
-            Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, softWrap = false)
+            Text(text, style = MaterialTheme.typography.labelMedium.forLabel(text), color = MaterialTheme.colorScheme.primary, softWrap = false)
         }
         action?.invoke()
     }
@@ -189,9 +189,9 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SpriteDisc(view.species.spriteId, view.species.types.first(), 40.dp, contentDescription = null)
+            SpriteDisc(view.species.spriteId, view.species.types.first(), Sprites.row, contentDescription = null)
             Column {
-                Text(breakAfterHyphen(view.species.name), Modifier.realName(view.species.name), style = MaterialTheme.typography.titleMedium)
+                Text(breakAfterHyphen(displayName(view.species)), Modifier.realName(displayName(view.species)), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${view.itemName} · ${side.nature.displayName}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -200,28 +200,28 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
         }
         // weight(1f): on one line the stats sit at the row end; when wrapped they fill the line and stay end-aligned.
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text(spSummary(side.sp), Modifier.semantics { contentDescription = spSpoken(side.sp) }, style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(statLine, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+            Text(spSummary(side.sp), Modifier.semantics { contentDescription = spSpoken(side.sp) }, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(statLine, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoveRow(move: Move, onClick: () -> Unit) {
+private fun MoveRow(move: Move, doubles: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Row(
-            Modifier.heightIn(min = Dense.rowMin).padding(horizontal = 10.dp),
+            Modifier.heightIn(min = Dense.rowMin).padding(horizontal = Spacing.md),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             // One line when it fits: name, type chip, BP. Each piece is whole, so a narrow row wraps between them, never mid-word.
             TypeChipFlow(Modifier.weight(1f).padding(vertical = Spacing.xs), gap = Spacing.sm, lineGap = 2.dp) {
                 Text(move.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                TypeChip(move.type, size = ChipSize.Sm)
-                Text(moveLine(move), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TypeChip(move.type, size = ChipSize.Full)
+                Text(moveLine(move, doubles = doubles), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PixelIcon(PixelIcons.chevronDown, "Change move")
         }
@@ -246,7 +246,7 @@ internal fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit, range: I
             PixelIconButton(PixelIcons.minus, "Lower $label", { onDelta(-1) }, enabled = value > range.first)
             Text(
                 shown, Modifier.widthIn(min = 32.dp).clearAndSetSemantics {},
-                textAlign = TextAlign.Center, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
             )
             PixelIconButton(PixelIcons.plus, "Raise $label", { onDelta(1) }, enabled = value < range.last)
         }
@@ -299,7 +299,7 @@ internal fun ExpandRow(title: String, open: Boolean, onToggle: () -> Unit, what:
         // FlowRow: the trailing text drops under the title when there is no room, never breaking a word.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.padding(end = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
-            if (trailing != null) Text(trailing, style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (trailing != null) Text(trailing, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
     }
@@ -363,7 +363,7 @@ private fun MoreConditions(side: Side, view: SideView, which: CalcSide, actions:
                     }
                 }
                 reasons.values.filterNotNull().distinct().forEach { r ->
-                    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         PixelIcon(PixelIcons.info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(r, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -381,6 +381,6 @@ private fun HpSlider(percent: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("HP", Modifier.widthIn(min = 52.dp), style = MaterialTheme.typography.bodyMedium)
         PixelSlider(percent, { onChange(it.coerceAtLeast(1)) }, 100, "Current HP", "$percent%", Modifier.weight(1f), height = COMPACT_SLIDER)
-        Text("$percent%", Modifier.widthIn(min = 48.dp).clearAndSetSemantics {}, textAlign = TextAlign.End, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+        Text("$percent%", Modifier.widthIn(min = 48.dp).clearAndSetSemantics {}, textAlign = TextAlign.End, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
     }
 }

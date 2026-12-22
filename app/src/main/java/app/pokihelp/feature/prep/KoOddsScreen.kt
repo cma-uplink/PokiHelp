@@ -1,5 +1,7 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -36,7 +38,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -74,6 +75,7 @@ import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.defaultMoveId
 import app.pokihelp.feature.calc.intimidates
 import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.calc.withOneTarget
 import app.pokihelp.feature.calc.withSpecies
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.teams.threatSide
@@ -184,7 +186,7 @@ fun KoOddsScreen(data: GameData) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Rhythm.block),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Target", icon = VoxelIcons.calc) {
+        SectionCard("Target") {
             SetHeader(data, defender, "From the calc", onChange = { picking = "defender" })
         }
         TurnCard(data, "Turn 1", hits1, onMove = { moveFor = "t1:$it" }, onRemove = { i -> st.turn1 = st.turn1.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t1" })
@@ -195,6 +197,12 @@ fun KoOddsScreen(data: GameData) {
         SectionCard("Conditions") {
             SwitchRow("Count crits", null, st.crits) { st.crits = it }
             SwitchRow("Count accuracy", null, st.accuracy) { st.accuracy = it }
+            // One switch for every spread hit: whether the other target is there (fainted, Protect, immune) is a board state.
+            if (hasSpreadHit(data, st.field, hits1 + hits2)) {
+                SwitchRow("Spread moves hit one target", "Full damage: the other target fainted, protects or is immune", !st.field.spreadHitsMultiple) {
+                    st.field = withOneTarget(st.field, it)
+                }
+            }
             Stepper("Intimidate", st.intimidate, { st.intimidate = (st.intimidate + it).coerceIn(-2, 0) }, range = -2..0)
             Stepper("Start HP %", st.hp, { st.hp = (st.hp + it * 5).coerceIn(1, 100) }, range = 1..100, signed = false)
             Text("End of each turn", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -205,7 +213,7 @@ fun KoOddsScreen(data: GameData) {
                 PixelFilterChip("Sand", st.sand, { st.sand = !st.sand; st.field = withSand(st.field, st.sand) }, leading = { FieldIcon(FieldIcons.sand) })
             }
             if (st.sand && runCatching { !takesSandChip(defenderBattler(data, defender)) }.getOrDefault(false)) {
-                Text("Sand doesn't hurt ${data.speciesById[defender.speciesId]?.name ?: "this Pokémon"}.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Sand doesn't hurt ${data.speciesById[defender.speciesId]?.let(::displayName) ?: "this Pokémon"}.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SectionCard("Result") {
@@ -275,9 +283,9 @@ private fun TurnHits(data: GameData, hits: List<OddsHit>, onMove: (Int) -> Unit,
         // Buttons sit under the name (FlowRow), so a long name or move never squeezes the other at 320dp.
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), 32.dp, contentDescription = null)
+                SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, contentDescription = null)
                 Column(Modifier.weight(1f)) {
-                    Text(breakAfterHyphen(species.name), style = MaterialTheme.pokiType.cardTitle)
+                    Text(breakAfterHyphen(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
                     Text(
                         "${String.format(Locale.ROOT, "%d%%", Math.round(h.accuracy * 100))} accuracy · ${critWord(h.critRate)}",
                         style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -285,10 +293,10 @@ private fun TurnHits(data: GameData, hits: List<OddsHit>, onMove: (Int) -> Unit,
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                PixelButton(move, { onMove(i) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown, spokenText = "Change ${species.name}'s move, $move")
-                if (hits.size > 1) PixelIconButton(PixelIcons.cross, "Remove ${species.name} $move", { onRemove(i) })
+                PixelButton(move, { onMove(i) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown, spokenText = "Change ${displayName(species)}'s move, $move")
+                if (hits.size > 1) PixelIconButton(PixelIcons.cross, "Remove ${displayName(species)} $move", { onRemove(i) })
             }
         }
     }
-    PixelButton("Add partner attack", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, shorter = listOf("Add attack"))
+    PixelButton("Add attack", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add partner attack")
 }

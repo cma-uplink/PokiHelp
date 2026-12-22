@@ -104,4 +104,22 @@ class MetaWritesTest {
         assertEquals(setOf("d"), newMarksFor(rows("a", "b", "d"), 2, seenKey("team", false), seen, mark))
         assertTrue(seenKey("team", true) != seenKey("team", false))
     }
+
+    /** Review I4: Smogon and live lists each keep their own record, so a version from one is never compared with the other. */
+    @Test fun newMarksAreKeptPerSource() = kotlinx.coroutines.test.runTest {
+        val store = HashMap<String, WatchSeen>()
+        val seen: suspend (String) -> WatchSeen? = { store[it] }
+        val mark: suspend (String, WatchSeen) -> Unit = { k, v -> store[k] = v }
+        fun rows(vararg ids: String) = ids.map { WatchRow(WatchCandidate(app.pokihelp.core.data.meta.ThreatSet(app.pokihelp.core.data.meta.MetaFixtures.mon(it, 1, 0.1), TeamSlot(it), it), null, 0.0), emptyList()) }
+        assertEquals("doubles_team", seenKey("team", true)) // the Smogon record keeps its old key
+        assertTrue(seenKey("team", true, live = true) != seenKey("team", true))
+        // A cold start: Smogon (yyyyMMddN), then live (the site's day, yyyyMMdd0), each a first look.
+        assertEquals(emptySet<String>(), newMarksFor(rows("a", "b"), 202612181, seenKey("team", true), seen, mark))
+        assertEquals(emptySet<String>(), newMarksFor(rows("x", "y"), 202612220, seenKey("team", true, live = true), seen, mark))
+        // The next cold start: the same lists again mark nothing.
+        assertEquals(emptySet<String>(), newMarksFor(rows("a", "b"), 202612181, seenKey("team", true), seen, mark))
+        assertEquals(emptySet<String>(), newMarksFor(rows("x", "y"), 202612220, seenKey("team", true, live = true), seen, mark))
+        // The next live day adds "z": only it is new.
+        assertEquals(setOf("z"), newMarksFor(rows("x", "y", "z"), 202612230, seenKey("team", true, live = true), seen, mark))
+    }
 }

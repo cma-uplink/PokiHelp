@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsState
@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import app.pokihelp.feature.calc.onceWhileOpen
 
 interface SpeedActions {
     fun onQuery(q: String) {}
@@ -39,15 +40,19 @@ interface SpeedActions {
 
 class SpeedViewModel(
     private val data: GameData, teams: Flow<TeamsState> = emptyFlow(),
-    usage: Flow<UsageFile?> = emptyFlow(), format: Flow<BattleFormat> = emptyFlow(),
+    usage: Flow<BestUsagePair?> = emptyFlow(), format: Flow<BattleFormat> = emptyFlow(),
     private val saved: SavedStateHandle = SavedStateHandle(),
+    /** MetaRepository.loadLiveSets for the top 50, asked once per format while the tool is open ([onScreen]). */
+    private val loadSets: suspend (doubles: Boolean) -> Unit = {},
 ) : ViewModel(), SpeedActions {
     private val roster = speedRoster(data)
     // Pin, chips, filters and search survive process death; a bad or old saved value just starts fresh.
     private val inputs = MutableStateFlow(saved.get<String>(KEY)?.let { runCatching { Json.decodeFromString<SpeedInputs>(it) }.getOrNull() } ?: SpeedInputs())
     private var searchJob: Job? = null
     private var teamList: List<Team> = emptyList()
-    private var usageFile: UsageFile? = null
+    private var best: BestUsagePair? = null
+    private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
+    private val screenOpen = MutableStateFlow(true) // its screen makes it, so it starts open
     private var doubles = true
     private val _state = MutableStateFlow(buildSpeedState(data, inputs.value, roster))
     val state: StateFlow<SpeedUiState> = _state.asStateFlow()
@@ -55,11 +60,21 @@ class SpeedViewModel(
     init {
         // TeamsStore.teams already turns a read failure into an empty error state, so this never throws on disk errors.
         viewModelScope.launch { teams.collect { teamList = it.teams; rebuild() } }
-        viewModelScope.launch { usage.collect { usageFile = it; rebuild() } }
-        viewModelScope.launch { format.collect { doubles = it == BattleFormat.DOUBLES; rebuild() } }
+        viewModelScope.launch { usage.collect { best = it; rebuild() } }
+        viewModelScope.launch {
+            format.collect {
+                doubles = it == BattleFormat.DOUBLES
+                val d = doubles // the field moves on with the format; the load is for this one
+                if (setsAsked.add(d)) launch { onceWhileOpen(screenOpen) { loadSets(d) } }
+                rebuild()
+            }
+        }
     }
 
-    private fun rebuild() { _state.value = buildSpeedState(data, inputs.value, roster, teamList, usageFile, doubles) }
+    /** The Speed screen is shown (true) or left (false): the live-set load waits only while it is shown. */
+    fun onScreen(open: Boolean) { screenOpen.value = open }
+
+    private fun rebuild() { _state.value = buildSpeedState(data, inputs.value, roster, teamList, best, doubles) }
 
     private fun edit(f: (SpeedInputs) -> SpeedInputs) {
         searchJob?.cancel()
@@ -78,7 +93,8 @@ class SpeedViewModel(
         searchJob = viewModelScope.launch { delay(SEARCH_DEBOUNCE_MS); rebuild() }
     }
     override fun onTypes(types: Set<String>) = edit { it.copy(types = types) }
-    override fun onKind(k: StatKind) = edit { it.copy(kind = k) }
+    /** My team is Speed only, so another stat leaves it, as switching My team off does (the tabs stay, so nobody is stuck on Speed). */
+    override fun onKind(k: StatKind) = edit { leaveTeamMode(it, k != StatKind.SPE).copy(kind = k) }
     override fun onLowestFirst(on: Boolean) = edit { it.copy(lowestFirst = on) }
     override fun onTailwind(on: Boolean) = edit { it.copy(tailwind = on) }
     override fun onTrickRoom(on: Boolean) = edit { it.copy(trickRoom = on) }
@@ -93,6 +109,7 @@ class SpeedViewModel(
     override fun onTeamMode(on: Boolean) = edit {
         if (on == it.teamMode) it else it.copy(teamMode = on, kind = if (on) StatKind.SPE else it.kind, pin = it.pin?.copy(mods = SpeedMods()))
     }
+    private fun leaveTeamMode(i: SpeedInputs, leave: Boolean) = if (leave && i.teamMode) i.copy(teamMode = false, pin = i.pin?.copy(mods = SpeedMods())) else i
     override fun onTeam(id: String) = edit { it.copy(teamId = id) }
     override fun onMyTailwind(on: Boolean) = edit { it.copy(myTailwind = on) }
     override fun onWeather(w: Weather) = edit { it.copy(weather = w) }

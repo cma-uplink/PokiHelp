@@ -98,6 +98,6 @@ class ReviewFixesTest {
         assertEquals(listOf("Torkoal and Pelipper set weather at the same Speed: a speed tie, so either may stay."), tie.notes)
         val megas = turnOneFor(data, listOf(TeamSlot("charizard", "blaze", "charizarditey"), TeamSlot("tyranitar", "sandstream", "tyranitarite")), emptyList())
         assertEquals(Weather.SUN, megas.weather)
-        assertEquals("Only one Pokémon a side can Mega Evolve: Charizard-Mega-Y does, so Tyranitar-Mega's ability isn't counted.", megas.notes.first())
+        assertEquals("Only one Pokémon a side can Mega Evolve: Mega Charizard Y does, so Mega Tyranitar's ability isn't counted.", megas.notes.first())
     }
 }

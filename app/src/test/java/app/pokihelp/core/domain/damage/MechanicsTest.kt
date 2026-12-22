@@ -69,9 +69,13 @@ class MechanicsTest {
     }
 
     @Test fun ironBallMakesGroundNeutralOnAFlyingType() {
-        // Smogon calc: an immune (0x) Ground hit on an Iron Ball holder becomes 1x, ignoring the other type (Skarmory: not 2x).
+        // Showdown (Iron Ball onEffectiveness): a grounded Flying type drops only the Flying immunity, so the other type
+        // still counts. The Smogon calc turns the whole hit into 1x instead (Skarmory 1x), which is wrong.
         val eq = data("earthquake")
-        assertEquals(1.0, dmg(d = def.copy(types = listOf("Steel", "Flying"), item = "ironball"), m = eq).effectiveness, 0.0)
+        assertEquals(2.0, dmg(d = def.copy(types = listOf("Steel", "Flying"), item = "ironball"), m = eq).effectiveness, 0.0)
+        assertEquals(1.0, dmg(d = def.copy(types = listOf("Water", "Flying"), item = "ironball"), m = eq).effectiveness, 0.0)
+        assertEquals(2.0, dmg(d = def.copy(types = listOf("Fire", "Flying"), item = "ironball"), m = eq).effectiveness, 0.0)
+        assertEquals(0.5, dmg(d = def.copy(types = listOf("Grass", "Flying"), item = "ironball"), m = eq).effectiveness, 0.0)
         assertEquals(1.0, dmg(d = def.copy(types = listOf("Flying"), item = "ironball"), m = eq).effectiveness, 0.0)
         assertEquals(0.0, dmg(d = def.copy(types = listOf("Steel", "Flying")), m = eq).effectiveness, 0.0)
         assertEquals(2.0, dmg(d = def.copy(types = listOf("Steel"), item = "ironball"), m = eq).effectiveness, 0.0) // no Flying: unchanged

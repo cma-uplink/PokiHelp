@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.pro.prep
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
@@ -205,7 +206,7 @@ private fun koWord(hits: Int) = if (hits == 1) "OHKO" else "${hits}HKO"
 private fun result(data: GameData, me: Side, g: Goal, nature: Nature, sp: Stats, checkCancel: () -> Unit): GoalResult {
     checkCancel()
     val mine = me.copy(nature = nature, sp = sp)
-    fun name(id: String) = data.speciesById[id]?.name ?: id
+    fun name(id: String) = displayName(data, id)
     fun move(id: String) = data.movesById[id]?.name ?: id
     return when (g) {
         is Goal.Survive -> {

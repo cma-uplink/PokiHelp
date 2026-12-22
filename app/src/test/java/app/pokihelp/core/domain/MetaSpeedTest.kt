@@ -45,7 +45,7 @@ class MetaSpeedTest {
         val r = MetaSpeed.outspeedShare(100, doubles = true, data = data, usage = usageFile(doubles = f), top = 1)!!
         assertEquals(1, r.total)
         assertEquals(167, r.outspedBy.single().speed) // (100 + 32 + 20) x 1.1
-        assertEquals("Charizard-Mega-Y", r.outspedBy.single().name)
+        assertEquals("Mega Charizard Y", r.outspedBy.single().name)
     }
 
     @Test fun noSpreadMeansHardyZeroSpAndUnknownSpeciesAreSkipped() {

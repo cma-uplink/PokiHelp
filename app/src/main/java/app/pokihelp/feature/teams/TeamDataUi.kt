@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.Role
@@ -48,6 +50,8 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -77,10 +81,10 @@ internal fun PixelTextBox(
     BasicTextField(
         value, onValueChange,
         modifier.fillMaxWidth().heightIn(min = if (singleLine) Dense.searchHeight else 96.dp).semantics { contentDescription = label }
-            .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
         textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface), keyboardOptions = keyboardOptions,
         decorationBox = { inner ->
-            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
                 if (value.isEmpty()) Text(placeholder, style = style, color = c.onSurfaceVariant)
                 inner()
             }
@@ -140,7 +144,7 @@ internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List
             }
             PixelText("New folder")
             PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "New folder name", "Folder name")
-            PixelButton("Move to new folder", { onMove(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null, shorter = listOf("Move"))
+            PixelButton("Move", { onMove(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null, spokenText = "Move to new folder")
         }
     }
 }
@@ -182,7 +186,7 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
         if (uri != null) scope.launch {
             when (val r = withContext(Dispatchers.IO) { readCapped(context, uri) }) {
                 null -> vm.say("Couldn't read that file.")
-                TOO_BIG -> vm.say("This file is too big to be a Bitto backup.")
+                TOO_BIG -> vm.say("This file is too big to be a ${AppIdentity.APP_NAME} backup.")
                 else -> vm.restoreBackup(r)
             }
         }
@@ -192,7 +196,7 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
         backup = {
             scope.launch {
                 val b = vm.backupJson()
-                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("bitto-backup-${LocalDate.now()}.json") } }
+                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("${AppIdentity.BACKUP_FILE_PREFIX}-${LocalDate.now()}.json") } }
             }
         },
         // Any type: file managers label .json files differently; the content is validated instead.
@@ -214,14 +218,14 @@ internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)
     onBackup?.let {
         SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites and settings to a file.", it)
     },
-    onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring them back from a backup file. What you saved on this phone stays.", it) },
+    onRestore?.let { SheetAction("Restore", AppIcons[IconMeaning.Restore], "Bring them back from a backup file. What you saved on this phone stays.", it) },
 )
 
 /** Under "Teams couldn't be read": everything else can still be backed up and restored, and the teams can start over. */
 @Composable
 internal fun DamagedTeamsActions(backup: TeamBackupActions, onStartFresh: suspend () -> Boolean) {
     var more by rememberSaveable { mutableStateOf(false) }
-    PixelButton("Back up and restore", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, shorter = listOf("Backup"))
+    PixelButton("Backup", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, spokenText = "Back up or restore")
     StartFreshButton("teams", "your saved teams", onStartFresh)
     if (more) ActionSheet("Back up and restore", backupSheetActions(backup.backup, backup.restore)) { more = false }
 }
@@ -250,7 +254,7 @@ internal fun shareActions(onCopy: () -> Unit, onShareText: () -> Unit, onShareIm
     SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
     SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
     SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", onShareImage),
-    SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in Bitto to get the team.", onShowQr),
+    SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in ${AppIdentity.APP_NAME} to get the team.", onShowQr),
 )
 
 private const val TOO_BIG = "\u0000too big"

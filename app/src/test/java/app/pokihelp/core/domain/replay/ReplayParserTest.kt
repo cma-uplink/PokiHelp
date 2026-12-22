@@ -101,17 +101,17 @@ class ReplayParserTest {
         val start = r.turns[0].map { it.text }
         assertEquals(listOf("You sent in Whimsicott", "You sent in Charizard", "They sent in Pelipper", "They sent in Sneasler", "Rain started"), start)
         val t1 = r.turns[1].map { it.text }
-        assertTrue(t1.toString(), t1.containsAll(listOf("Charizard Mega Evolved", "Sun started", "Sneasler used Fake Out on Charizard-Mega-Y (-9%)",
-            "Charizard-Mega-Y flinched", "Whimsicott used Tailwind", "Tailwind started on your side", "Pelipper used Hurricane on Whimsicott (missed)")))
-        assertTrue(t1.indexOf("Sneasler used Fake Out on Charizard-Mega-Y (-9%)") < t1.indexOf("Charizard-Mega-Y flinched"))
+        assertTrue(t1.toString(), t1.containsAll(listOf("Charizard Mega Evolved", "Sun started", "Sneasler used Fake Out on Mega Charizard Y (-9%)",
+            "Mega Charizard Y flinched", "Whimsicott used Tailwind", "Tailwind started on your side", "Pelipper used Hurricane on Whimsicott (missed)")))
+        assertTrue(t1.indexOf("Sneasler used Fake Out on Mega Charizard Y (-9%)") < t1.indexOf("Mega Charizard Y flinched"))
         assertTrue(r.turns[1].any { it.kind == EventKind.MISS })
         assertTrue(r.turns[2].any { it.kind == EventKind.CRIT })
         val t2 = r.turns[2].map { it.text }
-        assertTrue(t2.indexOf("Charizard-Mega-Y used Heat Wave: Sneasler fainted, Pelipper -30%") < t2.indexOf("Sneasler fainted"))
+        assertTrue(t2.indexOf("Mega Charizard Y used Heat Wave: Sneasler fainted, Pelipper -30%") < t2.indexOf("Sneasler fainted"))
     }
 
     @Test fun spreadMovesListEveryTargetAndProtect() {
-        assertTrue(review().turns[3].any { it.text == "Hatterene used Dazzling Gleam: Whimsicott protected, Charizard-Mega-Y -20%" })
+        assertTrue(review().turns[3].any { it.text == "Hatterene used Dazzling Gleam: Whimsicott protected, Mega Charizard Y -20%" })
     }
 
     @Test fun trickAndKnockOffAreWordedForWhatHappened() {
@@ -130,11 +130,11 @@ class ReplayParserTest {
         val m = review().moments
         val texts = m.map { it.text }
         fun tone(t: String) = m.first { it.text == t }.tone
-        assertEquals(Tone.GOOD, tone("Turn 2: Charizard-Mega-Y's Heat Wave KO'd Sneasler"))
-        assertEquals(Tone.GOOD, tone("Turn 2: Charizard-Mega-Y's Heat Wave landed a critical hit on Sneasler"))
+        assertEquals(Tone.GOOD, tone("Turn 2: Mega Charizard Y's Heat Wave KO'd Sneasler"))
+        assertEquals(Tone.GOOD, tone("Turn 2: Mega Charizard Y's Heat Wave landed a critical hit on Sneasler"))
         assertEquals(Tone.GOOD, tone("Turn 1: Pelipper's Hurricane missed Whimsicott"))
-        assertEquals(Tone.BAD, tone("Turn 2: Pelipper's Hurricane took 51% from Charizard-Mega-Y"))
-        assertEquals(Tone.BAD, tone("Turn 4: Their Kingambit's Sucker Punch KO'd Charizard-Mega-Y"))
+        assertEquals(Tone.BAD, tone("Turn 2: Pelipper's Hurricane took 51% from Mega Charizard Y"))
+        assertEquals(Tone.BAD, tone("Turn 4: Their Kingambit's Sucker Punch KO'd Mega Charizard Y"))
         assertEquals(Tone.BAD, tone("Turn 7: Their Kingambit's Kowtow Cleave took 65% from Incineroar"))
         assertEquals(Tone.GOOD, tone("Turn 8: Incineroar's Flare Blitz KO'd their Kingambit"))
         assertEquals(Tone.GOOD, tone("Turn 3: Whimsicott's Protect blocked Dazzling Gleam"))
@@ -160,8 +160,8 @@ class ReplayParserTest {
     @Test fun speedFactsSkipPriorityPranksterTrickRoomAndTurnsWithASpeedChange() {
         val facts = review().speedFacts
         assertEquals(facts.toString(), listOf(2, 3, 4, 5), facts.map { it.turn })
-        assertEquals(SpeedFact(2, "Charizard-Mega-Y (my Tailwind)", "Pelipper", "Sun"), facts[0]) // Whimsicott's Encore may be Prankster
-        assertEquals(SpeedFact(3, "Charizard-Mega-Y (my Tailwind)", "Hatterene", "Sun"), facts[1]) // Protect (+4) is not paired
+        assertEquals(SpeedFact(2, "Mega Charizard Y (my Tailwind)", "Pelipper", "Sun"), facts[0]) // Whimsicott's Encore may be Prankster
+        assertEquals(SpeedFact(3, "Mega Charizard Y (my Tailwind)", "Hatterene", "Sun"), facts[1]) // Protect (+4) is not paired
         assertEquals(SpeedFact(4, "Whimsicott (my Tailwind)", "Hatterene", "Sun"), facts[2]) // Sucker Punch (+1) is not paired
         assertEquals(SpeedFact(5, "Whimsicott", "Their Kingambit", "Sun"), facts[3]) // Grassy Glide is +1 in Grassy Terrain; Trick Room is -7
         assertTrue(facts.none { it.turn == 1 }) // Drought changed the weather before anyone moved

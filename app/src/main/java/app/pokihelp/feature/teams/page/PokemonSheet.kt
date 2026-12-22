@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +36,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -133,16 +139,16 @@ internal fun PokemonSheetContent(
 
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+            SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
-                TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
+                TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
             }
-            if (own) PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
+            if (own) PixelIconButton(ShareIcons.more, "More for ${displayName(species)}", { picker = Picker.MORE })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
-            PixelButton("Open in calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
+            if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${displayName(species)}")
+            PixelButton("Open calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"), spokenText = "Open in calc")
             if (own) UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet; here it leaves the name its room
         }
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
@@ -150,14 +156,16 @@ internal fun PokemonSheetContent(
             val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
             val filled = remember(slot, used, others) { filledFromMostUsed(slot, used.first, others) }
             PixelButton(
-                "Fill from most used", { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, enabled = filled != slot,
-                shorter = listOf("Fill most used"), spokenText = "Fill the empty parts from most used",
+                "Autofill", { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, enabled = filled != slot,
+                disabledReason = "Nothing left to fill", spokenText = "Fill the empty parts from most used",
             )
-            Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Live numbers: their credit in full, with the link to their site.
+            if (used.first.live) SourceLine(BATTLE_DATA_NAME, used.second, BATTLE_DATA_SITE)
+            else Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     PixelCard(Modifier.bringIntoViewRequester(abilityCard)) {
-        PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PixelText("Ability", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) // form label: Inter (F3)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
             view.abilities.forEach { a ->
                 val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
@@ -170,7 +178,8 @@ internal fun PokemonSheetContent(
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM })
         MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
         NatureField(slot.nature, { picker = Picker.NATURE })
-        MostUsedChips("natures", used?.first?.natures?.take(most)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = true)
+        // Live shares are the ladder's own; Smogon's are summed from the top spreads, so at least that much.
+        MostUsedChips("natures", used?.first?.natures?.take(most)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = used?.first?.live != true)
     }
     PixelCard {
         PixelText("Moves")
@@ -178,6 +187,10 @@ internal fun PokemonSheetContent(
             if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; picker = Picker.MOVE })
             else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
         }
+        // The Summary's own check, so a move it can't learn is flagged here too, where it gets changed.
+        val rosterIds = remember(state.roster) { state.roster.mapTo(HashSet()) { it.id } }
+        val moveBreaks = remember(data, rosterIds, state.team.slots, index) { data?.let { breaksIn(it, rosterIds, state.team.slots, index, SheetField.MOVES) }.orEmpty() }
+        moveBreaks.forEach { NoteRow(it) }
         MostUsedChips("moves", used?.first?.moves?.take(most * 2)?.map { (m, p) ->
             val at = slot.moves.indexOf(m.id)
             Option(m.name, p, at >= 0) {
@@ -193,7 +206,7 @@ internal fun PokemonSheetContent(
     PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             PixelText("Stat Points")
-            Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.table14)
+            Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.numberDense)
         }
         // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
         Column {
@@ -202,7 +215,7 @@ internal fun PokemonSheetContent(
     }
     view.stats?.let { stats ->
         PixelCard {
-            PixelText("Level ${state.rules.level} stats")
+            PixelText("Level ${state.rules.level}", style = MaterialTheme.pokiType.label.forLabel("Level ${state.rules.level}"))
             StatGrid(stats, slot.nature)
         }
     }
@@ -221,7 +234,7 @@ internal fun PokemonSheetContent(
         Picker.REPLACE -> ActionSheet("Replace which move?", view.moves.mapIndexed { i, m ->
             SheetAction(m?.name ?: "Move ${i + 1}", PixelIcons.swap) { actions.onMove(index, i, replacement) }
         }, close)
-        Picker.MORE -> ActionSheet(species.name, builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove), close)
+        Picker.MORE -> ActionSheet(displayName(species), builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove), close)
         null -> {}
     }
 }

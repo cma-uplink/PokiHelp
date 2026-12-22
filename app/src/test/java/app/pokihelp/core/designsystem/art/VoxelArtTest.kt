@@ -41,7 +41,7 @@ class VoxelArtTest {
     }
 
     @Test fun everyVoxelIconIs24ColourfulAndDistinct() {
-        assertEquals(17, VoxelIcons.all.size)
+        assertEquals(31, VoxelIcons.all.size) // 17 + the fourteen tool and place icons of spec F5
         assertEquals(VoxelIcons.all.keys, VoxelIcons.prisms.keys)
         VoxelIcons.all.forEach { (n, v) ->
             assertEquals(n, 24f, v.viewportWidth, 0f)

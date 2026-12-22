@@ -1,5 +1,8 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,7 +45,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
@@ -51,7 +54,6 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpSheet
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -118,6 +120,7 @@ private fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: M
  */
 @Composable
 private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean, width: Dp) {
+    HelpInTopBar(COMPARE_HELP, order = 1) // merged into the screen's one "?" in the top bar
     val title = MaterialTheme.typography.titleMedium
     val body = MaterialTheme.pokiType.body
     val measurer = rememberTextMeasurer()
@@ -140,7 +143,6 @@ private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean
             if (beside) versus("· vs", Modifier.weight(1f, fill = false))
         }
         if (full) {
-            HelpButton(COMPARE_HELP)
             PixelIconButton(PixelIcons.swap, "Swap A and B", actions::onSwapCompare)
         } else CompareMenu(actions)
         PixelIconButton(PixelIcons.cross, "Close compare", actions::onCloseCompare)
@@ -163,11 +165,11 @@ private fun CompareMenu(actions: CalcActions) {
     if (help) HelpSheet(COMPARE_HELP) { help = false }
 }
 
-/** "A" or "B" on a tile: A in the calm colour (saved), B in the gold of the live calc. */
+/** "A" or "B" on a tile: A in the calm colour (saved), B in the secondary colour (live); gold is only selection. */
 @Composable
 private fun SideBadge(label: String) {
     val c = MaterialTheme.colorScheme
-    PixelSurface(shape = PixelShapes.c2, color = if (label == "A") c.tertiaryContainer else c.primaryContainer) {
+    PixelSurface(shape = PixelShapes.c2, color = if (label == "A") c.tertiaryContainer else c.secondaryContainer) {
         Text(label, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.pokiType.cardTitle)
     }
 }
@@ -187,7 +189,7 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
         listOf(v.a, v.b).maxOf { measurer.measure(breakAfterHyphen(text(it)), style, constraints = Constraints(maxWidth = available)).lineCount }
     val name = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
     val body = MaterialTheme.pokiType.body
-    val nameLines = lines(name, px) { it.species.name }
+    val nameLines = lines(name, px) { displayName(it.species) }
     val moveLines = lines(body, px) { it.move.name }
     val itemLines = lines(body, itemPx) { it.itemName }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
@@ -196,16 +198,16 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
             // TalkBack hears the column as one sentence.
             Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = summary }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(side.species.spriteId, side.species.types.first(), 56.dp, contentDescription = null)
+                    SpriteSlot(side.species.spriteId, side.species.types.first(), Sprites.hero, contentDescription = null)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         SideBadge(side.label)
                         Text(sideWord(side.label), style = body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
                     }
                 }
-                WholeWords(side.species.name, name, minLines = nameLines)
+                WholeWords(displayName(side.species), name, minLines = nameLines)
                 if (full) {
                     WholeWords(side.move.name, body, minLines = moveLines)
-                    TypeChip(side.move.type, size = ChipSize.Sm)
+                    TypeChip(side.move.type, size = ChipSize.Full)
                     Spacer(Modifier.height(0.dp)) // 8dp, so the chip's shadow stays clear of the item tile
                     Row(horizontalArrangement = Arrangement.spacedBy(ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
                         side.itemId?.let { ItemTile(it, side.species.types.takeIf { side.species.isMega }, size = ITEM_TILE) } ?: Spacer(Modifier.height(ITEM_TILE))
@@ -214,8 +216,8 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
                 }
                 Spacer(Modifier.height(0.dp)) // 8dp to the numbers, which belong together
                 MiniHpBar(side.damage)
-                WholeWords(side.range, MaterialTheme.pokiType.table14.copy(fontWeight = FontWeight.Medium))
-                KoVerdictBadge(side.badge, side.kind, compact = true)
+                WholeWords(side.range, MaterialTheme.pokiType.numberDense.copy(fontWeight = FontWeight.Medium))
+                KoVerdictBadge(side.badge, side.kind, compact = true, hits = side.ko?.hits)
             }
         }
     }
@@ -228,9 +230,8 @@ private val ITEM_GAP = 6.dp
 @Composable
 private fun MiniHpBar(r: MoveDamage) {
     val seg = hpSegments(r)
-    val types = LocalPokiTypeColors.current
-    val safe = types["grass"].accent
-    val hatch = types["electric"].chip
+    val safe = HpBarColors.HpLeft
+    val hatch = HpBarColors.RollA
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
     Canvas(Modifier.fillMaxWidth().height(8.dp)) {
         val x0 = if (seg.safe > 0) maxOf(size.width * seg.safe.toFloat(), 2.dp.toPx()) else 0f
@@ -255,7 +256,7 @@ private fun VerdictBanner(verdict: CompareVerdict) {
         // A polite live region: TalkBack says the new verdict after an edit, once it has finished what it was saying.
         val spoken = (listOf(verdict.text + ".") + verdict.notes).joinToString(" ") { spokenKo(it) }
         Row(
-            Modifier.padding(horizontal = 10.dp, vertical = Spacing.sm).clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = spoken },
+            Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = spoken },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             PixelIcon(if (verdict.winner == CompareWinner.SAME) PixelIcons.info else PixelIcons.trophy, null)
@@ -280,7 +281,7 @@ private fun WholeWords(text: String, style: TextStyle, modifier: Modifier = Modi
 
 @Composable
 private fun IconLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) =
-    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelIcon(icon, null)
         Text(text, style = MaterialTheme.pokiType.body)
     }
@@ -327,13 +328,13 @@ private fun DiffTable(rows: List<DiffRow>, wide: Boolean) {
 @Composable
 private fun DiffCellView(cell: DiffCell, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        cell.species?.let { SpriteSlot(it.spriteId, it.types.first(), 40.dp, contentDescription = null) }
+        cell.species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, contentDescription = null) }
         Row(horizontalArrangement = Arrangement.spacedBy(ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
             cell.itemId?.let { ItemTile(it, cell.megaTypes, size = ITEM_TILE) }
             cell.status?.takeIf { it != Status.NONE }?.let { StatusIcon(it) }
             WholeWords(cell.text, MaterialTheme.pokiType.body, Modifier.weight(1f))
         }
-        cell.moveType?.let { TypeChip(it, size = ChipSize.Sm) }
+        cell.moveType?.let { TypeChip(it, size = ChipSize.Full) }
         cell.nature?.let { NatureArrows(it) }
     }
 }

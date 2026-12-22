@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
@@ -50,7 +51,12 @@ import app.pokihelp.core.domain.SearchStat
 import app.pokihelp.core.domain.label
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.rankWeight
+import app.pokihelp.feature.meta.rememberBestUsage
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -163,9 +169,34 @@ private fun FilterSheet(title: String, onDismiss: () -> Unit, content: @Composab
 
 private val STATS = SearchStat.entries
 
-/** Stat filter: a slim stat row, at least / at most, and a number box with − and +. [onAdd] gets the token ("spe>=100"). */
+/**
+ * What this sheet's kind has on now, each with Remove, and Remove all for more than one: the way back to nothing set.
+ * Removing keeps the sheet open, so another can still be added.
+ */
 @Composable
-fun StatFilterSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit) = FilterSheet("Stat filter", onDismiss) {
+private fun OnNow(on: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, onClear: () -> Unit) {
+    if (on.isEmpty()) return
+    Text("On now", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    on.forEach { f ->
+        Row(Modifier.fillMaxWidth().heightIn(min = Dense.rowMin), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(f.label, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
+            PixelIconButton(PixelIcons.cross, "Remove filter: ${f.label}", { onRemove(f) })
+        }
+        DashedDivider()
+    }
+    if (on.size > 1) PixelButton("Remove all", onClear, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+}
+
+/**
+ * Stat filter: a slim stat row, at least / at most, and a number box with − and +. [onAdd] gets the token ("spe>=100").
+ * [on]: the stat filters set now, listed first with Remove ([onRemove], [onClear] for all).
+ */
+@Composable
+fun StatFilterSheet(
+    onAdd: (String) -> Unit, onDismiss: () -> Unit,
+    on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}, onClear: () -> Unit = {},
+) = FilterSheet("Stat filter", onDismiss) {
+    OnNow(on, onRemove, onClear)
     var stat by rememberSaveable { mutableStateOf(SearchStat.SPE) }
     var atLeast by rememberSaveable { mutableStateOf(true) }
     var text by rememberSaveable { mutableStateOf("100") }
@@ -176,8 +207,8 @@ fun StatFilterSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit) = FilterShee
         // BST lives on a different scale, so switching to or from it resets the value.
         if ((STATS[i] == SearchStat.BST) != bst) text = if (STATS[i] == SearchStat.BST) "500" else "100"
         stat = STATS[i]
-    }, showCheck = false)
-    SegmentedControl(listOf("At least", "At most"), if (atLeast) 0 else 1, { atLeast = it == 0 }, showCheck = false)
+    })
+    SegmentedControl(listOf("At least", "At most"), if (atLeast) 0 else 1, { atLeast = it == 0 })
     val step = if (bst) 10 else 5
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         PixelIconButton(PixelIcons.minus, "Lower ${stat.label}", { text = ((value ?: 0) - step).coerceIn(range).toString() }, enabled = (value ?: 0) > range.first)
@@ -187,8 +218,9 @@ fun StatFilterSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit) = FilterShee
         PixelIconButton(PixelIcons.plus, "Raise ${stat.label}", { text = ((value ?: 0) + step).coerceIn(range).toString() }, enabled = (value ?: 0) < range.last)
     }
     PixelButton(
-        if (value == null) "Type a number" else "Add ${stat.label} ${if (atLeast) "≥" else "≤"} $value",
+        if (value == null) "Type a number" else "Add filter",
         { value?.let { onAdd(statToken(stat, atLeast, it)) } }, Modifier.fillMaxWidth(), enabled = value != null, icon = PixelIcons.plus,
+        spokenText = if (value == null) "Type a number" else "Add ${stat.label} ${if (atLeast) "at least" else "at most"} $value",
     )
 }
 
@@ -202,26 +234,68 @@ private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: Str
     BasicTextField(
         value, onValueChange,
         modifier.heightIn(min = Dense.searchHeight).semantics { contentDescription = label }
-            .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
-        textStyle = MaterialTheme.pokiType.table14.copy(color = c.onSurface, textAlign = TextAlign.Center), singleLine = true,
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
+        textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface, textAlign = TextAlign.Center), singleLine = true,
         cursorBrush = SolidColor(c.onSurface), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { inner -> Box(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), contentAlignment = Alignment.Center) { inner() } },
     )
 }
 
+/** How many names the move and ability sheets list before anything is typed. */
+private const val START_COUNT = 8
+
+/** Ability (or move) ids most used across [f], most first; empty without real usage. */
+fun popularIds(f: UsageFormat?, abilities: Boolean): List<String> {
+    f ?: return emptyList()
+    if (!f.rankOnly) return (if (abilities) f.abilityUsage else f.moveUsage).map { it.id }
+    // Live data has no format-wide counts: each Pokémon's own shares, weighed by its rank.
+    return f.pokemon.flatMap { m -> (if (abilities) m.abilities else m.moves).map { it.id to it.p * rankWeight(m.rank) } }
+        .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key }
+}
+
+/**
+ * What a name sheet lists before anything is typed: the [popular] ids that are in [options], else the first names A to Z.
+ * Ids in [skip] (filters on already) are left out.
+ */
+internal fun nameFilterStart(options: List<Pair<String, String>>, popular: List<String>, skip: Set<String>, n: Int = START_COUNT): List<Pair<String, String>> {
+    val byId = options.toMap()
+    val used = popular.mapNotNull { id -> byId[id]?.let { id to it } }
+    return (used.ifEmpty { options.sortedBy { it.second } }).filter { it.first !in skip }.take(n)
+}
+
+/** The current format's most used abilities or moves (see [popularIds]); empty until read and without real usage. */
+@Composable
+fun rememberPopularIds(data: GameData, abilities: Boolean): List<String> {
+    val container = LocalAppContainer.current
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    // A passive list: live sets only when already cached, never a request.
+    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = false)
+    return remember(best, abilities) { popularIds(realUsage(best), abilities) }
+}
+
 /**
  * A move or ability filter: a search box (focused on open) and the best 6 matches; a tap adds "[key]:id". [options] are id to name.
+ * Before anything is typed it lists the [popular] ones (most used first), or the first few A to Z without usage.
+ * [on]: the filters of this kind set now, listed first with Remove ([onRemove], [onClear] for all).
  */
 @Composable
-fun NameFilterSheet(title: String, placeholder: String, options: List<Pair<String, String>>, key: String, onAdd: (String) -> Unit, onDismiss: () -> Unit) =
+fun NameFilterSheet(
+    title: String, placeholder: String, options: List<Pair<String, String>>, key: String, onAdd: (String) -> Unit, onDismiss: () -> Unit,
+    on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}, onClear: () -> Unit = {}, popular: List<String> = emptyList(),
+) =
     FilterSheet(title, onDismiss) {
+        OnNow(on, onRemove, onClear)
         var query by rememberSaveable { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         PixelSearchBar(query, { query = it }, placeholder, onClear = { query = "" }, focusRequester = focus)
         val q = normalizeForSearch(query)
-        val matches = remember(q, options) { if (q.isEmpty()) emptyList() else rankByName(options, q, 6) { it.second } }
+        val skip = remember(on) { on.mapNotNullTo(HashSet()) { (it as? QueryFilter.Learns)?.move?.id ?: (it as? QueryFilter.HasAbility)?.ability?.id } }
+        val matches = remember(q, options, popular, skip) { if (q.isEmpty()) nameFilterStart(options, popular, skip) else rankByName(options, q, 6) { it.second } }
+        if (q.isEmpty() && matches.isNotEmpty()) {
+            Text(if (popular.any { id -> options.any { it.first == id } }) "Most used" else "A to Z", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (q.isNotEmpty() && matches.isEmpty()) Text("No match. Check the spelling.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         matches.forEach { (id, name) ->
             Row(

@@ -10,10 +10,14 @@ import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.TeamEditBus
 import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.collectionDataStore
+import app.pokihelp.core.data.meta.BattleDataSource
+import app.pokihelp.core.data.meta.RankSnapshots
 import app.pokihelp.core.data.meta.MetaRepository
+import app.pokihelp.core.data.meta.refreshOnForeground
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSaver
@@ -36,10 +40,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 
 /** Manual dependency wiring for the whole app. */
 class AppContainer(context: Context) {
@@ -51,7 +62,8 @@ class AppContainer(context: Context) {
     val repository = DataRepository(
         bundled = { context.assets.open("champions.json").bufferedReader().use { it.readText() } },
         dir = File(context.filesDir, "data"),
-        fetcher = OkHttpFetcher(http),
+        // About 600 KB: 90 s for the whole download still allows a slow connection, and a stalled server ends as FAILED.
+        fetcher = OkHttpFetcher(http, callTimeout = 90.seconds),
         url = BuildConfig.DATA_URL,
     )
 
@@ -85,8 +97,17 @@ class AppContainer(context: Context) {
         bundled = { n -> context.assets.open("meta/$n").bufferedReader().use { it.readText() } },
         dir = File(context.filesDir, "meta"),
         // A whole-call limit and a 2 MB cap (spec: usage <= 600 KB): a slow or huge body can't hang or fill memory.
-        fetcher = OkHttpFetcher(http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build(), maxBytes = 2_000_000),
+        fetcher = OkHttpFetcher(http, maxBytes = 2_000_000, callTimeout = 60.seconds),
         baseUrl = BuildConfig.DATA_URL.substringBeforeLast('/'),
+        // Live ladder usage, fetched by the phone only. Out of Auto Backup, so no copy of their data leaves the device.
+        live = BattleDataSource(
+            fetcher = OkHttpFetcher(http, maxBytes = 1_000_000, callTimeout = 30.seconds), // rankings are about 30 KB
+            store = File(context.noBackupFilesDir, "battle-data"),
+            clock = System::currentTimeMillis,
+            gameData = { withTimeoutOrNull(60.seconds) { repository.data.filterNotNull().first() } },
+        ),
+        // The phone's own daily live ranks, for live movers: no-backup files, so they never leave the device.
+        snapshots = RankSnapshots(File(context.noBackupFilesDir, "rank-snapshots")),
     )
     val matches = MatchLogStore(context.matchesDataStore, StoreFile(context, "matches"))
     val seasons = SeasonStore(context.seasonsDataStore, StoreFile(context, "seasons"))
@@ -94,6 +115,12 @@ class AppContainer(context: Context) {
     val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory)
     init {
         appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
+        // Live rankings for the selected format only, each time the app comes on screen and when the toggle changes (a day apart at most).
+        val liveQuiet = CoroutineExceptionHandler { _, e -> Log.w("Meta", "Live ladder data stopped until the next start", e) }
+        appScope.launch(Dispatchers.IO + liveQuiet) {
+            val doubles = preferences.format.catch { }.map { it == BattleFormat.DOUBLES }.distinctUntilChanged()
+            refreshOnForeground(appOpen, doubles) { meta.refreshLive(it) }
+        }
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.
         appScope.launch(Dispatchers.IO) { app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
     }
@@ -102,7 +129,7 @@ class AppContainer(context: Context) {
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
     private val updateChecker = AppUpdateChecker(
-        fetcher = OkHttpFetcher(http), url = BuildConfig.RELEASES_URL,
+        fetcher = OkHttpFetcher(http, callTimeout = 60.seconds), url = BuildConfig.RELEASES_URL, // a small JSON, not the APK
         currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
     )
     val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope)

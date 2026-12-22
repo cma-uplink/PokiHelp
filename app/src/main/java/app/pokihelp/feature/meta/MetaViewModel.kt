@@ -7,6 +7,11 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.UpdateResult
+import app.pokihelp.core.data.meta.ShownUsage
+import app.pokihelp.core.data.meta.LiveMovers
+import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.asBest
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
@@ -34,18 +39,34 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The Usage, Movers and Teams tabs. [format] is null when the file has no numbers for the app's format. */
+/** The Usage tab's live ladder ranks ([updated] "2026-12-22", the day the site built them). */
+data class LiveUsage(val format: UsageFormat, val rows: List<UsageRow>, val updated: String)
+
+/** The Movers tab's live ladder moves since [since] (a snapshot day), for live data built on [updated]. */
+data class LiveMoverState(val since: String, val updated: String, val sections: MoverSections)
+
+/**
+ * The Usage, Movers and Teams tabs. [format] is null when the file has no numbers for the app's format. [live]: the Usage
+ * tab lists live ladder ranks instead of [rows]; Movers and the Watchlist keep the Smogon file, which has the shares and sets.
+ */
 data class MetaState(
     val doubles: Boolean, val file: UsageFile?, val format: UsageFormat?, val rows: List<UsageRow>, val movers: MoverSections,
-    val tournaments: TournamentFile?, val regulationNote: String?,
-)
+    val tournaments: TournamentFile?, val regulationNote: String?, val live: LiveUsage? = null,
+    /** Live movers once the phone has a snapshot 7 days old; the Movers tab shows them instead of [movers], never both. */
+    val liveMovers: LiveMoverState? = null,
+) {
+    /** The Teams tab's tournaments: Limitless lists Doubles events only, so Singles has none rather than Doubles teams. */
+    val events: List<Tournament> get() = if (doubles) tournaments?.tournaments.orEmpty() else emptyList()
+}
 
 /** The Watchlist tab. */
 sealed interface WatchUi {
@@ -53,8 +74,11 @@ sealed interface WatchUi {
     data object NoTeams : WatchUi
     data object NoUsage : WatchUi
     data class Problem(val title: String, val body: String) : WatchUi
-    /** [newIds]: rows that arrived with a newer usage file since this team's list was last shown. */
-    data class Ready(val team: Team, val rows: List<WatchRow>, val newIds: Set<String>) : WatchUi
+    /**
+     * [newIds]: rows that arrived with a newer usage file since this team's list was last shown. [best]: the usage the rows
+     * come from, for the source line; [trends]: its live movers (ladder places), empty for Smogon or without 7 days of history.
+     */
+    data class Ready(val team: Team, val rows: List<WatchRow>, val newIds: Set<String>, val best: BestUsage? = null, val trends: List<MoverRow> = emptyList()) : WatchUi
 }
 
 /** The open Fixes sheet: [groups] null while the brain works. */
@@ -69,18 +93,27 @@ const val UNUSABLE_MESSAGE = "This team uses something this app's data doesn't h
 /** How long a cold start may show the skeleton before "no data" counts as a real failure (the bundled files load in well under it). */
 const val LOAD_GRACE_MS = 3_000L
 
-/** Spec 8.2 snackbar words for Check now. */
-fun checkMessage(r: UpdateResult): String = when (r) {
-    UpdateResult.UPDATED -> "Updated meta data"
-    UpdateResult.UP_TO_DATE, UpdateResult.SKIPPED_RECENT -> "Meta data is up to date"
+/**
+ * Spec 8.2 snackbar words for Check now. [r] is the monthly files' result. Under [live] ranks it never says "up to date" for
+ * them: they are asked for again, but load at most once a day, so the check may not have changed them.
+ */
+fun checkMessage(r: UpdateResult, live: Boolean = false): String = when (r) {
     UpdateResult.FAILED -> "Couldn't check. Try again later."
+    UpdateResult.UPDATED -> if (live) "Updated the monthly files. Live ranks refresh once a day." else "Updated meta data"
+    UpdateResult.UP_TO_DATE, UpdateResult.SKIPPED_RECENT -> if (live) "Monthly files are up to date. Live ranks refresh once a day." else "Meta data is up to date"
 }
 
-fun buildMetaState(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean): MetaState {
+/**
+ * [shown]: MetaRepository.shownUsage for [doubles]; only live data changes anything, as the Usage tab's [MetaState.live].
+ * [movers]: MetaRepository.liveMovers, shown as [MetaState.liveMovers] while live ranks are shown.
+ */
+fun buildMetaState(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean, shown: ShownUsage? = null, movers: LiveMovers? = null): MetaState {
     val format = if (doubles) usage?.doubles else usage?.singles
     val rows = format?.let { usageRows(it, data) }.orEmpty()
-    val movers = format?.let { moverSections(rows, it) } ?: MoverSections(emptyList(), emptyList(), emptyList())
-    return MetaState(doubles, usage, format, rows, movers, tournaments, format?.let { regulationNote(it, data.regulation) })
+    val smogonMovers = format?.let { moverSections(rows, it) } ?: MoverSections(emptyList(), emptyList(), emptyList())
+    val live = shown?.takeIf { it.live }?.format?.let { LiveUsage(it, usageRows(it, data), shown.updated.orEmpty()) }
+    val liveMovers = movers?.takeIf { live != null }?.let { LiveMoverState(it.since, it.updated, liveMoverSections(it, data)) }
+    return MetaState(doubles, usage, format, rows, smogonMovers, tournaments, format?.let { regulationNote(it, data.regulation) }, live, liveMovers)
 }
 
 enum class CopyResult { COPIED, NOT_SAVED, UNUSABLE }
@@ -92,8 +125,18 @@ suspend fun copyTournamentTeam(save: suspend ((List<Team>) -> List<Team>) -> Boo
     return if (ok) CopyResult.COPIED else CopyResult.NOT_SAVED
 }
 
-/** The "New on list" store key: per team and per format, so Singles and Doubles never overwrite each other. */
-fun seenKey(teamId: String, doubles: Boolean): String = (if (doubles) "doubles_" else "singles_") + teamId
+/**
+ * The "New on list" version: the Smogon file's own (yyyyMMddN), or the live site's build day in the same shape. Each source
+ * keeps its own record ([seenKey]), so a live version is only ever compared with an older live one.
+ */
+fun watchVersion(best: BestUsage, fileVersion: Long?): Long =
+    if (best.live) best.updated.orEmpty().filter(Char::isDigit).take(8).toLongOrNull()?.times(10) ?: 0L else fileVersion ?: 0L
+
+/**
+ * The "New on list" store key: per team, per format and per source, so Singles and Doubles never overwrite each other, and a
+ * cold start's Smogon list then the live one never marks their differences as new. The Smogon key keeps its old shape.
+ */
+fun seenKey(teamId: String, doubles: Boolean, live: Boolean = false): String = (if (doubles) "doubles_" else "singles_") + (if (live) "live_" else "") + teamId
 
 /** Spec 6.11 step 5 for one team and format: the rows a newer file added since the last look, then this look is stored. */
 suspend fun newMarksFor(
@@ -158,14 +201,28 @@ class MetaViewModel(
     loadGraceMs: Long = LOAD_GRACE_MS,
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    /** MetaRepository.shownUsage: what the Usage tab lists (live ladder ranks when usable). */
+    private val shown: (doubles: Boolean) -> Flow<ShownUsage?> = { flowOf(null) },
+    /** MetaRepository.refreshLive: Check now asks for live ranks again too (BattleDataSource's once-a-day limit still applies). */
+    private val refreshLive: suspend (doubles: Boolean) -> Boolean = { false },
+    /** MetaRepository.liveMovers: rank changes from the phone's own snapshots, once one is 7 days old (local files only). */
+    private val liveMovers: suspend (doubles: Boolean) -> LiveMovers? = { null },
+    /** The Watchlist's usage (MetaRepository.bestUsage: live sets when usable); null reads [usage], the Smogon file. */
+    private val watchUsage: ((doubles: Boolean) -> Flow<BestUsage?>)? = null,
 ) : ViewModel() {
     // False for the first moments of a cold start: no file yet then means "still loading", not "couldn't load".
     private val settled = flow { emit(false); delay(loadGraceMs); emit(true) }
     private val doubles = format.catch { emit(BattleFormat.DOUBLES) }.map { it == BattleFormat.DOUBLES }.distinctUntilChanged()
+    // Paired with its format, so a toggle never shows the other format's live list for a frame.
+    private val shownNow = doubles.flatMapLatest { d -> shown(d).catch { emit(null) }.map { d to it } }
 
-    val state: StateFlow<MetaState?> = combine(usage, tournaments, doubles, settled) { u, t, d, ok -> if (u == null && t == null && !ok) null else Triple(u, t, d) }
-        .mapLatest { it?.let { (u, t, d) -> withContext(work) { buildMetaState(data, u, t, d) } } }
+    val state: StateFlow<MetaState?> = combine(usage, tournaments, shownNow, settled) { u, t, (d, sh), ok -> if (u == null && t == null && sh?.live != true && !ok) null else MetaInputs(u, t, d, sh) }
+        .mapLatest { it?.let { i -> val m = moversFor(i.doubles); withContext(work) { buildMetaState(data, i.usage, i.tournaments, i.doubles, i.shown, m) } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private data class MetaInputs(val usage: UsageFile?, val tournaments: TournamentFile?, val doubles: Boolean, val shown: ShownUsage?)
+
+    private suspend fun moversFor(doubles: Boolean): LiveMovers? = try { liveMovers(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
 
     /** The newest copy of every team: the saver's unsaved copy when there is one (as the editor loads it). */
     private val allTeams: Flow<TeamsState> = combine(teams, pending) { s, p -> s.copy(teams = s.teams.map { p[it.id] ?: it }) }
@@ -178,28 +235,33 @@ class MetaViewModel(
     private val newMarks = HashMap<String, Set<String>>()
 
     /** Only collected by the Watchlist tab, so the duels run (and the list counts as seen) only when it is shown. */
-    val watch: StateFlow<WatchUi> = combine(allTeams, _teamId, usage, doubles, settled) { t, id, u, d, ok -> if (u == null && !ok) null else WatchInput(t, id, u, d) }
+    private val watchBest: Flow<Pair<Boolean, BestUsage?>> = doubles.flatMapLatest { d -> (watchUsage?.invoke(d) ?: usage.map { it?.asBest(d) }).catch { emit(null) }.map { d to it } }
+
+    val watch: StateFlow<WatchUi> = combine(allTeams, _teamId, watchBest, usage, settled) { t, id, (d, u), file, ok -> if (u == null && !ok) null else WatchInput(t, id, u, d, file?.version) }
         .mapLatest { input -> input?.let { watchOf(it) } ?: WatchUi.Loading }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WatchUi.Loading)
 
-    private data class WatchInput(val teams: TeamsState, val teamId: String?, val usage: UsageFile?, val doubles: Boolean)
+    private data class WatchInput(val teams: TeamsState, val teamId: String?, val usage: BestUsage?, val doubles: Boolean, val fileVersion: Long?)
 
     private suspend fun watchOf(i: WatchInput): WatchUi {
         if (i.teams.error) return WatchUi.Problem("Couldn't read your teams", "Try again in a moment.")
         val team = i.teams.teams.firstOrNull { it.id == i.teamId } ?: i.teams.teams.firstOrNull() ?: return WatchUi.NoTeams
-        val format = (if (i.doubles) i.usage?.doubles else i.usage?.singles) ?: return WatchUi.NoUsage
-        if (team.slots.none { it.speciesId != null }) return WatchUi.Ready(team, emptyList(), emptySet())
+        val best = i.usage
+        val format = best?.format ?: return WatchUi.NoUsage
+        // Live risers only from live history: without a 7-day snapshot a live list is the top 12, never Smogon's movers.
+        val movers = if (best.live) moversFor(i.doubles)?.rows.orEmpty() else null
+        if (team.slots.none { it.speciesId != null }) return WatchUi.Ready(team, emptyList(), emptySet(), best, movers.orEmpty())
         val rows = try {
-            withContext(work) { watchlistFor(format, data, team.slots, i.doubles) { ensureActive() } }
+            withContext(work) { watchlistFor(format, data, team.slots, i.doubles, { ensureActive() }, movers) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             return WatchUi.Problem("Watchlist unavailable", "Something in the data couldn't be worked out. Try another team.")
         }
-        val version = i.usage!!.version
-        val key = "${team.id}@$version@${i.doubles}"
-        val marks = newMarks.getOrPut(key) { newMarksFor(rows, version, seenKey(team.id, i.doubles), seen, markSeen) }
-        return WatchUi.Ready(team, rows, marks.intersect(rows.mapTo(HashSet()) { it.candidate.id }))
+        val version = watchVersion(best, i.fileVersion)
+        val key = "${team.id}@$version@${i.doubles}@${best.live}"
+        val marks = newMarks.getOrPut(key) { newMarksFor(rows, version, seenKey(team.id, i.doubles, best.live), seen, markSeen) }
+        return WatchUi.Ready(team, rows, marks.intersect(rows.mapTo(HashSet()) { it.candidate.id }), best, movers.orEmpty())
     }
 
     fun onTeam(id: String) { _teamId.value = id }
@@ -210,14 +272,17 @@ class MetaViewModel(
     private val _checking = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
-    /** Check now: both files, ignoring the 6 h wait; one tap at a time. */
+    /** Check now: both files, ignoring the 6 h wait, and the live ranks (even when not shown, so a failed first try can recover); one tap at a time. */
     fun onCheck() {
         if (_checking.value) return
         _checking.value = true
+        val live = state.value?.live != null
+        val shownDoubles = state.value?.doubles
         viewModelScope.launch {
             val r = try { check(true) } catch (e: CancellationException) { throw e } catch (e: Exception) { UpdateResult.FAILED }
+            val gotLive = try { refreshLive(shownDoubles ?: doubles.first()) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             _checking.value = false
-            _messages.tryEmit(MetaMessage(checkMessage(r)))
+            _messages.tryEmit(MetaMessage(checkMessage(r, live || gotLive)))
         }
     }
 

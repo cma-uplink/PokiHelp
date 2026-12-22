@@ -138,16 +138,20 @@ internal object PixelIconsHd {
     }
 
     /** Green clockwise circular arrow: a 4px ring open at the top right, its head at the open end pointing clockwise. */
-    val refresh by lazy {
+    private val refreshMask by lazy {
         val o = 14.5 // ring centre (not `c`, which would hide the glyph helper)
         val a = Math.toRadians(-75.0) // tune: where the ring ends
         fun at(r: Double, t: Double = 0.0) = (o + r * cos(a) - t * sin(a)) to (o + r * sin(a) + t * cos(a))
         val head = listOf(at(5.0), at(15.0), at(10.0, 11.0)) // tune: a long head, so it reads as an arrow at 24dp
-        c("refresh", shape(30, 30) { x, y ->
+        shape(30, 30) { x, y ->
             val deg = Math.toDegrees(atan2(y - o, x - o))
             (hypot(x - o, y - o) in 8.0..12.0 && deg !in -75.0..-15.0) || inPolygon(head, x.toDouble(), y.toDouble())
-        }, VoxelIcons.GREEN)
+        }
     }
+    val refresh by lazy { c("refresh", refreshMask, VoxelIcons.GREEN) }
+
+    /** Blue anticlockwise arrow: the refresh ring mirrored, nothing inside, so it reads at 16dp. */
+    val restore by lazy { c("restore", refreshMask.map { it.reversed() }, VoxelIcons.BLUE) }
 
     /** Two purple sheets: a solid front sheet and a 4px frame of the sheet behind, 2px clear between them. */
     val copy by lazy {
@@ -372,7 +376,7 @@ internal object PixelIconsHd {
     /** Every twin by contract name: one for each of the [PixelIcons]. */
     val all: Map<String, ImageVector> by lazy {
         mapOf(
-            "starFilled" to starFilled, "calc" to calc, "compare" to compare, "swap" to swap, "refresh" to refresh,
+            "starFilled" to starFilled, "calc" to calc, "compare" to compare, "swap" to swap, "refresh" to refresh, "restore" to restore,
             "copy" to copy, "cross" to cross, "plus" to plus, "minus" to minus, "info" to info,
             "home" to home, "dex" to dex, "teams" to teams, "meta" to meta, "search" to search, "settings" to settings,
             "back" to back, "chevronDown" to chevronDown, "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown,

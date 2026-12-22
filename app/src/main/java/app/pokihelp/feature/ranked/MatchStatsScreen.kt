@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
@@ -45,11 +47,10 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -122,20 +123,21 @@ fun MatchStatsContent(
     val preview = remember(shown) { byTheirPreview(shown) }
     val brought = remember(shown) { byTheirBrought(shown).associateBy { it.key } }
     var allTheirs by rememberSaveable { mutableStateOf(false) }
-    fun name(id: String) = data.speciesById[id]?.name ?: id
+    fun name(id: String) = displayName(data, id)
+    HelpInTopBar(StatsHelp)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
-            SectionCard("Overall", icon = ProIcons.trophy, trailing = { HelpButton(StatsHelp) }) {
+            SectionCard("Overall") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
                     PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
                 }
                 if (chips.size > 1 || team != null) MatchTeamRow(chips, team, onTeam)
-                Text(overall, style = t.table14)
+                Text(overall, style = t.numberDense)
             }
             if (shown.isEmpty()) {
                 EmptyState(BittoPose.NoTeams, "No matches yet", "Log a match after you play, or use the battle tracker.")
@@ -188,16 +190,16 @@ private fun StatLine(
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(breakAfterHyphen(title), style = t.body)
             Text(detail ?: (games + if (r.wl.ties > 0) ", ${r.wl.ties} tied" else ""), style = t.body, color = c.onSurfaceVariant)
             if (r.smallSample) StatusTag("Small sample", PixelIcons.info, StatusTone.NEUTRAL)
         }
         val (rate, score) = rateText(r.wl).let { it.substringBefore(" (") to it.substringAfter(" (", "").removeSuffix(")") }
         Column(horizontalAlignment = Alignment.End) {
-            Text(rate, style = t.table14)
-            if (score.isNotEmpty()) Text(score, style = t.table14, color = c.onSurfaceVariant)
+            Text(rate, style = t.numberDense)
+            if (score.isNotEmpty()) Text(score, style = t.numberDense, color = c.onSurfaceVariant)
         }
     }
 }

@@ -1,5 +1,8 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.Confidence
+import app.pokihelp.core.designsystem.confidenceOf
+import app.pokihelp.core.designsystem.components.ConfidenceDots
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -18,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -62,7 +65,7 @@ internal val RefSaver: Saver<Ref?, Any> = Saver(save = { r -> r?.let { listOf(it
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LogSheetFrame(title: String, onDismiss: () -> Unit, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
-    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PixelBottomSheet(onDismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -98,19 +101,20 @@ private fun WhoRows(data: GameData, s: TrackerSession, refs: List<Ref>, onPick: 
 @Composable
 private fun RefRow(data: GameData, s: TrackerSession, r: Ref, note: String? = null, onClick: () -> Unit) {
     val sp = (if (r.mine) s.slots.getOrNull(r.index)?.speciesId else s.oppPreview.getOrNull(r.index))?.let(data.speciesById::get)
-    ChoiceRow(refName(data, s, r), note, { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = null) }, onClick)
+    ChoiceRow(refName(data, s, r), note, { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", Sprites.inline, contentDescription = null) }, onClick = onClick)
 }
 
 /** A 48dp tappable row: a picture, a name and a short note ("seen", "80%"). */
 @Composable
-private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> Unit)? = null, confidence: Confidence? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         picture?.invoke()
         Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
-        note?.let { Text(it, style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        note?.let { Text(it, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (confidence != null) ConfidenceDots(confidence, showWord = true)
     }
 }
 
@@ -172,7 +176,7 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
                 s.slots[w.index].moves.filterNotNull().forEach { id -> ChoiceRow(moveName(data, id), null) { pickMove(w, id) } }
             } else {
                 st.opp?.get(w.index)?.belief?.moves.orEmpty().sortedWith(compareBy({ !it.revealed }, { -it.p })).filter { it.revealed || it.p >= 0.05 }.forEach { g ->
-                    ChoiceRow(moveName(data, g.moveId), if (g.revealed) "seen" else guess(g.p)) { pickMove(w, g.moveId) }
+                    ChoiceRow(moveName(data, g.moveId), if (g.revealed) "seen" else pct(g.p), confidence = if (g.revealed) null else confidenceOf(g.p)) { pickMove(w, g.moveId) }
                 }
                 DashedDivider()
                 val sp = data.speciesById[s.oppPreview[w.index]]
@@ -210,12 +214,12 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
     LogSheetFrame(if (w == null) "Whose item?" else "${refName(data, s, w)}'s item", onDismiss, if (w == null) null else ({ who = null })) {
         if (w == null) { WhoRows(data, s, activeRefs(st.read)) { who = it }; return@LogSheetFrame }
         if (w.mine) {
-            PixelButton("Used up or lost", { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }, Modifier.fillMaxWidth())
+            PixelButton("Used up", { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }, Modifier.fillMaxWidth(), spokenText = "Used up or lost")
             return@LogSheetFrame
         }
         PixelFilterChip("It's gone now (used up or knocked off)", gone, { gone = !gone })
         fun pick(id: String?) { log(LoggedEvent.Item(w, id, gone = gone)); onDismiss() }
-        st.opp?.get(w.index)?.itemShares.orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), guess(it.p), { ItemIcon(data, it.value) }) { pick(it.value) } }
+        st.opp?.get(w.index)?.itemShares.orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), pct(it.p), { ItemIcon(data, it.value) }, confidenceOf(it.p)) { pick(it.value) } }
         ChoiceRow("No item", null) { pick(null) }
         ChoiceRow("Gone, but I didn't see which", null) { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }
         DashedDivider()
@@ -336,8 +340,8 @@ internal fun EndGameSheet(state: EndState, onSave: (MatchResult, String, Boolean
         if (state == EndState.ConfirmDrop) HonestyNote(FULL_DROPS_OLDEST)
         val confirm = state == EndState.ConfirmDrop
         PixelButton(
-            if (confirm) "Save and remove the oldest" else "Save", { result?.let { onSave(it, note, confirm) } }, Modifier.fillMaxWidth(),
-            enabled = result != null && state != EndState.Saving, shorter = if (confirm) listOf("Save, drop oldest") else emptyList(),
+            if (confirm) "Replace oldest" else "Save", { result?.let { onSave(it, note, confirm) } }, Modifier.fillMaxWidth(),
+            enabled = result != null && state != EndState.Saving,
             spokenText = if (confirm) "Save and remove your oldest match" else "Save to the match log",
         )
     }
@@ -349,5 +353,5 @@ internal fun PasteSheet(onUse: (String) -> Unit, onDismiss: () -> Unit) = LogShe
     var text by rememberSaveable { mutableStateOf("") }
     Text("Showdown text or an open team sheet. Items, abilities and moves it lists count as seen.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     PixelTextBox(text, { text = it.take(6000) }, "Their team text", "Garchomp @ Choice Scarf…", singleLine = false)
-    PixelButton("Use this text", { onUse(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
+    PixelButton("Use text", { onUse(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank(), spokenText = "Use this text")
 }

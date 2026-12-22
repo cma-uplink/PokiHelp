@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -44,8 +45,8 @@ fun ReasonLine(reason: Reason, modifier: Modifier = Modifier) {
         Tone.BAD -> PixelIcons.warn to c.error
         Tone.INFO -> PixelIcons.info to c.onSurfaceVariant
     }
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-        PixelIcon(icon, null, Modifier.padding(top = 4.dp), size = 12.dp, tint = tint)
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        PixelIcon(icon, null, Modifier.padding(top = 4.dp), size = Dense.glyph, tint = tint)
         Text(reason.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
     }
 }
@@ -53,7 +54,7 @@ fun ReasonLine(reason: Reason, modifier: Modifier = Modifier) {
 /** Up to [max] reasons, stacked tight. */
 @Composable
 fun ReasonList(reasons: List<Reason>, max: Int = Int.MAX_VALUE, modifier: Modifier = Modifier) =
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) { reasons.take(max).forEach { ReasonLine(it) } }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) { reasons.take(max).forEach { ReasonLine(it) } }
 
 /**
  * A title (wraps by words) with its action on the same row, at the end, as a compact secondary button (36dp tile, 48dp
@@ -67,7 +68,7 @@ fun ActionRow(
 ) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val stacked = maxWidth < stackUnder * LocalDensity.current.fontScale
     @Composable fun Button() = PixelButton(button, onClick, style = PixelButtonStyle.Secondary, shorter = shorter, spokenText = spokenButton)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { title() }
             if (!stacked) Button()

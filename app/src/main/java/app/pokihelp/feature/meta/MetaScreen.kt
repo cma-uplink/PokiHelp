@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -36,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,9 +48,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.BATTLE_DATA_LINK_LABEL
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
+import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -62,7 +66,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
@@ -74,13 +78,17 @@ import app.pokihelp.feature.pro.sourceNote
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 
 /** Gates the Meta tab and the tournament screen (P1, P2). PT5 sets it to true in its last commit. */
 const val META_READY = true
 
 val META_TABS = listOf("Usage", "Movers", "Teams", "Watchlist")
 const val LADDER_NOTE = "From Pokémon Showdown ladder battles, not in-game ranked."
+const val RANK_ONLY_NOTE = "This source ranks Pokémon by how often they are used, without percentages."
 const val DOUBLES_ONLY = "Tournament teams are Doubles only."
+const val SINGLES_TEAMS_BODY = "The tournaments listed here are all Doubles, so there are no Singles teams to show."
 const val LOAD_TITLE = "Meta data couldn't load"
 const val LOAD_BODY = "Check your connection, then tap Check now."
 
@@ -101,6 +109,10 @@ fun MetaScreen(
                     data, container.meta.usage, container.meta.tournaments, container.preferences.format, container.teams.teams,
                     container.teamSaver.pending, container.brainHub.brains(data), container.meta::checkForUpdate, container.teams::update,
                     container.teamEdits::apply, store::seen, store::markSeen, { UUID.randomUUID().toString() },
+                    shown = container.meta::shownUsage, // the Usage tab; the file above stays for Movers and the Watchlist's duels
+                    refreshLive = container.meta::refreshLive,
+                    liveMovers = container.meta::liveMovers,
+                    watchUsage = { d -> container.meta.bestUsageFlow(data, TOP_THREATS).map { it.of(d) } },
                 )
             }
         },
@@ -121,6 +133,7 @@ fun MetaScreen(
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { DetailTabRequest.request(id, DetailTab.USAGE); onOpenPokemon(id) }
     }
     val writing by vm.writing.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(0) }
     val lists = List(META_TABS.size) { rememberLazyListState() }
     Box(Modifier.fillMaxSize()) {
@@ -133,17 +146,20 @@ fun MetaScreen(
                 val fontScale = LocalDensity.current.fontScale
                 val listRows = usageRowPlan(content.value, fontScale)
                 val cardRows = usageRowPlan((content - narrowPad(Dense.cardPad, Dense.cardPadNarrow) * 2).value, fontScale)
-                when {
-                    s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
-                    tab == 2 -> TeamsTab(s, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament)
-                    s.format == null -> LoadProblem(lists[tab], checking, vm::onCheck)
-                    tab == 0 -> UsageTab(s, lists[0], listRows, checking, vm::onCheck, openUsage)
-                    tab == 1 -> MoversTab(s, lists[1], cardRows, checking, vm::onCheck, openUsage)
-                    else -> WatchlistTab(vm, s, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
+                when (metaBody(s, tab)) {
+                    MetaBody.LOADING -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+                    MetaBody.TEAMS -> TeamsTab(s!!, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament) {
+                        scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) }
+                    }
+                    MetaBody.LOAD_PROBLEM -> LoadProblem(lists[tab], checking, vm::onCheck)
+                    MetaBody.NO_MONTHLY -> NoMonthly(lists[tab])
+                    MetaBody.USAGE -> UsageTab(s!!, lists[0], listRows, checking, vm::onCheck, openUsage)
+                    MetaBody.MOVERS -> MoversTab(s!!, lists[1], cardRows, checking, vm::onCheck, openUsage)
+                    MetaBody.WATCHLIST -> WatchlistTab(vm, s!!, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -168,6 +184,38 @@ internal fun UsageHeader(s: MetaState, checking: Boolean, onCheck: () -> Unit) {
     )
 }
 
+/** The Usage tab's header over live ladder ranks: the credit their API rules ask for, in full, linked to their site. */
+@Composable
+private fun LiveHeader(live: LiveUsage, checking: Boolean, onCheck: () -> Unit) = LiveRanksHeader(live.updated, checking, onCheck)
+
+/** The live credit header for a tab built on live ranks built on [updated] (Usage, live Movers, a live Watchlist). */
+@Composable
+internal fun LiveRanksHeader(updated: String, checking: Boolean, onCheck: () -> Unit) =
+    LiveSourceHeader(liveHeaderText(updated), BATTLE_DATA_SITE, BATTLE_DATA_LINK_LABEL, listOf(RANK_ONLY_NOTE), checking, onCheck, Capped)
+
+/** What a Meta tab shows for [s]; [tab] is the index in [META_TABS]. */
+enum class MetaBody { LOADING, TEAMS, LOAD_PROBLEM, NO_MONTHLY, USAGE, MOVERS, WATCHLIST }
+
+fun metaBody(s: MetaState?, tab: Int): MetaBody = when {
+    s == null -> MetaBody.LOADING
+    tab == 2 -> MetaBody.TEAMS
+    s.format == null && s.live == null -> MetaBody.LOAD_PROBLEM
+    tab == 0 -> MetaBody.USAGE
+    tab == 1 && s.liveMovers != null -> MetaBody.MOVERS // the phone's own 7 days of live ranks need no monthly file
+    // Live ranks but no monthly file for this format: Movers and the Watchlist need its shares and sets, not a connection.
+    s.format == null -> MetaBody.NO_MONTHLY
+    tab == 1 -> MetaBody.MOVERS
+    else -> MetaBody.WATCHLIST
+}
+
+const val NO_MONTHLY_TITLE = "No monthly numbers for this format"
+const val NO_MONTHLY_BODY = "Movers and the Watchlist use Smogon's monthly numbers, which this format doesn't have yet. The Usage tab shows the live ranks."
+
+@Composable
+private fun NoMonthly(list: LazyListState) = MetaList(list) {
+    item { EmptyState(BittoPose.Sleeping, NO_MONTHLY_TITLE, NO_MONTHLY_BODY, Capped) }
+}
+
 @Composable
 private fun LoadProblem(list: LazyListState, checking: Boolean, onCheck: () -> Unit) = MetaList(list) {
     item {
@@ -180,12 +228,13 @@ private fun LoadProblem(list: LazyListState, checking: Boolean, onCheck: () -> U
 @Composable
 private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(s.rows, query) { filterRows(s.rows, query) }
-    val top = s.rows.firstOrNull()?.mon?.usage ?: 0.0
+    val rows = s.live?.rows ?: s.rows
+    val shown = remember(rows, query) { filterRows(rows, query) }
+    val top = rows.firstOrNull()?.mon?.usage ?: 0.0
     MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
-        item(key = "header") { UsageHeader(s, checking, onCheck) }
+        item(key = "header") { s.live?.let { LiveHeader(it, checking, onCheck) } ?: UsageHeader(s, checking, onCheck) }
         item(key = "search") {
-            PixelSearchBar(query, { query = it }, "Search ${s.rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header), onClear = { query = "" })
+            PixelSearchBar(query, { query = it }, "Search ${rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header), onClear = { query = "" })
         }
         if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped) }
         itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
@@ -199,6 +248,7 @@ private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, c
 
 @Composable
 private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+    s.liveMovers?.let { return LiveMoversTab(it, list, rowPlan, checking, onCheck, onOpen) }
     val f = s.format!!
     val top = s.rows.firstOrNull()?.mon?.usage ?: 0.0
     val m = s.movers
@@ -207,35 +257,62 @@ private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, 
         item(key = "compare") { Body(listOfNotNull(compareMonth(f)?.let { "$it." }, compareNote(f)).joinToString(" ").ifEmpty { "Only one month of numbers so far." }, Capped) }
         if (m.isEmpty) item(key = "flat") { Body("No big changes since last month.", Capped) }
         else {
-            moverCard("rising", "Rising", m.rising, top, rowPlan, onOpen)
-            moverCard("falling", "Falling", m.falling, top, rowPlan, onOpen)
-            moverCard("new", "New this month", m.new, top, rowPlan, onOpen)
+            // Rising and Falling go by the change, so a usage rank beside them read as an unsorted list; New goes by rank and keeps it.
+            moverCard("rising", "Rising", m.rising, top, rowPlan, onOpen, showRank = false)
+            moverCard("falling", "Falling", m.falling, top, rowPlan, onOpen, showRank = false)
+            moverCard("new", "New", m.new, top, rowPlan, onOpen, showRank = true)
         }
     }
 }
 
-private fun LazyListScope.moverCard(key: String, title: String, rows: List<UsageRow>, top: Double, rowPlan: UsageRowPlan, onOpen: (String) -> Unit) = item(key = key) {
+/** Movers from live ranks alone: places moved on the ladder since a snapshot at least 7 days old, never Smogon's months. */
+@Composable
+private fun LiveMoversTab(m: LiveMoverState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+    val sections = m.sections
+    MetaList(list) {
+        item(key = "header") { LiveRanksHeader(m.updated, checking, onCheck) }
+        item(key = "compare") { Body(liveCompareText(m.since), Capped) }
+        if (sections.isEmpty) item(key = "flat") { Body("No big changes on the ladder since then.", Capped) }
+        else {
+            // Rising and Falling go by places moved; New goes by rank and keeps it, as with Smogon's movers.
+            moverCard("rising", "Rising", sections.rising, 0.0, rowPlan, onOpen, showRank = false, none = LIVE_NONE)
+            moverCard("falling", "Falling", sections.falling, 0.0, rowPlan, onOpen, showRank = false, none = LIVE_NONE)
+            moverCard("new", "New", sections.new, 0.0, rowPlan, onOpen, showRank = true, none = LIVE_NONE)
+        }
+    }
+}
+
+private const val LIVE_NONE = "None since then."
+
+private fun LazyListScope.moverCard(
+    key: String, title: String, rows: List<UsageRow>, top: Double, rowPlan: UsageRowPlan, onOpen: (String) -> Unit, showRank: Boolean,
+    none: String = "None this month.",
+) = item(key = key) {
     SectionCard(title, Capped) {
-        if (rows.isEmpty()) Body("None this month.")
-        rows.forEach { r -> UsageRowItem(r, top, rowPlan, { onOpen(r.id) }) }
+        if (rows.isEmpty()) Body(none)
+        rows.forEach { r -> UsageRowItem(r, top, rowPlan, { onOpen(r.id) }, showRank = showRank) }
     }
 }
 
 @Composable
 private fun TeamsTab(
     s: MetaState, data: GameData, list: LazyListState, checking: Boolean, onCheck: () -> Unit, writing: Boolean,
-    onCopy: (Tournament, app.pokihelp.core.data.meta.TourTeam) -> Unit, onOpen: (String) -> Unit,
+    onCopy: (Tournament, app.pokihelp.core.data.meta.TourTeam) -> Unit, onOpen: (String) -> Unit, onDoubles: () -> Unit,
 ) {
     val file = s.tournaments
-    val events = file?.tournaments.orEmpty()
+    val events = s.events
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     MetaList(list) {
+        // Tournaments are Doubles only: Singles says so and offers 2v2 instead of listing Doubles teams under 1v1.
+        if (!s.doubles) {
+            item(key = "doubles") { EmptyState(BittoPose.Sleeping, DOUBLES_ONLY, SINGLES_TEAMS_BODY, Capped) { PixelButton("Show Doubles", onDoubles) } }
+            return@MetaList
+        }
         if (file == null || events.isEmpty()) {
             item { EmptyState(BittoPose.Error, LOAD_TITLE, LOAD_BODY, Capped) { PixelButton(if (checking) "Checking" else "Check now", onCheck, enabled = !checking) } }
             return@MetaList
         }
         item(key = "header") { TournamentHeader(file, events.size, checking, onCheck) }
-        if (!s.doubles) item(key = "doubles") { Body(DOUBLES_ONLY, Capped) }
         items(events.chunked(perRow), key = { row -> row.first().id }) { row ->
             Row(Capped, horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                 row.forEach { t -> EventCard(t, data, writing, { team -> onCopy(t, team) }, { onOpen(t.id) }, Modifier.weight(1f)) }

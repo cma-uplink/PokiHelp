@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.SheetAction
@@ -22,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,6 +55,8 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -61,7 +64,7 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
@@ -90,11 +93,11 @@ fun HistoryScreen(data: GameData, teamId: String, onCompare: (a: String, b: Stri
         val s = state
         when {
             s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).heightIn(min = 240.dp))
-            s.teamsError -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen Bitto, then try again.")
+            s.teamsError -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
             s.current == null -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
             else -> HistoryContent(s, onRestore = vm::restore, onName = { v, label -> vm.rename(teamId, v, label) }, onCompare = onCompare)
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -123,7 +126,7 @@ fun HistoryContent(
     if (first != null) PixelCard(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block)) {
         Text("Pick a version to compare with, or compare with now", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Compare with now", { onCompare(first.id, "now"); picking = null }, icon = PixelIcons.compare, shorter = listOf("With now"))
+            PixelButton("Compare now", { onCompare(first.id, "now"); picking = null }, icon = PixelIcons.compare, shorter = listOf("With now"), spokenText = "Compare with now")
             PixelButton("Cancel", { picking = null }, style = PixelButtonStyle.Secondary)
         }
     }
@@ -192,7 +195,7 @@ private fun VersionRow(
         }
     }
     if (menu) ActionSheet(time, listOf(
-        SheetAction("Restore", PixelIcons.refresh, "Make this the current team. The current team is kept in History.", onRestore),
+        SheetAction("Restore", AppIcons[IconMeaning.Restore], "Make this the current team. The current team is kept in History.", onRestore),
         SheetAction("Compare", PixelIcons.compare, "See what changed between this and another version.", onCompare),
         SheetAction(if (v.label == null) "Name" else "Rename", PixelIcons.star, "Give this version a name so it is easy to find.", onName),
     )) { menu = false }
@@ -216,10 +219,10 @@ private fun NameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -
             BasicTextField(
                 name, { name = it.take(VERSION_LABEL_MAX) },
                 Modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).semantics { contentDescription = "Version name" }
-                    .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
+                    .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
                 textStyle = MaterialTheme.pokiType.body.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
                 decorationBox = { inner ->
-                    Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                         if (name.isEmpty()) Text("For example: Before the Rain swap", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                         inner()
                     }

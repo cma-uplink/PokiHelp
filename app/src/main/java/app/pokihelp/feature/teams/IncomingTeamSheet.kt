@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -92,8 +94,8 @@ private fun IncomingContent(s: IncomingState, question: String, action: String, 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 s.pokemon.forEach { sp ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                        SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
-                        Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = t.body)
+                        SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, contentDescription = null)
+                        Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = t.body)
                     }
                 }
             }

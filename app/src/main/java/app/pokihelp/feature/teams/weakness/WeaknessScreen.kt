@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.clickable
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,14 +53,13 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
@@ -116,7 +116,7 @@ fun WeaknessScreen(data: GameData, teamId: String, type: String, onOpenMatchFind
                 onOpenPokemon = onOpenPokemon,
             )
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -130,18 +130,18 @@ internal fun WeaknessContent(
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         TypeChips(s.chips, type, onType)
-        SectionCard("Your team", icon = VoxelIcons.teams) {
+        SectionCard("Your team") {
             s.detail.members.forEach { m -> MemberRow(data, m, onOpenPokemon) }
         }
-        SectionCard("Threats that use $type", icon = VoxelIcons.shield, trailing = { SampleTag() }) {
+        SectionCard("Threats", trailing = { SampleTag() }) {
             when {
                 !s.hasMeta -> Body("No sample teams to check.")
                 s.detail.threats.isEmpty() -> Body("No sample threat carries a $type move.")
                 else -> s.detail.threats.forEach { ThreatBlock(data, s, it, onOpenPokemon) }
             }
         }
-        SectionCard("How to fix", icon = VoxelIcons.types) { Fixes(data, s, onFix, onOpenPokemon) }
-        PixelButton("Browse all Pokémon that resist $type", onBrowse, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search)
+        SectionCard("Fixes") { Fixes(data, s, onFix, onOpenPokemon) }
+        PixelButton("Browse all", onBrowse, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Browse all Pokémon that resist $type")
     }
 }
 
@@ -158,9 +158,9 @@ private fun Body(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 private fun SubTitle(text: String) =
-    PixelText(text, Modifier.padding(top = Spacing.xs).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE)
+    PixelText(text, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.label.forLabel(text), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE)
 
-private fun GameData.name(speciesId: String?) = speciesId?.let { speciesById[it]?.name ?: it }.orEmpty()
+private fun GameData.name(speciesId: String?) = speciesId?.let { displayName(this, it) }.orEmpty()
 
 /** Sprite, name and a tappable row that opens the Pokémon; [content] sits beside the name and drops under it when short of room. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -207,8 +207,8 @@ private fun MemberRow(data: GameData, m: MemberExposure, onOpenPokemon: (String)
 private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onOpenPokemon: (String) -> Unit) {
     val threat = use.threat.speciesId?.let(data.speciesById::get)
     val move = data.movesById[use.moveId]?.name ?: use.moveId
-    val title = "${threat?.name ?: use.threat.speciesId.orEmpty()} · $move"
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val title = "${threat?.let(::displayName) ?: use.threat.speciesId.orEmpty()} · $move"
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val from = if (LocalMetaSource.current.isSample) "${use.metaTeamName} sample team" else use.metaTeamName
         SpeciesRow(threat, title, "$title, from $from", threat?.let { { onOpenPokemon(it.id) } }, sub = from)
         if (use.hits.isEmpty()) Body("Nobody on your team is weak to it.")
@@ -217,15 +217,15 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val indent = Dense.listSprite + Spacing.sm // under the threat's name, past its sprite
             val table = maxWidth - indent >= 260.dp * LocalDensity.current.fontScale
-            Column(Modifier.padding(start = if (table) indent else 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.padding(start = if (table) indent else 0.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 use.hits.forEach { hit ->
                     val member = data.name(s.team.slots.getOrNull(hit.slot)?.let { battleSpecies(data, it)?.id ?: it.speciesId })
                     val range = hitRange(hit)
                     val spoken = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$member: ${hit.text}, $range" }
                     @Composable fun Name(m: Modifier) = Text(breakAfterHyphen(member), m.realName(member), style = MaterialTheme.pokiType.body)
                     @Composable fun Verdict() {
-                        KoVerdictBadge(badgeText(hit.ko), hit.kind, compact = true)
-                        Text(range, Modifier.widthIn(min = 96.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+                        KoVerdictBadge(badgeText(hit.ko), hit.kind, compact = true, hits = hit.ko?.hits)
+                        Text(range, Modifier.widthIn(min = 96.dp), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
                     }
                     if (table) Row(spoken, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         Name(Modifier.weight(1f)); Verdict()
@@ -301,7 +301,7 @@ private fun ColumnScope.Fixes(data: GameData, s: WeaknessUi.Ready, onFix: (Fix) 
 @Composable
 private fun ResisterRow(data: GameData, sug: Suggestion, swapOut: String?, onApply: () -> Unit, onOpenPokemon: (String) -> Unit) {
     val sp = data.speciesById[sug.candidate.speciesId]
-    val name = sp?.name ?: sug.candidate.speciesId
+    val name = sp?.let(::displayName) ?: sug.candidate.speciesId
     val gain = gainText(sug.gain)
     val owned = if (sug.candidate.owned) "" else ", not owned"
     FixRow(

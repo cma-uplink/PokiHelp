@@ -1,11 +1,15 @@
 package app.pokihelp.feature.speed
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.MetaSpeed
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.damage.applyStage
@@ -142,7 +146,7 @@ data class TeamSpeedRow(val species: Species, val speed: Int, val scarf: Boolean
 
 /** What TalkBack reads for a team row: name, Speed, Scarf, verdict. */
 fun teamRowSpoken(r: TeamSpeedRow): String =
-    "${r.species.name}. Speed ${r.speed}" + (if (r.scarf) ", Choice Scarf" else "") + "." + (r.order?.let { " ${speedVerdict(it)}." } ?: "")
+    "${displayName(r.species)}. Speed ${r.speed}" + (if (r.scarf) ", Choice Scarf" else "") + "." + (r.order?.let { " ${speedVerdict(it)}." } ?: "")
 
 /**
  * Each member's Speed from its saved build (SP clamped to the rules, nature, Choice Scarf when held; the Mega's base Speed when it
@@ -207,9 +211,19 @@ data class SpeedUiState(
     val inputs: SpeedInputs, val entries: List<SpeedEntry>, val roster: List<Species>,
     val pinned: Species?, val pinnedBase: Int, val pinnedValue: Int,
     val teams: List<Team> = emptyList(), val team: Team? = null, val teamRows: List<TeamSpeedRow> = emptyList(),
-    /** The pin against the top 50 of the real usage (All Pokémon, Spe only); [usage] is kept for the source line. */
-    val meta: MetaSpeedShare? = null, val usage: UsageFile? = null, val doubles: Boolean = true,
+    /** The pin against the top 50 of the real usage (All Pokémon, Spe only); [usage] (live or Smogon, this format's) is kept for the source line. */
+    val meta: MetaSpeedShare? = null, val usage: BestUsage? = null, val doubles: Boolean = true,
 )
+
+/**
+ * The source of a meta speed line in one word, for a row with no room for the source line: "Ladder" (live), the usage file's
+ * label ("Smogon", "Sample"), or null with no usage. The full source line, credit and link sit one tap away.
+ */
+fun usageTag(b: BestUsage?): String? = when {
+    b?.format == null -> null
+    b.live -> "Ladder"
+    else -> b.label
+}
 
 /** "Outspeeds 71% of top 50, ties 2"; in Trick Room the slower side moves first, so it counts the faster ones. Ties are their own count. */
 fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
@@ -223,11 +237,16 @@ fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
  * [MetaSpeed]'s top list, with [weather] doubling each meta Pokémon whose most used ability doubles Speed in it (Swift Swim
  * in Rain...), so the pin's own weather ability is matched on their side. Tailwind is not applied: it doubles everyone.
  */
-fun metaSpeedIn(speed: Int, weather: Weather, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? {
-    val base = MetaSpeed.outspeedShare(speed, doubles, data, usage) ?: return null
+@androidx.annotation.VisibleForTesting // the app reads bestUsage's format (the overload below); tests build a usage file
+fun metaSpeedIn(speed: Int, weather: Weather, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? =
+    metaSpeedIn(speed, weather, data, if (doubles) usage?.doubles else usage?.singles)
+
+/** [metaSpeedIn] against [format] (live, rank-only, or the Smogon file's). */
+fun metaSpeedIn(speed: Int, weather: Weather, data: GameData, format: UsageFormat?): MetaSpeedShare? {
+    val base = MetaSpeed.outspeedShare(speed, data, format) ?: return null
     if (weather == Weather.NONE) return base
     // Keyed by the species id MetaSpeed resolved (a usage id can name the species by another key, or a Mega by its base).
-    val mons = (if (doubles) usage?.doubles else usage?.singles)?.pokemon.orEmpty()
+    val mons = format?.pokemon.orEmpty()
         .mapNotNull { m -> (data.speciesById[m.id] ?: m.base?.let(data.speciesById::get))?.let { it.id to m } }.toMap()
     val all = (base.outspeeds + base.ties + base.outspedBy)
         .map { e -> if (doublesSpeedIn(mons[e.id]?.abilities?.maxByOrNull { it.p }?.id, weather)) e.copy(speed = e.speed * 2) else e }
@@ -239,7 +258,7 @@ fun metaSpeedIn(speed: Int, weather: Weather, doubles: Boolean, data: GameData, 
 /** Tailwind and Trick Room only mean something for Spe; they are ignored for every other stat. */
 fun buildSpeedState(
     data: GameData, inputs: SpeedInputs, roster: List<Species> = speedRoster(data), teams: List<Team> = emptyList(),
-    usage: UsageFile? = null, doubles: Boolean = true,
+    usage: BestUsagePair? = null, doubles: Boolean = true,
 ): SpeedUiState {
     val kind = inputs.kind
     val spe = kind == StatKind.SPE
@@ -257,6 +276,7 @@ fun buildSpeedState(
     val team = teams.firstOrNull { it.id == inputs.teamId } ?: teams.firstOrNull()
     val teamRows = if (inputs.teamMode && team != null) teamSpeedRows(data, team.slots, value.takeIf { pinned != null }, inputs.myTailwind, trickRoom, weather) else emptyList()
     // Tailwind doubles the whole list, so it is left out here: the meta Speeds are unmodified.
-    val meta = if (spe && !inputs.teamMode && pinned != null) metaSpeedIn(effectiveSpeed(base, own), weather, doubles, data, usage) else null
-    return SpeedUiState(inputs, entries, roster, pinned, base, value, teams, team, teamRows, meta, usage, doubles)
+    val best = usage?.of(doubles)
+    val meta = if (spe && !inputs.teamMode && pinned != null) metaSpeedIn(effectiveSpeed(base, own), weather, data, best?.format) else null
+    return SpeedUiState(inputs, entries, roster, pinned, base, value, teams, team, teamRows, meta, best, doubles)
 }

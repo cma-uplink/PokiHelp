@@ -68,7 +68,7 @@ fun TeamCard(
                 }
                 Text(shown, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (score != null) Text(score.toString(), style = MaterialTheme.pokiType.number22)
+            if (score != null) Text(score.toString(), style = MaterialTheme.pokiType.numberDense)
             trailing?.invoke()
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {

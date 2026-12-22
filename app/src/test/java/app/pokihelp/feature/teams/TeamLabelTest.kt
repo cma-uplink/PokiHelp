@@ -18,7 +18,7 @@ class TeamLabelTest {
     }
 
     private fun fits(names: List<String>, widthDp: Float, scale: Float, pad: Float) =
-        teamsFitAsChips(names.map { AppFonts.departure(it, LabelSp, minOf(scale, ChromeMaxFontScale)) }, pad, widthDp)
+        teamsFitAsChips(names.map { AppFonts.pixel(it, LabelSp, minOf(scale, ChromeMaxFontScale)) }, pad, widthDp)
 
     @Test fun chipsOnlyWhenOneRowHoldsThem() {
         assertTrue(fits(listOf("Rain", "Sun"), 300f, 1.3f, 8f))

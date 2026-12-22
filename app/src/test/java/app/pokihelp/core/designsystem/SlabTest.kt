@@ -73,7 +73,7 @@ class SlabTest {
         }
         with(PokiDarkExtended) {
             assertEquals(Color(0xFF262A58), slabFill); assertEquals(Color(0xFF363C78), slabHi)
-            assertEquals(Color(0xFF15183A), slabStep1); assertEquals(Color(0xFF0B0D26), slabStep2)
+            assertEquals(Color(0xFF15183A), slabStep1); assertEquals(Color(0xFF2E3466), slabStep2)
         }
         for (e in listOf(PokiLightExtended, PokiDarkExtended)) {
             assertEquals(Color(0xFFFFE38A), e.accentHi); assertEquals(Color(0xFFC99418), e.accentStep1); assertEquals(Color(0xFF8A5E00), e.accentStep2)

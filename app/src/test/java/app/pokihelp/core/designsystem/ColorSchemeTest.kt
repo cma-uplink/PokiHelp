@@ -18,7 +18,7 @@ class ColorSchemeTest {
     @Test fun darkSchemeMatchesHandoff() {
         assertEquals(Color(0xFF0C0D26), PokiDarkColors.surface)
         assertEquals(Color(0xFFFFC83D), PokiDarkColors.primary)
-        assertEquals(Color(0xFF04051A), PokiDarkColors.outline)
+        assertEquals(Color(0xFF7479AE), PokiDarkColors.outline)
     }
 
     @Test fun unnamedRolesFollowHandoffSurfaces() {
@@ -78,7 +78,7 @@ class ColorSchemeTest {
             assertEquals(Color(0xFFEFE6D0), surfaceContainer)
             assertEquals(Color(0xFFE8DCC2), surfaceContainerHigh)
             assertEquals(Color(0xFFE0D2B4), surfaceContainerHighest); assertEquals(Color(0xFFE0D2B4), surfaceVariant)
-            assertEquals(Color(0xFFC9B994), outlineVariant)
+            assertEquals(Color(0xFFC4B48E), outlineVariant)
         }
         assertEquals(Color(0xFF0C0D26), PokiDarkColors.background) // dark unchanged
     }

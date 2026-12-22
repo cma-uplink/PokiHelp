@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import androidx.compose.animation.AnimatedVisibility
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
@@ -9,9 +10,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 
 import app.pokihelp.core.designsystem.components.PixelButton
 
-import app.pokihelp.core.designsystem.art.VoxelIcons
 
-import app.pokihelp.core.designsystem.components.VoxelIcon
 
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
@@ -50,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -57,9 +57,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.feature.meta.loadWhenRanked
+import app.pokihelp.core.domain.META_SPEED_TOP
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.feature.prep.PREP_READY
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.ProDense
@@ -88,10 +91,17 @@ fun CalcScreen(
         factory = viewModelFactory {
             initializer {
                 val p = container.preferences
-                CalcViewModel(data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory, usageFile = container.meta.usage)
+                // Meta sets and "Outspeeds X% of the top 50" read live sets once the top 50 are held, else the Smogon file.
+                CalcViewModel(
+                    data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory,
+                    usage = container.meta.bestUsageFlow(data, META_SPEED_TOP),
+                    loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
+                )
             }
         },
     )
+    // The top-50 load waits only while this screen is started: a calc left on the back stack never starts it later.
+    LifecycleStartEffect(vm) { vm.onScreen(true); onStopOrDispose { vm.onScreen(false) } }
     val state by vm.state.collectAsStateWithLifecycle()
     // "Open in calc" from the detail screen. The VM ignores species until its saved format has loaded,
     // so wait for the first state; the calc's own roster rules still apply.
@@ -137,44 +147,38 @@ fun CalcScreen(
 private fun CalcProTools(onOpenTool: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(Modifier.padding(horizontal = screenPadding())) {
-        PixelButton("Pro tools", { open = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars, spokenText = "Pro tools: optimize, vs the meta, KO odds")
+        PixelButton("Pro tools", { open = true }, style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.AllTools], spokenText = "Pro tools: optimize, vs the meta, KO odds")
     }
     if (open) ActionSheet(
         "Pro tools",
         listOf(
-            SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onOpenTool(Routes.optimizer()) },
-            SheetAction("Vs the meta", PixelIcons.meta, "This attacker against the top threats") { onOpenTool(Routes.massCalc()) },
-            SheetAction("KO odds", PixelIcons.calc, "KO chances over two turns") { onOpenTool(Routes.KO_ODDS) },
+            SheetAction("Optimize SP", AppIcons[IconMeaning.Optimizer], "Stat Points that meet your goals") { onOpenTool(Routes.optimizer()) },
+            SheetAction("Vs the meta", AppIcons[IconMeaning.VsMeta], "This attacker against the top threats") { onOpenTool(Routes.massCalc()) },
+            SheetAction("KO odds", AppIcons[IconMeaning.KoOdds], "KO chances over two turns") { onOpenTool(Routes.KO_ODDS) },
         ),
     ) { open = false }
 }
 
 /** Spec ruling 2. Stat tiers and Counters open their own screens; the others are tabs here. */
-enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse calc"), SAVED("Saved"), TIERS("Stat tiers"), COUNTERS("Counters") }
-
-/** Each tool's voxel identity, in the nav icon family. */
-private val TOOL_ICONS = mapOf(
-    CalcTool.DAMAGE to VoxelIcons.calc, CalcTool.REVERSE to VoxelIcons.tiers, CalcTool.SAVED to VoxelIcons.data,
-    CalcTool.TIERS to VoxelIcons.meta, CalcTool.COUNTERS to VoxelIcons.shield,
-)
-private val TOOL_VOXEL = 20.dp
+// "Reverse", not "Reverse calc": Damage, Reverse and Saved must fit beside "?" on a phone (it was clipped to "Sa…").
+enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse"), SAVED("Saved"), TIERS("Stat tiers"), COUNTERS("Counters") }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
+    HelpInTopBar(helpFor(selected)) // the top bar's "?"; the tab row ends with its last chip
     // Density pass: one scrolling row, like the Field presets (was a FlowRow that took two rows on phones). The tabs that stay
-    // here (Damage, Reverse calc, Saved) come first, so the selected chip is always in view.
-    // The help button stays put at the end while the chips scroll.
+    // here (Damage, Reverse, Saved) come first, so the selected chip is always in view.
     Row(Modifier.fillMaxWidth().padding(end = screenPadding()), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = screenPadding(), end = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             CalcTool.entries.forEach { t ->
-                PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = { VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
+                // Labels only (spec F5): the icons doubled other meanings, and the selected tab shows by fill and border, not a check.
+                PixelFilterChip(t.label, t == selected, { onSelect(t) })
             }
         }
-        HelpButton(helpFor(selected))
     }
 }
 
@@ -227,7 +231,10 @@ fun CalcContent(
                     ProResultCard(state, card)
                     ProStatsTable(state, card)
                 } else ResultCard(state, card)
-                SpreadCard(state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) }, card)
+                SpreadCard(
+                    state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) },
+                    { actions.onField(withOneTarget(state.inputs.field, it)) }, card,
+                )
                 if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
                 else ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
                 Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -245,7 +252,13 @@ fun CalcContent(
                         style = if (comparing) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
                         icon = if (comparing) PixelIcons.check else PixelIcons.compare,
                     )
-                    PixelButton("Save", actions::onSave, icon = PixelIcons.starFilled)
+                    // A lasting sign that this calc is saved (the snackbar goes): "Saved" with a filled star until an input changes.
+                    val savedNow = isSaved(saved, state.inputs)
+                    PixelButton(
+                        if (savedNow) "Saved" else "Save", actions::onSave, Modifier.semantics { selected = savedNow },
+                        style = if (savedNow) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
+                        icon = if (savedNow) PixelIcons.starFilled else PixelIcons.star,
+                    )
                     ShareCalcButton(actions)
                 }
                 CalcFootnote(card)
@@ -255,7 +268,7 @@ fun CalcContent(
     when (picker) {
         Picker.ATTACKER -> SpeciesPickerSheet(state.attackerRoster, { actions.onSpecies(CalcSide.ATTACKER, it); picker = null }, { picker = null })
         Picker.DEFENDER -> SpeciesPickerSheet(state.roster, { actions.onSpecies(CalcSide.DEFENDER, it); picker = null }, { picker = null })
-        Picker.MOVE -> MovePickerSheet(state.moves, { actions.onMove(it); picker = null }, { picker = null })
+        Picker.MOVE -> MovePickerSheet(state.moves, { actions.onMove(it); picker = null }, { picker = null }, doubles = state.inputs.field.doubles)
         Picker.FOE2 -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.FOE2, it); picker = null }, { picker = null })
         Picker.ALLY -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.ALLY, it); picker = null }, { picker = null })
         null -> {}

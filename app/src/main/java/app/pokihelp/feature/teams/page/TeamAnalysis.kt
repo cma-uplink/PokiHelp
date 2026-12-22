@@ -3,6 +3,8 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.TopThreats
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.damage.Terrain
@@ -32,9 +34,14 @@ sealed interface Foes {
     val edits: Map<String, TeamSlot>
     fun withEdits(edits: Map<String, TeamSlot>): Foes
 
-    /** The format's top Pokémon, most used first, each with its most used set from [usage]. [label]: the real usage file's name ("Smogon"), or null for the sample teams. */
+    /**
+     * The format's top Pokémon, most used first, each with its most used set from [usage]. [label]: the real usage file's name
+     * ("Smogon"), [BATTLE_DATA_NAME] for the live ladder, or null for the sample teams. [updated]: the day the site built live
+     * ladder data ("2026-12-22"); null for Smogon and the samples.
+     */
     data class Top(
         val ids: List<String>, val label: String? = null, val usage: UsageFormat? = null, override val edits: Map<String, TeamSlot> = emptyMap(),
+        val updated: String? = null,
     ) : Foes {
         override fun withEdits(edits: Map<String, TeamSlot>) = copy(edits = edits)
     }
@@ -43,6 +50,9 @@ sealed interface Foes {
         override fun withEdits(edits: Map<String, TeamSlot>) = copy(edits = edits)
     }
 }
+
+/** MetaRepository.topThreats as the top list. */
+fun TopThreats.asFoes(): Foes.Top = Foes.Top(ids, label, format, updated = updated)
 
 /**
  * One foe with the set it is judged by, [slot]. [fromUsage]: that is its most used real set, not a typical hard-hitting build.

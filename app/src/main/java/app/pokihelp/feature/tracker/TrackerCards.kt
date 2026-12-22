@@ -1,5 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.confidenceOf
+import app.pokihelp.core.designsystem.components.ConfidenceDots
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,10 +15,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.BestSourceLine
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -25,7 +27,6 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.RiskTag
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.teams.brainui.ReasonList
 import kotlinx.coroutines.delay
 
@@ -38,9 +39,8 @@ const val ADVISOR_NOTE = "Ideas, not a simulator: a one-turn guess with a fixed 
 
 /** The screen's one source line (spec 8.0): the shared compact row, or the Sample tag. */
 @Composable
-internal fun SourceRow(usage: UsageFile?, doubles: Boolean) {
-    val (label, text) = usageSource(usage, doubles) ?: return
-    SourceLine(label, text, usage?.sourceUrl)
+internal fun SourceRow(usage: BestUsagePair?, doubles: Boolean, appRegulation: String) {
+    usage?.of(doubles)?.let { BestSourceLine(it, selectedRegulation = appRegulation) }
 }
 
 /** Beside the numbers they qualify: what a status does that the engine leaves out. */
@@ -49,10 +49,10 @@ internal fun StatusWarnings(data: GameData, st: TrackerState) = statusWarnings(d
 
 /** Said when there is no usage for the format. */
 @Composable
-internal fun NoUsageNote(usage: UsageFile?, doubles: Boolean) {
+internal fun NoUsageNote(usage: BestUsagePair?, doubles: Boolean) {
     // The file loads just after the app starts: only say there is none once it had time to.
     val waited by produceState(false) { delay(USAGE_WAIT_MS); value = true }
-    noUsageNote(usage, doubles, waited)?.let { HonestyNote(it) }
+    noUsageNote(usage?.of(doubles), waited)?.let { HonestyNote(it) }
 }
 
 private const val USAGE_WAIT_MS = 3_000L
@@ -60,11 +60,11 @@ private const val USAGE_WAIT_MS = 3_000L
 /** Turn ideas (spec 6.4, 8.4): collapsed by default; the advisor's limits are always shown. */
 @Composable
 internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: IdeasState, onOpen: (Boolean) -> Unit) {
-    SectionCard("Turn ideas", icon = VoxelIcons.tiers) {
+    SectionCard("Turn ideas") {
         HonestyNote(ADVISOR_NOTE)
         PixelButton(
-            if (open) "Hide turn ideas" else "Show turn ideas", { onOpen(!open) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
-            icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf(if (open) "Hide" else "Show"),
+            if (open) "Hide ideas" else "Show ideas", { onOpen(!open) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
+            icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf(if (open) "Hide" else "Show"), spokenText = if (open) "Hide turn ideas" else "Show turn ideas",
         )
         if (!open) return@SectionCard
         StatusWarnings(data, st)
@@ -87,7 +87,8 @@ internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: I
                 Text("${k + 1}. " + actionsLine(data, idea.actions, mine, theirs, bench), style = MaterialTheme.pokiType.cardTitle)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     RiskTag(idea.risk)
-                    Text("One of yours faints first: ${guess(idea.lossChance)}", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("One of yours faints first: ${pct(idea.lossChance)}", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ConfidenceDots(confidenceOf(idea.lossChance), showWord = true)
                 }
                 ReasonList(idea.reasons, max = 3)
             }

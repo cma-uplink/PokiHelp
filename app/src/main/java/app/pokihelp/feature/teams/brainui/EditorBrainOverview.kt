@@ -13,6 +13,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -27,6 +28,10 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.mascotHeldCue
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -53,9 +58,20 @@ import kotlinx.coroutines.withContext
 /** Gates the brain in the editor and Best 6 (H6-H10). SP4 sets it to true in its last commit. */
 const val EDITOR_BRAIN_READY = true
 
-/** The Summary tab's grade with its strongest and weakest part. [left]: choices still open, so the grade isn't final. [pending]: the brain is still loading. */
+/**
+ * The Summary tab's grade with its strongest and weakest part. [left]: choices still open, so the grade isn't final. [pending]: the
+ * brain is still loading. [bigWeakness]: the Defense headline warns. [settled]: the grade and the weak spots are both this team's.
+ */
 @Composable
-fun GradeCard(score: TeamScore?, left: Int, pending: Boolean) = PixelCard {
+fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boolean = false, settled: Boolean = true) = PixelCard {
+    // The grade and the weak spots arrive apart: the mascot reacts to them together, never to a passing mood in between.
+    // Taps only: an automatic bubble would push the cards below while the user works through fixes.
+    val mascot = rememberMascotState(MascotScreen.TEAM, autoLines = false) // here, not in the grade row, so it outlives the wait for settled data
+    val held = remember { mutableStateOf<MascotCue?>(null) }
+    val latest = gradeCardCue(score?.grade, bigWeakness)
+    val ready = settled && score != null
+    val cue = mascotHeldCue(latest, ready, held.value)
+    if (ready) SideEffect { held.value = latest } // written after the composition commits, never from a discarded one
     val sample = score != null && usesSampleThreats(score)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelText("Team grade", Modifier.weight(1f).semantics { heading() }, maxLines = Int.MAX_VALUE)
@@ -64,7 +80,7 @@ fun GradeCard(score: TeamScore?, left: Int, pending: Boolean) = PixelCard {
     if (score == null && pending) BrainLoading()
     else if (score == null) BrainUnavailable()
     else {
-        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)))
+        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)), cue, mascot)
         if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
         if (sample) Text(LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ScoreDetails(score)
@@ -86,7 +102,7 @@ private fun ScoreDetails(score: TeamScore) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(name(p.part), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-                Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.table14)
+                Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.numberDense)
             }
             if (p.max > 0) PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f)) // the Mega part is a penalty only: no bar
             ReasonList(p.reasons)

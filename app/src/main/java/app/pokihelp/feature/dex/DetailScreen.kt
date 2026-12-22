@@ -74,8 +74,12 @@ import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.BattleFormat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -101,6 +105,7 @@ import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.OwnedToggleButton
 
 /** Builds the view model for [speciesId]. An unknown id (for example after a data update) shows a not-found state. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun DetailScreen(
     data: GameData,
@@ -123,13 +128,16 @@ fun DetailScreen(
         key = "detail-$speciesId-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                // The Usage tab follows the top bar's format and the newest meta files.
-                val meta = combine(container.preferences.format.catch { emit(BattleFormat.DOUBLES) }, container.meta.usage, container.meta.tournaments, container.meta.regulations) { f, u, t, r ->
-                    DetailMeta(f == BattleFormat.DOUBLES, u, t, r)
+                // The Usage tab follows the top bar's format, live ladder data when usable, and the newest meta files.
+                val doubles = container.preferences.format.catch { emit(BattleFormat.DOUBLES) }.map { it == BattleFormat.DOUBLES }.distinctUntilChanged()
+                val meta = doubles.flatMapLatest { d ->
+                    // The Smogon file stays for its sets while live ones load or after they fail.
+                    combine(container.meta.shownUsage(d), container.meta.usage, container.meta.tournaments, container.meta.regulations) { s, u, t, r -> DetailMeta(d, u, t, r, s) }
                 }
                 DetailViewModel(
                     data, speciesId, meta, container.preferences.favoriteSpecies, container.preferences::setFavorite,
                     container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId) ?: DetailTab.STATS,
+                    liveDetails = container.meta::liveDetails,
                 )
             }
         },
@@ -179,7 +187,6 @@ fun DetailContent(
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
     var viewer by rememberSaveable { mutableStateOf(false) }
-    val accent = LocalPokiTypeColors.current[state.species.types.first()].accent
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
     // Measured once here (not per row): the width a row gets is the screen less side insets, capped at MaxContentWidth.
@@ -193,7 +200,7 @@ fun DetailContent(
         item { Hero(state, actions, onBack, onOpenInCalc, onCompare, onMessage) { viewer = true } }
         item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions, accent) } }
+            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) } }
             DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
             DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name, onOpenCounters) { actions.onTab(DetailTab.MATCHUPS) } } }
             DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name) } }
@@ -289,7 +296,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                     if (state.inputs.shiny) PixelIcon(PixelIcons.sparkle, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton, tint = c.accent)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(dexNumber(s.num), style = MaterialTheme.pokiType.table14, color = c.onTint.copy(alpha = 0.8f))
+                    Text(dexNumber(s.num), style = MaterialTheme.pokiType.numberDense, color = c.onTint.copy(alpha = 0.8f))
                     if (!below) {
                         HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
                         HeroTags(state, actions, c)
@@ -303,7 +310,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             }
         }
         // Only when there are forms to pick; a compact bar, capped so it does not stretch across a tablet.
-        if (state.group.size >= 2) FormControl(state, actions, c, Modifier.padding(horizontal = screenPadding()).widthIn(max = 480.dp).fillMaxWidth())
+        if (state.group.size >= 2) FormControl(state, actions, Modifier.padding(horizontal = screenPadding()).widthIn(max = 480.dp).fillMaxWidth())
     } }
 }
 
@@ -314,7 +321,7 @@ private val HERO_SPRITE = 80.dp
 @Composable
 private fun HeroTags(state: DetailUiState, actions: DetailActions, c: TypeColor) =
     TypeChipFlow(lineGap = 0.dp) {
-        state.species.types.forEach { TypeChip(it, size = ChipSize.Sm) }
+        state.species.types.forEach { TypeChip(it, size = ChipSize.Full) }
         StatusBadge(state.species.isUpcoming)
         if (state.species.isUpcoming) NotInChampionsNote()
         ShinyToggle(state, actions, c)
@@ -324,24 +331,24 @@ private fun HeroTags(state: DetailUiState, actions: DetailActions, c: TypeColor)
 private fun HeroName(name: String, style: TextStyle, modifier: Modifier, color: Color) =
     Text(breakAfterHyphen(name), modifier.realName(name), style = style, color = color, textAlign = TextAlign.Start)
 
-/** A small "Shiny" chip (icon and word) in place of the full-width Normal/Shiny bar; its check shows when it is on. */
+/** A small "Shiny" chip (icon and word) in place of the full-width Normal/Shiny bar; its fill and 2dp edge show when it is on. */
 @Composable
 private fun ShinyToggle(state: DetailUiState, actions: DetailActions, c: TypeColor) = PixelFilterChip(
     "Shiny", state.inputs.shiny, { actions.onShiny(!state.inputs.shiny) },
     leading = if (state.inputs.shiny) null else ({ PixelIcon(PixelIcons.sparkle, null) }),
 )
 
+// The standard selection (gold fill and ink edge), not the type colour: type colours never mean "selected" (F2).
 @Composable
-private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
+private fun FormControl(state: DetailUiState, actions: DetailActions, modifier: Modifier) = SegmentedControl(
     state.group.map(::formLabel), state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier,
-    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
 )
 
 @Composable
 private fun StatusBadge(upcoming: Boolean) {
     Surface(shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(
-            Modifier.heightIn(min = 20.dp).padding(horizontal = 6.dp),
+            Modifier.heightIn(min = 20.dp).padding(horizontal = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             PixelIcon(if (upcoming) PixelIcons.clock else PixelIcons.check, null)

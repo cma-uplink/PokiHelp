@@ -7,7 +7,7 @@ object Rhythm {
     /** Between cards, controls and other blocks. */
     val block = 12.dp
     /** Above a section header. */
-    val section = 20.dp
+    val section = 24.dp
     /** Between a section header and its content. */
     val header = 8.dp
     /** Between items of one group. */

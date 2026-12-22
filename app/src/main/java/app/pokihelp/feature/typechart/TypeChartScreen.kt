@@ -1,5 +1,6 @@
 package app.pokihelp.feature.typechart
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.components.groupsShowSymbols
 import app.pokihelp.core.designsystem.Rhythm
@@ -66,10 +67,8 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelNumber
@@ -140,6 +139,7 @@ fun TypeChartContent(
 ) {
     val pan = rememberScrollState() // shared by the column axis and every row, so they pan as one
     val wide = LocalWidthClass.current != WidthClass.Compact
+    HelpInTopBar(TypeChartHelp)
     LazyColumn(
         modifier.fillMaxSize(),
         // No top padding: the sticky header pins at the very top, so no strip of rows shows above it.
@@ -148,7 +148,6 @@ fun TypeChartContent(
         item(key = "mode") {
             Row(Modifier.padding(top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SegmentedControl(listOf("Defending", "Attacking"), if (attackingMode) 1 else 0, { onMode(it == 1) }, Modifier.weight(1f))
-                HelpButton(TypeChartHelp)
             }
         }
         item(key = "lookup") {
@@ -167,7 +166,7 @@ fun TypeChartContent(
         }
         item(key = "matrix-title") {
             Column(Modifier.padding(top = Rhythm.section)) {
-                SectionHeader("Full chart", icon = VoxelIcons.types)
+                SectionHeader("Full chart")
                 Text(
                     "Rows attack, columns defend. Tap a cell, row or column to trace it.",
                     style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -235,7 +234,7 @@ private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<S
     PixelCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         TypeChipFlow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }, gap = Spacing.sm, lineGap = Spacing.xs) {
             Text(if (attackingMode) "Damage dealt by" else "Damage taken by", style = t.cardTitle)
-            picked.forEach { TypeChip(it, size = ChipSize.Sm) }
+            picked.forEach { TypeChip(it, size = ChipSize.Full) }
         }
         if (picked.isEmpty()) {
             Text(if (attackingMode) "Pick a type to see what it hits hard." else "Pick one or two types to see what hurts them.", style = t.body, color = muted)
@@ -263,7 +262,7 @@ private fun ResultRow(m: Double, word: String, types: List<String>, symbols: Boo
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text("$word · ${types.size}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TypeChipFlow {
-            types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = symbols) }
+            types.forEach { TypeChip(it, size = ChipSize.Full, symbol = symbols) }
         }
     }
 }
@@ -280,9 +279,9 @@ private fun MatrixHead(chart: TypeChart, row: Int, col: Int, pan: ScrollState, o
         ) {
             if (row >= 0 && col >= 0) {
                 val m = multiplier(chart, ALL_TYPES[row], listOf(ALL_TYPES[col]))
-                TypeChip(ALL_TYPES[row], size = ChipSize.Sm, symbol = false) // the axes show both symbols; the words need this line
+                TypeChip(ALL_TYPES[row], size = ChipSize.Full, symbol = false) // the axes show both symbols; the words need this line
                 Text("→", style = t.body)
-                TypeChip(ALL_TYPES[col], size = ChipSize.Sm, symbol = false)
+                TypeChip(ALL_TYPES[col], size = ChipSize.Full, symbol = false)
                 MultiplierBadge(m, small = true)
                 Text(attackWord(m), Modifier.weight(1f, fill = false), style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {

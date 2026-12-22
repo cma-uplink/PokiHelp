@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.pro.advisor
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
@@ -90,7 +91,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
     private val share = foes.minOfOrNull { it.share } ?: 1.0
     private val dists = IdentityHashMap<MoveDamage, Attack>()
     private fun dist(d: MoveDamage) = dists.getOrPut(d) { useDist(d) }
-    private fun name(id: String?) = id?.let { data.speciesById[it]?.name ?: it } ?: "?"
+    private fun name(id: String?) = id?.let { displayName(data, it) } ?: "?"
     private fun myName(m: Me) = name(m.mon.slot.speciesId)
     private fun foeName(f: Foe) = name(f.mon.speciesId)
     private fun foeAt(pos: Int) = foes.firstOrNull { it.pos == pos }
@@ -393,7 +394,8 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
     private fun switchValue(c: Cand, land: (FoeAction) -> Double, v: Value) {
         val m = c.me
         val k: MyMon = ctx.view.bench[c.bench]
-        val side = mySide(data, k) ?: return
+        // Coming in, its Intimidate goes off before their attacks land on it (the calc checks that Intimidate is its ability).
+        val side = mySide(data, k)?.copy(intimidate = true) ?: return
         val entry = koChance(attacksOn(m.pos, side, land) { _, _ -> 1.0 }, k.hp, k.maxHp, k.slot.item == "sitrusberry" && !k.itemGone)
         // Takes half or less from each foe's best move.
         val worst = foes.map { f -> f.moves.maxOfOrNull { mv -> f.sets.sumOf { s -> val d = ctx.theirs(s, mv, side); s.p * expected(dist(d)) * 100.0 / d.defenderHp } } ?: 0.0 }

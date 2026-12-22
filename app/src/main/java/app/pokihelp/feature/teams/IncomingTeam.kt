@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
@@ -36,7 +37,7 @@ import kotlin.coroutines.cancellation.CancellationException
 const val INCOMING_MAX_CHARS = 20_000
 private const val PASTE_MAX_BYTES = 100_000L
 
-const val NOT_A_TEAM = "This isn't a team. Use a team's Showdown text, a Bitto QR code or a pokepast.es link."
+const val NOT_A_TEAM = "This isn't a team. Use a team's Showdown text, a ${AppIdentity.APP_NAME} QR code or a pokepast.es link."
 
 /** What a share or link handed us. */
 sealed interface Incoming {

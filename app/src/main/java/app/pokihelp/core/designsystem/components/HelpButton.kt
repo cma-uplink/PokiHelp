@@ -1,6 +1,16 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import app.pokihelp.core.designsystem.Dense
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -32,12 +42,50 @@ import kotlin.math.hypot
  */
 data class HelpTopic(val title: String, val lines: List<String>, val example: String)
 
+/** Several topics on one screen become one: each topic's title, then its lines, in the order given; null when there are none. */
+fun mergeHelp(topics: List<HelpTopic>): HelpTopic? = when (topics.size) {
+    0 -> null
+    1 -> topics[0]
+    else -> HelpTopic(topics[0].title, topics.flatMap { listOf(it.title) + it.lines }, topics.joinToString("\n") { it.example })
+}
+
+/** What a screen's "?" in the top bar explains. The app shell provides it; screens add their topics with [HelpInTopBar]. */
+class TopBarHelp {
+    internal val topics = mutableStateListOf<Pair<Int, HelpTopic>>()
+    /** Sorted by each topic's order key (stable), so the sections never depend on which screen part recomposed first. */
+    val current: HelpTopic? get() = mergeHelp(topics.sortedBy { it.first }.map { it.second })
+}
+
+val LocalTopBarHelp = staticCompositionLocalOf<TopBarHelp?> { null }
+
+/** Puts [topic] behind the top bar's "?" while this screen is shown (a screen with several topics calls it once for each, with [order] rising from the top section to the bottom one). */
+@Composable
+fun HelpInTopBar(topic: HelpTopic, order: Int = 0) {
+    val bar = LocalTopBarHelp.current
+    DisposableEffect(bar, topic, order) {
+        val entry = order to topic
+        bar?.topics?.add(entry)
+        onDispose { bar?.topics?.remove(entry) }
+    }
+}
+
+/** The top bar's "?": no tile, a 48dp target; opens the same sheet as [HelpButton]. */
+@Composable
+internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(
+        modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Open help") { open = true }.semantics { contentDescription = "Help: ${topic.title}" },
+        contentAlignment = Alignment.Center,
+    ) { PixelIcon(HelpGlyph.question, null, size = Dense.glyphButton) }
+    if (open) HelpSheet(topic) { open = false }
+}
+
 /**
  * A 48dp [PixelIconButton] with an HD "?" glyph, read as "Help: <title>", that opens a small [PixelBottomSheet] with the
- * [topic]'s title, lines and example. Put it at the end of a card header or top bar.
+ * [topic]'s title, lines and example. Gallery only: screens put help in the top bar ([HelpInTopBar]), never on a card (F6).
  */
 @Composable
-fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier) {
+internal fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     PixelIconButton(HelpGlyph.question, "Help: ${topic.title}", { open = true }, modifier)
     if (open) HelpSheet(topic) { open = false }

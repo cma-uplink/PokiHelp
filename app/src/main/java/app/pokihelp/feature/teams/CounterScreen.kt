@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.sideSpeed
 import app.pokihelp.feature.teams.page.judge
 import app.pokihelp.core.designsystem.Rhythm
@@ -57,16 +60,22 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.loadWhenRanked
+import app.pokihelp.feature.meta.bestSourceText
+import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.MetaRepository
+import app.pokihelp.core.data.meta.liveSpreadPaired
+import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
+import app.pokihelp.core.data.meta.BestUsagePair
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -90,6 +99,7 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.KoResult
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SURE_KO
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.feature.calc.CalcInputs
@@ -101,7 +111,6 @@ import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
@@ -110,7 +119,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -118,6 +131,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
 const val DEFAULT_BUILD_NOTE = "No usage data for this Pokémon, so it gets a hard-hitting build: a nature and 32 SP for its better " +
@@ -157,6 +171,9 @@ fun editBuild(data: GameData, choice: CounterChoice, format: UsageFormat?, edit:
     return choice.copy(builds = choice.builds + (id to edit(base)))
 }
 
+/** The Smogon file's top set, under the threat. */
+const val MOST_USED_SET = "Most used set"
+
 data class CounterUiState(
     val threat: Species?,                    // the build's battle form
     val build: TeamSlot?,
@@ -165,6 +182,7 @@ data class CounterUiState(
     val threatMoves: Int,                    // supported damaging moves in the build
     val edited: Boolean,                     // the user changed the prefilled build
     val fromUsage: Boolean,                  // the prefilled build is the top real set
+    val setNote: String,                     // where the prefilled set comes from: Smogon's most used, or the ladder's choices (a typical nature and SP when guessed)
     val sourceLabel: String?, val sourceText: String?, val sourceUrl: String?,
     val items: List<Pair<Item, Double>>,     // the threat's most used items, with share
     val abilityShares: Map<String, Double>,
@@ -183,9 +201,9 @@ data class CounterUiState(
  * verdict rows, and with [CounterChoice.compare] the same rows with item B.
  */
 fun buildCounterState(
-    data: GameData, choice: CounterChoice, teams: List<Team>, doubles: Boolean, roster: List<Species>, usage: UsageFile?, checkCancel: () -> Unit = {},
+    data: GameData, choice: CounterChoice, teams: List<Team>, doubles: Boolean, roster: List<Species>, usage: BestUsage?, checkCancel: () -> Unit = {},
 ): CounterUiState {
-    val format = if (doubles) usage?.doubles else usage?.singles
+    val format = usage?.format
     val prefill = choice.threat?.let { prefillBuild(data, it, format) }
     val build = choice.threat?.let(choice.builds::get) ?: prefill?.first
     val threat = build?.let { threatOf(data, it) }
@@ -206,7 +224,12 @@ fun buildCounterState(
     return CounterUiState(
         threat = battle, build = build, threatSide = threat?.side, threatSideB = threatB?.side, threatMoves = threat?.moves?.size ?: 0,
         edited = choice.threat != null && choice.threat in choice.builds, fromUsage = prefill?.second == true,
-        sourceLabel = usage?.label, sourceText = usage?.let { u -> format?.let { usageSourceText(u.label, it) } }, sourceUrl = usage?.sourceUrl,
+        setNote = when {
+            usage?.live != true -> MOST_USED_SET
+            mon != null && liveSpreadPaired(mon, data) -> LIVE_SET_NOTE
+            else -> LIVE_GUESS_NOTE
+        },
+        sourceLabel = usage?.label?.takeIf { format != null }, sourceText = usage?.let(::bestSourceText), sourceUrl = usage?.url?.takeIf { format != null },
         items = items, abilityShares = mon?.abilities.orEmpty().associate { it.id to it.p },
         teams = all, team = team, rows = rows, rowsB = rowsB, compare = choice.compare, itemB = itemB,
         doubles = doubles, roster = roster, quickCount = quick.size,
@@ -238,9 +261,12 @@ fun takenVerdict(h: Hit?): String {
     return when {
         ko?.hits == 1 && ko.chance >= SURE_KO -> "Falls to $hit · OHKO"
         ko?.hits == 1 -> "May fall to $hit · ${koWords(ko, h.uses)}"
-        else -> "Survives $hit · ${koWords(ko, h.uses)}"
+        else -> "Survives $hit${holdsOnWords(h.damage)} · ${koWords(ko, h.uses)}"
     } + catchWords(h)
 }
+
+/** " with Focus Sash": a hit of 100% or more is survived only because Sturdy or a Sash leaves 1 HP, so the line says which. */
+private fun holdsOnWords(d: MoveDamage) = if (!d.holdsOn) "" else if (d.sturdy) " with Sturdy" else " with Focus Sash"
 
 /** A member's best hit back: "OHKOs back with Rock Slide 104.0–123.0%", "2HKOs back with ...", "Hits back with ... · 87.5% OHKO". */
 fun dealtVerdict(h: Hit?): String {
@@ -302,20 +328,38 @@ private val quickTeam = MutableStateFlow(emptyList<String>())
 /** Many damage calcs per change, so the state is built on a background thread; a newer choice replaces an older result. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CounterViewModel(
-    private val data: GameData, teams: Flow<TeamsState>, format: Flow<BattleFormat>, usage: Flow<UsageFile?>, threat: String?, team: String?,
+    private val data: GameData, teams: Flow<TeamsState>, private val format: Flow<BattleFormat>, usage: Flow<BestUsagePair?>, threat: String?, team: String?,
+    /** Asks for the live top list's sets and the picked threat's own, when live ranks are shown (MetaRepository); never in the background. */
+    private val loadSets: suspend (doubles: Boolean, threat: String?) -> Unit = { _, _ -> },
 ) : ViewModel(), CounterActions {
     private val roster by lazy { attackerRoster(data, calcRoster(data)) } // first read inside the Default block below, off the main thread
     private val choice = MutableStateFlow(CounterChoice(threat, team))
     @Volatile private var usageFormat: UsageFormat? = null // the format the prefilled build comes from, for [onEdit]
-    private data class Inputs(val choice: CounterChoice, val teams: List<Team>, val doubles: Boolean, val usage: UsageFile?)
+    private data class Inputs(val choice: CounterChoice, val teams: List<Team>, val doubles: Boolean, val usage: BestUsage?)
+    private val asked = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Boolean, String?>>()
     val state: StateFlow<CounterUiState?> = combine(choice, teams, format.catch { emit(BattleFormat.DOUBLES) }, usage, quickTeam) { c, t, f, u, q ->
         val doubles = f == BattleFormat.DOUBLES
-        usageFormat = if (doubles) u?.doubles else u?.singles
-        Inputs(c.copy(quick = q), t.teams, doubles, u)
+        val best = u?.of(doubles)
+        usageFormat = best?.format
+        Inputs(c.copy(quick = q), t.teams, doubles, best)
     }
         // ensureActive in the finder: a newer choice (a slider drag) really stops the stale run.
         .mapLatest { i -> withContext(Dispatchers.Default) { buildCounterState(data, i.choice, i.teams, i.doubles, roster, i.usage) { ensureActive() } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Asks for sets once per format and threat, for as long as the caller runs: the screen calls this from an effect, so a
+     * Counter kept on a saved tab stack asks nothing when the format is switched elsewhere, and a wait for live ranks ends when
+     * the screen goes. Only the load itself moves to the app's scope (see counterSetLoader). An ask cut off while still
+     * waiting is asked again when the screen comes back.
+     */
+    suspend fun askSets(): Unit = coroutineScope {
+        combine(choice.map { it.threat }, format.catch { emit(BattleFormat.DOUBLES) }) { t, f -> (f == BattleFormat.DOUBLES) to t }.distinctUntilChanged().collect { k ->
+            if (asked.add(k)) launch {
+                try { loadSets(k.first, k.second) } catch (e: CancellationException) { asked.remove(k); throw e } catch (e: Exception) { }
+            }
+        }
+    }
 
     /** New route arguments on the same screen: the threat and team change, edits and the quick team stay. */
     fun onArgs(threat: String?, team: String?) = choice.update { it.copy(threat = threat ?: it.threat, team = team ?: it.team) }
@@ -339,6 +383,13 @@ class CounterViewModel(
     }
 }
 
+/**
+ * The counter finder's set loader: waits for live ranks in the caller's (the view model's) scope, then asks for the top list's
+ * sets and the threat's own in [appScope], so a half-done load survives leaving but a wait never outlives the screen.
+ */
+fun counterSetLoader(meta: MetaRepository, appScope: CoroutineScope, data: GameData): suspend (Boolean, String?) -> Unit =
+    { d, id -> loadWhenRanked(meta, appScope, data, d, TOP_THREATS, listOfNotNull(id)) }
+
 @Composable
 fun CounterScreen(
     data: GameData, threat: String?, team: String?, modifier: Modifier = Modifier, onOpenTeams: () -> Unit = {}, onOpenCalc: (CalcInputs) -> Unit = {},
@@ -347,9 +398,15 @@ fun CounterScreen(
     val container = LocalAppContainer.current
     val vm: CounterViewModel = viewModel(
         key = "counters-${data.dataVersion}", // not keyed by the route's threat: a new threat keeps the edits (see onArgs)
-        factory = viewModelFactory { initializer { CounterViewModel(data, container.teams.teams, container.preferences.format, container.meta.usage, threat, team) } },
+        factory = viewModelFactory {
+            initializer {
+                // Live sets when usable (the same list Home's "No answer to" judged), else the Smogon file.
+                CounterViewModel(data, container.teams.teams, container.preferences.format, container.meta.bestUsageFlow(data), threat, team, counterSetLoader(container.meta, container.appScope, data))
+            }
+        },
     )
     LaunchedEffect(vm, threat, team) { vm.onArgs(threat, team) }
+    LaunchedEffect(vm) { vm.askSets() } // only while Counter is shown
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
     if (s == null) SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
@@ -376,23 +433,24 @@ fun CounterContent(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Threat", icon = VoxelIcons.shield, trailing = { HelpButton(COUNTERS_HELP) }) {
+        HelpInTopBar(COUNTERS_HELP)
+        SectionCard("Threat") {
             if (t == null || build == null) {
                 Text("Pick the Pokémon you worry about. It gets its most used real set, and you can change any part.", style = MaterialTheme.pokiType.body)
-                PixelButton("Pick a threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth())
+                PixelButton("Pick threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth(), spokenText = "Pick a threat")
                 return@SectionCard
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SpriteSlot(t.spriteId, t.types.first(), 48.dp, contentDescription = null)
+                SpriteSlot(t.spriteId, t.types.first(), Sprites.hero, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(breakAfterHyphen(t.name), Modifier.realName(t.name), style = MaterialTheme.pokiType.cardTitle)
-                    TypeChipFlow { t.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    Text(breakAfterHyphen(displayName(t)), Modifier.realName(displayName(t)), style = MaterialTheme.pokiType.cardTitle)
+                    TypeChipFlow { t.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                 }
                 PixelButton("Change", { sheet = CounterSheet.THREAT }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change the threat")
             }
             BuildSource(state)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                if (state.edited) PixelButton(if (state.fromUsage) "Use top set" else "Reset build", { notes = emptyList(); actions.onTopSet() }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh)
+                if (state.edited) PixelButton(if (state.fromUsage) "Top set" else "Reset build", { notes = emptyList(); actions.onTopSet() }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = if (state.fromUsage) "Use top set" else "Reset build")
                 PixelButton("Showdown", { sheet = CounterSheet.SHOWDOWN }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Copy or paste a Showdown set")
             }
             notes.forEach { NoteRow(it) }
@@ -412,11 +470,15 @@ fun CounterContent(
             }
             if (state.threatMoves == 0) NoteRow("Give it a damaging move to see what it does to your team.")
         }
+        // Never inside the card: the source of the most used set sits right under it.
+        if (t != null && build != null && !state.edited && state.fromUsage && state.sourceLabel != null && state.sourceText != null) {
+            SourceLine(state.sourceLabel, state.sourceText, state.sourceUrl)
+        }
         if (state.teams.isEmpty()) {
             EmptyState(BittoPose.NoTeams, "No teams yet", "Build a quick team here to test it now, or make a full team in Teams.") {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelButton("Quick team", { sheet = CounterSheet.QUICK }, icon = PixelIcons.plus, spokenText = "Build a quick team")
-                    PixelButton("Create a team", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams)
+                    PixelButton("New team", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Create a team")
                 }
             }
         } else {
@@ -489,7 +551,7 @@ fun CounterContent(
                         val battle = slot?.let { battleSpecies(data, it) }
                         notes = when {
                             slot == null || battle == null -> import.notes.ifEmpty { listOf("No Pokémon found in the text.") }
-                            battle !in state.roster -> listOf("Counters can't use ${battle.name} yet.")
+                            battle !in state.roster -> listOf("Counters can't use ${displayName(battle)} yet.")
                             else -> { actions.onPaste(slot); import.notes }
                         }
                     }
@@ -518,20 +580,22 @@ private fun ColumnScope.BuildSource(state: CounterUiState) {
     when {
         state.edited -> Text("Your build. The verdicts below use it.", style = MaterialTheme.pokiType.body, color = muted)
         state.fromUsage -> {
-            Text("Most used set", style = MaterialTheme.pokiType.body, color = muted)
-            if (state.sourceLabel != null && state.sourceText != null) SourceLine(state.sourceLabel, state.sourceText, state.sourceUrl)
+            Text(state.setNote, style = MaterialTheme.pokiType.body, color = muted)
         }
         else -> Text(DEFAULT_BUILD_NOTE, style = MaterialTheme.pokiType.body, color = muted)
     }
 }
 
-/** The species' own abilities as chips with their usage share; a Mega's ability is fixed, so it is shown as text. */
+/** [ids] most used first, so a 0.1% pick never leads; abilities with no share follow in slot order (sortedBy is stable). */
+internal fun abilitiesByUse(ids: List<String>, shares: Map<String, Double>): List<String> = ids.sortedByDescending { shares[it] ?: -1.0 }
+
+/** The species' own abilities as chips with their usage share, most used first; a Mega's ability is fixed, so it is shown as text. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot, onPick: (String) -> Unit) {
     val battle = state.threat ?: return
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    PixelText("Ability", color = muted)
+    PixelText("Ability", style = MaterialTheme.pokiType.body, color = muted) // form label: Inter (F3)
     if (battle.isMega) {
         val a = battle.abilities.slot0
         Text("${data.abilitiesById[a]?.name ?: a} (Mega)", style = MaterialTheme.pokiType.body)
@@ -541,7 +605,7 @@ private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot
     }
     val species = build.speciesId?.let(data.speciesById::get) ?: return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        abilityIds(species).forEach { id ->
+        abilitiesByUse(abilityIds(species), state.abilityShares).forEach { id ->
             val name = data.abilitiesById[id]?.name ?: id
             PixelFilterChip(state.abilityShares[id]?.let { "$name ${shareText(it)}" } ?: name, build.ability == id, { onPick(id) })
         }
@@ -552,7 +616,7 @@ private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot
 @Composable
 private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String, List<String>>, onPick: (String) -> Unit) {
     if (state.items.isEmpty()) return
-    SectionHeader(if (state.sourceLabel == app.pokihelp.core.data.meta.SAMPLE_LABEL) "Most used items (Sample)" else "Most used items")
+    SectionHeader(if (state.sourceLabel == app.pokihelp.core.data.meta.SAMPLE_LABEL) "Sample items" else "Top items")
     state.items.forEach { (item, p) ->
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(item.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -560,7 +624,7 @@ private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String,
         ) {
             ItemTile(item.id, megaTypes[item.id])
             Text(item.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-            Text(shareText(p), style = MaterialTheme.pokiType.table14, textAlign = TextAlign.End)
+            Text(shareText(p), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.End)
         }
         DashedDivider()
     }
@@ -586,7 +650,7 @@ private fun SpSheet(data: GameData, sp: Stats, onChange: (Stats) -> Unit, onDism
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Stat Points", style = MaterialTheme.pokiType.title)
-                Text("${draft.total} of ${data.rules.maxSpTotal} SP", style = MaterialTheme.pokiType.table14)
+                Text("${draft.total} of ${data.rules.maxSpTotal} SP", style = MaterialTheme.pokiType.numberDense)
             }
             Stat.entries.forEach { stat ->
                 SpSlider(stat.short, draft[stat], { draft = withSp(draft, stat, it, data.rules.maxSpPerStat, data.rules.maxSpTotal) }, max = data.rules.maxSpPerStat)
@@ -602,12 +666,12 @@ internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, ite
     // The label wins over the card's own unlabelled click action when the semantics merge.
     PixelCard(Modifier.semantics(mergeDescendants = true) { if (onOpen != null) onClick(label = "Open full calc") { onOpen(); true } }, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            SpriteSlot(r.species.spriteId, r.species.types.first(), 48.dp, contentDescription = null)
+            SpriteSlot(r.species.spriteId, r.species.types.first(), Sprites.row, contentDescription = null)
             FlowRow(
                 Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(breakAfterHyphen(r.species.name), Modifier.realName(r.species.name), style = MaterialTheme.pokiType.cardTitle)
+                Text(breakAfterHyphen(displayName(r.species)), Modifier.realName(displayName(r.species)), style = MaterialTheme.pokiType.cardTitle)
                 if (!compare) MatchupTag(r)
             }
         }
@@ -625,7 +689,7 @@ internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, ite
 
 @Composable
 private fun ColumnScope.ItemColumn(item: String, r: CounterRow?) {
-    PixelText("With $item", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+    PixelText("With $item", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
     if (r == null) { Text("No result", style = MaterialTheme.pokiType.body); return }
     MatchupTag(r)
     Verdicts(r)
@@ -652,7 +716,7 @@ private fun VerdictLine(text: String, tone: StatusTone, icon: androidx.compose.u
         StatusTone.BAD -> MaterialTheme.colorScheme.error
         StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         PixelIcon(icon, null, Modifier.padding(top = 3.dp), tint = tint)
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }

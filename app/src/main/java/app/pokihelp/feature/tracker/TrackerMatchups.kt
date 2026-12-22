@@ -1,5 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.components.ConfidenceDots
+import app.pokihelp.core.designsystem.Confidence
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,21 +38,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
@@ -88,7 +88,14 @@ private fun pairForms(data: GameData, live: LiveState, mu: LiveMatchup): Pair<Sp
 
 /** Live calcs (spec 6.2, 8.4): both best hits for every pair, as cells under the tiles or ([asList]) as a table. Open by default. */
 @Composable
-internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: UsageFile?, width: Dp, asList: Boolean) {
+internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?, width: Dp, asList: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    LiveSection(data, st, live, usage, width, asList)
+    // Always there, closed or not (the tiles and turn ideas show percents too), and never inside the card.
+    SourceRow(usage, st.session.doubles, data.regulation)
+}
+
+@Composable
+private fun LiveSection(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?, width: Dp, asList: Boolean) {
     var open by rememberSaveable { mutableStateOf(true) }
     var shown by rememberSaveable { mutableStateOf<Int?>(null) }
     val t = MaterialTheme.pokiType
@@ -96,14 +103,14 @@ internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage:
     val ms = live?.matchups?.takeIf { !error }?.sortedWith(compareBy({ it.mine }, { it.theirs })).orEmpty()
     val hits = ms.flatMap { listOfNotNull(it.myBest, it.theirBest) }
     // Every cell gets the widths of the widest one, so ranges, badges and hits line up.
-    val range = widestDp(hits.map { damageText(it) }, t.table14)
+    val range = widestDp(hits.map { damageText(it) }, t.numberDense)
     val result = hits.maxOfOrNull { outcomeWidth(it, icon = true) } ?: 0f
     val inner = (width - narrowPad(Dense.cardPad, Dense.cardPadNarrow) * 2).value
     val column = tableColumn(inner)
     val table = asList && open && ms.isNotEmpty() &&
         maxOf(range, hits.maxOfOrNull { outcomeWidth(it, icon = false) } ?: 0f, widestDp(listOf(YOU_HIT, FOE_HITS) + CHARGES.split(' '), t.body)) <= column
     val toggle = { open = !open }
-    SectionCard(if (table) null else "Live calcs", icon = VoxelIcons.calc, trailing = if (table) null else ({
+    SectionCard(if (table) null else "Live calcs", trailing = if (table) null else ({
         PixelIconButton(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, if (open) "Hide live calcs" else "Show live calcs", toggle)
     })) {
         if (error) HonestyNote(ENGINE_ERROR)
@@ -147,8 +154,6 @@ internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage:
                 }
             }
         }
-        // Always there, closed or not: the tiles and turn ideas show percents too.
-        SourceRow(usage, st.session.doubles)
     }
 }
 
@@ -216,8 +221,8 @@ private fun MatchupCell(data: GameData, live: LiveState, mu: LiveMatchup, stale:
     fun Hit(who: String, h: LiveHit?) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(buildAnnotatedString { withStyle(SpanStyle(color = dim)) { append("$who ") }; append(if (h == null) "no known hit" else moveName(data, h.moveId)) }, style = t.body)
         if (h == null) return@Column
-        val rangeDp = widestDp(listOf(damageText(h)), t.table14)
-        val range: @Composable () -> Unit = { Text(damageText(h), Modifier.widthIn(min = rangeWidth), style = t.table14, softWrap = false) }
+        val rangeDp = widestDp(listOf(damageText(h)), t.numberDense)
+        val range: @Composable () -> Unit = { Text(damageText(h), Modifier.widthIn(min = rangeWidth), style = t.numberDense, softWrap = false) }
         // An outcome that doesn't fit after its own range goes under it (360dp).
         if (rangeDp + CELL_GAP.value + outcomeWidth(h, icon = false) <= width.value) Row(horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.Top) {
             range(); Outcome(h, who == "You", width - maxOf(rangeDp.dp, rangeWidth) - CELL_GAP)
@@ -230,7 +235,7 @@ private fun MatchupCell(data: GameData, live: LiveState, mu: LiveMatchup, stale:
                 PairSprites(data, live, mu)
                 Column {
                     Text("${first.who.replace(' ', NBSP)} ${first.percent}", style = t.body)
-                    if (first.word.isNotEmpty()) Text(first.word.replace(' ', NBSP), style = t.body, color = dim)
+                    if (first.confidence != null) ConfidenceDots(first.confidence)
                 }
             }
             Hit("You", mu.myBest)
@@ -247,7 +252,6 @@ private fun TableHeader(onHide: () -> Unit) = Box(Modifier.fillMaxWidth().height
         horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.width(PAIR_SPRITE * 2 + PAIR_GAP), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            VoxelIcon(VoxelIcons.calc, null)
             PixelIcon(PixelIcons.chevronUp, null)
         }
         listOf(YOU_HIT, FOE_HITS).forEach { Text(it, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -267,7 +271,7 @@ private fun TableRow(data: GameData, live: LiveState, mu: LiveMatchup, stale: Bo
             listOf(mu.myBest to true, mu.theirBest to false).forEach { (h, mine) ->
                 Column(Modifier.weight(1f)) {
                     if (h == null) Text("No hit", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else { Text(damageText(h), style = t.table14, softWrap = false); Outcome(h, mine, column) }
+                    else { Text(damageText(h), style = t.numberDense, softWrap = false); Outcome(h, mine, column) }
                 }
             }
         }
@@ -293,7 +297,7 @@ private fun MatchupSheet(data: GameData, live: LiveState, mu: LiveMatchup, stale
             }
         }
         SubHeading("Who moves first")
-        firstRead(mu.theyFirstChance).let { FactRow(it.who, "${it.percent} ${it.word}".trim()) }
+        firstRead(mu.theyFirstChance).let { FactRow(it.who, it.percent, confidence = it.confidence) }
         HonestyNote("If both use the moves above; it counts every set they might run.")
         HonestyNote(
             "Damage and KO chance come from their $TOP_SETS likeliest sets" + (mu.theirBest ?: mu.myBest)?.share?.takeIf { it < 0.95 }?.let { ", about ${pct(it)} of what they might run" }.orEmpty() +

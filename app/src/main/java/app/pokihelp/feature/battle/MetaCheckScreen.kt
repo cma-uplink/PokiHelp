@@ -1,5 +1,7 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.feature.teams.teamLabel
@@ -34,7 +36,6 @@ import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -78,7 +79,7 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item {
-            SectionCard("Your team", icon = VoxelIcons.teams, trailing = { SampleTag() }) {
+            SectionCard("Your team", trailing = { SampleTag() }) {
                 state.team?.let { Text(teamLabel(it.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Text(metaCheckIntro(LocalMetaSource.current), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.message != null) ReasonLine(Reason("meta:message", state.message))
@@ -114,7 +115,7 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     m.team.slots.forEach { s ->
                         val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-                        SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = sp.name)
+                        SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = displayName(sp))
                     }
                 }
                 ReasonList(m.reasons, max = 2)

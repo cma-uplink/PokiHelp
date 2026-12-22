@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
@@ -30,7 +31,7 @@ fun sixSlots(slots: List<TeamSlot>): List<TeamSlot> = (slots + List(TEAM_SIZE) {
 
 val EMPTY_SIX: List<TeamSlot> = sixSlots(emptyList())
 
-fun nameOf(data: GameData, slot: TeamSlot): String = slot.speciesId?.let { data.speciesById[it]?.name ?: it } ?: ""
+fun nameOf(data: GameData, slot: TeamSlot): String = slot.speciesId?.let { displayName(data, it) } ?: ""
 
 /** What the picker offers for their slot [index]: [roster] minus species sharing a num with another of their slots (Species Clause). */
 fun opponentChoices(data: GameData, roster: List<Species>, opponents: List<TeamSlot>, index: Int): List<Species> {

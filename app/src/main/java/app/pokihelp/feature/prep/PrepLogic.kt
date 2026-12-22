@@ -1,14 +1,18 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.ThreatSet
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
@@ -18,7 +22,6 @@ import app.pokihelp.core.domain.pro.prep.Goal
 import app.pokihelp.core.domain.pro.prep.KoOdds
 import app.pokihelp.core.domain.pro.prep.MassRow
 import app.pokihelp.core.domain.pro.prep.OddsHit
-import app.pokihelp.core.domain.pro.prep.SpreadPlan
 import app.pokihelp.core.domain.pro.prep.chanceText
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.CalcInputs
@@ -26,11 +29,14 @@ import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.calc.defaultMoveId
 import app.pokihelp.feature.calc.enumLabel
+import app.pokihelp.feature.calc.liveSpreadGuessed
 import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.feature.teams.canLearn
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 
@@ -43,6 +49,34 @@ fun slotMoves(data: GameData, slot: TeamSlot): List<String> {
     val ok = moveOptions(data, species).filter { it.supported }.mapTo(HashSet()) { it.move.id }
     return slot.moves.filterNotNull().filter { it in ok }.distinct()
 }
+
+/**
+ * "Knock Off: can't learn, skipped.": the moves of [slot] that [slotMoves] leaves out, grouped by why; null when it leaves none
+ * out. Status moves are left out by design, so they are not listed. "Can't learn" is the team check's ([canLearn]), so the team
+ * Summary and this line name the same moves.
+ */
+fun skippedMovesLine(data: GameData, slot: TeamSlot): String? {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return null
+    val battle = battleSpecies(data, slot) ?: species
+    val used = slotMoves(data, slot).toSet()
+    val skipped = slot.moves.filterNotNull().distinct().filter { it !in used }.mapNotNull { id ->
+        val move = data.movesById[id]
+        when {
+            move == null -> id to "not in the game data"
+            move.category == "Status" -> null
+            !canLearn(species, id) || !canLearn(battle, id) -> move.name to "can't learn" // the team check reads the slot's species; the calc its Mega
+            else -> move.name to "the calc can't work it out"
+        }
+    }
+    if (skipped.isEmpty()) return null
+    return skipped.groupBy({ it.second }, { it.first }).entries.joinToString(" ") { (why, names) -> "${names.joinToString(", ")}: $why, skipped." }
+}
+
+/**
+ * Vs the meta's note when its usage is another regulation's than the app's: the file holds one month per format, so a new
+ * regulation runs on the last one's numbers until its own come out. Worded as on the Meta tab and the Pokédex.
+ */
+fun vsMetaUsageNote(data: GameData, format: UsageFormat): String? = regulationNote(format, data.regulation)
 
 /** [slot] as the calc sees it (its Mega when it holds the stone), attacking with its first supported move; null when it can't. */
 fun slotSide(data: GameData, slot: TeamSlot): Side? {
@@ -96,15 +130,13 @@ fun spLine(sp: Stats, maxTotal: Int): String {
     return "$parts (${sp.total} of $maxTotal)"
 }
 
-fun planTitle(plan: SpreadPlan, index: Int): String = "Plan ${index + 1}: ${plan.nature.displayName}"
-
 /** " · Sun · Grassy Terrain": the weather and terrain a goal counts. */
 private fun fieldWords(f: Field): String =
     listOfNotNull(f.weather.takeIf { it != Weather.NONE }?.let(::enumLabel), f.terrain.takeIf { it != Terrain.NONE }?.let { "${enumLabel(it)} Terrain" }).joinToString("") { " · $it" }
 
 /** The goal before it is checked: "Survive Garchomp Earthquake · 2 hits · always". */
 fun goalLabel(data: GameData, goal: Goal): String {
-    fun name(id: String) = data.speciesById[id]?.name ?: id
+    fun name(id: String) = displayName(data, id)
     fun move(id: String?) = id?.let { data.movesById[it]?.name ?: it } ?: "?"
     fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
     return when (goal) {
@@ -150,6 +182,10 @@ fun massCalcInputs(data: GameData, mine: TeamSlot, row: MassRow, mineAttacks: Bo
     return if (mineAttacks) CalcInputs(me.copy(moveId = cell.moveId), them, field) else CalcInputs(them.copy(moveId = cell.moveId), me, field)
 }
 
+/** A Doubles spread move among [hits]: only then does KO odds offer "hits one target" (Singles never cuts spread damage). */
+fun hasSpreadHit(data: GameData, field: Field, hits: List<OddsHit>): Boolean =
+    field.doubles && hits.any { h -> h.attacker.moveId?.let(data.movesById::get)?.target in SPREAD_TARGETS }
+
 /** "KO by end of turn 1: 12.5%". */
 fun turnLine(turn: Int, p: Double): String = "KO by end of turn ${turn + 1}: ${chanceText(p)}"
 
@@ -166,4 +202,18 @@ fun oddsNotes(data: GameData, odds: KoOdds, hits: List<OddsHit>, countCrits: Boo
         out += "Misses cost ${chanceText(misses)}" + if (which.isNotEmpty()) " ($which)" else ""
     }
     return out
+}
+
+/**
+ * MassCalc's note on its threats ([ids]): Smogon's most used set and spreads, or the ladder's most common choices when [best] is
+ * live, saying so when some took a typical nature and SP (liveSpreadGuessed); then what the rows leave out.
+ */
+fun massThreatsNote(data: GameData, best: BestUsage?, ids: Collection<String>): String {
+    val sets = when {
+        best?.live != true -> "Each threat uses its most used item, ability and moves with its most common spread (or top 3, weighted by use)."
+        liveSpreadGuessed(data, best, ids) -> "Each threat uses the most common choices on the ladder. Some have a typical nature and SP instead."
+        else -> "Each threat uses the most common choices on the ladder."
+    }
+    return "$sets Unusual sets are not covered. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts. " +
+        "Weather and terrain that either Pokémon's ability sets are counted."
 }

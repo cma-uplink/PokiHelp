@@ -9,6 +9,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TrendChart
 import androidx.compose.foundation.layout.height
 import app.pokihelp.feature.meta.LADDER_NOTE
+import app.pokihelp.feature.meta.RANK_ONLY_NOTE
 import app.pokihelp.feature.meta.ShareLineRow
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.trendPoints
@@ -23,10 +24,8 @@ import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.PixelShapes
@@ -52,7 +51,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,11 +67,14 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.StatBar
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.components.UsageBar
 import app.pokihelp.core.designsystem.components.WeaknessGroup
 import app.pokihelp.core.designsystem.components.formatPercent
@@ -84,35 +85,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.designsystem.scaledBy
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.components.firstFitting
 
 /** Stats tab: level-50 values with bars, base column, BST, and the SP preview card. */
 @Composable
-internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Color) {
+internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
     var info by rememberSaveable { mutableStateOf(false) }
     val selected = state.stats.first { it.stat == state.inputs.spStat }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            VoxelIcon(VoxelIcons.meta, null)
-            Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("BASE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // A tight table: one 24dp-ish line per stat, then the total under a rule.
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { state.stats.forEach { StatLine(it, accent) } }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { state.stats.forEach { StatLine(it) } }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Base stat total", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text("${state.bst}", style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.SemiBold)
+            Text("${state.bst}", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold)
         }
         SectionCard(
-            "Stat Points (SP)", Modifier.padding(top = Rhythm.section - Rhythm.block), icon = VoxelIcons.tiers,
+            "Stat Points", Modifier.padding(top = Rhythm.section - Rhythm.block),
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ info = !info }, shape = PixelShapes.c4) {
                         PixelIcon(PixelIcons.info, if (info) "Hide what SP means" else "What are Stat Points?", size = Dense.glyphButton)
                     }
-                    Text(spHeader(selected), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+                    Text(spHeader(selected), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
                 }
             },
         ) {
@@ -120,7 +119,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             // A compact segmented row (density pass; was six 48dp boxes); it splits into rows on its own when the width is short.
             SegmentedControl(
                 Stat.entries.map { it.short }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
-                showCheck = false, contentDescriptions = Stat.entries.map(::statName),
+                contentDescriptions = Stat.entries.map(::statName),
             )
             SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, max = state.maxSpPerStat)
             if (state.inputs.spStat == Stat.HP) {
@@ -128,7 +127,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             } else {
                 SegmentedControl(
                     listOf("−10%", "Neutral", "+10%"), natureMod(state.inputs.plus, state.inputs.minus, state.inputs.spStat) + 1,
-                    { actions.onNatureMod(it - 1) }, Modifier.fillMaxWidth(), showCheck = false,
+                    { actions.onNatureMod(it - 1) }, Modifier.fillMaxWidth(),
                 )
             }
             Text(spCaption(state.spLeft, state.maxSpTotal, state.nature), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -142,7 +141,7 @@ private fun statName(s: Stat) = when (s) {
 }
 
 @Composable
-private fun StatLine(row: StatRow, accent: Color) {
+private fun StatLine(row: StatRow) {
     val raised = row.value > row.zeroSp
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}" + (if (raised) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") },
@@ -150,11 +149,11 @@ private fun StatLine(row: StatRow, accent: Color) {
     ) {
         Text(row.stat.short, Modifier.widthIn(min = 36.dp), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "${row.value}", Modifier.widthIn(min = 36.dp), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium,
+            "${row.value}", Modifier.widthIn(min = 36.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
             color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
         )
-        StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = accent)
-        Text("${row.base}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = MaterialTheme.scales.statBand(row.base))
+        Text("${row.base}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
     }
 }
 
@@ -172,25 +171,29 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
     val e = usage.entry
     var source by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-        Surface(
-            Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ) {
-            Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        // The usage hero: the tonal hero card, not gold (gold is only selection and the primary action).
+        PixelCard(kind = CardKind.Hero) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (e == null) {
                     Text("No usage data yet", style = MaterialTheme.typography.titleMedium)
                     Text("$name isn't in the ${usage.formatName} numbers. It may be new in this regulation or rarely used.", style = MaterialTheme.typography.bodyMedium)
+                } else if (usage.rankOnly) { // live ladder data: a rank, never a made-up 0%
+                    Text("#${e.rank} on the ${usage.formatName} ladder", style = MaterialTheme.typography.titleMedium)
                 } else {
                     Text("Used on ${percentText(e.usage)} of ${usage.formatName} teams", style = MaterialTheme.typography.titleMedium)
                     Text(usageSummary(e), style = MaterialTheme.typography.bodyMedium)
-                    e.mover?.let { TrendWord(it.kind, it.delta) }
+                    e.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
                 }
             }
         }
         SourceLine(usage.label, usage.source, usage.url)
-        HonestyNote(listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.").joinToString(" "))
+        // The live source line already says its day.
+        HonestyNote(
+            (if (usage.rankOnly) listOfNotNull(RANK_ONLY_NOTE, usage.regulationNote)
+            else listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.")).joinToString(" "),
+        )
         if (e == null) return@Column
-        SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth(), showCheck = false)
+        SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth())
         if (source == 1) {
             TournamentUse(usage.tour, name)
             return@Column
@@ -244,7 +247,7 @@ private fun TournamentUse(tour: TourPresence?, name: String) {
         EmptyState(BittoPose.Sleeping, "No tournament numbers here", "Tournament teams are Doubles only. Switch to Doubles at the top to see them.")
         return
     }
-    SectionCard("Top tournament teams") {
+    SectionCard("Top teams") {
         Text(
             if (tour.teams == 0) "$name isn't on any of the ${tour.ofTeams} top teams in the latest tournaments."
             else "On ${tour.teams} of ${tour.ofTeams} top teams, in ${tour.events} ${if (tour.events == 1) "event" else "events"}.",
@@ -263,7 +266,7 @@ internal fun CountersTab(name: String, onOpenCounters: () -> Unit, onSeeMatchups
         "The counter finder runs $name against your team, counting abilities, items and Speed. Matchups shows its type weaknesses.",
         action = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
-                PixelButton("Open counter finder", onOpenCounters, icon = PixelIcons.shield)
+                PixelButton("Find counters", onOpenCounters, icon = PixelIcons.shield, spokenText = "Open counter finder")
                 PixelButton("See matchups", onSeeMatchups, style = PixelButtonStyle.Secondary)
             }
         },

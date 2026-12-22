@@ -17,9 +17,12 @@ import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.OddsHit
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.defaultInputs
+import app.pokihelp.feature.calc.withOneTarget
 import app.pokihelp.feature.speed.SpeedMods
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrepLogicTest {
@@ -152,5 +155,32 @@ class PrepLogicTest {
         st.setTarget(data, "garchomp")
         assertEquals(0, st.intimidate)
         assertEquals("garchomp", st.defender!!.speciesId)
+    }
+
+    @Test fun theOneTargetSwitchShowsForASpreadHitInDoubles() {
+        val eq = OddsHit(calc.attacker, Field(), 1.0, 0.0, false)
+        val claw = OddsHit(calc.attacker.copy(moveId = "dragonclaw"), Field(), 1.0, 0.0, false)
+        assertTrue(hasSpreadHit(data, Field(), listOf(claw, eq)))
+        assertFalse(hasSpreadHit(data, Field(), listOf(claw)))
+        assertFalse(hasSpreadHit(data, Field(doubles = false), listOf(eq))) // Singles: never a spread cut
+        assertEquals(false, withOneTarget(Field(), true).spreadHitsMultiple)
+        assertEquals(Field(), withOneTarget(withOneTarget(Field(), true), false))
+    }
+
+    @Test fun vsTheMetaSaysWhenItsUsageIsAnotherRegulations() {
+        val md = MetaFixtures.format() // the app's regulation (Reg M-D)
+        assertNull(vsMetaUsageNote(data, md))
+        assertEquals("Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet.", vsMetaUsageNote(data, md.copy(regulation = "Reg M-C")))
+    }
+
+    @Test fun vsTheMetaNamesTheMovesItSkipsAndWhy() {
+        // Incineroar can't learn Knock Off in Champions; Parting Shot is a status move, left out by design and not listed.
+        val inc = TeamSlot("incineroar", "intimidate", "sitrusberry", Nature.BOLD, Stats.ZERO, listOf("fakeout", "flareblitz", "knockoff", "partingshot"))
+        assertEquals(listOf("fakeout", "flareblitz"), slotMoves(data, inc))
+        assertEquals("Knock Off: can't learn, skipped.", skippedMovesLine(data, inc))
+        assertEquals("Knock Off, Moonblast: can't learn, skipped.", skippedMovesLine(data, inc.copy(moves = listOf("knockoff", "flareblitz", "moonblast", null))))
+        val gambit = TeamSlot("kingambit", "defiant", null, Nature.ADAMANT, Stats.ZERO, listOf("kowtowcleave", "metalburst", "nosuchmove", "protect"))
+        assertEquals("Metal Burst: the calc can't work it out, skipped. nosuchmove: not in the game data, skipped.", skippedMovesLine(data, gambit))
+        assertNull(skippedMovesLine(data, inc.copy(moves = listOf("fakeout", "flareblitz", "partingshot", null))))
     }
 }

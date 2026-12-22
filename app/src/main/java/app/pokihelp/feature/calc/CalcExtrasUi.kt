@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.widthIn
@@ -18,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +45,6 @@ import app.pokihelp.core.data.Ability
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
@@ -63,8 +63,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.MetaSpeedEntry
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.normalizeForSearch
-import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.feature.meta.BestSourceLine
+import app.pokihelp.feature.speed.usageTag
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.SheetAction
@@ -79,7 +79,7 @@ val DAMAGE_HELP = HelpTopic(
     "Damage calc",
     listOf(
         "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP.",
-        "\"Meta set\" fills the most used real build. The Showdown button pastes a set in or copies one out.",
+        "\"Meta set\" fills the most common real build. The Showdown button pastes a set in or copies one out.",
         "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line.",
     ),
     "Garchomp's Earthquake into Incineroar: the top card shows the damage range, the KO odds and who moves first.",
@@ -135,7 +135,7 @@ fun metaSetReason(meta: MetaSets?, set: Side?, name: String): String? = when {
 internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions) {
     val view = if (side == CalcSide.ATTACKER) state.attacker else state.defender
     val set = if (side == CalcSide.ATTACKER) state.meta?.attacker else state.meta?.defender
-    val reason = metaSetReason(state.meta, set, view.species.name)
+    val reason = metaSetReason(state.meta, set, displayName(view.species))
     val who = if (side == CalcSide.ATTACKER) "attacker" else "defender"
     var menu by rememberSaveable(side) { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
@@ -168,19 +168,20 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
                 if (text.isBlank()) actions.onMessage("This set can't be written as Showdown text")
                 else scope.launch {
                     val ok = try { copyText(clipboard, "Showdown set", text); true } catch (e: Exception) { false }
-                    actions.onMessage(if (ok) "Copied ${view.species.name}'s set" else "Couldn't copy to the clipboard")
+                    actions.onMessage(if (ok) "Copied ${displayName(view.species)}'s set" else "Couldn't copy to the clipboard")
                 }
             },
         ),
     ) { menu = false }
 }
 
-/** The muted line under a side's header when its meta set button is off. */
+/** The muted line under a side's header: why its meta set button is off, or how a live set it holds was read. */
 @Composable
 internal fun MetaSetNote(state: CalcUiState, side: CalcSide) {
     val view = if (side == CalcSide.ATTACKER) state.attacker else state.defender
     val set = if (side == CalcSide.ATTACKER) state.meta?.attacker else state.meta?.defender
-    metaSetReason(state.meta, set, view.species.name)?.let {
+    val note = if (side == CalcSide.ATTACKER) state.meta?.attackerNote else state.meta?.defenderNote
+    (metaSetReason(state.meta, set, displayName(view.species)) ?: note)?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -214,7 +215,7 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
         all.filter { it.id !in ownIds && (q.isEmpty() || q in normalizeForSearch(it.name)) }.sortedBy { it.name }
     }
         // Full height from the start: a state that changed with "Show all" would rebuild the sheet and animate it again.
-    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose ability", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             if (showAll) PixelSearchBar(query, { query = it }, "Search other abilities", onClear = { query = "" })
@@ -258,21 +259,28 @@ private fun AbilityRow(a: Ability, selected: Boolean, legal: Boolean, onClick: (
 
 // ---- Doubles spread (spec 4) ----
 
-/** A spread move in Doubles: its hit on the other foe and, when the move hits allies, on the user's ally. Tap a row to change it. */
+/**
+ * A spread move in Doubles: its hit on the other foe and, when the move hits allies, on the user's ally. Tap a row to change it.
+ * "Hits one target" drops the 75% cut (the other target fainted, protects or is immune) and the partner rows with it.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SpreadCard(state: CalcUiState, onPick: (Partner) -> Unit, onRemove: (Partner) -> Unit, modifier: Modifier = Modifier) {
+internal fun SpreadCard(
+    state: CalcUiState, onPick: (Partner) -> Unit, onRemove: (Partner) -> Unit, onOneTarget: (Boolean) -> Unit, modifier: Modifier = Modifier,
+) {
     val lines = state.spread ?: return
-    SectionCard("Spread hit", modifier, icon = VoxelIcons.calc) {
+    val oneTarget = state.oneTarget == true
+    SectionCard("Spread hit", modifier) {
         Text("Spread moves do 75% to each target.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val roles = listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
+        SwitchRow("Hits one target", "Full damage: the other target fainted, protects or is immune", oneTarget, onChange = onOneTarget)
+        val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
         fun label(role: Partner) = if (role == Partner.FOE2) "Foe 2" else "Ally"
         roles.forEach { role -> lines.firstOrNull { it.role == label(role) }?.let { SpreadRow(it, { onPick(role) }, { onRemove(role) }) } }
         // The Pokémon not picked yet share one wrapping row of buttons.
         val missing = roles.filter { r -> lines.none { it.role == label(r) } }
         if (missing.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             missing.forEach { role ->
-                PixelButton(if (role == Partner.FOE2) "Add foe 2" else "Add your ally", { onPick(role) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
+                PixelButton(if (role == Partner.FOE2) "Add foe 2" else "Add ally", { onPick(role) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (role == Partner.FOE2) "Add foe 2" else "Add your ally")
             }
         }
     }
@@ -288,15 +296,15 @@ private fun SpreadRow(line: SpreadLine, onChange: () -> Unit, onRemove: () -> Un
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SpriteDisc(line.species.spriteId, line.species.types.first(), 32.dp, contentDescription = null)
+                SpriteDisc(line.species.spriteId, line.species.types.first(), Sprites.inline, contentDescription = null)
                 Column {
                     Text(line.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(breakAfterHyphen(line.species.name), Modifier.realName(line.species.name), style = MaterialTheme.typography.bodyLarge)
+                    Text(breakAfterHyphen(displayName(line.species)), Modifier.realName(displayName(line.species)), style = MaterialTheme.typography.bodyLarge)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(line.range, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, softWrap = false)
-                KoVerdictBadge(line.badge, line.kind, compact = true)
+                Text(line.range, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, softWrap = false)
+                KoVerdictBadge(line.badge, line.kind, compact = true, hits = line.hits)
             }
         }
         PixelIconButton(PixelIcons.cross, "Remove ${line.role}", onRemove)
@@ -317,10 +325,11 @@ internal fun MetaSpeedRow(state: CalcUiState) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Show the list") { open = true },
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(PixelIcons.meta, null)
-        Text("${metaSpeedText(m, state.inputs.trickRoom)} · ${state.attackerSpeed} Speed", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        // The source in a word (usageTag); the sheet behind the tap has the full source line, credit and link.
+        Text("${metaSpeedText(m, state.inputs.trickRoom)} · ${state.attackerSpeed} Speed" + usageTag(state.usage)?.let { " · $it" }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         PixelIcon(PixelIcons.chevronRight, null)
     }
     if (open) MetaSpeedSheet(state, m) { open = false }
@@ -329,14 +338,13 @@ internal fun MetaSpeedRow(state: CalcUiState) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () -> Unit) {
-    val f = state.usage?.let { if (state.inputs.field.doubles) it.doubles else it.singles }
     PixelBottomSheet(onDismiss) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
-                Text("${state.attacker.species.name}: ${state.attackerSpeed} Speed", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-                Text(metaSpeedText(m, state.inputs.trickRoom) + ". Each uses its most used nature and Speed SP, with no boosts.", style = MaterialTheme.pokiType.body)
-                val u = state.usage
-                if (u != null && f != null) SourceLine(u.label, usageSourceText(u.label, f), u.sourceUrl, Modifier.padding(top = Spacing.sm))
+                Text("${displayName(state.attacker.species)}: ${state.attackerSpeed} Speed", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+                Text(metaSpeedText(m, state.inputs.trickRoom) + state.metaSpeedNote?.let { ". $it" }.orEmpty(), style = MaterialTheme.pokiType.body)
+                // This sheet has no game data, so it cannot compare regulations: the line just names the source.
+                state.usage?.let { BestSourceLine(it, Modifier.padding(top = Spacing.sm)) }
             }
             listOf("Slower" to m.outspeeds, "Speed tie" to m.ties, "Faster" to m.outspedBy).forEach { (title, list) ->
                 if (list.isNotEmpty()) {
@@ -351,9 +359,10 @@ private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () 
 @Composable
 private fun SpeedEntryRow(e: MetaSpeedEntry) =
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SpriteSlot(e.spriteId, e.type, 32.dp, contentDescription = null)
+        SpriteSlot(e.spriteId, e.type, Sprites.inline, contentDescription = null)
         Text(breakAfterHyphen(e.name), Modifier.weight(1f).realName(e.name), style = MaterialTheme.pokiType.body)
         // Right-aligned to a fixed least width, so Speed and usage stay in their columns whatever the digits.
-        Text("${e.speed}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, softWrap = false)
-        Text(String.format(Locale.ROOT, "%.1f%%", e.usage * 100), Modifier.widthIn(min = 48.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, softWrap = false)
+        Text("${e.speed}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, softWrap = false)
+        // Live data ranks without shares: its rank, never a made-up 0%.
+        Text(if (e.rankOnly) "#${e.rank}" else String.format(Locale.ROOT, "%.1f%%", e.usage * 100), Modifier.widthIn(min = 48.dp), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, softWrap = false)
     }

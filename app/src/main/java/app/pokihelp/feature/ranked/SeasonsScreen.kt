@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -37,7 +39,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,15 +68,13 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelProgressBar
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pokiType
@@ -105,7 +104,7 @@ private val SeasonHelp = HelpTopic(
     "Wins 18 of 30: 12 wins to go.",
 )
 
-const val NOTIFICATIONS_OFF = "Notifications are off for Bitto."
+const val NOTIFICATIONS_OFF = "Notifications are off for ${AppIdentity.APP_NAME}."
 
 /** P8, route SEASONS. Flag: [RANKED_READY]. */
 @Composable
@@ -165,7 +164,7 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
                 onOpenMatches = onOpenMatches,
             )
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -214,17 +213,13 @@ fun SeasonsContent(
             .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        if (current == null) SectionCard("No season running", icon = ProIcons.trophy, trailing = { HelpButton(SeasonHelp) }) {
+        HelpInTopBar(SeasonHelp)
+        if (current == null) SectionCard("No season running") {
             Text("Start a season to set goals for it.", style = t.body)
             PixelButton("New season", { newSeason() }, Modifier.fillMaxWidth(), icon = PixelIcons.plus)
-        } else SectionCard(current.name, icon = ProIcons.trophy, trailing = {
-            Row {
-                HelpButton(SeasonHelp)
-                PixelIconButton(ShareIcons.more, "More for ${current.name}", { more = true })
-            }
-        }) {
+        } else SectionCard(current.name, trailing = { PixelIconButton(ShareIcons.more, "More for ${current.name}", { more = true }) }) {
             val inSeason = seasonMatches(current, matches, zone)
-            Text("${daysLeftText(current, today)} · ${dateText(current.startDate, today)} to ${dateText(current.endDate, today)}", style = t.table14)
+            Text("${daysLeftText(current, today)} · ${dateText(current.startDate, today)} to ${dateText(current.endDate, today)}", style = t.numberDense)
             if (current.goals.isEmpty()) Text("No goals yet. Add one to track it here.", style = t.body, color = c.onSurfaceVariant)
             current.goals.forEach { g ->
                 val p = goalProgress(g, current, inSeason)
@@ -265,12 +260,12 @@ fun SeasonsContent(
                 val done = o.goals.count { goalProgress(it, o, inSeason).done }
                 Column(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sheet = SeasonMenu(o) }.semantics(mergeDescendants = true) {},
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
                     Text(o.name, style = t.body)
                     Text(
                         "${daysLeftText(o, today)} · ${headerText(winLoss(inSeason))}" + if (o.goals.isNotEmpty()) " · $done of ${o.goals.size} goals done" else "",
-                        style = t.table14, color = c.onSurfaceVariant,
+                        style = t.numberDense, color = c.onSurfaceVariant,
                     )
                 }
             }
@@ -289,7 +284,7 @@ fun SeasonsContent(
             edit(sh.seasonId) { it.copy(ratings = it.ratings + RatingPoint(System.currentTimeMillis(), v)) }; sheet = null
         }) { sheet = null }
         is AddGoal -> if (sh.kind == null) ActionSheet("Add goal", GoalKind.entries.map { k ->
-            SheetAction(k.label, if (k == GoalKind.RANK) PixelIcons.starFilled else ProIcons.target, goalDetail(k)) { sheet = AddGoal(sh.seasonId, k) }
+            SheetAction(k.label, if (k == GoalKind.RANK) PixelIcons.starFilled else PixelIcons.trophy, goalDetail(k)) { sheet = AddGoal(sh.seasonId, k) }
         }) { sheet = null }
         else if (sh.kind == GoalKind.RANK) TextSheet("Reach rank", "Rank, as the game shows it", { text ->
             edit(sh.seasonId) { it.copy(goals = it.goals + Goal(UUID.randomUUID().toString(), GoalKind.RANK, label = text)) }; sheet = null

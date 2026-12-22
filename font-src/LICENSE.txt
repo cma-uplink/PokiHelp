@@ -1,0 +1,14 @@
+Bitto Pixel
+Copyright 2026 14bit Apps. All rights reserved.
+
+Bitto Pixel is an original typeface. Every glyph was drawn from scratch on a
+pixel grid for 14bit Apps (source: glyphs.txt). No outlines, bitmaps or
+glyph shapes were copied, traced or derived from any other font. Only the
+vertical metrics and advance width were chosen to match Departure Mono so the
+font can replace it without changing layouts; metrics are numbers, not
+artwork, and no part of Departure Mono is included.
+
+14bit Apps owns the font software and its design. No license is granted to
+anyone else for now. The owner may publish a license later; until then you
+may not copy, modify, embed or redistribute this font outside 14bit Apps
+products without written permission.

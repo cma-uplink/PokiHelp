@@ -31,6 +31,18 @@ class AdvisorTest {
         return memberFacts(data, TeamSlot(id, null, null, side.nature, side.sp, moves))!!
     }
 
+    @Test fun multiHitMovesCountTheirExpectedHitsNotTheMost() {
+        // Rock Blast lands 2-5 times (3.1 on average), not always 5.
+        val blaster = memberFacts(data, mon("tyranitar", "rockblast", nature = Nature.ADAMANT, sp = Stats(2, 32, 0, 0, 0, 32)))!!
+        val target = memberFacts(data, mon("garchomp", "earthquake"))!!
+        val d = app.pokihelp.core.domain.damage.calcMoveDamage(
+            blaster.attacker, target.defender, data.movesById.getValue("rockblast"), app.pokihelp.core.domain.damage.Field(doubles = true), data.typeChart,
+        )
+        assertTrue("Rock Blast should have several hit counts", d.counts.size > 1)
+        val hit = bestDuelHit(data, blaster, target, doubles = true)!!
+        assertEquals(app.pokihelp.core.domain.pro.live.meanDamage(d), hit.mean, 1e-9)
+    }
+
     @Test fun duelAgreesWithTheCounterFinder() {
         val pairs = listOf(
             weavileSlot to "garchomp", snorlaxSlot to "garchomp",

@@ -7,6 +7,7 @@ import app.pokihelp.core.data.UpdateResult
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.tournament
+import app.pokihelp.core.data.meta.MetaFixtures.tournamentFile
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.TourTeam
@@ -125,6 +126,17 @@ class MetaLogicTest {
         assertEquals("Copy 1st place team from Cup t to My teams", copySpoken(tour, tour.teams[1]))
     }
 
+    @Test fun tiedPlacingsStillGetUniqueRowKeys() {
+        // Placings can tie (two teams out in the same round); a duplicate LazyColumn key would crash the page.
+        val teams = listOf(TourTeam(1, 7, 0, 0, emptyList()), TourTeam(2, 6, 1, 0, emptyList()), TourTeam(3, 5, 2, 0, emptyList()), TourTeam(3, 5, 2, 0, emptyList()), TourTeam(5, 4, 3, 0, emptyList()))
+        for (perRow in 1..2) {
+            val rows = teamRows(teams, perRow)
+            assertEquals(rows.size, rows.map { it.key }.toSet().size)
+            assertEquals(teams, rows.flatMap { r -> r.teams.map { it.value } }) // every team once, in order
+        }
+        assertEquals(listOf(0, 1, 2, 3, 4), teamRows(teams, 1).flatMap { r -> r.teams.map { it.index } })
+    }
+
     @Test fun trendWordsAreNotCappedButTheMoversCardsAre() {
         val risers = (1..12).map { mon("r$it", it, 0.30, prevUsage = 0.30 - 0.006 - it * 0.001) }
         val ids = data.species.take(12).map { it.id }
@@ -152,6 +164,12 @@ class MetaLogicTest {
         val s = buildMetaState(data, file, null, doubles = false)
         assertNull(s.format)
         assertTrue(s.rows.isEmpty())
+    }
+
+    @Test fun tournamentTeamsAreDoublesOnlySoSinglesShowsNone() {
+        val file = tournamentFile()
+        assertEquals(listOf("a"), buildMetaState(data, null, file, doubles = true).events.map { it.id })
+        assertTrue(buildMetaState(data, null, file, doubles = false).events.isEmpty()) // never Doubles teams under 1v1
     }
 
     @Test fun checkNowWords() {

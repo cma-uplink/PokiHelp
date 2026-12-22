@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.feature.battle.BATTLE_READY
 import app.pokihelp.feature.export.SHEET_READY
@@ -32,14 +34,14 @@ internal fun teamMenu(canRedo: Boolean, note: String, folder: String?, onPick: (
 internal fun toolsMenu(teamId: String, onPlan: () -> Unit, onMetaCheck: () -> Unit, onOpen: (String) -> Unit): List<SheetAction> = listOfNotNull(
     if (BATTLE_READY) SheetAction("Battle plan", PixelIcons.teams, "Pick your 4 against a team", onPlan) else null,
     if (BATTLE_READY) SheetAction("Meta check", PixelIcons.meta, "This team against top teams", onMetaCheck) else null,
-    if (SHEET_READY) SheetAction("Team sheet", PixelIcons.card, "Print this team or a cheat sheet") { onOpen(Routes.teamSheet(teamId)) } else null,
-    if (TRACKER_READY) SheetAction("Track a battle", PixelIcons.bars, "Log a live battle with this team") { onOpen(Routes.tracker(teamId)) } else null,
-    if (RANKED_READY) SheetAction("Match stats", PixelIcons.trophy, "Win rates for this team") { onOpen(Routes.matchStats(teamId)) } else null,
+    if (SHEET_READY) SheetAction("Team sheet", AppIcons[IconMeaning.TeamSheet], "Print this team or a cheat sheet") { onOpen(Routes.teamSheet(teamId)) } else null,
+    if (TRACKER_READY) SheetAction("Track a battle", AppIcons[IconMeaning.Tracker], "Log a live battle with this team") { onOpen(Routes.tracker(teamId)) } else null,
+    if (RANKED_READY) SheetAction("Match stats", AppIcons[IconMeaning.MatchStats], "Win rates for this team") { onOpen(Routes.matchStats(teamId)) } else null,
 )
 
 /** The Pokémon sheet's own menu, after its builds in My Pokémon. */
 internal fun slotMenu(teamId: String, slot: Int, onOpen: (String) -> Unit, onRemove: () -> Unit): List<SheetAction> = listOfNotNull(
-    if (PREP_READY) SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onOpen(Routes.optimizer(teamId, slot)) } else null,
-    if (PREP_READY) SheetAction("Vs the meta", PixelIcons.meta, "This Pokémon against the top threats") { onOpen(Routes.massCalc(teamId, slot)) } else null,
+    if (PREP_READY) SheetAction("Optimize SP", AppIcons[IconMeaning.Optimizer], "Stat Points that meet your goals") { onOpen(Routes.optimizer(teamId, slot)) } else null,
+    if (PREP_READY) SheetAction("Vs the meta", AppIcons[IconMeaning.VsMeta], "This Pokémon against the top threats") { onOpen(Routes.massCalc(teamId, slot)) } else null,
     SheetAction("Remove", PixelIcons.cross, "You can undo it right after", onRemove),
 )

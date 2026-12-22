@@ -27,4 +27,14 @@ object BrainFixtures {
         TeamSlot(id, ability ?: data.speciesById.getValue(id).abilities.slot0, item, nature, sp, moves.toList() + List(4 - moves.size) { null })
 
     fun six(vararg slots: TeamSlot): List<TeamSlot> = slots.toList() + List(6 - slots.size) { TeamSlot() }
+
+    /** The design review's imported "Team 1": no Stat Points spent, no item on Talonflame, Knock Off and Body Press they can't learn. */
+    val reviewTeam1 = listOf(
+        mon("incineroar", "fakeout", "flareblitz", "knockoff", "partingshot", item = "sitrusberry", nature = Nature.ADAMANT, ability = "intimidate"),
+        mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect", item = "choicescarf", nature = Nature.JOLLY, ability = "roughskin"),
+        mon("kingambit", "kowtowcleave", "suckerpunch", "ironhead", "protect", item = "blackglasses", nature = Nature.ADAMANT, ability = "defiant"),
+        mon("talonflame", "bravebird", "tailwind", "willowisp", "protect", nature = Nature.JOLLY, ability = "galewings"),
+        mon("pelipper", "hurricane", "weatherball", "tailwind", "protect", item = "focussash", nature = Nature.BOLD, ability = "drizzle"),
+        mon("archaludon", "electroshot", "flashcannon", "dracometeor", "bodypress", item = "assaultvest", nature = Nature.MODEST, ability = "stamina"),
+    )
 }

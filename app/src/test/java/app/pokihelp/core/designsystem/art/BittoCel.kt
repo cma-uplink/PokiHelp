@@ -10,23 +10,18 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Bitto's materials, each a ramp of seven tones: 0 line, 1 deep shade, 2 shade, 3 base, 4 light, 5 highlight, 6 glint.
- * Every pixel is one of these colours, so the art stays pixel art however it is posed.
+ * Wardeko's materials, each a ramp of seven tones: 0 line, 1 deep shade, 2 shade, 3 base, 4 light, 5 highlight, 6 glint.
+ * Every pixel is one of these colours, so the art stays pixel art however it is posed. The last four light the lantern.
  */
 internal enum class Mat(vararg val ramp: Int) {
-    Violet(0x22104A, 0x3A1F8C, 0x5032B8, 0x6B4BE0, 0x8B70F6, 0xB7A5FF, 0xF1ECFF),
-    Plum(0x1B0D3C, 0x2A1768, 0x3A2288, 0x4C30A8, 0x6446C8, 0x8A70E6, 0xD8CCFF),
+    Navy(0x121838, 0x1B2348, 0x2A3A70, 0x3A4C88, 0x4D63A6, 0x6E86C6, 0xA9BCEC),
+    Cream(0x5C3B2A, 0xB38E6E, 0xDDBF98, 0xF3E1BE, 0xFFF0D2, 0xFFF8E8, 0xFFFFFF),
     Gold(0x4C2108, 0x8E4A10, 0xC97C12, 0xF3AE1F, 0xFFD045, 0xFFEC9C, 0xFFFDEB),
-    Scarf(0x3E0526, 0x6E0A3A, 0x9C1149, 0xC91F56, 0xE8416C, 0xFF8093, 0xFFD0D2),
-    Glove(0x40325F, 0x8E82B4, 0xBDB2D8, 0xE0D9EE, 0xF6F2FB, 0xFFFFFF, 0xFFFFFF),
-    Steel(0x14102A, 0x262142, 0x39335C, 0x524C7C, 0x7A74A6, 0xADA8D2, 0xE4E1F6),
-    Glass(0x090719, 0x0D0B28, 0x13123A, 0x1A1D53, 0x243073, 0x35499E, 0x6C8EE0),
-    Glow(0x0A4468, 0x127FA6, 0x22B1DB, 0x58DCFF, 0x9DF1FF, 0xDDFCFF, 0xFFFFFF),
-    Gem(0x082A56, 0x0C4F8E, 0x1685C8, 0x38C0F2, 0x86E6FF, 0xD6FAFF, 0xFFFFFF),
+    Teal(0x03303D, 0x00566F, 0x0A6C83, 0x16829A, 0x3FA9BF, 0x8FD8E4, 0xE0FAFF),
     GemGold(0x5A2A06, 0x94500A, 0xD08A10, 0xFFC02E, 0xFFDF70, 0xFFF6C8, 0xFFFFFF),
-    GemRed(0x4A0618, 0x860C28, 0xC41C3A, 0xFF4A58, 0xFF8C8C, 0xFFD8D2, 0xFFFFFF),
-    GemGrey(0x201D33, 0x3A3654, 0x57527A, 0x7C77A0, 0xA5A1C4, 0xD2CFE4, 0xF2F0FA),
+    Lamp(0x6B5016, 0xA8832E, 0xDDBA62, 0xFFE9A6, 0xFFF5D2, 0xFFFBEC, 0xFFFFFF),
     Blush(0x7A2350, 0xA83468, 0xD9507F, 0xFF7FA6, 0xFFA3BF, 0xFFC9D9, 0xFFFFFF),
+    GemGrey(0x201D33, 0x3A3654, 0x57527A, 0x7C77A0, 0xA5A1C4, 0xD2CFE4, 0xF2F0FA),
 }
 
 /** A 2D shape in art units: [d] is the signed distance to its edge, negative inside. [w] x [h] about ([cx], [cy]) is its rough size. */
@@ -132,7 +127,7 @@ internal class CelShape(val cx: Float, val cy: Float, val w: Float, val h: Float
 
 /**
  * A square pixel canvas that paints [CelShape]s as lit, outlined parts, back to front. Coordinates are always in [UNITS] art
- * units, so the same parts draw the full-size and the small Bitto. One light, from the top left, for everything.
+ * units, so the same parts draw the full-size and the small mascot. One light, from the top left, for everything.
  */
 internal class Cel(val size: Int) {
     private val unit = size / UNITS
@@ -145,10 +140,13 @@ internal class Cel(val size: Int) {
     /** True on the full-size canvas: draw rivets, seams and other detail that would be noise on the small one. */
     val fine = size >= 80
 
+    /** How many art units everything painted from now on sits above where its numbers put it: a hop. */
+    var rise = 0f
+
     private inline fun each(s: CelShape, pad: Float = 1f, f: (i: Int, x: Float, y: Float) -> Unit) {
         val x0 = ((s.cx - s.w / 2 - pad) * unit).toInt().coerceIn(0, size); val x1 = ((s.cx + s.w / 2 + pad) * unit).toInt().plus(1).coerceIn(0, size)
-        val y0 = ((s.cy - s.h / 2 - pad) * unit).toInt().coerceIn(0, size); val y1 = ((s.cy + s.h / 2 + pad) * unit).toInt().plus(1).coerceIn(0, size)
-        for (y in y0 until y1) for (x in x0 until x1) f(y * size + x, (x + .5f) / unit, (y + .5f) / unit)
+        val y0 = ((s.cy - s.h / 2 - pad - rise) * unit).toInt().coerceIn(0, size); val y1 = ((s.cy + s.h / 2 + pad - rise) * unit).toInt().plus(1).coerceIn(0, size)
+        for (y in y0 until y1) for (x in x0 until x1) f(y * size + x, (x + .5f) / unit, (y + .5f) / unit + rise)
     }
 
     private fun mask(s: CelShape): BooleanArray = BooleanArray(size * size).also { m -> each(s, 2f) { i, x, y -> m[i] = s.d(x, y) < 0f } }
@@ -158,7 +156,7 @@ internal class Cel(val size: Int) {
         val dx = max(1, (dist * .6f * unit).roundToInt()); val dy = max(1, (dist * unit).roundToInt())
         for (y in size - 1 downTo 0) for (x in size - 1 downTo 0) {
             val i = y * size + x
-            if (m[i] || line[i] || mat[i] == null || mat[i] == Mat.Glow || x < dx || y < dy) continue
+            if (m[i] || line[i] || mat[i] == null || mat[i] == Mat.Lamp || mat[i] == Mat.GemGold || x < dx || y < dy) continue
             if (m[i - dx - dy * size]) tone[i] = max(1, tone[i] - 1)
         }
     }
@@ -218,7 +216,7 @@ internal class Cel(val size: Int) {
             when {
                 on(px, py) -> { mat[i] = m; tone[i] = rows[py][px] - '0'; line[i] = false; fixed[i] = true }
                 ring != null && near(px, py, 1) -> { mat[i] = ring; tone[i] = if (near(px + 1, py + 1, 0) || near(px, py + 1, 0) || near(px + 1, py, 0)) 5 else 2; line[i] = false; fixed[i] = true }
-                dark && near(px, py, edge) -> { mat[i] = Mat.Plum; tone[i] = 0; line[i] = true; fixed[i] = true }
+                dark && near(px, py, edge) -> { mat[i] = Mat.Navy; tone[i] = 0; line[i] = true; fixed[i] = true }
                 glow > 0 && mat[i] != null && !line[i] && near(px, py, edge + glow) -> tone[i] = min(5, tone[i] + 1)
             }
         }

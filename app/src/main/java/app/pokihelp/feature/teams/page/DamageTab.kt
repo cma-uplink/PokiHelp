@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
@@ -102,10 +103,10 @@ internal fun DamageTab(
             data?.let { Text(setLine(it, foe), style = t.body) }
             part.setNote?.let { Text(it, style = t.body, color = dim) }
             if (data != null) PixelButton(
-                "Change its set", { sheet = DamageSheet.SET }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
-                spokenText = "Change ${foe.species.name}'s set",
+                "Change set", { sheet = DamageSheet.SET }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
+                spokenText = "Change ${displayName(foe.species)}'s set",
             )
-            if (foe.edited) PixelButton("Undo its changes", { act.onFoeSet(foe.key, null) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh)
+            if (foe.edited) PixelButton("Undo changes", { act.onFoeSet(foe.key, null) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Undo its changes")
         }
     }
     val duel = part.duel
@@ -127,17 +128,17 @@ internal fun DamageTab(
             duel.setters?.let { Text("$it.", style = t.body, color = dim) }
             part.assumed.forEach { NoteRow(it) }
         }
-        Attacks("${duel.verdict.species.name} hits", duel.deals)
-        Attacks("${duel.foe.name} hits", duel.takes)
-        duel.calc?.let { PixelButton("Open in calc", { nav.onOpenMatchup(it) }, Modifier.fillMaxWidth(), icon = PixelIcons.calc) }
+        Attacks("${displayName(duel.verdict.species)} hits", duel.deals)
+        Attacks("${displayName(duel.foe)} hits", duel.takes)
+        duel.calc?.let { PixelButton("Open calc", { nav.onOpenMatchup(it) }, Modifier.fillMaxWidth(), icon = PixelIcons.calc, spokenText = "Open in calc") }
         Text(DAMAGE_NOTE, style = t.body, color = dim)
     }
 
     val close = { sheet = null }
     when (sheet) {
-        DamageSheet.MINE -> ActionSheet("Pick one of yours", part.members.map { m -> choiceAction(m.species.name, m == mine, PixelIcons.dex) { act.onMine(m.slot) } }, close)
+        DamageSheet.MINE -> ActionSheet("Pick one of yours", part.members.map { m -> choiceAction(displayName(m.species), m == mine, PixelIcons.dex) { act.onMine(m.slot) } }, close)
         DamageSheet.FOE -> ActionSheet(
-            "Pick a foe", part.list.map { f -> choiceAction(f.species.name, f.key == foe?.key, PixelIcons.dex) { act.onFoe(f.key) } } +
+            "Pick a foe", part.list.map { f -> choiceAction(displayName(f.species), f.key == foe?.key, PixelIcons.dex) { act.onFoe(f.key) } } +
                 SheetAction("Any other Pokémon", PixelIcons.search, "Opens Counters, where you can pick and edit it") { nav.onOpenCounters(null) },
             close,
         )
@@ -192,7 +193,7 @@ private fun ConditionsSheet(now: Conditions, setters: String?, doubles: Boolean,
 
 @Composable
 private fun Choice(label: String, species: Species, onClick: () -> Unit) =
-    PickerField(label, species.name, onClick, leading = { SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null) })
+    PickerField(label, displayName(species), onClick, leading = { SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null) })
 
 /** "Wins", "Loses", "Speed tie" or "Draw", for your Pokémon. */
 internal fun verdictWord(d: DamageDuel): String = if (d.mineTurns == null && d.theirsTurns == null) "Draw" else d.verdict.matchup.label
@@ -229,12 +230,12 @@ private fun Attack(l: DamageLine) {
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = attackSpoken(l) }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(l.hit.move.name, Modifier.weight(1f), style = t.body)
-            if (hits) Text(formatRange(d.minPercent, d.maxPercent), style = t.table14, softWrap = false)
+            if (hits) Text(formatRange(d.minPercent, d.maxPercent), style = t.numberDense, softWrap = false)
         }
         if (hits) hpSegments(d).let { HpBar(it.safe.toFloat(), it.rollEnd.toFloat(), sitrusTick = false, "HP left: ${hpLeftText(d)}") }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(lineNotes(l).joinToString(", "), Modifier.weight(1f), style = t.body, color = dim)
-            if (hits) Text(hitsText(l.fewest, l.most), style = t.table14, softWrap = false)
+            if (hits) Text(hitsText(l.fewest, l.most), style = t.numberDense, softWrap = false)
         }
         l.hurt?.let { h ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Top) {

@@ -81,13 +81,13 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
         ), contentAlignment = Alignment.Center) {
-            PixelNumber(pillText(multiplier), fg, capHeight = 13.sp, style = MaterialTheme.pokiType.number22, contentDescription = multiplierSpoken(multiplier))
+            PixelNumber(pillText(multiplier), fg, capHeight = 13.sp, style = MaterialTheme.pokiType.numberDense, contentDescription = multiplierSpoken(multiplier))
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(word, style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
             if (types.isEmpty()) Text("None", style = MaterialTheme.pokiType.body)
             else TypeChipFlow {
-                types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = symbols) }
+                types.forEach { TypeChip(it, size = ChipSize.Full, symbol = symbols) }
             }
         }
     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -23,6 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.material3.ColorScheme
+import app.pokihelp.core.designsystem.PokiExtendedColors
+import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pokiColors
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import app.pokihelp.core.designsystem.PixelCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +43,25 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 
 enum class PixelButtonStyle { Primary, Secondary }
+
+/** Fill, label ink and edge of a button. Disabled is a quiet neutral tile, never a faded gold. */
+data class ButtonColors(val fill: Color, val ink: Color, val border: Color)
+
+fun buttonColors(style: PixelButtonStyle, enabled: Boolean, scheme: ColorScheme, ext: PokiExtendedColors): ButtonColors = when {
+    !enabled -> ButtonColors(scheme.surfaceContainerHigh, scheme.onSurfaceVariant, scheme.outlineVariant)
+    style == PixelButtonStyle.Primary -> ButtonColors(scheme.primaryContainer, scheme.onPrimaryContainer, scheme.outline)
+    else -> ButtonColors(ext.raisedFill, scheme.onSurface, scheme.outline)
+}
+
+/** What TalkBack hears: the label, plus why it is disabled when we know. */
+internal fun buttonSpokenLabel(spoken: String, enabled: Boolean, disabledReason: String?): String =
+    if (!enabled && disabledReason != null) "$spoken. $disabledReason" else spoken
+
+/** The 2dp edge of a gold selection: the ink on gold, so it shows on the fill in both themes. */
+@Composable
+internal fun BoxScope.SelectedEdge(shape: PixelCornerShape) {
+    Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer, shape = shape))
+}
 
 /** Visible button height; the target stays 48dp. */
 private val BUTTON_TILE = 36.dp
@@ -43,10 +73,11 @@ private val BUTTON_TILE = 36.dp
 internal fun pickButtonLabel(widthsPx: List<Int>, roomPx: Int): Int = firstFitting(widthsPx, roomPx).let { if (it >= 0) it else widthsPx.lastIndex }
 
 /**
- * Primary = gold primaryContainer, secondary = surfaceContainerLowest; c4, 2dp slab (Low), 36dp tile in a 48dp target.
+ * Primary = gold primaryContainer, secondary = raisedFill; c4, 2dp slab (Low), 36dp tile in a 48dp target.
  * [shorter] are fallback wordings, longest first: the first label (of [text] then [shorter]) that fits on one line is
  * shown, so a word never breaks; TalkBack always hears [spokenText] ([text] unless given, e.g. "Change Garchomp" for a
- * "Change" button). Without a fit the label wraps at spaces.
+ * "Change" button). Without a fit the label wraps at spaces. Disabled is a neutral tile (see [buttonColors]); with
+ * [disabledReason] the reason shows as a caption under it and is spoken after the label.
  */
 @Composable
 fun PixelButton(
@@ -60,14 +91,18 @@ fun PixelButton(
     maxLines: Int = Int.MAX_VALUE,
     shorter: List<String> = emptyList(),
     spokenText: String = text,
+    disabledReason: String? = null,
 ) {
-    val c = MaterialTheme.colorScheme
-    val fill = if (style == PixelButtonStyle.Primary) c.primaryContainer else c.surfaceContainerLowest
+    val colors = buttonColors(style, enabled, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
     val padH = narrowPad(10.dp, 8.dp)
-    PixelSurface(
-        modifier, shape = PixelShapes.c4, color = fill,
-        contentColor = if (style == PixelButtonStyle.Primary) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, tileHeight = BUTTON_TILE,
+    val reason = disabledReason?.takeIf { !enabled }
+    val spoken = buttonSpokenLabel(spokenText, enabled, disabledReason)
+    // The tile stays "enabled" for drawing (no 45% fade); the click is withheld and the semantics say disabled.
+    @Composable
+    fun Tile(m: Modifier) = PixelSurface(
+        m.then(if (enabled) Modifier else Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() }),
+        shape = PixelShapes.c4, color = colors.fill, contentColor = colors.ink, border = colors.border,
+        shadow = if (enabled) 2.dp else 0.dp, onClick = if (enabled) onClick else null, pressed = pressed && enabled, tileHeight = BUTTON_TILE,
     ) {
         @Composable
         fun Label(label: String) = Row(
@@ -75,7 +110,7 @@ fun PixelButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) PixelIcon(icon, null)
-            PixelText(label, maxLines = maxLines, spokenText = spokenText)
+            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = maxLines, spokenText = spoken)
         }
         if (shorter.isEmpty()) Label(text)
         else {
@@ -83,7 +118,8 @@ fun PixelButton(
             val labelStyle = MaterialTheme.pokiType.label
             val density = LocalDensity.current
             val labels = remember(text, shorter) { listOf(text) + shorter }
-            val widths = remember(labels, labelStyle, measurer) { labels.map { measurer.measure(it, labelStyle, softWrap = false, maxLines = 1).size.width } }
+            // Each label is measured in the face it will be drawn in (long ones fall back to Inter).
+            val widths = remember(labels, labelStyle, measurer) { labels.map { measurer.measure(it, labelStyle.forLabel(it), softWrap = false, maxLines = 1).size.width } }
             BoxWithConstraints(Modifier.align(Alignment.Center)) {
                 // Room for the words: tile width less the side padding and the icon with its gap.
                 val chromePx = with(density) { (padH * 2 + if (icon != null) Dense.glyph + 8.dp else 0.dp).roundToPx() }
@@ -92,9 +128,15 @@ fun PixelButton(
             }
         }
     }
+    // A button that can carry a reason is always a column (full width), so it never jumps when it enables.
+    if (disabledReason == null) Tile(modifier)
+    else Column(modifier) {
+        Tile(Modifier.fillMaxWidth())
+        if (reason != null) PixelText(reason, Modifier.padding(top = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "")
+    }
 }
 
-/** 36dp c4 tile inside a 48dp target, 24dp glyph, 2dp slab depth (Low). Selected = gold (and the night glow). */
+/** 36dp c4 tile inside a 48dp target, 24dp glyph, 2dp slab depth (Low). Selected = gold (and the night glow); the default tile is neutral. */
 @Composable
 fun PixelIconButton(
     icon: ImageVector,
@@ -104,7 +146,7 @@ fun PixelIconButton(
     selected: Boolean = false,
     enabled: Boolean = true,
     pressed: Boolean = false,
-    container: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    container: Color = MaterialTheme.pokiColors.tileFill,
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
@@ -114,6 +156,7 @@ fun PixelIconButton(
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed,
         tileHeight = Dense.iconTile, tileWidth = Dense.iconTile, glow = selected,
     ) {
+        if (selected) SelectedEdge(PixelShapes.c4)
         Box(Modifier.align(Alignment.Center)) { PixelIcon(icon, null, size = Dense.glyphButton) }
     }
 }

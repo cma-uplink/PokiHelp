@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 
 val PokiLightColors = lightColorScheme(
@@ -34,7 +35,7 @@ val PokiLightColors = lightColorScheme(
     surfaceTint = Color(0xFFFBF6EA),
     onSurfaceVariant = Color(0xFF5A4C62),
     outline = Color(0xFF2A1F35),
-    outlineVariant = Color(0xFFC9B994),
+    outlineVariant = Color(0xFFC4B48E), // was #C9B994 at 1.79:1; card edges need 1.8:1
     scrim = Color(0xFF2A1F35),
     inverseSurface = Color(0xFF2A1F35),
     inverseOnSurface = Color(0xFFFBF6EA),
@@ -64,6 +65,7 @@ val PokiLightExtended = PokiExtendedColors(
     navTop = Color(0xFF3A2414), navBottom = Color(0xFF2A190C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF7A3E00),
     navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06), navBorder = Color(0xFF04051A),
     cardEdge = Color.Unspecified, selectedGlow = Color.Unspecified,
+    cardFill = Color(0xFFFFFDF7), raisedFill = Color(0xFFFFFDF7), tileFill = Color(0xFFFFFDF7),
 )
 
 val PokiDarkColors = darkColorScheme(
@@ -90,7 +92,7 @@ val PokiDarkColors = darkColorScheme(
     surfaceVariant = Color(0xFF323866),
     surfaceTint = Color(0xFF0C0D26),
     onSurfaceVariant = Color(0xFFCACDEB),
-    outline = Color(0xFF04051A),
+    outline = Color(0xFF7479AE), // 4.6:1 on the page; the old #04051A vanished into it
     outlineVariant = Color(0xFF3E4580),
     scrim = Color(0xFF04051A),
     inverseSurface = Color(0xFFF6EEDA),
@@ -116,11 +118,12 @@ val PokiDarkExtended = PokiExtendedColors(
     cardShadow = Color(0x73000000),
     bevelHi = Color(0x24FFFFFF),
     bevelLo = Color(0x59000000),
-    slabFill = Color(0xFF262A58), slabHi = Color(0xFF363C78), slabStep1 = Color(0xFF15183A), slabStep2 = Color(0xFF0B0D26),
+    slabFill = Color(0xFF262A58), slabHi = Color(0xFF363C78), slabStep1 = Color(0xFF15183A), slabStep2 = Color(0xFF2E3466), // step2 was page-dark; now lifts off it
     accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
     navTop = Color(0xFF2E2560), navBottom = Color(0xFF231C4C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF6B4A00),
     navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440), navBorder = Color(0xFF04051A),
     cardEdge = Color(0xFF5C64C0), selectedGlow = Color(0xFFFFE38A),
+    cardFill = Color(0xFF1A1D40), raisedFill = Color(0xFF282D58), tileFill = Color(0xFF323866),
 )
 
 /** Roles Material 3 lacks: verdict greens/ambers, hard shadows and bevels. */
@@ -135,13 +138,15 @@ data class PokiExtendedColors(
     val navLabel: Color, val navLabelActive: Color, val navPedestal: Color, val navBorder: Color,
     /** 1dp line inside a card's top border (night only); [selectedGlow]: 1dp hard ring outside a selected item (night only). */
     val cardEdge: Color, val selectedGlow: Color,
+    /** Fills that step lighter with height in night: cards, then inputs/secondary buttons/switch tracks, then item and icon tiles. */
+    val cardFill: Color, val raisedFill: Color, val tileFill: Color,
 )
 
 val LocalPokiExtendedColors = staticCompositionLocalOf { PokiLightExtended }
 
 val MaterialTheme.pokiColors: PokiExtendedColors @Composable get() = LocalPokiExtendedColors.current
 
-/** Fixed HP bar colors; the bar sits on the gold card in both themes. */
+/** Fixed HP bar colors, the same in both themes. */
 object HpBarColors {
     val Track = Color(0xFF3A2F4A)
     val HpLeft = Color(0xFF4CC764)
@@ -159,4 +164,9 @@ object PokiNavAccents {
     val meta = Color(0xFFB07CFF)
 }
 
-
+/** WCAG 2 contrast ratio of two opaque colours, 1.0 to 21.0. */
+internal fun contrast(a: Color, b: Color): Double {
+    val la = a.luminance() + 0.05
+    val lb = b.luminance() + 0.05
+    return maxOf(la, lb) / minOf(la, lb)
+}

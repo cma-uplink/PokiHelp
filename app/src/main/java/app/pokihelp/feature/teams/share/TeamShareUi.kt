@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Spacing
@@ -108,35 +110,40 @@ private fun CardPreviewSheet(team: Team, data: GameData, onMessage: (String) -> 
         card = try { renderTeamCard(context, team, data) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true; null }
     }
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SheetTitle("Share as image")
-            val bmp = card
-            val names = remember(team, data) { cardMembers(team, data).joinToString(", ") { it.name } }
-            when {
-                failed -> NoteRow("Couldn't make the picture. Close this and try again.")
-                // Downscaled to fit the sheet (smoothly, so text stays readable); the shared file itself is pixel-exact.
-                bmp != null -> Image(
-                    bmp.asImageBitmap(), "Team picture of ${teamTitle(team)}: $names",
-                    Modifier.weight(1f, fill = false).fillMaxWidth(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
-                )
-                else -> SkeletonBlock(Modifier.fillMaxWidth().aspectRatio(0.65f).weight(1f, fill = false))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                PixelButton("Share", {
-                    val b = bmp ?: return@PixelButton
-                    scope.launch {
-                        try {
-                            shareTeamCard(context, b, teamTitle(team))
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) { // write failed, provider refused the file, or no app can take it
-                            onMessage(SHARE_FAILED)
-                        } catch (e: OutOfMemoryError) {
-                            onMessage(SHARE_FAILED)
+        // A weight inside the scrolling column measured the picture at zero height, so it is capped by the sheet's own height
+        // instead (as the QR sheet does), leaving room for the buttons below it.
+        BoxWithConstraints {
+            val cardMax = maxHeight * 0.6f
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SheetTitle("Share as image")
+                val bmp = card
+                val names = remember(team, data) { cardMembers(team, data).joinToString(", ") { it.name } }
+                when {
+                    failed -> NoteRow("Couldn't make the picture. Close this and try again.")
+                    // Downscaled to fit the sheet (smoothly, so text stays readable); the shared file itself is pixel-exact.
+                    bmp != null -> Image(
+                        bmp.asImageBitmap(), "Team picture of ${teamTitle(team)}: $names",
+                        Modifier.fillMaxWidth().heightIn(max = cardMax), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
+                    )
+                    else -> SkeletonBlock(Modifier.align(Alignment.CenterHorizontally).heightIn(max = cardMax).aspectRatio(0.65f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    PixelButton("Share", {
+                        val b = bmp ?: return@PixelButton
+                        scope.launch {
+                            try {
+                                shareTeamCard(context, b, teamTitle(team))
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) { // write failed, provider refused the file, or no app can take it
+                                onMessage(SHARE_FAILED)
+                            } catch (e: OutOfMemoryError) {
+                                onMessage(SHARE_FAILED)
+                            }
                         }
-                    }
-                }, Modifier.weight(1f), enabled = bmp != null, icon = ShareIcons.image)
-                PixelButton("Close", onDismiss, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
+                    }, Modifier.weight(1f), enabled = bmp != null, icon = ShareIcons.image)
+                    PixelButton("Close", onDismiss, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
+                }
             }
         }
     }
@@ -156,9 +163,9 @@ private fun QrSheet(team: Team, data: GameData, onDismiss: () -> Unit) {
                 SheetTitle(teamTitle(team))
                 if (qr == null) NoteRow("This team is too big for a QR code. Copy it as Showdown text instead.")
                 else {
-                    Text("Scan it in Bitto: Teams, then Scan QR.", style = MaterialTheme.pokiType.body)
+                    Text("Scan it in ${AppIdentity.APP_NAME}: Teams, then Scan QR.", style = MaterialTheme.pokiType.body)
                     QrImage(qr, "QR code for ${teamTitle(team)}", Modifier.fillMaxWidth(), maxSide = qrMax)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                         PixelIcon(PixelIcons.info, "Tip", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Turn your screen brightness up if it won't scan.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
                     }

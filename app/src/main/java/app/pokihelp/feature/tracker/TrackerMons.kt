@@ -1,5 +1,9 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.components.ConfidenceDots
+import app.pokihelp.core.designsystem.Confidence
+import app.pokihelp.core.designsystem.confidenceOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,9 +58,10 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
@@ -80,6 +85,7 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.nameWords
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.pro.abilityShares
@@ -134,8 +140,12 @@ private fun itemOf(data: GameData, st: TrackerState, r: Ref): ItemRead? {
 
 private fun signed(v: Int) = if (v > 0) "+$v" else "$v"
 
+// Intimidate drops are counted for it (the calcs apply them through its ability), so the Attack stepper needn't repeat them.
 private fun stagesText(m: MonNow): String? =
-    listOfNotNull("Speed ${signed(m.spe)}".takeIf { m.spe != 0 }, "Attack ${signed(m.atk)}".takeIf { m.atk != 0 }).joinToString(" · ").ifEmpty { null }
+    listOfNotNull(
+        "Speed ${signed(m.spe)}".takeIf { m.spe != 0 }, "Attack ${signed(m.atk)}".takeIf { m.atk != 0 },
+        (if (m.intimidated > 1) "Intimidated ×${m.intimidated}" else "Intimidated").takeIf { m.intimidated > 0 },
+    ).joinToString(" · ").ifEmpty { null }
 
 /** The widest of [texts] on one line, in dp. */
 @Composable
@@ -179,7 +189,7 @@ private fun EmptySide(mine: Boolean) =
 
 /** What TalkBack says for a tile or a row. */
 private fun monSpoken(sp: Species, m: MonNow, mine: Boolean, item: ItemRead?): String = listOfNotNull(
-    sp.name, if (mine) "yours" else "theirs", if (m.fainted) "fainted" else "HP ${hpText(m, mine)}", item?.let { "item: ${it.name} ${it.note}".trim() },
+    displayName(sp), if (mine) "yours" else "theirs", if (m.fainted) "fainted" else "HP ${hpText(m, mine)}", item?.let { "item: ${it.name} ${it.note}".trim() },
     m.status.label.takeIf { m.status != Status.NONE }, stagesText(m),
 ).joinToString(", ") + ". Open details"
 
@@ -194,7 +204,7 @@ private fun MonTile(data: GameData, st: TrackerState, r: Ref, nameBeside: Boolea
     val item = itemOf(data, st, r)
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    @Composable fun Name() = Text(breakAfterHyphen(sp.name), style = t.cardTitle)
+    @Composable fun Name() = Text(breakAfterHyphen(displayName(sp)), style = t.cardTitle)
     PixelCard(modifier, onClick = onOpen) {
         Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }, verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
@@ -246,7 +256,7 @@ private fun MonList(data: GameData, st: TrackerState, refs: List<Pair<Boolean, R
         columns.forEach { (mine, w) ->
             Column { // the rows are 48dp targets with air of their own
                 val label = if (mine) "Yours" else "Theirs"
-                PixelText(label.uppercase(), Modifier.semantics { heading() }, style = t.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
+                PixelText(label.uppercase(), Modifier.semantics { heading() }, style = t.eyebrowNow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
                 refs.filter { it.first == mine }.forEach { (_, r) ->
                     if (r != null) MonRow(data, st, r, fit, styles[fit.style], w.first.dp, w.second.dp, full) { onOpen(r) }
                     else Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { EmptySide(mine) }
@@ -263,7 +273,7 @@ private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style:
     val m = monNow(st, r)
     val item = itemOf(data, st, r)
     val t = MaterialTheme.pokiType
-    @Composable fun Name() = Text(breakAfterHyphen(sp.name), style = style)
+    @Composable fun Name() = Text(breakAfterHyphen(displayName(sp)), style = style)
     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.CenterStart) {
         Column(Modifier.clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }) {
             if (fit.above) Name()
@@ -317,27 +327,31 @@ private fun TileItem(data: GameData, item: ItemRead) =
         if (item.id != null || item.guessed) ItemIcon(data, item.id)
         Column {
             Text(item.name, style = MaterialTheme.pokiType.body)
-            if (item.note.isNotEmpty()) Text(item.note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (item.sure != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(pct(item.sure), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ConfidenceDots(confidenceOf(item.sure), word = topWord(item.sure))
+            } else if (item.note.isNotEmpty()) Text(item.note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
-/** An item's picture, then its name and note on one line ("Choice Scarf 42% maybe"). */
+/** An item's picture, then its name and note on one line ("Choice Scarf 42%" and its dots). */
 @Composable
 internal fun ItemLine(data: GameData, item: ItemRead) {
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.heightIn(min = ITEM_ICON), horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
         if (item.id != null || item.guessed) ItemIcon(data, item.id)
-        Text(buildAnnotatedString { append(item.name); withStyle(SpanStyle(color = dim)) { append(" ${item.note.replace(' ', NBSP)}") } }, style = t.body)
+        val note = if (item.sure != null) pct(item.sure) else item.note
+        Text(buildAnnotatedString { append(item.name); withStyle(SpanStyle(color = dim)) { append(" ${note.replace(' ', NBSP)}") } }, Modifier.weight(1f, fill = false), style = t.body)
+        if (item.sure != null) ConfidenceDots(confidenceOf(item.sure), word = topWord(item.sure))
     }
 }
 
 /** HP left, to scale: green, yellow from half, red from a fifth. Always near the number, so colour is never the only sign. */
 @Composable
 private fun HpMeter(fraction: Float) {
-    val types = LocalPokiTypeColors.current
     val c = MaterialTheme.colorScheme
-    val fill = when { fraction > 0.5f -> types["grass"].accent; fraction > 0.2f -> types["electric"].chip; else -> c.error }
+    val fill = when { fraction > 0.5f -> HpBarColors.HpLeft; fraction > 0.2f -> HpBarColors.RollA; else -> c.error }
     Canvas(Modifier.fillMaxWidth().height(METER_HEIGHT)) {
         val b = PixelLines.outline.toPx().roundToInt().toFloat()
         val room = Size(size.width - 2 * b, size.height - 2 * b)
@@ -361,19 +375,19 @@ internal fun MonSheet(data: GameData, st: TrackerState, r: Ref, vm: TrackerViewM
     }
     val canMega = m.megaForm == null && (if (r.mine) st.read.mine else st.read.theirs).none { it.megaForm != null }
     // A 0 still being typed is logged when the sheet goes, as when the field loses focus.
-    LogSheetFrame(sp.name, { vm.commitTyped(); onDismiss() }) {
+    LogSheetFrame(displayName(sp), { vm.commitTyped(); onDismiss() }) {
         if (m.fainted) FaintedWord()
         else {
             SubHeading(if (r.mine) "Your HP" else "Their HP")
-            HpEntry(m.hp, m.maxHp, percent = !r.mine, sp.name, { vm.setHp(r, it) }, { vm.stepHp(r, it) }, { vm.typeHp(r, it) }, vm::commitTyped)
+            HpEntry(m.hp, m.maxHp, percent = !r.mine, displayName(sp), { vm.setHp(r, it) }, { vm.stepHp(r, it) }, { vm.typeHp(r, it) }, vm::commitTyped)
             SubHeading("Status and stages")
             StatusAndStages(sp, m, r, abilityNow(data, st, r, sp), vm)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (canMega) forms.forEach { f ->
-                    PixelButton(if (forms.size == 1) "Mega Evolved" else f.name, { vm.log(LoggedEvent.Mega(r, f.id)) }, style = PixelButtonStyle.Secondary, spokenText = "Mega Evolved into ${f.name}")
+                    PixelButton(if (forms.size == 1) "Mega Evolved" else displayName(f), { vm.log(LoggedEvent.Mega(r, f.id)) }, style = PixelButtonStyle.Secondary, spokenText = "Mega Evolved into ${displayName(f)}")
                 }
                 if (item != null && !m.itemGone && (!r.mine || forms.isEmpty()))
-                    PixelButton("Item used up", { vm.log(LoggedEvent.Item(r, seen = false, gone = true)) }, style = PixelButtonStyle.Secondary, spokenText = "Item used up or lost")
+                    PixelButton("Used up", { vm.log(LoggedEvent.Item(r, seen = false, gone = true)) }, style = PixelButtonStyle.Secondary, spokenText = "Item used up or lost")
             }
             if (r.mine && m.itemGone) Text("Item used up", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -384,13 +398,14 @@ internal fun MonSheet(data: GameData, st: TrackerState, r: Ref, vm: TrackerViewM
     }
 }
 
-/** A table row: picture, label, value at the right edge. */
+/** A table row: picture, label, value at the right edge. [confidence] adds how sure it is, as dots and a word. */
 @Composable
-internal fun FactRow(label: String, value: String, icon: (@Composable () -> Unit)? = null) =
+internal fun FactRow(label: String, value: String, icon: (@Composable () -> Unit)? = null, confidence: Confidence? = null, word: String? = null) =
     Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         icon?.invoke()
         Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         Text(value, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (confidence != null) ConfidenceDots(confidence, showWord = true, word = word ?: confidence.word)
     }
 
 /**
@@ -402,19 +417,23 @@ internal fun GuessTable(data: GameData, opp: OppRead?, facts: SeenFacts, now: Bo
     if (opp == null) { SkeletonBlock(Modifier.fillMaxWidth().height(160.dp)); return }
     val b = opp.belief
     val check: @Composable () -> Unit = { PixelIcon(PixelIcons.check, null) }
-    fun share(i: Int, p: Double) = if (i == 0) topGuessText(p) else pct(p)
+    fun sure(i: Int, p: Double) = if (i == 0) confidenceOf(p) else null // only the top guess says how sure it is
+    fun sureWord(i: Int, p: Double) = if (i == 0) topWord(p) else null
     if (opp.misfit) StatusTag(MISFIT_TEXT, PixelIcons.warn, StatusTone.WARN)
     if (b.noUsage) HonestyNote(NO_USAGE_TEXT)
-    if (b.sets.maxOf { it.p } < HARD_TO_READ) HonestyNote(HARD_TO_READ_TEXT)
+    if (opp.hardToRead) HonestyNote(HARD_TO_READ_TEXT)
     SubHeading("Item")
-    if (facts.itemKnown || gone) itemRead(data, opp.itemShares, facts, gone).let { i -> FactRow(i.name, i.note, i.id?.let { { ItemIcon(data, it) } }) }
-    else shownShares(opp.itemShares).forEachIndexed { i, w -> FactRow(guessItemName(data, w.value), share(i, w.p)) { ItemIcon(data, w.value) } }
+    if (facts.itemKnown || gone) itemRead(data, opp.itemShares, facts, gone).let { i -> FactRow(i.name, if (i.sure != null) pct(i.sure) else i.note, i.id?.let { { ItemIcon(data, it) } }, i.sure?.let(::confidenceOf), i.sure?.let(::topWord)) }
+    else shownShares(opp.itemShares).forEachIndexed { i, w -> FactRow(guessItemName(data, w.value), pct(w.p), { ItemIcon(data, w.value) }, sure(i, w.p), sureWord(i, w.p)) }
     SubHeading("Ability")
     if (facts.ability != null) FactRow(abilityName(data, facts.ability), "seen", check)
-    else shownShares(opp.abilityShares).forEachIndexed { i, w -> FactRow(abilityName(data, w.value), share(i, w.p)) }
+    else shownShares(opp.abilityShares).forEachIndexed { i, w -> FactRow(abilityName(data, w.value), pct(w.p), confidence = sure(i, w.p), word = sureWord(i, w.p)) }
     val speed = if (now) opp.speedNow else opp.speedBase
     SubHeading(if (now) "Speed now" else "Speed")
-    FactRow(speedRangeText(speed), speedNote(speed))
+    FactRow(
+        speedRangeText(speed), if (speed.min == speed.max) pct(speed.likelyP) else "Top guess ${speed.likely}: ${pct(speed.likelyP)}",
+        confidence = confidenceOf(speed.likelyP), word = topWord(speed.likelyP),
+    )
     val moves = shownMoves(b)
     if (moves.isNotEmpty()) SubHeading("Moves")
     moves.forEach { g -> FactRow(moveName(data, g.moveId), if (g.revealed) "seen" else pct(g.p), if (g.revealed) check else null) }
@@ -466,12 +485,12 @@ private fun HpField(value: Int, max: Int, unit: String, who: String, onType: (In
                     }
                     focused = it.isFocused
                 }
-                .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp).padding(horizontal = 10.dp, vertical = 12.dp),
-            textStyle = MaterialTheme.pokiType.table14.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
+                .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp).padding(horizontal = 10.dp, vertical = 12.dp),
+            textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         )
-        Text(unit, style = MaterialTheme.pokiType.table14, color = c.onSurfaceVariant)
+        Text(unit, style = MaterialTheme.pokiType.numberDense, color = c.onSurfaceVariant)
     }
 }
 
@@ -485,8 +504,8 @@ private fun StatusAndStages(sp: Species, m: MonNow, ref: Ref, ability: String?, 
         }
     }
     statusNote(m.status)?.let { HonestyNote(it) }
-    StageStepper("Speed", m.spe, sp.name) { vm.stepStage(ref, SPE, it) }
-    if (ref.mine) StageStepper("Attack", m.atk, sp.name) { vm.stepStage(ref, ATK, it) }
+    StageStepper("Speed", m.spe, displayName(sp)) { vm.stepStage(ref, SPE, it) }
+    if (ref.mine) StageStepper("Attack", m.atk, displayName(sp)) { vm.stepStage(ref, ATK, it) }
 }
 
 /** "Speed stage", then - value +: the buttons are in the same place on every row. */
@@ -495,7 +514,7 @@ private fun StageStepper(label: String, value: Int, who: String, onStep: (Int) -
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("$label stage", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         PixelIconButton(PixelIcons.minus, "$who $label stage down", { onStep(-1) }, enabled = value > -6)
-        Text(signed(value), Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, textAlign = TextAlign.Center)
+        Text(signed(value), Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.Center)
         PixelIconButton(PixelIcons.plus, "$who $label stage up", { onStep(1) }, enabled = value < 6)
     }
 }

@@ -1,6 +1,7 @@
 package app.pokihelp.core.designsystem
 
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,4 +19,12 @@ class DenseTokensTest {
         assertTrue(Dense.voxel >= 24.dp)
         assertTrue(Dense.glyphButton < Dense.voxel)
     }
+
+    @Test fun spacingIsOnTheGrid() { for (d in listOf(Spacing.xs, Spacing.sm, Spacing.md, Spacing.lg, Spacing.xl, Spacing.screen, Rhythm.block, Rhythm.section, Rhythm.header, Rhythm.item, Dense.cardPad, Dense.cardPadNarrow, Dense.cardGap, Dense.headerGap)) assertEquals("$d", 0f, d.value % 4f, 0f) }
+
+    @Test fun proDenseIsOnTheGrid() { with(ProDense) { for (d in listOf(cardPad, cardPadNarrow, cardGap, headerGap)) assertEquals("$d", 0f, d.value % 4f, 0f) } }
+
+    @Test fun threeSpriteSizes() { assertEquals(listOf(32.dp, 40.dp, 56.dp), listOf(Sprites.inline, Sprites.row, Sprites.hero)) }
+
+    @Test fun rowHeights() { assertEquals(listOf(48.dp, 56.dp, 72.dp), listOf(Dense.rowMin, Dense.spriteRowMin, Dense.rowTall)) }
 }

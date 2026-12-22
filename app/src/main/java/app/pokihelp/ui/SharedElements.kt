@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.designsystem.Motion
+import app.pokihelp.core.designsystem.rememberReducedMotion
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }
@@ -18,11 +19,13 @@ val LocalNavAnimatedScope = compositionLocalOf<AnimatedVisibilityScope?> { null 
 
 /**
  * Handoff 2: the list sprite disc morphs into the detail hero disc, and the name into the title.
- * Both ends pass the same [key]. Outside a NavHost destination (previews, sheets) it does nothing.
+ * Both ends pass the same [key]. Outside a NavHost destination (previews, sheets) it does nothing, and under reduced
+ * motion neither: the detail page then simply cross-fades in.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.sharedPokemon(key: String, text: Boolean = false): Modifier {
+    if (rememberReducedMotion()) return this
     val shared = LocalSharedTransitionScope.current ?: return this
     val anim = LocalNavAnimatedScope.current ?: return this
     return with(shared) {

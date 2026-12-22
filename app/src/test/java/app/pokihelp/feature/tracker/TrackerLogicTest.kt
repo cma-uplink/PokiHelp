@@ -1,6 +1,9 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
@@ -51,6 +54,39 @@ class TrackerLogicTest {
         val next = readSession(s.nextTurn().logAll(LoggedEvent.Move(them0, "earthquake")), data)
         assertEquals(2, next.observations[0].count { it is Observation.Order })
         assertEquals(1, next.observations[0].count { it is Observation.MoveSeen }) // a move is revealed once
+    }
+
+    @Test fun intimidateLowersEveryFoeOutAndEndsWhenTheyLeave() {
+        // My Incineroar leads with Intimidate: both their leads take it, my own side doesn't.
+        val s = battle()
+        val read = readSession(s, data)
+        assertEquals(listOf(1, 1), read.theirs.take(2).map { it.intimidated })
+        assertEquals(listOf(0, 0), read.mine.take(2).map { it.intimidated })
+        // Their Charizard comes in after it: no drop. Their Garchomp leaves and comes back: its drop is gone.
+        val swapped = readSession(s.logAll(LoggedEvent.SwitchIn(Ref(false, 3), 0), LoggedEvent.SwitchIn(them0, 1)), data)
+        assertEquals(0, swapped.theirs[3].intimidated)
+        assertEquals(0, swapped.theirs[0].intimidated)
+        // My Incineroar out and back in: it intimidates again, once per entry.
+        val again = readSession(s.logAll(LoggedEvent.SwitchIn(Ref(true, 2), 0)).nextTurn().logAll(LoggedEvent.SwitchIn(me0, 0)), data)
+        assertEquals(listOf(2, 2), again.theirs.take(2).map { it.intimidated })
+        // Their Incineroar's Intimidate, once logged, lowers both of mine; my Kingambit coming in after it misses it.
+        val theirs = s.logAll(LoggedEvent.SwitchIn(Ref(false, 2), 0), LoggedEvent.Ability(Ref(false, 2), "intimidate"))
+        assertEquals(listOf(1, 1), readSession(theirs, data).mine.take(2).map { it.intimidated })
+        val later = readSession(theirs.logAll(LoggedEvent.SwitchIn(Ref(true, 2), 1)), data)
+        assertEquals(listOf(1, 0), listOf(later.mine[0].intimidated, later.mine[2].intimidated))
+        // Once known (a pasted sheet, an earlier game), its entry needs no log; logging it again doesn't count twice.
+        val known = s.copy(oppFacts = listOf(LoggedEvent.Ability(Ref(false, 2), "intimidate")))
+        val entered = known.logAll(LoggedEvent.SwitchIn(Ref(false, 2), 0))
+        assertEquals(listOf(1, 1), readSession(entered, data).mine.take(2).map { it.intimidated })
+        assertEquals(listOf(1, 1), readSession(entered.logAll(LoggedEvent.Ability(Ref(false, 2), "intimidate")), data).mine.take(2).map { it.intimidated })
+    }
+
+    @Test fun mirrorArmorSendsIntimidateBack() {
+        val corviknight = ProFixtures.slot("corviknight", "mirrorarmor", null, Nature.IMPISH, Stats(32, 2, 32, 0, 0, 0), "bravebird")
+        val s = battle().copy(slots = sixSlots(listOf(ProFixtures.garchomp, corviknight)), oppFacts = listOf(LoggedEvent.Ability(Ref(false, 2), "intimidate")))
+        val read = readSession(s.logAll(LoggedEvent.SwitchIn(Ref(false, 2), 0)), data)
+        assertEquals(listOf(1, 0), read.mine.take(2).map { it.intimidated })
+        assertEquals(1, read.theirs[2].intimidated)
     }
 
     @Test fun twoDifferentMovesInOneStintMeanNotChoiceLocked() {
@@ -201,7 +237,10 @@ class TrackerLogicTest {
         assertEquals("100%", pct(1.0))
         assertEquals("very likely", sureWord(0.95))
         assertEquals("90% (very likely)", guess(0.8996)) // the word follows the percent shown
-        assertEquals("30% (maybe)", guess(0.2999))
+        assertEquals("85% (very likely)", guess(0.849))
+        assertEquals("84% (likely)", guess(0.844))
+        assertEquals("35% (maybe)", guess(0.35))
+        assertEquals("30% (unlikely)", guess(0.2999))
         assertEquals("unlikely", sureWord(0.1))
     }
 
@@ -216,11 +255,11 @@ class TrackerLogicTest {
     }
 
     @Test fun whoMovesFirstIsNamedFromTheLikelierSide() {
-        assertEquals(FirstRead("You first", "100%", "very likely"), firstRead(0.0))
-        assertEquals(FirstRead("Foe first", "92%", "very likely"), firstRead(0.92))
-        assertEquals(FirstRead("Foe first", "64%", "likely"), firstRead(0.64))
-        assertEquals(FirstRead("Even", "50%", ""), firstRead(0.5)) // "Even 50% maybe" says nothing
-        assertEquals(FirstRead("You first", "51%", "maybe"), firstRead(0.49))
+        assertEquals(FirstRead("You first", "100%", Confidence.VERY_LIKELY), firstRead(0.0))
+        assertEquals(FirstRead("Foe first", "92%", Confidence.VERY_LIKELY), firstRead(0.92))
+        assertEquals(FirstRead("Foe first", "64%", Confidence.LIKELY), firstRead(0.64))
+        assertEquals(FirstRead("Even", "50%", null), firstRead(0.5)) // "Even 50% maybe" says nothing
+        assertEquals(FirstRead("You first", "51%", Confidence.MAYBE), firstRead(0.49))
     }
 
     @Test fun damageKeepsTheWiderRangeInSight() {
@@ -315,7 +354,7 @@ class TrackerLogicTest {
     @Test fun theItemShownIsSeenGoneOrAGuess() {
         val b = DefaultSetInference(data, ProFixtures.usage).prior("garchomp")
         val top = b.itemShares().first()
-        assertEquals(ItemRead(top.value, guessItemName(data, top.value), topGuessText(top.p), guessed = true), itemRead(data, b, SeenFacts()))
+        assertEquals(ItemRead(top.value, guessItemName(data, top.value), topGuessText(top.p), guessed = true, sure = top.p), itemRead(data, b, SeenFacts()))
         assertEquals(ItemRead("choicescarf", "Choice Scarf", "seen"), itemRead(data, b, SeenFacts("choicescarf", itemKnown = true)))
         assertEquals(ItemRead("choicescarf", "Choice Scarf", "gone now"), itemRead(data, b, SeenFacts("choicescarf", itemKnown = true), gone = true))
         assertEquals(ItemRead(null, "No item", "seen"), itemRead(data, b, SeenFacts(null, itemKnown = true)))

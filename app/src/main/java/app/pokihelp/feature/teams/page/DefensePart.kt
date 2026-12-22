@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
@@ -78,7 +79,7 @@ fun defenseCounts(tile: DefenseTile): String = listOfNotNull(
 
 /** Who can take the type's hits, best first: "Covered by Corviknight (immune) and Garchomp." */
 fun coveredBy(tile: DefenseTile): String {
-    val who = tile.hits.filter { it.multiplier < 1.0 }.sortedBy { it.multiplier }.map { it.form.name + if (it.multiplier == 0.0) " (immune)" else "" }
+    val who = tile.hits.filter { it.multiplier < 1.0 }.sortedBy { it.multiplier }.map { displayName(it.form) + if (it.multiplier == 0.0) " (immune)" else "" }
     return if (who.isEmpty()) "Nobody on your team resists it." else "Covered by ${nameList(who)}."
 }
 

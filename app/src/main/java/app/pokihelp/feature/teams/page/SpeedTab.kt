@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,16 +81,16 @@ internal fun SpeedTab(
         }
         val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
             if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""
-        Text(order + if (part.foes is Foes.Top) " Foes use their most used set." else "", style = MaterialTheme.pokiType.body, color = muted)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows.forEach { SpeedRowView(it, onEdit) } }
+        Text(order + part.foesNote, style = MaterialTheme.pokiType.body, color = muted)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { rows.forEach { SpeedRowView(it, onEdit) } }
     }
-    SectionHeader("Stats at level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))
+    SectionHeader("Level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))
     part.members.forEach { m ->
         PixelCard(onClick = { onEdit(m.slot) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(m.species.spriteId, m.species.types.first(), Dense.listSprite, contentDescription = null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(breakAfterHyphen(m.species.name), Modifier.realName(m.species.name), style = MaterialTheme.pokiType.cardTitle)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(breakAfterHyphen(displayName(m.species)), Modifier.realName(displayName(m.species)), style = MaterialTheme.pokiType.cardTitle)
                     Text("${m.sp.total} of $maxSp Stat Points", style = MaterialTheme.pokiType.body, color = muted)
                 }
             }
@@ -162,36 +163,36 @@ private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifi
     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }
 }
 
-/** Sprite, name and what the Speed rests on, then the Speed with "Tie" under it. Yours: the selected colour, an icon and the word. */
+/** Sprite, name and what the Speed rests on, then the Speed with "Tie" under it. Yours: a raised fill, an icon and the word. */
 @Composable
 private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     val slot = r.line.slot
     val species = r.line.species
-    val fg = if (slot != null) c.onPrimaryContainer else c.onSurface
-    val muted = if (slot != null) c.onPrimaryContainer else c.onSurfaceVariant
+    val fg = c.onSurface
+    val muted = c.onSurfaceVariant
     val words = speedRowSpoken(r)
     Row(
-        Modifier.fillMaxWidth().background(if (slot != null) c.primaryContainer else Color.Transparent, PixelShapes.c2)
+        Modifier.fillMaxWidth().background(if (slot != null) c.surfaceContainerHigh else Color.Transparent, PixelShapes.c2)
             .then(if (slot != null) Modifier.clickable { onEdit(slot) } else Modifier)
             .clearAndSetSemantics {
                 contentDescription = words
-                if (slot != null) { role = Role.Button; onClick("Edit ${species.name}") { onEdit(slot); true } }
+                if (slot != null) { role = Role.Button; onClick("Edit ${displayName(species)}") { onEdit(slot); true } }
             }
             .heightIn(min = Dense.spriteRowMin).padding(horizontal = Spacing.xs, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(breakAfterHyphen(species.name), style = t.cardTitle, color = fg)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(breakAfterHyphen(displayName(species)), style = t.cardTitle, color = fg)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (slot != null) PixelIcon(PixelIcons.user, null, Modifier.padding(top = 2.dp), tint = fg)
                 Text((listOfNotNull("Yours".takeIf { slot != null }) + r.details).joinToString(", ") { it.replace(" SP", "\u00A0SP") }, style = t.body, color = muted)
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(r.speed.toString(), style = t.number22, color = fg, maxLines = 1, softWrap = false)
+            Text(r.speed.toString(), style = t.numberDense, color = fg, maxLines = 1, softWrap = false)
             if (r.tiedWith.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.compare, null, tint = fg)
                 Text("Tie", style = t.body, color = fg, maxLines = 1, softWrap = false)

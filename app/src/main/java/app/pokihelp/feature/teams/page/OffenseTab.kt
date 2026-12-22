@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,8 +64,9 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
         TileSection("Nothing super effective", PixelIcons.warn) {
             grid(gaps)
             if (fixes != null) PixelButton(
-                if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard", { fixing = true }, Modifier.fillMaxWidth(),
-                style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Find moves"),
+                "Find moves", { fixing = true }, Modifier.fillMaxWidth(),
+                style = PixelButtonStyle.Secondary, icon = PixelIcons.search,
+                spokenText = if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard",
             )
         }
         if (gaps.size < part.types.size) TileSection("Hit hard", PixelIcons.check) { grid(part.types - gaps.toSet()) }
@@ -76,7 +78,7 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
             tile.hits.forEach { r ->
                 val (value, icon, tone) = reachTag(r)
                 val move = if (r.guess) "No moves yet: guess from its types" else listOfNotNull(r.move?.name, r.note).joinToString(", ").ifEmpty { "No attacking move" }
-                MemberRow(r.form, move, value, icon, tone, "${r.form.name}, $move, $value")
+                MemberRow(r.form, move, value, icon, tone, "${displayName(r.form)}, $move, $value")
             }
         }
     }
@@ -112,7 +114,7 @@ private fun HitPips(tile: OffenseTile) = Row(
 ) {
     val x = MaterialTheme.pokiColors
     val c = MaterialTheme.colorScheme
-    Text("${tile.hard}", style = MaterialTheme.pokiType.table14, color = if (tile.gap) c.error else c.onSurface)
+    Text("${tile.hard}", style = MaterialTheme.pokiType.numberDense, color = if (tile.gap) c.error else c.onSurface)
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         val sure = tile.hard - tile.guesses
         repeat(TEAM_SIZE) { i ->

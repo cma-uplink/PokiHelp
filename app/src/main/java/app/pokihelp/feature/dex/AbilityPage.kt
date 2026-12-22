@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,13 +43,13 @@ fun AbilityPage(data: GameData, abilityId: String, onOpenPokemon: (String) -> Un
                 Text(a.desc.ifBlank { "No description yet." }, style = MaterialTheme.pokiType.body)
             }
         }
-        item(key = "count") { SectionHeader("Champions Pokémon · ${holders.size}", Modifier.padding(top = Rhythm.section - Spacing.md)) }
+        item(key = "count") { SectionHeader("Holders · ${holders.size}", Modifier.padding(top = Rhythm.section - Spacing.md)) }
         if (holders.isEmpty()) item(key = "none") {
             Text("No Champions Pokémon can have it yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(holders, key = { it.first.id }) { (s, slot) ->
             PokemonListRow(
-                s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) },
+                s.num, displayName(s), s.types, s.spriteId, onClick = { onOpenPokemon(s.id) },
                 trailingValue = if (slot == AbilitySlot.HIDDEN) slot.label else null,
                 trailingIcon = if (slot == AbilitySlot.HIDDEN) PixelIcons.eyeOff else null,
             )

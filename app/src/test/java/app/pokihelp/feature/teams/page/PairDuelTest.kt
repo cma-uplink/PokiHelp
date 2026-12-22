@@ -176,7 +176,7 @@ class PairDuelTest {
         assertEquals(1, part.mine!!.slot) // the first slot is empty
         val d = part.duel!!
         assertEquals(Weather.SUN, d.field.weather)
-        assertEquals("Turn 1: Charizard-Mega-Y sets Sun", d.setters) // the Speed tab's turn 1 rule
+        assertEquals("Turn 1: Mega Charizard Y sets Sun", d.setters) // the Speed tab's turn 1 rule
         assertEquals(listOf("heatwave", "solarbeam", "weatherball"), d.takes.map { it.hit.move.id }.sorted())
         assertTrue(d.takes.none { it.hit.catch != null })
         assertEquals(d.field, d.calc!!.field)

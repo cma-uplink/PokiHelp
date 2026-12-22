@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
@@ -128,7 +130,7 @@ internal fun TypeSheet(type: String, title: String, onDismiss: () -> Unit, conte
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         Row(Modifier.semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            TypeIcon(type, size = 32.dp)
+            TypeIcon(type, size = Sprites.inline)
             Text(title, style = MaterialTheme.pokiType.title)
         }
         content()
@@ -143,7 +145,7 @@ internal fun MemberRow(form: Species, note: String?, value: String, icon: ImageV
 ) {
     SpriteSlot(form.spriteId, form.types.first(), Dense.listSprite, contentDescription = null)
     Column(Modifier.weight(1f)) {
-        Text(breakAfterHyphen(form.name), style = MaterialTheme.pokiType.cardTitle)
+        Text(breakAfterHyphen(displayName(form)), style = MaterialTheme.pokiType.cardTitle)
         if (note != null) Text(note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     StatusTag(value, icon, tone, Modifier.widthIn(min = 48.dp))

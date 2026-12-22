@@ -15,6 +15,6 @@ class TabSqueezeTest {
 
     @Test fun fourTabsNeedNoScrollOnASmallPhone() {
         for (tabs in listOf(listOf("Pokémon", "Moves", "Abilities", "Items"), listOf("Usage", "Movers", "Teams", "Watchlist")))
-            assertNotNull(squeezedTabs(320f, tabs.map { AppFonts.departure(it, 13f, ChromeMaxFontScale) }, 6f, 48f))
+            assertNotNull(squeezedTabs(320f, tabs.map { AppFonts.label(it, ChromeMaxFontScale) }, 6f, 48f))
     }
 }

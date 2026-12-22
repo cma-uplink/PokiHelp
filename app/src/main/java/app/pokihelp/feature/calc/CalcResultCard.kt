@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -67,19 +69,26 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.NumberStyle
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.koBandOf
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.calcCue
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
 @Composable
@@ -98,21 +107,24 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val r = state.result
     var showRolls by rememberSaveable { mutableStateOf(false) }
+    // Taps only: an automatic bubble would move the inputs below while the user steps them.
+    val mascot = rememberMascotState(MascotScreen.CALC, autoLines = false)
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
-    Card(
-        modifier.fillMaxWidth(),
-        shape = PixelShapes.c8,
-        colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
-    ) {
+    // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).
+    val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).band
+    PixelCard(modifier, kind = CardKind.Hero, band = band) {
         val compact = LocalWidthClass.current == WidthClass.Compact
-        val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
-        Column(Modifier.padding(start = pad, top = pad, end = pad, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { // the toggle row's own 48dp touch height supplies the rest
-            Text(
-                headline(state.attacker.species.name, state.move.name, state.defender.species.name),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
-            )
+        // The toggle row's own 48dp touch height supplies the bottom space.
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // The mascot sits beside the headline, never beside the numbers, so the percentage keeps the card's full width.
+            MascotRow(calcCue(koBandOf(state.verdict.kind, state.ko?.hits), state.ko?.chance, state.attackerMovesLast), mascot) {
+                Text(
+                    headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.pokiType.body, // a sentence with Pokémon names: Inter, not the pixel font
+                )
+            }
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
             HpRollBar(r, state.sitrus)
             Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
@@ -121,32 +133,32 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             state.setterNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
             state.warning?.let { w ->
-                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     PixelIcon(PixelIcons.warn, null)
                     Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
             }
             // One short line; what Speed counts sits with the rolls.
-            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.bolt, null)
                 Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
             }
             MetaSpeedRow(state)
             // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true)
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
                 Row(
                     Modifier.heightIn(min = 48.dp)
                         .clickable(role = Role.Button, onClickLabel = if (showRolls) "Hide the rolls" else "Show the rolls") { showRolls = !showRolls }
                         .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
-                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, color = c.onPrimaryContainer)
+                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, color = c.onSurface)
                     PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
                 }
             }
             AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-                Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     RollsList(rollGroups(r))
                     Text(SPEED_FOOTNOTE, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -186,15 +198,14 @@ internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
 @Composable
 internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
     val seg = hpSegments(r)
-    val types = LocalPokiTypeColors.current
-    val safe = types["grass"].accent
-    val hatch = types["electric"].chip
+    val safe = HpBarColors.HpLeft
+    val hatch = HpBarColors.RollA
     val stripe = Color.Black.copy(alpha = 0.25f)
-    val track = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
-    val tick = MaterialTheme.colorScheme.onPrimaryContainer
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+    val tick = MaterialTheme.colorScheme.onSurface
     val left = hpLeftText(r)
     val desc = "HP left after the hit: $left"
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RectangleShape).semantics { contentDescription = desc }) {
             // 1 HP of a big pool is under a pixel: keep a 2dp sliver so Sturdy or a Sash still shows HP left.
             val x0 = if (seg.safe > 0) maxOf(size.width * seg.safe.toFloat(), 2.dp.toPx()) else 0f
@@ -211,10 +222,9 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
             }
             if (sitrus) drawLine(tick, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2.dp.toPx())
         }
-        // The second label drops below when there is no room, so words never break mid-word.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // Small pixel labels (12sp) so both usually share one line; the second still drops below rather than breaking a word.
-            val label = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp)
+            // Body-size labels so both usually share one line; the second still drops below rather than breaking a word.
+            val label = MaterialTheme.pokiType.body
             Text(if (left == "1 HP") "1 HP left after hit" else "HP left after hit", Modifier.padding(end = 8.dp), style = label) // keeps an 8dp gap; when the pair does not fit, the second label wraps
             if (sitrus) Text("Sitrus at 50%", style = label)
         }
@@ -224,12 +234,12 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun RollsList(groups: List<RollGroup>) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         groups.forEach { g ->
-            g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
+            g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge.forLabel(it)) }
             // Each roll is its own item, so a line break can only fall between whole numbers.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                g.rolls.forEach { Text(it.toString(), style = MaterialTheme.pokiType.table14, softWrap = false) }
+                g.rolls.forEach { Text(it.toString(), style = MaterialTheme.pokiType.numberDense, softWrap = false) }
             }
         }
     }
@@ -240,7 +250,7 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column {
-        SectionHeader("Same hit, different item", Modifier.padding(horizontal = screenPadding()), icon = VoxelIcons.bag)
+        SectionHeader("Item swaps", Modifier.padding(horizontal = screenPadding()))
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -253,13 +263,13 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
                     shape = PixelShapes.c6,
                     border = BorderStroke(if (on) 2.dp else 1.dp, if (on) c.primary else c.outline),
                 ) {
-                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(o.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(o.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             formatRange(o.minPercent, o.maxPercent), maxLines = 1, softWrap = false,
-                            style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
                         )
-                        Text(o.verdict, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                        Text(o.verdict, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
                     }
                 }
             }

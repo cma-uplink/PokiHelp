@@ -5,9 +5,9 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.CompositionLocalProvider
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 
@@ -56,6 +56,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -116,7 +118,7 @@ fun TeamsScreen(
     if (s.error) {
         EmptyState(
             BittoPose.Error, "Teams couldn't be read",
-            "Your saved teams are kept and were not changed. Close and reopen Bitto, or update it, then try again.", modifier,
+            "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, or update it, then try again.", modifier,
         ) { DamagedTeamsActions(backup, vm::startFresh) }
         return
     }
@@ -247,7 +249,7 @@ fun TeamsContent(
         val foldered = groups.any { it.folder != null }
         groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
             if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
-            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section), icon = VoxelIcons.teams)
+            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section))
         }
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
             TeamCard(t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) }) {
@@ -264,10 +266,10 @@ private val ACTIONS_MAX = 420.dp
 internal fun teamsMenu(
     onBestSix: (() -> Unit)?, onImport: (() -> Unit)?, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
 ): List<SheetAction> = listOfNotNull(
-    onBestSix?.let { SheetAction("Best 6", PixelIcons.sparkle, "The strongest six for you", it) },
+    onBestSix?.let { SheetAction("Best 6", AppIcons[IconMeaning.BestSix], "The strongest six for you", it) },
     onImport?.let { SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text", it) },
     SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
-    onOpenCollection?.let { SheetAction("My Pokémon", PixelIcons.dex, "The Pokémon you own", it) },
+    onOpenCollection?.let { SheetAction("My Pokémon", AppIcons[IconMeaning.Collection], "The Pokémon you own", it) },
 ) + backupSheetActions(onBackup, onRestore)
 
 @Composable

@@ -25,6 +25,7 @@ import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.SheetField
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.isUnfinished
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
@@ -153,6 +154,94 @@ class TeamEditorViewModelTest {
         withTimeout(5_000) { vm.analysis.mapNotNull { it?.let(read) }.first() }
     }
 
+    @Test fun theTopListAsksForLiveSetsOncePerFormat() = runBlocking<Unit> {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val asked = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val vm = TeamEditorViewModel(
+            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") }, loadThreats = { asked += it; true },
+            work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
+        )
+        assertTrue(asked.isEmpty()) // nothing is asked until a tab shows the analysis
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+        TeamTab.entries.forEach { vm.onTab(it) } // switching tabs asks nothing more
+        vm.onFoes(Foes.Team("Rival", teamOf(snorlaxSlot).slots))
+        vm.onFoes(null)
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() && it.input.foes is Foes.Top } }
+        assertEquals(listOf(false), asked.toList())
+        saved(store, vm)
+    }
+
+    @Test fun aFormatWithoutLiveRanksIsAskedAgainOnTheNextRefresh() = runBlocking<Unit> {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val asked = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val refresh = kotlinx.coroutines.flow.MutableStateFlow(0)
+        var ranks = false // no live ranks yet: the first ask finds nothing to ask for
+        val vm = TeamEditorViewModel(
+            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") },
+            foesRefresh = refresh, loadThreats = { asked += it; ranks },
+            work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
+        )
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+        assertEquals(listOf(false), asked.toList())
+        ranks = true
+        refresh.value = 1 // the ranks arrive
+        withTimeout(5_000) { while (asked.size < 2) kotlinx.coroutines.delay(10) }
+        refresh.value = 2 // later refreshes ask nothing more
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+        assertEquals(listOf(false, false), asked.toList())
+        saved(store, vm)
+    }
+
+    @Test fun ranksArrivingWithoutSetsMakeThePageAskForSetsAgain() = runBlocking<Unit> {
+        // The screen's own wiring: a real repository, threatsRefresh and loadLiveSets, as TeamEditorScreen passes them.
+        val res = { name: String -> javaClass.getResource("/battledata/$name")!!.readText() }
+        val rankings = res("rankings-doubles.json")
+        val garchomp = res("battle-doubles-garchomp.json")
+        val battle = java.util.concurrent.atomic.AtomicInteger()
+        val clock = java.time.Instant.parse("2026-12-22T02:21:37Z").toEpochMilli() // an hour after the fixture was built
+        val fetcher = app.pokihelp.core.data.Fetcher { url ->
+            when {
+                url.endsWith("/rankings?format=Doubles") -> rankings
+                "/battle/Doubles/" in url -> { battle.incrementAndGet(); garchomp.replace("\"showdownId\": \"garchomp\"", "\"showdownId\": \"${url.substringAfterLast('/')}\"") }
+                else -> null
+            }
+        }
+        val dir = java.nio.file.Files.createTempDirectory("ranks-arrive").toFile()
+        try {
+            val meta = app.pokihelp.core.data.meta.MetaRepository(
+                bundled = { n -> if (n == "usage.json") java.io.File("src/main/assets/meta/usage.json").readText() else throw java.io.FileNotFoundException(n) },
+                dir = dir.resolve("meta"), fetcher = { null }, baseUrl = "https://example.test/data", now = { clock },
+                live = app.pokihelp.core.data.meta.BattleDataSource(fetcher, dir.resolve("battledata"), { clock }, { data }),
+            ).apply { load() }
+            val samples = app.pokihelp.core.data.sample.SampleRepository { java.io.File("src/main/assets/sample/$it").readText() }
+            val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+            store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+            val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+            val answers = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+            val vm = TeamEditorViewModel(
+                data, store, saver, "a", format = flowOf(BattleFormat.DOUBLES),
+                topFoes = { d -> meta.topThreats(d, data, samples).asFoes() },
+                foesRefresh = threatsRefresh(meta, data, samples), loadThreats = { d -> meta.loadLiveSets(d, data).also { answers += it } },
+                work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
+            )
+            part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+            withTimeout(5_000) { while (answers.isEmpty()) kotlinx.coroutines.delay(10) }
+            assertEquals(listOf(false), answers.toList()) // opened offline or at a cold start: no ranks, nothing asked
+            meta.refreshLive(true) // the ranks arrive; no sets are held, so the top list is still Smogon's
+            withTimeout(5_000) { while (battle.get() == 0) kotlinx.coroutines.delay(10) }
+            withTimeout(5_000) { while (answers.size < 2) kotlinx.coroutines.delay(10) }
+            assertEquals(listOf(false, true), answers.toList())
+            assertEquals(app.pokihelp.core.data.meta.BATTLE_DATA_NAME, part(vm) { a -> (a.input.foes as? Foes.Top)?.label?.takeIf { it == app.pokihelp.core.data.meta.BATTLE_DATA_NAME } })
+            saved(store, vm)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun theAnalysisFollowsEditsTheFormatAndTheFoes() = runBlocking<Unit> {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
@@ -218,6 +307,25 @@ class TeamEditorViewModelTest {
         open("a").onTab(TeamTab.SPEED)
         assertEquals(TeamTab.SPEED, open("a").tab.value)
         assertEquals(TeamTab.SUMMARY, open("b").tab.value)
+    }
+
+    @Test fun backAfterALinkToAnotherTabGoesBackToTheTabItCameFrom() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onTab(TeamTab.THREATS)
+        vm.onJump(TeamTab.DAMAGE) // a Threats row opens its matchup on Damage
+        assertEquals(TeamTab.DAMAGE, vm.tab.value)
+        assertEquals(TeamTab.THREATS, vm.jumpedFrom.value)
+        assertTrue(vm.onJumpBack())
+        assertEquals(TeamTab.THREATS, vm.tab.value)
+        assertNull(vm.jumpedFrom.value)
+        assertFalse(vm.onJumpBack()) // the next Back leaves the page
+        vm.onJump(TeamTab.DAMAGE)
+        vm.onTab(TeamTab.SPEED) // a tab picked by hand ends the link
+        assertNull(vm.jumpedFrom.value)
+        saved(store, vm)
     }
 
     @Test fun deleteHandsBackTheNewestCopyAndFoldersComeFromTheStore() = runBlocking {
@@ -404,6 +512,27 @@ class TeamEditorViewModelTest {
         assertEquals(listOf(Team("a", "A")), opened)
         assertEquals(listOf("Rain", "Rain"), edited.map { it.name }) // recorded as saved: trimmed
         assertEquals("Lead Pelipper", edited.last().note)
+        saved(store, vm)
+    }
+
+    @Test fun undoKeepsARenameMadeInTheTeamsList() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(Team("a", "A")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Unconfined)) { 10L }
+        val vm = vm(store, saver = saver)
+        ready(vm)
+        vm.onSpecies(0, "garchomp")
+        saved(store, vm)
+        // Renamed from the Teams list while this editor stays open on another tab (as TeamsViewModel.rename does it).
+        saver.rename("a", "Rain")
+        store.update { list -> list.map { it.copy(name = "Rain") } }
+        withTimeout(5_000) { vm.state.first { (it as? TeamEditorScreenState.Ready)?.ui?.team?.name == "Rain" } }
+        vm.onUndo()
+        assertNull(ready(vm).team.slots[0].speciesId)
+        assertEquals("Rain", ready(vm).team.name)
+        vm.onRedo()
+        assertEquals("garchomp", ready(vm).team.slots[0].speciesId)
+        assertEquals("Rain", ready(vm).team.name)
         saved(store, vm)
     }
 

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
@@ -23,23 +22,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.meta.bestShortSource
+import app.pokihelp.feature.meta.liveHeaderText
+import app.pokihelp.core.data.meta.asBest
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.sprites.Missing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.teams.page.DamageActions
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeImport
-import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.MostUsed
 import app.pokihelp.feature.teams.page.PickerSources
 import app.pokihelp.feature.teams.page.TeamBar
@@ -47,7 +51,6 @@ import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageMenu
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.page.TeamTab
-import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.page.mostUsed
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.feature.teams.share.startTeamScan
@@ -55,34 +58,40 @@ import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** The team page with its view model, sharing and undo snackbars. The page draws its own bar, so the shell shows none here. */
+/**
+ * The team page with its view model, sharing and undo snackbars. The page draws its own bar, so the shell shows none here.
+ * [newestData] only starts the view model: the page then keeps that data (see the key below).
+ */
 @Composable
 fun TeamEditorScreen(
-    data: GameData, teamId: String, onMessage: (String) -> Unit, nav: TeamPageNav, modifier: Modifier = Modifier,
+    newestData: GameData, teamId: String, onMessage: (String) -> Unit, nav: TeamPageNav, modifier: Modifier = Modifier,
     onDeleted: (RemovedTeam) -> Boolean = { false }, // after the delete is saved: offer Undo, and true when the page closes
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
-        key = "team-$teamId-${data.dataVersion}",
+        // Not keyed by the data version: new game data arriving while the page is open would make a new view model and drop its
+        // undo history. The page keeps the data it opened with until it is left.
+        key = "team-$teamId",
         factory = viewModelFactory {
             initializer {
                 val meta = container.meta
                 TeamEditorViewModel(
-                    data, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
-                    // Real usage ranks once loaded, else the sample order; a broken sample file only leaves the list empty.
-                    topFoes = { doubles ->
-                        val usage = meta.usage.value
-                        Foes.Top(meta.threatIds(doubles, data, container.samples), realUsageLabel(usage, doubles), if (doubles) usage?.doubles else usage?.singles)
-                    },
-                    foesRefresh = meta.usage, brains = container.brainHub.brains(data), tabs = SavedTabs(container.preferences), appScope = container.appScope,
+                    newestData, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
+                    // Live ladder ranks once all their sets are in, else Smogon's ranks, else the sample order; a broken sample file only leaves the list empty.
+                    topFoes = { doubles -> meta.topThreats(doubles, newestData, container.samples).asFoes() },
+                    // Only a change to either top list, or live ranks arriving, re-reads it: a set merged for another species does not.
+                    foesRefresh = threatsRefresh(meta, newestData, container.samples),
+                    loadThreats = { doubles -> meta.loadLiveSets(doubles, newestData) }, brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },
     )
+    val data = vm.data
     val screen by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val analysis by vm.analysis.collectAsStateWithLifecycle() // WhileSubscribed: nothing is worked out unless collected here
     val tab by vm.tab.collectAsStateWithLifecycle()
+    val jumpedFrom by vm.jumpedFrom.collectAsStateWithLifecycle()
     val pair by vm.pair.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
@@ -90,7 +99,9 @@ fun TeamEditorScreen(
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
     val usage by container.meta.usage.collectAsStateWithLifecycle()
     val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
-    val mostUsed = remember(usage, format, data) { { slot: TeamSlot -> mostUsedFor(slot, usage, format == BattleFormat.DOUBLES, data) } }
+    // Cached live sets only: the page's own threat load (loadThreats) is what asks for them.
+    val best = rememberBestUsage(data, format == BattleFormat.DOUBLES, fetch = false)
+    val mostUsed = remember(best, usage, format, data) { { slot: TeamSlot -> mostUsedFor(slot, best, usage, format == BattleFormat.DOUBLES, data) } }
     val teamLists by container.meta.teamLists.collectAsStateWithLifecycle()
     val saved by remember(container) { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(emptyList())
     val importer: IncomingTeamViewModel = viewModel(key = "foes", factory = viewModelFactory { initializer { IncomingTeamViewModel(container.teams) { fetchPaste(container.http, it) } } })
@@ -111,11 +122,11 @@ fun TeamEditorScreen(
             }
             TeamEditorScreenState.Unreadable -> Column {
                 TeamBar("Team", nav.onBack)
-                EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen Bitto, or update it, then try again.")
+                EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, or update it, then try again.")
             }
             is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr ->
                 TeamPage(
-                    s.ui, vm, analysis, tab, vm::onTab, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
+                    s.ui, vm, analysis, tab, vm::onTab, onJump = vm::onJump, jumpedFrom = jumpedFrom, onJumpBack = { vm.onJumpBack() }, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
                     mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists), nav = nav,
                     menu = TeamPageMenu(
                         shareActions = shareActions(
@@ -147,22 +158,29 @@ fun TeamEditorScreen(
             }
         }
         FoeImport(importer, data, vm::onFoes)
-        SnackbarHost(undoBar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(undoBar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 internal const val TEAM_FULL = "Your team is full now, so it was not put back. Remove a Pokémon first, or use Undo at the top."
 
-/** The usage file's name when it has real numbers for the format; null for the sample file, which the threat list then doesn't use. */
-internal fun realUsageLabel(usage: UsageFile?, doubles: Boolean): String? =
-    usage?.takeIf { it.label != SAMPLE_LABEL && (if (doubles) it.doubles else it.singles) != null }?.label
-
 /** What players run on [slot]'s Pokémon (its Mega's own numbers when it holds the stone) and where that comes from, or null. Sample numbers keep their label. */
-internal fun mostUsedFor(slot: TeamSlot, usage: UsageFile?, doubles: Boolean, data: GameData): Pair<MostUsed, String>? {
+internal fun mostUsedFor(slot: TeamSlot, usage: UsageFile?, doubles: Boolean, data: GameData): Pair<MostUsed, String>? = mostUsedFor(slot, null, usage, doubles, data)
+
+/**
+ * [mostUsedFor] from [best] (MetaRepository.bestUsage) when it is live and holds this Pokémon's sets, under the live credit in
+ * full ([liveHeaderText]; the sheet links it to their site); else from the Smogon [usage] under its own label. Each slot names
+ * the source of its own numbers.
+ */
+internal fun mostUsedFor(slot: TeamSlot, best: BestUsage?, usage: UsageFile?, doubles: Boolean, data: GameData): Pair<MostUsed, String>? {
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
-    val format = usage?.let { if (doubles) it.doubles else it.singles } ?: return null
-    val mon = battleSpecies(data, slot)?.let { usageMon(format, it.id) } ?: usageMon(format, species.id) ?: return null
-    return mostUsed(mon, data, species) to if (usage.label == SAMPLE_LABEL) SAMPLE_LABEL else "${usage.label}, ${monthText(format.month)}"
+    fun from(b: BestUsage): Pair<MostUsed, String>? {
+        val format = b.format ?: return null
+        val mon = battleSpecies(data, slot)?.let { usageMon(format, it.id) } ?: usageMon(format, species.id) ?: return null
+        val source = if (b.live) liveHeaderText(b.updated!!) else bestShortSource(b) ?: return null
+        return mostUsed(mon, data, species, live = b.live) to source
+    }
+    return best?.takeIf { it.live }?.let(::from) ?: from(usage.asBest(doubles))
 }
 
 private class SavedTabs(private val preferences: Preferences) : TeamTabMemory {

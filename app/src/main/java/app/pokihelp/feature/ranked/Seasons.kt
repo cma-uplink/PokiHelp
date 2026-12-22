@@ -98,9 +98,12 @@ fun daysLeftText(season: Season, today: LocalDate): String {
 fun dateText(d: LocalDate, today: LocalDate): String =
     DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", Locale.ENGLISH).format(d)
 
-/** "Season Dec 2026", from today to the last day of this month. */
+/**
+ * "Season Dec 2026": the whole calendar month it is named for, 1st to last day. The game's season dates aren't in the data, so
+ * the month is the rule; starting on the day the screen was first opened would leave out that month's earlier matches.
+ */
 fun defaultSeason(today: LocalDate, id: String): Season = Season(
-    id, "Season " + DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH).format(today), today.toString(),
+    id, "Season " + DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH).format(today), today.withDayOfMonth(1).toString(),
     today.with(TemporalAdjusters.lastDayOfMonth()).toString(),
 )
 

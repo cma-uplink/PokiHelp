@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +51,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.sprites.SpriteStore
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -62,7 +62,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
@@ -97,7 +97,7 @@ const val SAVE_FAILED = "Couldn't save the file."
 
 /** Everything a sheet is made from; a sheet is current only while its inputs equal the screen's. */
 private data class SheetInputs(
-    val team: Team, val dataVersion: Long, val doubles: Boolean, val usage: UsageFile?, val full: Boolean, val cheat: Boolean, val player: String,
+    val team: Team, val dataVersion: Long, val doubles: Boolean, val usage: BestUsage?, val full: Boolean, val cheat: Boolean, val player: String,
 )
 
 /** A laid-out sheet: what Save PDF, Save image and Share image use. [fonts] belong to this sheet alone (paints aren't thread-safe). */
@@ -137,7 +137,8 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
     val teams by container.teams.teams.collectAsStateWithLifecycle(null)
     val pending by container.teamSaver.pending.collectAsStateWithLifecycle()
     val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
-    val usage by container.meta.usage.collectAsStateWithLifecycle()
+    // Live sets once the top 20 are held, else the Smogon file; opening the sheet asks for them.
+    val usage = rememberBestUsage(data, format == BattleFormat.DOUBLES, SPEED_THREATS, fetch = true)
     var full by rememberSaveable { mutableStateOf(false) }
     var cheat by rememberSaveable { mutableStateOf(true) }
     var player by rememberSaveable { mutableStateOf("") } // printed only, never saved
@@ -215,7 +216,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
                     .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap),
             ) {
-                SheetOptions(full, { full = it }, cheat, { cheat = it }, player, { player = it.take(PLAYER_MAX_CHARS) }, isSampleUsage(usage), hasThreats = (if (doubles) usage?.doubles else usage?.singles) != null)
+                SheetOptions(full, { full = it }, cheat, { cheat = it }, player, { player = it.take(PLAYER_MAX_CHARS) }, isSampleUsage(usage), hasThreats = usage?.format != null)
                 Preview(doc, failed, team, data, cheat)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelButton("Save PDF", { doc?.let { d -> pick { pdfLauncher.launch(sheetFileName(d.teamName, "pdf")) } } }, Modifier.weight(1f), enabled = ready, icon = PixelIcons.download)
@@ -223,7 +224,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
     if (imageMenu) ActionSheet("Image of page 1", listOf(

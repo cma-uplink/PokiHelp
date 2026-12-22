@@ -14,6 +14,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -96,7 +97,7 @@ class CollectionViewModelsTest {
     @Test fun bulkAddSavesTheTicks() = runBlocking<Unit> {
         val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(OwnedEntry("garchomp", addedAt = 1)) }
-        val vm = BulkAddViewModel(data, store) { 9L }.tracked()
+        val vm = BulkAddViewModel(data, store, SavedStateHandle()) { 9L }.tracked()
         withTimeout(5_000) { vm.ticked.first { it != null } }
         assertTrue(vm.roster.none { it.isUpcoming || it.isMega })
         vm.toggle("garchomp"); vm.tickAll(listOf("pelipper", "incineroar"))
@@ -107,10 +108,24 @@ class CollectionViewModelsTest {
         assertEquals(listOf(OwnedEntry("incineroar", addedAt = 9), OwnedEntry("pelipper", addedAt = 9)), store.state.first().entries)
     }
 
+    @Test fun bulkAddTicksSurviveProcessDeath() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(OwnedEntry("garchomp", addedAt = 1)) }
+        val handle = SavedStateHandle()
+        val vm = BulkAddViewModel(data, store, handle).tracked()
+        withTimeout(5_000) { vm.ticked.first { it != null } }
+        vm.toggle("garchomp"); vm.tickAll(listOf("pelipper", "incineroar")); vm.clearAll(listOf("incineroar"))
+        // Android kills the app in the background: a new view model gets only what the handle saved.
+        val restored = BulkAddViewModel(data, store, SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })).tracked()
+        assertEquals(setOf("pelipper"), withTimeout(5_000) { restored.ticked.first { it != null } })
+        // Nothing ticked yet: the collection as it is now.
+        assertEquals(setOf("garchomp"), withTimeout(5_000) { BulkAddViewModel(data, store, SavedStateHandle()).tracked().ticked.first { it != null } })
+    }
+
     @Test fun newBuildIsWrittenOnItsFirstChangeOnly() = runBlocking<Unit> {
         val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         val scope = CoroutineScope(Dispatchers.Default)
-        val vm = OwnedBuildViewModel(data, store, "garchompmega", null, scope, { 5L }, { "new" }).tracked()
+        val vm = OwnedBuildViewModel(data, store, "garchompmega", null, scope, SavedStateHandle(), { 5L }, { "new" }).tracked()
         val ready = withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready } } as OwnedBuildState.Ready
         assertEquals("garchomp", ready.build.slot.speciesId) // a Mega page builds for its base
         assertTrue(store.state.first().entries.isEmpty())
@@ -123,11 +138,30 @@ class CollectionViewModelsTest {
         assertFalse(vm.saveFailed.value)
     }
 
+    @Test fun aNewBuildComesBackAsItselfAfterTheProcessIsKilled() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        val scope = CoroutineScope(Dispatchers.Default)
+        val handle = SavedStateHandle() // outlives the process, like the route's buildId (still null)
+        var n = 0
+        val first = OwnedBuildViewModel(data, store, "garchomp", null, scope, handle, { 5L }, { "id${n++}" }).tracked()
+        withTimeout(5_000) { first.state.first { it is OwnedBuildState.Ready } }
+        first.onSp(Stat.SPE, 32)
+        withTimeout(5_000) { store.state.first { s -> s.entries.firstOrNull()?.builds?.singleOrNull()?.slot?.sp?.spe == 32 } }
+        // A new screen after process death: the same build, not a blank one that would save as a second.
+        val again = OwnedBuildViewModel(data, store, "garchomp", null, scope, handle, { 5L }, { "id${n++}" }).tracked()
+        val ready = withTimeout(5_000) { again.state.first { it is OwnedBuildState.Ready } } as OwnedBuildState.Ready
+        assertEquals(32, ready.build.slot.sp.spe)
+        assertEquals(0, ready.index)
+        again.onSp(Stat.ATK, 32)
+        val builds = withTimeout(5_000) { store.state.first { s -> s.entries.single().builds.any { it.slot.sp.atk == 32 } } }.entries.single().builds
+        assertEquals(listOf("id0"), builds.map { it.id })
+    }
+
     @Test fun missingBuildAndUnreadableStore() = runBlocking<Unit> {
         val scope = CoroutineScope(Dispatchers.Default)
-        val vm = OwnedBuildViewModel(data, CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined), "garchomp", "gone", scope).tracked()
+        val vm = OwnedBuildViewModel(data, CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined), "garchomp", "gone", scope, SavedStateHandle()).tracked()
         assertEquals(OwnedBuildState.Missing, withTimeout(5_000) { vm.state.first { it != OwnedBuildState.Loading } })
-        val bad = OwnedBuildViewModel(data, CollectionStore(FlakyStore(failReads = true), io = Dispatchers.Unconfined), "garchomp", null, scope).tracked()
+        val bad = OwnedBuildViewModel(data, CollectionStore(FlakyStore(failReads = true), io = Dispatchers.Unconfined), "garchomp", null, scope, SavedStateHandle()).tracked()
         assertEquals(OwnedBuildState.Unreadable, withTimeout(5_000) { bad.state.first { it != OwnedBuildState.Loading } })
     }
 }

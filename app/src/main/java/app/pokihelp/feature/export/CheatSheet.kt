@@ -1,11 +1,14 @@
 package app.pokihelp.feature.export
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.ThreatSet
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.bestSourceText
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.pro.prep.CalcCell
@@ -13,7 +16,6 @@ import app.pokihelp.core.domain.pro.prep.MassCalc
 import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.StubMassCalc
 import app.pokihelp.feature.calc.formatRange
-import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
@@ -49,9 +51,17 @@ const val CALC_THREATS = 8
 /** True while PT3's real mass calc has not replaced the stand-in. */
 fun isStubCalc(calc: MassCalc): Boolean = calc === StubMassCalc
 
-fun calcNote(calc: MassCalc): String =
-    if (isStubCalc(calc)) "Key calcs are quick estimates for now: the full mass calc is still being built. They use each threat's most used set."
-    else "Key calcs use each threat's most used set and spread, at level 50."
+/** [live]: the threats' sets are the ladder's most common choices, whose nature and SP are paired as a guess. */
+fun calcNote(calc: MassCalc, live: Boolean = false): String = when {
+    isStubCalc(calc) -> "Key calcs are quick estimates for now: the full mass calc is still being built. They use each threat's ${if (live) LIVE_CALC_SETS else "most used set"}."
+    live -> "Key calcs use each threat's $LIVE_CALC_SETS, at level 50."
+    else -> "Key calcs use each threat's most used set and spread, at level 50."
+}
+
+private const val LIVE_CALC_SETS = "most common choices on the ladder, with a typical nature and SP"
+
+/** The printed usage line: [bestSourceText], with their site's address after the live credit (paper cannot link). */
+fun printedSourceText(usage: BestUsage): String? = bestSourceText(usage)?.let { if (usage.live) "$it · $BATTLE_DATA_SITE" else it }
 
 /** "2 HP / 32 Atk / 32 Spe", as the Showdown export writes SP; "None" when no SP are spent. */
 fun spText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" / ") { "${sp[it]} ${it.short}" }.ifEmpty { "None" }
@@ -59,7 +69,7 @@ fun spText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(
 fun sheetMembers(team: Team, data: GameData, full: Boolean): List<SheetMember> = team.slots.mapNotNull { slot ->
     val species = slot.speciesId?.let(data.speciesById::get) ?: return@mapNotNull null
     SheetMember(
-        name = species.name, spriteId = species.spriteId,
+        name = displayName(species), spriteId = species.spriteId,
         item = slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item",
         ability = slot.ability?.let { data.abilitiesById[it]?.name ?: it } ?: "No ability",
         moves = slot.moves.filterNotNull().map { data.movesById[it]?.name ?: it },
@@ -76,7 +86,7 @@ fun speedTiers(team: Team, data: GameData, threats: List<ThreatSet>): List<Speed
     fun tier(slot: app.pokihelp.core.data.TeamSlot, mine: Boolean, scarf: Boolean): SpeedTier? {
         val species = battleSpecies(data, slot) ?: return null
         val spe = slotStats(data, slot, species)?.spe ?: return null
-        return SpeedTier(species.name, effectiveSpeed(spe, SpeedMods(scarf = scarf)), effectiveSpeed(spe, SpeedMods(scarf = scarf, tailwind = true)), mine, scarf)
+        return SpeedTier(displayName(species), effectiveSpeed(spe, SpeedMods(scarf = scarf)), effectiveSpeed(spe, SpeedMods(scarf = scarf, tailwind = true)), mine, scarf)
     }
     val mine = team.slots.mapNotNull { tier(it, mine = true, scarf = it.item == SCARF) }
     val theirs = threats.take(SPEED_THREATS).flatMap { t ->
@@ -99,23 +109,26 @@ fun keyCalcs(team: Team, data: GameData, threats: List<ThreatSet>, calc: MassCal
         val rows = calc.run(data, slot, top, MassOptions(doubles)).map { r ->
             KeyCalc(r.threat.label, r.myHit?.let { hitText(data, it) }, r.theirHit?.let { hitText(data, it) })
         }
-        KeyCalcGroup(species.name, rows)
+        KeyCalcGroup(displayName(species), rows)
     }
 }
 
-/** The whole sheet; [usage] null (or no entry for the format) gives a cheat page with my speeds only. */
+/**
+ * The whole sheet; [usage] is [doubles]' usage (MetaRepository.bestUsage: live sets when usable, else the Smogon file). Null, or
+ * no usage for the format, gives a cheat page with my speeds only.
+ */
 fun sheetContent(
-    team: Team, data: GameData, doubles: Boolean, usage: UsageFile?, calc: MassCalc,
+    team: Team, data: GameData, doubles: Boolean, usage: BestUsage?, calc: MassCalc,
     full: Boolean, cheat: Boolean, player: String, date: String,
 ): SheetContent {
-    val format = usage?.let { if (doubles) it.doubles else it.singles }
+    val format = usage?.format
     val cheatPage = if (!cheat) null else {
         val threats = format?.let { threatSets(it, data, SPEED_THREATS) }.orEmpty()
         CheatPage(
             tiers = speedTiers(team, data, threats),
             calcs = keyCalcs(team, data, threats, calc, doubles),
-            source = format?.let { usageSourceText(usage.label, it) },
-            calcNote = calcNote(calc),
+            source = usage?.let(::printedSourceText),
+            calcNote = calcNote(calc, usage?.live == true),
         )
     }
     return SheetContent(
@@ -126,7 +139,7 @@ fun sheetContent(
 }
 
 /** True when the cheat page's threats come from the Sample fixture, so the screen shows the Sample tag. */
-fun isSampleUsage(usage: UsageFile?): Boolean = usage?.label == SAMPLE_LABEL
+fun isSampleUsage(usage: BestUsage?): Boolean = usage?.label == SAMPLE_LABEL
 
 private val UNSAFE_FILE_CHARS = Regex("""[\\/:*?"<>|\p{Cntrl}]+""")
 

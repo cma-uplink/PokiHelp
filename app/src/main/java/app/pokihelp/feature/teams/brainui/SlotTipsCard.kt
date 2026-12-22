@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,9 +44,9 @@ fun SlotTipsCard(data: GameData, state: TeamEditorUiState, index: Int, actions: 
     val tips = (load as? Load.Ready)?.value?.let { slotTips(it, slot) }
     PixelCard {
         val summary = when (load) {
-            Load.Loading -> "Checking ${species.name}'s job…"
+            Load.Loading -> "Checking ${displayName(species)}'s job…"
             Load.Failed -> UNAVAILABLE
-            is Load.Ready -> tipsHeadline(tips!!.count, species.name)
+            is Load.Ready -> tipsHeadline(tips!!.count, displayName(species))
         }
         ExpandHeader("Tips for this slot", summary, open) { open = !open }
         BrainMessage(vm, message)
@@ -82,14 +83,14 @@ private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state:
             }) {
                 TypeChipFlow(gap = Spacing.sm, lineGap = Spacing.xs) {
                     Text(move.name, style = t.cardTitle)
-                    TypeChip(move.type, size = ChipSize.Sm)
+                    TypeChip(move.type, size = ChipSize.Full)
                 }
             }
         }
-        if (tips.moves.size >= 2) PixelButton("Use all ${advice.moves.size} moves", {
+        if (tips.moves.size >= 2) PixelButton("Use all", {
             val best = advice.moves.map { it.moveId }.filter { it in species.learnset }
             actions.onApplySlot(index, state.team.slots[index].let { it.copy(moves = movesWith(it.moves, best)) })
-        }, shorter = listOf("Use all"), spokenText = "Use all ${advice.moves.size} suggested moves")
+        }, spokenText = "Use all ${advice.moves.size} suggested moves")
     }
     tips.ability?.let { id ->
         Section("Ability")
@@ -108,7 +109,7 @@ private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state:
         Section("Stat Points")
         ActionRow("Use", { actions.onApplySlot(index, state.team.slots[index].copy(sp = legalSp(data, sp))) }, spokenButton = "Use this spread", below = {
             ReasonList(advice.spReasons, max = 3)
-        }) { Text(spreadText(sp), style = t.table14) }
+        }) { Text(spreadText(sp), style = t.numberDense) }
     }
 }
 

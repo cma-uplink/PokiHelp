@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.PixelText
@@ -41,7 +43,7 @@ internal fun TeamTabs(open: TeamTab, onOpen: (TeamTab) -> Unit, modifier: Modifi
                             if (on) drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(size.width, h))
                         },
                         contentAlignment = Alignment.Center,
-                    ) { PixelText(tab.label, color = if (on) c.onSurface else c.onSurfaceVariant) }
+                    ) { PixelText(tab.label, style = MaterialTheme.pokiType.label.forLabel(tab.label), color = if (on) c.onSurface else c.onSurfaceVariant) }
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.outlineVariant))

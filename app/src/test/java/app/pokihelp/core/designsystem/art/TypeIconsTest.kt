@@ -84,7 +84,7 @@ class TypeIconsTest {
 
     /** Whole-number scales only, and never taller than the space inside the chip's 1dp border. */
     @Test fun symbolsFitTheirChipAtEveryDensity() {
-        for (d in listOf(1f, 1.5f, 2f, 2.625f, 2.75f, 3f, 3.5f, 4f)) for (s in ChipSize.entries) {
+        for (d in listOf(1f, 1.5f, 2f, 2.625f, 2.75f, 3f, 3.5f, 4f)) for (s in listOf(ChipSize.Full)) { // the Symbol size has no border
             val side = TypeIcons.fit(s.symbol.value, d).let { (grid, k) -> grid * k } / d
             assertTrue("$s at $d draws ${side}dp", side >= 10f && side <= s.height.value - 2f)
         }
@@ -106,13 +106,13 @@ class TypeIconsTest {
 
     /** Every chip in both sizes with its real font, border and padding, at [d] px per dp: what [TypeChip] lays out with room. */
     private fun chipSheet(file: String, d: Float, bg: Int) {
-        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/departure_mono.otf"))
-        val cells = ChipSize.entries.flatMap { s ->
+        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/app_pixel.ttf"))
+        val cells = listOf(ChipSize.Full).flatMap { s ->
             ALL_TYPES.map { t ->
                 val c = pokiTypeColors(bg == dark)[t]
                 val art = TypeIcons.fit(s.symbol.value, d).let { (grid, k) -> TypeIcons.paint(t, grid).scaled(k) }
-                val f = font.deriveFont((if (s == ChipSize.Sm) 11f else 13f) * d)
-                val pad = ((if (s == ChipSize.Sm) 6 else 8) * d).toInt()
+                val f = font.deriveFont(13f * d)
+                val pad = (8 * d).toInt()
                 val textX = pad + art.size + (3 * d).toInt()
                 val h = (s.height.value * d).toInt()
                 val textW = f.getStringBounds(t.uppercase(), java.awt.font.FontRenderContext(null, false, false)).width.toInt()

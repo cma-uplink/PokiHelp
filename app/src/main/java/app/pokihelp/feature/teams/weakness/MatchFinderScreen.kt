@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -37,13 +39,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -53,6 +55,7 @@ import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.components.toggleType
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
@@ -153,6 +156,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
     var modeSheet by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf(false) }
 
+    HelpInTopBar(MatchFinderHelp)
     LazyColumn(
         Modifier.fillMaxSize(),
         // No top padding: sticky group headers pin at the very top, so no strip of rows shows above them.
@@ -163,7 +167,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // One word per item, so the sentence wraps like text around the two blanks.
                     FlowRow(
-                        Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp),
+                        Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         listOf("Show", "Pokémon", "that").forEachIndexed { i, w ->
@@ -177,10 +181,9 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                         if (c.selected.size > 1) listOf("all", "of:").forEach { w -> Text(w, Modifier.clearAndSetSemantics {}, style = t.bodyLarge) }
                         Blank(typesPhrase(c.selected), (if (c.selected.size > 1) "All of: " else "Types: ") + "${typesPhrase(c.selected)}. Change") { picker = true }
                     }
-                    HelpButton(MatchFinderHelp)
                 }
                 if (s.problems.isNotEmpty()) {
-                    Text("Your team is weak to", Modifier.semantics { heading() }, style = t.label, color = muted)
+                    Text("Your team is weak to", Modifier.semantics { heading() }, style = t.label.forLabel("Your team is weak to"), color = muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         s.problems.forEach { p -> PixelFilterChip(p, p in c.selected, { vm.onToggle(p) }, Modifier.semantics { contentDescription = "Team weak to $p" }) }
                     }
@@ -202,10 +205,10 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
             stickyHeader(key = "group-${g.multiplier}") { GroupHeader(g) }
             items(g.rows, key = { it.species.id }) { r ->
                 Column {
-                    PokemonListRow(r.species.num, r.species.name, r.species.types, r.species.spriteId, onClick = { onOpenPokemon(r.species.id) }, owned = r.owned)
-                    // Under the text column (sprite + the row's 10dp gap), so it reads as part of the row.
+                    PokemonListRow(r.species.num, displayName(r.species), r.species.types, r.species.spriteId, onClick = { onOpenPokemon(r.species.id) }, owned = r.owned)
+                    // Under the text column (the row's 32dp sprite + its 10dp gap), so it reads as part of the row.
                     Row(
-                        Modifier.padding(start = Dense.listSprite + Spacing.md, bottom = Spacing.sm).semantics(mergeDescendants = true) {},
+                        Modifier.padding(start = Sprites.inline + 10.dp, bottom = Spacing.sm).semantics(mergeDescendants = true) {},
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         MultiplierBadge(matchStrength(r, c.mode), small = true)

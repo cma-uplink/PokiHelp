@@ -29,6 +29,17 @@ class TeamUndoTest {
         assertFalse(undo.canRedo.value)
     }
 
+    @Test fun aRenameFromOutsideIsKeptByEveryStepAndEmptyStepsGo() {
+        val a = Team("t", "A", note = "x")
+        undo.record(a, a.copy(name = "B"), "name") // a rename in the editor
+        now += 5_000
+        undo.record(a.copy(name = "B"), a.copy(name = "B", note = "y"), null)
+        undo.rename("C")
+        assertEquals(a.copy(name = "C"), undo.undo()) // the editor's own rename step now changes nothing: it went
+        assertFalse(undo.canUndo.value)
+        assertEquals(a.copy(name = "C", note = "y"), undo.redo())
+    }
+
     @Test fun sameKeyWithinASecondIsOneStep() {
         undo.record(t(0), t(1), "sp:0:ATK")
         now += 400

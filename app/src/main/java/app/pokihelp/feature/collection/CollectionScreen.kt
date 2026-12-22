@@ -1,5 +1,8 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -60,7 +62,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SectionCard
@@ -111,10 +113,10 @@ fun CollectionScreen(data: GameData, onOpenPokemon: (String) -> Unit, onAdd: () 
         val s = state
         when {
             s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
-            s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen Bitto, then try again.") { StartFreshButton("My Pokémon", "My Pokémon and their saved builds", container.collection::startFresh) }
+            s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.") { StartFreshButton("My Pokémon", "My Pokémon and their saved builds", container.collection::startFresh) }
             else -> CollectionContent(data, s.entries, progress, picks, vm, onOpenPokemon, onAdd, onOpenBuild)
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -154,7 +156,7 @@ private fun CollectionContent(
                 items(rows, key = { it.second.speciesId }) { (s, e) ->
                     val n = e.builds.size
                     PokemonListRow(
-                        s.num, s.name, s.types, s.spriteId, onClick = { open = s.id }, owned = true,
+                        s.num, displayName(s), s.types, s.spriteId, onClick = { open = s.id }, owned = true,
                         trailingValue = if (n == 0) "No build" else "$n", trailingLabel = if (n == 0) null else if (n == 1) "build" else "builds",
                     )
                     DashedDivider()
@@ -188,8 +190,8 @@ private fun EntrySheet(
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item(key = "title") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
-                    Text(breakAfterHyphen(species.name), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+                    SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
+                    Text(breakAfterHyphen(displayName(species)), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
                 }
                 if (entry.builds.isEmpty()) Text("No build yet. A build is a saved set: moves, item, nature and Stat Points.", Modifier.padding(top = Spacing.sm), style = MaterialTheme.pokiType.body)
             }
@@ -212,14 +214,14 @@ private fun EntrySheet(
                         PixelButton("Open page", onOpenPage, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronRight)
                     }
                     PixelButton(
-                        "Remove from My Pokémon", { if (entry.builds.isEmpty()) onRemove() else confirm = true }, Modifier.fillMaxWidth(),
-                        style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Remove"),
+                        "Remove", { if (entry.builds.isEmpty()) onRemove() else confirm = true }, Modifier.fillMaxWidth(), spokenText = "Remove from My Pokémon",
+                        style = PixelButtonStyle.Secondary, icon = PixelIcons.cross,
                     )
                 }
             }
         }
     }
-    if (confirm) RemoveSheet(species.name, entry.builds.size, onRemove) { confirm = false }
+    if (confirm) RemoveSheet(displayName(species), entry.builds.size, onRemove) { confirm = false }
 }
 
 /** A build as text: name, item, ability and nature, then its moves on wrapped lines. */
@@ -232,7 +234,7 @@ internal fun ColumnScope.BuildSummary(data: GameData, b: OwnedBuild, index: Int)
     val s = b.slot
     Text(buildName(b, index), style = t.cardTitle)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        s.item?.let { ItemTile(it, megaTypes[it], size = 28.dp) }
+        s.item?.let { ItemTile(it, megaTypes[it], size = Sprites.inline) }
         Text(s.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", style = t.body)
     }
     Text(listOfNotNull(s.ability?.let { data.abilitiesById[it]?.name ?: it }, s.nature.displayName).joinToString(" · "), style = t.body, color = muted)
@@ -257,18 +259,18 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
         }
     }
     item(key = "megas") {
-        SectionCard("Megas you can use", gap) {
+        SectionCard("Usable Megas", gap) {
             if (p.megas.isEmpty()) Text("None yet. Pokémon with a Mega Evolution show here once you add them.", style = MaterialTheme.pokiType.body)
             p.megas.forEach { m ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(m.mega.spriteId, m.mega.types.first(), 40.dp, contentDescription = null)
+                    SpriteSlot(m.mega.spriteId, m.mega.types.first(), Sprites.row, contentDescription = null)
                     Text(m.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
                 }
             }
         }
     }
     item(key = "picks") {
-        SectionCard("Strong picks you don't have", gap) {
+        SectionCard("Missing picks", gap) {
             Text("Chosen for what they bring to a team, not for how often people use them.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 picks == null -> SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
@@ -278,13 +280,13 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
         }
     }
     item(key = "notmarked") {
-        SectionCard("In your teams but not marked", gap) {
+        SectionCard("Unmarked", gap) {
             if (p.notMarked.isEmpty()) InfoLine("Every Pokémon in your teams is marked.", PixelIcons.check)
             else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     p.notMarked.forEach { Text(it.name, style = MaterialTheme.pokiType.body) }
                 }
-                PixelButton("Mark all as owned", { vm.markAll(p.notMarked.map { it.id }) }, icon = PixelIcons.check, shorter = listOf("Mark all"))
+                PixelButton("Mark all", { vm.markAll(p.notMarked.map { it.id }) }, icon = PixelIcons.check, spokenText = "Mark all as owned")
             }
         }
     }
@@ -298,10 +300,10 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
 @Composable
 private fun PickRow(data: GameData, pick: Suggestion, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
     val s = data.speciesById[pick.candidate.speciesId] ?: return
-    ActionRow("I have it", { vm.add(s.id) }, Modifier.padding(vertical = Spacing.xs), spokenButton = "I have ${s.name}: add to My Pokémon", stackUnder = WIDE_ACTION_ROW, below = {
+    ActionRow("I have it", { vm.add(s.id) }, Modifier.padding(vertical = Spacing.xs), spokenButton = "I have ${displayName(s)}: add to My Pokémon", stackUnder = WIDE_ACTION_ROW, below = {
         ReasonList(pick.reasons, max = 2)
     }) {
-        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) })
+        PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onOpenPokemon(s.id) })
     }
 }
 
@@ -318,13 +320,13 @@ private fun ByTypeCard(rows: List<TypeCount>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     SectionCard("By type") {
         PixelButton(
-            if (expanded) "Hide" else "Show all 18 types", { expanded = !expanded }, style = PixelButtonStyle.Secondary,
-            icon = if (expanded) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf("Show types"),
+            if (expanded) "Hide" else "Show types", { expanded = !expanded }, style = PixelButtonStyle.Secondary,
+            icon = if (expanded) PixelIcons.chevronUp else PixelIcons.chevronDown, spokenText = if (expanded) "Hide all types" else "Show all 18 types",
         )
         if (expanded) rows.forEach { r ->
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                TypeChip(r.type, size = ChipSize.Sm)
-                Text("${r.owned} of ${r.total}", style = MaterialTheme.pokiType.table14)
+                TypeChip(r.type, size = ChipSize.Full)
+                Text("${r.owned} of ${r.total}", style = MaterialTheme.pokiType.numberDense)
             }
         }
     }

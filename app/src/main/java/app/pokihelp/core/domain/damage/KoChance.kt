@@ -28,27 +28,30 @@ fun koByUse(
     require(first.isNotEmpty() && (first + later).all { it.size == 16 }) { "expected 16 rolls per hit" }
     require(maxUses >= 1) { "maxUses must be at least 1" }
     val total = counts.values.sum()
-    var states = mapOf(KoState(startHp, sitrus, sash) to 1.0) // remaining HP, Sitrus and Focus Sash still held -> probability
+    // Remaining HP, Sitrus and Focus Sash still held, and whether a use has landed yet -> probability.
+    var states = mapOf(KoState(startHp, sitrus, sash, landed = false) to 1.0)
     var ko = 0.0
     val out = ArrayList<Double>(maxUses)
-    repeat(maxUses) { use ->
-        val rollsByHit = if (use == 0) first else later
+    val hitsPerUse = first.size
+    repeat(maxUses) {
         val ended = HashMap<KoState, Double>()
         var going = states
         var left = total // chance the use goes on to hit k+1
-        for (k in 0..rollsByHit.size) {
+        for (k in 0..hitsPerUse) {
             val stop = (counts[k] ?: 0.0)
             if (stop > 0.0) {
                 val f = if (left <= 0.0) 1.0 else (stop / left).coerceAtMost(1.0)
-                going.forEach { (st, p) -> ended.merge(st, p * f, Double::plus) }
+                // A use that landed a hit brings in the later rolls; a miss (k = 0) leaves the target as it was.
+                going.forEach { (st, p) -> ended.merge(if (k > 0) st.copy(landed = true) else st, p * f, Double::plus) }
                 going = going.mapValues { it.value * (1 - f) }
                 left -= stop
             }
-            if (k == rollsByHit.size || left <= 1e-15) break
-            val rolls = rollsByHit[k]
+            if (k == hitsPerUse || left <= 1e-15) break
             val next = HashMap<KoState, Double>()
             for ((state, p) in going) {
                 if (p == 0.0) continue
+                // Until a use has landed, Multiscale and the resist berry still hold and a self-lowering move hasn't lowered.
+                val rolls = (if (state.landed) later else first)[k]
                 val q = p / rolls.size
                 for (roll in rolls) {
                     var hpLeft = state.hp - roll
@@ -60,7 +63,7 @@ fun koByUse(
                     if (berry && hpLeft <= maxHp / 2) { hpLeft += maxHp / 4; berry = false }
                     // Knock Off takes the item after the hit (a Sitrus Berry that just triggered was eaten first).
                     if (k == knockAt) { berry = false; sashLeft = false }
-                    next.merge(KoState(hpLeft, berry, sashLeft), q, Double::plus)
+                    next.merge(KoState(hpLeft, berry, sashLeft, state.landed), q, Double::plus)
                 }
             }
             going = next
@@ -71,7 +74,7 @@ fun koByUse(
     return out
 }
 
-private data class KoState(val hp: Int, val berry: Boolean, val sash: Boolean)
+private data class KoState(val hp: Int, val berry: Boolean, val sash: Boolean, val landed: Boolean)
 
 /** The odds of each landed-hit count once [accuracy] (percent; null never misses) is rolled: a miss is 0 hits. */
 fun withAccuracy(counts: Map<Int, Double>, accuracy: Int?, multiAccuracy: Boolean): Map<Int, Double> {

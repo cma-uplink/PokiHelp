@@ -4,8 +4,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.PokiDarkColors
 import app.pokihelp.core.designsystem.PokiLightColors
-import kotlin.math.abs
-import kotlin.math.hypot
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,6 +39,14 @@ class ArtPreviewTest {
         assertTrue(ArtPreview.sheet("icons-device-420dpi.png", device, bg).exists())
     }
 
+    /** Every registry icon (spec F5) at one display size, so the controller can check that no two look alike. */
+    @Test fun registrySheets() {
+        for ((name, bg, _) in themes) {
+            val cells = AppIcons.all.map { (m, v) -> m.name to v.pixels().scaled(192 / v.viewportWidth.toInt()) }
+            assertTrue(ArtPreview.sheet("app-icons-$name.png", cells, bg, columns = 8).exists())
+        }
+    }
+
     /** The status marks on the fills they sit on (light and dark theme), as the 16dp box draws them on the check phone (x2 to see). */
     @Test fun statusMarkSheets() {
         val marks = listOf("warn", "warnDouble", "shield", "shieldDouble", "immune", "check", "cross", "info")
@@ -62,22 +68,31 @@ class ArtPreviewTest {
         assertTrue(ArtPreview.sheet("multiplier-glyphs.png", glyphs, PokiLightColors.background.toArgb(), columns = 6).exists())
     }
 
-    /** Every pose and blink at both sizes. */
+    /** Every pose and blink at both sizes, with the light rim on the dark page as the app draws it. */
     @Test fun bittoSheets() {
         for ((name, bg, _) in themes) {
-            val cells = BittoPose.entries.flatMap { p -> listOfNotNull(p to false, if (p.blinks) p to true else null) }.map { (p, shut) ->
+            fun drawn(p: BittoPose, size: Int, shut: Boolean) = bittoPixels(stance(p), size, shut).let { px ->
+                if (name == "dark") Array(px.size) { y -> IntArray(px[y].size) { x -> if (px[y][x] == Bitto.INK) Bitto.RIM else px[y][x] } } else px
+            }
+            val cells = BittoPose.entries.filter { it !in UNDRAWN }.flatMap { p -> listOfNotNull(p to false, if (p.blinks) p to true else null) }.map { (p, shut) ->
                 p.name + (if (shut) " blink" else "") to
-                    sideBySide(bittoPixels(stance(p), Bitto.FULL, shut).scaled(4), bittoPixels(stance(p), Bitto.SMALL, shut).scaled(4))
+                    sideBySide(drawn(p, Bitto.FULL, shut).scaled(4), drawn(p, Bitto.SMALL, shut).scaled(4))
             }
             assertTrue(ArtPreview.sheet("bitto-$name.png", cells, bg, columns = 4).exists())
         }
     }
 
-    /** The launcher foreground on its gold background with the 66dp safe circle in red, at 1dp per pixel, x4. */
+    /** The launcher foreground on its background with the 66dp safe zone in red, at 1dp per unit, x4. */
     @Test fun launcherSheet() {
-        val gold = 0xFFFFC83D.toInt(); val red = 0xFFFF0000.toInt()
-        val canvas = Array(108) { y -> IntArray(108) { x -> if (abs(hypot(x + 0.5 - 54, y + 0.5 - 54) - 33) < 0.5) red else gold } }
-        IconXml.icon.forEachIndexed { y, row -> row.forEachIndexed { x, c -> if (c != 0 && IconXml.ICON_Y + y < 108) canvas[IconXml.ICON_Y + y][IconXml.ICON_X + x] = c } }
-        assertTrue(ArtPreview.sheet("launcher-x4.png", listOf("foreground, 66dp safe circle" to canvas.scaled(4)), gold, columns = 1).exists())
+        val red = 0xFFFF0000.toInt()
+        val bg = IconXml.cells(IconXml.BG).scaled(IconXml.CELL); val fg = IconXml.cells(IconXml.FG).scaled(IconXml.CELL)
+        val canvas = Array(108) { y ->
+            IntArray(108) { x ->
+                val edge = (x == IconXml.SAFE_MIN || x == IconXml.SAFE_MAX) && y in IconXml.SAFE_MIN..IconXml.SAFE_MAX ||
+                    (y == IconXml.SAFE_MIN || y == IconXml.SAFE_MAX) && x in IconXml.SAFE_MIN..IconXml.SAFE_MAX
+                if (fg[y][x] != 0) fg[y][x] else if (edge) red else bg[y][x]
+            }
+        }
+        assertTrue(ArtPreview.sheet("launcher-x4.png", listOf("foreground, 66dp safe zone" to canvas.scaled(4)), bg[0][0], columns = 1).exists())
     }
 }

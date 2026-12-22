@@ -46,7 +46,7 @@ fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: 
             shadowOffset = 0.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(0.dp),
         ), contentAlignment = Alignment.Center) {
-            Text(value.toString(), Modifier.padding(horizontal = 6.dp), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, color = c.inverseOnSurface, textAlign = TextAlign.Center)
+            Text(value.toString(), Modifier.padding(horizontal = 6.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, color = c.inverseOnSurface, textAlign = TextAlign.Center)
         }
     }
 }

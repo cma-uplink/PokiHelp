@@ -66,6 +66,24 @@ class DataRepositoryTest {
         assertEquals(UpdateResult.FAILED, r.checkForUpdate())
     }
 
+    @Test fun offlineCheckDoesNotStartTheInterval() = runTest {
+        val r = repo(); r.load()
+        served = null // opened offline
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate())
+        served = json(200) // back online a minute later
+        clock += 60_000
+        assertEquals(UpdateResult.UPDATED, r.checkForUpdate())
+        assertEquals(2, fetchCount)
+    }
+
+    @Test fun invalidDownloadDoesNotStartTheInterval() = runTest {
+        val r = repo(); r.load()
+        served = "{not json"
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate())
+        served = json(200)
+        assertEquals(UpdateResult.UPDATED, r.checkForUpdate())
+    }
+
     @Test fun throttlesToSixHoursUnlessForced() = runTest {
         val r = repo(); r.load()
         served = json(100)

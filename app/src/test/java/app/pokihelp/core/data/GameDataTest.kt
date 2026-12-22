@@ -19,6 +19,15 @@ class GameDataTest {
         assertTrue(d.dataVersion > 0)
     }
 
+    /** Showdown's text writes "Pokemon"; the app always says "Pokémon". */
+    @Test fun textSaysPokemonWithItsAccent() {
+        assertEquals("While this Pokémon is active, the effects of weather conditions are disabled.", d.abilitiesById.getValue("airlock").desc)
+        assertEquals("Removes adjacent Pokémon's held items.", d.movesById.getValue("corrosivegas").desc)
+        val texts = d.moves.map { it.desc } + d.abilities.map { it.desc } + d.items.map { it.desc }
+        assertTrue(texts.none { "Pokemon" in it })
+        assertEquals("Garchomp", d.speciesById.getValue("garchomp").name) // names and ids are left alone
+    }
+
     @Test fun battleOnlyFormsAreFlagged() {
         assertTrue(d.speciesById.getValue("aegislashblade").isBattleOnly)
         assertTrue(d.speciesById.getValue("mimikyubusted").isBattleOnly)

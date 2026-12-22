@@ -58,6 +58,49 @@ class CalcViewModelTest {
         assertEquals(applied, vm.state.value)
     }
 
+    /** Review M7: a calc left on the back stack must not start the top-50 load later; it waits only while its screen is open. */
+    @Test fun theSetLoadWaitsOnlyWhileTheScreenIsOpen() = runTest(dispatcher) {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var started = 0
+        var stopped = 0
+        var done = 0
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), work = Dispatchers.Unconfined, loadSets = {
+            started++
+            try { gate.await(); done++ } catch (e: kotlinx.coroutines.CancellationException) { stopped++; throw e }
+        })
+        runCurrent()
+        assertEquals(1, started) // the screen that made it is open
+        vm.onScreen(false)
+        runCurrent()
+        assertEquals(1, stopped)
+        gate.complete(Unit) // live ranks arrive while the user is on another tab: nothing starts
+        runCurrent()
+        assertEquals(0, done)
+        vm.onScreen(true)
+        runCurrent()
+        assertEquals(2, started)
+        assertEquals(1, done)
+        vm.onScreen(false); vm.onScreen(true) // asked once per format: a done load is not asked again
+        runCurrent()
+        assertEquals(2, started)
+    }
+
+    @Test fun inputsStayWhenLiveSetsArrive() = runTest(dispatcher) {
+        val usage = MutableStateFlow<app.pokihelp.core.data.meta.BestUsagePair?>(null)
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), usage = usage, work = Dispatchers.Unconfined)
+        runCurrent()
+        val smogon = app.pokihelp.core.data.meta.MetaFixtures.usageFile(doubles = app.pokihelp.core.data.meta.MetaFixtures.format(app.pokihelp.core.data.meta.MetaFixtures.mon("garchomp", 1, 0.3, 0.3)))
+        usage.value = smogon.let { app.pokihelp.core.data.meta.BestUsagePair(it.doubles.let { f -> app.pokihelp.core.data.meta.BestUsage(f, "Smogon") }, app.pokihelp.core.data.meta.BestUsage(null, "Smogon")) }
+        runCurrent()
+        val before = vm.state.value!!.inputs
+        usage.value = app.pokihelp.core.data.meta.BestUsagePair(
+            app.pokihelp.core.data.meta.BestUsage(smogon.doubles, app.pokihelp.core.data.meta.BATTLE_DATA_NAME, "2026-12-22"), app.pokihelp.core.data.meta.BestUsage(null, null),
+        )
+        runCurrent()
+        assertTrue(vm.state.value!!.usage!!.live)
+        assertEquals(before, vm.state.value!!.inputs)
+    }
+
     @Test fun opensOnTheHandoffExample() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
@@ -371,6 +414,19 @@ class CalcViewModelTest {
         vm.onLoad(row.inputs.copy(field = row.inputs.field.copy(doubles = false)))
         assertEquals("earthquake", vm.state.value!!.inputs.attacker.moveId)
         assertTrue(vm.state.value!!.inputs.field.doubles) // the app's format wins
+    }
+
+    /** Review: after Save nothing on the calc changed. The button reads "Saved" while the calc on screen is in the list. */
+    @Test fun theSaveButtonKnowsWhenThisCalcIsSaved() = runTest(dispatcher) {
+        val vm = savingVm(FakeList())
+        runCurrent()
+        assertFalse(isSaved(vm.saved.value, vm.state.value!!.inputs))
+        vm.onSave(); runCurrent()
+        assertTrue(isSaved(vm.saved.value, vm.state.value!!.inputs))
+        vm.onMove("dragonclaw")
+        assertFalse(isSaved(vm.saved.value, vm.state.value!!.inputs)) // a changed calc is a new one
+        vm.onMove("earthquake")
+        assertTrue(isSaved(vm.saved.value, vm.state.value!!.inputs))
     }
 
     @Test fun settledEditsGoToHistoryOncePerMatchup() = runTest(dispatcher) {

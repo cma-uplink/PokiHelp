@@ -1,6 +1,8 @@
 package app.pokihelp.feature.meta
 
 import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -133,20 +135,21 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
     val t = MaterialTheme.pokiType
     val stacked = plan.style == UsageRowStyle.STACKED
     val density = LocalDensity.current
-    val bar = when (plan.style) { UsageRowStyle.FULL -> 8.dp; UsageRowStyle.COMPACT -> 4.dp; UsageRowStyle.STACKED -> 0.dp }
+    // A rank-only row has no share to draw, so no bar: "#3" at the right says it all.
+    val bar = if (row.rankOnly) 0.dp else when (plan.style) { UsageRowStyle.FULL -> 8.dp; UsageRowStyle.COMPACT -> 4.dp; UsageRowStyle.STACKED -> 0.dp }
     // Two name lines and the bar set the height, so a wrapped name never makes its row taller than the others.
     val tallest = with(density) { (t.body.lineHeight * 2).toDp() } + bar + ROW_AIR * 3
     val value: @Composable () -> Unit = {
-        PercentText(row.mon.usage)
-        row.mover?.let { if (plan.style == UsageRowStyle.COMPACT) TrendShort(it.kind, it.delta) else TrendWord(it.kind, it.delta) }
+        if (row.rankOnly) Text(usageValueText(row.mon, rankOnly = true), style = t.numberDense) else PercentText(row.mon.usage)
+        row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) } // the arrow form is short enough for every style
     }
     Row(
         modifier.fillMaxWidth().heightIn(min = maxOf(dense.spriteRowMin, tallest)).clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = if (showRank) row.spoken else row.spoken.substringAfter(", ") }.padding(vertical = ROW_AIR),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        if (showRank) Text(
-            "${row.mon.rank}", Modifier.widthIn(min = with(density) { RANK_WIDTH.toDp() }), style = t.table14,
+        if (showRank && !row.rankOnly) Text( // a rank-only row's number is already its rank
+            "${row.mon.rank}", Modifier.widthIn(min = with(density) { RANK_WIDTH.toDp() }), style = t.numberDense,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End,
         )
         SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
@@ -155,7 +158,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
                 glueShortTail(breakAfterHyphen(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold,
                 maxLines = if (stacked) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
             )
-            if (!stacked) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, Modifier.padding(top = ROW_AIR), width = 72.dp, height = bar)
+            if (!stacked && !row.rankOnly) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, Modifier.padding(top = ROW_AIR), width = 72.dp, height = bar)
             if (stacked) value()
         }
         if (plan.spark) Sparkline(row.mon.trend)
@@ -179,13 +182,6 @@ private val ROW_AIR = 2.dp
 private val RANK_WIDTH = 17.sp
 private val TREND_WIDTH = 67.5.sp
 
-/** [TrendWord] for tight columns: the arrow and the signed points. */
-@Composable
-private fun TrendShort(kind: Mover, delta: Double) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-    PixelImage(when (kind) { Mover.RISING -> ProIcons.trendUp; Mover.FALLING -> ProIcons.trendDown; Mover.NEW -> ProIcons.newMark }, 16.dp, null)
-    Text(trendShort(kind, delta), style = MaterialTheme.pokiType.table14)
-}
-
 /** One option and its share: an optional sprite, the name (wraps by words), a bar and the percent. */
 @Composable
 fun ShareLineRow(label: String, p: Double, modifier: Modifier = Modifier, spriteId: String? = null, type: String? = null, scale: Double = 1.0) {
@@ -193,7 +189,7 @@ fun ShareLineRow(label: String, p: Double, modifier: Modifier = Modifier, sprite
         modifier.fillMaxWidth().heightIn(min = 32.dp).clearAndSetSemantics { contentDescription = "$label, ${app.pokihelp.feature.pro.percentText(p).replace("<", "under ")}" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        if (spriteId != null) SpriteSlot(spriteId, type ?: "normal", 32.dp, contentDescription = null)
+        if (spriteId != null) SpriteSlot(spriteId, type ?: "normal", Sprites.inline, contentDescription = null)
         Text(breakAfterHyphen(label), Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         ShareBar(if (scale > 0) p / scale else 0.0, width = 48.dp)
         PercentText(p, Modifier.widthIn(min = 52.dp))
@@ -224,10 +220,10 @@ fun MetaHeader(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
                 .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (label == SAMPLE_LABEL) StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
-            else PixelIcon(PixelIcons.info, null, size = 16.dp, tint = c.onSurfaceVariant)
+            else PixelIcon(PixelIcons.info, null, size = Dense.glyph, tint = c.onSurfaceVariant)
             BoxWithConstraints(Modifier.weight(1f)) {
                 val text = remember(shorts, body, constraints.maxWidth, measurer) {
                     pickSource(shorts, shorts.map { measurer.measure(it, body, softWrap = false, maxLines = 1).size.width }, constraints.maxWidth)
@@ -235,7 +231,7 @@ fun MetaHeader(
                 // While a check runs the line says so, open or closed.
                 Text(if (checking) "Checking…" else text, Modifier.semantics { contentDescription = if (checking) "Checking for new meta data" else shorts.first() }, style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = Dense.glyph, tint = c.onSurfaceVariant)
         }
         if (open) Column(Modifier.fillMaxWidth().padding(bottom = Rhythm.item), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Text(full, style = body, color = c.onSurfaceVariant)
@@ -253,19 +249,63 @@ fun MetaHeader(
     }
 }
 
+/**
+ * The header over live ladder data. [credit] shows in full without a tap, wrapped (it has no short form: their API rules ask
+ * for it), and the whole line opens [url] ([linkLabel] for TalkBack). It spans the width with nothing beside it, so it fits
+ * two lines on a 360dp phone at 1.3x text (LiveUsageScreensTest). Under it, a toggle opens the [notes] and the check.
+ */
+@Composable
+fun LiveSourceHeader(
+    credit: String, url: String, linkLabel: String, notes: List<String>, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier,
+) {
+    var open by rememberSaveable(credit) { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
+    val link = safeLink(url)
+    val c = MaterialTheme.colorScheme
+    val body = MaterialTheme.pokiType.body
+    Column(modifier) {
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .then(if (link != null) Modifier.clickable(role = Role.Button, onClickLabel = linkLabel) { runCatching { uri.openUri(link) } } else Modifier),
+            contentAlignment = Alignment.CenterStart,
+        ) { Text(credit, style = MaterialTheme.pokiType.caption, color = c.primary, textDecoration = TextDecoration.Underline) }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PixelIcon(PixelIcons.info, null, size = Dense.glyph, tint = c.onSurfaceVariant)
+            Text(
+                if (checking) "Checking…" else "About this data", Modifier.weight(1f).semantics { if (checking) contentDescription = "Checking for new meta data" },
+                style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = Dense.glyph, tint = c.onSurfaceVariant)
+        }
+        if (open) Column(Modifier.fillMaxWidth().padding(bottom = Rhythm.item), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            notes.forEach { Text(it, style = body, color = c.onSurfaceVariant) }
+            PixelButton(
+                if (checking) "Checking" else "Check now", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, enabled = !checking,
+                spokenText = if (checking) "Checking for new meta data" else "Check for new meta data",
+            )
+        }
+        DashedDivider()
+    }
+}
+
 /** A tournament team as one row: placing and record, then six 32dp sprites; [onCopy] adds a 48dp copy button at the end. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TourTeamRow(t: Tournament, team: TourTeam, data: GameData, onCopy: (() -> Unit)?, copyEnabled: Boolean, modifier: Modifier = Modifier) {
     val mons = teamSpecies(team, data)
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(ordinal(team.placing), style = MaterialTheme.pokiType.cardTitle)
-                Text(recordText(team), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(recordText(team), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null) }
+                mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null) }
             }
         }
         if (onCopy != null) PixelIconButton(PixelIcons.copy, copySpoken(t, team), onCopy, enabled = copyEnabled)

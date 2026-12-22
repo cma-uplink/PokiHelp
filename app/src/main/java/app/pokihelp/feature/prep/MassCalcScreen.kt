@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import androidx.compose.ui.platform.LocalDensity
@@ -39,7 +40,6 @@ import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -60,12 +60,14 @@ import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.percentText
-import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.feature.meta.usageValueText
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.SpeedOutcome
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.art.PixelIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -79,14 +81,15 @@ private val TOPS = listOf(10, 20, 30)
 fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (CalcInputs) -> Unit) {
     val start = rememberPrepStart(data, teamId, slot)
     val doubles = rememberDoubles()
-    val usage = doubles?.let { rememberUsage(it) }
+    // Live sets when the ladder's top 30 (the largest choice) all have them, else the Smogon file.
+    val usage = rememberBestUsage(data, doubles, TOPS.last(), fetch = true)?.takeIf { it.format != null }
     var top by rememberSaveable { mutableIntStateOf(0) }
     var theirs by rememberSaveable { mutableStateOf(false) }
     var spreads by rememberSaveable { mutableIntStateOf(1) }
     var intimidate by rememberSaveable { mutableStateOf(true) }
     val mine = start?.set?.slot
     val options = doubles?.let { MassOptions(it, spreads, intimidate) }
-    val threats = remember(usage, data, top) { usage?.let { threatSets(it.second, data, TOPS[top]) }.orEmpty() }
+    val threats = remember(usage, data, top) { usage?.format?.let { threatSets(it, data, TOPS[top]) }.orEmpty() }
     val result by produceState<Result<List<MassRow>>?>(null, mine, threats, options) {
         value = null
         if (mine == null || options == null) return@produceState
@@ -99,14 +102,18 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item {
-            SectionCard("Your Pokémon", icon = VoxelIcons.meta) {
+          Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+            SectionCard("Your Pokémon") {
                 if (start == null) SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
                 else {
                     SetHeader(data, start.set.side, start.set.source, onChange = null)
                     Text(movesLine(data, start.set.slot, start.set.team == null), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    skippedMovesLine(data, start.set.slot)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                usage?.let { (file, format) -> SourceLine(file.label, usageSourceText(file.label, format), file.sourceUrl) }
             }
+            // Never inside a card: the source line sits under it.
+            usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
+          }
         }
         item {
             SectionCard(null) {
@@ -126,7 +133,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             else -> items(rows.chunked(perRow), key = { r -> r.first().threat.mon.id }) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     pair.forEach { row ->
-                        MassRowCard(data, row, theirs, Modifier.weight(1f)) {
+                        MassRowCard(data, row, theirs, Modifier.weight(1f), rankOnly = usage?.format?.rankOnly == true) {
                             mine?.let { massCalcInputs(data, it, row, !theirs, doubles == true, intimidate) }?.let(onOpenCalc)
                         }
                     }
@@ -135,10 +142,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             }
         }
         item {
-            HonestyNote(
-                "Each threat uses its most used item, ability and moves with its most common spread (or top 3, weighted by use). " +
-                    "Unusual sets are not covered. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts. Weather and terrain that either Pokémon's ability sets are counted.",
-            )
+            HonestyNote(massThreatsNote(data, usage, threats.map { it.mon.id }))
         }
     }
 }
@@ -153,12 +157,12 @@ private fun movesLine(data: GameData, slot: TeamSlot, fromCalc: Boolean): String
 /** One threat: sprite, name and usage; then the move, damage range, KO badge and speed. Tap opens the calc. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier: Modifier, rankOnly: Boolean = false, onClick: () -> Unit) {
     val species = data.speciesById[row.threat.slot.speciesId]
     val cell: CalcCell? = if (theirs) row.theirHit else row.myHit
     val move = cell?.let { (data.movesById[it.moveId]?.name ?: it.moveId) + it.catch?.let { c -> ", $c" }.orEmpty() }
     val spoken = buildString {
-        append("${row.threat.label}, ${percentText(row.threat.mon.usage)} usage. ")
+        append(if (rankOnly) "${row.threat.label}, rank ${row.threat.mon.rank} on the ladder. " else "${row.threat.label}, ${percentText(row.threat.mon.usage)} usage. ")
         append(if (cell == null) "No damaging move. " else "$move, ${formatRange(cell.minPercent, cell.maxPercent)}, ${cell.badge}. ")
         append(speedWord(row.speed))
         append(". Opens in the calc.")
@@ -166,30 +170,31 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
     PixelCard(modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, onClick = onClick) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                species?.let { SpriteSlot(it.spriteId, it.types.first(), 32.dp, contentDescription = null) }
+                species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.inline, contentDescription = null) }
                 Text(breakAfterHyphen(row.threat.label), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-                Text(percentText(row.threat.mon.usage), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(usageValueText(row.threat.mon, rankOnly), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // The same two columns on every card: what hits and how it ends at the left, the numbers and Speed at the right.
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(move ?: "No damaging move", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = if (move == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
-                if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.table14)
+                if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.numberDense)
             }
             BoxWithConstraints { Row(verticalAlignment = Alignment.CenterVertically) {
-                if (cell != null) KoVerdictBadge(cell.badge, cell.kind, compact = true)
+                if (cell != null) KoVerdictBadge(cell.badge, cell.kind, compact = true, hits = cell.ko?.hits)
                 Spacer(Modifier.weight(1f))
-                val (icon, tone) = when (row.speed.order) {
-                    Order.FIRST -> PixelIcons.check to StatusTone.GOOD
-                    Order.TIE -> PixelIcons.minus to StatusTone.WARN
-                    Order.LAST -> PixelIcons.warn to StatusTone.BAD
+                val (icon, outcome) = when (row.speed.order) {
+                    Order.FIRST -> PixelIcons.check to SpeedOutcome.FASTER
+                    Order.TIE -> PixelIcons.minus to SpeedOutcome.TIE
+                    Order.LAST -> PixelIcons.warn to SpeedOutcome.SLOWER
                 }
+                val tone = MaterialTheme.scales.speed.getValue(outcome)
                 // "Faster 154-113" beside the badge where it fits, else the numbers under the word, on every card alike.
                 val roomy = this@BoxWithConstraints.maxWidth >= 290.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale)
                 val speed = speedWord(row.speed)
                 if (roomy) StatusTag(speed, icon, tone)
                 else Column(horizontalAlignment = Alignment.End) {
                     StatusTag(speed.substringBeforeLast(' '), icon, tone)
-                    Text(speed.substringAfterLast(' '), style = MaterialTheme.pokiType.table14)
+                    Text(speed.substringAfterLast(' '), style = MaterialTheme.pokiType.numberDense)
                 }
             } }
         }

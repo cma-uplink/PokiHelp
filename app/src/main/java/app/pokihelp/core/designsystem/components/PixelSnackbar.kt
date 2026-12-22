@@ -1,6 +1,8 @@
 package app.pokihelp.core.designsystem.components
 
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -14,23 +16,35 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import kotlinx.coroutines.delay
 
 /** inverseSurface bar: icon + text + optional action (label style, inversePrimary). */
 @Composable
@@ -68,6 +82,35 @@ private fun SnackbarAction(label: String, onClick: () -> Unit) {
 @Composable
 fun PixelSnackbar(data: SnackbarData, modifier: Modifier = Modifier) =
     PixelSnackbar(data.visuals.message, modifier, actionLabel = data.visuals.actionLabel, onAction = data::performAction)
+
+/**
+ * The app's snackbar host: M3's SnackbarHost with [PixelSnackbar]. M3 always fades and scales each bar in and out and
+ * offers no way to change that, so under reduced motion this host shows the bar itself with the 100ms cross-fade,
+ * keeping M3's timing (4 s, 10 s or until dismissed, lengthened by the accessibility settings) and its announcement.
+ */
+@Composable
+fun PixelSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    if (!rememberReducedMotion()) {
+        SnackbarHost(state, modifier) { PixelSnackbar(it) }
+        return
+    }
+    val current = state.currentSnackbarData
+    val a11y = LocalAccessibilityManager.current
+    LaunchedEffect(current) {
+        if (current == null) return@LaunchedEffect
+        val v = current.visuals
+        val ms = when (v.duration) {
+            SnackbarDuration.Short -> 4_000L
+            SnackbarDuration.Long -> 10_000L
+            SnackbarDuration.Indefinite -> Long.MAX_VALUE
+        }
+        delay(a11y?.calculateRecommendedTimeoutMillis(ms, containsIcons = true, containsText = true, containsControls = v.actionLabel != null) ?: ms)
+        current.dismiss()
+    }
+    Crossfade(current, modifier, animationSpec = tween(PokiMotion.reducedCrossfadeMs), label = "snackbar") { data ->
+        if (data != null) PixelSnackbar(data, Modifier.semantics { liveRegion = LiveRegionMode.Polite; dismiss { data.dismiss(); true } })
+    }
+}
 
 @Composable
 internal fun SnackbarSamples() = Column {

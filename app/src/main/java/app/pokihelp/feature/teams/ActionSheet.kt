@@ -49,7 +49,7 @@ internal fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: (
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 PixelIcon(a.icon, null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(a.label, style = MaterialTheme.pokiType.cardTitle)
                     a.detail?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.widthIn
@@ -25,7 +27,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -66,7 +67,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
@@ -117,7 +118,7 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
             if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let(onOpenTeam)
         }
     }
-    var sheet by rememberSaveable { mutableStateOf<Int?>(null) } // placing of the team whose Showdown text is open
+    var sheet by rememberSaveable { mutableStateOf<Int?>(null) } // index in teams of the team whose Showdown text is open (placings can tie)
     val f = file
     val t = f?.tournaments?.firstOrNull { it.id == id }
     if (f == null || t == null) {
@@ -132,31 +133,34 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
             // The Stat Points note is said once at the top when it holds for every team, else on the teams it is about.
             val allGuessed = teams.all { it.spGuessed }
             item(key = "header") { TournamentTop(t, f.label, f.source, allGuessed, hiddenTeamsNote(t.teams.size - teams.size), Capped) }
-            items(teams.chunked(perRow), key = { row -> "t-" + row.first().placing }) { row ->
+            items(teamRows(teams, perRow), key = { row -> row.key }) { row ->
                 Row(Capped, horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    row.forEach { team ->
-                        TeamCard(t, team, data, megaTypes, team.spGuessed && !allGuessed, !writing, { vm.onCopy(t, team) }, { sheet = team.placing }, onOpenPokemon, Modifier.weight(1f))
+                    row.teams.forEach { (i, team) ->
+                        TeamCard(t, team, data, megaTypes, team.spGuessed && !allGuessed, !writing, { vm.onCopy(t, team) }, { sheet = i }, onOpenPokemon, Modifier.weight(1f))
                     }
-                    if (row.size < perRow) Spacer(Modifier.weight(1f))
+                    if (row.teams.size < perRow) Spacer(Modifier.weight(1f))
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
-    sheet?.let { placing -> teams.firstOrNull { it.placing == placing }?.let { ShowdownSheet(t, it, data) { sheet = null } } }
+    sheet?.let { i -> teams.getOrNull(i)?.let { ShowdownSheet(t, it, data) { sheet = null } } }
 }
 
 @Composable
 private fun TournamentTop(t: Tournament, label: String, source: String, spNote: Boolean, hiddenNote: String?, modifier: Modifier) {
     val uri = LocalUriHandler.current
     val link = safeLink(t.url)
-    PixelCard(modifier) {
-        Text(t.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-        Body("${tournamentLine(t)} · ${t.regulation}")
+    Column(modifier) {
+        PixelCard {
+            Text(t.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            Body("${tournamentLine(t)} · ${t.regulation}")
+            if (spNote) Body(SP_NOTE)
+            hiddenNote?.let { Body(it) }
+            if (link != null) PixelButton("Open Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
+        }
+        // Never inside the card: the source sits right under it.
         SourceLine(label, "$source · ${t.teams.size} top teams", null)
-        if (spNote) Body(SP_NOTE)
-        hiddenNote?.let { Body(it) }
-        if (link != null) PixelButton("Open on Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
     }
 }
 
@@ -172,7 +176,7 @@ private fun TeamCard(
     PixelCard(modifier) {
         Row(Modifier.clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(ordinal(team.placing), style = MaterialTheme.pokiType.cardTitle)
-            Text(recordText(team), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(recordText(team), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val perRow = if (maxWidth >= 48.dp * mons.size) mons.size else (mons.size + 1) / 2 // one row of 48dp targets, else two even rows
@@ -196,8 +200,8 @@ private fun TeamCard(
         }
         if (sets) team.slots.forEach { s ->
             val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(breakAfterHyphen(sp.name), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(breakAfterHyphen(displayName(sp)), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
                 Body(listOfNotNull(s.item?.let { data.itemsById[it]?.name }, s.ability?.let { data.abilitiesById[it]?.name }, s.nature.displayName).joinToString(" · "))
                 Text(s.moves.filterNotNull().joinToString(" · ") { data.movesById[it]?.name ?: it }, style = MaterialTheme.pokiType.body)
             }
@@ -205,7 +209,7 @@ private fun TeamCard(
         if (spNote) Body(SP_NOTE)
         // "Text" alone only where "Showdown text" would push the copy button down to "Copy".
         BoxWithConstraints(Modifier.fillMaxWidth()) { val roomy = maxWidth >= 340.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale); Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Copy to My teams", onCopy, Modifier.weight(1f), icon = PixelIcons.copy, enabled = copyEnabled, shorter = listOf("Copy"), spokenText = copySpoken(t, team))
+            PixelButton("Copy team", onCopy, Modifier.weight(1f), icon = PixelIcons.copy, enabled = copyEnabled, shorter = listOf("Copy"), spokenText = copySpoken(t, team))
             PixelButton(if (roomy) "Showdown text" else "Text", onText, style = PixelButtonStyle.Secondary, spokenText = "Showdown text for the ${ordinal(team.placing)} place team")
         } }
     }
@@ -214,9 +218,9 @@ private fun TeamCard(
 /** A 40dp sprite with its item's art at the corner; one 48dp button that opens the Pokémon page. */
 @Composable
 private fun SpriteWithItem(sp: Species, item: String?, megaTypes: Map<String, List<String>>, onClick: () -> Unit) {
-    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${sp.name}", onClick = onClick).padding(end = 8.dp, bottom = 6.dp)
-        .semantics(mergeDescendants = true) { contentDescription = sp.name }) {
-        SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${displayName(sp)}", onClick = onClick).padding(end = 8.dp, bottom = 6.dp)
+        .semantics(mergeDescendants = true) { contentDescription = displayName(sp) }) {
+        SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, contentDescription = null)
         if (item != null) ItemTile(item, megaTypes[item], Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp), size = 20.dp)
     }
 }

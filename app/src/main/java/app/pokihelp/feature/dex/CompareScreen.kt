@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.widthIn
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.background
@@ -61,7 +63,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -73,6 +74,7 @@ import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatBar
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.components.chipSymbolWidth
@@ -112,16 +114,13 @@ fun CompareContent(data: GameData, a: Species, b: Species, onSwap: () -> Unit, o
     val aName = displayName(a)
     val bName = displayName(b)
     val wide = LocalWidthClass.current != WidthClass.Compact
-    val colors = LocalPokiTypeColors.current
-    val aColor = colors[a.types.first()].accent
-    val bColor = colors[b.types.first()].accent
     val speed = remember(a, b) { speedCompare(a, b) }
     val table = remember(data, a, b) { matchupTable(data, a, b) }
-    val stats: @Composable () -> Unit = { StatsCard(a, aName, b, bName, aColor, bColor) }
+    val stats: @Composable () -> Unit = { StatsCard(a, aName, b, bName) }
     val speedCard: @Composable () -> Unit = { SpeedCard(speed, a, aName, b, bName) }
     val damage: @Composable () -> Unit = { DamageCard(table, a, aName, b, bName) }
     val abilities: @Composable () -> Unit = {
-        SectionCard("Abilities", icon = VoxelIcons.meta) {
+        SectionCard("Abilities") {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Abilities(data, a, aName, Modifier.weight(1f))
                 Abilities(data, b, bName, Modifier.weight(1f))
@@ -191,16 +190,16 @@ private fun Side(s: Species, name: String, end: Boolean, onChange: () -> Unit, m
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm, align), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!end) SpriteSlot(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
+            if (!end) SpriteSlot(s.spriteId, s.types.first(), Sprites.row, contentDescription = null)
             PixelButton("Change", onChange, style = PixelButtonStyle.Secondary, spokenText = "Change $name")
-            if (end) SpriteSlot(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
+            if (end) SpriteSlot(s.spriteId, s.types.first(), Sprites.row, contentDescription = null)
         }
         Text(
             breakAfterHyphen(name), Modifier.semantics { heading() }.realName(name), style = nameStyle(),
             textAlign = if (end) TextAlign.End else TextAlign.Start,
         )
         TypeChipFlow(gap = Spacing.xs, lineGap = Spacing.xs, align = align) {
-            s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
+            s.types.forEach { TypeChip(it, size = ChipSize.Full) }
         }
     }
 }
@@ -210,6 +209,8 @@ private fun Side(s: Species, name: String, end: Boolean, onChange: () -> Unit, m
 /** The marker beside the higher number, so the win is never colour only. */
 private val MARK = 12.dp
 private val ROW = 28.dp
+/** Rows that carry a side-tag sprite: the 32dp sprite with 2dp air above and below. */
+private val SPEED_ROW = Sprites.inline + 4.dp
 
 @Composable
 private fun Mark(on: Boolean) =
@@ -217,7 +218,7 @@ private fun Mark(on: Boolean) =
 
 @Composable
 private fun Num(value: Int, width: Dp, higher: Boolean, align: TextAlign) = Text(
-    "$value", Modifier.width(width), style = MaterialTheme.pokiType.table14, textAlign = align, maxLines = 1,
+    "$value", Modifier.width(width), style = MaterialTheme.pokiType.numberDense, textAlign = align, maxLines = 1,
     color = if (higher) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
     fontWeight = if (higher) FontWeight.SemiBold else FontWeight.Normal,
 )
@@ -239,11 +240,11 @@ private fun Note(text: String) =
 // ---- Base stats: a mirrored (butterfly) table ----
 
 @Composable
-private fun StatsCard(a: Species, aName: String, b: Species, bName: String, aColor: Color, bColor: Color) {
+private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
     val diffs = remember(a, b) { statDiffs(a, b) }
-    val numW = widest(listOf("000"), MaterialTheme.pokiType.table14) + 1.dp
+    val numW = widest(listOf("000"), MaterialTheme.pokiType.numberDense) + 1.dp
     val labelW = widest(diffs.map { it.stat?.short ?: "Total" }, MaterialTheme.pokiType.label) + Spacing.sm * 2
-    SectionCard("Base stats", icon = VoxelIcons.tiers) {
+    SectionCard("Base stats") {
         Column {
             diffs.forEach { d ->
                 if (d.stat == null) DashedDivider(Modifier.padding(vertical = Spacing.xs))
@@ -260,14 +261,14 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String, aCol
                 ) {
                     Mark(d.winner == CompareSide.A)
                     Num(d.a, numW, d.winner == CompareSide.A, TextAlign.End)
-                    Spacer(Modifier.width(6.dp))
-                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max, color = aColor) // grows left
+                    Spacer(Modifier.width(Spacing.sm))
+                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max, color = MaterialTheme.scales.statBand(d.a / (if (d.stat == null) 6 else 1))) // grows left
                     Text(
                         d.stat?.short ?: "Total", Modifier.width(labelW), style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
-                    StatBar(d.b, d.b, Modifier.weight(1f), max = max, color = bColor)
-                    Spacer(Modifier.width(6.dp))
+                    StatBar(d.b, d.b, Modifier.weight(1f), max = max, color = MaterialTheme.scales.statBand(d.b / (if (d.stat == null) 6 else 1)))
+                    Spacer(Modifier.width(Spacing.sm))
                     Num(d.b, numW, d.winner == CompareSide.B, TextAlign.Start)
                     Mark(d.winner == CompareSide.B)
                 }
@@ -281,8 +282,8 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String, aCol
 @Composable
 private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species, bName: String) {
     val labelStyle = MaterialTheme.pokiType.label
-    val numW = widest(listOf("000"), MaterialTheme.pokiType.table14) + 1.dp
-    SectionCard("Speed at level 50", icon = VoxelIcons.tiers) {
+    val numW = widest(listOf("000"), MaterialTheme.pokiType.numberDense) + 1.dp
+    SectionCard("Speed, Lv 50") {
         Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium)
         val spoken = speed.lines.joinToString(" ") { "${speedLabel(it.label)}: $aName ${it.a}, $bName ${it.b}, ${speedLineVerdict(it, aName, bName)}." }
         // Gap between the two rows so the sprites don't touch.
@@ -294,7 +295,7 @@ private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species
                 }
             }
             listOf(a to Order.FIRST, b to Order.LAST).forEachIndexed { i, (s, wins) ->
-                Row(Modifier.fillMaxWidth().heightIn(min = ROW), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = SPEED_ROW), verticalAlignment = Alignment.CenterVertically) {
                     SideTag(s)
                     speed.lines.forEach { l ->
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
@@ -311,11 +312,11 @@ private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species
 
 private fun speedLabel(label: String) = if (label == "Max") "Max (32 SP, +Speed nature)" else "$label, neutral nature"
 
-/** A 24dp sprite that stands for a side in a table row or column head; the header names it. */
+/** A 32dp sprite that stands for a side in a table row or column head; the header names it. */
 private val SIDE_TAG = 32.dp
 
 @Composable
-private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.spriteId, s.types.first(), 24.dp, contentDescription = null) }
+private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.spriteId, s.types.first(), Sprites.inline, contentDescription = null) }
 
 // ---- Abilities ----
 
@@ -323,7 +324,7 @@ private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.s
 private fun Abilities(data: GameData, s: Species, name: String, modifier: Modifier) {
     var open by rememberSaveable(s.id) { mutableStateOf<String?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        SpriteSlot(s.spriteId, s.types.first(), 24.dp, Modifier.padding(bottom = Spacing.xs).semantics { heading() }, contentDescription = name)
+        SpriteSlot(s.spriteId, s.types.first(), Sprites.inline, Modifier.padding(bottom = Spacing.xs).semantics { heading() }, contentDescription = name)
         abilityRows(data, s).forEach { r ->
             // Two lines of description keep the section short; tapping opens the Dex ability sheet with the full text.
             Column(
@@ -368,7 +369,7 @@ private fun tone(m: Double): Tone {
 @Composable
 private fun DamageCard(table: MatchupTable, a: Species, aName: String, b: Species, bName: String) {
     val footnote = abilityFootnote(table, aName, bName)
-    SectionCard("Damage taken", icon = VoxelIcons.types) {
+    SectionCard("Damage taken") {
         Note(matchupSummaryText(matchupSummary(table), aName, bName))
         Legend(footnote != null)
         Matrix(table, a, aName, b, bName)
@@ -397,13 +398,13 @@ private fun Legend(ability: Boolean) {
 private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, bName: String) {
     val symbols = isRoomyWindow()
     // Chip width: the widest type name in the table plus the small chip's padding and border, and the symbols where there is room.
-    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Sm) else 0.dp
+    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Full) else 0.dp
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         // Breathing room so the sprites don't sit on the first row's cells.
         Row(Modifier.padding(bottom = Spacing.sm).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Spacer(Modifier.width(chipW))
             listOf(a, b).forEach { s ->
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SpriteSlot(s.spriteId, s.types.first(), 24.dp, contentDescription = null) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SpriteSlot(s.spriteId, s.types.first(), Sprites.inline, contentDescription = null) }
             }
         }
         table.rows.forEach { r ->
@@ -413,7 +414,7 @@ private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, b
                 },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.widthIn(min = chipW)) { TypeChip(r.type, size = ChipSize.Sm, symbol = symbols) }
+                Box(Modifier.widthIn(min = chipW)) { TypeChip(r.type, size = ChipSize.Full, symbol = symbols) }
                 Cell(r.a, r.aAbility != null, Modifier.weight(1f))
                 Cell(r.b, r.bAbility != null, Modifier.weight(1f))
             }
@@ -427,8 +428,8 @@ private fun Cell(m: Double, ability: Boolean, modifier: Modifier) {
     val text = matchupWord(m).first + if (ability) "*" else ""
     if (m == 1.0) {
         Box(modifier.heightIn(min = ROW), contentAlignment = Alignment.Center) {
-            if (ability) PixelNumber(text, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.pokiType.table14)
-            else Text("—", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ability) PixelNumber(text, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.pokiType.numberDense)
+            else Text("—", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -438,7 +439,7 @@ private fun Cell(m: Double, ability: Boolean, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(t.icon, null, tint = t.ink)
-        PixelNumber(text, t.ink, style = MaterialTheme.pokiType.table14)
+        PixelNumber(text, t.ink, style = MaterialTheme.pokiType.numberDense)
     }
 }
 

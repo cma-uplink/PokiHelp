@@ -1,5 +1,8 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -70,14 +74,14 @@ fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone
     val container = LocalAppContainer.current
     val vm: OwnedBuildViewModel = viewModel(
         key = "build-$speciesId-$buildId-${data.dataVersion}",
-        factory = viewModelFactory { initializer { OwnedBuildViewModel(data, container.collection, speciesId, buildId, container.appScope) } },
+        factory = viewModelFactory { initializer { OwnedBuildViewModel(data, container.collection, speciesId, buildId, container.appScope, createSavedStateHandle()) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     when (val s = state) {
         OwnedBuildState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
         OwnedBuildState.Missing -> EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.")
-        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen Bitto, then try again.")
+        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
         is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm)
     }
 }
@@ -102,15 +106,15 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
         if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+                SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(breakAfterHyphen(species.name), style = t.cardTitle)
-                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    Text(breakAfterHyphen(displayName(species)), style = t.cardTitle)
+                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                 }
             }
             PixelTextBox(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")
             Text("Shown as \"${buildName(state.build, state.index)}\". Up to $BUILD_LABEL_MAX characters.", style = t.body, color = muted)
-            PixelText("Ability", color = muted)
+            PixelText("Ability", style = MaterialTheme.pokiType.body, color = muted) // form label: Inter (F3)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 abilities.forEach { a -> PixelFilterChip(a.name, slot.ability == a.id, { vm.onAbility(a.id) }) }
             }
@@ -120,7 +124,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
         PixelCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 PixelText("Stat Points")
-                Text("${slot.sp.total} of ${data.rules.maxSpTotal} SP", style = t.table14)
+                Text("${slot.sp.total} of ${data.rules.maxSpTotal} SP", style = t.numberDense)
             }
             // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
             Column { Stat.entries.forEach { stat -> SpSlider(stat.short, slot.sp[stat], { vm.onSp(stat, it) }, max = data.rules.maxSpPerStat, height = 40.dp) } }

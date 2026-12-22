@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.domain.displayName
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,7 +105,11 @@ fun TeamPage(
     pair: DamagePair = DamagePair(), // what Damage was asked to show; the view model owns it
     damage: DamageActions = DamageActions(), choices: FoeChoices = FoeChoices(),
     onRemoved: (message: String, undo: () -> String?) -> Unit = { _, _ -> }, // undo gives what to say when it can't put it back
+    onJump: (TeamTab) -> Unit = onTab, // a link on a tab (a Threats row, a Summary headline) opens another tab
+    jumpedFrom: TeamTab? = null, // the tab that link came from: system Back returns there before it leaves the page
+    onJumpBack: () -> Unit = {},
 ) {
+    BackHandler(enabled = jumpedFrom != null, onBack = onJumpBack)
     var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
     var slot by rememberSaveable { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
@@ -120,7 +127,7 @@ fun TeamPage(
             PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp))
         }
         // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
-        if (saveFailed) NoteRow("Couldn't save. Retrying… Keep Bitto open, or your latest changes may be lost.", Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm))
+        if (saveFailed) NoteRow("Couldn't save. Retrying… Keep ${AppIdentity.APP_NAME} open, or your latest changes may be lost.", Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm))
         Box(Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl)) {
                 TeamCards(
@@ -129,7 +136,7 @@ fun TeamPage(
                 )
                 TeamTabs(tab, onTab, Modifier.onSizeChanged { tabsHeight.intValue = it.height })
                 Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onTab, damage, choices, mostUsed)
+                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed)
                 }
             }
             if (shrunk) TeamStrip(state.slots, state.rules, { edit(it, null) })
@@ -148,7 +155,7 @@ fun TeamPage(
                 val removed = state.slots[at]
                 close()
                 actions.onClearSlot(at)
-                onRemoved("Removed ${removed.species?.name}") { actions.onPutBack(at, removed.slot) }
+                onRemoved("Removed ${removed.species?.let(::displayName)}") { actions.onPutBack(at, removed.slot) }
             },
             onDismiss = close, field = field, canUndo = canUndo,
         )

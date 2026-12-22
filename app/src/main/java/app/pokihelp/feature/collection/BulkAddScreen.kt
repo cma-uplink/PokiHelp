@@ -1,5 +1,7 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -75,13 +78,13 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     val container = LocalAppContainer.current
     val vm: BulkAddViewModel = viewModel(
         key = "bulkadd-${data.dataVersion}",
-        factory = viewModelFactory { initializer { BulkAddViewModel(data, container.collection) } },
+        factory = viewModelFactory { initializer { BulkAddViewModel(data, container.collection, createSavedStateHandle()) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val ticked by vm.ticked.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     if (state?.error == true) {
-        EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen Bitto, then try again.")
+        EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
         return
     }
     val t = ticked ?: run { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp)); return }
@@ -112,8 +115,8 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
             item(key = "all") {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     val ids = rows.map { it.id }
-                    PixelButton("Select all shown", { vm.tickAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.check, shorter = listOf("Select all"), enabled = rows.isNotEmpty())
-                    PixelButton("Clear all shown", { vm.clearAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Clear all"), enabled = rows.isNotEmpty())
+                    PixelButton("Select all", { vm.tickAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.check, spokenText = "Select all shown", enabled = rows.isNotEmpty())
+                    PixelButton("Clear all", { vm.clearAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Clear all shown", enabled = rows.isNotEmpty())
                 }
             }
             if (rows.isEmpty()) item(key = "empty") { EmptyState(BittoPose.NoResults, "Nothing found", "Check the spelling or clear the type filters.") }
@@ -146,7 +149,7 @@ private fun TickRow(s: Species, on: Boolean, onToggle: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin)
             .toggleable(on, role = Role.Checkbox, onValueChange = { onToggle() })
             .clearAndSetSemantics {
-                contentDescription = "${s.name}, ${s.types.joinToString(" ")}"
+                contentDescription = "${displayName(s)}, ${s.types.joinToString(" ")}"
                 role = Role.Checkbox
                 toggleableState = ToggleableState(on)
                 stateDescription = if (on) "Have it" else "Don't have it"
@@ -154,7 +157,7 @@ private fun TickRow(s: Species, on: Boolean, onToggle: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.padding(start = Spacing.xs)) { PixelImage(if (on) CollectionIcons.boxChecked else CollectionIcons.box, 24.dp, null) }
-        Box(Modifier.weight(1f)) { PokemonListRow(s.num, s.name, s.types, s.spriteId, owned = on) }
+        Box(Modifier.weight(1f)) { PokemonListRow(s.num, displayName(s), s.types, s.spriteId, owned = on) }
     }
     DashedDivider()
 }

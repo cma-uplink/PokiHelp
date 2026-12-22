@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
@@ -47,7 +49,7 @@ import app.pokihelp.feature.teams.TeamEditorUiState
 fun SuggestPokemonButton(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, onOpenCollection: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val vm = rememberEditorBrain(data, state)
-    PixelButton("Suggest a Pokémon", { open = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, shorter = listOf("Suggest"))
+    PixelButton("Suggest", { open = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = "Suggest a Pokémon")
     if (open) SuggestSheet(data, state, index, vm, onDismiss = { open = false }, onOpenCollection = { open = false; onOpenCollection() }) { s ->
         val result = applySuggestion(index, s, state.team.slots, data, actions)
         vm.say(result)
@@ -77,7 +79,7 @@ private fun SuggestSheet(
                 if (g.ownedCount == 0) item(key = "none") {
                     Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Text("Mark the Pokémon you have to see them first.", style = MaterialTheme.pokiType.body)
-                        PixelButton("Open My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary)
+                        PixelButton("My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary, spokenText = "Open My Pokémon")
                     }
                 } else if (g.owned.isEmpty()) item(key = "nofit") {
                     Text("None of your Pokémon can join this team.", Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body)
@@ -98,17 +100,17 @@ internal fun SuggestionRow(s: Suggestion, data: GameData, onAdd: () -> Unit) {
     val t = MaterialTheme.pokiType
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
+                    Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
                     if (!s.candidate.owned) NotOwnedTag()
                 }
                 s.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Text(gainText(s.gain), style = t.table14)
+            Text(gainText(s.gain), style = t.numberDense)
         }
         ReasonList(s.reasons, max = 3)
-        PixelButton("Add", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add ${species.name}, ${gainText(s.gain)} points")
+        PixelButton("Add", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add ${displayName(species)}, ${gainText(s.gain)} points")
     }
 }

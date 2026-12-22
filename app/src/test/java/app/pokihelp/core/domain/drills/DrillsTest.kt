@@ -102,6 +102,14 @@ class DrillsTest {
         assertTrue(drills.any { it.prompt.endsWith("who moves first?") })
     }
 
+    @Test fun promptsAndExplanationsUseDisplayNames() {
+        val two = MetaFixtures.format(usage.pokemon[1], usage.pokemon[9])
+        val drills = drillSet(data, two, null, null, DrillMode.SPEED, 11, count = 40)
+        val text = drills.joinToString(" ") { it.prompt + " " + it.options.joinToString(" ") + " " + it.explanation }
+        assertTrue(text, "Mega Charizard Y" in text)
+        assertTrue(text, "Charizard-Mega-Y" !in text)
+    }
+
     @Test fun leadAnswersFollowTheBrain() {
         val drills = set(DrillMode.LEAD, 5)
         assertEquals(10, drills.size)

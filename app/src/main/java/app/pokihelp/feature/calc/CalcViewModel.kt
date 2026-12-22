@@ -8,7 +8,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.feature.teams.parseShowdownSet
 import app.pokihelp.feature.teams.formatShowdownSet
 import app.pokihelp.feature.teams.battleSpecies
@@ -16,7 +16,9 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Status
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.FlowPreview
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,6 +100,20 @@ interface CalcActions {
 
 private const val SAVE_DEBOUNCE_MS = 500L
 
+/**
+ * Runs [block] once while [open] is true: the screen leaving cancels it, and coming back starts it again, so a view model kept
+ * on the back stack never starts work for a screen the user is not on. A failure counts as done: the Smogon numbers stay.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun onceWhileOpen(open: Flow<Boolean>, block: suspend () -> Unit) {
+    open.distinctUntilChanged().transformLatest { shown ->
+        if (shown) {
+            try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+            emit(Unit)
+        }
+    }.first()
+}
+
 @OptIn(FlowPreview::class)
 class CalcViewModel(
     private val data: GameData,
@@ -108,11 +126,16 @@ class CalcViewModel(
     private val updateCalcHistory: suspend ((String?) -> String?) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
-    usageFile: Flow<UsageFile?> = flowOf(null),
+    /** MetaRepository.bestUsageFlow for the top 50: live sets once all are held, else the Smogon file. */
+    usage: Flow<BestUsagePair?> = flowOf(null),
+    /** MetaRepository.loadLiveSets for the top 50: asked once per format while the calc is open ([onScreen]), never in the background. */
+    private val loadSets: suspend (doubles: Boolean) -> Unit = {},
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), CalcActions {
-    private var usage: UsageFile? = null
+    private var best: BestUsagePair? = null
+    private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
+    private val screenOpen = MutableStateFlow(true) // its screen makes it, so it starts open
     private val roster = calcRoster(data)
     private val attackers = attackerRoster(data, roster)
     private val _state = MutableStateFlow<CalcUiState?>(null)
@@ -135,6 +158,7 @@ class CalcViewModel(
             // Doubles/Singles is app-wide (top bar); it decides spread damage and Reflect's strength. The first value seeds the state.
             format.collect { f ->
                 val doubles = f == BattleFormat.DOUBLES
+                if (setsAsked.add(doubles)) launch { onceWhileOpen(screenOpen) { loadSets(doubles) } }
                 _state.update { s ->
                     val i = s?.inputs ?: restored ?: defaultInputs(data)
                     build(i.copy(field = i.field.copy(doubles = doubles)))
@@ -142,7 +166,7 @@ class CalcViewModel(
             }
         }
         // Real usage arrives after the bundled file loads: rebuild, so the meta set and speed line appear.
-        usageFile.catch { emit(null) }.onEach { u -> usage = u; _state.update { s -> s?.let { build(it.inputs) } } }.launchIn(viewModelScope)
+        usage.catch { emit(null) }.onEach { u -> best = u; _state.update { s -> s?.let { build(it.inputs) } } }.launchIn(viewModelScope)
         // The opening state (restored or default) is not an edit, so it is skipped; Home then shows "Start a damage calc".
         _state.filterNotNull().map { it.inputs }.distinctUntilChanged().drop(1).debounce(SAVE_DEBOUNCE_MS)
             .onEach { i ->
@@ -154,7 +178,10 @@ class CalcViewModel(
             .launchIn(viewModelScope)
     }
 
-    private fun build(inputs: CalcInputs) = buildState(withLegalStatuses(inputs, data), data, roster, attackers, usage)
+    /** The calc screen is shown (true) or left (false): the live-set load waits only while it is shown. */
+    fun onScreen(open: Boolean) { screenOpen.value = open }
+
+    private fun build(inputs: CalcInputs) = buildState(withLegalStatuses(inputs, data), data, roster, attackers, best)
     private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { s -> s?.let { build(change(it.inputs)) } }
     private fun editSide(side: CalcSide, change: (Side) -> Side) = edit {
         if (side == CalcSide.ATTACKER) it.copy(attacker = change(it.attacker)) else it.copy(defender = change(it.defender))
@@ -163,7 +190,12 @@ class CalcViewModel(
     override fun onSpecies(side: CalcSide, id: String) {
         val species = data.speciesById[id] ?: return
         if (side == CalcSide.ATTACKER && species !in attackers) return
-        editSide(side) { withSpecies(it, species, data) }
+        // Its meta set, as the Meta set button fills it: the old build (Life Orb, its SP) would make the result meaningless.
+        edit { i ->
+            val format = best?.of(i.field.doubles)?.format
+            if (side == CalcSide.ATTACKER) i.copy(attacker = newSpeciesSide(data, i.attacker, species, format))
+            else i.copy(defender = newSpeciesSide(data, i.defender, species, format))
+        }
         edit { withSetter(it, data, side) }
     }
 
@@ -250,7 +282,7 @@ class CalcViewModel(
         edit { i ->
             val side = species?.let { sp ->
                 val blank = withSpecies(Side(sp.id, Nature.HARDY, Stats.ZERO, null, null), sp, data)
-                (if (i.field.doubles) usage?.doubles else usage?.singles)?.let { metaSet(data, it, blank) } ?: blank
+                best?.of(i.field.doubles)?.format?.let { metaSet(data, it, blank) } ?: blank
             }
             if (role == Partner.FOE2) i.copy(foe2 = side) else i.copy(ally = side)
         }

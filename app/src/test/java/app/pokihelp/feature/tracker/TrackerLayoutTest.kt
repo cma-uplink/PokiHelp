@@ -24,12 +24,18 @@ class TrackerLayoutTest {
     private val data = RealData.data
     private val type = PokiTypography.Default
 
+    @Test fun leadReasonCountsOnlyWhenPlural() {
+        assertEquals("Pick your lead", pickLeadsText(1, "your"))
+        assertEquals("Pick their 2 leads", pickLeadsText(2, "their"))
+    }
+
     private object Fonts {
         private val ctx = FontRenderContext(null, true, true)
         private fun load(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/$file"))
-        val inter = load("inter.ttf")
-        val mono = load("jetbrains_mono.ttf")
-        val pixel = load("departure_mono.otf")
+        private fun test(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/$file"))
+        val inter = test("Roboto-Regular.ttf")
+        val mono = test("DroidSansMono.ttf")
+        val pixel = load("app_pixel.ttf")
         /** [sp]-sized text at [scale], in dp, rounded up as Compose rounds up to whole pixels. */
         fun width(f: Font, text: String, sp: Float, scale: Float) = ceil(f.deriveFont(sp * 10f).getStringBounds(text, ctx).width.toFloat() / 10f * scale * 2.625f) / 2.625f
     }
@@ -41,9 +47,9 @@ class TrackerLayoutTest {
         val cardPad = (if (narrow) Dense.cardPadNarrow else Dense.cardPad).value
         val card = content - 2 * cardPad
         fun body(t: String) = Fonts.width(Fonts.inter, t, type.body.fontSize.value, scale)
-        /** Inter 600; AWT only draws the font's regular weight, so 6% is added (SemiBold is about 5% wider). */
+        /** Body font 600 (Roboto has no static SemiBold); AWT only draws the font's regular weight, so 6% is added (SemiBold is about 5% wider). */
         fun title(t: String) = Fonts.width(Fonts.inter, t, type.cardTitle.fontSize.value, scale) * 1.06f
-        fun mono(t: String) = Fonts.width(Fonts.mono, t, type.table14.fontSize.value, scale)
+        fun mono(t: String) = Fonts.width(Fonts.mono, t, type.numberDense.fontSize.value, scale)
         /** Pixel font: chrome, so it stops growing at 1.15; letter spacing 0.01em. */
         fun pixel(t: String, sp: Float) = (Fonts.width(Fonts.pixel, t, sp, 1f) + t.length * sp * 0.01f) * scale * chromeTextScale(scale)
 
@@ -93,9 +99,23 @@ class TrackerLayoutTest {
         }
     }
 
+    @Test fun everyLogLabelHasAirInsideTheTileBorder() {
+        // The 1dp border and 2dp of air each side: a label that touches the border reads as cut off ("Switch" at 411dp and 1.3 did).
+        for (w in 320..1280 step 8) for (s in listOf(1f, 1.15f, 1.3f, 2f)) {
+            val screen = Screen(w.toFloat(), s)
+            val fit = screen.logFit()
+            val tile = cellPx(screen.logBar, fit.tiles, LOG_GAP.value)
+            fit.order.forEach { a ->
+                val label = a?.let(fit::label) ?: MORE
+                assertTrue("$w/$s: \"$label\" in $tile", screen.pixel(label, LOG_LABEL_SP[fit.style]) + 6f <= tile)
+            }
+        }
+    }
+
     @Test fun logBarPerWidth() {
-        assertEquals(listOf("Move", "Switch", "More", "Next", "Undo"), small.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
-        for (s in listOf(mid, phone)) assertEquals(listOf("Move", "Switch", "Item", "More", "Next", "Undo"), s.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
+        // 320dp at 1.3: "Switch" has no room with air around it, so it says "Swap", which leaves room for Item as well.
+        assertEquals(listOf("Move", "Swap", "Item", "More", "Next", "Undo"), small.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
+        for (s in listOf(mid, phone, Screen(411f, 1.3f))) assertEquals(listOf("Move", "Switch", "Item", "More", "Next", "Undo"), s.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
         val tablet = Screen(800f, 1f).logFit()
         assertEquals(LogAction.entries.map { it.label }, tablet.order.map { tablet.label(it!!) })
     }

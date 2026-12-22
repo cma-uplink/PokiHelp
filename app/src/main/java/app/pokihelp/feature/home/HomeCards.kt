@@ -1,5 +1,8 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.domain.displayName
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -38,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -79,12 +86,12 @@ import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.art.ProIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -110,14 +117,18 @@ import app.pokihelp.feature.meta.TourTeamRow
 import app.pokihelp.feature.meta.UsageRowItem
 import app.pokihelp.feature.meta.UsageRowPlan
 import app.pokihelp.feature.meta.usageRowStyle
+import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.feature.ranked.headerText
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 internal fun UpdateState.shownRelease(): AppRelease? = (this as? UpdateState.Available)?.release
 
@@ -127,11 +138,12 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = 
     val release = update.shownRelease() ?: return
     val uri = LocalUriHandler.current
     var expanded by remember { mutableStateOf(false) }
-    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
-        Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)) {
+    // Neutral raised card, not gold: its one primary action is the filled "Open download page" button.
+    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface)) {
+        Column(Modifier.padding(start = Spacing.lg, top = Spacing.xs, end = Spacing.xs, bottom = Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                VoxelIcon(VoxelIcons.app, null)
-                Text("Bitto ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
+                VoxelIcon(AppIcons[IconMeaning.App], null)
+                Text("${AppIdentity.APP_NAME} ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
                 IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Dismiss", size = Dense.glyphButton) }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -166,6 +178,17 @@ fun teamSubline(team: HomeTeam, glance: TeamGlance?): String {
 }
 
 /**
+ * How tall the team pager is: the page shown ([heights] by page, in px), and mid swipe a blend of it and the page it moves
+ * toward ([offset] as PagerState.currentPageOffsetFraction). A page not measured yet, or taller than the pager, uses [measured].
+ */
+internal fun teamPagerHeight(heights: Map<Int, Int>, page: Int, offset: Float, measured: Int): Int {
+    fun of(i: Int) = heights[i]?.coerceAtMost(measured) ?: measured
+    if (offset == 0f) return of(page)
+    val other = if (offset > 0f) page + 1 else page - 1
+    return (of(page) + (of(other) - of(page)) * abs(offset)).roundToInt()
+}
+
+/**
  * Your team: one card per page, edited last first, at most [MAX_HOME_TEAMS], then a page with the rest. A page is as
  * tall as its lines; going from one to two eases the height (at once under reduced motion).
  */
@@ -179,10 +202,19 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
     val reduced = rememberReducedMotion()
     fun go(page: Int) = scope.launch { if (reduced) pager.scrollToPage(page) else pager.animateScrollToPage(page) }
     val fling = if (reduced) PagerDefaults.flingBehavior(pager, snapAnimationSpec = snap()) else PagerDefaults.flingBehavior(pager)
+    // The pager alone is as tall as the tallest page it lays out, which left a gap under shorter cards. Each page reports its
+    // own height (with the slab room below it) and the pager is cut to the one shown, blending the two mid swipe.
+    val heights = remember { mutableStateMapOf<Int, Int>() }
+    val slabRoom = 6.dp
     HorizontalPager(
-        pager, if (reduced) Modifier else Modifier.animateContentSize(tween(PokiMotion.reducedCrossfadeMs * 2)),
+        pager,
+        (if (reduced) Modifier else Modifier.animateContentSize(tween(PokiMotion.reducedCrossfadeMs * 2))).clipToBounds().layout { m, c ->
+            val p = m.measure(c)
+            val h = teamPagerHeight(heights, pager.currentPage, pager.currentPageOffsetFraction, p.height).coerceAtLeast(c.minHeight)
+            layout(p.width, h) { p.placeRelative(0, 0) }
+        },
         // The bottom room is for the card's slab, which the easing would clip.
-        contentPadding = PaddingValues(start = pad, end = pad, bottom = 6.dp), verticalAlignment = Alignment.Top, pageSpacing = pad + 6.dp, flingBehavior = fling, // clear of the next card's slab
+        contentPadding = PaddingValues(start = pad, end = pad, bottom = slabRoom), verticalAlignment = Alignment.Top, pageSpacing = pad + 6.dp, flingBehavior = fling, // clear of the next card's slab
         key = { i -> shown.getOrNull(i)?.id ?: "all" },
     ) { i ->
         val pips: @Composable () -> Unit = { if (count > 1) Pips(i, count) { go((i + 1) % count) } }
@@ -191,8 +223,11 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
             CustomAccessibilityAction("Previous team") { go(i - 1); true }.takeIf { i > 0 },
         )
         val team = shown.getOrNull(i)
-        if (team == null) AllTeamsCard(rest, teams.size, paging, onOpen, count, pips)
-        else YourTeamCard(team, glances[team], teamCardSpoken(team, i, count, glances[team]), paging, onOpen, count, pips)
+        val slabPx = with(LocalDensity.current) { slabRoom.roundToPx() }
+        Box(Modifier.onSizeChanged { heights[i] = it.height + slabPx }) {
+            if (team == null) AllTeamsCard(rest, teams.size, paging, onOpen, count, pips)
+            else YourTeamCard(team, glances[team], teamCardSpoken(team, i, count, glances[team]), paging, onOpen, count, pips)
+        }
     }
 }
 
@@ -277,17 +312,23 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
             }
             else -> glance.attention.forEach { a -> LinkLine(a.text, PixelIcons.warn) { onOpen(a.route) } }
         }
+        // Where the threats it checked come from, as the team page's top list says it.
+        // Live threats: the full credit with its link to their site.
+        glance?.source?.let { s ->
+            if (glance.sourceUrl != null) SourceLine(BATTLE_DATA_NAME, s, glance.sourceUrl)
+            else Text(s, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     },
 ) {
     PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")
-    PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+    PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.BestSix])
 }
 
 /** The page after the last team shown: the first Pokémon of the next ones, two of them by name, and the whole list. */
 @Composable
 private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) = TeamPage(
     "All teams, $total saved.", "Open all teams", paging, { onOpen(Routes.TEAMS) },
-    tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { VoxelIcon(VoxelIcons.teams, null) } },
+    tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { VoxelIcon(AppIcons[IconMeaning.Teams], null) } },
     name = "All teams", sub = "$total saved", pages = pages, pips = pips,
     members = rest.mapNotNull { t -> t.item.members.firstOrNull { it.spriteId != null } },
     lines = { rest.take(MAX_ATTENTION).forEach { t -> LinkLine(t.item.name, null) { onOpen(Routes.team(t.id)) } } },
@@ -305,7 +346,7 @@ private fun GradeTile(view: GradeView) {
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
     Box(Modifier.size(GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg, shadowOffset = 2.dp), contentAlignment = Alignment.Center) {
-        Text(view.square, style = if (view.square.length == 1) MaterialTheme.pokiType.number22 else MaterialTheme.pokiType.label, color = ink, maxLines = 1, softWrap = false)
+        Text(view.square, style = if (view.square.length == 1) MaterialTheme.pokiType.numberDense else MaterialTheme.pokiType.label, color = ink, maxLines = 1, softWrap = false)
     }
 }
 
@@ -320,10 +361,10 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit,
             Text("See its grade, weak spots and what to fix.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = PixelIcons.plus, enabled = enabled)
+    PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = AppIcons[IconMeaning.Add], enabled = enabled)
     Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
         PixelButton("Paste", onPaste, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-        PixelButton("Best 6", onBestSix, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+        PixelButton("Best 6", onBestSix, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.BestSix])
     }
 }
 
@@ -342,9 +383,9 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
         ) {
             when (pick.kind) {
-                PickUpKind.BATTLE -> PixelImage(ProIcons.tracker, Dense.voxel, null)
-                PickUpKind.CALC -> VoxelIcon(VoxelIcons.calc, null)
-                PickUpKind.POKEMON -> pick.species?.let { SpriteSlot(it.spriteId, it.types.first(), 32.dp, contentDescription = null) }
+                PickUpKind.BATTLE -> PixelImage(AppIcons[IconMeaning.Tracker], Dense.voxel, null)
+                PickUpKind.CALC -> VoxelIcon(AppIcons[IconMeaning.Calc], null)
+                PickUpKind.POKEMON -> pick.species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.inline, contentDescription = null) }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
                 val text = remember(pick, body, constraints.maxWidth, measurer) {
@@ -362,12 +403,12 @@ class HomeTool(val label: String, val short: String, val spoken: String, val ico
 
 /** Two rows of three. All tools is the hub that lists everything. */
 val HOME_TOOLS: List<HomeTool> = listOf(
-    HomeTool("Calc", "Calc", "Damage calc", VoxelIcons.calc, Routes.CALC),
-    HomeTool("Stat tiers", "Tiers", "Stat tiers", VoxelIcons.tiers, Routes.SPEED),
-    HomeTool("Type chart", "Types", "Type chart", VoxelIcons.types, Routes.TYPE_CHART),
-    HomeTool("Battle tracker", "Tracker", "Battle tracker", ProIcons.tracker, Routes.tracker()),
-    HomeTool("Counters", "Counters", "Counters", VoxelIcons.shield, Routes.counters()),
-    HomeTool("All tools", "All tools", "All tools", VoxelIcons.settings, Routes.PRO),
+    HomeTool("Calc", "Calc", "Damage calc", AppIcons[IconMeaning.Calc], Routes.CALC),
+    HomeTool("Stat tiers", "Tiers", "Stat tiers", AppIcons[IconMeaning.StatTiers], Routes.SPEED),
+    HomeTool("Type chart", "Types", "Type chart", AppIcons[IconMeaning.TypeChart], Routes.TYPE_CHART),
+    HomeTool("Battle tracker", "Tracker", "Battle tracker", AppIcons[IconMeaning.Tracker], Routes.tracker()),
+    HomeTool("Counters", "Counters", "Counters", AppIcons[IconMeaning.Counters], Routes.counters()),
+    HomeTool("All tools", "All tools", "All tools", AppIcons[IconMeaning.AllTools], Routes.PRO),
 )
 private const val TOOLS_PER_ROW = 3
 /** Tile chrome on each side of the label: 1dp border and 4dp padding, plus 1dp spare. */
@@ -419,16 +460,22 @@ fun LinkHeader(text: String, icon: ImageVector, openLabel: String, onOpen: () ->
     text, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
 ) { PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
-/** The month's three biggest movers, then the newest tournament's winning team with a copy button. */
+/** The month's three biggest movers (or, with live ladder data, its top three), then the newest tournament's winning team with a copy button. */
 @Composable
-fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier) = PixelCard(modifier) {
-    if (meta.movers.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
+fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
+  PixelCard {
+    val rows = meta.rows
+    // Named, so the list does not read as the most used; a warning like the Meta tab's when the usage is another regulation's.
+    meta.moversTitle?.takeIf { rows.isNotEmpty() }?.let { Text(it, style = MaterialTheme.pokiType.cardTitle) }
+    meta.regulationNote?.takeIf { rows.isNotEmpty() }?.let { HonestyNote(it) }
+    if (rows.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
         val style = usageRowStyle(maxWidth.value, LocalDensity.current.fontScale)
-        val top = meta.movers.maxOf { it.mon.usage }
-        Column { meta.movers.forEach { r -> UsageRowItem(r, top, UsageRowPlan(style), { onOpenPokemon(r.id) }, showRank = false) } }
+        val top = rows.maxOf { it.mon.usage }
+        // Movers go by the change, so their usage rank is left out; the live top three go by rank and keep it.
+        Column { rows.forEach { r -> UsageRowItem(r, top, UsageRowPlan(style), { onOpenPokemon(r.id) }, showRank = meta.movers.isEmpty()) } }
     }
     meta.winner?.let { (t, team) ->
-        if (meta.movers.isNotEmpty()) DashedDivider()
+        if (rows.isNotEmpty()) DashedDivider()
         Text(
             t.name, Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
             style = MaterialTheme.pokiType.cardTitle,
@@ -436,6 +483,8 @@ fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: 
         TourTeamRow(t, team, data, { onCopy(t, team) }, copyEnabled = !copying)
         if (meta.winnerLabel == SAMPLE_LABEL && meta.label != SAMPLE_LABEL) SampleTag(label = SAMPLE_LABEL)
     }
+  }
+    // Never inside the card: the source sits right under it.
     SourceLine(meta.label, meta.source, meta.sourceUrl)
 }
 
@@ -491,7 +540,7 @@ fun RecentPokemon(list: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("Recent Pokémon", Modifier.padding(horizontal = pad).semantics { heading() }, style = t.cardTitle)
         val (styleIndex, widthPx) = remember(list, styles, density, measurer) {
-            val widest = shelfWidest(list.map { s -> styles.map { st -> nameWords(s.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } } })
+            val widest = shelfWidest(list.map { s -> styles.map { st -> nameWords(displayName(s)).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } } })
             shelfNameFit(widest, with(density) { SHELF_ITEM_WIDTH.roundToPx() })
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -509,7 +558,7 @@ fun RecentPokemon(list: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp)
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
                         SpriteSlot(s.spriteId, s.types.first(), Dense.listSprite, contentDescription = null)
-                        Text(breakAfterHyphen(s.name), Modifier.realName(s.name), style = styles[styleIndex], textAlign = TextAlign.Start)
+                        Text(breakAfterHyphen(displayName(s)), Modifier.realName(displayName(s)), style = styles[styleIndex], textAlign = TextAlign.Start)
                     }
                 }
             }

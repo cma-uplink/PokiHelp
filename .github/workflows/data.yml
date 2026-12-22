@@ -49,7 +49,15 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add data app/src/main/assets data-pipeline/showdown-version.txt
             git commit -m "Refresh Champions data"
-            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}" "HEAD:${GITHUB_REF_NAME}"
+            # main may have moved while the build ran (a merge, or the meta job's own commit): rebase onto it and push again.
+            remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}"
+            for attempt in 1 2 3; do
+              if git pull --rebase "$remote" "${GITHUB_REF_NAME}" && git push "$remote" "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+              git rebase --abort 2>/dev/null || true
+              echo "Push attempt $attempt failed; retrying."
+              sleep $((attempt * 15))
+            done
+            exit 1
           else
             echo "No data changes."
           fi

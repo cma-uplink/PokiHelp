@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
@@ -40,7 +41,9 @@ import app.pokihelp.core.domain.MetaSpeed
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.BestUsagePair
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.megaTeamForm
 import kotlinx.serialization.Serializable
 import java.util.Locale
@@ -79,6 +82,10 @@ data class Side(
     val fainted: Int = 0,            // allies fainted: Supreme Overlord, Last Respects
     val timesHit: Int = 0,           // Rage Fist
     val otherRaises: Int = 0,        // Stored Power, Power Trip: raised stages besides the boost stepper
+    // The battle tracker's stage is Attack only (Intimidate): [boost] then changes only moves that attack with Atk, never
+    // Sp. Atk, Body Press (Def) or Foul Play (the target's Atk). False = the calc stepper: the move's own attack stat.
+    val atkOnly: Boolean = false,
+    val intimidated: Int = 0,        // battle tracker: Intimidate drops this Pokémon took since it came in (the calc page leaves it 0)
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -110,10 +117,13 @@ data class ItemOption(val id: String?, val name: String, val minPercent: Double,
 data class Verdict(val text: String, val kind: VerdictKind)
 
 /** A doubles spread move's hit on the other foe or on the ally. */
-data class SpreadLine(val role: String, val species: Species, val range: String, val badge: String, val kind: VerdictKind)
+data class SpreadLine(val role: String, val species: Species, val range: String, val badge: String, val kind: VerdictKind, val hits: Int? = null)
 
-/** The top real-usage sets for both sides; [source] reads "Showdown ladder, Nov 2026" or "Sample". */
-data class MetaSets(val source: String, val attacker: Side?, val defender: Side?)
+/**
+ * The top real-usage sets for both sides; [source] reads "Smogon, Nov 2026", "Sample" or the live source. [attackerNote] and
+ * [defenderNote]: a side that holds its live set says how the ladder's set was read (liveSetNote); null otherwise.
+ */
+data class MetaSets(val source: String, val attacker: Side?, val defender: Side?, val attackerNote: String? = null, val defenderNote: String? = null)
 
 data class CalcUiState(
     val inputs: CalcInputs,
@@ -146,10 +156,13 @@ data class CalcUiState(
     val setterNote: String? = null,       // "Drought sets Sun"
     val spread: List<SpreadLine>? = null, // doubles spread move: foe 2 (and the ally) rows; null otherwise
     val hitsAlly: Boolean = false,        // the spread move hits the user's ally too (Earthquake, Surf, Discharge)
+    val oneTarget: Boolean? = null,       // doubles spread move: the "hits one target" switch; null hides it (Singles, one-target moves)
     val attackerSpeed: Int = 0,           // final Speed, Tailwind and Scarf counted
     val metaSpeed: MetaSpeedShare? = null,
     val meta: MetaSets? = null,           // null: no usage data for this format
-    val usage: UsageFile? = null,         // for the source line
+    val usage: BestUsage? = null,         // this format's usage (live or Smogon), for the source line
+    val metaSpeedNote: String? = null,    // how the meta speed list reads each Speed (metaSpeedSetsNote); null without it
+    val attackerMovesLast: Boolean = false, // for the mascot: "you'd be KO'd first"
 )
 
 /** One count input under More conditions: Supreme Overlord and Last Respects count fainted allies, Rage Fist hits taken. */
@@ -308,8 +321,9 @@ fun attackerBattler(
 ): Battler {
     val boosts = HashMap<Stat, Int>()
     // The stepper is the stage of the stat the move attacks with (Def for Body Press); Foul Play's is the target's (see damageOf).
-    if (side.boost != 0 && move.id !in TARGET_ATTACK) boosts[offenseStat(move)] = side.boost
-    if (opponentIntimidate) {
+    if (side.boost != 0 && move.id !in TARGET_ATTACK && (!side.atkOnly || offenseStat(move) == Stat.ATK)) boosts[offenseStat(move)] = side.boost
+    // The tracker's drops already taken count like the defender's Intimidate, each through the attacker's ability.
+    repeat((if (opponentIntimidate) 1 else 0) + side.intimidated.coerceAtLeast(0)) {
         intimidateBoosts(abilityOf(side, data.speciesById.getValue(side.speciesId))).forEach { (stat, n) -> boosts.merge(stat, n, Int::plus) }
     }
     return battlerOf(data, side, speed).copy(
@@ -336,6 +350,14 @@ fun calcField(inputs: CalcInputs): Field =
     if (inputs.field.doubles) inputs.field else inputs.field.copy(helpingHand = false, friendGuard = false, fieldAbilities = emptySet())
 
 /**
+ * "Hits one target": the other target fainted, protects or is immune, so a Doubles spread move does full damage (no ×0.75).
+ * It is [Field.spreadHitsMultiple] turned around, so saves from before the switch (no key) still read as "hits both".
+ */
+fun withOneTarget(field: Field, on: Boolean): Field = field.copy(spreadHitsMultiple = !on)
+
+fun withOneTarget(inputs: CalcInputs, on: Boolean): CalcInputs = inputs.copy(field = withOneTarget(inputs.field, on))
+
+/**
  * [attacker]'s move into the live defender, exactly as the result card shows it (one path for the card, the item strip, compare,
  * reverse calc and counters). [attacker] defaults to the live one. Foul Play's stepper is the target's Attack stage.
  */
@@ -346,7 +368,7 @@ fun damageOf(
     val move = data.movesById.getValue(requireNotNull(attacker.moveId) { "the attacker always has a move" })
     val d = inputs.defender
     var defender = defenderBattler(data, d, sideSpeed(data, inputs, d, false, attacker))
-    if (move.id in TARGET_ATTACK && attacker.boost != 0) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
+    if (move.id in TARGET_ATTACK && attacker.boost != 0 && !attacker.atkOnly) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
     val atk = attackerBattler(
         data, attacker, move, intimidated, sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
     )
@@ -481,7 +503,7 @@ fun buildState(
     data: GameData,
     roster: List<Species> = calcRoster(data),
     attackers: List<Species> = attackerRoster(data, roster),
-    usage: UsageFile? = null,
+    usage: BestUsagePair? = null,
 ): CalcUiState {
     val a = inputs.attacker
     val d = inputs.defender
@@ -511,15 +533,17 @@ fun buildState(
     val doubles = inputs.field.doubles
     val spreadMove = doubles && raw.target in SPREAD_TARGETS
     val hitsAlly = spreadMove && raw.target == "allAdjacent"
+    val oneTarget = spreadMove && !inputs.field.spreadHitsMultiple
     fun spreadLine(role: String, side: Side, against: CalcInputs): SpreadLine? {
         val species = data.speciesById[side.speciesId] ?: return null // a partner a data update removed: no row, no crash
         val r = damageOf(data, against, intimidated = intimidates(data, d))
         val k = koOf(r, side.item == "sitrusberry")
-        return SpreadLine(role, species, formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind)
+        return SpreadLine(role, species, formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind, k?.hits)
     }
     // The main defender's Intimidate lowers the attacker's Atk for every target (a partner's own flag is off: one Intimidate
     // is modelled). The ally sits on the user's side, so the foes' screens and Friend Guard don't cover it.
-    val spread = if (!spreadMove) null else listOfNotNull(
+    // Hits one target: only the defender is hit, so there are no partner rows (the partners stay saved for when it goes off).
+    val spread = if (!spreadMove) null else if (oneTarget) emptyList() else listOfNotNull(
         inputs.foe2?.let { spreadLine("Foe 2", it, inputs.copy(defender = it.copy(intimidate = false))) },
         inputs.ally?.takeIf { hitsAlly }?.let {
             spreadLine("Ally", it, inputs.copy(defender = it.copy(intimidate = false), field = inputs.field.copy(reflect = false, lightScreen = false, auroraVeil = false, friendGuard = false)))
@@ -527,8 +551,10 @@ fun buildState(
     )
     val aSpeed = sideSpeed(data, inputs, a, inputs.tailwind)
     val notLegal = listOf(a to aSpecies, d to dSpecies).filter { (side, sp) -> side.ability != null && side.ability !in speciesAbilities(sp) && side.ability !in data.notInChampionsAbilities }
-        .map { (side, sp) -> "${abilityById(data, side.ability!!).name}: not legal on ${sp.name}" }
-    val format = if (doubles) usage?.doubles else usage?.singles
+        .map { (side, sp) -> "${abilityById(data, side.ability!!).name}: not legal on ${displayName(sp)}" }
+    val best = usage?.of(doubles)
+    val format = best?.format
+    val metaSpeed = MetaMemo.speed(aSpeed, data, format)
     return CalcUiState(
         inputs = inputs,
         attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) }),
@@ -567,12 +593,21 @@ fun buildState(
         setterNote = setterNote(data, inputs),
         spread = spread,
         hitsAlly = hitsAlly,
+        oneTarget = oneTarget.takeIf { spreadMove },
         attackerSpeed = aSpeed,
-        metaSpeed = MetaMemo.speed(aSpeed, doubles, data, usage),
+        metaSpeed = metaSpeed,
+        metaSpeedNote = metaSpeed?.let { MetaMemo.note(data, best, it) },
         meta = format?.let { f ->
-            MetaSets(metaSourceText(usage!!.label, f.month), metaSet(data, f, a), metaSet(data, f, d))
+            val ma = metaSet(data, f, a)
+            val md = metaSet(data, f, d)
+            MetaSets(
+                metaSourceText(best), ma, md,
+                attackerNote = ma?.takeIf { it == a }?.let { liveSetNote(data, best, a.speciesId) },
+                defenderNote = md?.takeIf { it == d }?.let { liveSetNote(data, best, d.speciesId) },
+            )
         },
-        usage = usage,
+        usage = best,
+        attackerMovesLast = attackerMovesLast(inputs, data),
     )
 }
 
@@ -606,16 +641,28 @@ fun withCounter(side: Side, counter: Counter, value: Int): Side {
 private object MetaMemo {
     private var filled = false
     private var kSpeed = 0
-    private var kDoubles = false
     private var kData: GameData? = null
-    private var kUsage: UsageFile? = null
+    private var kFormat: UsageFormat? = null
     private var value: MetaSpeedShare? = null
 
-    @Synchronized fun speed(speed: Int, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? {
-        if (!filled || speed != kSpeed || doubles != kDoubles || data !== kData || usage !== kUsage) {
-            value = MetaSpeed.outspeedShare(speed, doubles, data, usage)
-            filled = true; kSpeed = speed; kDoubles = doubles; kData = data; kUsage = usage
+    @Synchronized fun speed(speed: Int, data: GameData, format: UsageFormat?): MetaSpeedShare? {
+        if (!filled || speed != kSpeed || data !== kData || format !== kFormat) {
+            value = MetaSpeed.outspeedShare(speed, data, format)
+            filled = true; kSpeed = speed; kData = data; kFormat = format
         }
         return value
+    }
+
+    // The note reads who is in the top list, not the Speed: kept for the last format and files.
+    private var nData: GameData? = null
+    private var nUsage: BestUsage? = null
+    private var note: String? = null
+
+    @Synchronized fun note(data: GameData, best: BestUsage?, m: MetaSpeedShare): String {
+        if (note == null || data !== nData || best?.format !== nUsage?.format || best?.updated != nUsage?.updated) {
+            note = metaSpeedSetsNote(data, best, m)
+            nData = data; nUsage = best
+        }
+        return note!!
     }
 }

@@ -19,7 +19,6 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.segmentRowSizes
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 
@@ -41,14 +40,15 @@ internal fun StatGrid(stats: Stats, nature: Nature, sp: Stats? = null) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(15f / 18f), t.table14) }
+    // One size: the label above each value ("SpA+", "252 SP") is at least as wide as the value, so a smaller value never narrowed a cell.
+    val numberStyles = remember(t) { listOf(t.numberDense) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val availablePx = with(density) { maxWidth.roundToPx() }
         val gapPx = with(density) { Spacing.xs.roundToPx() }
         // Widest cell (label over value) per style, measured with the styles they render in.
         val fit = remember(stats, sp, numberStyles, availablePx, gapPx, density, measurer) {
             val small = Stat.entries.map { it.short + "+" } + Stat.entries.mapNotNull { st -> sp?.let { "${it[st]} SP" } }
-            val labelPx = small.maxOf { measurer.measure(it, t.table14, softWrap = false, maxLines = 1).size.width }
+            val labelPx = small.maxOf { measurer.measure(it, t.numberDense, softWrap = false, maxLines = 1).size.width }
             statGridFit(
                 numberStyles.map { st -> maxOf(labelPx, Stat.entries.maxOf { measurer.measure(stats[it].toString(), st, softWrap = false, maxLines = 1).size.width }) },
                 availablePx, gapPx,
@@ -69,9 +69,9 @@ internal fun StatGrid(stats: Stats, nature: Nature, sp: Stats? = null) {
                             },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(stat.short + mark, style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                            Text(stat.short + mark, style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                             Text(stats[stat].toString(), style = numberStyles[fit.styleIndex], maxLines = 1, softWrap = false)
-                            if (sp != null) Text("${sp[stat]} SP", style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                            if (sp != null) Text("${sp[stat]} SP", style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                         }
                     }
                 }

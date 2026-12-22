@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0
+- Bitto is now called Wardeko, with a new lantern icon. Same app: your teams, settings and backups stay, and old backups and shared team codes still open.
+- A fresh look: every screen uses the new pixel style, with Wardeko's own pixel font for headings and your phone's font for longer text (it switches to a plainer font when you make text larger). Dark mode raises tiles above the page so cards stand out.
+- Meet Wardeko, the lantern scout: it sits in a corner of Home, the Damage Calc, team pages and the Battle tracker, and reacts to what happens, cheering a good team grade, worrying about a threat with no answer, and getting dizzy if you poke it too much. Tap it for a tip. Turn it off, or make it quieter, in Settings.
+- Live ladder data: ladder ranks and the most used moves, items, abilities, natures and Stat Points now come from Pokémon Champions Battle Data for the current regulation, refreshed once a day when you open the app. When live data can't be loaded, the app falls back to Smogon stats and says so. Every screen names where its numbers come from and when they were updated.
+- Threats on the team page now check your team against today's ladder: the 20 top Pokémon, each with its most common moves, item and ability on the ladder, plus a typical nature and Stat Points that are marked as a guess. The Home glance, Watchlist and Counters use the same list.
+- Everything else that uses usage numbers follows the same live data: default sets in the Damage Calc, "Outspeeds X% of the top 50", Vs the meta, the Spread optimizer, the Battle tracker, Replay guesses, Drills, the team sheet and cheat sheet, and who uses an item. Rising and falling Pokémon use rank changes the app saves each day on your phone, once it has a week of them.
+- Terms and Privacy pages in Settings, and a Credits section listing the fonts, libraries and data sources the app uses, with their licences.
+
 ## 0.14.1
 - Updates now open the download page instead of installing by themselves, so Bitto no longer asks for permission to install apps. Google Play Protect warned about that permission.
 - Fixed: turning on Pro mode closed the app, and it then closed again every time it opened.

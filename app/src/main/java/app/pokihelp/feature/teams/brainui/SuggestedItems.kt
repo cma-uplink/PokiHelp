@@ -37,7 +37,7 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
     val rows = (l as? Load.Ready)?.value?.let { suggestedItemRows(it, state.team.slots, index, data, stones) }.orEmpty()
     val taken = (l as? Load.Ready)?.value?.let { betterButTakenText(it, state.team.slots, data) }
     if (l is Load.Ready && rows.isEmpty() && taken == null) return
-    SectionHeader("Suggested for this team")
+    SectionHeader("Suggested")
     when (l) {
         Load.Loading -> BrainLoading(1)
         Load.Failed -> BrainUnavailable()
@@ -48,7 +48,7 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ItemTile(r.id, state.megaTypes[r.id])
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(r.name, style = MaterialTheme.pokiType.cardTitle)
                         r.reasons.take(2).forEach { Text(it.text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }

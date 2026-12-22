@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,8 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -67,10 +69,10 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         value = actions.reverse(state.inputs, goal, hits)
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionCard("Reverse calc", icon = VoxelIcons.tiers) {
+        SectionCard("Reverse calc") {
             Column(Modifier.selectableGroup()) {
                 REVERSE_QUESTIONS.forEach { (g, h) ->
-                    val q = reverseQuestion(g, h, state.attacker.species.name, state.move.name, state.defender.species.name)
+                    val q = reverseQuestion(g, h, displayName(state.attacker.species), state.move.name, displayName(state.defender.species))
                     val on = g == goal && h == hits
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { goal = g; hits = h },
@@ -85,7 +87,7 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         }
         val r = result
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
-        onOpenOptimizer?.let { PixelButton("Open Spread optimizer", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars) }
+        onOpenOptimizer?.let { PixelButton("Open optimizer", it, style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.Optimizer], spokenText = "Open Spread optimizer") }
     }
 }
 
@@ -123,7 +125,7 @@ private fun PlanTable(plan: SpPlan, base: Stats, maxSpPerStat: Int, changed: Set
         // Seven columns need about 28dp each per unit of font scale; when they don't fit (320dp at 1.5) the table turns on its side.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= (7 * 28).dp * LocalDensity.current.fontScale
-            val cell = MaterialTheme.pokiType.table14
+            val cell = MaterialTheme.pokiType.numberDense
             @Composable fun weightOf(st: Stat) = if (st in changed) FontWeight.Medium else FontWeight.Normal
             if (wide) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 @Composable fun line(label: String, value: (Stat) -> String, color: Color = Color.Unspecified) = Row(Modifier.fillMaxWidth()) {

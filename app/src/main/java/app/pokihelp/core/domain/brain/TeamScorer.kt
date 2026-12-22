@@ -4,6 +4,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.feature.teams.TypeCoverage
 import app.pokihelp.feature.teams.coverageSentence
+import app.pokihelp.feature.teams.legalSp
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -263,13 +264,20 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         val kept = keptMega(ms)
         val bst = ms.map { if (it.isMega && it !== kept) it.baseEffectiveBst else it.effectiveBst }
         val p = bst.map { ((it - 400) / 200.0).coerceIn(0.0, 1.0) }
+        // Unspent Stat Points are stats the member doesn't have yet (one point is one stat point at level 50), so an
+        // unfinished build can't grade as a finished one.
+        val left = ms.map { (data.rules.maxSpTotal - legalSp(data, it.slot.sp).total).coerceAtLeast(0) }
+        val withSp = bst.indices.map { ((bst[it] - left[it] - 400) / 200.0).coerceIn(0.0, 1.0) }
         if (r != null) {
             r += Reason("power:avg", "Average base stats ${bst.average().roundToInt()}", 0.0, Tone.INFO)
             ms.indices.filter { p[it] < 0.25 }.forEach { i ->
                 r += Reason("power:low:${ms[i].id}", "${ms[i].name} has low base stats (BST ${bst[i]})", -(max / ms.size) * (1 - p[i]), Tone.WARN)
             }
+            ms.indices.filter { left[it] > 0 }.forEach { i ->
+                r += Reason("power:sp:${ms[i].id}:${left[i]}", "${ms[i].name} has ${left[i]} Stat Points left", -(max / ms.size) * (p[i] - withSp[i]), Tone.WARN)
+            }
         }
-        return max * p.average()
+        return max * withSp.average()
     }
 
     private fun megaPart(ms: List<Member>, explain: Boolean): PartScore? {

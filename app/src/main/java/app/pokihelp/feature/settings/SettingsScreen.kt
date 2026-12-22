@@ -1,9 +1,11 @@
 package app.pokihelp.feature.settings
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
 import app.pokihelp.core.data.SettingsDamage
+import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.feature.teams.StartFreshButton
 import kotlinx.coroutines.launch
 import app.pokihelp.feature.teams.copyText
@@ -28,6 +30,8 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.WidthClass
@@ -39,7 +43,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -66,7 +69,6 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import androidx.compose.ui.graphics.vector.ImageVector
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.toggleFeedback
@@ -74,12 +76,13 @@ import app.pokihelp.core.designsystem.toggleFeedback
 private val themeLabels = listOf("System", "Light", "Dark")
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {}) {
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val haptics by vm.prefs.haptics.collectAsStateWithLifecycle(true)
     val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(false)
+    val mascot by vm.prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val checking by vm.checking.collectAsStateWithLifecycle()
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
@@ -98,6 +101,8 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
         onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
+        onOpenTerms = onOpenTerms, onOpenPrivacy = onOpenPrivacy,
+        mascot = mascot, onMascot = vm::setMascot,
     )
 }
 
@@ -115,6 +120,8 @@ fun SettingsContent(
     showdownName: String? = null, onShowdownName: (String) -> Unit = {}, // null until loaded
     onMessage: (String) -> Unit = {},
     damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
+    onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
+    mascot: MascotSetting = MascotSetting.LIVELY, onMascot: (MascotSetting) -> Unit = {},
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
         settingsFreshRemoves(damage)?.let { removes -> item {
@@ -126,7 +133,7 @@ fun SettingsContent(
                 StartFreshButton(if (damage == SettingsDamage.SAVED_CALCS) "saved calcs" else "settings", removes, onStartFresh)
             }
         } }
-        section("Appearance", VoxelIcons.theme)
+        section("Appearance", AppIcons[IconMeaning.Appearance])
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Theme", style = MaterialTheme.typography.bodyLarge)
@@ -144,59 +151,52 @@ fun SettingsContent(
         }
         item { SwitchRow("Haptics", "Short taps when you press, switch or pick", haptics, onHaptics) }
         item { SwitchRow("Sounds", "8-bit blips. Follows silent mode", sounds, onSounds) }
+        item {
+            Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("Mascot", style = MaterialTheme.typography.bodyLarge)
+                Text(MASCOT_ROW_SUBTITLE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SegmentedControl(mascotLabels, mascot.ordinal, { onMascot(MascotSetting.entries[it]) }, Modifier.fillMaxWidth())
+            }
+        }
         item { OfflinePicturesRow(pictures, onDownloadPictures) }
         if (PRO_MODE_READY) item { SwitchRow("Pro mode", "Denser screens with more numbers. Text and buttons keep their size.", proMode, onProMode) }
         if (REPLAY_READY && showdownName != null) item { ShowdownNameRow(showdownName, onShowdownName) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Data", VoxelIcons.data)
+        section("Data", AppIcons[IconMeaning.GameData])
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Data version", style = MaterialTheme.typography.bodyLarge)
                 Text(dataText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PixelButton(
-                    if (checkingData) "Checking…" else "Check for data update", onCheckData, style = PixelButtonStyle.Secondary,
-                    icon = PixelIcons.refresh, enabled = !checkingData, shorter = if (checkingData) emptyList() else listOf("Check data", "Check"),
+                    if (checkingData) "Checking…" else "Check data", onCheckData, style = PixelButtonStyle.Secondary,
+                    icon = AppIcons[IconMeaning.Update], enabled = !checkingData, spokenText = if (checkingData) "Checking…" else "Check for data update",
                 )
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("About", VoxelIcons.app)
+        section("About", AppIcons[IconMeaning.App])
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp) }
         item { ReportProblemRow(versionName, onMessage) }
+        item { LegalRow("Terms", "Plain-language terms of use", onOpenTerms) }
+        item { LegalRow("Privacy", "What the app sends, and to whom", onOpenPrivacy) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Notifications and backup", VoxelIcons.backup)
+        section("Alerts, backup", AppIcons[IconMeaning.Backup])
         item { DisabledRow("Notifications", "Regulation and data alerts") }
         item { DisabledRow("Backup & sync", "Keep your teams across devices") }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Credits and licenses", VoxelIcons.credits)
-        item {
-            Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("Pokémon Showdown data (MIT)")
-                Text("Departure Mono, Copyright 2022-2024 Helena Zhang (SIL OFL 1.1)")
-                Text("Inter, Copyright 2020 The Inter Project Authors (SIL OFL 1.1)")
-                Text("JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors (SIL OFL 1.1)")
-            }
-        }
-        item {
-            Surface(
-                Modifier.fillMaxWidth().padding(screenPadding()), shape = PixelShapes.c8,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text("Fan-made app", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Not affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+        section("Credits and licenses", AppIcons[IconMeaning.Credits])
+        creditsItems()
     }
 }
+
+/** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
+internal val mascotLabels = listOf("Lively", "Quiet", "Off")
+
+internal const val MASCOT_ROW_SUBTITLE = "Quiet: blinks only, tips on tap"
 
 private fun LazyListScope.section(title: String, icon: ImageVector) = item {
     SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block), icon = icon)
@@ -279,15 +279,15 @@ private fun AppUpdateRow(
     versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text("Bitto by 14bit", style = MaterialTheme.typography.bodyLarge)
+        Text("${AppIdentity.APP_NAME} by 14bit", style = MaterialTheme.typography.bodyLarge)
         Text("Version $versionName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!updaterEnabled) {
             Text("Updates are only available in release builds", style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         PixelButton(
-            "Check for app update", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, enabled = state !is UpdateState.Checking,
-            shorter = listOf("Check app", "Check"),
+            "Check app", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, enabled = state !is UpdateState.Checking,
+            spokenText = "Check for app update",
         )
         when (state) {
             UpdateState.Idle -> Unit
@@ -295,8 +295,8 @@ private fun AppUpdateRow(
             UpdateState.UpToDate -> StatusLine(PixelIcons.check, "Up to date")
             is UpdateState.Available -> {
                 val uri = LocalUriHandler.current
-                Text("Bitto ${state.release.versionName} is available")
-                Button({ runCatching { uri.openUri(state.release.pageUrl) } }, shape = PixelShapes.c4) { Text("Open download page") }
+                Text("${AppIdentity.APP_NAME} ${state.release.versionName} is available")
+                PixelButton("Download", { runCatching { uri.openUri(state.release.pageUrl) } }, spokenText = "Open download page")
                 Text(UPDATE_HOW_TO, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             is UpdateState.Failed -> ActionLine(state.message, "Retry", onCheck)
@@ -317,15 +317,15 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         PixelButton(
-            "Report a problem", {
+            "Report bug", {
                 val url = reportProblemUrl(versionName, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MODEL)
                 // No browser: copy the link so it can still be pasted somewhere that opens it.
                 if (runCatching { uri.openUri(url) }.isFailure) scope.launch {
-                    runCatching { copyText(clipboard, "Bitto problem report", url) }
+                    runCatching { copyText(clipboard, "${AppIdentity.APP_NAME} problem report", url) }
                     onMessage("No browser found. The report link is copied: paste it into a browser.")
                 }
             },
-            style = PixelButtonStyle.Secondary, icon = PixelIcons.warn, shorter = listOf("Report"),
+            style = PixelButtonStyle.Secondary, icon = PixelIcons.warn, shorter = listOf("Report"), spokenText = "Report a problem",
         )
     }
 }
@@ -339,7 +339,7 @@ private fun StatusLine(icon: ImageVector, text: String) = Row(verticalAlignment 
 @Composable
 private fun ActionLine(text: String, action: String, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     Text(text, Modifier.weight(1f))
-    Button(onClick, shape = PixelShapes.c4) { Text(action) }
+    PixelButton(action, onClick)
 }
 
 private val previewRelease = AppRelease("0.3.0", 300, "", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0")

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.TeamChoiceRow
@@ -28,11 +30,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,17 +66,18 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -133,6 +136,9 @@ fun withTeam(draft: MatchRecord, original: MatchRecord?, team: Team?): MatchReco
     else -> draft
 }
 
+/** Leaving would lose something: the draft is no longer what the page opened with ([start]). */
+fun unsavedMatchEdit(draft: MatchRecord?, start: MatchRecord?): Boolean = draft != null && start != null && draft != start
+
 /** Brought chip: unticking one also takes it out of the leads (a lead is always brought). */
 fun pickBrought(brought: List<String>, leads: List<String>, id: String, cap: Int): Pair<List<String>, List<String>> {
     val b = toggleCapped(brought, id, cap)
@@ -187,7 +193,7 @@ private val LogHelp = HelpTopic(
     "Win with Rain vs Garchomp and Rotom-Wash: both count it in Their Pokémon.",
 )
 
-private fun names(data: GameData, ids: List<String>) = ids.joinToString(", ") { data.speciesById[it]?.name ?: it }
+private fun names(data: GameData, ids: List<String>) = ids.joinToString(", ") { displayName(data, it) }
 
 /** P8, route MATCHES. */
 @Composable
@@ -226,6 +232,7 @@ fun MatchLogContent(
     val shown = remember(inFormat, team) { (if (team == null) inFormat else inFormat.filter { it.teamId.orEmpty() == team }).distinctBy { it.id } }
     val header = remember(shown) { headerText(winLoss(shown)) }
     val total = state.matches.size + state.unreadable
+    HelpInTopBar(LogHelp)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
@@ -233,8 +240,8 @@ fun MatchLogContent(
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             item(key = "head") {
-                SectionCard("Matches", icon = ProIcons.matchLog, trailing = { HelpButton(LogHelp) }) {
-                    Text(header, style = MaterialTheme.pokiType.table14)
+                SectionCard("Matches") {
+                    Text(header, style = MaterialTheme.pokiType.numberDense)
                     if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
                     if (state.error) StartFreshButton("match log", "your logged matches", onStartFresh)
@@ -246,11 +253,11 @@ fun MatchLogContent(
                     if (chips.isNotEmpty()) MatchTeamRow(chips, team, onTeam)
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelButton("Add match", onAdd, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Add"))
-                        PixelButton("Stats", onStats, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.bars)
+                        PixelButton("Stats", onStats, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.MatchStats])
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelButton("Season goals", onSeasons, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, shorter = listOf("Season"))
-                        if (onTrack != null) PixelButton("Track a battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = ProIcons.tracker, shorter = listOf("Track"))
+                        if (onTrack != null) PixelButton("Track battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.Tracker], shorter = listOf("Track"), spokenText = "Track a battle")
                     }
                 }
             }
@@ -279,6 +286,9 @@ fun ResultTag(r: MatchResult) = when (r) {
     MatchResult.TIE -> StatusTag(r.label, PixelIcons.minus, StatusTone.NEUTRAL)
 }
 
+/** The row's team line says it is yours, so the six sprites under it (behind "vs") read as theirs. */
+internal fun matchTeamLine(m: MatchRecord): String = "Your team: " + if (m.teamName.isBlank() && m.teamId == null) "none" else teamLabel(m.teamName)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MatchRow(data: GameData, m: MatchRecord, time: String, onClick: () -> Unit) = PixelCard(onClick = onClick) {
@@ -286,20 +296,20 @@ private fun MatchRow(data: GameData, m: MatchRecord, time: String, onClick: () -
     val c = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         ResultTag(m.result)
-        Text(time, Modifier.weight(1f), style = t.table14)
+        Text(time, Modifier.weight(1f), style = t.numberDense)
         m.rating?.let {
             val rating = String.format(Locale.US, "%,d", it)
-            Text(rating, Modifier.semantics { contentDescription = "Rating $rating" }, style = t.table14, color = c.onSurfaceVariant)
+            Text(rating, Modifier.semantics { contentDescription = "Rating $rating" }, style = t.numberDense, color = c.onSurfaceVariant)
         }
     }
-    Text(
-        breakAfterHyphen(if (m.teamName.isBlank() && m.teamId == null) "No team" else teamLabel(m.teamName)), style = t.body,
-        maxLines = 2, overflow = TextOverflow.Ellipsis,
-    )
-    if (m.oppPreview.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Text(breakAfterHyphen(matchTeamLine(m)), style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (m.oppPreview.isNotEmpty()) FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("vs", Modifier.semantics { contentDescription = "Their team" }, style = t.body, color = c.onSurfaceVariant)
         m.oppPreview.forEach { id ->
             val sp = data.speciesById[id]
-            SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = sp?.name ?: id)
+            SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", Sprites.inline, contentDescription = sp?.let(::displayName) ?: id)
         }
     }
     val leads = listOfNotNull(
@@ -330,6 +340,8 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
     val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<MatchRecord?>(null) }
+    var start by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<MatchRecord?>(null) } // what the draft opened as
+    var askDiscard by rememberSaveable { mutableStateOf(false) }
     var fullWarning by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -339,8 +351,11 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
     LaunchedEffect(s != null, f) {
         if (draft == null && s != null && f != null && (id == "new" || original != null)) {
             draft = original ?: MatchRecord(UUID.randomUUID().toString(), System.currentTimeMillis(), f, MatchResult.WIN)
+            start = draft
         }
     }
+    // Back (the gesture or the bar's arrow, which goes through the same dispatcher) asks before an edit is thrown away.
+    BackHandler(enabled = unsavedMatchEdit(draft, start)) { askDiscard = true }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val d = draft
         when {
@@ -374,9 +389,13 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
                 if (fullWarning) ActionSheet("The log is full", listOf(
                     SheetAction("Save and remove the oldest", PixelIcons.check, FULL_DROPS_OLDEST) { save() },
                 )) { fullWarning = false }
+                if (askDiscard) ActionSheet("Discard your changes to this match?", listOf(
+                    SheetAction("Discard", PixelIcons.cross, null, onDone),
+                    SheetAction("Keep editing", PixelIcons.back) {},
+                )) { askDiscard = false }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -401,9 +420,9 @@ fun MatchEditContent(
     val mine = team?.slots?.mapNotNull { it.speciesId }?.distinct() ?: (d.myBrought + d.myLeads).distinct()
     @Composable
     fun ChipRow(label: String, ids: List<String>, cap: Int, on: (String) -> Boolean, can: (String) -> Boolean, pick: (String) -> Unit) {
-        Text("$label (up to $cap)", style = t.label, color = c.onSurfaceVariant)
+        Text("$label (up to $cap)", style = t.body, color = c.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            ids.forEach { id -> PixelFilterChip(breakAfterHyphen(data.speciesById[id]?.name ?: id), on(id), { pick(id) }, enabled = on(id) || can(id)) }
+            ids.forEach { id -> PixelFilterChip(breakAfterHyphen(displayName(data, id)), on(id), { pick(id) }, enabled = on(id) || can(id)) }
         }
     }
     /** Brought and Leads chips for one side; a lead is always one of the brought (picking it adds it there). */
@@ -414,12 +433,13 @@ fun MatchEditContent(
         ChipRow("Brought", ids, bc, { it in brought }, { brought.size < bc }) { onPick(pickBrought(brought, leads, it, bc)) }
         ChipRow("Leads", ids, lc, { it in leads }, { leads.size < lc && (it in brought || brought.size < bc) }) { onPick(pickLead(brought, leads, it, bc, lc)) }
     }
+    HelpInTopBar(EditHelp)
     Column(
         modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Result", icon = ProIcons.matchLog, trailing = { HelpButton(EditHelp) }) {
+        SectionCard("Result") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 MatchResult.entries.forEach { r -> PixelFilterChip(r.label, d.result == r, { onChange(d.copy(result = r)) }) }
             }
@@ -455,17 +475,17 @@ fun MatchEditContent(
             }
         }
         SectionCard("Their side") {
-            Text("Their six at team preview", style = t.label, color = c.onSurfaceVariant)
+            Text("Their six at team preview", style = t.body, color = c.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 (0 until 6).forEach { i ->
                     val id = d.oppPreview.getOrNull(i)
                     val sp = id?.let { data.speciesById[it] }
                     val enabled = id != null || i == d.oppPreview.size
                     Box(
-                        Modifier.size(48.dp).semantics { contentDescription = if (id == null) "Add their Pokémon ${i + 1}" else "${sp?.name ?: id}, change or remove" }
+                        Modifier.size(48.dp).semantics { contentDescription = if (id == null) "Add their Pokémon ${i + 1}" else "${sp?.let(::displayName) ?: id}, change or remove" }
                             .clickable(enabled = enabled, role = Role.Button) { if (id == null) picking = i else slotMenu = i },
                         contentAlignment = Alignment.Center,
-                    ) { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 44.dp, contentDescription = null) }
+                    ) { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", Sprites.row, contentDescription = null) }
                 }
             }
             if (d.oppPreview.isNotEmpty()) {
@@ -498,7 +518,7 @@ fun MatchEditContent(
     }
     if (slotMenu >= 0) {
         val i = slotMenu
-        val name = d.oppPreview.getOrNull(i)?.let { data.speciesById[it]?.name ?: it }.orEmpty()
+        val name = d.oppPreview.getOrNull(i)?.let { displayName(data, it) }.orEmpty()
         ActionSheet(name, listOf(
             SheetAction("Change", PixelIcons.swap) { picking = i },
             SheetAction("Remove", PixelIcons.cross) {

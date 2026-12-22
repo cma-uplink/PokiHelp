@@ -1,5 +1,7 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.ActionSheet
@@ -54,7 +56,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -67,6 +68,7 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.core.domain.brain.Reason
@@ -109,9 +111,9 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
             EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.")
             return@Column
         }
-        SectionCard("Your team", icon = VoxelIcons.teams) { TeamPickerRow(state.teams, state.team?.id, actions::onTeam) }
+        SectionCard("Your team") { TeamPickerRow(state.teams, state.team?.id, actions::onTeam) }
         SectionCard(
-            "Their team", icon = VoxelIcons.shield,
+            "Their team",
             trailing = if (state.opponents.any { it.speciesId != null }) {
                 { PixelButton("Clear", actions::onClearAll, style = PixelButtonStyle.Secondary, spokenText = "Clear their team") }
             } else null,
@@ -143,7 +145,7 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
 }
 
 private val TILE = 56.dp
-/** The smallest one-row tile: room for the 48dp sprite plus the tile's edge. */
+/** The smallest one-row tile: room for the 40dp sprite plus the tile's edge. */
 private val TILE_MIN_ONE_ROW = 52.dp
 private val TILE_GAP = 6.dp
 
@@ -179,10 +181,10 @@ private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, 
                 onLongClick = if (sp == null) null else onClear,
                 onClick = onPick,
             )
-            .semantics { contentDescription = "Their slot ${index + 1}, ${sp?.name ?: "empty, choose"}" },
-        shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, pressed = pressed,
+            .semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp, pressed = pressed,
     ) {
-        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, Modifier.align(Alignment.Center), contentDescription = null)
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null)
         else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = Dense.glyphButton)
     }
 }
@@ -196,7 +198,7 @@ private fun MemberRow(data: GameData, slot: TeamSlot, reasons: List<Reason>) {
     Row(Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.typography.titleMedium)
+            Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
             ReasonList(reasons, max = 2)
         }
     }
@@ -206,7 +208,7 @@ private fun names(data: GameData, mine: List<TeamSlot>, slots: List<Int>) = slot
 
 @Composable
 private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
-    SectionCard("Bring these ${view.bring.size}", icon = VoxelIcons.teams) {
+    SectionCard("Bring ${view.bring.size}") {
         view.bring.forEach { MemberRow(data, mine[it.slot], it.reasons) }
         ReasonList(view.otherReasons, max = 3)
         SubHeading("Lead with")
@@ -227,7 +229,7 @@ private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
 @Composable
 private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, state: PlannerUiState) {
     if (plan.answers.isEmpty()) return
-    SectionCard("Against each of theirs", icon = VoxelIcons.shield) {
+    SectionCard("Matchups") {
         plan.answers.forEach { a ->
             val opp = state.opponentIndex.getOrNull(a.opponent)?.let(state.opponents::getOrNull)
             val sp = opp?.speciesId?.let(data.speciesById::get) ?: return@forEach
@@ -242,7 +244,7 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
                     Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.typography.titleMedium)
+                    Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
                     StatusTag(tag.text, icon, tag.tone)
                 }
             }
@@ -254,16 +256,15 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
 @Composable
 private fun OtherOptions(data: GameData, alternatives: List<BringPlan>, mine: List<TeamSlot>) {
     var open by rememberSaveable { mutableStateOf(false) }
-    SectionCard("Other options", icon = VoxelIcons.teams) {
+    SectionCard("Other options") {
         PixelButton(
-            if (open) "Hide other options" else "Show other options", { open = !open }, Modifier.fillMaxWidth(),
+            if (open) "Hide" else "Show", { open = !open }, Modifier.fillMaxWidth(), spokenText = if (open) "Hide other options" else "Show other options",
             style = PixelButtonStyle.Secondary, icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown,
-            shorter = listOf(if (open) "Hide" else "Show"),
         )
         if (open) alternatives.forEach { alt ->
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(bringLine(data, alt, mine), style = MaterialTheme.pokiType.body)
-                Text("Value ${"%.1f".format(alt.value)}", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Value ${"%.1f".format(alt.value)}", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

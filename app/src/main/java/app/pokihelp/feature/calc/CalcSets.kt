@@ -1,12 +1,21 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.liveSpreadPaired
 import app.pokihelp.core.data.meta.topSet
+import app.pokihelp.core.domain.MetaSpeedShare
+import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
+import app.pokihelp.feature.meta.bestShortSource
+import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
@@ -19,6 +28,7 @@ import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.megaTeamForm
 import app.pokihelp.feature.teams.legalSp
+import app.pokihelp.feature.teams.threatSide
 import java.util.Locale
 
 /**
@@ -44,6 +54,16 @@ fun calcSideFromSlot(data: GameData, slot: TeamSlot, base: Side? = null): Side? 
 fun metaSet(data: GameData, format: UsageFormat, side: Side): Side? =
     TopSetMemo.get(data, format, side.speciesId)?.let { calcSideFromSlot(data, it, side) }
 
+/**
+ * [side] as a newly picked [species]: its meta set in [format] when there is one, else the counter finder's plain build (spec
+ * ruling 16: +nature, 32 SP in the better attack and Speed, no item; a Mega holds its stone). The old Pokémon's item, nature
+ * and SP never carry over: they were chosen for it. Status and HP stay, as on any species change.
+ */
+fun newSpeciesSide(data: GameData, side: Side, species: Species, format: UsageFormat?): Side {
+    val blank = withSpecies(side, species, data)
+    return format?.let { metaSet(data, it, blank) } ?: threatSide(data, species).let { blank.copy(nature = it.nature, sp = it.sp, item = it.item) }
+}
+
 /** buildState asks for both sides' top sets on every slider tick; each species' set is worked out once per format and data. */
 private object TopSetMemo {
     private var format: UsageFormat? = null
@@ -52,12 +72,38 @@ private object TopSetMemo {
 
     @Synchronized fun get(data: GameData, format: UsageFormat, speciesId: String): TeamSlot? {
         if (format !== this.format || data !== this.data) { sets.clear(); this.format = format; this.data = data }
-        return sets.getOrPut(speciesId) { format.pokemon.firstOrNull { it.id == speciesId }?.let { topSet(it, data) } }
+        return sets.getOrPut(speciesId) { usageMon(format, speciesId)?.let { topSet(it, data) } } // a live rank alone is no set
     }
 }
 
-/** "Showdown ladder, Nov 2026", or "Sample" for the bundled sample file. */
-fun metaSourceText(label: String, month: String): String = if (label == SAMPLE_LABEL) SAMPLE_LABEL else "Showdown ladder, ${monthText(month)}"
+/** "Smogon, Nov 2026" (the file's own label, as the other screens name it), or "Sample" for the bundled sample file. */
+fun metaSourceText(label: String, month: String): String = if (label == SAMPLE_LABEL) SAMPLE_LABEL else "$label, ${monthText(month)}"
+
+/** Where the calc's meta sets come from: "Pokémon Champions Battle Data, updated 22 Dec 2026" when live, else [metaSourceText]. */
+fun metaSourceText(b: BestUsage): String =
+    if (b.live) bestShortSource(b)!! else metaSourceText(b.label.orEmpty(), b.format?.month.orEmpty())
+
+/**
+ * The note for [speciesId]'s set read from live [best]: the ladder's most common choices, or the typical-build wording when its
+ * nature and SP are not the ladder's own rows (see liveSpreadPaired). Null for Smogon or sample sets, which carry their source.
+ */
+fun liveSetNote(data: GameData, best: BestUsage?, speciesId: String): String? {
+    if (best?.live != true) return null
+    val mon = usageMon(best.format, speciesId) ?: return null
+    return if (liveSpreadPaired(mon, data)) LIVE_SET_NOTE else LIVE_GUESS_NOTE
+}
+
+/** True when any of [ids]' live sets in [best] took a typical nature and SP instead of the ladder's own rows. */
+fun liveSpreadGuessed(data: GameData, best: BestUsage?, ids: Collection<String>): Boolean =
+    best?.live == true && ids.any { liveSetNote(data, best, it) == LIVE_GUESS_NOTE }
+
+/** How the meta speed list reads each Pokémon's Speed: the most used spread on Smogon, the ladder's most common choices when live. */
+fun metaSpeedSetsNote(data: GameData, best: BestUsage?, m: MetaSpeedShare): String = when {
+    best?.live != true -> "Each uses its most used nature and Speed SP, with no boosts."
+    liveSpreadGuessed(data, best, (m.outspeeds + m.ties + m.outspedBy).map { it.id }) ->
+        "Each uses the most common choices on the ladder, with no boosts. Some have a typical nature and SP instead."
+    else -> "Each uses the most common choices on the ladder, with no boosts."
+}
 
 /** [side] as a team slot for Showdown text: a Mega is its base form holding the stone, as Showdown writes it. */
 fun sideToSlot(data: GameData, side: Side): TeamSlot {
@@ -106,10 +152,10 @@ fun calcShareText(state: CalcUiState, data: GameData): String {
         if (f.friendGuard) add("with Friend Guard")
         (ALLY_ABILITIES + FIELD_WIDE_ABILITIES).forEach { (id, name) -> if (id in f.fieldAbilities) add("with $name") }
         if (f.crit) add("on a critical hit")
-        if (f.doubles && state.move.target in SPREAD_TARGETS) add("(spread)")
+        if (f.doubles && f.spreadHitsMultiple && state.move.target in SPREAD_TARGETS) add("(spread)") // one target: full damage, not a spread hit
     }.joinToString("") { " $it" }
     fun p(x: Double) = String.format(Locale.ROOT, "%.1f", x).removeSuffix(".0")
     return "$boost$aStat${ability(state.attacker).trim().let { if (it.isEmpty()) "" else "$it " }}${aItem.trim().let { if (it.isEmpty()) "" else "$it " }}" +
-        "${state.attacker.species.name} ${state.move.name} vs. $dStats${ability(state.defender)}$dItem ${state.defender.species.name}$field: " +
+        "${displayName(state.attacker.species)} ${state.move.name} vs. $dStats${ability(state.defender)}$dItem ${displayName(state.defender.species)}$field: " +
         "${r.min}-${r.max} (${p(r.minPercent)} - ${p(r.maxPercent)}%) -- ${state.verdict.text}"
 }

@@ -7,6 +7,8 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.asBestPair
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.MatchResult
@@ -25,7 +27,6 @@ import app.pokihelp.core.domain.pro.TheirMon
 import app.pokihelp.core.domain.pro.TheirSpeedState
 import app.pokihelp.core.domain.pro.TurnIdea
 import app.pokihelp.core.domain.pro.infer.DefaultSetInference
-import app.pokihelp.core.domain.pro.infer.MISFIT
 import app.pokihelp.feature.battle.filledCount
 import app.pokihelp.feature.battle.leadCount
 import app.pokihelp.feature.battle.pickCount
@@ -62,11 +63,16 @@ import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.core.domain.pro.abilityShares
 
-/** One of theirs: the belief, whether the current game's logs stopped fitting, and its Speed now and with no boosts. */
+/**
+ * One of theirs: the belief, whether the current game's logs stopped fitting ([Belief.misfitAt], so the card's note and the
+ * sheet's guesses come from the same belief), and its Speed now and with no boosts.
+ */
 data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange) {
     // Grouping up to 1,000 sets is too slow for every redraw: once per belief.
     val itemShares: List<Weighted<String?>> by lazy { belief.itemShares() }
     val abilityShares: List<Weighted<String>> by lazy { belief.abilityShares() }
+    /** The sheet's "many sets are still possible" note. Not under a misfit: there no usual set fits, and the misfit note says so. */
+    val hardToRead: Boolean get() = !misfit && belief.sets.maxOf { it.p } < HARD_TO_READ
 }
 
 /** The session and its replay, worked out at once on every change (cheap and pure); [read] is null when the log can't be replayed. */
@@ -117,7 +123,8 @@ const val TAP_GAP_MS = 400L
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackerViewModel(
-    private val data: GameData,
+    /** The game data the screen opened with; the screen draws with it too, so a data update can't split them. */
+    val data: GameData,
     val teams: Flow<List<Team>>,
     private val brains: Flow<TeamBrain>,
     val usage: Flow<UsageFile?>,
@@ -132,7 +139,12 @@ class TrackerViewModel(
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     /** Where the engine and brain work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val compute: CoroutineDispatcher = Dispatchers.Default,
+    /** MetaRepository.bestUsageFlow: live sets when usable; null reads [usage], the Smogon file, alone. */
+    best: Flow<BestUsagePair>? = null,
 ) : ViewModel() {
+    /** The usage the guesses and the source line read, for both formats. */
+    val bestUsage: Flow<BestUsagePair> = best ?: usage.map { it.asBestPair() }
+
     val load = MutableStateFlow<TrackerLoad?>(null)
     val current = MutableStateFlow<Current?>(null)
     /** "Battle in progress: Resume / End" after a restart (spec 10). */
@@ -141,6 +153,8 @@ class TrackerViewModel(
     val message = MutableStateFlow<String?>(null)
     /** The last match saved, for "Open match". */
     val lastSaved = MutableStateFlow<String?>(null)
+    /** The best-of-1 match just saved, for the mascot: the game is back at set up once saved. Gone once the next battle starts or is dropped. */
+    val lastResult = MutableStateFlow<SavedResult?>(null)
     val ideasOpen = MutableStateFlow(false)
     val endState = MutableStateFlow<EndState>(EndState.Idle)
     private val saveLock = Mutex()
@@ -200,12 +214,12 @@ class TrackerViewModel(
         }
     }
 
-    private val engines: Flow<BattleEngine> = combine(usage, current.map { it?.session?.format }.distinctUntilChanged()) { file, f ->
-        if (f == BattleFormat.SINGLES) file?.singles else file?.doubles
+    private val engines: Flow<BattleEngine> = combine(bestUsage, current.map { it?.session?.format }.distinctUntilChanged()) { b, f ->
+        b.of(f != BattleFormat.SINGLES).format
     }.distinctUntilChanged().map { engineFor(it) }
 
     private val cache = HashMap<String, Cached>()
-    private class Cached(val engine: BattleEngine, val obs: List<Observation>, val belief: Belief, val misfitAt: List<Int>)
+    private class Cached(val engine: BattleEngine, val obs: List<Observation>, val belief: Belief)
 
     val beliefs: StateFlow<BeliefState?> = combine(current, engines) { c, e -> c to e }
         .mapLatest { (c, e) ->
@@ -231,27 +245,24 @@ class TrackerViewModel(
         val base = field.copy(theirTailwind = false, trickRoom = false)
         return s.oppPreview.withIndex().mapNotNull { (j, sp) ->
             sp ?: return@mapNotNull null
-            val (belief, misfitAt) = fold(engine, inf, sp, read.observations[j], cancel)
+            val belief = fold(engine, inf, sp, read.observations[j], cancel)
             val m = read.theirs[j]
             val now = if (m.active) inf.speed(belief, theirStateOf(m, field), field) else inf.speed(belief, TheirSpeedState(), base)
             // Only this game's logs can be undone, so only they raise the misfit note.
-            j to OppRead(belief, misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base))
+            j to OppRead(belief, belief.misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base))
         }.toMap()
     }
 
-    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit): Pair<Belief, List<Int>> {
+    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit): Belief {
         val c = synchronized(cache) { cache[species] }?.takeIf { it.engine === engine && obs.size >= it.obs.size && obs.subList(0, it.obs.size) == it.obs }
         val fast = inf as? DefaultSetInference
         var b = c?.belief ?: fast?.prior(species, cancel) ?: inf.prior(species)
-        val misfitAt = c?.misfitAt?.toMutableList() ?: mutableListOf()
         for (k in (c?.obs?.size ?: 0) until obs.size) {
             cancel()
-            val o = obs[k]
-            if (inf.evidence(b, o) < MISFIT) misfitAt += k
-            b = fast?.update(b, o, cancel) ?: inf.update(b, o)
+            b = fast?.update(b, obs[k], cancel) ?: inf.update(b, obs[k])
         }
-        synchronized(cache) { cache[species] = Cached(engine, obs.toList(), b, misfitAt) }
-        return b to misfitAt
+        synchronized(cache) { cache[species] = Cached(engine, obs.toList(), b) }
+        return b
     }
 
     /** The screen's state: always the current session and replay, with the latest beliefs (stale ones flagged). */
@@ -321,6 +332,7 @@ class TrackerViewModel(
     // Resume prompt
     fun onResume() { resumePrompt.value = false }
     fun onDiscard() {
+        lastResult.value = null
         resumePrompt.value = false
         ideasOpen.value = false
         dropUnreadable()
@@ -330,17 +342,24 @@ class TrackerViewModel(
     }
 
     // Set up
-    fun onTeam(team: Team) = edit { it.copy(teamId = team.id, teamName = team.name, slots = sixSlots(team.slots)) }
-    fun onFormat(doubles: Boolean) = edit { it.copy(format = if (doubles) BattleFormat.DOUBLES else BattleFormat.SINGLES) }
-    fun onOpponent(index: Int, speciesId: String?) = edit { s ->
+    fun onTeam(team: Team) = setUp { it.copy(teamId = team.id, teamName = team.name, slots = sixSlots(team.slots)) }
+    fun onFormat(doubles: Boolean) = setUp { it.copy(format = if (doubles) BattleFormat.DOUBLES else BattleFormat.SINGLES) }
+    fun onOpponent(index: Int, speciesId: String?) = setUp { s ->
         s.copy(oppPreview = s.oppPreview.toMutableList().also { it[index] = speciesId }, oppFacts = s.oppFacts.filterNot { refOf(it)?.index == index })
     }
-    fun onClearOpponents() = edit { it.copy(oppPreview = List(6) { null }, oppFacts = emptyList()) }
+    fun onClearOpponents() = setUp { it.copy(oppPreview = List(6) { null }, oppFacts = emptyList()) }
     fun onPaste(text: String) {
         val r = pasteTheirTeam(text, data)
         if (r.preview.all { it == null }) { message.value = "No Pokémon found in that text."; return }
-        edit { it.copy(oppPreview = r.preview, oppFacts = r.facts) }
+        setUp { it.copy(oppPreview = r.preview, oppFacts = r.facts) }
         message.value = (listOf("Their team is in.") + r.notes.take(3)).joinToString(" ")
+    }
+    /** A set-up change. Picks made in preview were for the old team, format or preview: they go when one of those changes,
+     *  so the plan can fill them again. */
+    private fun setUp(change: (TrackerSession) -> TrackerSession) = edit { s ->
+        val n = change(s)
+        if (n.games.isEmpty() || (n.slots == s.slots && n.format == s.format && n.oppPreview == s.oppPreview)) n
+        else n.withGame { it.copy(myBrought = emptyList(), myLeads = emptyList(), oppLeads = emptyList()) }
     }
     fun onBestOf3(on: Boolean) = edit { it.copy(bestOf3 = on) }
     fun onSetName(name: String) = edit { it.copy(setName = name.take(40)) }
@@ -350,6 +369,7 @@ class TrackerViewModel(
         val s = session ?: return
         if (!canStart(s)) return
         dropUnreadable() // a new battle replaces an unreadable one
+        lastResult.value = null
         edit { it.copy(stage = TrackerStage.PREVIEW, startedAt = now(), setId = if (it.bestOf3) it.setId ?: newId() else null) }
     }
 
@@ -381,7 +401,10 @@ class TrackerViewModel(
         s.game.oppLeads.size == theirLeadCount(s)
     /** Starts the game; its match id is fixed now, so saving it twice can only replace, never duplicate. */
     fun onBattle() = edit { s -> if (canBattle(s)) s.copy(stage = TrackerStage.BATTLE).withGame { it.copy(matchId = it.matchId ?: newId()) } else s }
-    fun onBackToSetup() = edit { it.copy(stage = TrackerStage.SETUP) }
+    fun onBackToSetup() {
+        lastResult.value = null
+        edit { it.copy(stage = TrackerStage.SETUP) }
+    }
 
     // Battle
     fun log(e: LoggedEvent) {
@@ -468,7 +491,9 @@ class TrackerViewModel(
                                 edit { it.withGame { g -> g.copy(result = result, note = note.trim(), matchId = record.id) } }
                                 message.value = "Game ${s.gameNumber} saved."
                             } else {
-                                setSession(fresh(s.format))
+                                val next = fresh(s.format)
+                                setSession(next)
+                                lastResult.value = SavedResult(next.id, result)
                                 persist(clear = true)
                                 message.value = if (outcome == CapOutcome.DROPS_OLDEST) "Saved to the match log. Your oldest match was removed." else "Saved to the match log."
                             }

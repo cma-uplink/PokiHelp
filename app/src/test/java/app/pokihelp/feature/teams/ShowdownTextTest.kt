@@ -88,6 +88,15 @@ class ShowdownTextTest {
         assertEquals(1, r.notes.size)
     }
 
+    @Test fun battleOnlyFormImportsAsItsTeamForm() {
+        val r = parseShowdownTeam("Aegislash-Blade @ Leftovers\nAbility: Stance Change\n- King's Shield\n\nMimikyu-Busted\n- Play Rough", data)
+        assertEquals(listOf("aegislash", "mimikyu"), r.slots.map { it.speciesId })
+        assertEquals("leftovers", r.slots[0].item)
+        assertTrue(r.notes.toString(), r.notes.any { "Aegislash-Blade was imported as Aegislash" in it })
+        assertTrue(r.notes.toString(), r.notes.any { "Mimikyu-Busted was imported as Mimikyu" in it })
+        assertEquals("palafin", parseShowdownSet("Palafin-Hero\n- Jet Punch", data).slot?.speciesId)
+    }
+
     @Test fun keepsOnlySixPokemonAndOneTeam() {
         val seven = (1..7).joinToString("\n\n") { "Garchomp\n- Earthquake" }
         val r = parseShowdownTeam(seven, data)

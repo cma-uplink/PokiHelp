@@ -177,7 +177,7 @@ private fun Tokens() {
     listOf<Triple<String, TextStyle, String>>(
         Triple("label", t.label, "14"), Triple("eyebrow", t.eyebrow, "13"), Triple("title", t.title, "22 bold"),
         Triple("headline", t.headline, "28 bold"), Triple("display", t.display, "40 bold"),
-        Triple("number22", t.number22, "22"), Triple("number44", t.number44, "44"), Triple("table14", t.table14, "14"),
+        Triple("numberDense", t.numberDense, "14"), Triple("numberHero", t.numberHero, "24"),
         Triple("cardTitle", t.cardTitle, "17"), Triple("bodyLarge", t.bodyLarge, "16"), Triple("body", t.body, "14"),
         Triple("caption", t.caption, "12"),
     ).forEach { (n, st, sz) -> Text("$n $sz  0123 Pikachu", style = st, color = MaterialTheme.colorScheme.onSurface) }
@@ -258,7 +258,7 @@ private fun Art() {
         }
         Spacer(Modifier.height(8.dp))
     }
-    H("Bitto")
+    H("Wardeko")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BittoPose.entries.forEach {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { BittoImage(it, 74.dp); Label(it.name) }

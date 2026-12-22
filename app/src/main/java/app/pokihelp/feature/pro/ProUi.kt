@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,61 +12,58 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.UsageFormat
-import app.pokihelp.core.data.meta.safeLink
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.ProIcons
+import app.pokihelp.core.designsystem.components.DataSourceLine
+import app.pokihelp.core.designsystem.components.DeltaText
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.domain.pro.Risk
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.brainui.SampleTag
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToLong
 
 /** "49.4%" with one decimal; under 0.1% reads "<0.1%". [p] is a share, 0..1. */
 fun percentText(p: Double): String = if (p < 0.001) "<0.1%" else String.format(Locale.ROOT, "%.1f%%", p * 100)
 
-/** "Up 3.1", "Down 1.2" or "New"; [delta] in share points (0.031 = 3.1). */
-fun trendText(kind: Mover, delta: Double): String = when (kind) {
-    Mover.RISING -> "Up ${points(delta)}"
-    Mover.FALLING -> "Down ${points(delta)}"
+/** "Up 3.1", "Down 1.2" or "New"; [delta] in share points (0.031 = 3.1), or ladder places when [places] ("Up 4"). */
+fun trendText(kind: Mover, delta: Double, places: Boolean = false): String = when (kind) {
+    Mover.RISING -> "Up ${if (places) placesText(delta) else points(delta)}"
+    Mover.FALLING -> "Down ${if (places) placesText(delta) else points(delta)}"
     Mover.NEW -> "New"
 }
 
-/** What TalkBack hears for [trendText]: "up 3.1 points". */
-fun trendSpoken(kind: Mover, delta: Double): String = when (kind) {
-    Mover.RISING -> "up ${points(delta)} points"
-    Mover.FALLING -> "down ${points(delta)} points"
+/** What TalkBack hears for [trendText]: "up 3.1 points", or "up 4 places" for ladder places. */
+fun trendSpoken(kind: Mover, delta: Double, places: Boolean = false): String = when (kind) {
+    Mover.RISING -> if (places) "up ${placesText(delta)} ${placesWord(delta)}" else "up ${points(delta)} points"
+    Mover.FALLING -> if (places) "down ${placesText(delta)} ${placesWord(delta)}" else "down ${points(delta)} points"
     Mover.NEW -> "new"
 }
 
 private fun points(delta: Double) = String.format(Locale.ROOT, "%.1f", kotlin.math.abs(delta) * 100)
+private fun placesText(delta: Double) = kotlin.math.abs(delta).roundToLong().toString()
+private fun placesWord(delta: Double) = if (kotlin.math.abs(delta).roundToLong() == 1L) "place" else "places"
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -85,9 +81,6 @@ fun usageSourceText(label: String, f: UsageFormat): String =
 fun shortSource(source: String): String =
     source.split(" · ").filterNot { it.endsWith(" battles") || RATING.matches(it) }.joinToString(" · ").ifBlank { source }
 
-/** "Smogon · Nov 2026": [shortSource] for a narrow line. */
-fun withoutRegulation(source: String): String = source.split(" · ").filterNot { it.startsWith("Reg ") }.joinToString(" · ")
-
 private val RATING = Regex("""\d+\+""")
 
 /** Who Smogon is and what "1630+" means, for players who have never heard of either. */
@@ -101,54 +94,19 @@ fun sourceNote(source: String): String? {
 }
 
 /**
- * Where numbers come from (spec 8.0), one compact row like the Meta tab's: info glyph, the short source, and a small 48dp
- * "Source" link that opens [url]. Tapping the text shows the full [source] and who it is, when there is more to show. Sample data
- * ([label] "Sample") shows the Sample tag instead.
+ * Where numbers come from (spec 8.0): a [DataSourceLine] with the short source, the details a tap opens and a "Source" link. When
+ * the usage is another regulation's than [selectedRegulation], its note leads the line. Sample data ([label] "Sample") shows the
+ * Sample tag instead.
  */
 @Composable
-fun SourceLine(label: String, source: String, url: String?, modifier: Modifier = Modifier) {
+fun SourceLine(
+    label: String, source: String, url: String?, modifier: Modifier = Modifier, dataRegulation: String? = null, selectedRegulation: String? = null,
+) {
     if (label == SAMPLE_LABEL) { // spec 8.0: the tag instead of the source
         SampleTag(modifier, label = SAMPLE_LABEL) // sample usage, even when the meta teams are real
         return
     }
-    val uri = LocalUriHandler.current
-    val c = MaterialTheme.colorScheme
-    val short = shortSource(source)
-    val expandable = short != source
-    var open by rememberSaveable(label, source) { mutableStateOf(false) }
-    val link = safeLink(url) // https on a known host only
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(
-                Modifier.weight(1f).heightIn(min = 48.dp)
-                    .then(
-                        if (expandable) Modifier.clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
-                            .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" }
-                        else Modifier,
-                    ),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                PixelIcon(PixelIcons.info, null, size = 16.dp, tint = c.onSurfaceVariant)
-                val body = MaterialTheme.pokiType.body
-                // One line: what doesn't fit is in the details a tap opens. A source without details wraps instead.
-                if (expandable) BoxWithConstraints(Modifier.weight(1f, fill = false)) {
-                    val measurer = rememberTextMeasurer()
-                    val fits = remember(short, body, constraints.maxWidth, measurer) { measurer.measure(short, body, softWrap = false, maxLines = 1).size.width <= constraints.maxWidth }
-                    Text(if (fits) short else withoutRegulation(short), style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else Text(short, Modifier.weight(1f, fill = false), style = body, color = c.onSurfaceVariant)
-                if (expandable) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
-            }
-            if (link != null) {
-                Box(
-                    Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open the source: $label") { runCatching { uri.openUri(link) } },
-                    contentAlignment = Alignment.Center,
-                ) { Text("Source", style = MaterialTheme.pokiType.body, color = c.primary, textDecoration = TextDecoration.Underline) }
-            }
-        }
-        if (open) Column(Modifier.padding(start = 22.dp, bottom = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOfNotNull(source, sourceNote(source)).forEach { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
-        }
-    }
+    DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed = shortSource(source), details = listOfNotNull(sourceNote(source)), label = label)
 }
 
 /** A turn idea's risk as icon + word: Low (check, good), Medium (minus, warn), High (warn, bad). */
@@ -163,29 +121,38 @@ fun RiskTag(risk: Risk, modifier: Modifier = Modifier) = when (risk) {
 @Composable
 fun HonestyNote(text: String, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-        PixelIcon(PixelIcons.info, null, Modifier.padding(top = 4.dp), size = 12.dp, tint = c.onSurfaceVariant)
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        PixelIcon(PixelIcons.info, null, Modifier.padding(top = 4.dp), size = Dense.glyph, tint = c.onSurfaceVariant)
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
     }
 }
 
-/** A usage move as glyph + word ("Up 3.1", "Down 1.2", "New"); TalkBack hears "up 3.1 points". */
+/** A usage move as "▲ +3.1", "▼ −1.2" or the new mark and "New"; TalkBack hears "up 3.1 points". [places]: a live ladder move, "Up 4". */
 @Composable
-fun TrendWord(kind: Mover, delta: Double, modifier: Modifier = Modifier) {
-    val icon = when (kind) { Mover.RISING -> ProIcons.trendUp; Mover.FALLING -> ProIcons.trendDown; Mover.NEW -> ProIcons.newMark }
+fun TrendWord(kind: Mover, delta: Double, modifier: Modifier = Modifier, places: Boolean = false) {
+    if (places && kind != Mover.NEW) {
+        // Ladder places, not share points: the word says so, in the same colours as a share move.
+        Text(
+            trendText(kind, delta, places = true), modifier.clearAndSetSemantics { contentDescription = trendSpoken(kind, delta, places = true) },
+            style = MaterialTheme.pokiType.numberDense, color = if (kind == Mover.RISING) MaterialTheme.pokiColors.success else MaterialTheme.colorScheme.error,
+            maxLines = 1, softWrap = false,
+        )
+        return
+    }
+    if (kind != Mover.NEW) { DeltaText(delta * 100, modifier); return } // share points, as the arrow and its colour say them
     Row(
         modifier.clearAndSetSemantics { contentDescription = trendSpoken(kind, delta) },
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelImage(icon, 16.dp, null)
-        Text(trendText(kind, delta), style = MaterialTheme.pokiType.table14)
+        PixelImage(ProIcons.newMark, 16.dp, null)
+        Text(trendText(kind, delta), style = MaterialTheme.pokiType.numberDense)
     }
 }
 
 /** A share as "49.4%" in the table number style. */
 @Composable
 fun PercentText(p: Double, modifier: Modifier = Modifier) =
-    Text(percentText(p), modifier.semantics { contentDescription = percentText(p).removeSuffix("%").replace("<", "under ") + " percent" }, style = MaterialTheme.pokiType.table14)
+    Text(percentText(p), modifier.semantics { contentDescription = percentText(p).removeSuffix("%").replace("<", "under ") + " percent" }, style = MaterialTheme.pokiType.numberDense)
 
 @Composable
 private fun ProUiSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

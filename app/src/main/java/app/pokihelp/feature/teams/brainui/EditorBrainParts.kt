@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,8 +25,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotState
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelText
@@ -74,8 +79,8 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, onTogg
             .clickable(role = Role.Button, onClick = onToggle),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            PixelText(title, maxLines = Int.MAX_VALUE)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PixelText(title, style = MaterialTheme.pokiType.label.forLabel(title), maxLines = Int.MAX_VALUE)
             if (summary != null) Text(summary, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
@@ -105,17 +110,19 @@ internal fun GradeSquare(view: GradeView) {
         Modifier.sizeIn(minWidth = 56.dp, minHeight = 56.dp).pixelSurface(shape = PixelShapes.c4, fill = bg, shadowOffset = 2.dp)
             .padding(horizontal = Spacing.xs).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
-    ) { Text(view.square, style = MaterialTheme.pokiType.number22, color = fg, maxLines = 1, softWrap = false) }
+    ) { Text(view.square, style = MaterialTheme.pokiType.numberDense, color = fg, maxLines = 1, softWrap = false) }
 }
 
-/** Grade square beside the headline and up to two highlight lines; one spoken sentence for the pair. */
+/** Grade square beside the headline and up to two highlight lines; one spoken sentence for the pair. [mascot]: the host keeps a mascot spot at the row's end, showing [cue] once it is not null. */
 @Composable
-internal fun GradeBlock(view: GradeView, highlights: List<Reason>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+internal fun GradeBlock(view: GradeView, highlights: List<Reason>, cue: MascotCue? = null, mascot: MascotState? = null) {
+    val block: @Composable RowScope.() -> Unit = {
         GradeSquare(view)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(view.headline, Modifier.semantics { contentDescription = view.spoken }, style = MaterialTheme.pokiType.cardTitle)
             ReasonList(highlights)
         }
     }
+    if (mascot == null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top, content = block)
+    else MascotRow(cue, mascot, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top, content = block)
 }

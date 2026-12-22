@@ -13,7 +13,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.PokiHelp">
-        <!-- singleTask: a share or pokepast.es link lands in the one Bitto window (onNewIntent), not a second copy. -->
+        <!-- singleTask: a share or pokepast.es link lands in the one Wardeko window (onNewIntent), not a second copy. -->
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

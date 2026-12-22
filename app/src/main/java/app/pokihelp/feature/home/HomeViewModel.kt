@@ -9,10 +9,14 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
+import app.pokihelp.core.data.meta.ShownUsage
+import app.pokihelp.core.data.meta.TopThreats
+import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.pro.MatchLogState
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.data.update.UpdateState
@@ -31,6 +35,7 @@ import app.pokihelp.feature.search.searchTools
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.teamListItems
 import app.pokihelp.feature.tracker.TrackerLoad
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +54,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -108,6 +114,12 @@ class HomeSources(
     val matches: Flow<MatchLogState> = flowOf(MatchLogState(emptyList())),
     val seasons: Flow<SeasonsState> = flowOf(SeasonsState(emptyList())),
     val save: suspend ((List<Team>) -> List<Team>) -> Boolean,
+    /** MetaRepository.shownUsage, for Meta now; [usage] stays the Smogon file for the glances' threat sets unless [liveThreats] answers. */
+    val shown: (doubles: Boolean) -> Flow<ShownUsage?> = { flowOf(null) },
+    /** MetaRepository.cachedLiveThreats: the live threat list from cached sets only (never a request); null keeps [threatIds] and [usage]. */
+    val liveThreats: suspend (doubles: Boolean) -> TopThreats? = { null },
+    /** MetaRepository.liveMovers: rank changes from the phone's own snapshots (local files only, never a request). */
+    val liveMovers: suspend (doubles: Boolean) -> LiveMovers? = { null },
 )
 
 /** Glances start this long after their inputs settle: the first frames come first, and a burst of store reads is one run. */
@@ -144,27 +156,57 @@ class HomeViewModel(
     private val usage: Flow<UsageFile?> = combine(from.usage, flow { emit(false); delay(LOAD_GRACE_MS); emit(true) }) { u, late -> u to (u != null || late) }
         .filter { it.second }.map { it.first }.distinctUntilChanged()
 
-    private class GlanceInputs(val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val threats: List<String>, val usage: UsageFormat?)
+    // The live data paired with its format, so a toggle never shows the other format's ranks for a frame. The glances read it
+    // too: live sets a threat surface cached make them look again.
+    private val shown = doubles.flatMapLatest { d -> from.shown(d).catch { emit(null) }.map { d to it } }
+
+    private class GlanceInputs(
+        val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val threats: List<String>, val usage: UsageFormat?, val label: String?, val updated: String?,
+    ) {
+        /** What a glance depends on: the threats' own sets, not the whole format, so a set merged for another species changes nothing. */
+        val key: List<Any?> = listOf(brain, doubles, threats, threats.map { id -> usage?.pokemon?.firstOrNull { it.id == id } }, label, updated)
+    }
+    private class GlanceRaw(val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val usage: UsageFile?)
     /** Glances for one set of inputs ([key]: brain, format, threats). Other inputs get a cache of their own, so a cancelled run's last write never reaches them. */
-    private class GlanceCache(val key: List<Any>) { val done = ConcurrentHashMap<HomeTeam, TeamGlance>() }
+    private class GlanceCache(val key: List<Any?>) { val done = ConcurrentHashMap<HomeTeam, TeamGlance>() }
     @Volatile private var glanceCache = GlanceCache(emptyList())
 
     /** The shown teams' glances, one after the other from the first card; a team that did not change is not worked out again. */
-    private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, doubles, usage) { t, brain, d, u ->
-        GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, from.threatIds(d), if (d) u?.doubles else u?.singles)
-    }.debounce(GLANCE_DEBOUNCE_MS).transformLatest { i ->
-        val key = listOfNotNull(i.brain, i.doubles, i.threats, i.usage)
+    private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, shown, usage) { t, brain, (d, _), u ->
+        GlanceRaw((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, u)
+    }.debounce(GLANCE_DEBOUNCE_MS).mapLatest { r ->
+        // After the debounce, so a burst of set merges reads the cache once.
+        val live = try { from.liveThreats(r.doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        val u = r.usage
+        if (live != null) GlanceInputs(r.teams, r.brain, r.doubles, live.ids, live.format, live.label, live.updated)
+        else GlanceInputs(r.teams, r.brain, r.doubles, from.threatIds(r.doubles), if (r.doubles) u?.doubles else u?.singles, u?.label?.takeIf { it != SAMPLE_LABEL }, null)
+    }.distinctUntilChanged { a, b -> a.teams == b.teams && a.key == b.key }.transformLatest { i ->
+        val key = i.key
         val cache = glanceCache.takeIf { it.key == key } ?: GlanceCache(key).also { glanceCache = it }
         cache.done.keys.retainAll(i.teams.toSet())
         emit(cache.done.toMap())
         val context = currentCoroutineContext()
         i.teams.filterNot(cache.done::containsKey).forEach { t ->
-            cache.done[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats, { context.ensureActive() }, i.usage)
+            cache.done[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats, { context.ensureActive() }, i.usage, i.label, i.updated)
             emit(cache.done.toMap())
         }
     }.catch { }
 
-    private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, doubles) { u, t, d -> metaNow(data, u, t, d) }.catch { emit(null) }
+    /** The last live movers read, by format and live day: [shown] emits on every set merge, and the snapshot file only changes with the day. */
+    @Volatile private var moversRead: Pair<Pair<Boolean, String?>, LiveMovers?>? = null
+
+    private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, shown) { u, t, ds -> Triple(u, t, ds) }
+        .mapLatest { (u, t, ds) ->
+            val (d, sh) = ds
+            val movers = if (sh?.live == true) liveMoversOf(d, sh.updated) else null
+            metaNow(data, u, t, d, sh, movers)
+        }.catch { emit(null) }
+
+    private suspend fun liveMoversOf(doubles: Boolean, updated: String?): LiveMovers? {
+        val key = doubles to updated
+        moversRead?.takeIf { it.first == key }?.let { return it.second }
+        return try { from.liveMovers(doubles).also { moversRead = key to it } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    }
 
     /** The phone's day and time zone, read again on each [onResume]. */
     private val clock = MutableStateFlow(today() to zone())

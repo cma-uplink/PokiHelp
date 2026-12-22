@@ -8,6 +8,7 @@ import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
 import app.pokihelp.core.domain.pro.ProFixtures
 import app.pokihelp.feature.teams.PasteFetch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -18,7 +19,9 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,7 +41,7 @@ class ReplayViewModelTest {
     @After fun tearDown() = releaseMain()
 
     private fun vm(reply: PasteFetch = PasteFetch.Text(json), name: String = "alice", saves: Boolean = true, unreadable: Int = 0) = ReplayViewModel(
-        RealData.data, { fetched += it; reply }, { ProFixtures.usage }, { name },
+        RealData.data, { fetched += it; reply }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { name },
         { change -> if (saves) { log = change(log); true } else false }, { "new-id" }, dispatcher, { unreadable },
     )
 
@@ -60,6 +63,16 @@ class ReplayViewModelTest {
         assertEquals(ReplayState.Problem(NOT_FOUND), other.state.value)
         val junk = vm(PasteFetch.Text("<html>")); junk.read(link)
         assertEquals(ReplayState.Problem(NOT_FOUND), junk.state.value)
+    }
+
+    @Test fun aPrivateReplayLinkReadsTheJsonThatCarriesTheBareId() {
+        // Showdown keeps the password apart from the id: the JSON for "<id>-<password>pw" says "id": "<id>".
+        val v = vm()
+        v.read("$link-abc123pw")
+        assertEquals("gen9championsvgc2026regmd-1000000001-abc123pw", fetched.last()) // the password goes into the fetch
+        assertEquals("gen9championsvgc2026regmd-1000000001", (v.state.value as ReplayState.Ready).review.id)
+        val other = vm(); other.read("replay.pokemonshowdown.com/gen9ou-5-abc123pw") // a JSON for another id
+        assertEquals(ReplayState.Problem(NOT_FOUND), other.state.value)
     }
 
     @Test fun theShowdownNamePicksTheSideAndSetsFollowIt() {
@@ -93,6 +106,32 @@ class ReplayViewModelTest {
         failing.saveToLog()
         assertEquals("Couldn't save to the match log.", failed.last().text)
         job.cancel(); job2.cancel()
+    }
+
+    @Test fun theSavedMessageWaitsForTheScreenThatComesBackAfterARotation() = runBlocking {
+        val v = vm()
+        v.read(link)
+        v.saveToLog() // nobody collects: the screen is being rebuilt
+        assertEquals(ReplayMessage("Saved to your match log.", "new-id", openNow = true), withTimeout(5_000) { v.messages.first() })
+    }
+
+    @Test fun anOlderReadStillLoadingNeverOverwritesANewerOne() {
+        val replies = ArrayDeque(listOf(CompletableDeferred<PasteFetch>(), CompletableDeferred()))
+        val gates = replies.toList()
+        val v = ReplayViewModel(RealData.data, { replies.removeFirst().await() }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher)
+        v.read("replay.pokemonshowdown.com/gen9ou-5")
+        v.read(link)
+        gates[1].complete(PasteFetch.Text(json))
+        gates[0].complete(PasteFetch.NotFound)
+        assertTrue(v.state.value is ReplayState.Ready)
+        // A text without a link stops the read still loading, so its replay doesn't show up over the message.
+        val gate = CompletableDeferred<PasteFetch>()
+        val w = ReplayViewModel(RealData.data, { gate.await() }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher)
+        w.read(link)
+        assertEquals(ReplayState.Loading, w.state.value)
+        w.read("no link here")
+        gate.complete(PasteFetch.Text(json))
+        assertEquals(ReplayState.Problem(NOT_A_LINK), w.state.value)
     }
 
     @Test fun aFullLogRefusesTheReplayInsteadOfDroppingTheOldestMatch() = runBlocking {
@@ -129,6 +168,70 @@ class ReplayViewModelTest {
         assertEquals(1, log.size)
         assertEquals(ReplayMessage("Already in your match log.", "from-the-other-screen"), messages.last())
         job.cancel()
+    }
+
+    @Test fun aMegaEvolvedPokemonAsksForItsBaseFormsSets() {
+        // The guesses read the base form (charizard): its live sets must be asked for, not only the Mega's.
+        val asked = mutableListOf<String>()
+        val v = ReplayViewModel(
+            RealData.data, { PasteFetch.Text(json) }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher,
+            loadSets = { _, ids -> asked += ids },
+        )
+        v.read(link)
+        assertTrue(asked.toString(), "charizard" in asked)
+        assertTrue(asked.toString(), "charizardmegay" in asked)
+        assertEquals(asked.distinct(), asked)
+    }
+
+    @Test fun theReviewShowsAtOnceAndRefinesWhenLiveSetsArrive() {
+        val smogon = app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon")
+        val live = app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, app.pokihelp.core.data.meta.BATTLE_DATA_NAME, "2026-12-22", app.pokihelp.core.data.meta.BATTLE_DATA_SITE)
+        var current = smogon
+        val gate = CompletableDeferred<Unit>()
+        val v = ReplayViewModel(RealData.data, { PasteFetch.Text(json) }, { _ -> current }, { "alice" }, { true }, { "new-id" }, dispatcher, loadSets = { _, _ -> gate.await() })
+        v.read(link)
+        val first = v.state.value as ReplayState.Ready // no wait for the battle-data requests
+        assertEquals(smogon, first.usage)
+        assertEquals(6, first.sets.size)
+        current = live
+        gate.complete(Unit)
+        val refined = v.state.value as ReplayState.Ready
+        assertEquals(live, refined.usage)
+        assertEquals(0, refined.review.mySide)
+        assertEquals(6, refined.sets.size)
+    }
+
+    /** Re-review N2: live sets landing while a side pick is still being worked out keep the pick, not the side shown before it. */
+    @Test fun theRefineKeepsASidePickStillInProgress() {
+        val work = kotlinx.coroutines.test.StandardTestDispatcher(dispatcher.scheduler)
+        val smogon = app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon")
+        val live = app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, app.pokihelp.core.data.meta.BATTLE_DATA_NAME, "2026-12-22", app.pokihelp.core.data.meta.BATTLE_DATA_SITE)
+        var current = smogon
+        val gate = CompletableDeferred<Unit>()
+        val v = ReplayViewModel(RealData.data, { PasteFetch.Text(json) }, { _ -> current }, { "alice" }, { true }, { "new-id" }, work, loadSets = { _, _ -> gate.await() })
+        v.read(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, (v.state.value as ReplayState.Ready).review.mySide)
+        current = live
+        gate.complete(Unit) // the sets land: the refine's read of the usage waits its turn on the work dispatcher
+        v.pickSide(1) // picked meanwhile: still being worked out, so state shows side 0 when the refine looks
+        dispatcher.scheduler.advanceUntilIdle()
+        val s = v.state.value as ReplayState.Ready
+        assertEquals(1, s.review.mySide)
+        assertEquals(live, s.usage)
+        v.pickSide(0)
+        v.linkTeam(null) // a link right after a pick keeps that pick
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, (v.state.value as ReplayState.Ready).review.mySide)
+    }
+
+    @Test fun aFailedSetLoadKeepsTheReview() {
+        val v = ReplayViewModel(
+            RealData.data, { PasteFetch.Text(json) }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher,
+            loadSets = { _, _ -> throw java.io.IOException("offline") },
+        )
+        v.read(link)
+        assertEquals("Smogon", (v.state.value as ReplayState.Ready).usage?.label)
     }
 
     @Test fun placeholdersAreNeverPickedAndSymbolNamesMatchExactly() {

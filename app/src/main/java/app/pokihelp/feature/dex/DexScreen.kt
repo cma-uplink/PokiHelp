@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -8,6 +10,8 @@ import app.pokihelp.feature.teams.SheetAction
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.VoxelIcons
 
 import app.pokihelp.core.designsystem.components.VoxelIcon
@@ -107,7 +111,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.TypeFilterButton
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.domain.QueryFilter
@@ -175,6 +178,7 @@ fun DexContent(
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
+    if (pokemonTab) HelpInTopBar(DEX_HELP)
     // Parsed once per keystroke; only the Pokémon tab understands filters.
     val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
     val rows = remember(data, f, parsed, owned, favourites) { dexRows(data, f, parsed, owned, favourites) }
@@ -219,7 +223,6 @@ fun DexContent(
             )
             // The header scrolls with the list on phones: a field scrolled away must not leave the recent list open.
             DisposableEffect(Unit) { onDispose { focused = false } }
-            if (pokemonTab) HelpButton(DEX_HELP)
         }
         // Only while typing: a field left focused after the keyboard closed must not keep pushing the list down.
         if (pokemonTab && focused && imeOpen && f.query.isEmpty()) {
@@ -227,7 +230,7 @@ fun DexContent(
         }
         SearchFilterChips(filters, { onQuery(removeToken(f.query, it)) }, rowPad.padding(bottom = Spacing.xs))
         emptyStatRange(filters)?.let { stat ->
-            Row(rowPad.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(rowPad.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.warn, null)
                 Text("No Pokémon fits both ${stat.label} filters. Remove one.", style = MaterialTheme.pokiType.body)
             }
@@ -245,14 +248,14 @@ fun DexContent(
         }
         if (!tight && f.tab == DexTab.POKEMON) SegmentedControl(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, rowPad,
-            showCheck = false, contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
+            contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
         )
         // One compact chip bar: each chip opens a small picker; what it adds shows as a removable chip above.
         if (!tight && pokemonTab) LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             item(key = "type") { TypeFilterButton(f.pokemonTypes.toSet(), { sheet = FilterKind.TYPE }) }
-            item(key = "stat") { AddChip("Stat", filters.any { it is QueryFilter.StatCompare }) { sheet = FilterKind.STAT } }
-            item(key = "move") { AddChip("Move", filters.any { it is QueryFilter.Learns }) { sheet = FilterKind.MOVE } }
-            item(key = "ability") { AddChip("Ability", filters.any { it is QueryFilter.HasAbility }) { sheet = FilterKind.ABILITY } }
+            item(key = "stat") { AddChip(FilterGroup.STAT, filters) { sheet = FilterKind.STAT } }
+            item(key = "move") { AddChip(FilterGroup.MOVE, filters) { sheet = FilterKind.MOVE } }
+            item(key = "ability") { AddChip(FilterGroup.ABILITY, filters) { sheet = FilterKind.ABILITY } }
             if (COLLECTION_READY) item(key = "owned") { PixelFilterChip("Owned", f.ownedOnly, onOwnedOnly, Modifier.semantics { contentDescription = "Only My Pokémon" }) }
             item(key = "favourites") { PixelFilterChip("Favourites", f.favouritesOnly, onFavouritesOnly, Modifier.semantics { contentDescription = "Only favourites" }) }
             if (WEAKNESS_READY) item(key = "matchup") { PixelFilterChip("By matchup", false, onOpenMatchFinder, Modifier.asButton("Find by matchup") { onOpenMatchFinder() }, leading = { PixelIcon(PixelIcons.shield, null) }) }
@@ -262,8 +265,8 @@ fun DexContent(
             items(CATEGORIES, key = { it }) { o -> PixelFilterChip(o, o in f.categories, { onCategory(o) }, Modifier.semantics { contentDescription = "Filter by category $o" }) }
         }
         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
-            rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-        ) { PixelIcon(PixelIcons.check, null); PixelText("Has all selected types") }
+            rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) { PixelIcon(PixelIcons.check, null); Text("Has all selected types", style = MaterialTheme.pokiType.body) }
     }
     val columns = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
 
@@ -274,17 +277,18 @@ fun DexContent(
         val scrollHeader = dexHeaderScrolls(maxHeight.value) || compact
         val tight = dexHeaderIsTight(maxWidth.value, LocalDensity.current.fontScale)
         Column(Modifier.fillMaxSize().imePadding()) {
-            PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
+            // A new tab starts unfocused: a field still focused from the last tab would raise the keyboard by itself.
+            PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) }, scrollable = true)
             if (!scrollHeader) header(tight)
 
             val empty: @Composable () -> Unit = {
                 // Spec 6.3: the Owned filter with nothing marked points at My Pokémon instead of "Nothing found".
                 if (pokemonTab && f.ownedOnly && owned.isEmpty()) EmptyState(
                     BittoPose.Searching, "No Pokémon marked", "You haven't marked any Pokémon yet.",
-                    action = { PixelButton("Open My Pokémon", onOpenCollection, icon = PixelIcons.dex) },
+                    action = { PixelButton("My Pokémon", onOpenCollection, icon = AppIcons[IconMeaning.Collection], spokenText = "Open My Pokémon") },
                 ) else if (pokemonTab && f.favouritesOnly && favourites.isEmpty()) EmptyState(
                     BittoPose.Searching, "No favourites yet", "Tap the star on a Pokémon's page to keep it here.",
-                    action = { PixelButton("Show all Pokémon", onFavouritesOnly) },
+                    action = { PixelButton("Show all", onFavouritesOnly, spokenText = "Show all Pokémon") },
                 ) else EmptyState(
                     BittoPose.NoResults, "Nothing found", "Check the spelling or clear filters.",
                     action = if (f.active) ({ PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
@@ -299,10 +303,10 @@ fun DexContent(
                 items(species, key = { it.id }) { s ->
                     Column {
                         PokemonListRow(
-                            s.num, s.name, s.types, s.spriteId, onClick = { openFromList(s.id) },
+                            s.num, displayName(s), s.types, s.spriteId, onClick = { openFromList(s.id) },
                             trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
                             trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
-                            owned = ownedKey(s) in owned, shortNumbers = true,
+                            owned = ownedKey(s) in owned,
                         )
                         DashedDivider()
                     }
@@ -322,6 +326,8 @@ fun DexContent(
     }
 
     val onAddFilter: (String) -> Unit = { token -> onQuery(addFilter(f.query, token, data)); sheet = null }
+    val onRemoveFilter: (QueryFilter) -> Unit = { onQuery(removeToken(f.query, it)) }
+    fun clearGroup(g: FilterGroup): () -> Unit = { onQuery(clearFilterGroup(f.query, g, data)) }
     when (sheet) {
         FilterKind.SORT -> PickSheet("Sort by", SORTS.mapIndexed { i, s -> s.first to SORT_SPOKEN[i] }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
         FilterKind.CATEGORY -> PickSheet("Move category", CATEGORIES.map { it to it }, { it in f.categories }, { sheet = null }, onPick = onCategory)
@@ -332,12 +338,18 @@ fun DexContent(
             SheetAction("Ability", PixelIcons.plus, "Pokémon that can have it") { sheet = FilterKind.ABILITY },
             if (COLLECTION_READY) SheetAction(if (f.ownedOnly) "Show all Pokémon" else "Owned only", if (f.ownedOnly) PixelIcons.cross else PixelIcons.check, "The ones you marked in My Pokémon") { onOwnedOnly() } else null,
             SheetAction(if (f.favouritesOnly) "Show all, not only favourites" else "Favourites only", if (f.favouritesOnly) PixelIcons.cross else PixelIcons.star, "The ones you starred") { onFavouritesOnly() },
-            if (WEAKNESS_READY) SheetAction("By matchup", PixelIcons.shield, "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
+            if (WEAKNESS_READY) SheetAction("By matchup", AppIcons[IconMeaning.Matchup], "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
         )) { if (sheet == FilterKind.ALL) sheet = null }
         FilterKind.TYPE -> TypePickerSheet(if (pokemonTab) f.pokemonTypes.toSet() else f.moveTypes, if (pokemonTab) MAX_POKEMON_TYPES else ALL_TYPES.size) { onTypes(it); sheet = null }
-        FilterKind.STAT -> StatFilterSheet(onAddFilter) { sheet = null }
-        FilterKind.MOVE -> NameFilterSheet("Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", onAddFilter) { sheet = null }
-        FilterKind.ABILITY -> NameFilterSheet("Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", onAddFilter) { sheet = null }
+        FilterKind.STAT -> StatFilterSheet(onAddFilter, { sheet = null }, filters.filter(FilterGroup.STAT::has), onRemoveFilter, clearGroup(FilterGroup.STAT))
+        FilterKind.MOVE -> NameFilterSheet(
+            "Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", onAddFilter, { sheet = null },
+            filters.filter(FilterGroup.MOVE::has), onRemoveFilter, clearGroup(FilterGroup.MOVE), rememberPopularIds(data, abilities = false),
+        )
+        FilterKind.ABILITY -> NameFilterSheet(
+            "Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", onAddFilter, { sheet = null },
+            filters.filter(FilterGroup.ABILITY::has), onRemoveFilter, clearGroup(FilterGroup.ABILITY), rememberPopularIds(data, abilities = true),
+        )
         null -> Unit
     }
     data.movesById[moveId]?.let { m ->
@@ -381,15 +393,22 @@ internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T
 
 /** "+ Stat": opens its picker; highlighted while a filter of that kind is set. Reads as a button. */
 @Composable
-private fun AddChip(label: String, on: Boolean, onClick: () -> Unit) =
-    PixelFilterChip(label, on, onClick, Modifier.asButton("Add a ${label.lowercase()} filter", onClick), leading = { PixelIcon(PixelIcons.plus, null) })
+private fun AddChip(group: FilterGroup, filters: List<QueryFilter>, onClick: () -> Unit) {
+    // Set, the chip names what is set and its sheet can remove it; the + only shows while there is nothing to remove.
+    val on = filters.any(group::has)
+    val text = filterChipLabel(group, filters)
+    PixelFilterChip(
+        text, on, onClick, Modifier.asButton(if (on) "$text. Change or remove" else "Add a ${group.label.lowercase()} filter", onClick),
+        leading = if (on) null else ({ PixelIcon(PixelIcons.plus, null) }),
+    )
+}
 
 @Composable
 private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInChampions: Boolean = false, leading: (@Composable () -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
+            .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
@@ -420,7 +439,7 @@ private fun SheetList(title: String, listTitle: String, list: List<Species>, onO
             }
         }
         items(list, key = { it.id }) { s ->
-            PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpen(s.id) })
+            PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onOpen(s.id) })
             DashedDivider()
         }
     }
@@ -429,11 +448,11 @@ private fun SheetList(title: String, listTitle: String, list: List<Species>, onO
 internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit) =
     SheetList(m.name, "Learned by ${learners.size}", learners, onOpen) {
         TypeChipFlow(gap = 8.dp) {
-            TypeChip(m.type, size = ChipSize.Md); MoveCategoryTile(m.category)
+            TypeChip(m.type, size = ChipSize.Full); MoveCategoryTile(m.category)
             Text(
                 "Power ${if (m.power > 0) m.power else "—"} · Acc ${m.accuracy ?: "—"} · PP ${m.pp}",
                 Modifier.semantics { contentDescription = "Power ${if (m.power > 0) m.power else "none"}, accuracy ${m.accuracy ?: "never misses"}, ${m.pp} PP" },
-                style = MaterialTheme.pokiType.table14,
+                style = MaterialTheme.pokiType.numberDense,
             )
         }
         Text(m.desc.ifBlank { "No additional effect." }, style = MaterialTheme.pokiType.body)
@@ -448,7 +467,7 @@ fun MovePage(data: GameData, moveId: String, onOpenPokemon: (String) -> Unit) {
 
 /** Cross icon and words: this ability is in Gen 9 but not in Champions yet (the damage calc can still try it). */
 @Composable
-internal fun NotInChampionsTag() = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun NotInChampionsTag() = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
     PixelIcon(PixelIcons.cross, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Not in Champions yet", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

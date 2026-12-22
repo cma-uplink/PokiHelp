@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.spriteFrameFill
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.groundShadowSpan
 import app.pokihelp.core.designsystem.snapPx
@@ -128,7 +129,7 @@ fun SpriteSlot(
     Box(
         modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }
             .pixelSurface(
-                shape = if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4, fill = containerColor ?: t.tint,
+                shape = if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4, fill = containerColor ?: spriteFrameFill(primaryType, dark),
                 borderColor = MaterialTheme.colorScheme.outline, shadowColor = MaterialTheme.pokiColors.shadow, shadowOffset = 2.dp,
                 bevel = false, bevelHi = MaterialTheme.pokiColors.bevelHi, bevelLo = MaterialTheme.pokiColors.bevelLo,
                 depth = SlabDepth.Low, ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, t.rim, MaterialTheme.colorScheme.outline),

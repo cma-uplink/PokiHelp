@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.AppIdentity
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,7 +70,7 @@ fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
     val score by vm.score.collectAsStateWithLifecycle()
     when (val s = state) {
         null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).heightIn(min = 240.dp))
-        DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen Bitto, then try again.")
+        DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
         DiffUi.TeamMissing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
         DiffUi.VersionMissing -> EmptyState(BittoPose.NoResults, "Version not found", "It may be older than the 40 versions kept. Name a version to keep it.")
         is DiffUi.Ready -> TeamDiffContent(s, score, data)
@@ -89,7 +91,7 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
         if (score != null) SectionCard("Team grade") {
             fun points(x: Double) = x.roundToInt()
             val line = "Score ${points(score.before.total)} → ${points(score.after.total)}"
-            Text(line, Modifier.clearAndSetSemantics { contentDescription = spokenArrows(line) }, style = MaterialTheme.pokiType.number22)
+            Text(line, Modifier.clearAndSetSemantics { contentDescription = spokenArrows(line) }, style = MaterialTheme.pokiType.numberDense)
             if (score.before.grade != null || score.after.grade != null) {
                 val (was, now) = score.before.grade?.label to score.after.grade?.label
                 // A grade needs six Pokémon, so one side can have none.
@@ -107,7 +109,7 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
         state.diff.slots.forEach { slot ->
             PixelCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    data?.speciesById?.get(slot.speciesId)?.let { SpriteSlot(it.spriteId, it.types.first(), 40.dp, contentDescription = null) }
+                    data?.speciesById?.get(slot.speciesId)?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, contentDescription = null) }
                     Text(breakAfterHyphen(slot.name), Modifier.weight(1f).realName(slot.name), style = MaterialTheme.pokiType.cardTitle)
                 }
                 slot.changes.forEach { ChangeLine(it) }

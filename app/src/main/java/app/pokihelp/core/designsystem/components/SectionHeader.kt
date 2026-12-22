@@ -3,6 +3,7 @@ package app.pokihelp.core.designsystem.components
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.Dense
 import androidx.compose.material3.MaterialTheme
+import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /**
- * Screen section header: optional voxel identity icon, then the eyebrow style in caps (chrome, clamped at 1.15x); one TalkBack
+ * Screen section header: optional voxel identity icon, then the eyebrow style in caps (grows to 1.3x); one TalkBack
  * heading; [Rhythm.header] below (Pro mode: [Dense.headerGap]). Wraps at words, never truncates. [trailing] is the section's one small action, at the end of
  * the row. Put it and its content in one Column, so a list's own spacing does not add to the gap.
  */
@@ -40,7 +41,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, icon: ImageVector
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             if (icon != null) VoxelIcon(icon, null)
-            PixelText(text.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrow, maxLines = Int.MAX_VALUE, spokenText = text)
+            text.uppercase().let { caps -> PixelText(caps, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrowNow(caps), maxLines = Int.MAX_VALUE, spokenText = text) }
         }
         trailing?.invoke()
     }

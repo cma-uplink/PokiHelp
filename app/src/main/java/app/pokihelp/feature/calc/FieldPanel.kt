@@ -4,10 +4,8 @@ import app.pokihelp.core.designsystem.Spacing
 
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import androidx.compose.ui.graphics.vector.ImageVector
 
-import app.pokihelp.core.designsystem.components.VoxelIcon
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -29,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
@@ -56,7 +55,6 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            VoxelIcon(VoxelIcons.types, null)
             // "Field  Doubles · Sun" on one line when it fits; the summary drops below as a whole when it does not.
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -116,7 +114,7 @@ private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected:
 
 @Composable
 private fun ChipLabel(text: String) =
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) // form label: Inter (F3)
 
 @Composable
 private fun ToggleChip(text: String, icon: ImageVector?, selected: Boolean, onToggle: (Boolean) -> Unit) {

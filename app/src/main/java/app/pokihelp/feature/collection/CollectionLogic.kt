@@ -10,7 +10,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.feature.dex.displayName
+import app.pokihelp.core.domain.displayName
 
 /** Spec 6.1: oldest first, then id. */
 fun sortedEntries(entries: List<OwnedEntry>): List<OwnedEntry> = entries.sortedWith(compareBy({ it.addedAt }, { it.speciesId }))
@@ -108,7 +108,7 @@ fun mergeOwned(existing: List<OwnedEntry>, restored: List<OwnedEntry>, newId: ()
 
 /** "Garchomp: Mega Garchomp with Garchompite". */
 data class MegaRow(val base: Species, val mega: Species, val itemName: String) {
-    val text: String get() = "${base.name}: ${displayName(mega)} with $itemName"
+    val text: String get() = "${displayName(base)}: ${displayName(mega)} with $itemName"
 }
 
 data class TypeCount(val type: String, val owned: Int, val total: Int)

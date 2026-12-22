@@ -14,6 +14,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.pokihelp.core.data.meta.asBestPair
 import java.io.File
 
 /** Release J calc polish (spec 4, B1, B4): field abilities, status rules, meta sets, Showdown text, compare, spread, reverse. */
@@ -64,8 +65,8 @@ class CalcPolishTest {
         val set = metaSet(data, f, zard)!!
         assertEquals("charizardmegay", set.speciesId)
         assertEquals(species("charizardmegay").megaItem, set.item)
-        val s = buildState(d, data, usage = usage)
-        assertEquals("Showdown ladder, Nov 2026", s.meta!!.source)
+        val s = buildState(d, data, usage = usage.asBestPair())
+        assertEquals("Smogon, Nov 2026", s.meta!!.source) // named as the other screens name the Smogon file
         assertNotNull(s.meta.attacker)
         assertEquals("Sample", metaSourceText("Sample", "2026-11"))
         assertNull(buildState(d, data).meta)
@@ -125,7 +126,7 @@ class CalcPolishTest {
     }
 
     @Test fun speedShareComesFromUsage() {
-        val m = buildState(d, data, usage = usage).metaSpeed!!
+        val m = buildState(d, data, usage = usage.asBestPair()).metaSpeed!!
         assertEquals(50, m.total)
         assertTrue(metaSpeedText(m).matches(Regex("Outspeeds \\d+% of the top 50")))
     }
@@ -186,7 +187,7 @@ class CalcPolishTest {
     }
 
     @Test fun trickRoomFlipsTheSpeedShare() {
-        val m = buildState(d, data, usage = usage).metaSpeed!!
+        val m = buildState(d, data, usage = usage.asBestPair()).metaSpeed!!
         assertTrue(metaSpeedText(m, trickRoom = true).startsWith("Trick Room: moves before "))
     }
 }

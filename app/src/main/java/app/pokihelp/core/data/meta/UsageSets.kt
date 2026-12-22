@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.meta
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Rules
@@ -55,7 +56,7 @@ data class ThreatSet(val mon: UsageMon, val slot: TeamSlot, val label: String) /
 /** The [n] most used entries that resolve in [data], by rank, Megas as their own rows. */
 fun threatSets(format: UsageFormat, data: GameData, n: Int): List<ThreatSet> =
     format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).asSequence()
-        .mapNotNull { m -> topSet(m, data)?.let { slot -> ThreatSet(m, slot, battleSpecies(data, slot)?.name ?: m.id) } }
+        .mapNotNull { m -> topSet(m, data)?.let { slot -> ThreatSet(m, slot, battleSpecies(data, slot)?.let(::displayName) ?: m.id) } }
         .take(n).toList()
 
 /** A team-preview species and its Mega entries (base first), e.g. charizard -> [charizard, charizardmegax, charizardmegay]. */
@@ -63,7 +64,8 @@ fun previewGroup(format: UsageFormat, baseId: String): List<UsageMon> =
     format.pokemon.filter { it.id == baseId || it.base == baseId }.sortedWith(compareBy({ it.id != baseId }, { it.rank }, { it.id }))
 
 enum class Mover { RISING, FALLING, NEW }
-data class MoverRow(val mon: UsageMon, val kind: Mover, val delta: Double) // delta in share points (0.031 = +3.1)
+/** [delta] in share points (0.031 = +3.1); when [places] it is ladder places instead (4.0 = up 4), for live data, which has no shares. */
+data class MoverRow(val mon: UsageMon, val kind: Mover, val delta: Double, val places: Boolean = false)
 
 private const val MOVE_MIN = 0.005 - 1e-9 // shares are stored rounded: 0.005 must count
 private const val NEW_MIN = 0.01 - 1e-9

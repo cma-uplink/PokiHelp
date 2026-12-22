@@ -1,5 +1,6 @@
 package app.pokihelp.feature.promode
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,19 +34,17 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.designsystem.LabelSp
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.koBandOf
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
+import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.badgeText
@@ -95,19 +92,16 @@ fun statsRowFitsOneLine(namePx: Float, cellPx: Float, availablePx: Float): Boole
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
     val r = state.result
-    val dense = LocalDenseTokens.current
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
-    Card(
-        modifier.fillMaxWidth(), shape = PixelShapes.c8,
-        colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
-    ) {
-        Column(Modifier.padding(narrowPad(dense.cardPad, dense.cardPadNarrow)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // The same hero as the standard result: tonal fill and the KO band, no gold, so the HP track and Sitrus tick read in both themes.
+    val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).band
+    PixelCard(modifier, kind = CardKind.Hero, band = band) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                headline(state.attacker.species.name, state.move.name, state.defender.species.name),
-                Modifier.semantics { heading() }, style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
+                headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
+                Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle,
             )
             // The range keeps its normal headline size (pro mode never shrinks text); the row is laid out around it.
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
@@ -115,15 +109,15 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true)
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
                 Row(
                     Modifier.heightIn(min = 32.dp).semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" },
-                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PixelIcon(PixelIcons.bolt, null)
                     Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
                 }
-                Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+                Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
             }
             HpRollBar(r, state.sitrus)
             RollsList(rollGroups(r))
@@ -131,7 +125,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             state.applied?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             state.setterNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             state.warning?.let { w ->
-                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PixelIcon(PixelIcons.warn, null)
                     Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
@@ -148,16 +142,16 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val rows = listOf(
-        Triple(state.attacker.species.name, state.attacker.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = true)),
-        Triple(state.defender.species.name, state.defender.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = false)),
+        Triple(displayName(state.attacker.species), state.attacker.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = true)),
+        Triple(displayName(state.defender.species), state.defender.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = false)),
     )
     val cellGap = Spacing.xs
     val (namePx, cellPx) = remember(rows.map { it.first }, t, measurer, density) {
         val name = rows.maxOf { measurer.measure(it.first, t.body, maxLines = 1).size.width }.toFloat()
-        val cell = measurer.measure("888", t.table14, maxLines = 1).size.width.toFloat()
+        val cell = measurer.measure("888", t.numberDense, maxLines = 1).size.width.toFloat()
         name + with(density) { Spacing.sm.toPx() } to cell + with(density) { cellGap.toPx() }
     }
-    SectionCard("Level 50 stats", modifier, icon = VoxelIcons.tiers) {
+    SectionCard("Level 50", modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val oneLine = statsRowFitsOneLine(namePx, cellPx, constraints.maxWidth.toFloat())
             val nameW = with(density) { namePx.toDp() }
@@ -165,7 +159,8 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
                 // Header: the stat names over their columns.
                 Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
                     if (oneLine) Spacer(Modifier.width(nameW))
-                    val header = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp).copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Inter body, not the pixel face: secondary labels never use Departure below 14sp (F3).
+                    val header = t.body.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Stat.entries.forEach { s -> Cell(s.short, header) }
                 }
                 rows.forEach { (name, stats, used) ->
@@ -175,7 +170,7 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             if (oneLine) Text(name, Modifier.width(nameW), style = t.body)
                             Stat.entries.forEach { s ->
-                                Cell(stats[s].toString(), t.table14.copy(fontWeight = if (s in used) FontWeight.SemiBold else FontWeight.Normal))
+                                Cell(stats[s].toString(), t.numberDense.copy(fontWeight = if (s in used) FontWeight.SemiBold else FontWeight.Normal))
                             }
                         }
                     }
@@ -195,7 +190,7 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, onSelect
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = screenPadding())) {
-        SectionHeader("Same hit, different item", icon = VoxelIcons.bag)
+        SectionHeader("Other items")
         Column(Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { i, o ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)
@@ -210,7 +205,7 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, onSelect
                         Text(o.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                         Text(o.verdict, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     }
-                    Text(formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, softWrap = false)
+                    Text(formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, softWrap = false)
                 }
             }
         }

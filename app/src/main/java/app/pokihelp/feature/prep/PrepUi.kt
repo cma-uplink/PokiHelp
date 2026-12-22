@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,8 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
@@ -56,30 +56,22 @@ internal fun rememberDoubles(): Boolean? {
     return format?.let { it == BattleFormat.DOUBLES }
 }
 
-/** The usage file and the format for [doubles], live; null until loaded or when there is none. */
-@Composable
-internal fun rememberUsage(doubles: Boolean): Pair<UsageFile, UsageFormat>? {
-    val file by LocalAppContainer.current.meta.usage.collectAsStateWithLifecycle()
-    val f = file ?: return null
-    return (if (doubles) f.doubles else f.singles)?.let { f to it }
-}
-
 /** Sprite, name, build line and where it came from, with an optional "Change" button. */
 @Composable
 internal fun SetHeader(data: GameData, side: Side, source: String, onChange: (() -> Unit)?) {
     val species = data.speciesById[side.speciesId] ?: return
     val body: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("${side.nature.displayName} · ${itemName(data, side.item)}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     val title: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
-            Text(breakAfterHyphen(species.name), style = MaterialTheme.pokiType.cardTitle)
+            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
+            Text(breakAfterHyphen(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
         }
     }
-    if (onChange != null) ActionRow("Change", onChange, spokenButton = "Change ${species.name}", stackUnder = 200.dp, below = body) { title() }
-    else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { title(); body() }
+    if (onChange != null) ActionRow("Change", onChange, spokenButton = "Change ${displayName(species)}", stackUnder = 200.dp, below = body) { title() }
+    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { title(); body() }
 }

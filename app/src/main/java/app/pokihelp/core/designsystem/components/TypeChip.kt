@@ -1,8 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.LabelSp
-import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +22,8 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -46,10 +46,10 @@ import app.pokihelp.core.domain.ALL_TYPES
 import kotlin.math.ceil
 
 /**
- * Md is the 24dp handoff chip; Sm (density pass) is a 20dp chip with an 11sp label for list rows and dense cards. [symbol] is
- * the box its [TypeIcon] is picked for: it draws 11-16dp tall in Sm and up to 18dp in Md, inside the chip's border.
+ * Full is the 24dp chip with the type's name; Symbol is the 16dp symbol alone, for dense rows (it is spoken as the type's name).
+ * [symbol] is the box its [TypeIcon] is picked for: up to 18dp in Full, inside the chip's border.
  */
-enum class ChipSize(val height: Dp, val symbol: Dp) { Sm(20.dp, 14.dp), Md(24.dp, 16.dp) }
+enum class ChipSize(val height: Dp, val symbol: Dp) { Full(24.dp, 16.dp), Symbol(16.dp, 16.dp) }
 
 /** Between a type's symbol and its name. */
 private val SYMBOL_GAP = 3.dp
@@ -66,11 +66,16 @@ internal const val LABEL_LETTER_EM = 7f / 11f + 0.01f
 /**
  * Always shows the type name, so color is never the only signal. 2dp bottom bevel in the type's rim color. The type's symbol
  * goes before the name; it is dropped where the longest type name would not fit beside it (so chips in equally wide columns
- * agree), or when [symbol] is false. Put chips that share a line in a [TypeChipFlow]; rows of a list decide once, with
- * [rowShowsSymbols], and cards with [groupsShowSymbols].
+ * agree), or when [symbol] is false. Put chips that share a line in a [TypeChipFlow]; cards decide once with
+ * [groupsShowSymbols].
  */
 @Composable
-fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipSize.Md, symbol: Boolean = true) {
+fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipSize.Full, symbol: Boolean = true) {
+    if (size == ChipSize.Symbol) {
+        // No box and no name: the symbol is the whole chip, so it always shows.
+        TypeIcon(type, modifier.layoutId(CHIP_ID).semantics { contentDescription = type.replaceFirstChar { it.uppercase() } }, size.symbol)
+        return
+    }
     val c = LocalPokiTypeColors.current[type]
     val ext = MaterialTheme.pokiColors
     val outline = MaterialTheme.colorScheme.outline
@@ -79,23 +84,18 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
             shape = PixelShapes.c2, fill = c.chip, borderColor = outline, shadowColor = ext.shadow, shadowOffset = 2.dp,
             bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = SlabDepth.Low, ramp = SlabRamp(ext.bevelHi, c.accent, c.rim, outline),
-        ).padding(horizontal = chipPad(size)),
+        ).padding(horizontal = chipPad()),
         contentAlignment = Alignment.Center,
     ) {
         val label = MaterialTheme.pokiType.label
         SymbolAndName(type, size.symbol, symbol) {
-            PixelText(
-                type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() },
-                style = if (size == ChipSize.Sm) label.scaledBy(SM_LABEL) else label,
-            )
+            PixelText(type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() }, style = label)
         }
     }
 }
 
-private const val SM_LABEL = 11f / LabelSp
-
 @Composable
-private fun chipPad(size: ChipSize): Dp = if (size == ChipSize.Sm) narrowPad(6.dp, 4.dp) else narrowPad(8.dp, 6.dp)
+private fun chipPad(): Dp = narrowPad(8.dp, 6.dp)
 
 /**
  * A chip with a small [mark] after it ("immune thanks to an ability"), as one item of a [TypeChipFlow]. The mark keeps its size;
@@ -179,26 +179,14 @@ internal fun groupsFitSymbols(groups: List<List<String>>, letterPx: Float, padPx
 }
 
 @Composable
-private fun smLetter(): TextUnit = MaterialTheme.pokiType.label.fontSize * (SM_LABEL * LABEL_LETTER_EM)
+private fun chipLetter(): TextUnit = MaterialTheme.pokiType.label.fontSize * LABEL_LETTER_EM
 
-/** Two Sm chips of the longest type names with their symbols, [gapPx] apart. */
-internal fun pairPx(letterPx: Float, padPx: Int, symbolPx: Int, gapPx: Int): Int = 2 * (ceil(LONGEST_TYPE * letterPx).toInt() + 2 * padPx + symbolPx) + gapPx
-
-/** [pairPx] here and now: what a list's rows need for their chips to show symbols on one line ([rowShowsSymbols]). */
-@Composable
-internal fun widestPairPx(): Int {
-    val letter = smLetter()
-    val pad = chipPad(ChipSize.Sm)
-    val symbol = chipSymbolWidth(ChipSize.Sm)
-    return with(LocalDensity.current) { pairPx(letter.toPx(), pad.roundToPx(), symbol.roundToPx(), 6.dp.roundToPx()) }
-}
-
-/** One answer for a card whose Sm chips wrap in [width] on every row: all its [groups] of types show symbols, or none do. */
+/** One answer for a card whose Full chips wrap in [width] on every row: all its [groups] of types show symbols, or none do. */
 @Composable
 internal fun groupsShowSymbols(groups: List<List<String>>, width: Dp, gap: Dp = 6.dp): Boolean {
-    val letter = smLetter()
-    val pad = chipPad(ChipSize.Sm)
-    val symbol = chipSymbolWidth(ChipSize.Sm)
+    val letter = chipLetter()
+    val pad = chipPad()
+    val symbol = chipSymbolWidth(ChipSize.Full)
     val density = LocalDensity.current
     return remember(groups, width, gap, letter, pad, symbol, density) {
         with(density) { groupsFitSymbols(groups, letter.toPx(), pad.roundToPx(), symbol.roundToPx(), gap.roundToPx(), width.roundToPx()) }

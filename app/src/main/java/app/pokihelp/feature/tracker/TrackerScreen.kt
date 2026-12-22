@@ -1,5 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -22,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,17 +56,23 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.LocalMetaSource
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.loadWhenRanked
+import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.BestUsagePair
+import kotlinx.coroutines.flow.flowOf
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.mascotRowFits
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -78,6 +88,7 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.feature.battle.filledCount
@@ -126,33 +137,46 @@ private val BATTLE_HELP = HelpTopic(
     "Garchomp moved before your 150-Speed Kingambit: Choice Scarf goes up.",
 )
 
-/** P6, route TRACKER (spec 8.4, 8.5): set up, team preview, then the battle log with live numbers and turn ideas. */
+/**
+ * P6, route TRACKER (spec 8.4, 8.5): set up, team preview, then the battle log with live numbers and turn ideas. [newestData] only
+ * starts the view model: the screen then keeps that data (see the key below).
+ */
 @Composable
-fun TrackerScreen(data: GameData, teamId: String?, onOpenPokemon: (String) -> Unit, onOpenMatch: (String) -> Unit, onSwitchTool: (String) -> Unit) {
+fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String) -> Unit, onOpenMatch: (String) -> Unit, onSwitchTool: (String) -> Unit) {
     val container = LocalAppContainer.current
     val appContext = LocalContext.current.applicationContext
     val vm: TrackerViewModel = viewModel(
-        key = "tracker-${data.dataVersion}",
+        // Not keyed by the data version: new game data arriving mid-battle would make a new view model and drop an HP being typed.
+        // The battle keeps the data it opened with until the screen is left.
+        key = "tracker",
         factory = viewModelFactory {
             initializer {
                 TrackerViewModel(
-                    data, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), container.meta.usage,
+                    newestData, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(newestData), flowOf(null), // the guesses read best below, never the Smogon file alone
                     container.preferences.format, TrackerStore(appContext.trackerDataStore), container.matches, container.appScope, teamId,
+                    best = container.meta.bestUsageFlow(newestData),
                 )
             }
         },
     )
+    val data = vm.data
     val load by vm.load.collectAsStateWithLifecycle()
     val current by vm.current.collectAsStateWithLifecycle()
     val beliefs by vm.beliefs.collectAsStateWithLifecycle()
-    val usage by vm.usage.collectAsStateWithLifecycle(null)
+    val usage by vm.bestUsage.collectAsStateWithLifecycle(null)
     // The session and its replay are always the latest; only the guesses may lag a moment.
     val st = remember(current, beliefs) { vm.stateOf(current, beliefs) }
     val teams by remember(vm) { vm.teams }.collectAsStateWithLifecycle(emptyList())
     val resume by vm.resumePrompt.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val lastSaved by vm.lastSaved.collectAsStateWithLifecycle()
+    val lastResult by vm.lastResult.collectAsStateWithLifecycle()
+    // Held for the whole screen: the spot leaves during a live battle, and the result after it is still a fresh change.
+    val mascot = rememberMascotState(MascotScreen.TRACKER)
     val s = st?.session
+    // The tracker was opened: live sets for the top list and for the Pokémon they brought.
+    val brought = s?.oppPreview?.filterNotNull().orEmpty()
+    if (s != null) LaunchedEffect(container, data, s.doubles, brought) { loadWhenRanked(container.meta, container.appScope, data, s.doubles, TOP_THREATS, brought) }
     val battle = s?.stage == TrackerStage.BATTLE && !resume && s.game.result == null
     // Each stage and game starts at its top, not where the last one was scrolled to.
     val scroll = key(s?.stage, s?.gameNumber, resume) { rememberScrollState() }
@@ -161,13 +185,27 @@ fun TrackerScreen(data: GameData, teamId: String?, onOpenPokemon: (String) -> Un
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.commitTyped() }
     Column(Modifier.fillMaxSize()) {
         if (battle) ProSwitchBar(Routes.TRACKER, onSwitchTool)
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            // The header row's width, to know before laying it out whether the spot shows: an empty row would still add a gap.
+            val spotFits = mascotRowFits(minOf(maxWidth, MaxContentWidth) - screenPadding() * 2)
             Column(
                 Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(scroll)
                     .padding(horizontal = screenPadding()).padding(top = if (battle) 0.dp else Spacing.md, bottom = Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(BLOCK_GAP),
             ) {
-                message?.let { MessageCard(it, if (lastSaved != null && RANKED_READY) ({ onOpenMatch(lastSaved!!) }) else null, vm::onMessageShown) }
+                val showMessage: @Composable (Modifier) -> Unit = { m ->
+                    message?.let { MessageCard(it, if (lastSaved != null && RANKED_READY) ({ onOpenMatch(lastSaved!!) }) else null, vm::onMessageShown, m) }
+                }
+                // The header: the mascot at the end, beside a message when there is one. Not before the battle is read, nor in a live battle.
+                val header = s?.let { trackerHeader(it.stage, it.game.result != null, load != null && !resume, spotFits, message != null) }
+                    ?: if (message != null) TrackerHeader.MESSAGE else TrackerHeader.NONE
+                when (header) {
+                    TrackerHeader.MASCOT -> MascotRow(trackerSpotCue(s!!.stage, s.id, s.game.result, lastResult), mascot) {
+                        if (message != null) showMessage(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                    }
+                    TrackerHeader.MESSAGE -> showMessage(Modifier)
+                    TrackerHeader.NONE -> {}
+                }
                 when {
                     load != null && current != null && current?.read == null -> {
                         HonestyNote(BROKEN_LOG)
@@ -193,7 +231,7 @@ fun TrackerScreen(data: GameData, teamId: String?, onOpenPokemon: (String) -> Un
 }
 
 @Composable
-private fun MessageCard(text: String, onOpen: (() -> Unit)?, onDismiss: () -> Unit) = PixelCard {
+private fun MessageCard(text: String, onOpen: (() -> Unit)?, onDismiss: () -> Unit, modifier: Modifier = Modifier) = PixelCard(modifier) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         if (onOpen != null) PixelButton("Open", onOpen, style = PixelButtonStyle.Secondary, spokenText = "Open the saved match")
@@ -203,7 +241,7 @@ private fun MessageCard(text: String, onOpen: (() -> Unit)?, onDismiss: () -> Un
 
 @Composable
 private fun ResumeCard(data: GameData, s: TrackerSession, onResume: () -> Unit, onEnd: () -> Unit) {
-    SectionCard("Battle in progress", icon = VoxelIcons.teams) {
+    SectionCard("Battle in progress") {
         val vs = s.oppPreview.filterNotNull().joinToString(", ") { name(data, it) }
         Text(listOfNotNull(s.teamName.ifBlank { null }, vs.ifEmpty { null }?.let { "vs $it" }).joinToString(" "), style = MaterialTheme.pokiType.body)
         Text(
@@ -217,6 +255,9 @@ private fun ResumeCard(data: GameData, s: TrackerSession, onResume: () -> Unit, 
     }
 }
 
+/** "Pick your lead" for one, "Pick their 2 leads" for more: the Start battle reason names the count only when it is plural. */
+internal fun pickLeadsText(n: Int, whose: String): String = if (n == 1) "Pick $whose lead" else "Pick $whose $n leads"
+
 @Composable
 internal fun SubHeading(text: String) = Text(text, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
 
@@ -229,19 +270,20 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
     var pasting by rememberSaveable { mutableStateOf(false) }
     val roster = remember(data) { teamRoster(data) }
     val eligible = teams.filter { filledCount(it.slots) >= pickCount(s.doubles) }
-    SectionCard("Your team", icon = VoxelIcons.teams, trailing = { HelpButton(SETUP_HELP) }) {
+    HelpInTopBar(SETUP_HELP)
+    SectionCard("Your team") {
         SegmentedControl(listOf("Doubles", "Singles"), if (s.doubles) 0 else 1, { vm.onFormat(it == 0) })
         if (eligible.isEmpty()) Text("Make a team with at least ${pickCount(s.doubles)} Pokémon in Teams first.", style = MaterialTheme.pokiType.body)
         else TeamPickerRow(eligible, s.teamId, { id -> eligible.firstOrNull { it.id == id }?.let(vm::onTeam) })
     }
     SectionCard(
-        "Their team", icon = VoxelIcons.shield,
+        "Their team",
         trailing = if (s.oppPreview.any { it != null }) {
             { PixelButton("Clear", vm::onClearOpponents, style = PixelButtonStyle.Secondary, spokenText = "Clear their team") }
         } else null,
     ) {
         OpponentTiles(data, s.oppPreview, onPick = { picking = it })
-        PixelButton("Paste their team", { pasting = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Paste"))
+        PixelButton("Paste team", { pasting = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Paste"), spokenText = "Paste their team")
         if (s.oppFacts.isNotEmpty()) Text("${s.oppFacts.size} facts from the pasted sheet are marked as seen.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     SectionCard(null) {
@@ -280,10 +322,10 @@ private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: D
     val c = MaterialTheme.colorScheme
     val sp = speciesId?.let(data.speciesById::get)
     PixelSurface(
-        Modifier.size(size).semantics { contentDescription = "Their slot ${index + 1}, ${sp?.name ?: "empty, choose"}" },
-        shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onPick,
+        Modifier.size(size).semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp, onClick = onPick,
     ) {
-        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, Modifier.align(Alignment.Center), contentDescription = null)
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null)
         else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = 24.dp)
     }
 }
@@ -291,12 +333,13 @@ private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: D
 // ---------- Team preview ----------
 
 @Composable
-private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, vm: TrackerViewModel, onOpenPokemon: (String) -> Unit) {
+private fun PreviewContent(data: GameData, st: TrackerState, usage: BestUsagePair?, vm: TrackerViewModel, onOpenPokemon: (String) -> Unit) {
     val s = st.session
     val plan by vm.plan.collectAsStateWithLifecycle()
     var reading by rememberSaveable { mutableIntStateOf(-1) }
     if (s.gameNumber > 1) EarlierGamesCard(data, st)
-    SectionCard("Their team", icon = VoxelIcons.shield, trailing = { HelpButton(PREVIEW_HELP) }) {
+    HelpInTopBar(PREVIEW_HELP)
+    SectionCard("Their team") {
         if (st.error) HonestyNote(ENGINE_ERROR)
         NoUsageNote(usage, s.doubles)
         PickHeader("Tap a name for every guess.", "Lead")
@@ -304,11 +347,11 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
             val sp = id?.let(data.speciesById::get) ?: return@forEachIndexed
             TheirRow(data, sp, st.opp?.get(j), st.read.facts[j], j in s.game.oppLeads, { reading = j }, { vm.onTheirLead(j) })
         }
-        SourceRow(usage, s.doubles)
     }
+    SourceRow(usage, s.doubles, data.regulation) // never inside the card
     val pick = pickCount(s.doubles)
     val lead = leadCount(s.doubles)
-    SectionCard("Suggested $pick", icon = VoxelIcons.teams) {
+    SectionCard("Suggested $pick") {
         val p = plan
         when {
             p == null -> PixelProgressBar(null, Modifier.padding(vertical = Spacing.sm))
@@ -320,25 +363,25 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
             }
         }
     }
-    SectionCard("Bring and lead", icon = VoxelIcons.teams) {
+    SectionCard("Bring and lead") {
         PickHeader("Bring $pick, lead with $lead.", "Bring", "Lead")
         s.slots.forEachIndexed { i, slot ->
             val sp = slot.speciesId?.let(data.speciesById::get) ?: return@forEachIndexed
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
-                Text(breakAfterHyphen(sp.name), Modifier.weight(1f).realName(sp.name), style = MaterialTheme.pokiType.body)
+                SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null)
+                Text(breakAfterHyphen(displayName(sp)), Modifier.weight(1f).realName(displayName(sp)), style = MaterialTheme.pokiType.body)
                 Row {
-                    PickBox(i in s.game.myBrought, "Bring ${sp.name}") { vm.onToggleBring(i) }
-                    PickBox(i in s.game.myLeads, "Lead with ${sp.name}") { vm.onToggleLead(i) }
+                    PickBox(i in s.game.myBrought, "Bring ${displayName(sp)}") { vm.onToggleBring(i) }
+                    PickBox(i in s.game.myLeads, "Lead with ${displayName(sp)}") { vm.onToggleLead(i) }
                 }
             }
         }
     }
-    if (s.gameNumber == 1) PixelButton("Back to set up", vm::onBackToSetup, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, shorter = listOf("Back"))
+    if (s.gameNumber == 1) PixelButton("Set up", vm::onBackToSetup, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Back to set up")
     s.oppPreview.getOrNull(reading)?.let(data.speciesById::get)?.let { sp ->
-        LogSheetFrame(sp.name, { reading = -1 }) {
+        LogSheetFrame(displayName(sp), { reading = -1 }) {
             GuessTable(data, st.opp?.get(reading), st.read.facts[reading], now = false)
-            PixelButton("Open in the Dex", { reading = -1; onOpenPokemon(sp.id) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.dex)
+            PixelButton("Open Dex", { reading = -1; onOpenPokemon(sp.id) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.dex, spokenText = "Open in the Dex")
         }
     }
 }
@@ -357,7 +400,7 @@ private fun PickBox(picked: Boolean, spoken: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
         Modifier.semantics { contentDescription = spoken }, shape = PixelShapes.c2,
-        color = if (picked) c.primaryContainer else c.surfaceContainerLowest, contentColor = if (picked) c.onPrimaryContainer else c.onSurface,
+        color = if (picked) c.primaryContainer else MaterialTheme.pokiColors.raisedFill, contentColor = if (picked) c.onPrimaryContainer else c.onSurface,
         shadow = 2.dp, onClick = onClick, role = Role.Checkbox, tileHeight = PICK_TILE, tileWidth = PICK_TILE, glow = picked,
         toggleState = ToggleableState(picked), feedback = Feedback.Select,
     ) { if (picked) PixelIcon(PixelIcons.check, null, Modifier.align(Alignment.Center)) }
@@ -375,11 +418,11 @@ private fun TheirRow(data: GameData, sp: Species, opp: OppRead?, facts: SeenFact
         ) {
             SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
             Column(Modifier.weight(1f)) {
-                Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.pokiType.cardTitle)
+                Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.pokiType.cardTitle)
                 if (opp == null) SkeletonBlock(Modifier.fillMaxWidth().height(ITEM_ICON)) else ItemLine(data, itemRead(data, opp.itemShares, facts))
             }
         }
-        PickBox(leads, "They lead with ${sp.name}", onLead)
+        PickBox(leads, "They lead with ${displayName(sp)}", onLead)
     }
 }
 
@@ -394,8 +437,8 @@ private fun SuggestedRow(data: GameData, s: TrackerSession, p: BringPlan, onUse:
         ) {
             (p.lead + (p.bring - p.lead.toSet())).forEach { i ->
                 val sp = s.slots[i].speciesId?.let(data.speciesById::get) ?: return@forEach
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, contentDescription = null)
                     Text(if (i in p.lead) "Lead" else "Back", style = MaterialTheme.pokiType.body, color = if (i in p.lead) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -423,7 +466,12 @@ private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
                     style = MaterialTheme.pokiType.body,
                 )
             }
-            PixelButton("Start battle", { vm.onMessageShown(); vm.onBattle() }, Modifier.fillMaxWidth(), enabled = ready)
+            val reason = when {
+                s.game.myBrought.size != pickCount(s.doubles) -> "Pick your ${pickCount(s.doubles)}"
+                s.game.myLeads.size != leadCount(s.doubles) -> pickLeadsText(leadCount(s.doubles), "your")
+                else -> pickLeadsText(vm.theirLeadCount(s), "their")
+            }
+            PixelButton("Start battle", { vm.onMessageShown(); vm.onBattle() }, Modifier.fillMaxWidth(), enabled = ready, disabledReason = reason)
         }
     }
 }
@@ -432,7 +480,7 @@ private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
 @Composable
 private fun EarlierGamesCard(data: GameData, st: TrackerState) {
     val s = st.session
-    SectionCard(if (s.gameNumber == 2) "From game 1" else "From earlier games", icon = VoxelIcons.calendar) {
+    SectionCard(if (s.gameNumber == 2) "From game 1" else "From earlier games") {
         st.read.history.forEach { g ->
             val result = s.games.getOrNull(g.number - 1)?.result?.label
             SubHeading("Game ${g.number}" + (result?.let { " · $it" } ?: ""))
@@ -446,7 +494,7 @@ private fun EarlierGamesCard(data: GameData, st: TrackerState) {
         if (lines.isEmpty()) Text("Nothing of theirs was revealed yet.", style = MaterialTheme.pokiType.body)
         else lines.forEach { (sp, line) ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
+                SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null)
                 Text(line, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
             }
         }
@@ -455,7 +503,7 @@ private fun EarlierGamesCard(data: GameData, st: TrackerState) {
 
 @Composable
 private fun GameSavedCard(s: TrackerSession, vm: TrackerViewModel) {
-    SectionCard("Game ${s.gameNumber} saved", icon = VoxelIcons.teams) {
+    SectionCard("Game ${s.gameNumber} saved") {
         Text("Result: ${s.game.result?.label}. What you saw carries to the next game.", style = MaterialTheme.pokiType.body)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (s.gameNumber < 3) PixelButton("Next game", vm::onNextGame, Modifier.weight(1f))
@@ -467,7 +515,7 @@ private fun GameSavedCard(s: TrackerSession, vm: TrackerViewModel) {
 // ---------- Battle ----------
 
 @Composable
-private fun BattleContent(data: GameData, st: TrackerState, usage: UsageFile?, vm: TrackerViewModel) {
+private fun BattleContent(data: GameData, st: TrackerState, usage: BestUsagePair?, vm: TrackerViewModel) {
     val s = st.session
     val live by vm.live.collectAsStateWithLifecycle()
     val ideas by vm.ideas.collectAsStateWithLifecycle()
@@ -478,6 +526,7 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: UsageFile?, v
     var ending by rememberSaveable(s.id) { mutableStateOf(false) }
     var openMine by rememberSaveable(s.id) { mutableStateOf(false) }
     var openMon by rememberSaveable(s.id) { mutableIntStateOf(-1) }
+    HelpInTopBar(BATTLE_HELP)
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -485,7 +534,6 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: UsageFile?, v
                 SubHeading("Turn ${st.read.turn}")
             }
             FieldBar(st.read, Modifier.weight(1f)) { fieldOpen = true }
-            HelpButton(BATTLE_HELP)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = maxWidth
@@ -510,7 +558,7 @@ private fun FieldBar(read: TrackerRead, modifier: Modifier, onOpen: () -> Unit) 
     val c = MaterialTheme.colorScheme
     val text = fieldSummary(read)
     PixelSurface(
-        modifier.semantics { contentDescription = "Field: $text. Change it" }, shape = PixelShapes.c4, color = c.surfaceContainerLowest,
+        modifier.semantics { contentDescription = "Field: $text. Change it" }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
         contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen, tileHeight = 36.dp,
     ) {
         Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 10.dp, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {

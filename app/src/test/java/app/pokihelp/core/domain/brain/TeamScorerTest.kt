@@ -1,7 +1,11 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.BrainFixtures.brain
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
+import app.pokihelp.core.domain.brain.BrainFixtures.reviewTeam1
 import app.pokihelp.core.domain.brain.BrainFixtures.six
 import app.pokihelp.core.domain.brain.BrainFixtures.sun
 import org.junit.Assert.assertEquals
@@ -83,6 +87,46 @@ class TeamScorerTest {
         assertEquals(0.0, mega.max, 0.0)
         assertEquals("Only one Pokémon can Mega Evolve per battle: Tyranitarite on Tyranitar is wasted", mega.reasons.single().text)
         assertTrue(b.score(six(mon("charizard", "heatwave", item = "charizarditey"))).parts.none { it.part == Part.MEGA })
+    }
+
+    /** Review: Team 1's grade counted Knock Off on Incineroar and Body Press on Archaludon, which the Summary says they can't learn. */
+    @Test fun aMoveItCantLearnEarnsNothing() {
+        val legal = mon("incineroar", "fakeout", "flareblitz", "partingshot", ability = "intimidate")
+        val knockOff = mon("incineroar", "fakeout", "flareblitz", "partingshot", "knockoff", ability = "intimidate")
+        assertEquals(b.score(six(legal)), b.score(six(knockOff)))
+        assertEquals(b.member(legal)!!.cells.toList(), b.member(knockOff)!!.cells.toList())
+    }
+
+    /** Power counts a member's unspent Stat Points as stats it doesn't have yet. */
+    @Test fun unspentStatPointsCountAgainstPower() {
+        val spent = b.score(six(mon("garchomp", "earthquake", sp = Stats(2, 32, 0, 0, 0, 32))))
+        assertEquals(10.0, part(spent, Part.POWER).points, 1e-9) // BST 600
+        val none = b.score(six(mon("garchomp", "earthquake")))
+        assertEquals(10.0 * (600 - 66 - 400) / 200, part(none, Part.POWER).points, 1e-9)
+        val left = part(none, Part.POWER).reasons.single { it.key.startsWith("power:sp:") }
+        assertEquals("Garchomp has 66 Stat Points left", left.text)
+        assertEquals(part(none, Part.POWER).points - 10.0, left.points, 1e-9)
+    }
+
+    /**
+     * Review: a 1st-place tournament team graded A 75 while the unfinished Team 1 graded A 76. Team 1 left every Stat Point
+     * unspent and counted two moves it can't learn; neither may earn points.
+     */
+    @Test fun anUnfinishedTeamGradesBelowAFinishedFirstPlaceTeam() {
+        fun set(id: String, ability: String, item: String, nature: Nature, sp: Stats, vararg moves: String) = TeamSlot(id, ability, item, nature, sp, moves.toList())
+        val firstPlace = listOf( // 1st, Friday Fight Night 85 (Limitless, Reg M-D)
+            set("charizard", "blaze", "charizarditey", Nature.MODEST, Stats(30, 0, 31, 1, 0, 4), "heatwave", "weatherball", "solarbeam", "protect"),
+            set("metagross", "clearbody", "metagrossite", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), "ironhead", "stompingtantrum", "psychicfangs", "protect"),
+            set("regidrago", "dragonsmaw", "lifeorb", Nature.TIMID, Stats(2, 0, 0, 32, 0, 32), "dragonenergy", "earthpower", "dracometeor", "protect"),
+            set("sneasler", "unburden", "psychicseed", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), "closecombat", "rocktomb", "direclaw", "protect"),
+            set("indeedeef", "psychicsurge", "rockyhelmet", Nature.BOLD, Stats(32, 0, 32, 0, 2, 0), "psychic", "helpinghand", "followme", "protect"),
+            set("whimsicott", "prankster", "focussash", Nature.TIMID, Stats(2, 0, 0, 32, 0, 32), "moonblast", "tailwind", "encore", "protect"),
+        )
+        val finished = b.score(firstPlace)
+        val unfinished = b.score(reviewTeam1)
+        assertEquals(Grade.A, finished.grade)
+        assertTrue("${unfinished.total} vs ${finished.total}", unfinished.total < finished.total)
+        assertEquals(Grade.B, unfinished.grade)
     }
 
     @Test fun fullTeamGetsAGradeAndPartsSumToTheTotal() {

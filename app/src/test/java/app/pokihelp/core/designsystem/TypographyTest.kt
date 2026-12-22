@@ -2,9 +2,11 @@ package app.pokihelp.core.designsystem
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -13,7 +15,7 @@ class TypographyTest {
     private val poki = PokiTypography.Default
     private val pokiStyles = mapOf(
         "label" to poki.label, "eyebrow" to poki.eyebrow, "title" to poki.title, "headline" to poki.headline,
-        "display" to poki.display, "number22" to poki.number22, "number44" to poki.number44, "table14" to poki.table14,
+        "display" to poki.display, "numberDense" to poki.numberDense, "numberHero" to poki.numberHero,
         "cardTitle" to poki.cardTitle, "bodyLarge" to poki.bodyLarge, "body" to poki.body, "caption" to poki.caption,
     )
     private val m3 = PokiM3Typography.let {
@@ -26,18 +28,17 @@ class TypographyTest {
         )
     }
 
-    /** Departure Mono only at the HD label sizes (16sp line) or the number sizes (line = size); the rest is Inter or JetBrains Mono. */
+    /** Departure Mono only at the HD label sizes (16sp line); the rest is Inter or JetBrains Mono. */
     private fun check(all: Map<String, TextStyle>) {
         for ((name, s) in all) {
             val size = s.fontSize.value
             val lh = s.lineHeight.value
             when (s.fontFamily) {
-                PokiFonts.DepartureMono -> when (size) {
-                    12f, 13f -> assertEquals("$name lh", 16f, lh)
-                    18f, 30f -> assertEquals("$name lh", size, lh)
+                AppFont.Pixel -> when (size) {
+                    12f, 14f -> assertEquals("$name lh", 16f, lh)
                     else -> fail("$name: Departure Mono at ${size}sp")
                 }
-                PokiFonts.Inter, PokiFonts.JetBrainsMono -> assertTrue("$name lh $lh < size $size", lh >= size)
+                AppFont.Body, AppFont.Numbers -> assertTrue("$name lh $lh < size $size", lh >= size)
                 else -> fail("$name uses ${s.fontFamily}")
             }
         }
@@ -46,17 +47,17 @@ class TypographyTest {
     @Test fun pokiTypographyUsesOnlyTheBundledFonts() = check(pokiStyles)
     @Test fun m3TypographyUsesOnlyTheBundledFonts() = check(m3)
 
-    @Test fun labelIsDepartureMono13WithSlightTracking() {
+    @Test fun labelIsDepartureMono14WithSlightTracking() {
         val s = poki.label
-        assertEquals(PokiFonts.DepartureMono, s.fontFamily)
+        assertEquals(AppFont.Pixel, s.fontFamily)
         assertEquals(LabelSp, s.fontSize.value)
-        assertEquals(13f, s.fontSize.value); assertEquals(16f, s.lineHeight.value)
+        assertEquals(14f, s.fontSize.value); assertEquals(16f, s.lineHeight.value)
         assertTrue(s.letterSpacing.isEm); assertEquals(0.01f, s.letterSpacing.value, 1e-6f)
     }
 
     @Test fun eyebrowIsDepartureMono12WithWideTracking() {
         val s = poki.eyebrow
-        assertEquals(PokiFonts.DepartureMono, s.fontFamily)
+        assertEquals(AppFont.Pixel, s.fontFamily)
         assertEquals(12f, s.fontSize.value); assertEquals(16f, s.lineHeight.value)
         assertTrue(s.letterSpacing.isEm); assertEquals(0.06f, s.letterSpacing.value, 1e-6f)
     }
@@ -64,7 +65,7 @@ class TypographyTest {
     /** Density pass: headings are semibold, never 700, so the app reads light. */
     @Test fun titleHeadlineAndDisplayAreInterSemiBold() {
         for ((s, size, lh) in listOf(Triple(poki.title, 19f, 24f), Triple(poki.headline, 23f, 28f), Triple(poki.display, 30f, 36f))) {
-            assertEquals(PokiFonts.Inter, s.fontFamily)
+            assertEquals(AppFont.Body, s.fontFamily)
             assertEquals(FontWeight.SemiBold, s.fontWeight)
             assertEquals(size, s.fontSize.value); assertEquals(lh, s.lineHeight.value)
         }
@@ -78,22 +79,52 @@ class TypographyTest {
     @Test fun topBarTitleStepsAre19Then16() {
         val (big, small) = poki.titleSteps
         assertEquals(poki.title, big)
-        assertEquals(PokiFonts.Inter, small.fontFamily); assertEquals(FontWeight.SemiBold, small.fontWeight)
+        assertEquals(AppFont.Body, small.fontFamily); assertEquals(FontWeight.SemiBold, small.fontWeight)
         assertEquals(16f, small.fontSize.value, 1e-4f)
     }
 
-    @Test fun numberRolesAreSmaller() {
-        assertEquals(18f, poki.number22.fontSize.value)
-        assertEquals(30f, poki.number44.fontSize.value)
+    @Test fun numbersUseOneFace() {
+        for (s in listOf(poki.numberDense, poki.numberHero)) {
+            assertEquals(AppFont.Numbers, s.fontFamily)
+            assertEquals("tnum", s.fontFeatureSettings)
+        }
+        assertEquals(FontWeight.Medium, poki.numberDense.fontWeight); assertEquals(FontWeight.SemiBold, poki.numberHero.fontWeight)
+        assertEquals(14f, poki.numberDense.fontSize.value); assertEquals(20f, poki.numberDense.lineHeight.value)
+        assertEquals(24f, poki.numberHero.fontSize.value); assertEquals(28f, poki.numberHero.lineHeight.value)
+    }
+
+    @Test fun pixelLabelsAreAtLeast14() {
+        assertEquals(14.sp, poki.label.fontSize)
+        assertEquals(14f, LabelSp)
+    }
+
+    @Test fun longLabelsUseInter() {
+        assertTrue(fitsPixelLabel("Best 6"))
+        assertTrue(fitsPixelLabel("Check data"))
+        assertFalse(fitsPixelLabel("Check for data update"))
+        assertFalse(fitsPixelLabel("Charizard-Mega-Y")) // 16 characters
+        assertFalse(fitsPixelLabel("Sitrus Berry 61%"))
+        assertTrue(fitsPixelLabel("  Mega Z  ")) // trimmed
+    }
+
+    @Test fun separatorsAndNumbersAreNotWords() {
+        assertTrue(fitsPixelLabel("Holders · 12"))
+        assertTrue(fitsPixelLabel("Moves · 4"))
+        assertFalse(fitsPixelLabel("Three plain words"))
+    }
+
+    @Test fun interFallbackDropsPixelTracking() {
+        val s = poki.eyebrow.forLabel("A FOLDER NAME THAT IS LONG")
+        assertEquals(AppFont.Body, s.fontFamily)
+        assertNotEquals(poki.eyebrow.letterSpacing, s.letterSpacing)
+        assertEquals(poki.label.letterSpacing, poki.label.forLabel("Short").letterSpacing) // pixel labels keep theirs
     }
 
     @Test fun handoffTextSizes() {
-        assertEquals(14f, poki.table14.fontSize.value); assertEquals(20f, poki.table14.lineHeight.value)
         assertEquals(15f, poki.cardTitle.fontSize.value); assertEquals(20f, poki.cardTitle.lineHeight.value)
         assertEquals(15f, poki.bodyLarge.fontSize.value)
         assertEquals(14f, poki.body.fontSize.value); assertEquals(20f, poki.body.lineHeight.value)
         assertEquals(12f, poki.caption.fontSize.value); assertEquals(16f, poki.caption.lineHeight.value)
-        assertEquals("tnum", poki.table14.fontFeatureSettings)
     }
 
     @Test fun m3RolesMapToTheHdRoles() {

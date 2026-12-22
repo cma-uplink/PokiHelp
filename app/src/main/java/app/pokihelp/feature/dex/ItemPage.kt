@@ -1,5 +1,8 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,20 +31,24 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.meta.BestSourceLine
+import app.pokihelp.core.data.meta.usageWeight
+import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.liveThreatIds
+import app.pokihelp.core.data.meta.asBest
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.megaTypesByItem
 import app.pokihelp.ui.LocalAppContainer
@@ -51,15 +58,23 @@ import kotlin.math.roundToInt
 data class ItemUser(val species: Species, val share: Double)
 
 /** The usage format to read, or null for Sample or missing data: the item page shows real numbers only. */
-fun realUsage(file: UsageFile?, doubles: Boolean): UsageFormat? =
-    file?.takeIf { it.label != SAMPLE_LABEL }?.let { if (doubles) it.doubles else it.singles }
+fun realUsage(file: UsageFile?, doubles: Boolean): UsageFormat? = realUsage(file.asBest(doubles))
 
-/** Pokémon in [f] that run [itemId], the most teams first (usage × share); species missing from [data] are skipped. */
-fun itemUsers(f: UsageFormat, itemId: String, data: GameData): List<ItemUser> =
-    f.pokemon.mapNotNull { m ->
+/** [best]'s format (live sets or the Smogon file), or null for Sample or missing data. */
+fun realUsage(best: BestUsage?): UsageFormat? = best?.takeIf { it.label != SAMPLE_LABEL }?.format
+
+/**
+ * Pokémon in [f] that run [itemId], the most teams first (usage × share; live data, which has no shares, weighs by rank);
+ * species missing from [data] are skipped. Live data counts only the top [top] by rank, whose sets bestUsage always holds,
+ * so the list never changes with what was browsed earlier.
+ */
+fun itemUsers(f: UsageFormat, itemId: String, data: GameData, top: Int = TOP_THREATS): List<ItemUser> {
+    val ids = if (f.rankOnly) liveThreatIds(f, data, top).toHashSet() else null
+    return f.pokemon.filter { ids == null || it.id in ids }.mapNotNull { m ->
         val p = m.items.firstOrNull { it.id == itemId }?.p?.takeIf { it > 0 } ?: return@mapNotNull null
-        data.speciesById[m.id]?.let { Triple(ItemUser(it, p), m.usage * p, m.rank) }
+        data.speciesById[m.id]?.let { Triple(ItemUser(it, p), usageWeight(m, f) * p, m.rank) }
     }.sortedWith(compareByDescending<Triple<ItemUser, Double, Int>> { it.second }.thenBy { it.third }).map { it.first }
+}
 
 /** "42%", or "<1%" so a rare user never reads as zero. */
 fun shareText(p: Double): String = if (p < 0.005) "<1%" else "${(p * 100).roundToInt()}%"
@@ -67,9 +82,9 @@ fun shareText(p: Double): String = if (p < 0.005) "<1%" else "${(p * 100).roundT
 private val ITEM_USAGE_HELP = HelpTopic(
     "Top users",
     listOf(
-        "Pokémon on the Showdown ladder that hold this item, the ones it matters most for first.",
-        "The % is how many of that Pokémon's sets hold the item. It comes from each Pokémon's top 8 items, so one that rarely holds it may be missing.",
-        "It follows your default format (Doubles or Singles) and the month shown.",
+        "Pokémon on the ladder that hold this item, the ones it matters most for first.",
+        "The % is how many of that Pokémon's sets hold the item. It comes from each Pokémon's most used items, so one that rarely holds it may be missing.",
+        "It follows your default format (Doubles or Singles) and the source shown.",
     ),
     "Garchomp 31%: about 3 in 10 Garchomp on the ladder hold it.",
 )
@@ -78,25 +93,27 @@ private val ITEM_USAGE_HELP = HelpTopic(
 @Composable
 fun ItemPage(data: GameData, itemId: String, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
-    val file by container.meta.usage.collectAsStateWithLifecycle()
     // Null until read: a Singles player must never see a frame of Doubles numbers.
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
-    val usage = format?.let { realUsage(file, it == BattleFormat.DOUBLES) }
-    ItemContent(data, itemId, usage, file?.label.orEmpty(), file?.sourceUrl, onOpenPokemon, modifier)
+    // Live sets once the top 20 are held, else the Smogon file; opening the page asks for them.
+    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = true)
+    ItemContent(data, itemId, best?.takeIf { realUsage(it) != null }, onOpenPokemon, modifier)
 }
 
 @Composable
 fun ItemContent(
-    data: GameData, itemId: String, usage: UsageFormat?, label: String, sourceUrl: String?, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
+    data: GameData, itemId: String, best: BestUsage?, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
+    val usage = realUsage(best)
     val item = data.itemsById[itemId] ?: return EmptyState(BittoPose.NoResults, "Item not found", "It may have left the game data.", modifier)
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
     val users = remember(usage, itemId, data) { usage?.let { itemUsers(it, itemId, data) }.orEmpty() }
+    if (usage != null) HelpInTopBar(ITEM_USAGE_HELP)
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = screenPadding(), vertical = Spacing.md)) {
         item(key = "head") {
             Column(Modifier.padding(bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    ItemTile(item.id, megaTypes[item.id], size = 48.dp)
+                    ItemTile(item.id, megaTypes[item.id], size = Sprites.hero)
                     Text(item.name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
                 }
                 if (item.id in data.notInChampionsItems) NotInChampionsTag()
@@ -107,14 +124,14 @@ fun ItemContent(
         if (usage != null) {
             item(key = "usersHead") {
                 Column(Modifier.padding(top = Rhythm.section - Spacing.md, bottom = Spacing.xs)) {
-                    SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}", trailing = { HelpButton(ITEM_USAGE_HELP) })
-                    SourceLine(label, usageSourceText(label, usage), sourceUrl)
+                    SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}")
+                    best?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
                     if (users.isEmpty()) Text("No top users yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             items(users, key = { it.species.id }) { u ->
                 PokemonListRow(
-                    u.species.num, u.species.name, u.species.types, u.species.spriteId, onClick = { onOpenPokemon(u.species.id) },
+                    u.species.num, displayName(u.species), u.species.types, u.species.spriteId, onClick = { onOpenPokemon(u.species.id) },
                     trailingValue = shareText(u.share), trailingLabel = "SETS",
                 )
                 DashedDivider()
@@ -124,6 +141,6 @@ fun ItemContent(
 }
 
 @Preview(showBackground = true) @Composable private fun ItemPageLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { ItemContent(previewDetailData, previewDetailData.items.first().id, null, "", null, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { ItemContent(previewDetailData, previewDetailData.items.first().id, null, {}) } }
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun ItemPageDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { ItemContent(previewDetailData, previewDetailData.items.first().id, null, "", null, {}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { ItemContent(previewDetailData, previewDetailData.items.first().id, null, {}) } }

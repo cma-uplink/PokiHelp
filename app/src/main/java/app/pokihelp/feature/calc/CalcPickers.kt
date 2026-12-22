@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,16 +46,16 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(roster, query) { filterRoster(roster, query) }
     // Full height from the start so the results stay visible above the keyboard; the pixel sheet handles the keyboard inset.
-    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" })
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             items(shown, key = { it.id }) { s ->
-                // The Dex list's compact row (density pass): 40dp sprite, small chips, 56dp min.
+                // The Dex list's row: 32dp sprite, type symbols after the name, 48dp min.
                 PokemonListRow(
-                    s.num, s.name, s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) },
+                    s.num, displayName(s), s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) },
                     note = if (s.isUpcoming) ({ NotInChampionsNote() }) else null, // Compare lists upcoming forms
                 )
             }
@@ -69,7 +69,7 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true) {
     PixelBottomSheet(onDismiss) {
         Text("Choose move", Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.pokiType.title)
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
@@ -81,11 +81,11 @@ internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, 
                 ) {
                     val symbol = isRoomyWindow()
                     // A fixed width keeps the names aligned.
-                    Box(Modifier.widthIn(min = 80.dp + if (symbol) chipSymbolWidth(ChipSize.Sm) else 0.dp)) { TypeChip(o.move.type, size = ChipSize.Sm, symbol = symbol) }
+                    Box(Modifier.widthIn(min = 80.dp + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp)) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
                     Column(Modifier.weight(1f)) {
                         Text(o.move.name, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "${o.move.category} · ${moveLine(o.move, o.supported)}",
+                            "${o.move.category} · ${moveLine(o.move, o.supported, doubles)}",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.TourTeam
@@ -64,9 +66,16 @@ import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.homeCue
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -88,12 +97,15 @@ import app.pokihelp.core.domain.SearchResults
 import app.pokihelp.core.domain.removeToken
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.RecentSearches
 import app.pokihelp.feature.dex.SearchFilterChips
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.dex.rememberRecentSearches
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.WinLoss
+import app.pokihelp.feature.search.abilityQuery
+import app.pokihelp.feature.search.abilityShortcut
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.TeamListItem
@@ -103,7 +115,12 @@ import app.pokihelp.feature.tracker.trackerDataStore
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
 import app.pokihelp.ui.sharedPokemon
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Collects the view model; [searchRequests] emits when the top-bar search icon is tapped. [onOpen] takes a route, a tab's included. */
@@ -124,6 +141,10 @@ fun HomeScreen(
                         container.preferences.lastCalc, TrackerStore(appContext.trackerDataStore).session, container.preferences.format,
                         container.brainHub.brains(data), { doubles -> container.meta.threatIds(doubles, data, container.samples) },
                         container.meta.usage, container.meta.tournaments, container.matches.state, container.seasons.state, container.teams::update,
+                        shown = container.meta::shownUsage,
+                        // Sets a threat surface already cached only: Home never asks for them at app start.
+                        liveThreats = { doubles -> container.meta.cachedLiveThreats(doubles, data) },
+                        liveMovers = container.meta::liveMovers,
                     ),
                 )
             }
@@ -138,6 +159,7 @@ fun HomeScreen(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(vm) { vm.onResume(); onPauseOrDispose { } }
+    val mascot = rememberHomeMascot()
     LaunchedEffect(searchRequests) {
         searchRequests.collect {
             focus.requestFocus()
@@ -163,7 +185,34 @@ fun HomeScreen(
         },
         onCopy = vm::onCopy,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, onOpenDexSearch = onOpenDexSearch,
+        mascot = mascot,
+        onMascotShown = { if (homeGreetedBy(it, spotShown = true)) homeGreeted = true },
     )
+}
+
+/**
+ * Home's mascot: new meta data since the last visit, else a greeting by the hour once per app start, else Idle. Idle until the
+ * usage file's stamp is read, so it doesn't greet and then switch to the surprise; and as a spot's first cue never speaks, that
+ * Idle opening is what lets the greeting speak.
+ */
+@Composable
+private fun rememberHomeMascot(): MascotCue {
+    val container = LocalAppContainer.current
+    val prefs = container.preferences
+    val greeted = remember { homeGreeted } // read once per visit: rotating or coming back doesn't greet again
+    val hour = remember { LocalTime.now().hour }
+    var newData by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        combine(container.meta.usageStamp, container.meta.loaded) { stamp, loaded -> stamp to loaded }.distinctUntilChanged()
+            .collect { (stamp, loaded) ->
+                val seen = prefs.lastSeenMetaStamp.first()
+                val fresh = homeNewData(loaded, stamp, seen) ?: return@collect
+                newData = newData == true || fresh
+                // Seen now, so the surprise plays once; a first launch stores its baseline.
+                if (stamp != null && stamp != seen) prefs.setLastSeenMetaStamp(stamp)
+            }
+    }
+    return newData?.let { homeCue(hour, it, greeted) } ?: MascotCue(BittoPose.Idle, null)
 }
 
 @Composable
@@ -173,20 +222,27 @@ fun HomeContent(
     onDismissUpdate: () -> Unit = {},
     onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
     recentSearches: List<String> = emptyList(), onSearchUsed: (String) -> Unit = {}, onClearRecentSearches: () -> Unit = {}, onOpenDexSearch: (String) -> Unit = {},
+    mascot: MascotCue? = null, // the header's mascot; null leaves it out (previews)
+    onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
 ) {
     val pad = screenPadding()
     val h = Modifier.padding(horizontal = pad)
     var focused by remember { mutableStateOf(false) }
+    val mascotState = rememberMascotState(MascotScreen.HOME)
     val focusManager = LocalFocusManager.current
     // Open from the first tap until it is closed: the rest of Home is hidden meanwhile.
     val searching = focused || state.query.isNotBlank()
     val close = { onQuery(""); focusManager.clearFocus() }
     BackHandler(searching) { close() }
     Column(modifier.fillMaxSize().imePadding()) {
-        Row(h.padding(top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        val header = h.padding(top = Spacing.xs, bottom = Spacing.sm)
+        val bar: @Composable RowScope.() -> Unit = {
             if (searching) PixelIconButton(PixelIcons.back, "Close search", close)
             Box(Modifier.weight(1f)) { SearchBar(state.query, onQuery, focus, { onSearchUsed(state.query) }, { focused = it }) }
         }
+        // The mascot keeps its place while searching, so closing the search never replays its reaction.
+        if (mascot == null) Row(header, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = bar)
+        else MascotRow(mascot, mascotState, header, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), onSpotShown = onMascotShown, content = bar)
         LazyColumn(
             Modifier.weight(1f), state = key(searching) { rememberLazyListState() }, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
@@ -207,7 +263,7 @@ private fun LazyListScope.home(
 ) {
     item(key = "team") {
         when (val t = page.teams) {
-            HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart Bitto to try again.", h)
+            HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart ${AppIdentity.APP_NAME} to try again.", h)
             is HomeTeams.Loaded ->
                 if (t.teams.isEmpty()) FirstTeamCard(onNewTeam, onPaste, { onOpen(Routes.BEST_SIX) }, enabled = !writing, modifier = h)
                 else TeamPager(t.teams, page.glances, onOpen, pad)
@@ -218,7 +274,7 @@ private fun LazyListScope.home(
     page.meta?.let { m ->
         item(key = "meta") {
             Column(h) {
-                LinkHeader("Meta now", VoxelIcons.meta, "Open Meta", { onOpen(Routes.META) })
+                LinkHeader("Meta now", AppIcons[IconMeaning.Meta], "Open Meta", { onOpen(Routes.META) })
                 // A mover's page opens on its Usage tab, as from the Meta tab.
                 MetaNowCard(m, data, writing, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) }, { onOpen(Routes.tournament(it)) }, onCopy)
             }
@@ -227,7 +283,7 @@ private fun LazyListScope.home(
     page.season?.let { s ->
         item(key = "season") {
             Column(h) {
-                LinkHeader("My season", VoxelIcons.calendar, "Open Season goals", { onOpen(Routes.SEASONS) })
+                LinkHeader("My season", AppIcons[IconMeaning.Seasons], "Open Season goals", { onOpen(Routes.SEASONS) })
                 SeasonCard(s, { onOpen(Routes.SEASONS) })
             }
         }
@@ -268,7 +324,7 @@ private fun LazyListScope.search(
         SectionCard("Teams · ${foundTeams.size}", h) {
             foundTeams.forEach { t ->
                 ResultRow({ used { onOpen(Routes.team(t.id)) } }) {
-                    VoxelIcon(VoxelIcons.teams, null)
+                    VoxelIcon(AppIcons[IconMeaning.Teams], null)
                     Text(breakAfterHyphen(t.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 }
             }
@@ -277,6 +333,7 @@ private fun LazyListScope.search(
     if (r != null) searchGroups(
         r, h, { id -> used { onOpen(Routes.pokemon(id)) } },
         onOpenDex = { used { onOpenDexSearch(state.query) } },
+        query = state.query, data = data, onQuery = onQuery,
     ) { route -> used { onOpen(route) } }
 }
 
@@ -304,17 +361,20 @@ internal fun speciesCountLabel(r: SearchResults): String =
 
 @OptIn(ExperimentalLayoutApi::class)
 private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
-    r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onOpenDex: () -> Unit, onOpen: (String) -> Unit,
+    r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onOpenDex: () -> Unit,
+    query: String, data: GameData, onQuery: (String) -> Unit, onOpen: (String) -> Unit,
 ) {
     if (r.species.isNotEmpty()) item {
         SectionCard(speciesCountLabel(r), h) {
             r.species.forEach { s ->
                 ResultRow({ onOpenPokemon(s.id) }) {
-                    SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
+                    SpriteDisc(s.spriteId, s.types.first(), Sprites.row, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
                     // J6: upcoming forms carry the mark items and abilities use ("Not in Champions yet").
                     Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(breakAfterHyphen(s.name), Modifier.sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
-                        TypeChipFlow { s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = isRoomyWindow()) } }
+                        // The name the rest of the app shows ("Mega Charizard X"), not the data's "Charizard-Mega-X".
+                        val name = displayName(s)
+                        Text(breakAfterHyphen(name), Modifier.sharedPokemon("name-${s.id}", text = true).realName(name), style = MaterialTheme.typography.bodyLarge)
+                        TypeChipFlow { s.types.forEach { TypeChip(it, size = ChipSize.Full, symbol = isRoomyWindow()) } }
                         if (s.isUpcoming) NotInChampionsNote()
                     }
                 }
@@ -333,7 +393,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
                     Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(m.name, style = MaterialTheme.typography.bodyLarge)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            TypeChip(m.type, size = ChipSize.Sm, symbol = isRoomyWindow())
+                            TypeChip(m.type, size = ChipSize.Full, symbol = isRoomyWindow())
                             Text(m.category, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -344,6 +404,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
     if (r.abilities.isNotEmpty()) item {
         SectionCard("Abilities · ${r.abilities.size}", h) {
             r.abilities.forEach { a -> NamedDescRow(a.name, a.desc) { onOpen(Routes.ability(a.id)) } }
+            // An ability typed in full also offers its Pokémon, listed here with the filter chip and "Open in Dex".
+            remember(r, query, data) { abilityShortcut(query, r.abilities, data) }?.let { (a, n) ->
+                ResultRow({ onQuery(abilityQuery(a)) }) {
+                    PixelIcon(PixelIcons.chevronRight, null)
+                    Text("Pokémon with ${a.name} · $n", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
         }
     }
     if (r.items.isNotEmpty()) item {

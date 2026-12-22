@@ -28,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.pokihelp.core.data.meta.asBest
 
 class CheatSheetTest {
     private val data = RealData.data
@@ -141,13 +142,13 @@ class CheatSheetTest {
 
     @Test fun contentWithUsageNamesItsSource() {
         val usage = MetaFixtures.usageFile(label = "Sample", doubles = format)
-        val c = sheetContent(team.copy(name = " "), data, doubles = true, usage = usage, calc = FakeCalc(), full = true, cheat = true, player = "Player One", date = "15 Dec 2026")
+        val c = sheetContent(team.copy(name = " "), data, doubles = true, usage = usage.asBest(true), calc = FakeCalc(), full = true, cheat = true, player = "Player One", date = "15 Dec 2026")
         assertEquals("Untitled team", c.teamName)
         assertTrue(c.cheat!!.source!!.startsWith("Sample · Reg M-D"))
-        assertTrue(isSampleUsage(usage))
+        assertTrue(isSampleUsage(usage.asBest(true)))
         assertEquals(2, c.cheat!!.calcs.size)
         // Singles has no format in this file: no threats.
-        assertNull(sheetContent(team, data, doubles = false, usage = usage, calc = FakeCalc(), full = true, cheat = true, player = "", date = "").cheat!!.source)
+        assertNull(sheetContent(team, data, doubles = false, usage = usage.asBest(false), calc = FakeCalc(), full = true, cheat = true, player = "", date = "").cheat!!.source)
     }
 
     @Test fun fileNamesAreSafe() {

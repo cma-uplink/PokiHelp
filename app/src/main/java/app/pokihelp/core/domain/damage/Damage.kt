@@ -160,12 +160,13 @@ fun calcDamage(
     var effectiveness = defenderTypes.fold(1.0) { acc, t ->
         acc * when {
             t == "Ghost" && type in setOf("Normal", "Fighting") && atkAbility in setOf("scrappy", "mindseye") -> 1.0
+            // Showdown: a grounded Flying type (Iron Ball) loses only the Flying immunity; its other type still counts.
+            t == "Flying" && type == "Ground" && defItem == "ironball" -> 1.0
             move.id == "freezedry" && t == "Water" -> 2.0
             move.id == "flyingpress" -> (chart[type]?.get(t) ?: 1.0) * (chart["Flying"]?.get(t) ?: 1.0)
             else -> chart[type]?.get(t) ?: 1.0
         }
     }
-    if (effectiveness == 0.0 && type == "Ground" && defItem == "ironball") effectiveness = 1.0
     if (effectiveness == 0.0) return none(0.0)
     if (move.id == "poltergeist" && defItem == null) return none(0.0, "fails")
 
@@ -398,6 +399,11 @@ data class MoveDamage(
     /** Sturdy (not ignored by Mold Breaker) or a Focus Sash: a hit from full HP leaves 1 HP. Multi-hit moves get through. */
     val sturdy: Boolean = false,
     val sash: Boolean = false,
+    /**
+     * Every hit of this attacker's first use on a target something else has already hit: HP is no longer full (no Multiscale),
+     * but the attacker is untouched (no self drop, Gem still held). A partner's Fake Out before a Draco Meteor, for example.
+     */
+    val struck: List<DamageResult> = hits,
 ) {
     val defenderHp: Int get() = hits.first().defenderHp
     val effectiveness: Double get() = hits.first().effectiveness
@@ -470,9 +476,13 @@ fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Fiel
     val noGem = if (attacker.item?.endsWith("gem") == true && first.any { r -> r.effects.any { it.id == attacker.item } }) attacker.copy(item = null) else attacker
     val laterAtk = SELF_LOWERING[move.id]?.takeIf { landed }?.let { lowered(noGem, offenseStat(move), it) } ?: noGem
     val (later, _) = use(laterAtk, laterDef)
+    // The target already took another hit (its item as it was: only this move's own hit eats its resist berry).
+    val knockFromUses = knockAt
+    val (struck, _) = use(attacker, defender.copy(hitBefore = true))
+    knockAt = knockFromUses
     return MoveDamage(
         first, later, if (parental) mapOf(2 to 1.0) else counts, moveAccuracy(move, attacker, defender, weatherFor(field, attacker.ability, defender.ability)),
         multiAccuracy = move.id in MULTI_ACCURACY && attacker.ability != "skilllink" && attacker.item != "loadeddice",
-        startHp = defender.curHp, knockAt = knockAt, sturdy = sturdy, sash = sash,
+        startHp = defender.curHp, knockAt = knockAt, sturdy = sturdy, sash = sash, struck = struck,
     )
 }

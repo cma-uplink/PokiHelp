@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -40,7 +41,7 @@ class Member(
     var cells: DoubleArray = DoubleArray(0)
         internal set
     val id: String get() = species.id
-    val name: String get() = species.name
+    val name: String get() = displayName(species)
     val types: List<String> get() = form.types
     val moveIds: Set<String> = moves.mapTo(HashSet()) { it.id }
     /** Damaging moves the calc supports (power above 0). */
@@ -138,7 +139,8 @@ fun battleAbility(slot: TeamSlot, form: Species): String? =
 fun memberFacts(data: GameData, slot: TeamSlot): Member? {
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
     val form = battleSpecies(data, slot) ?: return null
-    val moves = slot.moves.mapNotNull { it?.let(data.movesById::get) }.distinctBy { it.id }
+    // A move it can't learn earns nothing, as one missing from the data: the team page flags both as rule breaks.
+    val moves = slot.moves.mapNotNull { it?.let(data.movesById::get) }.filter { it.id in species.learnset }.distinctBy { it.id }
     val stats = slotStats(data, slot, form) ?: return null
     return Member(slot, species, form, battleAbility(slot, form), stats, moves, data)
 }

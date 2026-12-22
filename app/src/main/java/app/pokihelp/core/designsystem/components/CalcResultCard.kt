@@ -30,9 +30,8 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.depthForShadow
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.slabRampFor
+import app.pokihelp.core.designsystem.koBandOf
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.KoResult
@@ -40,7 +39,7 @@ import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.badgeText
 
 /**
- * HP bar on the gold card (fixed colors, handoff §1): ink border, track, HP left up to [hpLeft], 2dp hatch stripes
+ * HP bar on the result card (fixed colors, handoff §1): ink border, track, HP left up to [hpLeft], 2dp hatch stripes
  * up to [rollEnd] (the roll range), and a tick at 50% when Sitrus is held. Fractions of max HP, 0..1.
  */
 @Composable
@@ -70,30 +69,24 @@ fun HpBar(hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription
     }
 }
 
-/** Handoff calc result card on gold: label headline, verdict badge, Departure Mono 44 %, JetBrains Mono rolls line, HP bar, legend. */
+/** Calc result hero card (flat, KO-coloured leading band): label headline, verdict badge, JetBrains Mono hero %, JetBrains Mono rolls line, HP bar, legend. */
 @Composable
 fun CalcResultCard(
     headline: String, badge: String, kind: VerdictKind, percent: String, percentDescription: String,
     rollsLine: String, hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, hpDescription: String,
-    modifier: Modifier = Modifier, footer: @Composable ColumnScope.() -> Unit = {},
+    modifier: Modifier = Modifier, hits: Int? = null, footer: @Composable ColumnScope.() -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
-    val ext = MaterialTheme.pokiColors
     val t = MaterialTheme.pokiType
-    Column(
-        modifier.fillMaxWidth().pixelSurface(
-            shape = PixelShapes.c6, fill = c.primaryContainer, borderColor = c.outline, shadowColor = ext.cardShadow,
-            shadowOffset = 4.dp, bevel = true, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(4.dp), ramp = slabRampFor(c.primaryContainer),
-        ).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    // Band colour is the KO scale step for the verdict, the same mapping the badge uses.
+    val band = MaterialTheme.scales.ko.getValue(koBandOf(kind, hits)).band
+    PixelCard(modifier, kind = CardKind.Hero, band = band) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(headline, Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onPrimaryContainer)
-            KoVerdictBadge(badge, kind)
+            Text(headline, Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onSurface)
+            KoVerdictBadge(badge, kind, hits = hits)
         }
-        Text(percent, Modifier.semantics { contentDescription = percentDescription }, style = t.number44, color = c.onPrimaryContainer)
-        Text(rollsLine, style = t.table14, color = c.onPrimaryContainer)
+        Text(percent, Modifier.semantics { contentDescription = percentDescription }, style = t.numberHero, color = c.onSurface)
+        Text(rollsLine, style = t.numberDense, color = c.onSurface)
         HpBar(hpLeft, rollEnd, sitrusTick, hpDescription)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             LegendSwatch(HpBarColors.HpLeft, "HP left")
@@ -106,7 +99,7 @@ fun CalcResultCard(
 @Composable
 private fun LegendSwatch(color: Color, label: String) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.size(12.dp).background(HpBarColors.Ink).padding(2.dp).background(color))
-    Text(label, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onPrimaryContainer)
+    Text(label, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurface)
 }
 
 @Composable

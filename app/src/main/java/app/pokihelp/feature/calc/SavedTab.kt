@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -31,12 +30,12 @@ internal fun SavedTab(
     onClearHistory: () -> Unit, modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionCard("Saved", icon = VoxelIcons.data) {
+        SectionCard("Saved") {
             if (saved.isEmpty()) Hint("Tap Save on the Damage tab to keep a calc here.")
             saved.forEach { row -> SavedRow(row, onOpen) { PixelIconButton(PixelIcons.cross, "Delete saved calc ${row.title}", { onDelete(row) }) } }
         }
         SectionCard(
-            "Recent", icon = VoxelIcons.calc,
+            "Recent",
             trailing = if (history.isEmpty()) null else ({ PixelButton("Clear recent", onClearHistory, style = PixelButtonStyle.Secondary) }),
         ) {
             if (history.isEmpty()) Hint("Calcs you finish on the Damage tab appear here.")
@@ -52,7 +51,7 @@ private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bod
 private fun SavedRow(row: SavedCalcRow, onOpen: (SavedCalcRow) -> Unit, trailing: (@Composable () -> Unit)?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Column(
-            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open on the Damage tab") { onOpen(row) }.padding(vertical = 6.dp),
+            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open on the Damage tab") { onOpen(row) }.padding(vertical = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(breakAfterHyphen(row.title), Modifier.realName(row.title), style = MaterialTheme.typography.bodyLarge)

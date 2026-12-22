@@ -1,5 +1,7 @@
 package app.pokihelp.feature.drills
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.PickerField
@@ -56,13 +58,11 @@ import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TournamentFile
-import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -71,6 +71,7 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.drills.Drill
 import app.pokihelp.core.domain.drills.DrillMode
@@ -86,10 +87,12 @@ import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.SheetAction
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.core.domain.drills.DRILL_POOL
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.meta.bestSourceText
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.ui.LocalAppContainer
@@ -107,12 +110,27 @@ const val DRILLS_READY = true
 /**
  * One run of drills, its questions frozen when it starts (a later meta update or brain change never swaps a question under
  * an answer). [picks] are the answers so far; question [at] is answered when picks.size > at; done when at == size.
- * [day]: the UTC day the run started, which a daily score is saved under.
+ * [day]: the UTC day the run started, which a daily score is saved under. [source]: the usage its drills were drawn from.
  */
 @Serializable
 data class DrillRun(
     val mode: DrillMode, val daily: Boolean, val day: Long, val drills: List<Drill>, val picks: List<Int> = emptyList(), val at: Int = 0,
+    val source: RunSource? = null,
 )
+
+/** A usage source as the drills label shows it ([text]: bestSourceText); [regulation] is null for live data, which has none to compare. */
+@Serializable
+data class RunSource(val label: String, val text: String, val url: String? = null, val regulation: String? = null)
+
+/** [best] as a run's source; null with no usage, where the label says default builds. */
+fun runSourceOf(best: BestUsage?): RunSource? {
+    val f = best?.format ?: return null
+    val label = best.label ?: return null
+    return RunSource(label, bestSourceText(best) ?: return null, best.url, f.regulation.takeIf { !best.live })
+}
+
+/** The source the label names: a run's own (its questions were drawn from it), else what the next run would use. */
+fun drillLabelSource(run: DrillRun?, best: BestUsage?): RunSource? = if (run != null) run.source else runSourceOf(best)
 
 private val RunSaver = listSaver<DrillRun?, String>(
     save = { r -> listOfNotNull(r?.let { GameJson.encodeToString(DrillRun.serializer(), it) }) },
@@ -150,7 +168,6 @@ fun DrillsScreen(data: GameData, mode: String?) {
     val appContext = LocalContext.current.applicationContext
     val store = remember(appContext) { DrillScoreStore(appContext.drillsDataStore) }
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
-    val usageFile by container.meta.usage.collectAsStateWithLifecycle()
     val tournaments by container.meta.tournaments.collectAsStateWithLifecycle()
     val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
     // Ticks over at UTC midnight while the screen stays open.
@@ -167,18 +184,20 @@ fun DrillsScreen(data: GameData, mode: String?) {
     var leadTeamId by rememberSaveable { mutableStateOf<String?>(null) }
     var building by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    // Live sets once the top 40 (the drill pool) are held, else the Smogon file; opening Train asks for them.
+    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, DRILL_POOL, fetch = true)
     if (format == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return } // no Doubles flash for Singles users
     val doubles = format == BattleFormat.DOUBLES
     val modes = drillModes(doubles)
     val current = picked.takeIf { it in modes } ?: modes.first()
-    val usage = if (doubles) usageFile?.doubles else usageFile?.singles
+    val usage = best?.format
     val fullTeams = teamsState?.teams.orEmpty().filter { isFullTeam(data, it.slots) }
     val leadTeam = fullTeams.firstOrNull { it.id == leadTeamId }
     fun record(r: DrillRun) {
         container.appScope.launch { store.record(r.mode, scoreOf(r.drills, r.picks), r.day, r.daily) }
     }
     DrillsContent(
-        data, modes, current, usageFile, usage, tournaments, scores, run?.takeIf { it.mode == current }, building != null,
+        data, modes, current, best, tournaments, scores, run?.takeIf { it.mode == current }, building != null,
         fullTeams, leadTeam,
         onMode = { picked = it },
         onTeam = { leadTeamId = it },
@@ -188,6 +207,7 @@ fun DrillsScreen(data: GameData, mode: String?) {
             val seed = if (daily) dailySeed(today, m) else Random.nextLong()
             val mine = leadTeam.takeIf { !daily && m == DrillMode.LEAD } // the daily uses shared data only
             val u = usage
+            val source = runSourceOf(best)
             val t = tournaments
             building?.cancel()
             building = scope.launch {
@@ -197,7 +217,7 @@ fun DrillsScreen(data: GameData, mode: String?) {
                     val brain = if (m == DrillMode.LEAD) BrainFactory.create(BrainContext(data, doubles, emptyList(), emptyList())) else null
                     drillSet(data, u, t, brain, m, seed, mine = mine)
                 }
-                run = DrillRun(m, daily, today, list)
+                run = DrillRun(m, daily, today, list, source = source)
                 building = null
             }
         },
@@ -232,7 +252,7 @@ private fun DailyQuiz(quiz: QuizQuestion, record: QuizRecord?, day: Long, answer
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DrillsContent(
-    data: GameData, modes: List<DrillMode>, current: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?,
+    data: GameData, modes: List<DrillMode>, current: DrillMode, best: BestUsage?, tournaments: TournamentFile?,
     scores: DrillScores, run: DrillRun?, building: Boolean, teams: List<Team>, leadTeam: Team?,
     onMode: (DrillMode) -> Unit, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit, onPick: (Int) -> Unit, onNext: () -> Unit,
     modifier: Modifier = Modifier, quiz: @Composable () -> Unit = {},
@@ -254,17 +274,17 @@ fun DrillsContent(
                     modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
                 }
             }
-            DataLabel(current, usageFile, usage, tournaments)
-            val best = scores.best[current]
+            DataLabel(current, drillLabelSource(run, best), tournaments, data.regulation)
+            val top = scores.best[current] // the best score, not the usage
             val drills = run?.drills
             when {
                 building -> SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
-                run == null || drills == null -> StartCard(current, best, scores.today[current], teams, leadTeam, onTeam, onStart)
+                run == null || drills == null -> StartCard(current, top, scores.today[current], teams, leadTeam, onTeam, onStart)
                 drills.isEmpty() -> {
                     HonestyNote(if (current == DrillMode.LEAD) "Lead drills need tournament teams of six." else "Not enough usage data for this drill yet.")
-                    StartCard(current, best, scores.today[current], teams, leadTeam, onTeam, onStart)
+                    StartCard(current, top, scores.today[current], teams, leadTeam, onTeam, onStart)
                 }
-                run.at >= drills.size -> EndCard(scoreOf(drills, run.picks), drills.size, best) { onStart(false) }
+                run.at >= drills.size -> EndCard(scoreOf(drills, run.picks), drills.size, top) { onStart(false) }
                 else -> QuestionCard(data, drills[run.at], run.at, drills.size, run.picks.getOrNull(run.at), onPick, onNext)
             }
         }
@@ -274,11 +294,11 @@ fun DrillsContent(
 /** Where the Pokémon come from: the usage source, or Sample; LEAD: the tournament source and the brain note. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?) {
+private fun DataLabel(mode: DrillMode, source: RunSource?, tournaments: TournamentFile?, regulation: String) {
     @Composable
-    fun Labelled(label: String, source: String, url: String?) {
+    fun Labelled(label: String, source: String, url: String?, dataRegulation: String? = null) {
         // SourceLine's Sample tag reads the brain's meta label; these numbers carry their own.
-        if (label != SAMPLE_LABEL) SourceLine(label, source, url)
+        if (label != SAMPLE_LABEL) SourceLine(label, source, url, dataRegulation = dataRegulation, selectedRegulation = regulation)
         else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
             Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -289,7 +309,7 @@ private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat
             tournaments?.let { Labelled(it.label, it.source, it.sourceUrl) }
             HonestyNote(LEAD_NOTE)
         }
-        usageFile != null && usage != null -> Labelled(usageFile.label, usageSourceText(usageFile.label, usage), usageFile.sourceUrl)
+        source != null -> Labelled(source.label, source.text, source.url, source.regulation)
         else -> Labelled(SAMPLE_LABEL, "No usage data: default builds.", null)
     }
     if (mode == DrillMode.OHKO) HonestyNote("Damage is the calc's: abilities it doesn't model are left out, and Pokémon with Sturdy or a Focus Sash are not drawn.")
@@ -301,11 +321,12 @@ private fun StartCard(
     mode: DrillMode, best: Int?, today: Int?, teams: List<Team>, leadTeam: Team?, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    SectionCard(mode.label, icon = ProIcons.drill) {
+    HelpInTopBar(DRILL_HELP)
+    SectionCard(mode.label) {
         Text(intro(mode), style = MaterialTheme.pokiType.body)
         if (best != null || today != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            best?.let { Text("Best: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
-            today?.let { Text("Today: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
+            best?.let { Text("Best: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.numberDense) }
+            today?.let { Text("Today: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.numberDense) }
         }
         if (mode == DrillMode.LEAD) {
             val side = leadTeam?.let { teamLabel(it.name.ifBlank { "Your team" }) } ?: "A tournament team"
@@ -317,7 +338,6 @@ private fun StartCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             HonestyNote(if (mode == DrillMode.LEAD) "$DAILY_NOTE It uses tournament teams." else DAILY_NOTE, Modifier.weight(1f))
-            HelpButton(DRILL_HELP)
         }
     }
     if (choosing) {
@@ -334,7 +354,7 @@ private fun StartCard(
 private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick: Int?, onPick: (Int) -> Unit, onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(scoreText(at + 1, size), style = MaterialTheme.pokiType.table14, color = c.onSurfaceVariant)
+        Text(scoreText(at + 1, size), style = MaterialTheme.pokiType.numberDense, color = c.onSurfaceVariant)
         PixelProgressBar((at + 1f) / size, Modifier.fillMaxWidth())
     }
     SectionCard(null) {
@@ -342,7 +362,7 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
         fun Sprites(ids: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ids.forEach { id ->
                 val sp = data.speciesById[id] ?: return@forEach
-                SpriteSlot(sp.spriteId, sp.types.first(), if (drill.mode == DrillMode.LEAD) 32.dp else 48.dp, contentDescription = sp.name)
+                SpriteSlot(sp.spriteId, sp.types.first(), if (drill.mode == DrillMode.LEAD) Sprites.inline else Sprites.hero, contentDescription = displayName(sp))
             }
         }
         if (drill.mode == DrillMode.LEAD && drill.sprites.size == 12) {
@@ -369,15 +389,15 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
 
 /**
  * An option after answering: not clickable, but in full contrast (a disabled button would grey it out below AA). The answer is
- * gold with a check and "Answer:", a wrong pick light red with a cross and "Your pick:", the rest in the variant ink.
+ * green with a check and "Answer:", a wrong pick light red with a cross and "Your pick:", the rest in the variant ink.
  */
 @Composable
 private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
     val c = MaterialTheme.colorScheme
     val (fill, ink) = when {
-        right -> c.primaryContainer to c.onPrimaryContainer
+        right -> MaterialTheme.pokiColors.successContainer to MaterialTheme.pokiColors.onSuccessContainer
         picked -> c.errorContainer to c.onErrorContainer
-        else -> c.surfaceContainerLowest to c.onSurfaceVariant
+        else -> MaterialTheme.pokiColors.raisedFill to c.onSurfaceVariant
     }
     val label = if (right) "Answer: $text" else if (picked) "Your pick: $text" else text
     PixelSurface(
@@ -389,16 +409,16 @@ private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
         ) {
             if (right) PixelIcon(PixelIcons.check, null, tint = ink)
             if (picked && !right) PixelIcon(PixelIcons.cross, null, tint = ink)
-            PixelText(label, color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
+            PixelText(label, style = MaterialTheme.pokiType.body, color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
         }
     }
 }
 
 @Composable
 private fun EndCard(score: Int, size: Int, best: Int?, onAgain: () -> Unit) {
-    SectionCard("Done", icon = ProIcons.trophy) {
+    SectionCard("Done") {
         Text(scoreText(score, size), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        best?.let { Text("Best: ${scoreText(maxOf(it, score), size)}", style = MaterialTheme.pokiType.table14) }
+        best?.let { Text("Best: ${scoreText(maxOf(it, score), size)}", style = MaterialTheme.pokiType.numberDense) }
         PixelButton("Again", onAgain, Modifier.fillMaxWidth(), icon = PixelIcons.refresh)
     }
 }
@@ -410,7 +430,7 @@ private val previewDrill = Drill(
 )
 
 @Composable private fun DrillsSample(run: DrillRun?) = DrillsContent(
-    previewDetailData, DrillMode.entries, DrillMode.SPEED, null, null, null, DrillScores(mapOf(DrillMode.SPEED to 9)), run, false, emptyList(), null,
+    previewDetailData, DrillMode.entries, DrillMode.SPEED, null, null, DrillScores(mapOf(DrillMode.SPEED to 9)), run, false, emptyList(), null,
     {}, {}, {}, {}, {},
 )
 
