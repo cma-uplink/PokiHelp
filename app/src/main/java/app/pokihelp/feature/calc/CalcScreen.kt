@@ -9,9 +9,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 
 import app.pokihelp.core.designsystem.components.PixelButton
 
-import app.pokihelp.core.designsystem.art.VoxelIcons
 
-import app.pokihelp.core.designsystem.components.VoxelIcon
 
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
@@ -153,13 +151,6 @@ private fun CalcProTools(onOpenTool: (String) -> Unit) {
 // "Reverse", not "Reverse calc": Damage, Reverse and Saved must fit beside "?" on a phone (it was clipped to "Sa…").
 enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse"), SAVED("Saved"), TIERS("Stat tiers"), COUNTERS("Counters") }
 
-/** Each tool's voxel identity, in the nav icon family. */
-private val TOOL_ICONS = mapOf(
-    CalcTool.DAMAGE to VoxelIcons.calc, CalcTool.REVERSE to VoxelIcons.tiers, CalcTool.SAVED to VoxelIcons.data,
-    CalcTool.TIERS to VoxelIcons.meta, CalcTool.COUNTERS to VoxelIcons.shield,
-)
-private val TOOL_VOXEL = 20.dp
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
@@ -172,9 +163,8 @@ internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             CalcTool.entries.forEach { t ->
-                // The selected tab shows the check in place of its icon, so it is no wider than the others and the three tabs fit.
-                val icon: (@Composable () -> Unit)? = if (t == selected) null else ({ VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
-                PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = icon)
+                // Labels only (spec F5): the icons doubled other meanings, and the selected tab shows by fill and border, not a check.
+                PixelFilterChip(t.label, t == selected, { onSelect(t) })
             }
         }
         HelpButton(helpFor(selected))
