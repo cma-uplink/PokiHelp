@@ -97,6 +97,6 @@ class OwnSpritesTest {
         assertTrue(!TestData.darkraiMega.copy(status = "legal").isUpcoming)
         assertTrue(TestData.garchompMega.copy(id = "newmega", spriteId = "new-mega", status = "upcoming").isUpcoming)
         val ui = File("src/main/java").walk().filter { it.extension == "kt" && "NotInChampionsNote()" in it.readText() && "isUpcoming" in it.readText() }.map { it.name }.toSet()
-        assertTrue("$ui", ui.containsAll(listOf("DetailScreen.kt", "HomeScreen.kt", "CalcPickers.kt", "SpriteViewer.kt")))
+        assertTrue("$ui", ui.containsAll(listOf("DetailHeader.kt", "HomeScreen.kt", "CalcPickers.kt", "SpriteViewer.kt")))
     }
 }

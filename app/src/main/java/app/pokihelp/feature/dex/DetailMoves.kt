@@ -3,24 +3,17 @@ package app.pokihelp.feature.dex
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.designsystem.PixelShapes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,15 +23,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import androidx.compose.material3.Surface
@@ -55,10 +43,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -78,13 +64,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.components.nameWords
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 
 internal fun categoryIcon(category: String): ImageVector = when (category) {
     "Physical" -> PixelIcons.physical
@@ -182,7 +161,8 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpe
     val t = MaterialTheme.pokiType
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        EyebrowCard("Abilities") {
+        // No abilities in the data: no empty card.
+        if (rows.isNotEmpty()) EyebrowCard("Abilities") {
             rows.forEachIndexed { i, r ->
                 if (i > 0) PixelDivider()
                 Row(

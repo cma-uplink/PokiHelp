@@ -31,20 +31,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TrendChart
-import app.pokihelp.core.designsystem.components.cardLook
 import app.pokihelp.core.designsystem.components.drawValueBar
 import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiColors
@@ -59,20 +56,10 @@ import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
 
-/** A flat card with its own padding (the shared card pads one amount on every side). */
-@Composable
-internal fun DexCard(modifier: Modifier = Modifier, padding: PaddingValues, content: @Composable ColumnScope.() -> Unit) {
-    val c = MaterialTheme.colorScheme
-    PixelSurface(
-        modifier.fillMaxWidth(), shape = PixelShapes.c8, color = MaterialTheme.pokiColors.cardFill, contentColor = c.onSurface,
-        border = c.outlineVariant, depth = cardLook(CardKind.Flat).depth,
-    ) { Column(Modifier.fillMaxWidth().padding(padding), content = content) }
-}
-
 /** A card whose first line is its eyebrow header, at least 32 dp tall. */
 @Composable
 internal fun EyebrowCard(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    DexCard(modifier, PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+    PixelCard(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), contentGap = 0.dp) {
         Box32 { Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         content()
     }
@@ -201,10 +188,9 @@ internal fun UsageShareRow(label: String, p: Double, top: Boolean, spriteId: Str
         Modifier.fillMaxWidth().heightIn(min = style.minHeight).clearAndSetSemantics { contentDescription = "$label, ${percentText(p).replace("<", "under ")}" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(Modifier.width(132.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (spriteId != null) SpriteSlot(spriteId, type ?: "normal", Sprites.inline, contentDescription = null)
-            Text(label, Modifier.weight(1f), style = if (top) t.cardTitle else t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        // The sprite sits before the 132 dp name cell, so a teammate's name gets the full cell.
+        if (spriteId != null) SpriteSlot(spriteId, type ?: "normal", Sprites.inline, contentDescription = null)
+        Text(label, Modifier.width(132.dp), style = if (top) t.cardTitle else t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Canvas(Modifier.weight(1f).height(style.bar)) {
             val f = p.toFloat().coerceIn(0f, 1f)
             drawValueBar(f, f, ext.value, ext.value, ext.track, c.outline)
