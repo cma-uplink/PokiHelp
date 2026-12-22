@@ -8,13 +8,18 @@ import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.data.sample.SampleRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -25,6 +30,9 @@ import java.nio.file.StandardCopyOption
 /** How many of the most used Pokémon a team is checked against. */
 const val TOP_THREATS = 20
 
+/** What a meta screen shows for one format: live ladder data when usable ([updated] "2026-12-22", the day the site built it), else the Smogon file's format. */
+data class ShownUsage(val format: UsageFormat?, val live: Boolean, val updated: String?)
+
 /** The files beside champions.json (spec 5.2; regulations and effects from Release K, team lists from 0.14.0): DataRepository's bundled / downloaded / atomic-replace pattern. */
 class MetaRepository(
     private val bundled: (String) -> String,   // file name -> text, from assets/meta/
@@ -32,6 +40,7 @@ class MetaRepository(
     private val fetcher: Fetcher,
     private val baseUrl: String,               // DATA_URL without "/champions.json"
     private val now: () -> Long = System::currentTimeMillis,
+    private val live: BattleDataSource? = null, // Pokémon Champions Battle Data; null = the Smogon file only
 ) {
     /** One meta file: how to parse it, when it is usable, and its version. */
     private inner class Slot<T : Any>(val name: String, val parse: (String) -> T, val problems: (T) -> List<String>, val optional: Boolean = false, val version: (T) -> Long) {
@@ -118,8 +127,37 @@ class MetaRepository(
         }
     }
 
-    /** The format for the app toggle; null when the file has none. */
-    fun usageFor(doubles: Boolean): Flow<UsageFormat?> = usage.map { f -> if (doubles) f?.doubles else f?.singles }
+    private val liveRankings = mapOf(true to MutableStateFlow<LiveRankings?>(null), false to MutableStateFlow<LiveRankings?>(null))
+
+    /** Live ladder data for [doubles] when usable, else the Smogon file's format; the source line reads [ShownUsage.live] and [ShownUsage.updated]. */
+    fun shownUsage(doubles: Boolean): Flow<ShownUsage> = combine(usage, liveRankings.getValue(doubles)) { f, l ->
+        if (l != null) ShownUsage(l.format, live = true, updated = l.updated) else ShownUsage(if (doubles) f?.doubles else f?.singles, live = false, updated = null)
+    }
+
+    /** The format for the app toggle: live ladder data when usable, else the Smogon file's; null when neither has one. */
+    fun usageFor(doubles: Boolean): Flow<UsageFormat?> = shownUsage(doubles).map { it.format }
+
+    /**
+     * Live rankings for one format (BattleDataSource's cache and load limits apply); null live data shows the Smogon file again.
+     * Sets already merged by [liveDetails] stay. Never throws (but cancellation).
+     */
+    suspend fun refreshLive(doubles: Boolean) {
+        val source = live ?: return
+        val fresh = withContext(Dispatchers.IO) { source.liveRankings(doubles) }
+        liveRankings.getValue(doubles).update { old ->
+            val sets = old?.format?.pokemon.orEmpty().associateBy { it.id }
+            fresh?.let { l -> l.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> sets[m.id]?.copy(rank = m.rank) ?: m })) }
+        }
+    }
+
+    /** Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). */
+    suspend fun liveDetails(doubles: Boolean, ids: Collection<String>) {
+        val source = live ?: return
+        val got = withContext(Dispatchers.IO) { coroutineScope { ids.distinct().map { async { source.details(doubles, it) } }.awaitAll() } }
+            .filterNotNull().associateBy { it.id }
+        if (got.isEmpty()) return
+        liveRankings.getValue(doubles).update { l -> l?.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> got[m.id]?.copy(rank = m.rank) ?: m })) }
+    }
 
     /** The team page's top foes: usage ids by rank (the first [TOP_THREATS], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
     fun threatIds(doubles: Boolean, data: GameData, samples: SampleRepository): List<String> {
