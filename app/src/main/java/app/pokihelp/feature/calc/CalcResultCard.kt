@@ -74,7 +74,11 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.koBandOf
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -100,14 +104,12 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     var showRolls by rememberSaveable { mutableStateOf(false) }
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
-    Card(
-        modifier.fillMaxWidth(),
-        shape = PixelShapes.c8,
-        colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
-    ) {
+    // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).
+    val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).fill
+    PixelCard(modifier, kind = CardKind.Hero, band = band) {
         val compact = LocalWidthClass.current == WidthClass.Compact
-        val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
-        Column(Modifier.padding(start = pad, top = pad, end = pad, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { // the toggle row's own 48dp touch height supplies the rest
+        // The toggle row's own 48dp touch height supplies the bottom space.
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 headline(state.attacker.species.name, state.move.name, state.defender.species.name),
                 Modifier.semantics { heading() },
@@ -141,7 +143,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                         .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
-                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, color = c.onPrimaryContainer)
+                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, color = c.onSurface)
                     PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
                 }
             }
@@ -189,8 +191,8 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
     val safe = HpBarColors.HpLeft
     val hatch = HpBarColors.RollA
     val stripe = Color.Black.copy(alpha = 0.25f)
-    val track = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
-    val tick = MaterialTheme.colorScheme.onPrimaryContainer
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+    val tick = MaterialTheme.colorScheme.onSurface
     val left = hpLeftText(r)
     val desc = "HP left after the hit: $left"
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
