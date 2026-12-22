@@ -215,8 +215,9 @@ fun StatFilterSheet(
         PixelIconButton(PixelIcons.plus, "Raise ${stat.label}", { text = ((value ?: 0) + step).coerceIn(range).toString() }, enabled = (value ?: 0) < range.last)
     }
     PixelButton(
-        if (value == null) "Type a number" else "Add ${stat.label} ${if (atLeast) "≥" else "≤"} $value",
+        if (value == null) "Type a number" else "Add filter",
         { value?.let { onAdd(statToken(stat, atLeast, it)) } }, Modifier.fillMaxWidth(), enabled = value != null, icon = PixelIcons.plus,
+        spokenText = if (value == null) "Type a number" else "Add ${stat.label} ${if (atLeast) "at least" else "at most"} $value",
     )
 }
 

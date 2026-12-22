@@ -230,7 +230,7 @@ fun DexContent(
         }
         SearchFilterChips(filters, { onQuery(removeToken(f.query, it)) }, rowPad.padding(bottom = Spacing.xs))
         emptyStatRange(filters)?.let { stat ->
-            Row(rowPad.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(rowPad.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.warn, null)
                 Text("No Pokémon fits both ${stat.label} filters. Remove one.", style = MaterialTheme.pokiType.body)
             }
@@ -265,8 +265,8 @@ fun DexContent(
             items(CATEGORIES, key = { it }) { o -> PixelFilterChip(o, o in f.categories, { onCategory(o) }, Modifier.semantics { contentDescription = "Filter by category $o" }) }
         }
         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
-            rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
-        ) { PixelIcon(PixelIcons.check, null); PixelText("Has all selected types") }
+            rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) { PixelIcon(PixelIcons.check, null); Text("Has all selected types", style = MaterialTheme.pokiType.body) }
     }
     val columns = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
 
@@ -285,10 +285,10 @@ fun DexContent(
                 // Spec 6.3: the Owned filter with nothing marked points at My Pokémon instead of "Nothing found".
                 if (pokemonTab && f.ownedOnly && owned.isEmpty()) EmptyState(
                     BittoPose.Searching, "No Pokémon marked", "You haven't marked any Pokémon yet.",
-                    action = { PixelButton("Open My Pokémon", onOpenCollection, icon = AppIcons[IconMeaning.Collection]) },
+                    action = { PixelButton("My Pokémon", onOpenCollection, icon = AppIcons[IconMeaning.Collection], spokenText = "Open My Pokémon") },
                 ) else if (pokemonTab && f.favouritesOnly && favourites.isEmpty()) EmptyState(
                     BittoPose.Searching, "No favourites yet", "Tap the star on a Pokémon's page to keep it here.",
-                    action = { PixelButton("Show all Pokémon", onFavouritesOnly) },
+                    action = { PixelButton("Show all", onFavouritesOnly, spokenText = "Show all Pokémon") },
                 ) else EmptyState(
                     BittoPose.NoResults, "Nothing found", "Check the spelling or clear filters.",
                     action = if (f.active) ({ PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
@@ -408,7 +408,7 @@ private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInCha
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
+            .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         leading?.invoke()
@@ -467,7 +467,7 @@ fun MovePage(data: GameData, moveId: String, onOpenPokemon: (String) -> Unit) {
 
 /** Cross icon and words: this ability is in Gen 9 but not in Champions yet (the damage calc can still try it). */
 @Composable
-internal fun NotInChampionsTag() = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun NotInChampionsTag() = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
     PixelIcon(PixelIcons.cross, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Not in Champions yet", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +105,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
         if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+                SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(displayName(species)), style = t.cardTitle)
                     TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }

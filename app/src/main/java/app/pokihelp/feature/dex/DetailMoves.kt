@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -265,8 +267,8 @@ private fun CategoryDisc(category: String) {
 private fun CategoryChip(category: String) {
     Surface(shape = MaterialTheme.shapes.extraSmall, color = categoryColor(category), contentColor = MoveCategoryColors.OnTile) {
         Row(
-            Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.heightIn(min = 28.dp).padding(horizontal = Spacing.md),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             PixelIcon(categoryIcon(category), null, tint = MoveCategoryColors.OnTile)
             Text(category, style = MaterialTheme.typography.labelLarge)
@@ -285,7 +287,7 @@ private fun HiddenChip(text: String) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             PixelIcon(PixelIcons.eyeOff, null)
-            Text(text, style = MaterialTheme.typography.labelMedium)
+            Text(text, style = MaterialTheme.typography.labelMedium.forLabel(text))
         }
     }
 }
@@ -344,7 +346,7 @@ private fun Description(desc: String) {
 private fun Fact(label: String, value: String, modifier: Modifier, isNumber: Boolean = false) {
     Surface(modifier, shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.padding(12.dp).semantics(mergeDescendants = true) {}) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.labelMedium.forLabel(label), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = if (isNumber) MaterialTheme.typography.titleMedium.merge(NumberStyle) else MaterialTheme.typography.titleMedium)
         }
     }
@@ -354,7 +356,7 @@ private fun Fact(label: String, value: String, modifier: Modifier, isNumber: Boo
 private fun CountHeading(label: String, count: Int) {
     Row(
         Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { heading() },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium)
         Text("$count", style = MaterialTheme.typography.titleMedium.merge(NumberStyle))
@@ -367,7 +369,7 @@ private fun SpeciesLine(species: Species, trailing: String?) {
         Modifier.fillMaxWidth().heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SpriteDisc(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
+        SpriteDisc(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(displayName(species), style = MaterialTheme.typography.titleMedium)
             TypeChipFlow(gap = 4.dp) { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }

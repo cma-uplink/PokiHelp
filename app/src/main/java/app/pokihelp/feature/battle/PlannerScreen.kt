@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.core.designsystem.Rhythm
@@ -143,7 +144,7 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
 }
 
 private val TILE = 56.dp
-/** The smallest one-row tile: room for the 48dp sprite plus the tile's edge. */
+/** The smallest one-row tile: room for the 40dp sprite plus the tile's edge. */
 private val TILE_MIN_ONE_ROW = 52.dp
 private val TILE_GAP = 6.dp
 
@@ -182,7 +183,7 @@ private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, 
             .semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
         shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, pressed = pressed,
     ) {
-        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, Modifier.align(Alignment.Center), contentDescription = null)
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null)
         else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = Dense.glyphButton)
     }
 }
@@ -206,7 +207,7 @@ private fun names(data: GameData, mine: List<TeamSlot>, slots: List<Int>) = slot
 
 @Composable
 private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
-    SectionCard("Bring these ${view.bring.size}") {
+    SectionCard("Bring ${view.bring.size}") {
         view.bring.forEach { MemberRow(data, mine[it.slot], it.reasons) }
         ReasonList(view.otherReasons, max = 3)
         SubHeading("Lead with")
@@ -227,7 +228,7 @@ private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
 @Composable
 private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, state: PlannerUiState) {
     if (plan.answers.isEmpty()) return
-    SectionCard("Against each of theirs") {
+    SectionCard("Matchups") {
         plan.answers.forEach { a ->
             val opp = state.opponentIndex.getOrNull(a.opponent)?.let(state.opponents::getOrNull)
             val sp = opp?.speciesId?.let(data.speciesById::get) ?: return@forEach
@@ -256,9 +257,8 @@ private fun OtherOptions(data: GameData, alternatives: List<BringPlan>, mine: Li
     var open by rememberSaveable { mutableStateOf(false) }
     SectionCard("Other options") {
         PixelButton(
-            if (open) "Hide other options" else "Show other options", { open = !open }, Modifier.fillMaxWidth(),
+            if (open) "Hide" else "Show", { open = !open }, Modifier.fillMaxWidth(), spokenText = if (open) "Hide other options" else "Show other options",
             style = PixelButtonStyle.Secondary, icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown,
-            shorter = listOf(if (open) "Hide" else "Show"),
         )
         if (open) alternatives.forEach { alt ->
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

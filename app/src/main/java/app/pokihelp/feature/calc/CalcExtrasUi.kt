@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -278,7 +279,7 @@ internal fun SpreadCard(
         val missing = roles.filter { r -> lines.none { it.role == label(r) } }
         if (missing.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             missing.forEach { role ->
-                PixelButton(if (role == Partner.FOE2) "Add foe 2" else "Add your ally", { onPick(role) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
+                PixelButton(if (role == Partner.FOE2) "Add foe 2" else "Add ally", { onPick(role) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (role == Partner.FOE2) "Add foe 2" else "Add your ally")
             }
         }
     }
@@ -294,7 +295,7 @@ private fun SpreadRow(line: SpreadLine, onChange: () -> Unit, onRemove: () -> Un
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SpriteDisc(line.species.spriteId, line.species.types.first(), 32.dp, contentDescription = null)
+                SpriteDisc(line.species.spriteId, line.species.types.first(), Sprites.inline, contentDescription = null)
                 Column {
                     Text(line.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(breakAfterHyphen(displayName(line.species)), Modifier.realName(displayName(line.species)), style = MaterialTheme.typography.bodyLarge)
@@ -323,7 +324,7 @@ internal fun MetaSpeedRow(state: CalcUiState) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Show the list") { open = true },
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(PixelIcons.meta, null)
         Text("${metaSpeedText(m, state.inputs.trickRoom)} · ${state.attackerSpeed} Speed", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -358,7 +359,7 @@ private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () 
 @Composable
 private fun SpeedEntryRow(e: MetaSpeedEntry) =
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SpriteSlot(e.spriteId, e.type, 32.dp, contentDescription = null)
+        SpriteSlot(e.spriteId, e.type, Sprites.inline, contentDescription = null)
         Text(breakAfterHyphen(e.name), Modifier.weight(1f).realName(e.name), style = MaterialTheme.pokiType.body)
         // Right-aligned to a fixed least width, so Speed and usage stay in their columns whatever the digits.
         Text("${e.speed}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, softWrap = false)

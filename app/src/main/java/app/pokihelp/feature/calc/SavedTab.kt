@@ -51,7 +51,7 @@ private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bod
 private fun SavedRow(row: SavedCalcRow, onOpen: (SavedCalcRow) -> Unit, trailing: (@Composable () -> Unit)?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Column(
-            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open on the Damage tab") { onOpen(row) }.padding(vertical = 6.dp),
+            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open on the Damage tab") { onOpen(row) }.padding(vertical = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(breakAfterHyphen(row.title), Modifier.realName(row.title), style = MaterialTheme.typography.bodyLarge)

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.domain.displayName
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -171,7 +173,7 @@ private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, softWrap = false)
+            Text(text, style = MaterialTheme.typography.labelMedium.forLabel(text), color = MaterialTheme.colorScheme.primary, softWrap = false)
         }
         action?.invoke()
     }
@@ -187,7 +189,7 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SpriteDisc(view.species.spriteId, view.species.types.first(), 40.dp, contentDescription = null)
+            SpriteDisc(view.species.spriteId, view.species.types.first(), Sprites.row, contentDescription = null)
             Column {
                 Text(breakAfterHyphen(displayName(view.species)), Modifier.realName(displayName(view.species)), style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -212,7 +214,7 @@ private fun MoveRow(move: Move, doubles: Boolean, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Row(
-            Modifier.heightIn(min = Dense.rowMin).padding(horizontal = 10.dp),
+            Modifier.heightIn(min = Dense.rowMin).padding(horizontal = Spacing.md),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             // One line when it fits: name, type chip, BP. Each piece is whole, so a narrow row wraps between them, never mid-word.
@@ -361,7 +363,7 @@ private fun MoreConditions(side: Side, view: SideView, which: CalcSide, actions:
                     }
                 }
                 reasons.values.filterNotNull().distinct().forEach { r ->
-                    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         PixelIcon(PixelIcons.info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(r, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

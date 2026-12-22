@@ -87,7 +87,7 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         }
         val r = result
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
-        onOpenOptimizer?.let { PixelButton("Open Spread optimizer", it, style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.Optimizer]) }
+        onOpenOptimizer?.let { PixelButton("Open optimizer", it, style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.Optimizer], spokenText = "Open Spread optimizer") }
     }
 }
 

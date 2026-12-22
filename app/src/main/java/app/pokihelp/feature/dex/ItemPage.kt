@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -98,7 +99,7 @@ fun ItemContent(
         item(key = "head") {
             Column(Modifier.padding(bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    ItemTile(item.id, megaTypes[item.id], size = 48.dp)
+                    ItemTile(item.id, megaTypes[item.id], size = Sprites.hero)
                     Text(item.name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
                 }
                 if (item.id in data.notInChampionsItems) NotInChampionsTag()

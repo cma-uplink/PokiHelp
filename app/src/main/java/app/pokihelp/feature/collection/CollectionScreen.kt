@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
@@ -188,7 +189,7 @@ private fun EntrySheet(
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item(key = "title") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+                    SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
                     Text(breakAfterHyphen(displayName(species)), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
                 }
                 if (entry.builds.isEmpty()) Text("No build yet. A build is a saved set: moves, item, nature and Stat Points.", Modifier.padding(top = Spacing.sm), style = MaterialTheme.pokiType.body)
@@ -212,8 +213,8 @@ private fun EntrySheet(
                         PixelButton("Open page", onOpenPage, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronRight)
                     }
                     PixelButton(
-                        "Remove from My Pokémon", { if (entry.builds.isEmpty()) onRemove() else confirm = true }, Modifier.fillMaxWidth(),
-                        style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Remove"),
+                        "Remove", { if (entry.builds.isEmpty()) onRemove() else confirm = true }, Modifier.fillMaxWidth(), spokenText = "Remove from My Pokémon",
+                        style = PixelButtonStyle.Secondary, icon = PixelIcons.cross,
                     )
                 }
             }
@@ -232,7 +233,7 @@ internal fun ColumnScope.BuildSummary(data: GameData, b: OwnedBuild, index: Int)
     val s = b.slot
     Text(buildName(b, index), style = t.cardTitle)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        s.item?.let { ItemTile(it, megaTypes[it], size = 28.dp) }
+        s.item?.let { ItemTile(it, megaTypes[it], size = Sprites.inline) }
         Text(s.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", style = t.body)
     }
     Text(listOfNotNull(s.ability?.let { data.abilitiesById[it]?.name ?: it }, s.nature.displayName).joinToString(" · "), style = t.body, color = muted)
@@ -257,18 +258,18 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
         }
     }
     item(key = "megas") {
-        SectionCard("Megas you can use", gap) {
+        SectionCard("Usable Megas", gap) {
             if (p.megas.isEmpty()) Text("None yet. Pokémon with a Mega Evolution show here once you add them.", style = MaterialTheme.pokiType.body)
             p.megas.forEach { m ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(m.mega.spriteId, m.mega.types.first(), 40.dp, contentDescription = null)
+                    SpriteSlot(m.mega.spriteId, m.mega.types.first(), Sprites.row, contentDescription = null)
                     Text(m.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
                 }
             }
         }
     }
     item(key = "picks") {
-        SectionCard("Strong picks you don't have", gap) {
+        SectionCard("Missing picks", gap) {
             Text("Chosen for what they bring to a team, not for how often people use them.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 picks == null -> SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
@@ -278,13 +279,13 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
         }
     }
     item(key = "notmarked") {
-        SectionCard("In your teams but not marked", gap) {
+        SectionCard("Unmarked", gap) {
             if (p.notMarked.isEmpty()) InfoLine("Every Pokémon in your teams is marked.", PixelIcons.check)
             else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     p.notMarked.forEach { Text(it.name, style = MaterialTheme.pokiType.body) }
                 }
-                PixelButton("Mark all as owned", { vm.markAll(p.notMarked.map { it.id }) }, icon = PixelIcons.check, shorter = listOf("Mark all"))
+                PixelButton("Mark all", { vm.markAll(p.notMarked.map { it.id }) }, icon = PixelIcons.check, spokenText = "Mark all as owned")
             }
         }
     }
@@ -318,8 +319,8 @@ private fun ByTypeCard(rows: List<TypeCount>) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     SectionCard("By type") {
         PixelButton(
-            if (expanded) "Hide" else "Show all 18 types", { expanded = !expanded }, style = PixelButtonStyle.Secondary,
-            icon = if (expanded) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf("Show types"),
+            if (expanded) "Hide" else "Show types", { expanded = !expanded }, style = PixelButtonStyle.Secondary,
+            icon = if (expanded) PixelIcons.chevronUp else PixelIcons.chevronDown, spokenText = if (expanded) "Hide all types" else "Show all 18 types",
         )
         if (expanded) rows.forEach { r ->
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

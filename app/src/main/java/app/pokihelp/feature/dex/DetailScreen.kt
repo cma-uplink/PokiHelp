@@ -340,7 +340,7 @@ private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeCol
 private fun StatusBadge(upcoming: Boolean) {
     Surface(shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(
-            Modifier.heightIn(min = 20.dp).padding(horizontal = 6.dp),
+            Modifier.heightIn(min = 20.dp).padding(horizontal = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             PixelIcon(if (upcoming) PixelIcons.clock else PixelIcons.check, null)

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.widthIn
 import app.pokihelp.core.designsystem.Rhythm
@@ -189,9 +190,9 @@ private fun Side(s: Species, name: String, end: Boolean, onChange: () -> Unit, m
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm, align), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            if (!end) SpriteSlot(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
+            if (!end) SpriteSlot(s.spriteId, s.types.first(), Sprites.row, contentDescription = null)
             PixelButton("Change", onChange, style = PixelButtonStyle.Secondary, spokenText = "Change $name")
-            if (end) SpriteSlot(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
+            if (end) SpriteSlot(s.spriteId, s.types.first(), Sprites.row, contentDescription = null)
         }
         Text(
             breakAfterHyphen(name), Modifier.semantics { heading() }.realName(name), style = nameStyle(),
@@ -258,14 +259,14 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
                 ) {
                     Mark(d.winner == CompareSide.A)
                     Num(d.a, numW, d.winner == CompareSide.A, TextAlign.End)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Spacing.sm))
                     StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max, color = MaterialTheme.scales.statBand(d.a / (if (d.stat == null) 6 else 1))) // grows left
                     Text(
                         d.stat?.short ?: "Total", Modifier.width(labelW), style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
                     StatBar(d.b, d.b, Modifier.weight(1f), max = max, color = MaterialTheme.scales.statBand(d.b / (if (d.stat == null) 6 else 1)))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(Spacing.sm))
                     Num(d.b, numW, d.winner == CompareSide.B, TextAlign.Start)
                     Mark(d.winner == CompareSide.B)
                 }
@@ -280,7 +281,7 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
 private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species, bName: String) {
     val labelStyle = MaterialTheme.pokiType.label
     val numW = widest(listOf("000"), MaterialTheme.pokiType.numberDense) + 1.dp
-    SectionCard("Speed at level 50") {
+    SectionCard("Speed, Lv 50") {
         Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium)
         val spoken = speed.lines.joinToString(" ") { "${speedLabel(it.label)}: $aName ${it.a}, $bName ${it.b}, ${speedLineVerdict(it, aName, bName)}." }
         // Gap between the two rows so the sprites don't touch.
@@ -309,11 +310,11 @@ private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species
 
 private fun speedLabel(label: String) = if (label == "Max") "Max (32 SP, +Speed nature)" else "$label, neutral nature"
 
-/** A 24dp sprite that stands for a side in a table row or column head; the header names it. */
+/** A 32dp sprite that stands for a side in a table row or column head; the header names it. */
 private val SIDE_TAG = 32.dp
 
 @Composable
-private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.spriteId, s.types.first(), 24.dp, contentDescription = null) }
+private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.spriteId, s.types.first(), Sprites.inline, contentDescription = null) }
 
 // ---- Abilities ----
 
@@ -321,7 +322,7 @@ private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.s
 private fun Abilities(data: GameData, s: Species, name: String, modifier: Modifier) {
     var open by rememberSaveable(s.id) { mutableStateOf<String?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        SpriteSlot(s.spriteId, s.types.first(), 24.dp, Modifier.padding(bottom = Spacing.xs).semantics { heading() }, contentDescription = name)
+        SpriteSlot(s.spriteId, s.types.first(), Sprites.inline, Modifier.padding(bottom = Spacing.xs).semantics { heading() }, contentDescription = name)
         abilityRows(data, s).forEach { r ->
             // Two lines of description keep the section short; tapping opens the Dex ability sheet with the full text.
             Column(
@@ -401,7 +402,7 @@ private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, b
         Row(Modifier.padding(bottom = Spacing.sm).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Spacer(Modifier.width(chipW))
             listOf(a, b).forEach { s ->
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SpriteSlot(s.spriteId, s.types.first(), 24.dp, contentDescription = null) }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SpriteSlot(s.spriteId, s.types.first(), Sprites.inline, contentDescription = null) }
             }
         }
         table.rows.forEach { r ->

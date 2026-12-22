@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
@@ -113,7 +114,7 @@ private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected:
 
 @Composable
 private fun ChipLabel(text: String) =
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge.forLabel(text), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun ToggleChip(text: String, icon: ImageVector?, selected: Boolean, onToggle: (Boolean) -> Unit) {

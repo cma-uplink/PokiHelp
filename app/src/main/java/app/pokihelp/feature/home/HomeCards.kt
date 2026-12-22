@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
@@ -136,7 +137,7 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = 
     val uri = LocalUriHandler.current
     var expanded by remember { mutableStateOf(false) }
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
-        Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)) {
+        Column(Modifier.padding(start = Spacing.lg, top = Spacing.xs, end = Spacing.xs, bottom = Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VoxelIcon(AppIcons[IconMeaning.App], null)
                 Text("Bitto ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
@@ -375,7 +376,7 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
             when (pick.kind) {
                 PickUpKind.BATTLE -> PixelImage(AppIcons[IconMeaning.Tracker], Dense.voxel, null)
                 PickUpKind.CALC -> VoxelIcon(AppIcons[IconMeaning.Calc], null)
-                PickUpKind.POKEMON -> pick.species?.let { SpriteSlot(it.spriteId, it.types.first(), 32.dp, contentDescription = null) }
+                PickUpKind.POKEMON -> pick.species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.inline, contentDescription = null) }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
                 val text = remember(pick, body, constraints.maxWidth, measurer) {

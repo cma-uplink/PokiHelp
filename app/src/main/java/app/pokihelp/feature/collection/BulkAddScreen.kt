@@ -114,8 +114,8 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
             item(key = "all") {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     val ids = rows.map { it.id }
-                    PixelButton("Select all shown", { vm.tickAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.check, shorter = listOf("Select all"), enabled = rows.isNotEmpty())
-                    PixelButton("Clear all shown", { vm.clearAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Clear all"), enabled = rows.isNotEmpty())
+                    PixelButton("Select all", { vm.tickAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.check, spokenText = "Select all shown", enabled = rows.isNotEmpty())
+                    PixelButton("Clear all", { vm.clearAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Clear all shown", enabled = rows.isNotEmpty())
                 }
             }
             if (rows.isEmpty()) item(key = "empty") { EmptyState(BittoPose.NoResults, "Nothing found", "Check the spelling or clear the type filters.") }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.realName
@@ -114,7 +115,7 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     m.team.slots.forEach { s ->
                         val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-                        SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = displayName(sp))
+                        SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = displayName(sp))
                     }
                 }
                 ReasonList(m.reasons, max = 2)

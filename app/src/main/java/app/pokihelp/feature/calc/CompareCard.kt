@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.Canvas
@@ -197,7 +198,7 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
             // TalkBack hears the column as one sentence.
             Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = summary }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(side.species.spriteId, side.species.types.first(), 56.dp, contentDescription = null)
+                    SpriteSlot(side.species.spriteId, side.species.types.first(), Sprites.hero, contentDescription = null)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         SideBadge(side.label)
                         Text(sideWord(side.label), style = body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
@@ -255,7 +256,7 @@ private fun VerdictBanner(verdict: CompareVerdict) {
         // A polite live region: TalkBack says the new verdict after an edit, once it has finished what it was saying.
         val spoken = (listOf(verdict.text + ".") + verdict.notes).joinToString(" ") { spokenKo(it) }
         Row(
-            Modifier.padding(horizontal = 10.dp, vertical = Spacing.sm).clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = spoken },
+            Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = spoken },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             PixelIcon(if (verdict.winner == CompareWinner.SAME) PixelIcons.info else PixelIcons.trophy, null)
@@ -280,7 +281,7 @@ private fun WholeWords(text: String, style: TextStyle, modifier: Modifier = Modi
 
 @Composable
 private fun IconLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) =
-    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelIcon(icon, null)
         Text(text, style = MaterialTheme.pokiType.body)
     }
@@ -327,7 +328,7 @@ private fun DiffTable(rows: List<DiffRow>, wide: Boolean) {
 @Composable
 private fun DiffCellView(cell: DiffCell, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        cell.species?.let { SpriteSlot(it.spriteId, it.types.first(), 40.dp, contentDescription = null) }
+        cell.species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, contentDescription = null) }
         Row(horizontalArrangement = Arrangement.spacedBy(ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
             cell.itemId?.let { ItemTile(it, cell.megaTypes, size = ITEM_TILE) }
             cell.status?.takeIf { it != Status.NONE }?.let { StatusIcon(it) }

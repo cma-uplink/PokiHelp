@@ -93,7 +93,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
     val selected = state.stats.first { it.stat == state.inputs.spStat }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("BASE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // A tight table: one 24dp-ish line per stat, then the total under a rule.
@@ -104,7 +104,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
             Text("${state.bst}", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold)
         }
         SectionCard(
-            "Stat Points (SP)", Modifier.padding(top = Rhythm.section - Rhythm.block),
+            "Stat Points", Modifier.padding(top = Rhythm.section - Rhythm.block),
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ info = !info }, shape = PixelShapes.c4) {
@@ -242,7 +242,7 @@ private fun TournamentUse(tour: TourPresence?, name: String) {
         EmptyState(BittoPose.Sleeping, "No tournament numbers here", "Tournament teams are Doubles only. Switch to Doubles at the top to see them.")
         return
     }
-    SectionCard("Top tournament teams") {
+    SectionCard("Top teams") {
         Text(
             if (tour.teams == 0) "$name isn't on any of the ${tour.ofTeams} top teams in the latest tournaments."
             else "On ${tour.teams} of ${tour.ofTeams} top teams, in ${tour.events} ${if (tour.events == 1) "event" else "events"}.",
@@ -261,7 +261,7 @@ internal fun CountersTab(name: String, onOpenCounters: () -> Unit, onSeeMatchups
         "The counter finder runs $name against your team, counting abilities, items and Speed. Matchups shows its type weaknesses.",
         action = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
-                PixelButton("Open counter finder", onOpenCounters, icon = PixelIcons.shield)
+                PixelButton("Find counters", onOpenCounters, icon = PixelIcons.shield, spokenText = "Open counter finder")
                 PixelButton("See matchups", onSeeMatchups, style = PixelButtonStyle.Secondary)
             }
         },

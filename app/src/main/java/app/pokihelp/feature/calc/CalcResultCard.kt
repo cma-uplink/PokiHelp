@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
@@ -109,11 +110,11 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     PixelCard(modifier, kind = CardKind.Hero, band = band) {
         val compact = LocalWidthClass.current == WidthClass.Compact
         // The toggle row's own 48dp touch height supplies the bottom space.
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
                 headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
                 Modifier.semantics { heading() },
-                style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
+                style = MaterialTheme.pokiType.body, // a sentence with Pokémon names: Inter, not the pixel font
             )
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
             HpRollBar(r, state.sitrus)
@@ -123,13 +124,13 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             state.setterNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
             state.warning?.let { w ->
-                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     PixelIcon(PixelIcons.warn, null)
                     Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
             }
             // One short line; what Speed counts sits with the rolls.
-            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.bolt, null)
                 Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
             }
@@ -148,7 +149,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 }
             }
             AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-                Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     RollsList(rollGroups(r))
                     Text(SPEED_FOOTNOTE, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -195,7 +196,7 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
     val tick = MaterialTheme.colorScheme.onSurface
     val left = hpLeftText(r)
     val desc = "HP left after the hit: $left"
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RectangleShape).semantics { contentDescription = desc }) {
             // 1 HP of a big pool is under a pixel: keep a 2dp sliver so Sturdy or a Sash still shows HP left.
             val x0 = if (seg.safe > 0) maxOf(size.width * seg.safe.toFloat(), 2.dp.toPx()) else 0f
@@ -215,7 +216,7 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
         // The second label drops below when there is no room, so words never break mid-word.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Small pixel labels (12sp) so both usually share one line; the second still drops below rather than breaking a word.
-            val label = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp)
+            val label = MaterialTheme.pokiType.body
             Text(if (left == "1 HP") "1 HP left after hit" else "HP left after hit", Modifier.padding(end = 8.dp), style = label) // keeps an 8dp gap; when the pair does not fit, the second label wraps
             if (sitrus) Text("Sitrus at 50%", style = label)
         }
@@ -225,9 +226,9 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun RollsList(groups: List<RollGroup>) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         groups.forEach { g ->
-            g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
+            g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge.forLabel(it)) }
             // Each roll is its own item, so a line break can only fall between whole numbers.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 g.rolls.forEach { Text(it.toString(), style = MaterialTheme.pokiType.numberDense, softWrap = false) }
@@ -241,7 +242,7 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column {
-        SectionHeader("Same hit, different item", Modifier.padding(horizontal = screenPadding()))
+        SectionHeader("Item swaps", Modifier.padding(horizontal = screenPadding()))
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -254,13 +255,13 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
                     shape = PixelShapes.c6,
                     border = BorderStroke(if (on) 2.dp else 1.dp, if (on) c.primary else c.outline),
                 ) {
-                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(o.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(o.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             formatRange(o.minPercent, o.maxPercent), maxLines = 1, softWrap = false,
                             style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
                         )
-                        Text(o.verdict, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                        Text(o.verdict, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
                     }
                 }
             }

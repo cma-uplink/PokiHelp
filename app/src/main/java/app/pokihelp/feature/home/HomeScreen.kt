@@ -64,6 +64,7 @@ import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -316,7 +317,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
         SectionCard(speciesCountLabel(r), h) {
             r.species.forEach { s ->
                 ResultRow({ onOpenPokemon(s.id) }) {
-                    SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
+                    SpriteDisc(s.spriteId, s.types.first(), Sprites.row, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
                     // J6: upcoming forms carry the mark items and abilities use ("Not in Champions yet").
                     Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         // The name the rest of the app shows ("Mega Charizard X"), not the data's "Charizard-Mega-X".
