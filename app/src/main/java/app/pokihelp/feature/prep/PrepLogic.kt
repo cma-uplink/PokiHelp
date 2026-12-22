@@ -6,6 +6,7 @@ import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.Nature
@@ -28,6 +29,7 @@ import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.calc.defaultMoveId
 import app.pokihelp.feature.calc.enumLabel
+import app.pokihelp.feature.calc.liveSpreadGuessed
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.speed.SpeedMods
@@ -200,4 +202,18 @@ fun oddsNotes(data: GameData, odds: KoOdds, hits: List<OddsHit>, countCrits: Boo
         out += "Misses cost ${chanceText(misses)}" + if (which.isNotEmpty()) " ($which)" else ""
     }
     return out
+}
+
+/**
+ * MassCalc's note on its threats ([ids]): Smogon's most used set and spreads, or the ladder's most common choices when [best] is
+ * live, saying so when some took a typical nature and SP (liveSpreadGuessed); then what the rows leave out.
+ */
+fun massThreatsNote(data: GameData, best: BestUsage?, ids: Collection<String>): String {
+    val sets = when {
+        best?.live != true -> "Each threat uses its most used item, ability and moves with its most common spread (or top 3, weighted by use)."
+        liveSpreadGuessed(data, best, ids) -> "Each threat uses the most common choices on the ladder. Some have a typical nature and SP instead."
+        else -> "Each threat uses the most common choices on the ladder."
+    }
+    return "$sets Unusual sets are not covered. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts. " +
+        "Weather and terrain that either Pokémon's ability sets are counted."
 }

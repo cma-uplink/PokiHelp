@@ -9,7 +9,11 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.liveSpreadPaired
 import app.pokihelp.core.data.meta.topSet
+import app.pokihelp.core.domain.MetaSpeedShare
+import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
 import app.pokihelp.feature.meta.bestShortSource
 import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.core.domain.Nature
@@ -78,6 +82,28 @@ fun metaSourceText(label: String, month: String): String = if (label == SAMPLE_L
 /** Where the calc's meta sets come from: "Pokémon Champions Battle Data, updated 22 Dec 2026" when live, else [metaSourceText]. */
 fun metaSourceText(b: BestUsage): String =
     if (b.live) bestShortSource(b)!! else metaSourceText(b.label.orEmpty(), b.format?.month.orEmpty())
+
+/**
+ * The note for [speciesId]'s set read from live [best]: the ladder's most common choices, or the typical-build wording when its
+ * nature and SP are not the ladder's own rows (see liveSpreadPaired). Null for Smogon or sample sets, which carry their source.
+ */
+fun liveSetNote(data: GameData, best: BestUsage?, speciesId: String): String? {
+    if (best?.live != true) return null
+    val mon = usageMon(best.format, speciesId) ?: return null
+    return if (liveSpreadPaired(mon, data)) LIVE_SET_NOTE else LIVE_GUESS_NOTE
+}
+
+/** True when any of [ids]' live sets in [best] took a typical nature and SP instead of the ladder's own rows. */
+fun liveSpreadGuessed(data: GameData, best: BestUsage?, ids: Collection<String>): Boolean =
+    best?.live == true && ids.any { liveSetNote(data, best, it) == LIVE_GUESS_NOTE }
+
+/** How the meta speed list reads each Pokémon's Speed: the most used spread on Smogon, the ladder's most common choices when live. */
+fun metaSpeedSetsNote(data: GameData, best: BestUsage?, m: MetaSpeedShare): String = when {
+    best?.live != true -> "Each uses its most used nature and Speed SP, with no boosts."
+    liveSpreadGuessed(data, best, (m.outspeeds + m.ties + m.outspedBy).map { it.id }) ->
+        "Each uses the most common choices on the ladder, with no boosts. Some have a typical nature and SP instead."
+    else -> "Each uses the most common choices on the ladder, with no boosts."
+}
 
 /** [side] as a team slot for Showdown text: a Mega is its base form holding the stone, as Showdown writes it. */
 fun sideToSlot(data: GameData, side: Side): TeamSlot {

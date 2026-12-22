@@ -119,8 +119,11 @@ data class Verdict(val text: String, val kind: VerdictKind)
 /** A doubles spread move's hit on the other foe or on the ally. */
 data class SpreadLine(val role: String, val species: Species, val range: String, val badge: String, val kind: VerdictKind, val hits: Int? = null)
 
-/** The top real-usage sets for both sides; [source] reads "Showdown ladder, Nov 2026" or "Sample". */
-data class MetaSets(val source: String, val attacker: Side?, val defender: Side?)
+/**
+ * The top real-usage sets for both sides; [source] reads "Smogon, Nov 2026", "Sample" or the live source. [attackerNote] and
+ * [defenderNote]: a side that holds its live set says how the ladder's set was read (liveSetNote); null otherwise.
+ */
+data class MetaSets(val source: String, val attacker: Side?, val defender: Side?, val attackerNote: String? = null, val defenderNote: String? = null)
 
 data class CalcUiState(
     val inputs: CalcInputs,
@@ -158,6 +161,7 @@ data class CalcUiState(
     val metaSpeed: MetaSpeedShare? = null,
     val meta: MetaSets? = null,           // null: no usage data for this format
     val usage: BestUsage? = null,         // this format's usage (live or Smogon), for the source line
+    val metaSpeedNote: String? = null,    // how the meta speed list reads each Speed (metaSpeedSetsNote); null without it
     val attackerMovesLast: Boolean = false, // for the mascot: "you'd be KO'd first"
 )
 
@@ -550,6 +554,7 @@ fun buildState(
         .map { (side, sp) -> "${abilityById(data, side.ability!!).name}: not legal on ${displayName(sp)}" }
     val best = usage?.of(doubles)
     val format = best?.format
+    val metaSpeed = MetaMemo.speed(aSpeed, data, format)
     return CalcUiState(
         inputs = inputs,
         attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) }),
@@ -590,9 +595,16 @@ fun buildState(
         hitsAlly = hitsAlly,
         oneTarget = oneTarget.takeIf { spreadMove },
         attackerSpeed = aSpeed,
-        metaSpeed = MetaMemo.speed(aSpeed, data, format),
+        metaSpeed = metaSpeed,
+        metaSpeedNote = metaSpeed?.let { MetaMemo.note(data, best, it) },
         meta = format?.let { f ->
-            MetaSets(metaSourceText(best), metaSet(data, f, a), metaSet(data, f, d))
+            val ma = metaSet(data, f, a)
+            val md = metaSet(data, f, d)
+            MetaSets(
+                metaSourceText(best), ma, md,
+                attackerNote = ma?.takeIf { it == a }?.let { liveSetNote(data, best, a.speciesId) },
+                defenderNote = md?.takeIf { it == d }?.let { liveSetNote(data, best, d.speciesId) },
+            )
         },
         usage = best,
         attackerMovesLast = attackerMovesLast(inputs, data),
@@ -639,5 +651,18 @@ private object MetaMemo {
             filled = true; kSpeed = speed; kData = data; kFormat = format
         }
         return value
+    }
+
+    // The note reads who is in the top list, not the Speed: kept for the last format and files.
+    private var nData: GameData? = null
+    private var nUsage: BestUsage? = null
+    private var note: String? = null
+
+    @Synchronized fun note(data: GameData, best: BestUsage?, m: MetaSpeedShare): String {
+        if (note == null || data !== nData || best?.format !== nUsage?.format || best?.updated != nUsage?.updated) {
+            note = metaSpeedSetsNote(data, best, m)
+            nData = data; nUsage = best
+        }
+        return note!!
     }
 }

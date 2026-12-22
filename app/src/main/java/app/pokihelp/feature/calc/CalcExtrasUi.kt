@@ -79,7 +79,7 @@ val DAMAGE_HELP = HelpTopic(
     "Damage calc",
     listOf(
         "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP.",
-        "\"Meta set\" fills the most used real build. The Showdown button pastes a set in or copies one out.",
+        "\"Meta set\" fills the most common real build. The Showdown button pastes a set in or copies one out.",
         "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line.",
     ),
     "Garchomp's Earthquake into Incineroar: the top card shows the damage range, the KO odds and who moves first.",
@@ -175,12 +175,13 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
     ) { menu = false }
 }
 
-/** The muted line under a side's header when its meta set button is off. */
+/** The muted line under a side's header: why its meta set button is off, or how a live set it holds was read. */
 @Composable
 internal fun MetaSetNote(state: CalcUiState, side: CalcSide) {
     val view = if (side == CalcSide.ATTACKER) state.attacker else state.defender
     val set = if (side == CalcSide.ATTACKER) state.meta?.attacker else state.meta?.defender
-    metaSetReason(state.meta, set, displayName(view.species))?.let {
+    val note = if (side == CalcSide.ATTACKER) state.meta?.attackerNote else state.meta?.defenderNote
+    (metaSetReason(state.meta, set, displayName(view.species)) ?: note)?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -341,7 +342,7 @@ private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () 
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 Text("${displayName(state.attacker.species)}: ${state.attackerSpeed} Speed", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-                Text(metaSpeedText(m, state.inputs.trickRoom) + ". Each uses its most used nature and Speed SP, with no boosts.", style = MaterialTheme.pokiType.body)
+                Text(metaSpeedText(m, state.inputs.trickRoom) + state.metaSpeedNote?.let { ". $it" }.orEmpty(), style = MaterialTheme.pokiType.body)
                 // This sheet has no game data, so it cannot compare regulations: the line just names the source.
                 state.usage?.let { BestSourceLine(it, Modifier.padding(top = Spacing.sm)) }
             }

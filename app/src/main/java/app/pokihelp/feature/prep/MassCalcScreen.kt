@@ -142,10 +142,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             }
         }
         item {
-            HonestyNote(
-                "Each threat uses its most used item, ability and moves with its most common spread (or top 3, weighted by use). " +
-                    "Unusual sets are not covered. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts. Weather and terrain that either Pokémon's ability sets are counted.",
-            )
+            HonestyNote(massThreatsNote(data, usage, threats.map { it.mon.id }))
         }
     }
 }
