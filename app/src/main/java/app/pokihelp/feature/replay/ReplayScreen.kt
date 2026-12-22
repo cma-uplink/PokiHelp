@@ -128,6 +128,7 @@ fun ReplayScreen(data: GameData, link: String?, onOpenMatch: (String) -> Unit, o
     var text by rememberSaveable { mutableStateOf(link.orEmpty().take(300)) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val capped = Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()
+    HelpInTopBar(HELP) // here, not in the input card: that is a lazy item and would drop the "?" when scrolled off
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
@@ -171,7 +172,6 @@ private fun InputCard(text: String, onText: (String) -> Unit, onRead: () -> Unit
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    HelpInTopBar(HELP)
     PixelCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Showdown replay link", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)

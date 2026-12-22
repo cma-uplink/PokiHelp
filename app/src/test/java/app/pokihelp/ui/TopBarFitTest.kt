@@ -15,7 +15,8 @@ class TopBarFitTest {
     private fun title(t: String, scale: Float, sp: Float = 19f) = AppFonts.inter(t, sp, chrome(scale))
     private fun label(t: String, scale: Float) = AppFonts.departure(t, 13f, chrome(scale))
     private fun pad(width: Int) = if (width < 360) 10f else 16f
-    private fun bars(scale: Float) = tabs.mapIndexed { i, t -> TopBarSpec(title(t, scale), barActions(home = i == 0).size) }
+    // The same builder MainTopBar uses, so a change to its bar list shows here.
+    private fun bars(scale: Float) = topBarSpecs(tabs) { title(it, scale) }
     private fun pill(width: Int, scale: Float) = pillFor(BattleFormat.DOUBLES, "M-D", pad(width), width.toFloat(), bars(scale)) { label(it, scale) }
 
     @Test fun pillAndSpeechNameBoth() {
@@ -54,15 +55,20 @@ class TopBarFitTest {
         }
     }
 
-    /** At 320dp the pill is the same on every tab, and stays readable ("Doubles" at least) at 1.15x, 1.3x and 2.0x. */
-    @Test fun thePillIsOneAnswerAt320dp() {
-        for (scale in listOf(1.15f, 1.3f, 2f)) {
-            val (text, chevron) = pill(320, scale)
-            assertTrue(text, text.startsWith("Doubles"))
-            // Both the 4-action-free bars and Home are measured together, so the answer is shared by construction.
-            assertEquals(pill(320, scale), pillFor(BattleFormat.DOUBLES, "M-D", 10f, 320f, bars(scale)) { label(it, scale) })
-            println("320dp x$scale: \"$text\" chevron=$chevron")
+    /** Each tab's own bar asks for the pill with the same tab list, so all five get one answer, at 320dp and at every font scale. */
+    @Test fun everyTabGetsTheSamePillAt320dp() {
+        for (scale in listOf(1f, 1.15f, 1.3f, 2f)) {
+            val answers = tabs.map { _ -> pill(320, scale) }.toSet()
+            assertEquals("$scale", 1, answers.size)
+            assertTrue(answers.single().first.startsWith("Doubles"))
         }
+    }
+
+    /** Two-action tabs are measured with two actions, Home with one: what the bar draws is what the width model counts. */
+    @Test fun theBarListCountsWhatEachTabDraws() {
+        val specs = bars(1f)
+        assertEquals(listOf(1, 2, 2, 2, 2), specs.map { it.actions })
+        for ((i, spec) in specs.withIndex()) assertEquals(barActions(home = i == 0).size, spec.actions)
     }
 
     @Test fun aRegularPhoneKeepsTheRegulationAndChevron() {
