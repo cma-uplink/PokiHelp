@@ -78,6 +78,7 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -161,27 +162,38 @@ private const val NO_ITEM = "None"
 /** HP for the list's column: their percent, or my HP, without the max unless [full] (the bar shows how much it is). */
 private fun hpShort(m: MonNow, mine: Boolean, full: Boolean) = if (mine && !full) "${m.hp}" else hpText(m, mine)
 
-/** Everyone out, theirs above yours (as in the game): tiles two a row, four on a tablet; or one list ([battleAsList]). [width]: the room for it. */
+/** The two sides share a row (Singles, tablets) when each side's places fit [columns]; else Theirs sits above Yours. */
+internal fun sidesBesideEachOther(columns: Int, perSide: Int): Boolean = columns >= 2 * perSide
+
+private val TILE_GAP = 8.dp
+
+/** Everyone out: "Theirs" above "Yours" (as in the game), each with its tiles; side by side on tablets and in Singles. [width]: the room for it. */
 @Composable
 internal fun MonGrid(data: GameData, st: TrackerState, width: Dp, asList: Boolean, onOpen: (Ref) -> Unit) {
     val refs = gridRefs(st)
     if (asList) { MonList(data, st, refs, width, onOpen); return }
+    val perSide = refs.size / 2
     val columns = tileColumns(width, refs.size, Rhythm.block, LocalDensity.current.fontScale)
+    val beside = sidesBesideEachOther(columns, perSide)
     val word = widestDp(refs.mapNotNull { (_, r) -> r?.let { shownSpecies(data, st, it) } }.flatMap { nameWords(it.name) }, MaterialTheme.pokiType.cardTitle)
     // One placement for every tile, so names line up: beside the sprite when the longest word fits there, else under it.
-    val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
-    val nameBeside = word <= cellPx(width.value, columns, Rhythm.block.value) - (pad * 2 + LocalDenseTokens.current.listSprite + Rhythm.item).value
-    Column(verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
-        refs.chunked(columns).forEach { row ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                row.forEach { (mine, r) ->
-                    val m = Modifier.weight(1f).fillMaxHeight()
-                    if (r != null) MonTile(data, st, r, nameBeside, m) { onOpen(r) } else PixelCard(m) { EmptySide(mine) }
-                }
+    val sideWidth = if (beside) (width - TILE_GAP) / 2 else width
+    val nameBeside = word <= cellPx(sideWidth.value, perSide, TILE_GAP.value) - (TILE_PAD_H * 2 + LocalDenseTokens.current.listSprite + TILE_GAP).value
+    @Composable fun Side(mine: Boolean, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val label = if (mine) "Yours" else "Theirs"
+        PixelText(label.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+            refs.filter { it.first == mine }.forEach { (_, r) ->
+                val m = Modifier.weight(1f).fillMaxHeight()
+                if (r != null) MonTile(data, st, r, nameBeside, m) { onOpen(r) } else PixelCard(m) { EmptySide(mine) }
             }
         }
     }
+    if (beside) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) { Side(false, Modifier.weight(1f)); Side(true, Modifier.weight(1f)) }
+    else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Side(false, Modifier.fillMaxWidth()); Side(true, Modifier.fillMaxWidth()) }
 }
+
+private val TILE_PAD_H = 10.dp
 
 @Composable
 private fun EmptySide(mine: Boolean) =
@@ -194,8 +206,8 @@ private fun monSpoken(sp: Species, m: MonNow, mine: Boolean, item: ItemRead?): S
 ).joinToString(", ") + ". Open details"
 
 /**
- * One Pokémon out: sprite, name, HP and item (theirs: the top guess and how sure), then its status and stages when it has any.
- * A tap opens the rest ([MonSheet]).
+ * One Pokémon out: sprite, name, HP (a percent for theirs) and item (theirs: the top guess and how sure), then its status and stages when it has any.
+ * A tap opens the rest ([MonSheet]). The side is the eyebrow above, so the tile doesn't repeat it; TalkBack still hears it.
  */
 @Composable
 private fun MonTile(data: GameData, st: TrackerState, r: Ref, nameBeside: Boolean, modifier: Modifier, onOpen: () -> Unit) {
@@ -203,25 +215,30 @@ private fun MonTile(data: GameData, st: TrackerState, r: Ref, nameBeside: Boolea
     val m = monNow(st, r)
     val item = itemOf(data, st, r)
     val t = MaterialTheme.pokiType
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    @Composable fun Name() = Text(breakAfterHyphen(displayName(sp)), style = t.cardTitle)
-    PixelCard(modifier, onClick = onOpen) {
-        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }, verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
+    @Composable fun Name() = Text(breakAfterHyphen(displayName(sp)), style = t.body.copy(fontWeight = FontWeight.SemiBold))
+    PixelSurface(
+        modifier, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onOpen,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = TILE_PAD_H, vertical = 8.dp).clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) },
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, shiny = r.mine && st.session.slots.getOrNull(r.index)?.shiny == true, contentDescription = null)
                 Column(Modifier.weight(1f)) {
                     if (nameBeside) Name()
-                    if (m.fainted) FaintedWord()
-                    else Text(buildAnnotatedString { withStyle(SpanStyle(color = dim)) { append(if (r.mine) "Yours · " else "Theirs · ") }; append(hpText(m, r.mine)) }, style = t.body)
+                    if (m.fainted) FaintedWord() else Text(hpText(m, r.mine), style = t.numberDense.copy(fontWeight = FontWeight.Normal))
                 }
             }
             if (!nameBeside) Name()
-            HpMeter(m.hp.toFloat() / m.maxHp)
+            HpMeter(m.hp.toFloat() / m.maxHp, TILE_METER)
             if (item == null) SkeletonBlock(Modifier.fillMaxWidth().height(40.dp)) else TileItem(data, item)
             StatusLine(m)
         }
     }
 }
+
+private val TILE_METER = 10.dp
 
 /** "Burned · Speed -1" with the status's glyph; nothing when there is neither. */
 @Composable
@@ -320,19 +337,22 @@ internal fun ItemIcon(data: GameData, id: String?) {
     else Box(Modifier.size(ITEM_ICON), contentAlignment = Alignment.Center) { PixelIcon(HelpGlyph.question, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** A tile's item: its picture, then its name with (theirs) its note under it. A known empty hand has no picture. */
+/** A tile's item: its picture and name, then (theirs) the guess's percent with its dots, or the note. A known empty hand has no picture. */
 @Composable
-private fun TileItem(data: GameData, item: ItemRead) =
-    Row(Modifier.heightIn(min = ITEM_ICON), horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
-        if (item.id != null || item.guessed) ItemIcon(data, item.id)
-        Column {
-            Text(item.name, style = MaterialTheme.pokiType.body)
-            if (item.sure != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(pct(item.sure), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ConfidenceDots(confidenceOf(item.sure), word = topWord(item.sure))
-            } else if (item.note.isNotEmpty()) Text(item.note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun TileItem(data: GameData, item: ItemRead) {
+    val t = MaterialTheme.pokiType
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.heightIn(min = ITEM_ICON), horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
+            if (item.id != null || item.guessed) ItemIcon(data, item.id)
+            Text(item.name, style = t.body)
         }
+        if (item.sure != null) Row(horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
+            Text(pct(item.sure), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = dim)
+            ConfidenceDots(confidenceOf(item.sure), word = topWord(item.sure)) // the word stays spoken
+        } else if (item.note.isNotEmpty()) Text(item.note, style = t.caption, color = dim)
     }
+}
 
 /** An item's picture, then its name and note on one line ("Choice Scarf 42%" and its dots). */
 @Composable
@@ -349,10 +369,10 @@ internal fun ItemLine(data: GameData, item: ItemRead) {
 
 /** HP left, to scale: green, yellow from half, red from a fifth. Always near the number, so colour is never the only sign. */
 @Composable
-private fun HpMeter(fraction: Float) {
+private fun HpMeter(fraction: Float, height: Dp = METER_HEIGHT) {
     val c = MaterialTheme.colorScheme
     val fill = when { fraction > 0.5f -> HpBarColors.HpLeft; fraction > 0.2f -> HpBarColors.RollA; else -> c.error }
-    Canvas(Modifier.fillMaxWidth().height(METER_HEIGHT)) {
+    Canvas(Modifier.fillMaxWidth().height(height)) {
         val b = PixelLines.outline.toPx().roundToInt().toFloat()
         val room = Size(size.width - 2 * b, size.height - 2 * b)
         drawRect(c.outline)
