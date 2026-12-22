@@ -208,7 +208,7 @@ private fun Side(s: Species, name: String, end: Boolean, onChange: () -> Unit, m
 
 /** The marker beside the higher number, so the win is never colour only. */
 private val MARK = 12.dp
-private val ROW = 28.dp
+private val ROW = Sprites.inline + 4.dp // fits the side-tag sprite (32dp) with 2dp air above and below
 
 @Composable
 private fun Mark(on: Boolean) =

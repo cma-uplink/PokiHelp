@@ -31,6 +31,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipPath
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -137,9 +139,13 @@ fun PixelCard(
     ) {
         val bandMod = if (look.bandWidth > 0.dp && band != Color.Unspecified) {
             // Drawn from the leading edge so RTL mirrors it; the extra start padding keeps content clear of the band.
+            // Clipped to the card shape and inset by the ink border, so the band sits inside the outline, not over it.
             Modifier.drawBehind {
                 val w = look.bandWidth.toPx()
-                drawRect(band, topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f, 0f), size = Size(w, size.height))
+                val b = PixelLines.outline.toPx()
+                clipPath(PixelShapes.c6.path(size, density)) {
+                    drawRect(band, topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - b - w else b, b), size = Size(w, size.height - 2 * b))
+                }
             }
         } else Modifier
         Column(

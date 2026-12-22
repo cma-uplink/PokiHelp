@@ -104,6 +104,13 @@ fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
 /** The eyebrow for the current font scale. */
 val PokiTypography.eyebrowNow: TextStyle @Composable get() = eyebrowStyle(LocalDensity.current.fontScale, eyebrow)
 
+/** [eyebrowStyle] for [text] (as drawn, caps): Inter when it is too long for the pixel face (see [fitsPixelLabel]), e.g. folder names. */
+fun eyebrowStyleFor(fontScale: Float, base: TextStyle, text: String): TextStyle = eyebrowStyle(fontScale, base.forLabel(text))
+
+/** The eyebrow for [text] at the current font scale; long or user-entered text falls back to Inter. */
+@Composable
+fun PokiTypography.eyebrowNow(text: String): TextStyle = eyebrowStyleFor(LocalDensity.current.fontScale, eyebrow, text)
+
 /** Pixel labels are for short words only (F3): at most 14 characters and 2 words. Names and sentences use Inter. */
 fun fitsPixelLabel(text: String): Boolean {
     val t = text.trim()

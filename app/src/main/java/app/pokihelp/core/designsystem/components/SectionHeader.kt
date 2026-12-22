@@ -41,7 +41,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, icon: ImageVector
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             if (icon != null) VoxelIcon(icon, null)
-            PixelText(text.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrowNow, maxLines = Int.MAX_VALUE, spokenText = text)
+            text.uppercase().let { caps -> PixelText(caps, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrowNow(caps), maxLines = Int.MAX_VALUE, spokenText = text) }
         }
         trailing?.invoke()
     }

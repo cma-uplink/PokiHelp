@@ -46,7 +46,7 @@ fun SectionCard(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     if (icon != null) VoxelIcon(icon, null)
-                    PixelText(title.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrowNow, maxLines = Int.MAX_VALUE, spokenText = title)
+                    title.uppercase().let { caps -> PixelText(caps, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrowNow(caps), maxLines = Int.MAX_VALUE, spokenText = title) }
                 }
                 trailing?.invoke()
             }
