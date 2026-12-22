@@ -41,8 +41,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.CheckStatus
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import kotlinx.coroutines.delay
 
 /** How long a fix's outcome line stays in the card. */
@@ -89,7 +89,7 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, onTogg
 
 /** Icon + word for a checklist status: check "Done", minus "Partly", warn "Missing" (spec 8.1). */
 @Composable
-internal fun CheckStatusTag(status: CheckStatus) = StatusTag(
+internal fun CheckStatusTag(status: CheckStatus) = StatusBadge(
     status.label,
     when (status) { CheckStatus.DONE -> PixelIcons.check; CheckStatus.PARTIAL -> PixelIcons.minus; CheckStatus.MISSING -> PixelIcons.warn },
     statusTone(status),

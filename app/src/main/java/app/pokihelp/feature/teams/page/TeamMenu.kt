@@ -6,7 +6,7 @@ import app.pokihelp.feature.battle.BATTLE_READY
 import app.pokihelp.feature.export.SHEET_READY
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.ranked.RANKED_READY
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.history.HISTORY_READY
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.tracker.TRACKER_READY
@@ -42,5 +42,5 @@ internal fun toolsMenu(teamId: String, onPlan: () -> Unit, onMetaCheck: () -> Un
 internal fun slotMenu(teamId: String, slot: Int, onOpen: (String) -> Unit, onRemove: () -> Unit): List<SheetAction> = listOfNotNull(
     if (PREP_READY) SheetAction("Optimize SP", IconMeaning.Optimizer, "Stat Points that meet your goals") { onOpen(Routes.optimizer(teamId, slot)) } else null,
     if (PREP_READY) SheetAction("Vs the meta", IconMeaning.VsMeta, "This Pokémon against the top threats") { onOpen(Routes.massCalc(teamId, slot)) } else null,
-    SheetAction("Remove", PixelIcons.cross, "You can undo it right after", onRemove),
+    SheetAction("Remove", PixelIcons.cross, "You can undo it right after", null, destructive = true, onClick = onRemove),
 )

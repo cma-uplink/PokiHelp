@@ -33,7 +33,7 @@ import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * Handoff EmptyState: mascot pose + label title + body + one button. The mascot plays its pose and answers taps like a corner spot
+ * Handoff EmptyState: mascot pose + card-title title + body + one button, with no card of its own (Q20). The mascot plays its pose and answers taps like a corner spot
  * (the tip shows under the art), then rests on its pose with the 2dp bob and blink (still under reduced motion). Under the Off setting it keeps the bob and blink but
  * takes no taps; pro mode hides it.
  */
@@ -63,7 +63,7 @@ private fun BittoArt(pose: BittoPose) {
 private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String, action: (@Composable () -> Unit)?) {
     Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         art()
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         action?.invoke()
     }

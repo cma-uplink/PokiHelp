@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import app.pokihelp.core.designsystem.PixelShapes
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.PokiTypography
 import androidx.compose.ui.text.TextMeasurer
@@ -72,7 +72,7 @@ enum class RowSize(val height: Dp, val sprite: Dp) { Row(48.dp, Sprites.inline),
 fun PokemonListRow(
     number: Int, name: String, types: List<String>, spriteId: String?, modifier: Modifier = Modifier,
     trailingValue: String? = null, trailingLabel: String? = null, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier,
-    owned: Boolean = false, // My Pokémon: the gold check badge, and ", owned" in the spoken row
+    owned: Boolean = false, // My Pokémon: the green check badge, and ", owned" in the spoken row
     note: (@Composable () -> Unit)? = null, // a line under the types, spoken with the row ("Not in Champions yet")
     trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word ("Hidden")
     size: RowSize = RowSize.Row,
@@ -98,7 +98,7 @@ fun PokemonListRow(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP)) {
             Box {
                 SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, contentDescription = null)
-                if (owned) OwnedBadge(Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp))
+                if (owned) OwnedBadge(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
@@ -119,15 +119,13 @@ fun PokemonListRow(
     }
 }
 
-/** 14dp gold square, ink outline, stepped corners, 10dp ink check, tucked into the sprite's corner so it hides
- * little of the Pokémon (spec 6.3). The row speaks "owned". */
+/** 14dp green square (Q67: gold is for selection), ink outline, stepped corners, 10dp check, tucked into the sprite's top-end
+ * corner so it hides little of the Pokémon (spec 6.3). The row speaks "owned". */
 @Composable
 private fun OwnedBadge(modifier: Modifier) = Box(
-    modifier.size(14.dp).background(OWNED_GOLD, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
+    modifier.size(14.dp).background(MaterialTheme.pokiColors.success, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
     contentAlignment = Alignment.Center,
-) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = VoxelIcons.INK) }
-
-private val OWNED_GOLD = Color(0xFFFFC83D)
+) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = MaterialTheme.pokiColors.onSuccess) }
 
 /** "600 BST" on one baseline, or the label (or the glyph) and the value on two right-aligned lines when [stacked]. */
 @Composable

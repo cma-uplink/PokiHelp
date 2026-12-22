@@ -81,11 +81,11 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.feature.teams.SheetAction
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -229,7 +229,7 @@ fun SeasonsContent(
                 ) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                         Text(p.text, style = t.body)
-                        if (p.done) StatusTag("Done", PixelIcons.check, StatusTone.GOOD)
+                        if (p.done) StatusBadge("Done", PixelIcons.check, StatusTone.GOOD)
                     }
                     PixelProgressBar(p.fraction, Modifier.fillMaxWidth())
                 }
@@ -244,7 +244,7 @@ fun SeasonsContent(
             )) { more = false }
             SwitchRow("Weekly reminder", "Sundays at 18:00 with what is left to do.", current.reminder) { onReminder(current.id, it) }
             if (notifyOff) {
-                StatusTag(NOTIFICATIONS_OFF, PixelIcons.warn, StatusTone.WARN)
+                StatusBadge(NOTIFICATIONS_OFF, PixelIcons.warn, StatusTone.WARN)
                 PixelButton("Open settings", onOpenSettings, style = PixelButtonStyle.Secondary, spokenText = "Open notification settings")
             }
         }
@@ -296,17 +296,17 @@ fun SeasonsContent(
             if (sh.goal.kind == GoalKind.RANK) SheetAction(if (sh.goal.done) "Mark not done" else "Mark done", PixelIcons.check) {
                 edit(sh.seasonId) { s -> s.copy(goals = s.goals.map { if (it.id == sh.goal.id) it.copy(done = !it.done) else it }) }
             } else null,
-            SheetAction("Delete goal", PixelIcons.cross) { sheet = DeleteGoal(sh.seasonId, sh.goal) },
+            SheetAction("Delete goal", PixelIcons.cross, null, null, destructive = true) { sheet = DeleteGoal(sh.seasonId, sh.goal) },
         )) { sheet = null }
         is DeleteGoal -> ActionSheet("Delete this goal?", listOf(
-            SheetAction("Delete", PixelIcons.cross, goalTitle(sh.goal)) { edit(sh.seasonId) { s -> s.copy(goals = s.goals.filter { it.id != sh.goal.id }) } },
+            SheetAction("Delete", PixelIcons.cross, goalTitle(sh.goal), null, destructive = true) { edit(sh.seasonId) { s -> s.copy(goals = s.goals.filter { it.id != sh.goal.id }) } },
         )) { sheet = null }
         is DeleteSeason -> ActionSheet("Delete ${sh.season.name}?", listOf(
-            SheetAction("Delete", PixelIcons.cross, "Its goals and logged ratings go too. Matches stay in the log.") { onChange { list -> list.filter { it.id != sh.season.id } } },
+            SheetAction("Delete", PixelIcons.cross, "Its goals and logged ratings go too. Matches stay in the log.", null, destructive = true) { onChange { list -> list.filter { it.id != sh.season.id } } },
         )) { sheet = null }
         is SeasonMenu -> ActionSheet(sh.season.name, listOf(
             SheetAction("Edit season", PixelIcons.calendar) { sheet = EditSeason(sh.season, isNew = false) },
-            SheetAction("Delete season", PixelIcons.cross, "Asks first. Matches stay in the log.") { sheet = DeleteSeason(sh.season) },
+            SheetAction("Delete season", PixelIcons.cross, "Asks first. Matches stay in the log.", null, destructive = true) { sheet = DeleteSeason(sh.season) },
         )) { sheet = null }
     }
 }
@@ -382,7 +382,7 @@ private fun SeasonEditSheet(initial: Season, isNew: Boolean, onSave: (name: Stri
             Text("Ends", style = MaterialTheme.pokiType.body)
             PixelButton(dateText(LocalDate.parse(end), today), { pick(end) { end = it } }, style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, spokenText = "Ends ${dateText(LocalDate.parse(end), today)}. Change")
         }
-        if (problem != null) StatusTag(problem, PixelIcons.warn, StatusTone.BAD)
+        if (problem != null) StatusBadge(problem, PixelIcons.warn, StatusTone.BAD)
         HonestyNote("Use the dates the game shows. Both days count.")
         PixelButton("Save", { onSave(name.trim().ifEmpty { initial.name }, start, end) }, Modifier.fillMaxWidth(), enabled = problem == null, icon = PixelIcons.check)
     }

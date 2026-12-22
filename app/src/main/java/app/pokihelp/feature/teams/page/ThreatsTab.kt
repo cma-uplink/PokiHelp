@@ -31,8 +31,8 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.teams.Hit
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.tracker.widestDp
 
@@ -89,7 +89,7 @@ private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
         ThreatLevel.HANDLED -> PixelIcons.check to StatusTone.GOOD
     }
     val name: @Composable (Modifier) -> Unit = { Text(breakAfterHyphen(displayName(r.species)), it.realName(displayName(r.species)), style = MaterialTheme.pokiType.cardTitle) }
-    val tag: @Composable () -> Unit = { StatusTag(r.level.label, icon, tone) }
+    val tag: @Composable () -> Unit = { StatusBadge(r.level.label, icon, tone) }
     Column(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open damage") { onOpen() }.clearAndSetSemantics { contentDescription = threatSpoken(r) },
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),

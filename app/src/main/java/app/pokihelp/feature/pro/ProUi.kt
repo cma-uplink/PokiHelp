@@ -38,8 +38,8 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.domain.pro.Risk
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.SampleTag
 import java.text.NumberFormat
 import java.util.Locale
@@ -114,9 +114,9 @@ fun SourceLine(
 /** A turn idea's risk as icon + word: Low (check, good), Medium (minus, warn), High (warn, bad). */
 @Composable
 fun RiskTag(risk: Risk, modifier: Modifier = Modifier) = when (risk) {
-    Risk.LOW -> StatusTag(risk.label, PixelIcons.check, StatusTone.GOOD, modifier)
-    Risk.MEDIUM -> StatusTag(risk.label, PixelIcons.minus, StatusTone.WARN, modifier)
-    Risk.HIGH -> StatusTag(risk.label, PixelIcons.warn, StatusTone.BAD, modifier)
+    Risk.LOW -> StatusBadge(risk.label, PixelIcons.check, StatusTone.GOOD, modifier)
+    Risk.MEDIUM -> StatusBadge(risk.label, PixelIcons.minus, StatusTone.WARN, modifier)
+    Risk.HIGH -> StatusBadge(risk.label, PixelIcons.warn, StatusTone.BAD, modifier)
 }
 
 /** What a tool can't do, in plain words: info glyph and body text, always visible (never collapsed). */

@@ -132,7 +132,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withContext
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 
 const val DEFAULT_BUILD_NOTE = "No usage data for this Pokémon, so it gets a hard-hitting build: a nature and 32 SP for its better " +
     "attacking stat, 32 Speed SP and its four strongest moves."
@@ -724,10 +728,10 @@ private fun VerdictLine(text: String, tone: StatusTone, icon: androidx.compose.u
 
 @Composable
 private fun MatchupTag(r: CounterRow) = when {
-    isDraw(r) -> StatusTag("Draw", PixelIcons.minus, StatusTone.NEUTRAL)
-    r.matchup == Matchup.WINS -> StatusTag(r.matchup.label, PixelIcons.check, StatusTone.GOOD)
-    r.matchup == Matchup.SPEED_TIE -> StatusTag(r.matchup.label, PixelIcons.compare, StatusTone.WARN)
-    else -> StatusTag(r.matchup.label, PixelIcons.cross, StatusTone.BAD)
+    isDraw(r) -> StatusBadge("Draw", PixelIcons.minus, StatusTone.NEUTRAL)
+    r.matchup == Matchup.WINS -> StatusBadge(r.matchup.label, PixelIcons.check, StatusTone.GOOD)
+    r.matchup == Matchup.SPEED_TIE -> StatusBadge(r.matchup.label, PixelIcons.compare, StatusTone.WARN)
+    else -> StatusBadge(r.matchup.label, PixelIcons.cross, StatusTone.BAD)
 }
 
 /**

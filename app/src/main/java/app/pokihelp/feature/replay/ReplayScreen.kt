@@ -70,8 +70,8 @@ import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.ranked.RANKED_READY
 import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.ui.LocalAppContainer
@@ -150,7 +150,7 @@ fun ReplayScreen(data: GameData, link: String?, onOpenMatch: (String) -> Unit, o
                 }
                 is ReplayState.Problem -> item(key = "problem") {
                     PixelCard(capped) {
-                        StatusTag("Problem", PixelIcons.warn, StatusTone.BAD)
+                        StatusBadge("Problem", PixelIcons.warn, StatusTone.BAD)
                         Body(s.message)
                         if (s.retry) PixelButton("Try again", vm::retry, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh)
                     }
@@ -202,8 +202,8 @@ private fun Header(r: ReplayReview, modifier: Modifier) = PixelCard(modifier) {
     Body(listOfNotNull(r.rating?.let { "Rating $it" }, dateText(r.uploadedAt), if (r.doubles) "Doubles" else "Singles").joinToString(" · "))
     Body("Side 1: ${r.players[0]}")
     Body("Side 2: ${r.players[1]}")
-    if (r.notChampions) StatusTag("This isn't a Champions battle. Sets and calcs may not match.", PixelIcons.warn, StatusTone.WARN)
-    if (r.openSheets) StatusTag("Open team sheets", PixelIcons.info, StatusTone.NEUTRAL)
+    if (r.notChampions) StatusBadge("This isn't a Champions battle. Sets and calcs may not match.", PixelIcons.warn, StatusTone.WARN)
+    if (r.openSheets) StatusBadge("Open team sheets", PixelIcons.info, StatusTone.NEUTRAL)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -284,8 +284,8 @@ private fun TheirSetCard(set: TheirSet, data: GameData, onOpenPokemon: (String) 
     ) {
         Text(breakAfterHyphen(m.name), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
         when {
-            !m.brought -> StatusTag("Not brought", PixelIcons.info, StatusTone.NEUTRAL)
-            m.fromSheet -> StatusTag("From open team sheet", PixelIcons.check, StatusTone.GOOD)
+            !m.brought -> StatusBadge("Not brought", PixelIcons.info, StatusTone.NEUTRAL)
+            m.fromSheet -> StatusBadge("From open team sheet", PixelIcons.check, StatusTone.GOOD)
         }
     }
     if (!m.brought) return@PixelCard

@@ -46,8 +46,8 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.BrainMessage
@@ -100,7 +100,7 @@ private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(h.tab.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-            StatusTag(h.word, toneIcon(h.tone), h.tone)
+            StatusBadge(h.word, toneIcon(h.tone), h.tone)
         }
         Muted(h.text)
         h.source?.let { Text(it, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -136,7 +136,7 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(verticalArrangement 
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Text(job.kind.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-        StatusTag(job.status.label, if (job.status == JobStatus.MISSING) PixelIcons.minus else toneIcon(tone), tone)
+        StatusBadge(job.status.label, if (job.status == JobStatus.MISSING) PixelIcons.minus else toneIcon(tone), tone)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -160,7 +160,7 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(verticalArrangement 
 private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav, onEdit: (Int, SheetField?) -> Unit) = PixelCard {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelText("Left to do", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.label.forLabel("Left to do"), maxLines = Int.MAX_VALUE)
-        if (todo.isEmpty()) StatusTag("Ready", PixelIcons.check, StatusTone.GOOD) else Text("${todo.size}", style = MaterialTheme.pokiType.numberDense)
+        if (todo.isEmpty()) StatusBadge("Ready", PixelIcons.check, StatusTone.GOOD) else Text("${todo.size}", style = MaterialTheme.pokiType.numberDense)
     }
     if (EDITOR_BRAIN_READY && data != null) { // what "Suggest a Pokémon" below just did; it stays when that button goes
         val vm = rememberEditorBrain(data, state)

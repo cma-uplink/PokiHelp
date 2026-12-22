@@ -71,10 +71,10 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.pro.prep.MassCalcs
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.share.shareTeamCard

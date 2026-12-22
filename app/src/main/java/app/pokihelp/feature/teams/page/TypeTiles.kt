@@ -54,8 +54,8 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 
 private val BAND_PAD = 6.dp
 private val BAND_GAP = 4.dp
@@ -148,7 +148,7 @@ internal fun MemberRow(form: Species, note: String?, value: String, icon: ImageV
         Text(breakAfterHyphen(displayName(form)), style = MaterialTheme.pokiType.cardTitle)
         if (note != null) Text(note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    StatusTag(value, icon, tone, Modifier.widthIn(min = 48.dp))
+    StatusBadge(value, icon, tone, Modifier.widthIn(min = 48.dp))
 }
 
 @Composable

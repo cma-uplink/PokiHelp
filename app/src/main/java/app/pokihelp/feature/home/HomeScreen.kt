@@ -106,7 +106,7 @@ import app.pokihelp.feature.ranked.WinLoss
 import app.pokihelp.feature.search.abilityQuery
 import app.pokihelp.feature.search.abilityShortcut
 import app.pokihelp.feature.teams.NotInChampionsNote
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.tracker.TrackerStore

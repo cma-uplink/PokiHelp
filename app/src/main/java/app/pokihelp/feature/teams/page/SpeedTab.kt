@@ -52,8 +52,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.StatChangeLine
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.ExpandHeader
 
 /**
@@ -77,7 +77,7 @@ internal fun SpeedTab(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
             PixelText("Speed order", maxLines = Int.MAX_VALUE)
             UpdatingText(updating)
-            StatusTag(foesLabel(part.foes), PixelIcons.info, StatusTone.NEUTRAL)
+            StatusBadge(foesLabel(part.foes), PixelIcons.info, StatusTone.NEUTRAL)
         }
         val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
             if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""

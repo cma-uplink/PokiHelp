@@ -1,7 +1,8 @@
-package app.pokihelp.feature.teams
+package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -14,16 +15,15 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.ScaleStep
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 
 enum class StatusTone { GOOD, WARN, BAD, NEUTRAL }
 
-/** Icon + word on a container colour (plan ruling 14): the shape of the "Weak spot" tag, for every verdict in the team tools. */
+/** Icon + word on a container colour (plan ruling 14): the shape of the "Weak spot" tag, for every verdict in the team tools. Flat c2, 1dp outline, 28dp at least. */
 @Composable
-fun StatusTag(text: String, icon: ImageVector, tone: StatusTone, modifier: Modifier = Modifier) {
+fun StatusBadge(text: String, icon: ImageVector, tone: StatusTone, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val x = MaterialTheme.pokiColors
     val (bg, fg) = when (tone) {
@@ -32,20 +32,20 @@ fun StatusTag(text: String, icon: ImageVector, tone: StatusTone, modifier: Modif
         StatusTone.BAD -> c.errorContainer to c.onErrorContainer
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
-    StatusTagBody(text, icon, bg, fg, modifier)
+    StatusBadgeBody(text, icon, bg, fg, modifier)
 }
 
 /** The same tag in a scale step's colours (faster / tie / slower). */
 @Composable
-fun StatusTag(text: String, icon: ImageVector, step: ScaleStep, modifier: Modifier = Modifier) = StatusTagBody(text, icon, step.fill, step.ink, modifier)
+fun StatusBadge(text: String, icon: ImageVector, step: ScaleStep, modifier: Modifier = Modifier) = StatusBadgeBody(text, icon, step.fill, step.ink, modifier)
 
 @Composable
-private fun StatusTagBody(text: String, icon: ImageVector, bg: Color, fg: Color, modifier: Modifier) {
+private fun StatusBadgeBody(text: String, icon: ImageVector, bg: Color, fg: Color, modifier: Modifier) {
     Row(
-        modifier.pixelSurface(shape = PixelShapes.c2, fill = bg).padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+        modifier.heightIn(min = 28.dp).pixelSurface(shape = PixelShapes.c2, fill = bg).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelIcon(icon, null, tint = fg)
+        PixelImage(icon, 16.dp, null, tint = fg)
         PixelText(text, style = MaterialTheme.pokiType.label.forLabel(text), color = fg, maxLines = Int.MAX_VALUE)
     }
 }

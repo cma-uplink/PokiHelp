@@ -119,7 +119,7 @@ import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.feature.ranked.headerText
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.ui.Routes

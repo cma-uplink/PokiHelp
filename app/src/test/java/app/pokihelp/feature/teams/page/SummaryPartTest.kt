@@ -9,7 +9,7 @@ import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.core.domain.brain.CheckStatus
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.TeamScore
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

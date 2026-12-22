@@ -66,9 +66,9 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.feature.dex.toggleType
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.ui.LocalAppContainer
 
 /** H2, route COLLECTION_ADD (spec 6.5): a tick list mirroring My Pokémon, saved with one button. */

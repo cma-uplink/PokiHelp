@@ -19,7 +19,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import app.pokihelp.core.data.meta.asBest
+import app.pokihelp.core.data.meta.asBest
+import app.pokihelp.core.designsystem.components.StatusTone
 
 class CounterScreenTest {
     private val data = RealData.data

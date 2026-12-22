@@ -46,8 +46,8 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.ui.LocalAppContainer
 import kotlin.math.roundToInt
@@ -136,7 +136,7 @@ private fun ChangeLine(change: Change) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        StatusTag(change.kind.word, icon, StatusTone.NEUTRAL)
+        StatusBadge(change.kind.word, icon, StatusTone.NEUTRAL)
         Text(text, style = MaterialTheme.pokiType.body)
     }
 }

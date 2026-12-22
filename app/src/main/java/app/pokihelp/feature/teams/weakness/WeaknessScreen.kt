@@ -74,7 +74,7 @@ import app.pokihelp.core.domain.brain.MemberExposure
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.ThreatUse
-import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.feature.teams.brainui.NotOwnedTag
 import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.WIDE_ACTION_ROW
@@ -198,7 +198,7 @@ private fun MemberRow(data: GameData, m: MemberExposure, onOpenPokemon: (String)
         else -> PixelIcons.warn
     }
     SpeciesRow(data.speciesById[m.speciesId], name, exposureSpoken(name, m), { onOpenPokemon(m.speciesId) }) {
-        StatusTag(exposureWords(m), icon, exposureTone(m.multiplier))
+        StatusBadge(exposureWords(m), icon, exposureTone(m.multiplier))
     }
 }
 

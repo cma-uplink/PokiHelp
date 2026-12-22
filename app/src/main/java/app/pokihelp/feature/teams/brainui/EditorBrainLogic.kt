@@ -22,7 +22,7 @@ import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.gradeCue
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.megaTeamForm

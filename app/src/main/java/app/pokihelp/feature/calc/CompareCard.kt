@@ -70,9 +70,9 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.Status
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.ItemTile
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.share.ShareIcons
 
 /**

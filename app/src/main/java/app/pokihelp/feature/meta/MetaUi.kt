@@ -53,8 +53,8 @@ import app.pokihelp.core.data.meta.LiveSourceLines
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.LiveSourceBlock
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -224,7 +224,7 @@ fun MetaHeader(
                 .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (label == SAMPLE_LABEL) StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
+            if (label == SAMPLE_LABEL) StatusBadge(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
             else PixelIcon(PixelIcons.info, null, size = Dense.glyph, tint = c.onSurfaceVariant)
             BoxWithConstraints(Modifier.weight(1f)) {
                 val text = remember(shorts, body, constraints.maxWidth, measurer) {

@@ -63,8 +63,8 @@ import app.pokihelp.core.domain.pro.topGuess
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.teams.CHARGES_FIRST
 import app.pokihelp.feature.teams.Hit
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import kotlin.math.roundToInt
 
 
@@ -148,7 +148,7 @@ private fun LiveSection(data: GameData, st: TrackerState, live: LiveState?, usag
                                 }
                             }
                         }
-                        if (stale) StatusTag("Updating", PixelIcons.clock, StatusTone.NEUTRAL, Modifier.align(Alignment.Center))
+                        if (stale) StatusBadge("Updating", PixelIcons.clock, StatusTone.NEUTRAL, Modifier.align(Alignment.Center))
                     }
                     ms.firstOrNull { it.key == shown }?.let { MatchupSheet(data, live, it, stale) { shown = null } }
                 }

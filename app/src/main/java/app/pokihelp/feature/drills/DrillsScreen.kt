@@ -2,7 +2,7 @@ package app.pokihelp.feature.drills
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.designsystem.Rhythm
@@ -83,8 +83,8 @@ import app.pokihelp.core.domain.drills.isFullTeam
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.feature.teams.ActionSheet
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -93,8 +93,8 @@ import app.pokihelp.core.domain.drills.DRILL_POOL
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.meta.bestSourceText
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -300,7 +300,7 @@ private fun DataLabel(mode: DrillMode, source: RunSource?, tournaments: Tourname
         // SourceLine's Sample tag reads the brain's meta label; these numbers carry their own.
         if (label != SAMPLE_LABEL) SourceLine(label, source, url, dataRegulation = dataRegulation, selectedRegulation = regulation)
         else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
+            StatusBadge(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
             Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -379,7 +379,7 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
         if (pick != null) {
             // A live region, so TalkBack reads the result as soon as it appears.
             Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                if (pick == drill.answer) StatusTag("Right", PixelIcons.check, StatusTone.GOOD) else StatusTag("Not quite", PixelIcons.warn, StatusTone.BAD)
+                if (pick == drill.answer) StatusBadge("Right", PixelIcons.check, StatusTone.GOOD) else StatusBadge("Not quite", PixelIcons.warn, StatusTone.BAD)
                 Text(drill.explanation, style = MaterialTheme.pokiType.body)
             }
             PixelButton(if (at + 1 == size) "See score" else "Next", onNext, Modifier.fillMaxWidth())

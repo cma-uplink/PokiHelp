@@ -80,8 +80,8 @@ import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.teams.ItemSheet
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.bestHit
 import app.pokihelp.feature.teams.broughtField
@@ -220,7 +220,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
                     Text(spLine(plan.sp, total), style = MaterialTheme.pokiType.numberDense)
                     plan.results.forEach { r ->
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-                            if (r.met) StatusTag("Met", PixelIcons.check, StatusTone.GOOD) else StatusTag("Missed", PixelIcons.warn, StatusTone.BAD)
+                            if (r.met) StatusBadge("Met", PixelIcons.check, StatusTone.GOOD) else StatusBadge("Missed", PixelIcons.warn, StatusTone.BAD)
                             Text(r.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
                         }
                     }
@@ -229,7 +229,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
                     // A set from a team only ever goes back to that team slot, never silently to the calc.
                     val updated = if (team != null && idx != null) applySpread(data, team, idx, me.speciesId, plan.nature, plan.sp) else null
                     when {
-                        st.applied == i -> StatusTag(if (st.teamId != null) "Saved to ${team?.name?.ifBlank { null } ?: "the team"}" else "Sent to the calc", PixelIcons.check, StatusTone.GOOD)
+                        st.applied == i -> StatusBadge(if (st.teamId != null) "Saved to ${team?.name?.ifBlank { null } ?: "the team"}" else "Sent to the calc", PixelIcons.check, StatusTone.GOOD)
                         st.teamId != null && teams == null -> {}
                         st.teamId != null && team == null -> HonestyNote("That team is gone, so this spread can't be saved to it.")
                         st.teamId != null && updated == null -> HonestyNote("Slot ${(idx ?: 0) + 1} of ${team?.name ?: "the team"} holds a different Pokémon now, so this spread wasn't saved.")

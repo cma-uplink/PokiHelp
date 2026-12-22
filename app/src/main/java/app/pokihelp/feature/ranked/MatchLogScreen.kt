@@ -87,12 +87,12 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.dex.previewDetailData
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.StartFreshButton
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.history.rememberTimeLabel
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.LocalAppContainer
@@ -242,10 +242,10 @@ fun MatchLogContent(
             item(key = "head") {
                 SectionCard("Matches") {
                     Text(header, style = MaterialTheme.pokiType.numberDense)
-                    if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
-                    if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
+                    if (total >= NEAR_CAP) StatusBadge(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
+                    if (state.error) StatusBadge("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
                     if (state.error) StartFreshButton("match log", "your logged matches", onStartFresh)
-                    if (state.unreadable > 0) StatusTag("${state.unreadable} unreadable, kept as they are", PixelIcons.info, StatusTone.NEUTRAL)
+                    if (state.unreadable > 0) StatusBadge("${state.unreadable} unreadable, kept as they are", PixelIcons.info, StatusTone.NEUTRAL)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
                         PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
@@ -281,9 +281,9 @@ internal fun matchTeamAt(chips: List<Pair<String, String>>, index: Int): String?
 
 @Composable
 fun ResultTag(r: MatchResult) = when (r) {
-    MatchResult.WIN -> StatusTag(r.label, PixelIcons.check, StatusTone.GOOD)
-    MatchResult.LOSS -> StatusTag(r.label, PixelIcons.warn, StatusTone.BAD)
-    MatchResult.TIE -> StatusTag(r.label, PixelIcons.minus, StatusTone.NEUTRAL)
+    MatchResult.WIN -> StatusBadge(r.label, PixelIcons.check, StatusTone.GOOD)
+    MatchResult.LOSS -> StatusBadge(r.label, PixelIcons.warn, StatusTone.BAD)
+    MatchResult.TIE -> StatusBadge(r.label, PixelIcons.minus, StatusTone.NEUTRAL)
 }
 
 /** The row's team line says it is yours, so the six sprites under it (behind "vs") read as theirs. */
@@ -521,14 +521,14 @@ fun MatchEditContent(
         val name = d.oppPreview.getOrNull(i)?.let { displayName(data, it) }.orEmpty()
         ActionSheet(name, listOf(
             SheetAction("Change", PixelIcons.swap) { picking = i },
-            SheetAction("Remove", PixelIcons.cross) {
+            SheetAction("Remove", PixelIcons.cross, null, null, destructive = true) {
                 val id = d.oppPreview[i]
                 onChange(d.copy(oppPreview = d.oppPreview - id, oppBrought = d.oppBrought - id, oppLeads = d.oppLeads - id))
             },
         )) { slotMenu = -1 }
     }
     if (confirmDelete) ActionSheet("Delete this match?", listOf(
-        SheetAction("Delete", PixelIcons.cross, "This can't be undone.", onDelete),
+        SheetAction("Delete", PixelIcons.cross, "This can't be undone.", null, destructive = true, onClick = onDelete),
     )) { confirmDelete = false }
 }
 

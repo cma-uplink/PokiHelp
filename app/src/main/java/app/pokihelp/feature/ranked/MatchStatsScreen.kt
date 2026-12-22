@@ -64,8 +64,8 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.data.HistoryState
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.flowOf
 import java.time.ZoneId
@@ -194,7 +194,7 @@ private fun StatLine(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(breakAfterHyphen(title), style = t.body)
             Text(detail ?: (games + if (r.wl.ties > 0) ", ${r.wl.ties} tied" else ""), style = t.body, color = c.onSurfaceVariant)
-            if (r.smallSample) StatusTag("Small sample", PixelIcons.info, StatusTone.NEUTRAL)
+            if (r.smallSample) StatusBadge("Small sample", PixelIcons.info, StatusTone.NEUTRAL)
         }
         val (rate, score) = rateText(r.wl).let { it.substringBefore(" (") to it.substringAfter(" (", "").removeSuffix(")") }
         Column(horizontalAlignment = Alignment.End) {

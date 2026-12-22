@@ -2,7 +2,7 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.domain.brain.TeamScore
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.ThreatLevel
 import kotlinx.coroutines.CancellationException
 

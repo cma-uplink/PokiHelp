@@ -36,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.designsystem.art.PixelIcons
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
@@ -49,12 +52,15 @@ import kotlinx.coroutines.launch
 /**
  * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, 55% scrim, 3-dash handle.
  * Under reduced motion it neither slides up nor down (see [rememberStillSheetState]).
+ * [title] adds a header row: the title and a close X. Open and close keep M3's own motion: this M3 version has no hook for the
+ * sheet's animation spec (its specs are internal), so the 250/200 ms of [PokiMotion] cannot be applied without a library.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
@@ -82,9 +88,19 @@ fun PixelBottomSheet(
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally)) { SheetHandle() }
+            if (title != null) SheetTitle(title, onDismissRequest)
             content()
         }
     }
+}
+
+/** The titled sheet's header: the title in `title` style and a bare close X. */
+@Composable
+private fun SheetTitle(title: String, onClose: () -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
+    PixelIconButton(PixelIcons.cross, "Close", onClick = onClose, boxed = false)
 }
 
 /**

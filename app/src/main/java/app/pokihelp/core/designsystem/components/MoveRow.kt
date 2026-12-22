@@ -44,19 +44,19 @@ fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp =
     }
 }
 
-/** 60dp move row: category tile, name + type chip, PWR / ACC / PP in JetBrains Mono ("—" when the move has none). */
+/** 48dp move row: category tile, name with its 16dp type symbol on the same line, then BP / Acc / PP in 36dp columns ("—" when the move has none). */
 @Composable
 fun MoveRow(name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Row(
-        modifier.fillMaxWidth().heightIn(min = 60.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .semantics(mergeDescendants = true) {}.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         MoveCategoryTile(category)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(breakAfterHyphen(name), Modifier.realName(name), style = t.bodyLarge, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = t.bodyLarge, fontWeight = FontWeight.SemiBold)
             TypeChip(type, size = ChipSize.Symbol)
         }
         val label = "Power ${if (power > 0) power.toString() else "none"}, accuracy ${accuracy ?: "never misses"}, $pp PP"
@@ -65,6 +65,19 @@ fun MoveRow(name: String, type: String, category: String, power: Int, accuracy: 
             Text(if (power > 0) power.toString() else "—", w, style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
             Text(accuracy?.toString() ?: "—", w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End)
             Text(pp.toString(), w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+        }
+    }
+}
+
+/** The column heads over the BP / Acc / PP columns of [MoveRow]; a screen adds it above its move list. */
+@Composable
+fun MoveListHeader(modifier: Modifier = Modifier) {
+    val t = MaterialTheme.pokiType.caption
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    // Same 36dp columns and 4dp gaps as the rows, so the heads sit over their numbers.
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("BP", "Acc", "PP").forEach { Text(it, Modifier.width(36.dp), style = t, color = ink, textAlign = TextAlign.End) }
         }
     }
 }

@@ -4,8 +4,8 @@ import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.share.ShareIcons
-import app.pokihelp.feature.teams.SheetAction
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
@@ -68,8 +68,8 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.ui.LocalAppContainer
 import java.time.ZoneId
 
@@ -175,8 +175,8 @@ private fun VersionRow(
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(time, style = MaterialTheme.pokiType.cardTitle)
-                    if (v.label != null) StatusTag(v.label, PixelIcons.starFilled, StatusTone.NEUTRAL)
-                    else StatusTag(kindWord(v.kind), PixelIcons.clock, StatusTone.NEUTRAL)
+                    if (v.label != null) StatusBadge(v.label, PixelIcons.starFilled, StatusTone.NEUTRAL)
+                    else StatusBadge(kindWord(v.kind), PixelIcons.clock, StatusTone.NEUTRAL)
                 }
                 when {
                     changes.isNotEmpty() -> {
@@ -202,7 +202,7 @@ private fun VersionRow(
 
 @Composable
 private fun InfoLine(text: String) = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    StatusTag("Note", PixelIcons.info, StatusTone.WARN)
+    StatusBadge("Note", PixelIcons.info, StatusTone.WARN)
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }
 

@@ -10,7 +10,7 @@ import app.pokihelp.core.domain.brain.MetaMatchup
 import app.pokihelp.core.domain.brain.OpponentAnswer
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.teamRoster
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
