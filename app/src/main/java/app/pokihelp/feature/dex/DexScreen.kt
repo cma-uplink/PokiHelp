@@ -1,10 +1,8 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.SheetAction
 import androidx.compose.foundation.layout.RowScope
@@ -14,7 +12,6 @@ import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.art.IconMeaning
 
 
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.imePadding
@@ -27,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -39,7 +35,6 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import androidx.compose.ui.layout.layout
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.WidthClass
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -56,44 +51,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelText
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.MoveCategoryTile
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelFilterChip
-import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelTabRow
-import app.pokihelp.core.designsystem.components.PokemonListRow
-import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.TypeChip
-import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.ParsedQuery
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -112,15 +93,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
-import app.pokihelp.core.designsystem.components.TypeFilterButton
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.megaTypesByItem
-import app.pokihelp.core.designsystem.components.AppIcon
-
-/** Under this many dp per unit of font scale the sort bar, the chip row and the search field are too much above a list. */
-fun dexHeaderIsTight(widthDp: Float, fontScale: Float): Boolean = widthDp / fontScale < 380f
 
 
 @Composable

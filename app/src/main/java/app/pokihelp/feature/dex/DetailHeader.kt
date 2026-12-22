@@ -1,0 +1,322 @@
+package app.pokihelp.feature.dex
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.MaxContentWidth
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.TypeColor
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.AppIcon
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.SpriteStyle
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberBobUp
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.toggleFeedback
+import app.pokihelp.feature.collection.COLLECTION_READY
+import app.pokihelp.feature.collection.OwnedToggleButton
+import app.pokihelp.feature.teams.NotInChampionsNote
+import app.pokihelp.ui.navEntrySettled
+import app.pokihelp.ui.sharedPokemon
+
+/** How the hero title is drawn: the page title size, or one step down to the card title (D13). */
+internal enum class TitleStyle { TITLE, CARD_TITLE }
+
+/** The title's size, whether the number sits beside it (else on the legal line), and whether the name takes its own line. */
+internal data class HeroTitleFit(val style: TitleStyle, val numberInTitle: Boolean, val ownLine: Boolean)
+
+/** Title and number side by side when both fit; else the card title alone; else the title on its own line under the icons. */
+internal fun heroTitleFit(roomDp: Float, titleDp: Float, cardTitleDp: Float, numberDp: Float, gapDp: Float = 8f): HeroTitleFit = when {
+    titleDp + gapDp + numberDp <= roomDp -> HeroTitleFit(TitleStyle.TITLE, numberInTitle = true, ownLine = false)
+    cardTitleDp <= roomDp -> HeroTitleFit(TitleStyle.CARD_TITLE, numberInTitle = false, ownLine = false)
+    else -> HeroTitleFit(TitleStyle.TITLE, numberInTitle = false, ownLine = true)
+}
+
+/** True when the form switch, side by side, and the Shiny toggle share one row (Q74). */
+internal fun formsBesideShiny(roomDp: Float, segmentNeedDp: Float, shinyDp: Float, gapDp: Float = 8f): Boolean =
+    segmentNeedDp + gapDp + shinyDp <= roomDp
+
+/** The one-row header shows once the hero's visible part is no taller than that row (D12, Q75). */
+internal fun headerCollapsed(firstVisibleIndex: Int, firstVisibleOffsetPx: Int, heroHeightPx: Int, collapsedHeightPx: Int): Boolean =
+    firstVisibleIndex > 0 || firstVisibleOffsetPx >= heroHeightPx - collapsedHeightPx
+
+/** The header tint follows the opened species, not the form picked (html 107: a Mega X keeps Charizard's tint). */
+@Composable
+internal fun headerTint(state: DetailUiState): TypeColor = LocalPokiTypeColors.current[state.group.first().types.first()]
+
+private val HERO_SPRITE = 64.dp
+private val COLLAPSED_SPRITE = 32.dp
+private const val ICON_BUTTON_DP = 48f
+private const val ROW_PAD_DP = 4f
+private const val SIDE_PAD_DP = 16f
+
+/** Flat type-tint header (D14, Q76): icon row with the title, sprite with types and legal line, then the forms row. */
+@Composable
+internal fun HeroHeader(
+    state: DetailUiState,
+    actions: DetailActions,
+    onBack: () -> Unit,
+    onOpenInCalc: () -> Unit,
+    onCompare: () -> Unit,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onViewer: () -> Unit,
+) {
+    val s = state.species
+    val tint = headerTint(state)
+    // Spec §5: the hero breathes only after the shared-element flight, and never under reduced motion.
+    val reduced = rememberReducedMotion()
+    val bob = rememberBobUp(!reduced && navEntrySettled())
+    val t = MaterialTheme.pokiType
+    val cardTitle = t.cardTitle.copy(letterSpacing = (-0.02).em)
+    val numberStyle = t.numberDense.copy(fontWeight = FontWeight.Normal)
+    val numberColor = tint.onTint.copy(alpha = 0.7f)
+    val number = dexNumber(s.num)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun widthDp(text: String, style: TextStyle): Float =
+        with(density) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width.toDp().value }
+    CompositionLocalProvider(LocalContentColor provides tint.onTint) {
+        Box(
+            modifier.fillMaxWidth().background(tint.tint)
+                .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            BoxWithConstraints(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) {
+                val width = maxWidth.value
+                // The owned button hides itself for upcoming species, so it only takes room when it draws.
+                val buttons = 4 + if (COLLECTION_READY && !s.isUpcoming) 1 else 0
+                val fit = remember(state.name, number, width, buttons, t, measurer) {
+                    heroTitleFit(width - ROW_PAD_DP * 2 - ICON_BUTTON_DP * buttons, widthDp(state.name, t.title), widthDp(state.name, cardTitle), widthDp(number, numberStyle))
+                }
+                val forms = state.group.size >= 2
+                val beside = remember(state.group, width, t, measurer) {
+                    if (!forms) return@remember false
+                    val labels = state.group.map { formLabel(it) }
+                    val widest = labels.maxOf { widthDp(it, t.label.forLabel(it)) }
+                    // The Shiny chip with its icon: padding, glyph, gap, word.
+                    val shiny = widthDp("Shiny", t.label) + 10f * 2 + Dense.glyph.value + 6f
+                    formsBesideShiny(width - SIDE_PAD_DP * 2, (widest + 8f) * labels.size + 8f, shiny)
+                }
+                Column(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
+                        if (fit.ownLine) Spacer(Modifier.weight(1f))
+                        else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                state.name, Modifier.weight(1f, fill = false).alignByBaseline().sharedPokemon("name-${state.inputs.openedId}", text = true),
+                                style = if (fit.style == TitleStyle.CARD_TITLE) cardTitle else t.title, color = tint.onTint,
+                                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                            )
+                            if (fit.numberInTitle) Text(number, Modifier.padding(start = 8.dp).alignByBaseline(), style = numberStyle, color = numberColor)
+                        }
+                        HeaderActions(state, actions, onOpenInCalc, onCompare, onMessage, tint.onTint)
+                    }
+                    if (fit.ownLine) Text(
+                        breakAfterHyphen(state.name),
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).sharedPokemon("name-${state.inputs.openedId}", text = true).realName(state.name),
+                        style = t.title, color = tint.onTint,
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.clickable(role = Role.Button, onClick = onViewer)) {
+                            SpriteSlot(
+                                s.spriteId, s.types.first(), HERO_SPRITE, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
+                                shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
+                                contentDescription = "View larger: ${state.name}" + if (state.inputs.shiny) ", shiny" else "",
+                                bobUp = { bob.value },
+                            )
+                            if (state.inputs.shiny) AppIcon(IconMeaning.Shiny, null, Modifier.align(Alignment.TopEnd), size = Dense.glyph)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TypeChipFlow(gap = 6.dp, lineGap = 6.dp) { s.types.forEach { TypeChip(it, size = ChipSize.Full) } }
+                            LegalLine(s.isUpcoming, if (fit.numberInTitle) null else number, numberStyle, numberColor, tint.onTint)
+                            if (s.isUpcoming) NotInChampionsNote()
+                        }
+                        // One form (html 54), or forms too wide to share their row: Shiny ends this row.
+                        if (!beside) ShinyToggle(state, actions)
+                    }
+                    if (forms) Row(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FormControl(state, actions, Modifier.weight(1f))
+                        if (beside) ShinyToggle(state, actions)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The number when the title has no room for it, then a glyph and a word (D15: no chip). */
+@Composable
+private fun LegalLine(upcoming: Boolean, number: String?, numberStyle: TextStyle, numberColor: Color, ink: Color) =
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (number != null) Text(number, Modifier.padding(end = 4.dp), style = numberStyle, color = numberColor)
+        if (upcoming) PixelIcon(PixelIcons.clock, null, tint = ink)
+        else PixelIcon(PixelIcons.check, null, tint = MaterialTheme.pokiColors.success)
+        Text(if (upcoming) "Upcoming" else "Champions legal", Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = ink)
+    }
+
+/** One row over the list once the hero has left (D12): back, a small sprite, the name and number, the four actions. */
+@Composable
+internal fun CollapsedHeader(
+    state: DetailUiState,
+    actions: DetailActions,
+    onBack: () -> Unit,
+    onOpenInCalc: () -> Unit,
+    onCompare: () -> Unit,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val s = state.species
+    val tint = headerTint(state)
+    val t = MaterialTheme.pokiType
+    val number = dexNumber(s.num)
+    val numberSpan = t.numberDense.copy(fontWeight = FontWeight.Normal, color = tint.onTint.copy(alpha = 0.7f)).toSpanStyle()
+    val title = remember(state.name, number, numberSpan) {
+        buildAnnotatedString { append(state.name); append(" "); withStyle(numberSpan) { append(number) } }
+    }
+    CompositionLocalProvider(LocalContentColor provides tint.onTint) {
+        Box(
+            modifier.fillMaxWidth().background(tint.tint)
+                .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Row(
+                Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
+                // No shared-element key: the hero keeps the only ones, so the push from the Dex list lands there.
+                SpriteSlot(s.spriteId, s.types.first(), COLLAPSED_SPRITE, shiny = state.inputs.shiny, contentDescription = null)
+                Text(
+                    title, Modifier.weight(1f).padding(start = 8.dp).clearAndSetSemantics { heading(); text = AnnotatedString("${state.name}, $number") },
+                    style = t.cardTitle.copy(letterSpacing = (-0.02).em), color = tint.onTint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                HeaderActions(state, actions, onOpenInCalc, onCompare, onMessage, tint.onTint)
+            }
+        }
+    }
+}
+
+/** Owned (H4), favourite, compare and calc, in that order, in the header's ink. */
+@Composable
+private fun HeaderActions(
+    state: DetailUiState, actions: DetailActions, onOpenInCalc: () -> Unit, onCompare: () -> Unit, onMessage: (String) -> Unit, ink: Color,
+) {
+    val fire = rememberFeedback()
+    if (COLLECTION_READY) OwnedToggleButton(state.species, ink, onMessage) // H4
+    PixelIconButton(
+        if (state.favorite) PixelIcons.starFilled else PixelIcons.star, if (state.favorite) "Unfavourite" else "Favourite",
+        { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, boxed = false,
+    )
+    PixelIconButton(PixelIcons.compare, "Compare", onCompare, boxed = false)
+    // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.
+    CompositionLocalProvider(LocalContentColor provides ink.copy(alpha = if (state.canOpenInCalc) 1f else 0.38f)) {
+        PixelIconButton(PixelIcons.calc, if (state.canOpenInCalc) "Open in calc" else "Open in calc, unavailable", onOpenInCalc, boxed = false)
+    }
+}
+
+/** Today's "Shiny" chip (icon and word); gold when on, as it is a selection. */
+@Composable
+private fun ShinyToggle(state: DetailUiState, actions: DetailActions) = PixelFilterChip(
+    "Shiny", state.inputs.shiny, { actions.onShiny(!state.inputs.shiny) },
+    leading = if (state.inputs.shiny) null else ({ AppIcon(IconMeaning.Shiny, null, size = Dense.glyph) }),
+)
+
+// The standard selection (gold fill and ink edge), not the type colour: type colours never mean "selected" (F2).
+@Composable
+private fun FormControl(state: DetailUiState, actions: DetailActions, modifier: Modifier) = SegmentedControl(
+    state.group.map { formLabel(it) }, state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier,
+)
+
+/** A preview page with made-up forms of the sample Pokémon: [formes] null is the base form; [picked] is the form shown. */
+private fun previewForms(name: String, formes: List<String?>, picked: Int = 0): DetailUiState {
+    val base = previewDetailState()
+    val group = formes.mapIndexed { i, f -> base.species.copy(id = "form$i", forme = f) }
+    return base.copy(name = name, species = group[picked], group = group)
+}
+
+@Composable
+private fun PreviewHeader(dark: Boolean, state: DetailUiState, collapsed: Boolean = false) = PokiHelpTheme(darkTheme = dark) {
+    Surface {
+        if (collapsed) CollapsedHeader(state, object : DetailActions {}, {}, {}, {}, {})
+        else HeroHeader(state, object : DetailActions {}, {}, {}, {}, {}) {}
+    }
+}
+
+private val beedrill get() = previewForms("Beedrill", listOf(null))
+private val chompMega get() = previewDetailState()
+private val charizardX get() = previewForms("Charizard-Mega-X", listOf(null, "Mega-X", "Mega-Y"), picked = 1)
+private val tatsugiri get() = previewForms("Tatsugiri-Stretchy-Mega", listOf(null, "Mega-Curly", "Mega-Droopy", "Mega-Stretchy"), picked = 3)
+
+@Preview(showBackground = true) @Composable private fun HeaderOneFormLight() = PreviewHeader(false, beedrill)
+@Preview(showBackground = true) @Composable private fun HeaderOneFormDark() = PreviewHeader(true, beedrill)
+@Preview(showBackground = true) @Composable private fun HeaderMegaLight() = PreviewHeader(false, chompMega)
+@Preview(showBackground = true) @Composable private fun HeaderMegaDark() = PreviewHeader(true, chompMega)
+@Preview(showBackground = true) @Composable private fun HeaderMegaXyLight() = PreviewHeader(false, charizardX)
+@Preview(showBackground = true) @Composable private fun HeaderMegaXyDark() = PreviewHeader(true, charizardX)
+@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun HeaderTatsugiriLight() = PreviewHeader(false, tatsugiri)
+@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun HeaderTatsugiriDark() = PreviewHeader(true, tatsugiri)
+@Preview(showBackground = true) @Composable private fun HeaderCollapsedLight() = PreviewHeader(false, charizardX, collapsed = true)
+@Preview(showBackground = true) @Composable private fun HeaderCollapsedDark() = PreviewHeader(true, charizardX, collapsed = true)
