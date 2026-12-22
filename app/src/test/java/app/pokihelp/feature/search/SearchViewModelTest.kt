@@ -108,4 +108,17 @@ class SearchViewModelTest {
         vm.onQuery("rain"); settle(vm)
         assertEquals(listOf("a"), vm.state.value.foundTeams.map { it.id })
     }
+
+    @Test fun aTeamsStoreThatAlwaysFailsStopsAfterFourRetries() = runTest(dispatcher) {
+        var reads = 0
+        val vm = vm(teams = flow<TeamsState> { reads++; throw IllegalStateException("boom") })
+        // Retries wait 2, 4, 6 and 8 s (20 s in all); a minute of virtual time is well past the last one.
+        advanceTimeBy(60_000); dispatcher.scheduler.runCurrent()
+        assertEquals(5, reads) // the first read and 4 retries
+        advanceTimeBy(600_000); dispatcher.scheduler.runCurrent()
+        assertEquals(5, reads) // and never again: no endless loop
+        vm.onQuery("calc"); settle(vm)
+        assertEquals(Routes.CALC, vm.state.value.foundTools.first().route)
+        assertEquals(emptyList<TeamListItem>(), vm.state.value.foundTeams)
+    }
 }
