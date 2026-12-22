@@ -51,18 +51,18 @@ class ChromeTextScaleTest {
         for (fs in listOf(1.0f, 1.15f)) {
             val (text, style) = tabLabel(fs, l, "Stats")
             assertEquals("Stats", text)
-            assertEquals(PokiFonts.DepartureMono, style.fontFamily)
+            assertEquals(AppFont.Pixel, style.fontFamily)
             assertEquals(l.fontSize, style.fontSize)
         }
         val (caps, inter) = tabLabel(1.2f, l, "Stats")
         assertEquals("STATS", caps)
-        assertEquals(PokiFonts.Inter, inter.fontFamily)
+        assertEquals(AppFont.Body, inter.fontFamily)
         assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, inter.fontWeight)
         // Rendered size = sp x fontScale: follows the scale to 1.3x, then stops.
         assertEquals(l.fontSize.value * 1.3f, tabLabel(1.3f, l, "Stats").second.fontSize.value * 1.3f, 0.01f)
         assertEquals(l.fontSize.value * 1.3f, tabLabel(2.0f, l, "Stats").second.fontSize.value * 2.0f, 0.01f)
         // A label too long for the pixel face is Inter at every scale.
-        assertEquals(PokiFonts.Inter, tabLabel(1.0f, l, "Most used moves").second.fontFamily)
+        assertEquals(AppFont.Body, tabLabel(1.0f, l, "Most used moves").second.fontFamily)
     }
 
     @Test fun eyebrowSwitchesFaceAboveChromeCap() {
