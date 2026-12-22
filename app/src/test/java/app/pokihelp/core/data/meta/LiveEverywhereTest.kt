@@ -177,9 +177,13 @@ class LiveEverywhereTest {
     }
 
     @Test fun itemUsersFromLiveSets() = runBlocking {
-        val best = liveRepo(n = 20).bestUsage(true, data)
+        val r = liveRepo(n = 20)
+        r.loadLiveSetsOf(true, listOf(ladder[25])) // a species outside the top 20 opened earlier (a Counter or Pokémon page)
+        val best = r.bestUsage(true, data)
+        assertTrue(best.format!!.pokemon.any { it.id == ladder[25] && hasSets(it) })
         val users = itemUsers(best.format!!, "lifeorb", data)
-        // Every loaded species holds Life Orb at the same share, so rank decides the order; bare ranks are no users.
+        // Every loaded species holds Life Orb at the same share, so rank decides the order; bare ranks are no users, and what was
+        // browsed before never adds one: only the top 20, whose sets bestUsage holds.
         assertEquals(ladder.take(20), users.map { it.species.id })
         assertEquals(0.286, users.first().share, 0.001) // garchomp's recorded Life Orb share
         // Smogon weighs usage by share.
