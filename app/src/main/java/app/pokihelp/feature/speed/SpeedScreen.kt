@@ -167,7 +167,8 @@ private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d
     // Rows show the 16dp type symbols (F9 dense rows), 4dp apart; full chips took the room the 0 SP column needs at 1.0.
     val pair = roster.maxOfOrNull { s -> s.types.size * symbolDp + 4f * (s.types.size - 1) } ?: 0f
     TableWidths(
-        rank = w("000", t.numberDense) + 1f,
+        // Wide enough for the pinned rows' "You" / "Foe" tag as well as a three-digit rank.
+        rank = maxOf(w("000", t.numberDense), w("You", t.label), w("Foe", t.label)) + 1f,
         col = maxOf(w("0000", t.numberDense), w("32 SP", t.caption)) + 1f,
         you = Dense.glyph.value + 2f + w("+" + "8".repeat(youChars - 1), t.numberDense) + 1f,
         // A typical long name ("Mega Garchomp", 13 letters) on one line; longer ones end in a middle "…".
