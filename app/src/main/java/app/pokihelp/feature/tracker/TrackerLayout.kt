@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.trackerCue
 
@@ -85,7 +86,8 @@ data class SavedResult(val sessionId: String, val result: MatchResult)
  * so there [lastSaved] is the result, but only in the fresh session it was saved into: any other session has moved on.
  */
 internal fun trackerSpotCue(stage: TrackerStage, sessionId: String, gameResult: MatchResult?, lastSaved: SavedResult?): MascotCue =
-    trackerCue(stage == TrackerStage.PREVIEW, gameResult ?: lastSaved?.takeIf { stage == TrackerStage.SETUP && it.sessionId == sessionId }?.result)
+    if (stage == TrackerStage.PREVIEW) MascotCue(BittoPose.Searching, null) // no line: a bubble would push the lead picker under the finger
+    else trackerCue(false, gameResult ?: lastSaved?.takeIf { stage == TrackerStage.SETUP && it.sessionId == sessionId }?.result)
 
 enum class TrackerHeader { NONE, MESSAGE, MASCOT }
 

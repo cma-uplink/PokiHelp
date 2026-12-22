@@ -63,7 +63,7 @@ class MascotScreensTest {
 
     @Test fun trackerCueFollowsTheMatch() {
         val won = SavedResult("s2", MatchResult.WIN)
-        assertEquals(BittoPose.Searching, trackerSpotCue(TrackerStage.PREVIEW, "s2", null, won).mood)
+        assertEquals("scouting loops but never speaks: its bubble would push the lead picker", MascotCue(BittoPose.Searching, null), trackerSpotCue(TrackerStage.PREVIEW, "s2", null, won))
         assertEquals(MascotCue(BittoPose.Cheering, MascotMoment.WIN), trackerSpotCue(TrackerStage.BATTLE, "s1", MatchResult.WIN, null))
         // A best-of-1 game goes back to set up once saved: the match just saved is the result, for that fresh session only.
         assertEquals(MascotCue(BittoPose.Determined, MascotMoment.LOSS), trackerSpotCue(TrackerStage.SETUP, "s2", null, SavedResult("s2", MatchResult.LOSS)))

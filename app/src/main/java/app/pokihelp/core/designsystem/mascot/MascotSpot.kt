@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Feedback
@@ -96,7 +97,9 @@ class MascotState internal constructor(internal val screen: MascotScreen, privat
     /** A tap: a flash and a tip, or the dizzy play on the seventh quick tap. No flash under reduced motion. */
     internal fun tap(nowMs: Long, reduced: Boolean) {
         if (counter.tap(nowMs)) return play(MascotAct.DIZZY, nowMs)
-        if (!reduced) play(MascotAct.FLASH, nowMs)
+        // A flash would cut the dizzy play short; the tap still counts and still gets its tip.
+        val dizzy = act == MascotAct.DIZZY && nowMs - actStart < MascotAct.DIZZY.durationMs
+        if (!reduced && !dizzy) play(MascotAct.FLASH, nowMs)
         say(MascotLines.tip(screen, Random.Default, lastSaid))
     }
 
@@ -242,12 +245,14 @@ internal fun BubbleLine(state: MascotState, alignEnd: Boolean, modifier: Modifie
     val fill = MaterialTheme.colorScheme.surfaceContainerHigh
     val edge = MaterialTheme.colorScheme.outline
     Box(
-        modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else spring()),
+        // Always composed, so the text changes in place and the live region announces it. Closed: no description, no size.
+        modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else spring())
+            .semantics { liveRegion = LiveRegionMode.Polite; spoken?.let { contentDescription = it } },
         contentAlignment = if (alignEnd) Alignment.TopEnd else Alignment.TopCenter,
     ) {
         if (spoken != null) Column(
             Modifier.widthIn(max = BUBBLE_MAX_DP.dp).width(IntrinsicSize.Max)
-                .clearAndSetSemantics { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }
+                .clearAndSetSemantics { }
                 .pointerInput(state) { detectTapGestures { state.close() } },
         ) {
             Tail(alignEnd, fill, edge)

@@ -85,7 +85,10 @@ class MascotTimelineTest {
         assertEquals(MascotFrame(BittoPose.Happy, 1), MascotAct.PET.frameAt(160, reduced = false))
         assertNull("one loop", MascotAct.PET.frameAt(happy * 160L, reduced = false))
         assertEquals(MascotFrame(BittoPose.Confused, 0), MascotAct.DIZZY.frameAt(160, reduced = true))
-        assertNull(MascotAct.DIZZY.frameAt(BittoPose.Confused.frames * 160L, reduced = false))
+        val confused = BittoPose.Confused.frames * 160L
+        assertEquals("loop 2 starts", MascotFrame(BittoPose.Confused, 0), MascotAct.DIZZY.frameAt(confused, reduced = false))
+        assertEquals(1440L, MascotAct.DIZZY.durationMs)
+        assertNull("three loops", MascotAct.DIZZY.frameAt(MASCOT_LOOPS * confused, reduced = false))
     }
 
     @Test fun quietBeatsReducedMotion() {
