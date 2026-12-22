@@ -2,31 +2,22 @@ package app.pokihelp.feature.calc
 
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 
-import app.pokihelp.core.designsystem.Dense
 
 import app.pokihelp.core.designsystem.WidthClass
 
 import app.pokihelp.core.designsystem.LocalWidthClass
 
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.ui.graphics.RectangleShape
-import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -38,12 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,12 +47,10 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
@@ -75,7 +59,6 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.Motion
-import app.pokihelp.core.designsystem.NumberStyle
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
@@ -253,38 +236,6 @@ internal fun RollsList(groups: List<RollGroup>) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             row.forEach { Text(it.toString(), Modifier.width(cellDp), style = style, textAlign = TextAlign.End, softWrap = false) }
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (String?) -> Unit) {
-    if (options.isEmpty()) return // a Mega holds its stone
-    val c = MaterialTheme.colorScheme
-    Column {
-        SectionHeader("Item swaps", Modifier.padding(horizontal = screenPadding()))
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            options.forEach { o ->
-                val on = o.id == selected
-                OutlinedCard(
-                    onClick = { onSelect(o.id) },
-                    modifier = Modifier.widthIn(min = 104.dp).semantics { this.selected = on },
-                    shape = PixelShapes.c6,
-                    border = BorderStroke(if (on) 2.dp else 1.dp, if (on) c.primary else c.outline),
-                ) {
-                    Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(o.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            formatRange(o.minPercent, o.maxPercent), maxLines = 1, softWrap = false,
-                            style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
-                        )
-                        Text(o.verdict, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
                     }
                 }
             }

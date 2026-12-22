@@ -1,20 +1,15 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.domain.displayName
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 
 
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,20 +21,15 @@ import androidx.compose.foundation.selection.toggleable
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.art.FieldIcon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import app.pokihelp.core.designsystem.pokiExpandEnter
-import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -60,20 +50,12 @@ import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpSlider
-import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
-import app.pokihelp.core.domain.damage.TARGET_ATTACK
-import app.pokihelp.core.domain.damage.defenseStat
-import app.pokihelp.core.domain.damage.offenseStat
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.PixelSurface
@@ -81,75 +63,9 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSwitch
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.toggleFeedback
 
-@Composable
-internal fun AttackerCard(
-    state: CalcUiState, actions: CalcActions, onPickSpecies: () -> Unit, onPickMove: () -> Unit, modifier: Modifier = Modifier,
-) {
-    val side = state.inputs.attacker
-    val physical = state.move.category == "Physical"
-    val stat = offenseStat(state.move) // Body Press attacks with Def: its stat, SP and stepper are Def's
-    // Foul Play uses the target's Attack, so the user's own Attack and its SP are not the numbers in play.
-    val targetAttack = state.move.id in TARGET_ATTACK
-    SectionCard(title = null, modifier) {
-        CardLabel("ATTACKER") { SideTools(state, CalcSide.ATTACKER, actions) }
-        MetaSetNote(state, CalcSide.ATTACKER)
-        val statLine = if (targetAttack) "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}" else "${stat.short} ${state.attacker.stats[stat]}"
-        SpeciesRow(state.attacker, side, statLine, onPickSpecies, shownShiny(CalcSide.ATTACKER, side))
-        MoveRow(state.move, state.inputs.field.doubles, onPickMove)
-        Stepper(boostLabel(state.move), side.boost, actions::onBoost)
-        state.hitRange?.takeIf { it.min < it.max }?.let { r ->
-            // 2–5 hit moves: Showdown's odds or a fixed count, as chips; longer ranges (Population Bomb) keep the stepper.
-            if (r.min == 2 && r.max == 5) HitChips(side.hits, actions::onHitsSet)
-            else Stepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false)
-        }
-        NaturePicker(side.nature) { actions.onNature(CalcSide.ATTACKER, it) }
-        if (!targetAttack) CalcSpSlider("${stat.short} SP", side.sp[stat]) { actions.onSp(CalcSide.ATTACKER, stat, it) }
-        AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.ATTACKER, stat, v) }
-        ItemPicker(state.attacker, side.item, state.items) { actions.onItem(CalcSide.ATTACKER, it) }
-        AbilityPicker(state.attacker, state.allAbilities) { actions.onAbility(CalcSide.ATTACKER, it) }
-        MoreConditions(side, state.attacker, CalcSide.ATTACKER, actions) {
-            state.attackerToggle?.let { SwitchRow(it, null, side.abilityOn, onChange = actions::onAbilityOn) }
-            state.counter?.let { k -> Stepper(k.label, counterValue(side, k), { actions.onCounter(k, counterValue(side, k) + it) }, range = 0..k.max, signed = false) }
-        }
-    }
-}
-
-@Composable
-internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecies: () -> Unit, modifier: Modifier = Modifier) {
-    val side = state.inputs.defender
-    val stat = defenseStat(state.move) // Psyshock: Def
-    val stats = state.defender.stats
-    SectionCard(title = null, modifier) {
-        CardLabel("DEFENDER") { SideTools(state, CalcSide.DEFENDER, actions) }
-        MetaSetNote(state, CalcSide.DEFENDER)
-        SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies, shownShiny(CalcSide.DEFENDER, side))
-        NaturePicker(side.nature) { actions.onNature(CalcSide.DEFENDER, it) }
-        CalcSpSlider("HP SP", side.sp.hp) { actions.onSp(CalcSide.DEFENDER, Stat.HP, it) }
-        CalcSpSlider("${stat.short} SP", side.sp[stat]) { actions.onSp(CalcSide.DEFENDER, stat, it) }
-        // Foul Play attacks with this Pokémon's Attack.
-        if (state.move.id in TARGET_ATTACK) CalcSpSlider("${Stat.ATK.short} SP", side.sp.atk) { actions.onSp(CalcSide.DEFENDER, Stat.ATK, it) }
-        AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.DEFENDER, stat, v) }
-        ItemPicker(state.defender, side.item, state.items) { actions.onItem(CalcSide.DEFENDER, it) }
-        AbilityPicker(state.defender, state.allAbilities) { actions.onAbility(CalcSide.DEFENDER, it) }
-        // Intimidate is an ability now: its switch shows only while Intimidate is the ability in use.
-        if (state.defender.ability.id == "intimidate") SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", side.intimidate, onChange = actions::onIntimidate)
-        MoreConditions(side, state.defender, CalcSide.DEFENDER, actions)
-    }
-}
-
-@Composable
-internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onClick, enabled = enabled)
-    }
-}
-
-/** Title with the switch at the end; the description runs full width underneath, never beside the switch. */
 @Composable
 internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
     val fire = rememberFeedback()
@@ -166,51 +82,8 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, icon:
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
-    // FlowRow: the action drops below the title when there is no room, so the title never breaks mid-word.
-    FlowRow(
-        Modifier.fillMaxWidth().heightIn(min = if (action != null) 40.dp else 0.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center,
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(text, style = MaterialTheme.typography.labelMedium.forLabel(text), color = MaterialTheme.colorScheme.primary, softWrap = false)
-        }
-        action?.invoke()
-    }
-}
-
 /** Shiny shows on the attacker card only: the defender is always someone else's Pokémon. */
 internal fun shownShiny(side: CalcSide, s: Side): Boolean = side == CalcSide.ATTACKER && s.shiny
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: () -> Unit, shiny: Boolean) {
-    // FlowRow: the stat column drops below when narrow, so the name never squeezes to a sliver.
-    FlowRow(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Change Pokémon", onClick = onClick).heightIn(min = Dense.rowMin),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SpriteDisc(view.species.spriteId, view.species.types.first(), Sprites.row, contentDescription = null, shiny = shiny)
-            Column {
-                Text(breakAfterHyphen(displayName(view.species)), Modifier.realName(displayName(view.species)), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${view.itemName} · ${side.nature.displayName}",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        // weight(1f): on one line the stats sit at the row end; when wrapped they fill the line and stay end-aligned.
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text(spSummary(side.sp), Modifier.semantics { contentDescription = spSpoken(side.sp) }, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(statLine, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
-        }
-    }
-}
 
 /** The move field: a flat c4 tile (design `.fld`), name, type chip (just its symbol when narrow), BP line, chevron. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -296,15 +169,6 @@ internal fun ItemPicker(view: SideView, item: String?, items: List<Item>, modifi
     if (open && !mega) ItemSheet(items, item, emptyMap(), { onPick(it); open = false }, { open = false })
 }
 
-@Composable
-internal fun AllSpSection(sp: Stats, maxTotal: Int, onSp: (Stat, Int) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Column {
-        AllSpHeader(sp, maxTotal, open, { open = !open })
-        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) { AllSpBody(sp, onSp) }
-    }
-}
-
 /** The "All SP · N SP left" row alone, so the side panel can set it beside More conditions. */
 @Composable
 internal fun AllSpHeader(sp: Stats, maxTotal: Int, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) =
@@ -359,19 +223,6 @@ internal fun AbilityPicker(view: SideView, all: List<Ability>, modifier: Modifie
     var open by rememberSaveable { mutableStateOf(false) }
     AbilityField(view.ability, { open = true }, modifier)
     if (open) CalcAbilitySheet(all, view.abilities, view.ability.id, { onPick(it); open = false }, { open = false })
-}
-
-/**
- * "More conditions": status and current HP for this side, plus [extra] (the attacker's ability switch and count input).
- * Folded by default so the card stays short; the row's trailing text says what is set.
- */
-@Composable
-internal fun MoreConditions(side: Side, view: SideView, which: CalcSide, actions: CalcActions, extra: @Composable () -> Unit = {}) {
-    var open by rememberSaveable(which) { mutableStateOf(false) }
-    Column {
-        MoreConditionsHeader(side, open, { open = !open })
-        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) { MoreConditionsBody(side, view, which, actions, extra) }
-    }
 }
 
 /** The "More conditions" row alone (its trailing text says what is set), so the side panel can set it beside All SP. */
