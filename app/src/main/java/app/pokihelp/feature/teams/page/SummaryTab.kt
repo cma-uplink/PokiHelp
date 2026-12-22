@@ -149,7 +149,7 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(verticalArrangement 
             (job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() })?.let { Muted(it) }
         }
     }
-    if (onFix != null) PixelButton("Show fixes", onFix, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = fixWords(job.kind))
+    if (onFix != null) PixelButton("Find fixes", onFix, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = fixWords(job.kind))
 }
 
 @Composable

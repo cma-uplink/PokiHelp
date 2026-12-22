@@ -1,6 +1,5 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
@@ -638,7 +637,7 @@ internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, ite
 
 @Composable
 private fun ColumnScope.ItemColumn(item: String, r: CounterRow?) {
-    PixelText("With $item", style = MaterialTheme.pokiType.label.forLabel("With $item"), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+    PixelText("With $item", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
     if (r == null) { Text("No result", style = MaterialTheme.pokiType.body); return }
     MatchupTag(r)
     Verdicts(r)

@@ -209,7 +209,7 @@ internal fun PokemonSheetContent(
     }
     view.stats?.let { stats ->
         PixelCard {
-            PixelText("Level ${state.rules.level} stats", style = MaterialTheme.pokiType.label.forLabel("Level ${state.rules.level} stats"))
+            PixelText("Level ${state.rules.level}", style = MaterialTheme.pokiType.label.forLabel("Level ${state.rules.level}"))
             StatGrid(stats, slot.nature)
         }
     }

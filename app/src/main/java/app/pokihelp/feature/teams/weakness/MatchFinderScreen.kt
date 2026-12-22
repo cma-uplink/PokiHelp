@@ -55,6 +55,7 @@ import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.components.toggleType
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
@@ -182,7 +183,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                     }
                 }
                 if (s.problems.isNotEmpty()) {
-                    Text("Your team is weak to", Modifier.semantics { heading() }, style = t.label, color = muted)
+                    Text("Your team is weak to", Modifier.semantics { heading() }, style = t.label.forLabel("Your team is weak to"), color = muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         s.problems.forEach { p -> PixelFilterChip(p, p in c.selected, { vm.onToggle(p) }, Modifier.semantics { contentDescription = "Team weak to $p" }) }
                     }

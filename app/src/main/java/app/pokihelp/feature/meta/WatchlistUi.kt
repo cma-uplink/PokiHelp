@@ -136,7 +136,7 @@ private fun WatchCard(row: WatchRow, data: GameData, trend: app.pokihelp.core.da
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             StatusTag(answer, if (tone == StatusTone.BAD) PixelIcons.cross else PixelIcons.warn, tone, Modifier.weight(1f, fill = false))
-            PixelButton("Fixes", onFixes, style = PixelButtonStyle.Secondary, spokenText = "Fixes for ${c.threat.label}")
+            PixelButton("Find fixes", onFixes, style = PixelButtonStyle.Secondary, shorter = listOf("Fixes"), spokenText = "Fixes for ${c.threat.label}")
         }
     }
 }
