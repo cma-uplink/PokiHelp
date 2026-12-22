@@ -203,12 +203,10 @@ fun DetailContent(
         item { Hero(state, actions, onBack, onOpenInCalc, onCompare, onMessage) { viewer = true } }
         item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) } }
+            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
-            DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name, onOpenCounters) { actions.onTab(DetailTab.MATCHUPS) } } }
-            DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name) } }
+            DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
             DetailTab.MOVES -> movesTab(state, actions, moveCols!!) { moveSheet = it }
-            DetailTab.ABILITIES -> item { SideInsets { AbilitiesTab(state.abilities, state.megaNotes) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
         }
         item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
@@ -374,10 +372,8 @@ private val atk32 = Stats(0, 32, 0, 0, 0, 0)
     PreviewDetail(true, previewDetailState(DetailTab.STATS, sp = atk32, plus = Stat.ATK))
 @Preview(showBackground = true, heightDp = 1600) @Composable private fun UsageLight() = PreviewDetail(false, previewDetailState(DetailTab.USAGE))
 @Preview(showBackground = true, heightDp = 1600, backgroundColor = 0xFF1B1B1F) @Composable private fun UsageDark() = PreviewDetail(true, previewDetailState(DetailTab.USAGE))
-@Preview(showBackground = true, heightDp = 900) @Composable private fun CountersLight() = PreviewDetail(false, previewDetailState(DetailTab.COUNTERS))
-@Preview(showBackground = true, heightDp = 900, backgroundColor = 0xFF1B1B1F) @Composable private fun CountersDark() = PreviewDetail(true, previewDetailState(DetailTab.COUNTERS))
-@Preview(showBackground = true, heightDp = 1200) @Composable private fun MatchupsLight() = PreviewDetail(false, previewDetailState(DetailTab.MATCHUPS))
-@Preview(showBackground = true, heightDp = 1200, backgroundColor = 0xFF1B1B1F) @Composable private fun MatchupsDark() = PreviewDetail(true, previewDetailState(DetailTab.MATCHUPS))
+@Preview(showBackground = true, heightDp = 1400) @Composable private fun MatchupsLight() = PreviewDetail(false, previewDetailState(DetailTab.MATCHUPS))
+@Preview(showBackground = true, heightDp = 1400, backgroundColor = 0xFF1B1B1F) @Composable private fun MatchupsDark() = PreviewDetail(true, previewDetailState(DetailTab.MATCHUPS))
 @Preview(showBackground = true, heightDp = 1300) @Composable private fun MegaShinyLight() =
     PreviewDetail(false, previewDetailState(DetailTab.STATS, "garchompmega", shiny = true, sp = atk32, plus = Stat.ATK))
 @Preview(showBackground = true, heightDp = 1300, backgroundColor = 0xFF1B1B1F) @Composable private fun MegaShinyDark() =

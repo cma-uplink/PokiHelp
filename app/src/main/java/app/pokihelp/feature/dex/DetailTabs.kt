@@ -9,7 +9,6 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TrendChart
 import androidx.compose.foundation.layout.height
 import app.pokihelp.feature.meta.LADDER_NOTE
-import app.pokihelp.feature.meta.RANK_ONLY_NOTE
 import app.pokihelp.feature.meta.ShareLineRow
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.trendPoints
@@ -88,7 +87,15 @@ import app.pokihelp.core.designsystem.components.firstFitting
 
 /** Stats tab: level-50 values with bars, base column, BST, and the SP preview card. */
 @Composable
-internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
+internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbility: (String) -> Unit) {
+    Column {
+        StatsContent(state, actions)
+        AbilitiesTab(state.abilities, state.megaNotes, onOpenAbility) // the old Abilities tab sits under the stats (D9)
+    }
+}
+
+@Composable
+private fun StatsContent(state: DetailUiState, actions: DetailActions) {
     var info by rememberSaveable { mutableStateOf(false) }
     val selected = state.stats.first { it.stat == state.inputs.spStat }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
@@ -175,7 +182,8 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (e == null) {
                     Text("No usage data yet", style = MaterialTheme.typography.titleMedium)
-                    Text("$name isn't in the ${usage.formatName} numbers. It may be new in this regulation or rarely used.", style = MaterialTheme.typography.bodyMedium)
+                    if (usage.notInLiveList) Text(NOT_IN_LIVE_LIST, style = MaterialTheme.typography.bodyMedium)
+                    else Text("$name isn't in the ${usage.formatName} numbers. It may be new in this regulation or rarely used.", style = MaterialTheme.typography.bodyMedium)
                 } else if (usage.rankOnly) { // live ladder data: a rank, never a made-up 0%
                     Text("#${e.rank} on the ${usage.formatName} ladder", style = MaterialTheme.typography.titleMedium)
                 } else {
@@ -188,7 +196,7 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
         SourceLine(usage.label, usage.source, usage.url)
         // The live source line already says its day.
         HonestyNote(
-            (if (usage.rankOnly) listOfNotNull(RANK_ONLY_NOTE, usage.regulationNote)
+            (if (usage.rankOnly) listOfNotNull(LIVE_SHARES_NOTE, usage.regulationNote)
             else listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.")).joinToString(" "),
         )
         if (e == null) return@Column
@@ -198,11 +206,11 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
             return@Column
         }
         UsageTrend(e)
-        ShareCard("Items", e.items.take(6), e.otherItems.takeIf { it > 0.001 }?.let { "Other items" to it })
-        ShareCard("Abilities", e.abilities.take(3))
-        ShareCard("Moves", e.moves.take(10))
-        ShareCard("Stat Point spreads", e.spreads.take(5), e.otherSpreads.takeIf { it > 0.001 }?.let { "Other spreads" to it })
-        ShareCard("Common teammates", e.teammates.take(8), sprites = true)
+        ShareCard("Items", e.items.take(usageCap(UsageCard.ITEMS) ?: e.items.size), e.otherItems.takeIf { it > 0.001 }?.let { "Other items" to it })
+        ShareCard("Abilities", e.abilities)
+        ShareCard("Moves", e.moves)
+        ShareCard("Stat Point spreads", e.spreads.take(usageCap(UsageCard.SPREADS) ?: e.spreads.size), e.otherSpreads.takeIf { it > 0.001 }?.let { "Other spreads" to it })
+        ShareCard("Common teammates", e.teammates.take(usageCap(UsageCard.TEAMMATES) ?: e.teammates.size), sprites = true)
     }
 }
 
@@ -259,22 +267,27 @@ private fun TournamentUse(tour: TourPresence?, name: String) {
 
 /** The counter finder runs this Pokémon against the user's team; Matchups shows its type weaknesses. */
 @Composable
-internal fun CountersTab(name: String, onOpenCounters: () -> Unit, onSeeMatchups: () -> Unit) {
+private fun CountersTab(name: String, onOpenCounters: () -> Unit) {
     EmptyState(
         BittoPose.Thinking, "Who beats $name?",
         "The counter finder runs $name against your team, counting abilities, items and Speed. Matchups shows its type weaknesses.",
         action = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
-                PixelButton("Find counters", onOpenCounters, icon = PixelIcons.shield, spokenText = "Open counter finder")
-                PixelButton("See matchups", onSeeMatchups, style = PixelButtonStyle.Secondary)
-            }
+            PixelButton("Find counters", onOpenCounters, icon = PixelIcons.shield, spokenText = "Open counter finder")
         },
     )
 }
 
 /** Spec 6.2 matchups; abilities count only when every ability the species can have does it ([ABILITY_RULE_NOTE]). */
 @Composable
-internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String) {
+internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String, onOpenCounters: () -> Unit) {
+    Column {
+        MatchupsContent(groups, name)
+        CountersTab(name, onOpenCounters) // the counter finder card sits under the type weaknesses (D18)
+    }
+}
+
+@Composable
+private fun MatchupsContent(groups: List<Pair<Double, List<String>>>, name: String) {
     BoxWithConstraints(Modifier.fillMaxWidth().padding(screenPadding())) {
     val symbols = groupsShowSymbols(groups.map { it.second }, maxWidth - WEAKNESS_INSET) // the same in every group
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {

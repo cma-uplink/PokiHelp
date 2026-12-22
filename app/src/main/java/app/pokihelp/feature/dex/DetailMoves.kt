@@ -402,10 +402,10 @@ private val previewActions = object : DetailActions {}
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun MovesUpcomingDark() =
     PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true) @Composable private fun AbilitiesLight() = PokiHelpTheme(darkTheme = false) {
-    Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
+    Surface { previewDetailState(DetailTab.STATS).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitiesDark() = PokiHelpTheme(darkTheme = true) {
-    Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
+    Surface { previewDetailState(DetailTab.STATS).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }
 
 private val previewRoughSkin get() = previewDetailData.abilitiesById.getValue("roughskin").desc

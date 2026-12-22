@@ -32,7 +32,7 @@ import app.pokihelp.core.domain.weaknessGroups
 import java.util.Locale
 
 enum class DetailTab(val label: String) {
-    STATS("Stats"), USAGE("Usage"), COUNTERS("Counters"), MATCHUPS("Matchups"), MOVES("Moves"), ABILITIES("Abilities"),
+    STATS("Stats"), USAGE("Usage"), MATCHUPS("Matchups"), MOVES("Moves"),
 }
 
 enum class AbilitySlot(val label: String) { FIRST("Ability 1"), SECOND("Ability 2"), HIDDEN("Hidden") }
@@ -72,6 +72,7 @@ data class UsageEntry(
 data class UsageView(
     val formatName: String, val label: String, val source: String, val url: String, val updated: String, val regulationNote: String?,
     val entry: UsageEntry?, val tour: TourPresence?, val rankOnly: Boolean = false,
+    val notInLiveList: Boolean = false, // live ranks are shown and do not list this Pokémon: say so under the live credit, not Smogon's file
 )
 
 /**
@@ -278,6 +279,15 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
             source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
             updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
             entry = usageEntry(f, m, meta, data), tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null, rankOnly = f.rankOnly,
+        )
+    }
+    meta.shown?.takeIf { it.live && it.format != null && liveRanked(meta, species) == null }?.let { shown ->
+        val f = shown.format!!
+        return UsageView(
+            formatName = if (meta.doubles) "Doubles" else "Singles", label = BATTLE_DATA_NAME,
+            source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
+            updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
+            entry = null, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null, rankOnly = f.rankOnly, notInLiveList = true,
         )
     }
     val file = meta.usage ?: return null
