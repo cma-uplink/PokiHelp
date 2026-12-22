@@ -127,7 +127,7 @@ fun CalcScreen(
         CalcContent(
             // Pro mode: Tiers opens the way the switch bar does, so Calc and Tiers stay separate tools with their own state.
             it, vm, Modifier.weight(1f), onSpeedTiers = if (LocalProMode.current) ({ onProGo(Routes.SPEED) }) else onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
-            proTools = if (PREP_READY) ({ CalcProTools(onOpenTool) }) else null,
+            onOpenTool = onOpenTool, prepReady = PREP_READY,
             onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
@@ -139,46 +139,6 @@ fun CalcScreen(
             },
         )
       }
-    }
-}
-
-/** The pro prep tools, behind one button: three wide buttons in a row would crowd the calc (house rule). */
-@Composable
-private fun CalcProTools(onOpenTool: (String) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.padding(horizontal = screenPadding())) {
-        PixelButton("Pro tools", { open = true }, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.AllTools), spokenText = "Pro tools: optimize, vs the meta, KO odds")
-    }
-    if (open) ActionSheet(
-        "Pro tools",
-        listOf(
-            SheetAction("Optimize SP", IconMeaning.Optimizer, "Stat Points that meet your goals") { onOpenTool(Routes.optimizer()) },
-            SheetAction("Vs the meta", IconMeaning.VsMeta, "This attacker against the top threats") { onOpenTool(Routes.massCalc()) },
-            SheetAction("KO odds", IconMeaning.KoOdds, "KO chances over two turns") { onOpenTool(Routes.KO_ODDS) },
-        ),
-    ) { open = false }
-}
-
-/** Spec ruling 2. Stat tiers and Counters open their own screens; the others are tabs here. */
-// "Reverse", not "Reverse calc": Damage, Reverse and Saved must fit beside "?" on a phone (it was clipped to "Sa…").
-enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse"), SAVED("Saved"), TIERS("Stat tiers"), COUNTERS("Counters") }
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
-    HelpInTopBar(helpFor(selected)) // the top bar's "?"; the tab row ends with its last chip
-    // Density pass: one scrolling row, like the Field presets (was a FlowRow that took two rows on phones). The tabs that stay
-    // here (Damage, Reverse, Saved) come first, so the selected chip is always in view.
-    Row(Modifier.fillMaxWidth().padding(end = screenPadding()), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = screenPadding(), end = Spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CalcTool.entries.forEach { t ->
-                // Labels only (spec F5): the icons doubled other meanings, and the selected tab shows by fill and border, not a check.
-                PixelFilterChip(t.label, t == selected, { onSelect(t) })
-            }
-        }
     }
 }
 
@@ -196,7 +156,8 @@ fun CalcContent(
     history: List<SavedCalcRow> = emptyList(),
     onDeleteSaved: (SavedCalcRow) -> Unit = {},
     initialTool: CalcTool = CalcTool.DAMAGE,
-    proTools: (@Composable () -> Unit)? = null, // under the tools row; null hides it
+    onOpenTool: (String) -> Unit = {},           // a pro tool's route
+    prepReady: Boolean = PREP_READY,             // the prep tools (Optimize SP, Vs the meta, KO odds) show in the Pro tools sheet
     onOpenOptimizer: (() -> Unit)? = null,       // Reverse calc's "Open Spread optimizer"; null hides it
 ) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
@@ -210,18 +171,12 @@ fun CalcContent(
         if (t != tool) scope.launch { scroll.scrollTo(0) }
         tool = t
     }
+    var proOpen by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.sm else Spacing.md),
     ) {
-        ToolsRow(tool) { t ->
-            when (t) {
-                CalcTool.TIERS -> onSpeedTiers()
-                CalcTool.COUNTERS -> onCounters()
-                else -> open(t)
-            }
-        }
-        proTools?.invoke()
+        ToolsRow(tool, ::open, { proOpen = true }, prepReady)
         when (tool) {
             CalcTool.REVERSE -> ReverseTab(state, actions, card, onOpenOptimizer)
             CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
@@ -265,6 +220,7 @@ fun CalcContent(
             }
         }
     }
+    if (proOpen) ProToolsSheet(prepReady, { target -> proOpen = false; routeProTool(target, onSpeedTiers, onCounters, onOpenTool) }) { proOpen = false }
     when (picker) {
         Picker.ATTACKER -> SpeciesPickerSheet(state.attackerRoster, { actions.onSpecies(CalcSide.ATTACKER, it); picker = null }, { picker = null })
         Picker.DEFENDER -> SpeciesPickerSheet(state.roster, { actions.onSpecies(CalcSide.DEFENDER, it); picker = null }, { picker = null })
