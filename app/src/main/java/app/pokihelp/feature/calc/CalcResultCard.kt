@@ -80,6 +80,9 @@ import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.koBandOf
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.calcCue
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
@@ -111,11 +114,14 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         val compact = LocalWidthClass.current == WidthClass.Compact
         // The toggle row's own 48dp touch height supplies the bottom space.
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(
-                headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.pokiType.body, // a sentence with Pokémon names: Inter, not the pixel font
-            )
+            // The mascot sits beside the headline, never beside the numbers, so the percentage keeps the card's full width.
+            MascotRow(calcCue(koBandOf(state.verdict.kind, state.ko?.hits), state.ko?.chance, state.attackerMovesLast), MascotScreen.CALC) {
+                Text(
+                    headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.pokiType.body, // a sentence with Pokémon names: Inter, not the pixel font
+                )
+            }
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
             HpRollBar(r, state.sitrus)
             Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)

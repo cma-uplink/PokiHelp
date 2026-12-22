@@ -54,6 +54,12 @@ const val MAX_ATTENTION = 2
 const val MAX_HOME_MOVERS = 3
 
 /** Edited last first; teams with no saved version keep the list's order after those. */
+/** The usage file changed since Home last saw it. Unknown on either side is not new, so the first launch isn't "new data". */
+fun hasNewMeta(current: String?, lastSeen: String?): Boolean = current != null && lastSeen != null && current != lastSeen
+
+/** Set once Home has greeted: held for the app process, so rotating or coming back to Home doesn't greet again. */
+@Volatile internal var homeGreeted = false
+
 fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = teams.sortedByDescending { editedAt[it.id] ?: 0L }
 
 /** Something on a team to look at, and the [route] of the screen that fixes it. */

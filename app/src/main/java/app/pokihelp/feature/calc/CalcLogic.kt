@@ -156,6 +156,7 @@ data class CalcUiState(
     val metaSpeed: MetaSpeedShare? = null,
     val meta: MetaSets? = null,           // null: no usage data for this format
     val usage: UsageFile? = null,         // for the source line
+    val attackerMovesLast: Boolean = false, // for the mascot: "you'd be KO'd first"
 )
 
 /** One count input under More conditions: Supreme Overlord and Last Respects count fainted allies, Rage Fist hits taken. */
@@ -591,6 +592,7 @@ fun buildState(
             MetaSets(metaSourceText(usage!!.label, f.month), metaSet(data, f, a), metaSet(data, f, d))
         },
         usage = usage,
+        attackerMovesLast = attackerMovesLast(inputs, data),
     )
 }
 

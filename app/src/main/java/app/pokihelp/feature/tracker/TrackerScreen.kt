@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -61,6 +62,8 @@ import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
@@ -160,6 +163,7 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
     val resume by vm.resumePrompt.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val lastSaved by vm.lastSaved.collectAsStateWithLifecycle()
+    val lastResult by vm.lastResult.collectAsStateWithLifecycle()
     val s = st?.session
     val battle = s?.stage == TrackerStage.BATTLE && !resume && s.game.result == null
     // Each stage and game starts at its top, not where the last one was scrolled to.
@@ -175,7 +179,15 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
                     .padding(horizontal = screenPadding()).padding(top = if (battle) 0.dp else Spacing.md, bottom = Spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(BLOCK_GAP),
             ) {
-                message?.let { MessageCard(it, if (lastSaved != null && RANKED_READY) ({ onOpenMatch(lastSaved!!) }) else null, vm::onMessageShown) }
+                val showMessage: @Composable (Modifier) -> Unit = { m ->
+                    message?.let { MessageCard(it, if (lastSaved != null && RANKED_READY) ({ onOpenMatch(lastSaved!!) }) else null, vm::onMessageShown, m) }
+                }
+                // The header: the mascot at the end, beside a message when there is one. Not before the battle is read, nor in a live battle.
+                val spotted = s?.takeIf { load != null && !resume && trackerSpotRoom(it.stage, it.game.result != null) }
+                if (spotted == null) showMessage(Modifier)
+                else MascotRow(trackerSpotCue(spotted.stage, spotted.game.result, lastResult), MascotScreen.TRACKER) {
+                    if (message != null) showMessage(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                }
                 when {
                     load != null && current != null && current?.read == null -> {
                         HonestyNote(BROKEN_LOG)
@@ -201,7 +213,7 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
 }
 
 @Composable
-private fun MessageCard(text: String, onOpen: (() -> Unit)?, onDismiss: () -> Unit) = PixelCard {
+private fun MessageCard(text: String, onOpen: (() -> Unit)?, onDismiss: () -> Unit, modifier: Modifier = Modifier) = PixelCard(modifier) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         if (onOpen != null) PixelButton("Open", onOpen, style = PixelButtonStyle.Secondary, spokenText = "Open the saved match")

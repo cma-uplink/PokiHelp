@@ -27,6 +27,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.mascot.MascotCueHold
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -53,9 +54,15 @@ import kotlinx.coroutines.withContext
 /** Gates the brain in the editor and Best 6 (H6-H10). SP4 sets it to true in its last commit. */
 const val EDITOR_BRAIN_READY = true
 
-/** The Summary tab's grade with its strongest and weakest part. [left]: choices still open, so the grade isn't final. [pending]: the brain is still loading. */
+/**
+ * The Summary tab's grade with its strongest and weakest part. [left]: choices still open, so the grade isn't final. [pending]: the
+ * brain is still loading. [bigWeakness]: the Defense headline warns. [settled]: the grade and the weak spots are both this team's.
+ */
 @Composable
-fun GradeCard(score: TeamScore?, left: Int, pending: Boolean) = PixelCard {
+fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boolean = false, settled: Boolean = true) = PixelCard {
+    // The grade and the weak spots arrive apart: the mascot reacts to them together, never to a passing mood in between.
+    val hold = remember { MascotCueHold() }
+    val cue = hold.cue(gradeCardCue(score?.grade, bigWeakness), settled && score != null)
     val sample = score != null && usesSampleThreats(score)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelText("Team grade", Modifier.weight(1f).semantics { heading() }, maxLines = Int.MAX_VALUE)
@@ -64,7 +71,7 @@ fun GradeCard(score: TeamScore?, left: Int, pending: Boolean) = PixelCard {
     if (score == null && pending) BrainLoading()
     else if (score == null) BrainUnavailable()
     else {
-        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)))
+        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)), cue)
         if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
         if (sample) Text(LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ScoreDetails(score)

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -70,6 +71,11 @@ import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.homeCue
+import app.pokihelp.core.designsystem.mascot.mascotSpotShown
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -109,7 +115,11 @@ import app.pokihelp.feature.tracker.trackerDataStore
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
 import app.pokihelp.ui.sharedPokemon
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 /** Collects the view model; [searchRequests] emits when the top-bar search icon is tapped. [onOpen] takes a route, a tab's included. */
@@ -145,6 +155,7 @@ fun HomeScreen(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(vm) { vm.onResume(); onPauseOrDispose { } }
+    val mascot = rememberHomeMascot()
     LaunchedEffect(searchRequests) {
         searchRequests.collect {
             focus.requestFocus()
@@ -170,7 +181,32 @@ fun HomeScreen(
         },
         onCopy = vm::onCopy,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, onOpenDexSearch = onOpenDexSearch,
+        mascot = mascot,
     )
+}
+
+/**
+ * Home's mascot: new meta data since the last visit, else a greeting by the hour once per app start, else Idle. Idle until the
+ * usage file's stamp is read, so it doesn't greet and then switch to the surprise.
+ */
+@Composable
+private fun rememberHomeMascot(): MascotCue {
+    val container = LocalAppContainer.current
+    val prefs = container.preferences
+    val greeted = remember { homeGreeted } // read once per visit: rotating or coming back doesn't greet again
+    val hour = remember { LocalTime.now().hour }
+    var newData by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        container.meta.usage.mapNotNull { it?.generatedAt }.distinctUntilChanged().collect { stamp ->
+            val seen = prefs.lastSeenMetaStamp.first()
+            newData = newData == true || hasNewMeta(stamp, seen)
+            // Seen now, so the surprise plays once; a first launch stores its baseline.
+            if (stamp != seen) prefs.setLastSeenMetaStamp(stamp)
+        }
+    }
+    val cue = newData?.let { homeCue(hour, it, greeted) } ?: MascotCue(BittoPose.Idle, null)
+    if (cue.moment != null && mascotSpotShown()) LaunchedEffect(Unit) { homeGreeted = true }
+    return cue
 }
 
 @Composable
@@ -180,6 +216,7 @@ fun HomeContent(
     onDismissUpdate: () -> Unit = {},
     onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
     recentSearches: List<String> = emptyList(), onSearchUsed: (String) -> Unit = {}, onClearRecentSearches: () -> Unit = {}, onOpenDexSearch: (String) -> Unit = {},
+    mascot: MascotCue? = null, // the header's mascot; null leaves it out (previews)
 ) {
     val pad = screenPadding()
     val h = Modifier.padding(horizontal = pad)
@@ -190,10 +227,14 @@ fun HomeContent(
     val close = { onQuery(""); focusManager.clearFocus() }
     BackHandler(searching) { close() }
     Column(modifier.fillMaxSize().imePadding()) {
-        Row(h.padding(top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        val header = h.padding(top = Spacing.xs, bottom = Spacing.sm)
+        val bar: @Composable RowScope.() -> Unit = {
             if (searching) PixelIconButton(PixelIcons.back, "Close search", close)
             Box(Modifier.weight(1f)) { SearchBar(state.query, onQuery, focus, { onSearchUsed(state.query) }, { focused = it }) }
         }
+        // The mascot keeps its place while searching, so closing the search never replays its reaction.
+        if (mascot == null) Row(header, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = bar)
+        else MascotRow(mascot, MascotScreen.HOME, header, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = bar)
         LazyColumn(
             Modifier.weight(1f), state = key(searching) { rememberLazyListState() }, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),

@@ -49,6 +49,10 @@ internal fun defenseHeadline(part: DefensePart): Headline {
     }
 }
 
+/** The Defense headline warns ("Open", in warning or bad): the shared weak spot the mascot points its lantern at. */
+fun bigWeakness(defense: DefensePart?): Boolean =
+    defense != null && defenseHeadline(defense).tone.let { it == StatusTone.WARN || it == StatusTone.BAD }
+
 internal fun offenseHeadline(part: OffensePart): Headline {
     val gaps = part.gaps
     val guess = if (part.guessed.isEmpty()) "" else if (part.guessed.size == 1) " One Pokémon is a guess." else " ${part.guessed.size} Pokémon are guesses."

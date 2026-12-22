@@ -4,6 +4,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.trackerCue
 
 // Sizes and fit rules of the tracker's screens. Pure, so TrackerLayoutTest can check them with the real fonts.
 
@@ -73,6 +76,16 @@ internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Fl
     }
     return LogBarFit(KEEP.take(2).sorted(), LogAction.entries.toSet(), styles - 1)
 }
+
+/**
+ * The header spot's mood: scouting in team preview, then the saved game's result. A best-of-1 game goes back to set up once saved,
+ * so there [lastSaved], the match just saved, is the result.
+ */
+internal fun trackerSpotCue(stage: TrackerStage, gameResult: MatchResult?, lastSaved: MatchResult?): MascotCue =
+    trackerCue(stage == TrackerStage.PREVIEW, gameResult ?: lastSaved.takeIf { stage == TrackerStage.SETUP })
+
+/** The spot sits in the header except in a live battle, where the turn log needs the room. [saved]: the game has its result. */
+internal fun trackerSpotRoom(stage: TrackerStage, saved: Boolean): Boolean = stage != TrackerStage.BATTLE || saved
 
 /** Width of one of [columns] equal cells in [contentPx]. */
 internal fun cellPx(contentPx: Float, columns: Int, gapPx: Float): Float = (contentPx - gapPx * (columns - 1)) / columns

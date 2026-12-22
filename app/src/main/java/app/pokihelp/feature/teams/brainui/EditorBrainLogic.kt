@@ -20,6 +20,8 @@ import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.gradeCue
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.abilityIds
@@ -44,6 +46,9 @@ fun pointsText(x: Double): String =
 
 /** "+7.5" or "−1" (a real minus sign). */
 fun gainText(gain: Double): String = (if (gain < 0) "−" else "+") + pointsText(abs(gain))
+
+/** The grade card's mascot. Before a grade (fewer than 6) only a weak spot counts: C has no reaction of its own. */
+fun gradeCardCue(grade: Grade?, bigWeakness: Boolean): MascotCue = gradeCue(grade ?: Grade.C, bigWeakness)
 
 data class GradeView(val square: String, val headline: String, val spoken: String, val tone: StatusTone)
 

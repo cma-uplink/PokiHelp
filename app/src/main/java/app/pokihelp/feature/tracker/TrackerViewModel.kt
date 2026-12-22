@@ -146,6 +146,8 @@ class TrackerViewModel(
     val message = MutableStateFlow<String?>(null)
     /** The last match saved, for "Open match". */
     val lastSaved = MutableStateFlow<String?>(null)
+    /** The last match saved's result, for the mascot: a best-of-1 game is back at set up once saved. */
+    val lastResult = MutableStateFlow<MatchResult?>(null)
     val ideasOpen = MutableStateFlow(false)
     val endState = MutableStateFlow<EndState>(EndState.Idle)
     private val saveLock = Mutex()
@@ -470,6 +472,7 @@ class TrackerViewModel(
                     !matches.update { list -> list.filterNot { it.id == record.id } + record } -> endState.value = EndState.Failed("Couldn't save to the match log. Try again.")
                     else -> {
                         lastSaved.value = record.id
+                        lastResult.value = result
                         ideasOpen.value = false
                         // The battle may have been ended meanwhile; only the game that was saved is marked.
                         if (session?.id == s.id && session?.gameNumber == s.gameNumber) {

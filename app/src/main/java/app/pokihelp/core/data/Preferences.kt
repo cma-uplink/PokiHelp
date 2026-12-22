@@ -49,6 +49,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val hapticsKey = booleanPreferencesKey("haptics")
     private val soundsKey = booleanPreferencesKey("sounds")
     private val mascotKey = stringPreferencesKey("mascot")
+    private val lastSeenMetaKey = stringPreferencesKey("last_seen_meta_stamp")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
@@ -123,6 +124,10 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     suspend fun setHaptics(v: Boolean) = edit { it[hapticsKey] = v }
     suspend fun setSounds(v: Boolean) = edit { it[soundsKey] = v }
     suspend fun setMascot(v: MascotSetting) = edit { it[mascotKey] = v.name }
+
+    /** The usage file's stamp when Home last saw it, so the mascot can tell new meta data; per phone, not backed up. */
+    val lastSeenMetaStamp: Flow<String?> = data.map { it[lastSeenMetaKey] }.distinctUntilChanged()
+    suspend fun setLastSeenMetaStamp(v: String) = edit { it[lastSeenMetaKey] = v }
 
     suspend fun setFavorite(id: String, on: Boolean) = edit { p ->
         val now = p[favoritesKey] ?: emptySet()
