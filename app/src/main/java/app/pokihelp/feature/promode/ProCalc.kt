@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,18 +34,17 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.designsystem.LabelSp
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.koBandOf
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
+import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.badgeText
@@ -95,16 +92,13 @@ fun statsRowFitsOneLine(namePx: Float, cellPx: Float, availablePx: Float): Boole
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
     val r = state.result
-    val dense = LocalDenseTokens.current
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
-    Card(
-        modifier.fillMaxWidth(), shape = PixelShapes.c8,
-        colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
-    ) {
-        Column(Modifier.padding(narrowPad(dense.cardPad, dense.cardPadNarrow)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // The same hero as the standard result: tonal fill and the KO band, no gold, so the HP track and Sitrus tick read in both themes.
+    val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).band
+    PixelCard(modifier, kind = CardKind.Hero, band = band) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
                 Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle,
@@ -165,7 +159,8 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
                 // Header: the stat names over their columns.
                 Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
                     if (oneLine) Spacer(Modifier.width(nameW))
-                    val header = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp).copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Inter body, not the pixel face: secondary labels never use Departure below 14sp (F3).
+                    val header = t.body.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Stat.entries.forEach { s -> Cell(s.short, header) }
                 }
                 rows.forEach { (name, stats, used) ->

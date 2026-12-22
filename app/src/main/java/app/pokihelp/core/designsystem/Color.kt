@@ -146,7 +146,7 @@ val LocalPokiExtendedColors = staticCompositionLocalOf { PokiLightExtended }
 
 val MaterialTheme.pokiColors: PokiExtendedColors @Composable get() = LocalPokiExtendedColors.current
 
-/** Fixed HP bar colors; the bar sits on the gold card in both themes. */
+/** Fixed HP bar colors, the same in both themes. */
 object HpBarColors {
     val Track = Color(0xFF3A2F4A)
     val HpLeft = Color(0xFF4CC764)
