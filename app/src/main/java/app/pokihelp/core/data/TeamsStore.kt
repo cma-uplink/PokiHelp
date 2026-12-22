@@ -20,7 +20,10 @@ import androidx.datastore.preferences.core.Preferences as Prefs
 const val TEAM_SIZE = 6
 const val MOVES_PER_SLOT = 4
 
-/** One team member. Ids point into [GameData]; a null species is an empty slot. [moves] always has [MOVES_PER_SLOT] entries. */
+/**
+ * One team member. Ids point into [GameData]; a null species is an empty slot. [moves] always has [MOVES_PER_SLOT] entries.
+ * [shiny]: the user's own Pokémon is shiny. [keep]: move places (0-3) the user locked; tips and Use all leave them alone.
+ */
 @Serializable
 data class TeamSlot(
     val speciesId: String? = null,
@@ -29,6 +32,8 @@ data class TeamSlot(
     val nature: Nature = Nature.HARDY,
     val sp: Stats = Stats.ZERO,
     val moves: List<String?> = List(MOVES_PER_SLOT) { null },
+    val shiny: Boolean = false,
+    val keep: Set<Int> = emptySet(),
 )
 
 /** [note] and [folder] have defaults so teams saved before they existed still load. A null [folder] is "No folder". */

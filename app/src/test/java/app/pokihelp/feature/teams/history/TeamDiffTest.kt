@@ -82,4 +82,12 @@ class TeamDiffTest {
         listOf("Edited", "Opened", "Before restore", "Restored"),
         listOf("edit", "opened", "before-restore", "restore").map(::kindWord),
     )
+
+    @Test fun shinyAndKeptMovesAreListed() {
+        val a = Team("t", "T", listOf(TeamSlot("garchomp", moves = listOf("earthquake", "protect", null, null))))
+        val b = a.copy(slots = listOf(a.slots[0].copy(shiny = true, keep = setOf(1))))
+        val d = diffTeams(a, b, data).slots.single()
+        assertEquals(listOf(Change(ChangeKind.CHANGED, "shiny", "off → on"), Change(ChangeKind.CHANGED, "kept moves", "none → Protect")), d.changes)
+        assertTrue(d.shiny)
+    }
 }

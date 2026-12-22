@@ -18,7 +18,7 @@ data class ImportResult(val name: String?, val slots: List<TeamSlot>, val notes:
  * Showdown team text, the format its teambuilder imports and exports.
  * Showdown's Champions formats keep Stat Points in the "EVs:" line (its validator says "Stat Points" and caps them at 32
  * per stat and the format's 66 total), so "EVs:" maps 1:1 to SP. A spread over those limits (pasted from a
- * non-Champions format) is converted and noted, see [parseSp]. Level, IVs, Tera Type, Shiny,
+ * non-Champions format) is converted and noted, see [parseSp]. "Shiny: Yes" is kept; Level, IVs, Tera Type,
  * gender, happiness and nicknames don't exist in our team model and are ignored.
  */
 fun parseShowdownTeam(text: String, data: GameData): ImportResult {
@@ -86,6 +86,7 @@ fun formatShowdownSet(slot: TeamSlot, data: GameData): String {
         append('\n')
         slot.ability?.let { append("Ability: ").append(data.abilitiesById[it]?.name ?: it).append('\n') }
         append("Level: ").append(data.rules.level).append('\n')
+        if (slot.shiny) append("Shiny: Yes\n")
         val sp = Stat.entries.filter { slot.sp[it] > 0 }.joinToString(" / ") { "${slot.sp[it]} ${it.short}" }
         if (sp.isNotEmpty()) append("EVs: ").append(sp).append('\n')
         append(slot.nature.displayName).append(" Nature\n")
@@ -146,6 +147,7 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
                 if (ability == null) notes += "${species.name}: unknown ability \"$a\"${if (slot.ability == null) ", so pick one" else " was dropped"}."
                 else slot = slot.copy(ability = ability.id)
             }
+            line.startsWith("Shiny:") -> slot = slot.copy(shiny = line.removePrefix("Shiny:").trim().equals("yes", ignoreCase = true))
             line.startsWith("EVs:") -> slot = slot.copy(sp = parseSp(line.removePrefix("EVs:"), data) { notes += "${species.name}: $it" })
             line.endsWith(" Nature") -> {
                 val word = line.removeSuffix(" Nature").trim()
@@ -161,7 +163,7 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
                     else -> moves += move.id
                 }
             }
-            // Level, IVs, Tera Type, Shiny, Happiness and the rest have no place in a Champions team.
+            // Level, IVs, Tera Type, Happiness and the rest have no place in a Champions team.
         }
     }
     if (!abilityGiven && slot.ability == null) notes += "${species.name}: $NO_ABILITY_NOTE"
