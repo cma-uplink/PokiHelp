@@ -98,7 +98,7 @@ fun PokemonListRow(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP)) {
             Box {
                 SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, contentDescription = null)
-                if (owned) OwnedBadge(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp))
+                if (owned) OwnedBadge(Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
@@ -119,12 +119,13 @@ fun PokemonListRow(
     }
 }
 
-/** 20dp gold square, ink outline, stepped corners, 14dp ink check (spec 6.3). The row speaks "owned". */
+/** 14dp gold square, ink outline, stepped corners, 10dp ink check, tucked into the sprite's corner so it hides
+ * little of the Pokémon (spec 6.3). The row speaks "owned". */
 @Composable
 private fun OwnedBadge(modifier: Modifier) = Box(
-    modifier.size(20.dp).background(OWNED_GOLD, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
+    modifier.size(14.dp).background(OWNED_GOLD, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
     contentAlignment = Alignment.Center,
-) { PixelIcon(PixelIcons.check, null, size = 14.dp, tint = VoxelIcons.INK) }
+) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = VoxelIcons.INK) }
 
 private val OWNED_GOLD = Color(0xFFFFC83D)
 
