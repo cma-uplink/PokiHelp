@@ -387,7 +387,7 @@ internal fun MonSheet(data: GameData, st: TrackerState, r: Ref, vm: TrackerViewM
                     PixelButton(if (forms.size == 1) "Mega Evolved" else displayName(f), { vm.log(LoggedEvent.Mega(r, f.id)) }, style = PixelButtonStyle.Secondary, spokenText = "Mega Evolved into ${displayName(f)}")
                 }
                 if (item != null && !m.itemGone && (!r.mine || forms.isEmpty()))
-                    PixelButton("Item used up", { vm.log(LoggedEvent.Item(r, seen = false, gone = true)) }, style = PixelButtonStyle.Secondary, spokenText = "Item used up or lost")
+                    PixelButton("Used up", { vm.log(LoggedEvent.Item(r, seen = false, gone = true)) }, style = PixelButtonStyle.Secondary, spokenText = "Item used up or lost")
             }
             if (r.mine && m.itemGone) Text("Item used up", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

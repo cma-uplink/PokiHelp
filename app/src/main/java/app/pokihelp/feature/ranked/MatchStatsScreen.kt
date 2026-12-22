@@ -47,6 +47,7 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -189,8 +190,8 @@ private fun StatLine(
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(breakAfterHyphen(title), style = t.body)
             Text(detail ?: (games + if (r.wl.ties > 0) ", ${r.wl.ties} tied" else ""), style = t.body, color = c.onSurfaceVariant)
             if (r.smallSample) StatusTag("Small sample", PixelIcons.info, StatusTone.NEUTRAL)

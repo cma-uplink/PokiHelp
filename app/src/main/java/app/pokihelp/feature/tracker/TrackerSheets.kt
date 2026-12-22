@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -100,7 +101,7 @@ private fun WhoRows(data: GameData, s: TrackerSession, refs: List<Ref>, onPick: 
 @Composable
 private fun RefRow(data: GameData, s: TrackerSession, r: Ref, note: String? = null, onClick: () -> Unit) {
     val sp = (if (r.mine) s.slots.getOrNull(r.index)?.speciesId else s.oppPreview.getOrNull(r.index))?.let(data.speciesById::get)
-    ChoiceRow(refName(data, s, r), note, { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = null) }, onClick = onClick)
+    ChoiceRow(refName(data, s, r), note, { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", Sprites.inline, contentDescription = null) }, onClick = onClick)
 }
 
 /** A 48dp tappable row: a picture, a name and a short note ("seen", "80%"). */
@@ -213,7 +214,7 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
     LogSheetFrame(if (w == null) "Whose item?" else "${refName(data, s, w)}'s item", onDismiss, if (w == null) null else ({ who = null })) {
         if (w == null) { WhoRows(data, s, activeRefs(st.read)) { who = it }; return@LogSheetFrame }
         if (w.mine) {
-            PixelButton("Used up or lost", { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }, Modifier.fillMaxWidth())
+            PixelButton("Used up", { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }, Modifier.fillMaxWidth(), spokenText = "Used up or lost")
             return@LogSheetFrame
         }
         PixelFilterChip("It's gone now (used up or knocked off)", gone, { gone = !gone })
@@ -339,8 +340,8 @@ internal fun EndGameSheet(state: EndState, onSave: (MatchResult, String, Boolean
         if (state == EndState.ConfirmDrop) HonestyNote(FULL_DROPS_OLDEST)
         val confirm = state == EndState.ConfirmDrop
         PixelButton(
-            if (confirm) "Save and remove the oldest" else "Save", { result?.let { onSave(it, note, confirm) } }, Modifier.fillMaxWidth(),
-            enabled = result != null && state != EndState.Saving, shorter = if (confirm) listOf("Save, drop oldest") else emptyList(),
+            if (confirm) "Replace oldest" else "Save", { result?.let { onSave(it, note, confirm) } }, Modifier.fillMaxWidth(),
+            enabled = result != null && state != EndState.Saving,
             spokenText = if (confirm) "Save and remove your oldest match" else "Save to the match log",
         )
     }
@@ -352,5 +353,5 @@ internal fun PasteSheet(onUse: (String) -> Unit, onDismiss: () -> Unit) = LogShe
     var text by rememberSaveable { mutableStateOf("") }
     Text("Showdown text or an open team sheet. Items, abilities and moves it lists count as seen.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     PixelTextBox(text, { text = it.take(6000) }, "Their team text", "Garchomp @ Choice Scarf…", singleLine = false)
-    PixelButton("Use this text", { onUse(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())
+    PixelButton("Use text", { onUse(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank(), spokenText = "Use this text")
 }

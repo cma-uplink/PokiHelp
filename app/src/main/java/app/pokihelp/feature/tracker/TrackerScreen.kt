@@ -61,6 +61,7 @@ import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -248,7 +249,7 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
         } else null,
     ) {
         OpponentTiles(data, s.oppPreview, onPick = { picking = it })
-        PixelButton("Paste their team", { pasting = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Paste"))
+        PixelButton("Paste team", { pasting = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Paste"), spokenText = "Paste their team")
         if (s.oppFacts.isNotEmpty()) Text("${s.oppFacts.size} facts from the pasted sheet are marked as seen.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     SectionCard(null) {
@@ -290,7 +291,7 @@ private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: D
         Modifier.size(size).semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
         shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onPick,
     ) {
-        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, Modifier.align(Alignment.Center), contentDescription = null)
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null)
         else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = 24.dp)
     }
 }
@@ -333,7 +334,7 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
         s.slots.forEachIndexed { i, slot ->
             val sp = slot.speciesId?.let(data.speciesById::get) ?: return@forEachIndexed
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
+                SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null)
                 Text(breakAfterHyphen(displayName(sp)), Modifier.weight(1f).realName(displayName(sp)), style = MaterialTheme.pokiType.body)
                 Row {
                     PickBox(i in s.game.myBrought, "Bring ${displayName(sp)}") { vm.onToggleBring(i) }
@@ -342,11 +343,11 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
             }
         }
     }
-    if (s.gameNumber == 1) PixelButton("Back to set up", vm::onBackToSetup, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, shorter = listOf("Back"))
+    if (s.gameNumber == 1) PixelButton("Set up", vm::onBackToSetup, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Back to set up")
     s.oppPreview.getOrNull(reading)?.let(data.speciesById::get)?.let { sp ->
         LogSheetFrame(displayName(sp), { reading = -1 }) {
             GuessTable(data, st.opp?.get(reading), st.read.facts[reading], now = false)
-            PixelButton("Open in the Dex", { reading = -1; onOpenPokemon(sp.id) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.dex)
+            PixelButton("Open Dex", { reading = -1; onOpenPokemon(sp.id) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.dex, spokenText = "Open in the Dex")
         }
     }
 }
@@ -402,8 +403,8 @@ private fun SuggestedRow(data: GameData, s: TrackerSession, p: BringPlan, onUse:
         ) {
             (p.lead + (p.bring - p.lead.toSet())).forEach { i ->
                 val sp = s.slots[i].speciesId?.let(data.speciesById::get) ?: return@forEach
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, contentDescription = null)
                     Text(if (i in p.lead) "Lead" else "Back", style = MaterialTheme.pokiType.body, color = if (i in p.lead) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -459,7 +460,7 @@ private fun EarlierGamesCard(data: GameData, st: TrackerState) {
         if (lines.isEmpty()) Text("Nothing of theirs was revealed yet.", style = MaterialTheme.pokiType.body)
         else lines.forEach { (sp, line) ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
+                SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null)
                 Text(line, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
             }
         }

@@ -65,8 +65,8 @@ internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: I
     SectionCard("Turn ideas") {
         HonestyNote(ADVISOR_NOTE)
         PixelButton(
-            if (open) "Hide turn ideas" else "Show turn ideas", { onOpen(!open) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
-            icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf(if (open) "Hide" else "Show"),
+            if (open) "Hide ideas" else "Show ideas", { onOpen(!open) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
+            icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf(if (open) "Hide" else "Show"), spokenText = if (open) "Hide turn ideas" else "Show turn ideas",
         )
         if (!open) return@SectionCard
         StatusWarnings(data, st)

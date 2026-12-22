@@ -66,6 +66,7 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -256,7 +257,7 @@ fun MatchLogContent(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelButton("Season goals", onSeasons, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, shorter = listOf("Season"))
-                        if (onTrack != null) PixelButton("Track a battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.Tracker], shorter = listOf("Track"))
+                        if (onTrack != null) PixelButton("Track battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.Tracker], shorter = listOf("Track"), spokenText = "Track a battle")
                     }
                 }
             }
@@ -308,7 +309,7 @@ private fun MatchRow(data: GameData, m: MatchRecord, time: String, onClick: () -
         Text("vs", Modifier.semantics { contentDescription = "Their team" }, style = t.body, color = c.onSurfaceVariant)
         m.oppPreview.forEach { id ->
             val sp = data.speciesById[id]
-            SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = sp?.let(::displayName) ?: id)
+            SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", Sprites.inline, contentDescription = sp?.let(::displayName) ?: id)
         }
     }
     val leads = listOfNotNull(
@@ -419,7 +420,7 @@ fun MatchEditContent(
     val mine = team?.slots?.mapNotNull { it.speciesId }?.distinct() ?: (d.myBrought + d.myLeads).distinct()
     @Composable
     fun ChipRow(label: String, ids: List<String>, cap: Int, on: (String) -> Boolean, can: (String) -> Boolean, pick: (String) -> Unit) {
-        Text("$label (up to $cap)", style = t.label, color = c.onSurfaceVariant)
+        Text("$label (up to $cap)", style = t.body, color = c.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ids.forEach { id -> PixelFilterChip(breakAfterHyphen(displayName(data, id)), on(id), { pick(id) }, enabled = on(id) || can(id)) }
         }
@@ -474,7 +475,7 @@ fun MatchEditContent(
             }
         }
         SectionCard("Their side") {
-            Text("Their six at team preview", style = t.label, color = c.onSurfaceVariant)
+            Text("Their six at team preview", style = t.body, color = c.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 (0 until 6).forEach { i ->
                     val id = d.oppPreview.getOrNull(i)
@@ -484,7 +485,7 @@ fun MatchEditContent(
                         Modifier.size(48.dp).semantics { contentDescription = if (id == null) "Add their Pokémon ${i + 1}" else "${sp?.let(::displayName) ?: id}, change or remove" }
                             .clickable(enabled = enabled, role = Role.Button) { if (id == null) picking = i else slotMenu = i },
                         contentAlignment = Alignment.Center,
-                    ) { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 44.dp, contentDescription = null) }
+                    ) { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", Sprites.row, contentDescription = null) }
                 }
             }
             if (d.oppPreview.isNotEmpty()) {

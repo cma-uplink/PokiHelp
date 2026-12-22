@@ -259,7 +259,7 @@ fun SeasonsContent(
                 val done = o.goals.count { goalProgress(it, o, inSeason).done }
                 Column(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sheet = SeasonMenu(o) }.semantics(mergeDescendants = true) {},
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
                     Text(o.name, style = t.body)
                     Text(

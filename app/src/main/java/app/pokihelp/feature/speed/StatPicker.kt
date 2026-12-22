@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pokiType
 
 internal val STAT_CELL = 48.dp
@@ -51,7 +52,7 @@ internal fun StatPicker(labels: List<String>, spoken: List<String>, selected: In
             labels.forEachIndexed { i, label ->
                 val on = i == selected
                 Box(Modifier.width(STAT_CELL).height(STAT_CELL).selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }), contentAlignment = Alignment.Center) {
-                    if (on) Box(Modifier.matchParentSize().padding(6.dp).background(c.primaryContainer, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2))
+                    if (on) Box(Modifier.matchParentSize().padding(Spacing.sm).background(c.primaryContainer, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2))
                     PixelText(label, style = MaterialTheme.pokiType.label, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = spoken[i])
                 }
             }

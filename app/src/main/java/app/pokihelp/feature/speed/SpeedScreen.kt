@@ -81,6 +81,7 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiTypography
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
@@ -105,6 +106,7 @@ import app.pokihelp.core.designsystem.components.TypeFilterButton
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.damage.Weather
@@ -220,14 +222,14 @@ fun SpeedContent(
                 // No team: the toggles would do nothing, so only the way to make one shows.
                 if (state.teams.isEmpty()) item {
                     EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.") {
-                        PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
+                        PixelButton("Create team", onOpenTeams, icon = PixelIcons.plus, spokenText = "Create a team")
                     }
                 } else {
                     // Selection comes from the resolved team, so a deleted team never stays highlighted.
                     item { TeamPickerRow(state.teams, state.team?.id, actions::onTeam, Modifier.padding(bottom = Spacing.sm)) }
                     stickyHeader {
                         Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp)) {
-                            PinnedHeader(state, table, onAdjust = { adjust = true }, onPick = { picker = true }, emptyLabel = "Pick the opponent")
+                            PinnedHeader(state, table, onAdjust = { adjust = true }, onPick = { picker = true }, emptyLabel = "Pick opponent")
                         }
                     }
                     if (state.teamRows.isEmpty()) item {
@@ -336,10 +338,10 @@ private fun ModifiersButton(summary: String, modifier: Modifier, onClick: () -> 
     ) {
         Row(
             Modifier.align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Modifiers:", style = MaterialTheme.pokiType.label, maxLines = 1)
-            Text(summary, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(summary, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label.forLabel(summary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             PixelIcon(PixelIcons.chevronDown, null)
         }
     }
@@ -600,7 +602,7 @@ private fun DiffCell(diff: Int, order: Order) {
  * value in the Max column and the Adjust icon button in the You column. Empty: a compact button to pick one.
  */
 @Composable
-private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit, onPick: () -> Unit, emptyLabel: String = "Compare a Pokémon") {
+private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit, onPick: () -> Unit, emptyLabel: String = "Compare Pokémon") {
     val pin = state.inputs.pin
     val sp = state.pinned
     if (pin == null || sp == null) {
@@ -701,7 +703,7 @@ private fun AdjustSheet(state: SpeedUiState, actions: SpeedActions, onPick: () -
     val kind = state.inputs.kind
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PixelText(displayName(sp), Modifier.semantics { heading() }, maxLines = 2)
+            Text(displayName(sp), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(pinSummary(displayName(sp), kind, pin, state.pinnedValue, state.pinRush), style = MaterialTheme.pokiType.numberDense)
             if (kind != StatKind.BST) SpSlider("SP", pin.sp, actions::onPinSp)
             if (kind.hasNature) SegmentedControl(SpeedNature.entries.map { it.label }, pin.nature.ordinal, { actions.onPinNature(SpeedNature.entries[it]) }, Modifier.fillMaxWidth())

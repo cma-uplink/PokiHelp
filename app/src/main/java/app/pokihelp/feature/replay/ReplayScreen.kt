@@ -157,7 +157,7 @@ fun ReplayScreen(data: GameData, link: String?, onOpenMatch: (String) -> Unit, o
                     item(key = "tabs") { PixelTabRow(TABS, tab, { tab = it }, capped, scrollable = true) }
                     tabItems(tab, s, data, onOpenPokemon, capped)
                     if (RANKED_READY) item(key = "save") {
-                        PixelButton("Save to match log", vm::saveToLog, capped, icon = PixelIcons.download, enabled = s.review.mySide != null,
+                        PixelButton("Save match", vm::saveToLog, capped, icon = PixelIcons.download, enabled = s.review.mySide != null,
                             shorter = listOf("Save"), spokenText = "Save this replay to your match log")
                     }
                 }

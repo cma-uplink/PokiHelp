@@ -63,6 +63,7 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -71,6 +72,7 @@ import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.drills.Drill
@@ -342,7 +344,7 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
         fun Sprites(ids: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ids.forEach { id ->
                 val sp = data.speciesById[id] ?: return@forEach
-                SpriteSlot(sp.spriteId, sp.types.first(), if (drill.mode == DrillMode.LEAD) 32.dp else 48.dp, contentDescription = displayName(sp))
+                SpriteSlot(sp.spriteId, sp.types.first(), if (drill.mode == DrillMode.LEAD) Sprites.inline else Sprites.hero, contentDescription = displayName(sp))
             }
         }
         if (drill.mode == DrillMode.LEAD && drill.sprites.size == 12) {
@@ -389,7 +391,7 @@ private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
         ) {
             if (right) PixelIcon(PixelIcons.check, null, tint = ink)
             if (picked && !right) PixelIcon(PixelIcons.cross, null, tint = ink)
-            PixelText(label, color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
+            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
         }
     }
 }

@@ -94,7 +94,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
             }
             if (answer != null) {
                 val ok = answer == quiz.answer
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelIcon(if (ok) PixelIcons.check else PixelIcons.cross, null)
                     Text(if (ok) "Correct" else "Not quite", style = MaterialTheme.typography.titleMedium)
                 }
