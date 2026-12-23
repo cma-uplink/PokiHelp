@@ -151,9 +151,10 @@ internal fun HeroHeader(
                 val beside = remember(state.group, width, t, measurer) {
                     if (!forms) return@remember false
                     val labels = state.group.map { formLabel(it) }
-                    val widest = labels.maxOf { widthDp(it, t.label.forLabel(it)) }
+                    // As drawn: the segments and the Shiny chip use the pixel tag.
+                    val widest = labels.maxOf { widthDp(it, t.tag.forLabel(it)) }
                     // The Shiny chip with its icon: padding, glyph, gap, word.
-                    val shiny = widthDp("Shiny", t.label) + 10f * 2 + Dense.glyph.value + 6f
+                    val shiny = widthDp("Shiny", t.tag) + 10f * 2 + Dense.glyph.value + 6f
                     formsBesideShiny(width - SIDE_PAD_DP * 2, (widest + 8f) * labels.size + 8f, shiny)
                 }
                 Column(Modifier.fillMaxWidth()) {

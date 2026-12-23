@@ -1,6 +1,7 @@
 package app.pokihelp.feature.home
 
 import app.pokihelp.core.designsystem.AppFonts
+import app.pokihelp.core.designsystem.PokiTypography
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,8 +15,9 @@ class HomeToolsTest {
     }
 
     @Test fun threeColumnsOnlyWhenEveryLabelFitsOneLine() {
-        fun widest(scale: Float) = HOME_TOOLS.maxOf { AppFonts.roboto(it.label, 14f, scale) }
-        assertEquals(3, homeToolColumns(411f - 32f, widest(1f)))   // measured ~70 of 73 dp: the design's three columns
+        // The tiles draw body 600 (13sp since the type scale pass).
+        fun widest(scale: Float) = HOME_TOOLS.maxOf { AppFonts.roboto(it.label, PokiTypography.Default.body.fontSize.value, scale) }
+        assertEquals(3, homeToolColumns(411f - 32f, widest(1f)))   // the design's three columns
         assertEquals(2, homeToolColumns(360f - 32f, widest(1f)))
         assertEquals(2, homeToolColumns(411f - 32f, widest(1.3f)))
         // Two columns on the smallest phone at 1.3x still hold every whole label on one line.

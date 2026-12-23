@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,7 +21,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.IconMeaning
@@ -30,7 +28,6 @@ import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.components.ActionSheet
@@ -75,14 +72,15 @@ internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit, onProToo
     HelpInTopBar(helpFor(selected)) // the top bar's "?"
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val base = MaterialTheme.pokiType.label
-    val style = remember(base) { base.scaledBy(14f / LabelSp) }
+    // As drawn: the segments use the pixel tag, the Pro tools button the label.
+    val segment = MaterialTheme.pokiType.tag
+    val button = MaterialTheme.pokiType.label
     val padH = narrowPad(14.dp, 10.dp)
     val spoken = proToolsSpoken(prepReady)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = screenPadding())) {
         val availableDp = with(density) { constraints.maxWidth.toDp().value }
-        val widest = CalcTool.entries.maxOf { with(density) { measurer.measure(it.label, style.forLabel(it.label), maxLines = 1).size.width.toDp().value } }
-        val proText = with(density) { measurer.measure("Pro tools", style.forLabel("Pro tools"), maxLines = 1).size.width.toDp().value }
+        val widest = CalcTool.entries.maxOf { with(density) { measurer.measure(it.label, segment.forLabel(it.label), maxLines = 1).size.width.toDp().value } }
+        val proText = with(density) { measurer.measure("Pro tools", button.forLabel("Pro tools"), maxLines = 1).size.width.toDp().value }
         val segmentNeed = (widest + 8f) * CalcTool.entries.size + 8f
         val proNeed = proText + 20f + 8f + 2 * padH.value
         val labelled = toolsRowFits(availableDp, segmentNeed, proNeed)

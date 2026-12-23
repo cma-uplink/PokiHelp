@@ -165,7 +165,7 @@ internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
     val measurer = rememberTextMeasurer()
     val base = MaterialTheme.pokiType.numberHero
     val big = remember(bigSp) { base.copy(fontSize = bigSp.sp, lineHeight = (bigSp * 1.2f).sp) }
-    val small = remember { base.copy(fontSize = PERCENT_SMALL.sp, lineHeight = 24.sp) }
+    val small = remember { base.copy(fontSize = PERCENT_SMALL.sp, lineHeight = 22.sp) }
     val (bigPx, smallPx) = remember(finalText, big, small, measurer) {
         measurer.measure(finalText, big, softWrap = false, maxLines = 1).size.width to measurer.measure(finalText, small, softWrap = false, maxLines = 1).size.width
     }

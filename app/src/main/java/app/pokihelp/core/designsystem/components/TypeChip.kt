@@ -86,7 +86,7 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
         ).padding(horizontal = chipPad()),
         contentAlignment = Alignment.Center,
     ) {
-        val label = MaterialTheme.pokiType.label
+        val label = MaterialTheme.pokiType.tag
         SymbolAndName(type, size.symbol, symbol) {
             PixelText(type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() }, style = label)
         }
@@ -178,7 +178,7 @@ internal fun groupsFitSymbols(groups: List<List<String>>, letterPx: Float, padPx
 }
 
 @Composable
-private fun chipLetter(): TextUnit = MaterialTheme.pokiType.label.fontSize * LABEL_LETTER_EM
+private fun chipLetter(): TextUnit = MaterialTheme.pokiType.tag.fontSize * LABEL_LETTER_EM
 
 /** One answer for a card whose Full chips wrap in [width] on every row: all its [groups] of types show symbols, or none do. */
 @Composable

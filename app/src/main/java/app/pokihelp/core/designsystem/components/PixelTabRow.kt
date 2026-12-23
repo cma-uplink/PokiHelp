@@ -107,7 +107,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Measured as drawn (caps and Inter above 1.15x), so the fit and squeeze decisions match the labels.
-    val labels = tabs.map { tabLabel(density.fontScale, PokiTypography.Default.label, it) }
+    val labels = tabs.map { tabLabel(density.fontScale, PokiTypography.Default.tag, it) }
     BoxWithConstraints(modifier) {
         val textPx = labels.map { (shown, style) -> measurer.measure(shown, style, maxLines = 1).size.width.toFloat() }
         val natural = textPx.map { with(density) { maxOf(48.dp.toPx(), it + 2 * TAB_PAD.toPx()) } }
@@ -184,10 +184,10 @@ private fun ScrollingTabs(tabs: List<String>, naturalPx: List<Float>, selected: 
     }
 }
 
-/** [tabLabel] at the current font scale, from the unscaled label (the theme's label already carries the 1.15x chrome cap). */
+/** [tabLabel] at the current font scale, from the unscaled tag (the theme's tag already carries the 1.15x chrome cap). */
 @Composable
 private fun tabLabelNow(t: String): Pair<String, androidx.compose.ui.text.TextStyle> =
-    tabLabel(LocalDensity.current.fontScale, PokiTypography.Default.label, t)
+    tabLabel(LocalDensity.current.fontScale, PokiTypography.Default.tag, t)
 
 @Composable
 internal fun PixelTabRowSamples() = Column(Modifier.padding(vertical = 16.dp)) {

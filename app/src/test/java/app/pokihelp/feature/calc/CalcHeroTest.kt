@@ -61,5 +61,5 @@ class CalcHeroTest {
         assertTrue(pinnedBadgeCompact(355f, 1.3f))
     }
 
-    @Test fun compactPercentIsTheDesignsHeroSize() = assertEquals(28, PERCENT_COMPACT)
+    @Test fun compactPercentIsTheDesignsHeroSize() = assertEquals(app.pokihelp.core.designsystem.PokiTypography.Default.numberHero.fontSize.value.toInt(), PERCENT_COMPACT)
 }

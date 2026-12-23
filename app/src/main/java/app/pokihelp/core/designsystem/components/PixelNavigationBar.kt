@@ -93,12 +93,12 @@ internal fun railTrimEdge(rtl: Boolean): HorizontalEdge = if (rtl) HorizontalEdg
 @Composable
 private fun labelSizes(items: List<PixelNavItem>): List<IntSize> {
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.pokiType.label
+    val style = MaterialTheme.pokiType.tag
     return items.map { measurer.measure(it.label, style, maxLines = 1).size }
 }
 
 /** Bar label sizes in px, biggest first; the bar steps down until its widest word fits a slot with gaps either side. */
-private val NAV_LABEL_STEPS = listOf(14, 13, 12, 11)
+private val NAV_LABEL_STEPS = listOf(13, 12, 11)
 private val NAV_LABEL_GAP = 4.dp
 
 /** Index of the first label size whose widest word fits [slotPx] (slot already less the gaps); the smallest when none does. */
@@ -110,7 +110,7 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.pokiType.label
+    val base = MaterialTheme.pokiType.tag
     val styles = remember(base) { NAV_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     BoxWithConstraints(
         modifier.fillMaxWidth().drawBehind {

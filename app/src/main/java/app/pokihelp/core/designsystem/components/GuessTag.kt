@@ -36,5 +36,5 @@ fun GuessTag(modifier: Modifier = Modifier) {
             )
         }.padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(GUESS_TAG_TEXT, style = MaterialTheme.pokiType.label.forLabel(GUESS_TAG_TEXT), color = ink, maxLines = 1) }
+    ) { Text(GUESS_TAG_TEXT, style = MaterialTheme.pokiType.tag.forLabel(GUESS_TAG_TEXT), color = ink, maxLines = 1) }
 }

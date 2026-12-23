@@ -103,8 +103,8 @@ private val AXIS_W = 48.dp
 private val AXIS_H = 40.dp
 /** The pinned readout is one fixed line, so a trace never moves the rows and landscape keeps room for the matrix. */
 private val READOUT_H = 40.dp
-/** Axis and tile labels: 12sp (labels, not body text). */
-private const val LABEL_STEP = 12f / LabelSp
+/** Axis and tile labels: 11sp pixel tags (labels, not body text). */
+private const val LABEL_STEP = 11f / LabelSp
 private val LINE = 1.dp
 private val TILE_H = 40.dp
 private val TILE_PAD = 6.dp
@@ -182,7 +182,7 @@ fun TypeChartContent(
 /** The quick-lookup picker: type tiles in as many columns as the widest name allows. Picked tiles are full colour, pressed in, with a check. */
 @Composable
 private fun TypeGrid(picked: List<String>, attackingMode: Boolean, onPick: (String) -> Unit, modifier: Modifier) {
-    val style = MaterialTheme.pokiType.label.scaledBy(LABEL_STEP)
+    val style = MaterialTheme.pokiType.tag.scaledBy(LABEL_STEP)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val widest = remember(style, density) { ALL_TYPES.maxOf { measurer.measure(it.uppercase(), style, softWrap = false).size.width } }
@@ -337,7 +337,7 @@ private fun AxisTile(type: String, role: String, on: Boolean, modifier: Modifier
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             TypeIcon(type, size = TILE_SYMBOL)
-            Text(typeAbbr(type), style = MaterialTheme.pokiType.label.scaledBy(LABEL_STEP), color = tc.onChip, softWrap = false, maxLines = 1)
+            Text(typeAbbr(type), style = MaterialTheme.pokiType.tag.scaledBy(LABEL_STEP), color = tc.onChip, softWrap = false, maxLines = 1)
         }
     }
 }

@@ -16,16 +16,18 @@ class ChromeTextScaleTest {
         for (fs in listOf(1.3f, 1.5f, 2f)) assertEquals(ChromeMaxFontScale, fs * chromeTextScale(fs), 1e-5f)
     }
 
-    /** Spec §1: the 1.15 cap applies to label, eyebrow and title; headline, display and body follow the full user scale. */
+    /** Spec §1: the 1.15 cap applies to label, tag, eyebrow and title; headline, display and body follow the full user scale. */
     @Test fun scalesOnlyTheChromeStyles() {
         val d = PokiTypography.Default
         val k = chromeTextScale(1.3f)
         val t = d.withChromeScale(k)
-        assertEquals(14f * k, t.label.fontSize.value, 1e-4f)
-        assertEquals(16f * k, t.label.lineHeight.value, 1e-4f)
+        assertEquals(13f * k, t.label.fontSize.value, 1e-4f)
+        assertEquals(15f * k, t.label.lineHeight.value, 1e-4f)
+        assertEquals(13f * k, t.tag.fontSize.value, 1e-4f)
+        assertEquals(15f * k, t.tag.lineHeight.value, 1e-4f)
         assertEquals(d.eyebrow, t.eyebrow) // eyebrow has its own 1.3x rule (eyebrowStyle)
-        assertEquals(19f * k, t.title.fontSize.value, 1e-4f)
-        assertEquals(24f * k, t.title.lineHeight.value, 1e-4f)
+        assertEquals(17f * k, t.title.fontSize.value, 1e-4f)
+        assertEquals(22f * k, t.title.lineHeight.value, 1e-4f)
         assertEquals(d.label.letterSpacing, t.label.letterSpacing) // em tracking follows the scaled size by itself
         assertEquals(d.headline, t.headline)
         assertEquals(d.display, t.display)
@@ -47,7 +49,7 @@ class ChromeTextScaleTest {
 
     /** Spec F3: tab labels follow the scale to 1.3x; at or below 1.15x the pixel face as written, above it Inter 600 caps. */
     @Test fun tabLabelsSwitchToInterCapsAboveTheChromeCap() {
-        val l = PokiTypography.Default.label
+        val l = PokiTypography.Default.tag
         for (fs in listOf(1.0f, 1.15f)) {
             val (text, style) = tabLabel(fs, l, "Stats")
             assertEquals("Stats", text)
@@ -65,9 +67,10 @@ class ChromeTextScaleTest {
         assertEquals(AppFont.Body, tabLabel(1.0f, l, "Most used moves").second.fontFamily)
     }
 
+    /** Up to the cap the eyebrow is the body face unless [PixelChrome] keeps it pixel; above the cap it is always the body face 600. */
     @Test fun eyebrowSwitchesFaceAboveChromeCap() {
         val e = PokiTypography.Default.eyebrow
-        assertEquals(AppFont.Pixel, eyebrowStyle(1.15f, e).fontFamily)
+        assertEquals(if (PixelChrome) AppFont.Pixel else AppFont.Body, eyebrowStyle(1.15f, e).fontFamily)
         assertEquals(AppFont.Body, eyebrowStyle(1.2f, e).fontFamily)
         assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, eyebrowStyle(1.2f, e).fontWeight)
     }

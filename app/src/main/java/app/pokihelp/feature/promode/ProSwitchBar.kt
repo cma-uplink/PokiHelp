@@ -76,7 +76,7 @@ fun ProSwitchBar(current: String, onGo: (String) -> Unit) {
     val tools = remember { proSwitchTools() }
     val selected = proSwitchIndex(current, tools)
     val c = MaterialTheme.colorScheme
-    val style = MaterialTheme.pokiType.label
+    val style = MaterialTheme.pokiType.tag
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val widths = remember(tools, style, measurer) { tools.map { measurer.measure(it.label, style, maxLines = 1).size.width.toFloat() } }

@@ -43,7 +43,7 @@ internal fun TeamTabs(open: TeamTab, onOpen: (TeamTab) -> Unit, modifier: Modifi
                             if (on) drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(size.width, h))
                         },
                         contentAlignment = Alignment.Center,
-                    ) { PixelText(tab.label, style = MaterialTheme.pokiType.label.forLabel(tab.label), color = if (on) c.onSurface else c.onSurfaceVariant) }
+                    ) { PixelText(tab.label, style = MaterialTheme.pokiType.tag.forLabel(tab.label), color = if (on) c.onSurface else c.onSurfaceVariant) }
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.outlineVariant))

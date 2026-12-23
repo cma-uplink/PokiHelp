@@ -67,7 +67,7 @@ internal fun StatPicker(labels: List<String>, spoken: List<String>, selected: In
                             depth = depthForShadow(2.dp), ramp = slabRampFor(c.primaryContainer),
                         ),
                     ) { SelectedEdge(PixelShapes.c4) }
-                    PixelText(label, style = MaterialTheme.pokiType.label, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = spoken[i])
+                    PixelText(label, style = MaterialTheme.pokiType.tag, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = spoken[i])
                 }
             }
         }
