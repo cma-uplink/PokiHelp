@@ -49,7 +49,14 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.MascotSpot
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
+import androidx.compose.foundation.layout.padding
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -142,14 +149,18 @@ fun ReplayScreen(data: GameData, link: String?, onOpenMatch: (String) -> Unit, o
         ) {
             item(key = "input") { InputCard(text, { text = it }, { vm.read(text) }, state !is ReplayState.Loading, capped) }
             when (val s = state) {
-                ReplayState.Idle -> Unit
+                ReplayState.Idle -> item(key = "idle") {
+                    Box(capped.padding(top = 40.dp), contentAlignment = Alignment.Center) {
+                        MascotSpot(MascotCue(BittoPose.Thinking, null), rememberMascotState(MascotScreen.EMPTY))
+                    }
+                }
                 ReplayState.Loading -> item(key = "loading") {
                     Column(capped, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         SkeletonBlock(Modifier.fillMaxWidth().height(96.dp)); SkeletonBlock(Modifier.fillMaxWidth().height(200.dp))
                     }
                 }
                 is ReplayState.Problem -> item(key = "problem") {
-                    PixelCard(capped) {
+                    PixelCard(capped, contentGap = Spacing.sm) {
                         StatusBadge("Problem", PixelIcons.warn, StatusTone.BAD)
                         Body(s.message)
                         if (s.retry) PixelButton("Try again", vm::retry, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh)
@@ -178,12 +189,9 @@ private fun InputCard(text: String, onText: (String) -> Unit, onRead: () -> Unit
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     PixelCard(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Showdown replay link", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
-        }
-        PixelTextBox(text, { onText(it.take(300)) }, "Showdown replay link", "Paste a replay link")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Read", onRead, Modifier.weight(1f), enabled = enabled && text.isNotBlank(), spokenText = "Read the replay")
+        Text("Showdown replay link", Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            PixelTextBox(text, { onText(it.take(300)) }, "Showdown replay link", "Paste a replay link", Modifier.weight(1f))
             PixelButton("Paste", {
                 scope.launch {
                     val clip = clipboard.getClipEntry()?.clipData
@@ -193,11 +201,15 @@ private fun InputCard(text: String, onText: (String) -> Unit, onRead: () -> Unit
                 }
             }, style = PixelButtonStyle.Secondary, spokenText = "Paste a link")
         }
+        PixelButton(
+            "Read", onRead, Modifier.fillMaxWidth(), enabled = enabled && text.isNotBlank(), spokenText = "Read the replay",
+            disabledReason = readBlockedReason(text, !enabled),
+        )
     }
 }
 
 @Composable
-private fun Header(r: ReplayReview, modifier: Modifier) = PixelCard(modifier) {
+private fun Header(r: ReplayReview, modifier: Modifier) = PixelCard(modifier, kind = CardKind.Hero, band = MaterialTheme.colorScheme.outlineVariant) {
     Text(r.format, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
     Body(listOfNotNull(r.rating?.let { "Rating $it" }, dateText(r.uploadedAt), if (r.doubles) "Doubles" else "Singles").joinToString(" · "))
     Body("Side 1: ${r.players[0]}")
@@ -295,10 +307,10 @@ private fun TheirSetCard(set: TheirSet, data: GameData, onOpenPokemon: (String) 
         m.ability?.let { "Ability: ${data.abilitiesById[it]?.name ?: it}" },
         m.moves.takeIf { it.isNotEmpty() }?.joinToString(", ", "Moves: ") { data.movesById[it]?.name ?: it },
     )
-    Text("Seen", style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+    Text("Seen", style = MaterialTheme.pokiType.eyebrow, fontWeight = FontWeight.SemiBold)
     if (seen.isEmpty()) Body("Nothing revealed.") else seen.forEach { Body(it) }
     if (set.rest.isNotEmpty()) {
-        Text("Likely rest", style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+        Text("Likely rest", style = MaterialTheme.pokiType.eyebrow, fontWeight = FontWeight.SemiBold)
         set.rest.forEach { Body(it) }
     }
 }
@@ -310,6 +322,9 @@ private suspend fun loadReplaySets(meta: app.pokihelp.core.data.meta.MetaReposit
         meta.loadLiveSetsOf(doubles, ids)
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }
 }
+
+/** Why Read is off: only a blank field says so (not while a read runs). */
+internal fun readBlockedReason(text: String, loading: Boolean): String? = if (!loading && text.isBlank()) "Paste a link first" else null
 
 /** "Side 1 · Alice": the chip says (and TalkBack reads) the side too, so similar or long names stay clear. */
 internal fun sideChipLabel(side: Int, name: String) = if (name == "Side ${side + 1}") name else "Side ${side + 1} · $name"
