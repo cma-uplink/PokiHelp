@@ -57,9 +57,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
@@ -85,22 +84,22 @@ fun CalcScreen(
     matchups: ReceiveChannel<CalcInputs>? = null, // Vs the meta's "Open in calc": a whole matchup
     onOpenTool: (String) -> Unit = {},            // a pro tool's route
     onProGo: (String) -> Unit = {},               // the pro switch bar's route
+    // The app's owner (PokiHelpAppUi passes the activity's), so the Calc tab and a pushed Calc share one calc; null: this entry's own.
+    vmOwner: ViewModelStoreOwner? = null,
 ) {
     val container = LocalAppContainer.current
-    val vm: CalcViewModel = viewModel(
-        key = "calc-${data.dataVersion}",
-        factory = viewModelFactory {
-            initializer {
-                val p = container.preferences
-                // Meta sets and "Outspeeds X% of the top 50" read live sets once the top 50 are held, else the Smogon file.
-                CalcViewModel(
-                    data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory,
-                    usage = container.meta.bestUsageFlow(data, META_SPEED_TOP),
-                    loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
-                )
-            }
-        },
-    )
+    val owner = vmOwner ?: checkNotNull(LocalViewModelStoreOwner.current) { "CalcScreen needs a ViewModelStoreOwner" }
+    val vm: CalcViewModel = remember(owner, data) {
+        calcViewModelIn(owner, data) {
+            val p = container.preferences
+            // Meta sets and "Outspeeds X% of the top 50" read live sets once the top 50 are held, else the Smogon file.
+            CalcViewModel(
+                data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory,
+                usage = container.meta.bestUsageFlow(data, META_SPEED_TOP),
+                loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
+            )
+        }
+    }
     // The top-50 load waits only while this screen is started: a calc left on the back stack never starts it later.
     LifecycleStartEffect(vm) { vm.onScreen(true); onStopOrDispose { vm.onScreen(false) } }
     val state by vm.state.collectAsStateWithLifecycle()

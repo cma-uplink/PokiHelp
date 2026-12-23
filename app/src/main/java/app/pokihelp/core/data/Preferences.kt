@@ -26,7 +26,6 @@ import kotlinx.serialization.json.JsonArray
 
 enum class BattleFormat { DOUBLES, SINGLES }
 
-/** Showdown's limit on user names. */
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
@@ -44,6 +43,9 @@ data class UpdatePromptPrefs(val lastPrompt: Long?, val skippedCode: Int?)
 
 /** What a restore added to the settings file. */
 data class SettingsAdded(val favorites: Int, val settings: Int, val shiny: Int = 0)
+
+/** Settings keys no screen reads any more: [Preferences.dropRetiredKeys] removes them. */
+internal val RETIRED_KEYS = listOf(stringPreferencesKey("showdown_name"))
 
 class Preferences(
     private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default,
@@ -184,6 +186,15 @@ class Preferences(
         val now = data.first()
         if (now[formatAskedKey] != null || now[picturesOfferedKey] != null) return // the usual launch: no write
         markFirstRunDoneForUpgradeEdit()
+    }
+
+    /**
+     * Removes keys no screen reads any more: "showdown_name" (the Showdown name for the removed replay review). Reads first and writes
+     * only when one is there, so the usual launch writes nothing. backup() lists its keys, so these never reached a backup anyway.
+     */
+    suspend fun dropRetiredKeys() {
+        if (RETIRED_KEYS.none { it in data.first() }) return
+        edit { p -> RETIRED_KEYS.forEach { p.remove(it) } }
     }
 
     private suspend fun markFirstRunDoneForUpgradeEdit() = edit { p ->

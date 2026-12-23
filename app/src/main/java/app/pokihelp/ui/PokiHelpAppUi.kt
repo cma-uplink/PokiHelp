@@ -111,6 +111,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -385,6 +386,8 @@ fun PokiHelpAppUi(
             }
         }
     }
+    // The activity's owner (outside the NavHost): Calc's view model lives here, so the Calc tab and a Calc pushed by a handoff share it.
+    val appVmOwner = checkNotNull(LocalViewModelStoreOwner.current) { "PokiHelpAppUi needs a ViewModelStoreOwner" }
     val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = false) }) } })
     val settingsVm: SettingsViewModel = viewModel(
         factory = viewModelFactory {
@@ -398,6 +401,7 @@ fun PokiHelpAppUi(
     val step by produceState<FirstRunStep?>(null, prefs, firstInstallTime, lastUpdateTime) {
         // An update over an older install skips the first-run screens. Written before the flags are read, so the step waits for it.
         if (isUpgrade(firstInstallTime, lastUpdateTime)) prefs.markFirstRunDoneForUpgrade()
+        prefs.dropRetiredKeys() // the 0.18 Showdown name has no setting left to clear it
         combine(prefs.formatAsked, prefs.viewAsked, prefs.picturesOffered, ::firstRunStep).collect { value = it }
     }
     val nav = rememberNavController()
@@ -420,10 +424,16 @@ fun PokiHelpAppUi(
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
 
-    fun goTop(r: String) = nav.navigate(r) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    // Every re-rooting path (bar, rail, tools, shortcuts, notification targets, Home's cards) comes through here. Pushed tab copies on
+    // top are dropped first, so the stack saved under a tab never ends with one (a later tap on that tab would land on the copy).
+    fun goTop(r: String) {
+        val stack = nav.currentBackStack.value.filter { it.destination !is NavGraph }.mapNotNull { it.destination.route }
+        repeat(pushedTabCopiesOnTop(stack, tabRoutes)) { nav.popBackStack() }
+        nav.navigate(r) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
     // The pro switch bar (Calc, Tiers, Tracker), RESUMED-guarded: always lands on the tool itself, each with its own saved state.
     fun goTool(entry: NavBackStackEntry, r: String) {
@@ -441,12 +451,6 @@ fun PokiHelpAppUi(
         if (!entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         payload()
         if (r != Routes.HOME && handoffPushes(entry.destination.route, tabRoutes)) nav.navigate(r) { launchSingleTop = true } else goTop(r)
-    }
-    // Bottom bar and rail taps: drop pushed tab copies first, so the stack saved under the tab never ends with one.
-    fun goTab(r: String) {
-        val stack = nav.currentBackStack.value.filter { it.destination !is NavGraph }.mapNotNull { it.destination.route }
-        repeat(pushedTabCopiesOnTop(stack, tabRoutes)) { nav.popBackStack() }
-        goTop(r)
     }
     // Pushes a sub-screen; a double tap must not push it twice.
     fun open(entry: NavBackStackEntry, r: String) { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(r) }
@@ -501,7 +505,7 @@ fun PokiHelpAppUi(
               val rail = tab != null && widthClass != WidthClass.Compact
               CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth)) {
               Row(Modifier.fillMaxSize()) {
-                if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> goTab(tabs[i].route) })
+                if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
                         // Both inset modifiers are always present and only their insets change: adding them back after Detail
@@ -570,7 +574,7 @@ fun PokiHelpAppUi(
                     }
                 },
                 bottomBar = {
-                    if (tab != null && !rail) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTab(tabs[i].route) })
+                    if (tab != null && !rail) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
                 },
                 snackbarHost = {
                     PixelSnackbarHost(snackbar, if (detail) Modifier.navigationBarsPadding() else Modifier)
@@ -635,6 +639,7 @@ fun PokiHelpAppUi(
                                         matchups = calcMatchups,
                                         onOpenTool = { r -> open(entry, r) },
                                         onProGo = { r -> goTool(entry, r) },
+                                        vmOwner = appVmOwner,
                                     )
                                 } ?: LoadingSkeleton()
                             } }
@@ -724,10 +729,8 @@ fun PokiHelpAppUi(
                                         DetailScreen(
                                             it, id,
                                             onBack = dropUnlessResumed { nav.popBackStack() }, // a double tap must not pop Home too
-                                            // Pop first so the Home tab afterwards shows Home, not this detail.
-                                            onOpenInCalc = { sid -> // a second tap during the exit fade must not pop the restored Calc
-                                                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { handoff(entry, Routes.CALC) { calcRequests.trySend(sid) } }
-                                            },
+                                            // Pushes Calc on top; Back returns to this page. handoff's RESUMED guard stops a double tap.
+                                            onOpenInCalc = { sid -> handoff(entry, Routes.CALC) { calcRequests.trySend(sid) } },
                                             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                                             onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
                                             onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
