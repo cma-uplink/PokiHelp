@@ -259,13 +259,9 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, data: Game
                         }
                     }
                 }
-                val pick = c.pick
-                if (pick != null && picked != null) {
-                    Text(pickLine(displayName(picked), pick.basis), style = t.body, color = muted)
-                    if (pick.source != null) DataSourceLine(pick.source, null, null)
-                } else if (s.suggestions.source.isNotEmpty()) {
-                    DataSourceLine(s.suggestions.source, null, null)
-                }
+                val pick = c.pick?.takeIf { picked != null }
+                if (pick != null && picked != null) Text(pickLine(displayName(picked), pick.basis), style = t.body, color = muted)
+                finderCreditLine(pick, s.suggestions)?.let { DataSourceLine(it, null, null) }
                 if (c.selected.isNotEmpty() && !c.advanced) {
                     Text("Hits with", style = t.label.forLabel("Hits with"), color = muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

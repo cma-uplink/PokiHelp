@@ -175,3 +175,9 @@ enum class PickBasis { LOADING, TYPES_ONLY, WITH_MOVES }
 
 /** The Pokémon the player asked about; [source] is the usage line behind its moves, set only for [PickBasis.WITH_MOVES]. */
 data class FinderPick(val speciesId: String, val basis: PickBasis, val source: String? = null)
+
+/**
+ * The start card's one credit line: the pick's own usage line once its moves are in (it covers the chips too), else the
+ * suggestion chips' line, which stays while a pick is loading or has types only; null with neither.
+ */
+fun finderCreditLine(pick: FinderPick?, suggestions: FinderSuggestions): String? = pick?.source ?: suggestions.source.ifEmpty { null }
