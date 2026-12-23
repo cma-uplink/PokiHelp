@@ -1,7 +1,6 @@
 package app.pokihelp.feature.settings
 
 import app.pokihelp.AppIdentity
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
 import app.pokihelp.core.data.SettingsDamage
@@ -18,10 +17,9 @@ import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.replay.REPLAY_READY
 import app.pokihelp.feature.teams.PixelTextBox
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.widthIn
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -31,29 +29,22 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 
 import app.pokihelp.core.designsystem.components.PixelButton
 
-import app.pokihelp.core.designsystem.PixelShapes
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
-import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.LocalWidthClass
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,14 +58,7 @@ import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.feature.home.UPDATE_HOW_TO
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.components.SegmentedControl
-import androidx.compose.ui.graphics.vector.ImageVector
-import app.pokihelp.core.designsystem.components.PixelSwitch
-import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.core.designsystem.toggleFeedback
 
 private val themeLabels = listOf("System", "Light", "Dark")
 
