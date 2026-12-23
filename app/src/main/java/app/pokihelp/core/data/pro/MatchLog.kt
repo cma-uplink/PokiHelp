@@ -28,6 +28,7 @@ import java.security.MessageDigest
 import androidx.datastore.preferences.core.Preferences as Prefs
 
 enum class MatchResult(val label: String) { WIN("Win"), LOSS("Loss"), TIE("Tie") }
+/** REPLAY is legacy: replay review was removed, but matches saved from it still load, show and restore from backups. Nothing creates it now. */
 enum class MatchSource { MANUAL, TRACKER, REPLAY }
 
 /** What was seen of one opposing Pokémon. Speeds are the narrowed range when known. */
@@ -56,7 +57,7 @@ data class MatchRecord(
     val source: MatchSource = MatchSource.MANUAL,
     val setId: String? = null,             // Bo3: same id for games of one set
     val game: Int? = null,                 // Bo3: 1..3
-    val replayId: String? = null,
+    val replayId: String? = null,          // legacy: set only on matches saved by the removed replay review
 )
 
 // Defaults written, so a later change of a default never changes what a saved record means.

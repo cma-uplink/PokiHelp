@@ -1,12 +1,18 @@
 package app.pokihelp.feature.teams.weakness
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.TopThreats
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.meta.liveHeaderText
 import app.pokihelp.feature.teams.abilityTypeModifier
+import app.pokihelp.feature.teams.usageSourceLabel
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.round
@@ -113,3 +119,65 @@ fun findByMatchup(
     }
     return rows.sortedWith(compareBy({ ownedFirst && !it.owned }, { -it.species.baseStats.total }, { it.species.num }, { it.species.name }))
 }
+
+/** Most-used damaging moves whose types join the attack types. */
+const val FINDER_TOP_MOVES = 4
+
+/** How many of today's top threats the start screen suggests. */
+const val FINDER_SUGGESTIONS = 6
+
+/**
+ * The types that hit back at [species]: its own types (STAB) first, then the types of up to [FINDER_TOP_MOVES] of its
+ * most-used damaging moves ([liveTopMoves], most used first; status moves are skipped and do not count toward the four).
+ * Each type once. The sentence takes at most [FINDER_MAX_TYPES], so STAB wins the room; the result is in the 18-type order the
+ * sentence uses. With no live moves it is the STAB types alone.
+ */
+fun attackTypesFor(species: Species, liveTopMoves: List<Move>): List<String> {
+    val byPriority = (species.types + liveTopMoves.filter { it.category != "Status" }.take(FINDER_TOP_MOVES).map { it.type }).distinct()
+    val kept = knownTypes(byPriority).take(FINDER_MAX_TYPES)
+    return ALL_TYPES.filter { it in kept }
+}
+
+/** Every owned species once: the saved teams' members ([teamMembers], as [ownedKey]s) and My Pokémon ([collection]). */
+fun ownedIds(teamMembers: Collection<String>, collection: Set<String>): Set<String> = LinkedHashSet<String>(collection).apply { addAll(teamMembers) }
+
+/** The species on [teams] as [ownedKey]s (a Mega counts as its base); empty slots and ids [data] does not know are skipped. */
+fun teamMemberKeys(data: GameData, teams: List<Team>): Set<String> =
+    teams.flatMap { t -> t.slots.mapNotNull { it.speciesId } }.mapNotNullTo(LinkedHashSet()) { id -> data.speciesById[id]?.let(::ownedKey) }
+
+/** The start screen's suggestion chips: [ids] in rank order, [source] the one line naming where they come from ("" with none). */
+data class FinderSuggestions(val ids: List<String>, val source: String, val live: Boolean)
+
+/**
+ * The top [count] threats from [top] (MetaRepository.topThreats: the live ladder, else the Smogon list whole). The source is the
+ * live credit with its date, else "Smogon · Reg … · month", else "Sample" for the bundled sample list.
+ */
+fun finderSuggestions(top: TopThreats, count: Int = FINDER_SUGGESTIONS): FinderSuggestions {
+    val ids = top.ids.take(count)
+    val source = when {
+        ids.isEmpty() -> ""
+        top.updated != null -> liveHeaderText(top.updated)
+        top.label != null && top.format != null -> usageSourceLabel(false, null, top.label, top.format)
+        else -> SAMPLE_LABEL
+    }
+    return FinderSuggestions(ids, source, live = top.updated != null)
+}
+
+/** The advanced view (the sentence with its blanks) opens when types come with the route or the Dex entry asks for it ("1"). */
+fun initialAdvanced(types: List<String>, advancedArg: String?): Boolean = knownTypes(types).isNotEmpty() || advancedArg == "1"
+
+/** Rows split for the results: those the player owns first when [ownedFirst] (the "From your teams" section), then the rest. */
+fun splitOwned(rows: List<FinderRow>, ownedFirst: Boolean): Pair<List<FinderRow>, List<FinderRow>> =
+    if (ownedFirst) rows.partition { it.owned } else emptyList<FinderRow>() to rows
+
+/** Where a picked Pokémon's attack types came from. */
+enum class PickBasis { LOADING, TYPES_ONLY, WITH_MOVES }
+
+/** The Pokémon the player asked about; [source] is the usage line behind its moves, set only for [PickBasis.WITH_MOVES]. */
+data class FinderPick(val speciesId: String, val basis: PickBasis, val source: String? = null)
+
+/**
+ * The start card's one credit line: the pick's own usage line once its moves are in (it covers the chips too), else the
+ * suggestion chips' line, which stays while a pick is loading or has types only; null with neither.
+ */
+fun finderCreditLine(pick: FinderPick?, suggestions: FinderSuggestions): String? = pick?.source ?: suggestions.source.ifEmpty { null }

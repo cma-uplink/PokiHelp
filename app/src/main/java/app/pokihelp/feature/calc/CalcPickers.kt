@@ -42,9 +42,15 @@ import app.pokihelp.feature.teams.NotInChampionsNote
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 
+/** A saved team member offered first in the picker: [key] says which one, [label] where it is ("Sand, slot 1"). */
+internal data class TeamPick(val key: String, val species: Species, val label: String)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun SpeciesPickerSheet(
+    roster: List<Species>, onPick: (String) -> Unit, onDismiss: () -> Unit,
+    fromTeams: List<TeamPick> = emptyList(), onPickTeam: (TeamPick) -> Unit = {}, // "From your teams" lists first, until a search starts
+) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(roster, query) { filterRoster(roster, query) }
     // Full height from the start so the results stay visible above the keyboard; the pixel sheet handles the keyboard inset.
@@ -54,6 +60,16 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
             PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" })
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
+            if (fromTeams.isNotEmpty() && query.isBlank()) {
+                item(key = "from-teams") { MovePickerHeading("From your teams") }
+                items(fromTeams, key = { "team:" + it.key }) { t ->
+                    PokemonListRow(
+                        t.species.num, displayName(t.species), t.species.types, t.species.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPickTeam(t) },
+                        note = { Text(t.label, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    )
+                }
+                item(key = "all-heading") { MovePickerHeading("All Pokémon") }
+            }
             items(shown, key = { it.id }) { s ->
                 // The Dex list's row: 32dp sprite, type symbols after the name, 48dp min.
                 PokemonListRow(

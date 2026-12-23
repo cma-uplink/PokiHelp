@@ -16,7 +16,6 @@ Wardeko talks to the hosts below and to no others. It sends no personal data, no
 
 - github.com, raw.githubusercontent.com and api.github.com: the app's data and update host, for game data and update checks.
 - play.pokemonshowdown.com: sprites.
-- replay.pokemonshowdown.com: replays you paste into the app.
 - championsbattledata.com (Pokémon Champions Battle Data): ladder usage. The app fetches it and keeps a copy on your device.
 - play.limitlesstcg.com (Limitless): tournament data reaches the app only through our own data files, never straight from your phone. The app opens a Limitless page only when you tap a link to it.
 - www.smogon.com (Smogon): usage statistics also reach the app through our data files. The app opens a Smogon page only when you tap a link to it.

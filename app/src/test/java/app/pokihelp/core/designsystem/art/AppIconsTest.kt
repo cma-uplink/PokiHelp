@@ -68,7 +68,7 @@ class AppIconsTest {
         mapOf(
             Routes.SPEED to ProTool.SPEED, Routes.TYPE_CHART to ProTool.TYPE_CHART, Routes.COUNTERS to ProTool.COUNTERS,
             Routes.BEST_SIX to ProTool.BEST_SIX, Routes.COLLECTION to ProTool.MY_POKEMON, Routes.MATCH_FINDER to ProTool.MATCHUP,
-            Routes.TRACKER to ProTool.TRACKER, Routes.REPLAY to ProTool.REPLAY, Routes.OPTIMIZER to ProTool.OPTIMIZER,
+            Routes.TRACKER to ProTool.TRACKER, Routes.OPTIMIZER to ProTool.OPTIMIZER,
             Routes.MASS_CALC to ProTool.MASS_CALC, Routes.KO_ODDS to ProTool.KO_ODDS, Routes.TEAM_SHEET to ProTool.TEAM_SHEET,
             Routes.MATCHES to ProTool.MATCH_LOG, Routes.SEASONS to ProTool.SEASONS, Routes.DRILLS to ProTool.DRILLS,
         ).forEach { (route, tool) -> assertEquals(route, tool.meaning, titleIconFor(route)) }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0
+- Vs the meta is easier to use. Tap Change to pick any Pokémon or one from your teams. It starts from today's most-used set, and you can turn each move on or off. Each threat shows the best of your moves that are on.
+- Find by matchup now starts with "Which Pokémon gives you trouble?". Pick one, or tap one of today's top threats, and the app fills in the types it attacks with. Your own Pokémon come first. Picking types by hand is still there under "Pick types instead".
+- The stats on a Pokémon page now show Base on the left and the Level 50 value on the right. The bars show what changed: green for Stat Points, gold for a nature boost and a red stripe for a nature drop, with ▲ or ▼ by the number and a key below.
+- Back now returns to the screen you came from. For example, Open in calc from a Pokémon page, then Back, takes you back to that Pokémon.
+- Replay review is gone. Matches you saved from replays still load.
+
 ## 0.18.1
 - Fixed: 0.18.0 closed straight away every time you opened it. Wardeko opens normally again. If you have 0.18.0, install 0.18.1 by hand from GitHub this once.
 

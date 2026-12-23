@@ -11,7 +11,7 @@ import java.io.File
 class OptimizerLayoutTest {
     private val optimizerSrc = File("src/main/java/app/pokihelp/feature/prep/OptimizerScreen.kt").readText()
 
-    @Test fun theHeaderLineSaysNatureItemAndSource() = assertEquals("Adamant · Life Orb · From the calc", setHeaderLine("Adamant", "Life Orb", "From the calc"))
+    @Test fun theHeaderLineSaysNatureItemAndSource() = assertEquals("Adamant · Life Orb · From your calc", setHeaderLine("Adamant", "Life Orb", "From your calc"))
 
     @Test fun oneGoldActionAtATime() {
         assertEquals(OptimizerGold.ADD_GOAL, optimizerGold(0))

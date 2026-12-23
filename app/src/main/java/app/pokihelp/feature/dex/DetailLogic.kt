@@ -1,5 +1,8 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.BarSegment
+import app.pokihelp.core.designsystem.components.BarSegmentKind
+import app.pokihelp.core.designsystem.components.statBarSegments
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
@@ -40,8 +43,8 @@ enum class AbilitySlot(val label: String) { FIRST("Ability 1"), SECOND("Ability 
 
 val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 
-/** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill). */
-data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int)
+/** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill); [withSp] is it with the SP but a neutral nature. */
+data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int, val withSp: Int = zeroSp)
 data class AbilityRow(val id: String, val name: String, val desc: String)
 /**
  * What the Usage tab needs from the meta files, live: the app's format and both files. [shown] is MetaRepository.shownUsage
@@ -156,7 +159,8 @@ fun natureOf(plus: Stat?, minus: Stat?): Nature? =
 fun statRows(species: Species, sp: Stats, plus: Stat?, minus: Stat?, maxSpPerStat: Int): List<StatRow> {
     val now = statsAt50(species.baseStats, sp, plus, minus, maxSpPerStat)
     val zero = statsAt50(species.baseStats)
-    return Stat.entries.map { StatRow(it, now[it], zero[it], species.baseStats[it]) }
+    val neutral = statsAt50(species.baseStats, sp, null, null, maxSpPerStat)
+    return Stat.entries.map { StatRow(it, now[it], zero[it], species.baseStats[it], neutral[it]) }
 }
 
 /**
@@ -322,3 +326,14 @@ fun buildDetail(
         favorite = group.first().id in favorites,
     )
 }
+
+/** Which parts of the stat bars apply, in legend order (nothing when no SP or nature applies; else the stat itself first): SP when any SP is on, a nature raise or drop when a row shows one. */
+fun statLegendKinds(rows: List<StatRow>): List<BarSegmentKind> = buildList {
+    if (rows.none { it.withSp > it.zeroSp || it.value != it.withSp }) return@buildList
+    add(BarSegmentKind.BASE)
+    if (rows.any { it.withSp > it.zeroSp }) add(BarSegmentKind.SP)
+    if (rows.any { it.value > it.withSp }) add(BarSegmentKind.NATURE_UP)
+    if (rows.any { it.value < it.withSp }) add(BarSegmentKind.NATURE_DOWN)
+}
+
+fun StatRow.segments(max: Int = 255): List<BarSegment> = statBarSegments(zeroSp, withSp, value, max)
