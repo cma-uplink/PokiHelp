@@ -19,7 +19,7 @@ class FirstRunLogicTest {
     @Test fun stepOrderIsFormatViewPicturesDone() =
         assertEquals(listOf(FirstRunStep.FORMAT, FirstRunStep.VIEW, FirstRunStep.PICTURES, FirstRunStep.DONE), FirstRunStep.entries.toList())
 
-    /** Shortcuts and replay links wait under the overlay (and while the flags load); the conflated channel keeps them. */
+    /** Shortcuts wait under the overlay (and while the flags load); the conflated channel keeps them. */
     @Test fun externalNavWaitsForFirstRun() {
         assertEquals(false, shouldHandleExternalNav(null))
         assertEquals(false, shouldHandleExternalNav(FirstRunStep.FORMAT))

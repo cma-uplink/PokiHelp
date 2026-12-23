@@ -98,7 +98,7 @@ class BackupExtrasTest {
         seasons.update { listOf(season) }
         prefs.updateSavedCalcs { encodeSavedCalcs(SavedCalcList(listOf(calc))) }
         prefs.setFavorite("garchomp", true)
-        prefs.setThemeMode(ThemeMode.DARK); prefs.setFormat(BattleFormat.SINGLES); prefs.setSounds(true); prefs.setShowdownName("me")
+        prefs.setThemeMode(ThemeMode.DARK); prefs.setFormat(BattleFormat.SINGLES); prefs.setSounds(true)
         drills.record(DrillMode.SPEED, 8, day = 100, daily = true)
         history.merge(mapOf("a" to listOf(version)))
     }
@@ -114,7 +114,6 @@ class BackupExtrasTest {
     @Test fun everythingTheUserSavesComesBackOnANewPhone() = runBlocking<Unit> {
         val b = full().vm.backupJson()
         assertEquals(emptyList<String>(), b.missing)
-        assertFalse("the Showdown name stays on the phone", "showdown_name" in b.json)
         val new = Phone()
         assertEquals(
             "Restored 1 team. Added 1 Pokémon to My Pokémon. Added 2 matches, 1 season, 1 saved calc, 1 favorite, settings, drill scores and 1 team version.", new.restore(b.json),

@@ -46,7 +46,6 @@ class SettingsViewModel(
     fun setMascot(v: MascotSetting) = save { prefs.setMascot(v) }
     fun setFormat(v: BattleFormat) = save { prefs.setFormat(v) }
     fun setProMode(v: Boolean) = save { prefs.setProMode(v) }
-    fun setShowdownName(v: String) = save { prefs.setShowdownName(v) }
     /** An alert switch: turning one on first forgets its old memory (a silent baseline), then it is saved, then the job follows. */
     private fun saveAlert(kind: NotifyKind, on: Boolean, write: suspend () -> Boolean) {
         viewModelScope.launch {

@@ -50,7 +50,6 @@ import app.pokihelp.feature.drills.DRILLS_READY
 import app.pokihelp.feature.export.SHEET_READY
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.ranked.RANKED_READY
-import app.pokihelp.feature.replay.REPLAY_READY
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.PixelShapes
@@ -66,7 +65,7 @@ import app.pokihelp.ui.Routes
 
 /** The hub's flags in one place, so [proHubSections] can be tested with any mix. */
 data class ProFlags(
-    val tracker: Boolean = TRACKER_READY, val replay: Boolean = REPLAY_READY, val prep: Boolean = PREP_READY,
+    val tracker: Boolean = TRACKER_READY, val prep: Boolean = PREP_READY,
     val sheet: Boolean = SHEET_READY, val ranked: Boolean = RANKED_READY, val drills: Boolean = DRILLS_READY,
 )
 
@@ -80,7 +79,6 @@ enum class ProTool(val title: String, val line: String, val route: String?, val 
     MY_POKEMON("My Pokémon", "The Pokémon you own", Routes.COLLECTION, "collection owned"),
     MATCHUP("Find by matchup", "Pokémon that resist or hit types", Routes.matchFinder(emptyList()), "resist"),
     TRACKER("Battle tracker", "Track a live battle and narrow their sets", Routes.tracker()),
-    REPLAY("Replay review", "Read a Showdown replay", Routes.replay()),
     OPTIMIZER("Spread optimizer", "Stat Points that meet your goals", Routes.optimizer()),
     MASS_CALC("Vs the meta", "One Pokémon against the top threats", Routes.massCalc()),
     KO_ODDS("KO odds", "KO chances over two turns", Routes.KO_ODDS),
@@ -95,7 +93,7 @@ data class ProSection(val title: String, val tools: List<ProTool>)
 /** Basics, then (spec 8.1) Battle, Prep, Ranked, Practice; a flagged row shows only when its flag is true, a section with no rows is hidden. */
 fun proHubSections(flags: ProFlags = ProFlags()): List<ProSection> = listOf(
     ProSection("Basics", listOf(ProTool.CALC, ProTool.SPEED, ProTool.TYPE_CHART, ProTool.COUNTERS, ProTool.BEST_SIX, ProTool.MY_POKEMON, ProTool.MATCHUP)),
-    ProSection("Battle", listOfNotNull(ProTool.TRACKER.takeIf { flags.tracker }, ProTool.REPLAY.takeIf { flags.replay })),
+    ProSection("Battle", listOfNotNull(ProTool.TRACKER.takeIf { flags.tracker })),
     ProSection(
         "Prep",
         (if (flags.prep) listOf(ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS) else emptyList()) + listOfNotNull(ProTool.TEAM_SHEET.takeIf { flags.sheet }),
@@ -114,7 +112,6 @@ val ProTool.meaning: IconMeaning get() = when (this) {
     ProTool.MY_POKEMON -> IconMeaning.Collection
     ProTool.MATCHUP -> IconMeaning.Matchup
     ProTool.TRACKER -> IconMeaning.Tracker
-    ProTool.REPLAY -> IconMeaning.Replay
     ProTool.OPTIMIZER -> IconMeaning.Optimizer
     ProTool.MASS_CALC -> IconMeaning.VsMeta
     ProTool.KO_ODDS -> IconMeaning.KoOdds
@@ -235,7 +232,7 @@ internal fun ProToolRow(icon: IconMeaning, title: String, line: String, modifier
     }
 }
 
-private val allOn = ProFlags(tracker = true, replay = true, prep = true, sheet = true, ranked = true, drills = true)
+private val allOn = ProFlags(tracker = true, prep = true, sheet = true, ranked = true, drills = true)
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1400) @Composable private fun ProHubLight() =
     PokiHelpTheme(darkTheme = false) { Surface { ProHubContent(proHubSections(allOn), emptyList(), {}) } }

@@ -70,9 +70,6 @@ import app.pokihelp.feature.ranked.MatchEditScreen
 import app.pokihelp.feature.ranked.MatchLogScreen
 import app.pokihelp.feature.ranked.MatchStatsScreen
 import app.pokihelp.feature.ranked.SeasonsScreen
-import app.pokihelp.feature.replay.REPLAY_READY
-import app.pokihelp.feature.replay.replayLinkFor
-import app.pokihelp.feature.replay.ReplayScreen
 import app.pokihelp.feature.tracker.TrackerScreen
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.Flow
@@ -286,8 +283,6 @@ object Routes {
     const val KO_ODDS = "koodds"
     const val TRACKER = "tracker?team={team}"
     fun tracker(team: String? = null) = query("tracker", "team" to team)
-    const val REPLAY = "replay?link={link}"
-    fun replay(link: String? = null) = query("replay", "link" to link?.let { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") })
     const val MATCHES = "matches?team={team}"
     fun matches(team: String? = null) = query("matches", "team" to team)
     const val MATCH_EDIT = "match/{id}"
@@ -419,16 +414,7 @@ fun PokiHelpAppUi(
     }
     // Pushes a sub-screen; a double tap must not push it twice.
     fun open(entry: NavBackStackEntry, r: String) { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(r) }
-    // A Showdown replay link shared into the app opens replay review; the team import skips these links (consumeIncoming).
-    // Both wait for first run to finish (the link stays in incoming, the shortcut in its conflated channel), then for the graph.
-    LaunchedEffect(container, externalNav) {
-        if (!REPLAY_READY || !externalNav) return@LaunchedEffect
-        nav.currentBackStackEntryFlow.first()
-        container.incoming.filterNotNull().collect { t ->
-            val link = replayLinkFor(t) // only the replay's own link goes into the route, never the whole shared text
-            if (link != null && container.incoming.compareAndSet(t, null)) nav.navigate(Routes.replay(link)) { launchSingleTop = true }
-        }
-    }
+    // The shortcut waits for first run to finish (it stays in its conflated channel), then for the graph.
     LaunchedEffect(shortcuts, externalNav) {
         if (!externalNav) return@LaunchedEffect
         nav.currentBackStackEntryFlow.first()
@@ -531,7 +517,6 @@ fun PokiHelpAppUi(
                             Routes.MASS_CALC -> "Vs the meta"
                             Routes.KO_ODDS -> "KO odds"
                             Routes.TRACKER -> "Battle tracker"
-                            Routes.REPLAY -> "Replay review"
                             Routes.MATCHES -> "Match log"
                             Routes.MATCH_EDIT -> "Match"
                             Routes.MATCH_STATS -> "Match stats"
@@ -804,9 +789,6 @@ fun PokiHelpAppUi(
                                     )
                                 } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.REPLAY, arguments = listOf(optional("link"))) { entry -> Dissolving {
-                                data?.let { ReplayScreen(it, entry.arg("link"), onOpenMatch = { id -> open(entry, Routes.match(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
-                            } }
                             composable(Routes.MATCHES, arguments = listOf(optional("team"))) { entry -> Dissolving {
                                 data?.let {
                                     val team = entry.arg("team")
@@ -1077,7 +1059,6 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
     Routes.MASS_CALC -> IconMeaning.VsMeta
     Routes.KO_ODDS -> IconMeaning.KoOdds
     Routes.TRACKER -> IconMeaning.Tracker
-    Routes.REPLAY -> IconMeaning.Replay
     Routes.MATCHES, Routes.MATCH_EDIT -> IconMeaning.MatchLog
     Routes.MATCH_STATS -> IconMeaning.MatchStats
     Routes.SEASONS -> IconMeaning.Seasons

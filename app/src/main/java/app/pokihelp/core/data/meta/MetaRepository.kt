@@ -250,7 +250,7 @@ class MetaRepository(
     }
 
     /**
-     * Asks for [ids]' sets when live ranks are shown and they have none yet: a screen that judges particular Pokémon (a replay's
+     * Asks for [ids]' sets when live ranks are shown and they have none yet: a screen that judges particular Pokémon (a team sheet's
      * teams, the counter finder's threat) calls this when the user opens it. The same limits as [loadLiveSets] apply.
      */
     suspend fun loadLiveSetsOf(doubles: Boolean, ids: Collection<String>) {
