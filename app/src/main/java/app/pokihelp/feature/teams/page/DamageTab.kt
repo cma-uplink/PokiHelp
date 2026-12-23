@@ -88,7 +88,9 @@ class DamageActions(
 @Composable
 internal fun DamageTab(
     part: DamagePart, updating: Boolean, page: TeamEditorUiState, data: GameData?, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?, nav: TeamPageNav, act: DamageActions,
+    against: @Composable () -> Unit,
 ) {
+    against()
     var sheet by rememberSaveable { mutableStateOf<DamageSheet?>(null) }
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant

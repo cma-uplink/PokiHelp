@@ -70,9 +70,25 @@ internal fun BrainLoading(rows: Int = 2) = Column(verticalArrangement = Arrangem
 @Composable
 internal fun BrainUnavailable() = ReasonLine(Reason("unavailable", UNAVAILABLE))
 
-/** A 48dp collapsible header: title, one wrapping summary line and a chevron; spoken as a button with its state. */
+/**
+ * A 48dp collapsible header: title, one wrapping summary line and a chevron; spoken as a button with its state. [inline]: one row,
+ * the title, then the summary taking the rest, then the chevron ("Conditions  Rain").
+ */
 @Composable
-internal fun ExpandHeader(title: String, summary: String?, open: Boolean, onToggle: () -> Unit) {
+internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline: Boolean = false, onToggle: () -> Unit) {
+    if (inline) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .clickable(role = Role.Button, onClick = onToggle),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.pokiType.cardTitle)
+            Text(summary.orEmpty(), Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }

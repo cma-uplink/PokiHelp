@@ -63,8 +63,10 @@ import app.pokihelp.feature.teams.brainui.ExpandHeader
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeedTab(
-    part: SpeedPart, updating: Boolean, level: Int, maxSp: Int, switches: SpeedSwitches, onSwitches: (SpeedSwitches) -> Unit, onEdit: (slot: Int) -> Unit,
+    part: SpeedPart, updating: Boolean, level: Int, maxSp: Int, switches: SpeedSwitches, onSwitches: (SpeedSwitches) -> Unit,
+    against: @Composable () -> Unit, onEdit: (slot: Int) -> Unit,
 ) {
+    against()
     if (part.members.isEmpty()) {
         PixelCard { Text("Add Pokémon to see who moves first.", style = MaterialTheme.pokiType.body) }
         return

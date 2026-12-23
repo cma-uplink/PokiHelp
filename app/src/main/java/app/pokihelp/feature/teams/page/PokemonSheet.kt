@@ -113,7 +113,7 @@ internal fun PokemonSheet(
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
 ) = PixelBottomSheet(onDismiss) {
     Column(
-        Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
+        Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl), // bounded: the sheet's max height is the screen
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) { PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own) }
 }

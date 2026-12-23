@@ -211,12 +211,15 @@ private fun OpenTab(
 ) {
     var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // here, so another tab's visit keeps them
     val updating = analysis != null && tab in analysis.pending
-    if (analysis != null && data != null) when (tab) {
-        TeamTab.THREATS -> analysis.threats?.foes
-        TeamTab.SPEED -> analysis.speed?.foes
-        TeamTab.DAMAGE -> analysis.damage?.foes
-        else -> null
-    }?.let { FoesControl(data, it, analysis.input.brain?.context?.metaTeams.orEmpty(), choices) } // the foes the rows below are about
+    // The foes the rows are about: each tab places this control where it belongs.
+    val against: @Composable () -> Unit = {
+        if (analysis != null && data != null) when (tab) {
+            TeamTab.THREATS -> analysis.threats?.foes
+            TeamTab.SPEED -> analysis.speed?.foes
+            TeamTab.DAMAGE -> analysis.damage?.foes
+            else -> null
+        }?.let { FoesControl(data, it, analysis.input.brain?.context?.metaTeams.orEmpty(), choices) }
+    }
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
         analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
@@ -231,9 +234,9 @@ private fun OpenTab(
                     if (brain == null || data == null) null else { open, onClose -> Fixes(CheckKind.COVERAGE.takeIf { open }, brain, data, state, actions, nav, onClose) },
                 )
             }
-            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
-            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, { speedSwitches = it }) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage)
+            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating, against) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
+            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, { speedSwitches = it }, against) { onEdit(it, null) }
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, against)
         } }
     }
 }

@@ -40,7 +40,13 @@ private const val ANSWER_RULE = "An answer beats it one on one. Tap a row for al
 
 /** Each foe with how many of the team beat it and the duel of the one that does best. A row opens Damage for that pair. [updating]: newer rows are on their way. */
 @Composable
-internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, onOpen: (ThreatRow) -> Unit) = PixelCard {
+internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit, onOpen: (ThreatRow) -> Unit) {
+    against()
+    ThreatsCard(part, updating, onOpen)
+}
+
+@Composable
+private fun ThreatsCard(part: ThreatsPart, updating: Boolean, onOpen: (ThreatRow) -> Unit) = PixelCard {
     val t = MaterialTheme.pokiType
     when {
         !part.hasTeam -> Text("Add Pokémon to see how your team handles them.", style = t.body)
