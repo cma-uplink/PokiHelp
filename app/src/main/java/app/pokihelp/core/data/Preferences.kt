@@ -7,6 +7,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -35,6 +37,9 @@ data class SettingsBackup(val settings: Map<String, String>, val favorites: Set<
 
 enum class SettingsDamage { NONE, SAVED_CALCS, WHOLE_FILE }
 
+/** See [Preferences.updatePrompt]; null until answered. */
+data class UpdatePromptPrefs(val lastPrompt: Long?, val skippedCode: Int?)
+
 /** What a restore added to the settings file. */
 data class SettingsAdded(val favorites: Int, val settings: Int, val shiny: Int = 0)
 
@@ -62,6 +67,8 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val teamTabsKey = stringPreferencesKey("team_tabs")
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
+    private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
+    private val updateSkippedKey = intPreferencesKey("update_skipped")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -128,6 +135,11 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     val picturesOffered: Flow<Boolean> = data.map { it[picturesOfferedKey] ?: false }.distinctUntilChanged()
     suspend fun setFormatAsked() = edit { it[formatAskedKey] = true }
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
+
+    /** The update dialog's answers: when "Later" was last chosen (epoch ms) and the version code "Skip this version" chose. */
+    val updatePrompt: Flow<UpdatePromptPrefs> = data.map { UpdatePromptPrefs(it[updateLastPromptKey], it[updateSkippedKey]) }.distinctUntilChanged()
+    suspend fun setUpdateLater(now: Long) = edit { it[updateLastPromptKey] = now }
+    suspend fun setUpdateSkipped(versionCode: Int) = edit { it[updateSkippedKey] = versionCode }
 
     /** An updating user has used the app already: skips both first-run screens, but only when neither key exists yet. */
     suspend fun markFirstRunDoneForUpgrade() {

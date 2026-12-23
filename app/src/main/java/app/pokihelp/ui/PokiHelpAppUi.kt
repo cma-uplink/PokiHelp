@@ -200,6 +200,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
+import app.pokihelp.feature.update.UpdateDialogHost
+import app.pokihelp.feature.update.rememberUpdateDialogRequests
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.pokihelp.core.designsystem.Dense
@@ -391,6 +393,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val calcMatchups = remember { Channel<CalcInputs>(Channel.CONFLATED) }
     // The search page's "Open in Dex" hands its query to the Dex tab the same way.
     val dexSearches = remember { Channel<String>(Channel.CONFLATED) }
+    // The update dialog (spec 3): opened by the Home card, Settings, or on its own once per launch.
+    val updateRequests = rememberUpdateDialogRequests()
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -539,7 +543,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             composable(Routes.HOME) { entry -> Dissolving {
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     data?.let {
-                                        HomeScreen(it, snackbar, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) })
+                                        HomeScreen(it, snackbar, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) }, onOpenUpdate = updateRequests::show)
                                     } ?: LoadingSkeleton()
                                 }
                             } }
@@ -624,7 +628,12 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                     onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
                                 ) else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
                             } }
-                            composable(Routes.SETTINGS) { entry -> Dissolving { SettingsScreen(settingsVm, data, onOpenTerms = { open(entry, Routes.TERMS) }, onOpenPrivacy = { open(entry, Routes.PRIVACY) }) } }
+                            composable(Routes.SETTINGS) { entry -> Dissolving {
+                                SettingsScreen(
+                                    settingsVm, data, onOpenTerms = { open(entry, Routes.TERMS) }, onOpenPrivacy = { open(entry, Routes.PRIVACY) },
+                                    onOpenUpdate = updateRequests::show, onAppCheckAsked = { updateRequests.checkAsked = true },
+                                )
+                            } }
                             composable(Routes.TERMS) { Dissolving { LegalScreen(LegalPage.Terms) } }
                             composable(Routes.PRIVACY) { Dissolving { LegalScreen(LegalPage.Privacy) } }
                             composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
@@ -817,6 +826,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
             // A team shared into the app or a pokepast.es link: preview, then import and open it. Waits for first run (the share
             // stays in incoming), so the sheet never covers the first-run screens.
             if (!firstRun) data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
+            // Never over first run; it opens on its own only once the data is ready, and at most once per launch.
+            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready)
           } } }
         }
     }

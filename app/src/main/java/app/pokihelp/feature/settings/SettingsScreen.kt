@@ -63,7 +63,10 @@ import app.pokihelp.core.designsystem.screenPadding
 private val themeLabels = listOf("System", "Light", "Dark")
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {}) {
+fun SettingsScreen(
+    vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
+    onOpenUpdate: () -> Unit = {}, onAppCheckAsked: () -> Unit = {},
+) {
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
@@ -82,14 +85,14 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         checkingData = checking, update = update, updaterEnabled = BuildConfig.UPDATER_ENABLED,
         versionName = BuildConfig.VERSION_NAME,
         onTheme = vm::setTheme, onFormat = vm::setFormat,
-        onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true) },
+        onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true); onAppCheckAsked() },
         modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
         onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
         onOpenTerms = onOpenTerms, onOpenPrivacy = onOpenPrivacy,
-        mascot = mascot, onMascot = vm::setMascot,
+        mascot = mascot, onMascot = vm::setMascot, onOpenUpdate = onOpenUpdate,
     )
 }
 
@@ -109,6 +112,7 @@ fun SettingsContent(
     damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
     onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
     mascot: MascotSetting = MascotSetting.LIVELY, onMascot: (MascotSetting) -> Unit = {},
+    onOpenUpdate: () -> Unit = {},
 ) {
     LazyColumn(
         modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.xl),
@@ -164,7 +168,7 @@ fun SettingsContent(
         }
         item {
             SettingsGroup("About", IconMeaning.App, wide) {
-                AppUpdateRow(versionName, updaterEnabled, update, onCheckApp)
+                AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onOpenUpdate)
                 PixelDivider()
                 ReportProblemRow(versionName, onMessage)
                 PixelDivider()
@@ -216,7 +220,7 @@ private fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit) {
 }
 
 @Composable
-private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit) {
+private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit, onOpenUpdate: () -> Unit) {
     ActionSettingRow(
         "${AppIdentity.APP_NAME} by 14bit", aboutLine(versionName, updaterEnabled),
         if (updaterEnabled) SettingButton("Check app", onCheck, enabled = state !is UpdateState.Checking, spokenText = "Check for app update") else null,
@@ -229,10 +233,9 @@ private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: Up
                     Text("Up to date", style = MaterialTheme.pokiType.body)
                 }
                 is UpdateState.Available -> {
-                    val uri = LocalUriHandler.current
                     Text("${AppIdentity.APP_NAME} ${state.release.versionName} is available", style = MaterialTheme.pokiType.body)
-                    // Gold: the one main action on this screen.
-                    PixelButton("Download", { runCatching { uri.openUri(state.release.pageUrl) } }, style = PixelButtonStyle.Primary, spokenText = "Open download page")
+                    // Gold: the one main action on this screen. It opens the update dialog, which downloads and installs here.
+                    PixelButton("Update now", onOpenUpdate, style = PixelButtonStyle.Primary, spokenText = "Update ${AppIdentity.APP_NAME} now")
                     Text(UPDATE_HOW_TO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 is UpdateState.Failed -> {
