@@ -88,3 +88,40 @@ class BestEnabledMoveTest {
         assertTrue(slotMoves(data, slot).isEmpty())
     }
 }
+
+class AwaitPickedUsageTest {
+    private fun best(live: Boolean, withId: Boolean): BestUsage {
+        val mons = if (withId) arrayOf(MetaFixtures.mon("garchomp", 1, 0.4, moves = listOf(Share("earthquake", 0.9)))) else arrayOf(MetaFixtures.mon("incineroar", 1, 0.4))
+        return BestUsage(MetaFixtures.format(*mons), "Smogon", updated = if (live) "2026-12-22" else null)
+    }
+
+    @Test fun waitsForTheLateEmitAfterTheLoadReturns() = kotlinx.coroutines.runBlocking {
+        val flow = kotlinx.coroutines.flow.flow { emit(best(false, false)); kotlinx.coroutines.delay(150); emit(best(true, true)) }
+        val logs = ArrayList<String>()
+        val got = awaitPickedUsage("garchomp", flow, { }, 2000) { m, _ -> logs += m }
+        assertTrue(got!!.live)
+        assertTrue(logs.isEmpty())
+    }
+
+    @Test fun aFailedLoadLogsAndKeepsWhatThereIs() = kotlinx.coroutines.runBlocking {
+        val logs = ArrayList<String>()
+        val got = awaitPickedUsage("garchomp", kotlinx.coroutines.flow.flowOf(best(false, false)), { error("offline") }, 2000) { m, _ -> logs += m }
+        assertTrue(!got!!.live)
+        assertEquals(1, logs.size)
+    }
+
+    @Test fun aHungLoadGivesUpAndLogs() = kotlinx.coroutines.runBlocking {
+        val logs = ArrayList<String>()
+        val got = awaitPickedUsage("garchomp", kotlinx.coroutines.flow.flowOf(best(false, false)), { kotlinx.coroutines.awaitCancellation() }, 200) { m, _ -> logs += m }
+        assertTrue(!got!!.live)
+        assertEquals(1, logs.size)
+    }
+
+    @Test fun theRowNamesTheMoveBehindItsShownDamage() {
+        val t = ThreatSet(MetaFixtures.mon("incineroar", 1, 0.3), TeamSlot(speciesId = "incineroar"), "Incineroar")
+        fun r(m: String, max: Double) = MassRow(t, CalcCell(m, 0.0, max, null, "", VerdictKind.OHKO), null, SpeedCompare(1, 1, Order.TIE))
+        val row = mergeMoveRows(mapOf("a" to listOf(r("a", 10.0)), "b" to listOf(r("b", 20.0))), listOf("a", "b"), setOf("a", "b")).single()
+        assertEquals("b", row.myHit!!.moveId)
+        assertEquals(20.0, row.myHit!!.maxPercent, 0.0)
+    }
+}

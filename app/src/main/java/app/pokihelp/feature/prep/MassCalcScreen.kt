@@ -51,6 +51,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.meta.BestUsage
 import android.util.Log
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.rememberUpdatedState
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.pro.monthText
@@ -139,8 +140,8 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
         val key = picked
         val id = key?.takeIf { it.startsWith("s:") }?.drop(2)
         if (key == null || id == null || doubles == null) return@LaunchedEffect
-        safely { container.meta.loadLiveSetsOf(doubles, listOf(id)) }.onFailure { Log.w("VsMeta", "Live set for $id did not load; using what there is", it) }
-        pickBasis = key to latestUsage
+        val flow = container.meta.bestUsageFlow(data, TOPS.last()).map { it.of(doubles).takeIf { b -> b.format != null } }
+        pickBasis = key to awaitPickedUsage(id, flow, { container.meta.loadLiveSetsOf(doubles, listOf(id)) }, SETTLE_MS) { m, e -> Log.w("VsMeta", m, e) }
     }
     val pickedSpecies = picked?.startsWith("s:") == true
     val setUsage = when {

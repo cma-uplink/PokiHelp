@@ -20,6 +20,14 @@ import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
 import app.pokihelp.core.domain.pro.prep.Goal
 import app.pokihelp.core.domain.pro.prep.KoOdds
@@ -275,4 +283,23 @@ fun massThreatsNote(data: GameData, best: BestUsage?, ids: Collection<String>): 
     }
     return "$sets Unusual sets are not covered. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts. " +
         "Weather and terrain that either Pokémon's ability sets are counted."
+}
+
+/**
+ * The usage a picked Pokémon [id] starts from: runs [load] (its own live set), and collects [usage] until it holds [id]'s set,
+ * or the load fails, or [timeoutMs] passes (then the latest usage: the Smogon file or nothing). Never reads usage before the
+ * load's own re-emit; a failure or the give-up is passed to [log].
+ */
+suspend fun awaitPickedUsage(id: String, usage: Flow<BestUsage?>, load: suspend () -> Unit, timeoutMs: Long, log: (String, Throwable?) -> Unit): BestUsage? = coroutineScope {
+    var latest: BestUsage? = null
+    val failed = MutableStateFlow(false)
+    val job = launch {
+        try { load() } catch (e: CancellationException) { throw e } catch (e: Exception) { log("Live set for $id did not load; using what there is", e); failed.value = true }
+    }
+    val done = withTimeoutOrNull(timeoutMs) {
+        combine(usage, failed) { u, f -> u to f }.onEach { latest = it.first }.first { (u, f) -> f || usageMon(u?.format, id) != null }
+    }
+    if (done == null) log("Live set for $id was not ready after $timeoutMs ms; using what there is", null)
+    job.cancel()
+    latest
 }
