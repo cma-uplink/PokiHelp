@@ -26,8 +26,6 @@ import kotlinx.serialization.json.JsonArray
 
 enum class BattleFormat { DOUBLES, SINGLES }
 
-/** Showdown's limit on user names. */
-const val SHOWDOWN_NAME_MAX = 18
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
@@ -45,6 +43,9 @@ data class UpdatePromptPrefs(val lastPrompt: Long?, val skippedCode: Int?)
 
 /** What a restore added to the settings file. */
 data class SettingsAdded(val favorites: Int, val settings: Int, val shiny: Int = 0)
+
+/** Settings keys no screen reads any more: [Preferences.dropRetiredKeys] removes them. */
+internal val RETIRED_KEYS = listOf(stringPreferencesKey("showdown_name"))
 
 class Preferences(
     private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default,
@@ -72,7 +73,6 @@ class Preferences(
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
     private val proModeKey = booleanPreferencesKey("pro_mode")
-    private val showdownNameKey = stringPreferencesKey("showdown_name")
     private val teamTabsKey = stringPreferencesKey("team_tabs")
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
@@ -134,10 +134,6 @@ class Preferences(
     val proMode: Flow<Boolean> = data.map { it[proModeKey] ?: false }.distinctUntilChanged()
     suspend fun setProMode(v: Boolean) = edit { it[proModeKey] = v }
 
-    /** The user's Showdown name, to find their side in replays; stays on the phone. "" when not set. */
-    val showdownName: Flow<String> = data.map { it[showdownNameKey] ?: "" }.distinctUntilChanged()
-    suspend fun setShowdownName(v: String) = edit { it[showdownNameKey] = v.trim().take(SHOWDOWN_NAME_MAX) }
-
     /** The team page's open tab per team, as "id=TAB" lines, newest first. */
     suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')
     suspend fun setTeamTab(teamId: String, tab: String) = edit { p ->
@@ -190,6 +186,15 @@ class Preferences(
         val now = data.first()
         if (now[formatAskedKey] != null || now[picturesOfferedKey] != null) return // the usual launch: no write
         markFirstRunDoneForUpgradeEdit()
+    }
+
+    /**
+     * Removes keys no screen reads any more: "showdown_name" (the Showdown name for the removed replay review). Reads first and writes
+     * only when one is there, so the usual launch writes nothing. backup() lists its keys, so these never reached a backup anyway.
+     */
+    suspend fun dropRetiredKeys() {
+        if (RETIRED_KEYS.none { it in data.first() }) return
+        edit { p -> RETIRED_KEYS.forEach { p.remove(it) } }
     }
 
     private suspend fun markFirstRunDoneForUpgradeEdit() = edit { p ->
@@ -250,7 +255,7 @@ class Preferences(
     )
     private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
 
-    /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */
+    /** Null when the file can't be read. Only settings the user changed. */
     suspend fun backup(): SettingsBackup? = try {
         val p = store.data.first()
         SettingsBackup((textSettings.keys + switchSettings).mapNotNull { k -> p[k]?.let { k.name to it.toString() } }.toMap(), p[favoritesKey].orEmpty(), p[savedCalcsKey], p[shinyKey].orEmpty())

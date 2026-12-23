@@ -1,6 +1,10 @@
 package app.pokihelp.feature.calc
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
@@ -106,6 +110,14 @@ interface CalcActions {
 private const val SAVE_DEBOUNCE_MS = 500L
 
 /**
+ * The one calc per data version, kept in [owner]: the app's (activity's) owner, not a back stack entry's. The Calc tab and a Calc
+ * pushed on top of a sub-screen by a handoff (Open in calc) are then the same calc, so the tab, Home's "continue calc" card
+ * (last_calc) and the prep tools never disagree, and a handed-off set is still there after Back. [create] runs only the first time.
+ */
+fun calcViewModelIn(owner: ViewModelStoreOwner, data: GameData, create: () -> CalcViewModel): CalcViewModel =
+    ViewModelProvider.create(owner.viewModelStore, viewModelFactory { initializer { create() } })["calc-${data.dataVersion}", CalcViewModel::class]
+
+/**
  * Runs [block] once while [open] is true: the screen leaving cancels it, and coming back starts it again, so a view model kept
  * on the back stack never starts work for a screen the user is not on. A failure counts as done: the Smogon numbers stay.
  */
@@ -141,6 +153,7 @@ class CalcViewModel(
     private var best: BestUsagePair? = null
     private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
     private val screenOpen = MutableStateFlow(true) // its screen makes it, so it starts open
+    private val openScreens = java.util.concurrent.atomic.AtomicInteger(0) // the Calc tab and a pushed Calc can both be started for a moment
     private val roster = calcRoster(data)
     private val attackers = attackerRoster(data, roster)
     private val _state = MutableStateFlow<CalcUiState?>(null)
@@ -183,8 +196,14 @@ class CalcViewModel(
             .launchIn(viewModelScope)
     }
 
-    /** The calc screen is shown (true) or left (false): the live-set load waits only while it is shown. */
-    fun onScreen(open: Boolean) { screenOpen.value = open }
+    /**
+     * A calc screen is shown (true) or left (false): the live-set load waits only while one is shown. Counted, because the Calc tab
+     * and a Calc pushed by a handoff share this view model ([calcViewModelIn]) and one can start before the other stops.
+     */
+    fun onScreen(open: Boolean) {
+        val n = if (open) openScreens.incrementAndGet() else openScreens.updateAndGet { (it - 1).coerceAtLeast(0) }
+        screenOpen.value = n > 0
+    }
 
     private fun build(inputs: CalcInputs) = buildState(withLegalStatuses(inputs, data), data, roster, attackers, best)
     private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { s -> s?.let { build(change(it.inputs)) } }

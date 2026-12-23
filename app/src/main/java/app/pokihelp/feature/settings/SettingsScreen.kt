@@ -19,9 +19,7 @@ import app.pokihelp.feature.teams.copyText
 import android.os.Build
 import androidx.compose.ui.platform.LocalUriHandler
 
-import app.pokihelp.core.data.SHOWDOWN_NAME_MAX
 import app.pokihelp.feature.promode.PRO_MODE_READY
-import app.pokihelp.feature.replay.REPLAY_READY
 import app.pokihelp.feature.teams.PixelTextBox
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,7 +86,6 @@ fun SettingsScreen(
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
     val damage by vm.prefs.damage.collectAsStateWithLifecycle(SettingsDamage.NONE)
-    val showdownName by vm.prefs.showdownName.collectAsStateWithLifecycle(null)
     val notifyUpdate by vm.prefs.notifyUpdate.collectAsStateWithLifecycle(false)
     val notifyRegulation by vm.prefs.notifyRegulation.collectAsStateWithLifecycle(false)
     val notifyWatchlist by vm.prefs.notifyWatchlist.collectAsStateWithLifecycle(false)
@@ -104,7 +101,7 @@ fun SettingsScreen(
         modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow, onStopPictures = vm::stopPictures,
-        proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
+        proMode = proMode, onProMode = vm::setProMode,
         onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
         onOpenTerms = onOpenTerms, onOpenPrivacy = onOpenPrivacy,
         mascot = mascot, onMascot = vm::setMascot, onOpenUpdate = onOpenUpdate,
@@ -170,7 +167,6 @@ fun SettingsContent(
     pictures: OfflineStatus, onDownloadPictures: () -> Unit,
     modifier: Modifier = Modifier,
     proMode: Boolean = false, onProMode: (Boolean) -> Unit = {},
-    showdownName: String? = null, onShowdownName: (String) -> Unit = {}, // null until loaded
     onMessage: (String) -> Unit = {},
     damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
     onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
@@ -214,10 +210,6 @@ fun SettingsContent(
                 if (PRO_MODE_READY) {
                     PixelDivider()
                     SwitchSettingRow("Pro mode", "Denser screens with more numbers. Text and buttons keep their size.", proMode, onProMode)
-                }
-                if (REPLAY_READY && showdownName != null) {
-                    PixelDivider()
-                    ShowdownNameRow(showdownName, onShowdownName)
                 }
             }
         }
@@ -268,17 +260,6 @@ internal const val ALERTS_NOTE = "Checks about every 12 hours for a new version,
 internal val mascotLabels = listOf("Lively", "Quiet", "Off")
 
 internal const val MASCOT_ROW_SUBTITLE = "Quiet: blinks only, tips on tap"
-
-/** Your Showdown name, kept on the phone; replay review uses it to find your side. Typed text stays as typed, saved trimmed. */
-@Composable
-private fun ShowdownNameRow(initial: String, onSave: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf(initial) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Showdown name", style = MaterialTheme.pokiType.body)
-        PixelTextBox(text, { v -> text = v.take(SHOWDOWN_NAME_MAX); onSave(text) }, "Showdown name", "Your name on Showdown")
-        Text("Your name on Showdown, to find your side in replays", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
 
 /**
  * Status as an icon plus words. While pictures are still to come, the bar, the progress line (one line: it shrinks, then ends
@@ -440,5 +421,5 @@ private fun SettingsPreview(
 fun settingsFreshRemoves(d: SettingsDamage): String? = when (d) {
     SettingsDamage.NONE -> null
     SettingsDamage.SAVED_CALCS -> "your saved calcs"
-    SettingsDamage.WHOLE_FILE -> "your saved calcs, favorites, settings, Showdown name, recent calcs, recent Pokémon and recent searches"
+    SettingsDamage.WHOLE_FILE -> "your saved calcs, favorites, settings, recent calcs, recent Pokémon and recent searches"
 }

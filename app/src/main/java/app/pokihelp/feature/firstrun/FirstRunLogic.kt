@@ -15,7 +15,7 @@ fun firstRunStep(formatAsked: Boolean, viewAsked: Boolean, picturesOffered: Bool
 }
 
 /**
- * Launcher shortcuts and shared replay links act only once first run is done: until then the app sits under the first-run
+ * Launcher shortcuts act only once first run is done: until then the app sits under the first-run
  * overlay (and before the step is known, the NavHost has no graph yet). Null is "not loaded yet".
  */
 fun shouldHandleExternalNav(step: FirstRunStep?): Boolean = step == FirstRunStep.DONE

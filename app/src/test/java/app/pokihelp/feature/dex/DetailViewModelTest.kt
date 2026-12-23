@@ -86,7 +86,7 @@ class DetailViewModelTest {
         val vm = vm()
         vm.onSp(32)
         vm.onNature(Nature.ADAMANT)
-        assertEquals(StatRow(Stat.ATK, 200, 150, 130), atk(vm))
+        assertEquals(StatRow(Stat.ATK, 200, 150, 130, 182), atk(vm))
         assertEquals(34, vm.state.value.spLeft)
         assertEquals("Adamant", vm.state.value.nature?.displayName)
         vm.onNature(Nature.HARDY)

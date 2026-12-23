@@ -10,7 +10,7 @@ class StartFreshTextTest {
         assertNull(settingsFreshRemoves(SettingsDamage.NONE))
         assertEquals("your saved calcs", settingsFreshRemoves(SettingsDamage.SAVED_CALCS))
         assertEquals(
-            "your saved calcs, favorites, settings, Showdown name, recent calcs, recent Pokémon and recent searches",
+            "your saved calcs, favorites, settings, recent calcs, recent Pokémon and recent searches",
             settingsFreshRemoves(SettingsDamage.WHOLE_FILE),
         )
     }

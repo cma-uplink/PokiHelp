@@ -11,7 +11,7 @@ class MatchFinderStillPlacedTest {
 
     @Test fun theFinderKeepsEveryPart() {
         for (piece in listOf("HelpInTopBar(MatchFinderHelp)", "typesPhrase(", "Your team is weak to", "Owned first", "Count abilities",
-            "Pick one or more types to see matches", "No matches", "best matches first", "stickyHeader(", "finderReason(", "Show Pokémon that"))
+            "Pick a Pokémon above, or tap one of today's top threats.", "Which Pokémon gives you trouble?", "From your teams", "Pick types instead", "SpeciesPickerSheet(", "No matches", "best matches first", "stickyHeader(", "finderReason(", "Show Pokémon that"))
             assertTrue("MatchFinderScreen lost $piece", piece in finder)
     }
 }

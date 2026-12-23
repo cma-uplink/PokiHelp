@@ -208,7 +208,7 @@ fun KoOddsScreen(data: GameData) {
     ) {
         if (!pinned) KoResult(noMove, failed, o, notes)
         SectionCard("Target") {
-            SetHeader(data, defender, "From the calc", onChange = { picking = "defender" })
+            SetHeader(data, defender, "From your calc", onChange = { picking = "defender" })
         }
         SectionCard("Turn 1") {
             TurnHits(data, hits1, onMove = { moveFor = "t1:$it" }, onRemove = { i -> st.turn1 = st.turn1.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t1" })

@@ -206,7 +206,7 @@ class LiveUsageScreensTest {
     /** Every feature that needs sets reads bestUsage (live once its sets are held, else the Smogon file), never the file directly. */
     @Test fun featuresWithSetsReadBestUsage() = runBlocking {
         val migrated = listOf(
-            "feature/calc/CalcScreen.kt", "feature/replay/ReplayScreen.kt", "feature/drills/DrillsScreen.kt", "feature/export/TeamSheetScreen.kt",
+            "feature/calc/CalcScreen.kt", "feature/drills/DrillsScreen.kt", "feature/export/TeamSheetScreen.kt",
             "feature/speed/SpeedScreen.kt", "feature/dex/ItemPage.kt", "feature/dex/SearchUi.kt", "feature/teams/CounterScreen.kt", "feature/prep/MassCalcScreen.kt",
             "feature/prep/OptimizerScreen.kt", "feature/tracker/TrackerScreen.kt",
         )

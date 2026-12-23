@@ -16,6 +16,16 @@ class MatchFinderLogicTest {
         findByMatchup(data, roster, types, mode, abilities, owned, ownedFirst)
     private fun List<FinderRow>.ids() = map { it.species.id }
 
+    // Final review M3: the chips stay on screen while a pick loads or has types only, so their credit stays too.
+    @Test fun theChipsKeepTheirCreditUntilThePickHasItsOwn() {
+        val chips = FinderSuggestions(listOf("garchomp"), "Battle data provided by Pokémon Champions Battle Data · Dec 22", live = true)
+        assertEquals(chips.source, finderCreditLine(null, chips))
+        assertEquals(chips.source, finderCreditLine(FinderPick("garchomp", PickBasis.LOADING), chips))
+        assertEquals(chips.source, finderCreditLine(FinderPick("garchomp", PickBasis.TYPES_ONLY), chips))
+        assertEquals("Smogon · Nov 2026", finderCreditLine(FinderPick("garchomp", PickBasis.WITH_MOVES, "Smogon · Nov 2026"), chips))
+        assertNull(finderCreditLine(FinderPick("garchomp", PickBasis.TYPES_ONLY), FinderSuggestions(emptyList(), "", live = false)))
+    }
+
     @Test fun routeArgumentsKeepKnownTypesInOrderAndDefaultTheMode() {
         assertEquals(listOf("Ground", "Ice"), knownTypes(Routes.typesArg("ground, Ice,,Shadow,GROUND")))
         assertEquals(emptyList<String>(), knownTypes(Routes.typesArg(null)))
@@ -25,7 +35,8 @@ class MatchFinderLogicTest {
         assertEquals(FinderMode.WEAK, FinderMode.parse("weak"))
         FinderMode.entries.forEach { assertEquals(it, FinderMode.parse(it.arg)) } // every mode survives the route
         // From a team only the open (first) type starts selected; from the Dex every given type does.
-        assertEquals(FinderChoice(FinderMode.RESIST, listOf("Ground")), initialChoice(listOf("Ground", "Ice", "Fire"), "resist", "t1"))
+        // Types in the route open the sentence (advanced); the bare screen is Pokémon-first.
+        assertEquals(FinderChoice(FinderMode.RESIST, listOf("Ground"), advanced = true), initialChoice(listOf("Ground", "Ice", "Fire"), "resist", "t1"))
         assertEquals(listOf("Ground", "Ice"), initialChoice(listOf("ground", "ice", "bogus"), null, null).selected)
         assertEquals(FinderChoice(FinderMode.RESIST, emptyList()), initialChoice(emptyList(), null, null))
     }

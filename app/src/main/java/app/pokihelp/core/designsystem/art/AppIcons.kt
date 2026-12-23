@@ -39,8 +39,6 @@ enum class IconMeaning {
     Matchup,
     /** Battle tracker. */
     Tracker,
-    /** Replay review. */
-    Replay,
     /** Spread optimizer. */
     Optimizer,
     /** Vs the meta: one Pokémon against the top threats. */

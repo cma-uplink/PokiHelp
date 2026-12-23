@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +44,14 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.natureButtonLabel
 import app.pokihelp.core.designsystem.components.statMark
+import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.designsystem.components.StatBar
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.feature.ranked.OneLineText
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.groupsShowSymbols
@@ -68,16 +76,20 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbilit
     val t = MaterialTheme.pokiType
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Level 50 · Champions", Modifier.weight(1f), style = t.caption, color = ink)
-            Text("Base", style = t.caption, color = ink)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.width(STAT_NAME_WIDTH))
+            OneLineText("Base", Modifier.width(STAT_NUMBER_WIDTH), style = t.caption, color = ink, textAlign = TextAlign.End)
+            OneLineText("Level 50 · Champions", Modifier.weight(1f), style = t.caption, color = ink)
+            OneLineText("Lv 50", Modifier.width(STAT_NUMBER_WIDTH), style = t.caption, color = ink, textAlign = TextAlign.End)
         }
         state.stats.forEach { StatLine(it) }
+        StatLegend(statLegendKinds(state.stats))
         Column {
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().heightIn(min = 35.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Base stat total", Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.SemiBold))
-                Text("${state.bst}", style = t.numberDense.copy(fontWeight = FontWeight.Bold))
+            Row(Modifier.fillMaxWidth().heightIn(min = 35.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OneLineText("Total", Modifier.width(STAT_NAME_WIDTH), style = t.body.copy(fontWeight = FontWeight.SemiBold))
+                OneLineText("${state.bst}", Modifier.width(STAT_NUMBER_WIDTH), style = t.numberDense.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.End)
+                OneLineText("Base stat total", Modifier.weight(1f), style = t.caption, color = ink)
             }
         }
         PixelCard(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp), contentGap = 0.dp) {
@@ -120,21 +132,55 @@ private fun statName(s: Stat) = when (s) {
     Stat.SPA -> "Special Attack"; Stat.SPD -> "Special Defense"; Stat.SPE -> "Speed"
 }
 
+private val STAT_NAME_WIDTH = 48.dp
+private val STAT_NUMBER_WIDTH = 52.dp
+
+/** The bars' key: only the parts that apply, one line (shrinks to a floor, then ends in an ellipsis), squares in the bar colours. */
+@Composable
+private fun StatLegend(kinds: List<BarSegmentKind>) {
+    if (kinds.isEmpty()) return
+    val p = MaterialTheme.pokiColors
+    val err = MaterialTheme.colorScheme.error
+    val text = buildAnnotatedString {
+        kinds.forEachIndexed { i, k ->
+            if (i > 0) append("  ")
+            val (color, label) = when (k) {
+                BarSegmentKind.BASE -> p.value to "Stat"
+                BarSegmentKind.SP -> p.success to "Stat Points"
+                BarSegmentKind.NATURE_UP -> p.accentStep to "Nature +10%"
+                else -> err to "Nature \u221210%"
+            }
+            withStyle(SpanStyle(color = color)) { append("\u25A0") }
+            append(" $label")
+        }
+    }
+    OneLineText(text, Modifier.fillMaxWidth().heightIn(min = 20.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 @Composable
 private fun StatLine(row: StatRow) {
-    val raised = row.value > row.zeroSp
+    val raised = row.value > row.withSp
+    val lowered = row.value < row.withSp
     val t = MaterialTheme.pokiType
+    val numberColor = when {
+        raised -> MaterialTheme.pokiColors.warning // amber, text-safe in both modes: the same "nature gain" meaning as the gold bar part
+        lowered -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val note = (if (row.value > row.zeroSp) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") +
+        (if (raised) ", nature raises it" else if (lowered) ", nature lowers it" else "")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 28.dp).clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}" + (if (raised) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") },
+        Modifier.fillMaxWidth().heightIn(min = 28.dp).clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}$note" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(row.stat.short, Modifier.widthIn(min = 32.dp), style = t.body)
-        Text(
-            "${row.value}", Modifier.widthIn(min = 30.dp), style = t.numberDense.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.End,
-            color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
-        )
-        StatBar(row.zeroSp, row.value, Modifier.weight(1f))
-        Text("${row.base}", Modifier.widthIn(min = 30.dp), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        OneLineText(row.stat.short, Modifier.width(STAT_NAME_WIDTH), style = t.body)
+        OneLineText("${row.base}", Modifier.width(STAT_NUMBER_WIDTH), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        StatBar(row.segments(), Modifier.weight(1f))
+        val shown = buildAnnotatedString {
+            if (raised || lowered) withStyle(SpanStyle(fontSize = t.numberDense.fontSize * 0.7f)) { append(if (raised) "\u25B2" else "\u25BC") }
+            append("${row.value}")
+        }
+        OneLineText(shown, Modifier.width(STAT_NUMBER_WIDTH), style = t.numberDense.copy(fontWeight = FontWeight.Bold), color = numberColor, textAlign = TextAlign.End)
     }
 }
 
