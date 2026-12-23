@@ -74,7 +74,7 @@ fun FirstRunPicturesScreen(total: Int?, approxMb: Int?, onDownload: () -> Unit, 
 }
 
 @Composable
-private fun FirstRunColumn(content: @Composable () -> Unit) {
+internal fun FirstRunColumn(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()).padding(vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),

@@ -62,6 +62,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val teamTabsKey = stringPreferencesKey("team_tabs")
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
+    private val viewAskedKey = booleanPreferencesKey("view_asked")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -126,6 +127,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     /** First-run screens already answered: the format question, then the offline-pictures offer. */
     val formatAsked: Flow<Boolean> = data.map { it[formatAskedKey] ?: false }.distinctUntilChanged()
     val picturesOffered: Flow<Boolean> = data.map { it[picturesOfferedKey] ?: false }.distinctUntilChanged()
+    val viewAsked: Flow<Boolean> = data.map { it[viewAskedKey] ?: false }.distinctUntilChanged()
+    /** The first-run view answer: writes the Pro mode preference and the flag in one edit. */
+    suspend fun setViewChoice(pro: Boolean) = edit { it[proModeKey] = pro; it[viewAskedKey] = true }
     suspend fun setFormatAsked() = edit { it[formatAskedKey] = true }
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
 
@@ -137,7 +141,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     }
 
     private suspend fun markFirstRunDoneForUpgradeEdit() = edit { p ->
-        if (p[formatAskedKey] == null && p[picturesOfferedKey] == null) { p[formatAskedKey] = true; p[picturesOfferedKey] = true }
+        if (p[formatAskedKey] == null && p[picturesOfferedKey] == null) { p[formatAskedKey] = true; p[viewAskedKey] = true; p[picturesOfferedKey] = true }
     }
 
     suspend fun setFormat(v: BattleFormat) = edit { it[formatKey] = v.name }

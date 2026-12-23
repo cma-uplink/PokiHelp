@@ -213,6 +213,7 @@ import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.feature.firstrun.FirstRunFormatScreen
 import app.pokihelp.feature.firstrun.FirstRunPicturesScreen
 import app.pokihelp.feature.firstrun.FirstRunStep
+import app.pokihelp.feature.firstrun.ViewChoiceScreen
 import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
 import app.pokihelp.feature.firstrun.firstRunStep
 import app.pokihelp.feature.firstrun.isUpgrade
@@ -374,7 +375,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val step by produceState<FirstRunStep?>(null, prefs, firstInstallTime, lastUpdateTime) {
         // An update over an older install skips the first-run screens. Written before the flags are read, so the step waits for it.
         if (isUpgrade(firstInstallTime, lastUpdateTime)) prefs.markFirstRunDoneForUpgrade()
-        combine(prefs.formatAsked, prefs.picturesOffered, ::firstRunStep).collect { value = it }
+        combine(prefs.formatAsked, prefs.viewAsked, prefs.picturesOffered, ::firstRunStep).collect { value = it }
     }
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
@@ -795,6 +796,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         // keeps taps from reaching Home underneath.
                         if (firstRun) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}) {
                             if (current == FirstRunStep.FORMAT) FirstRunFormatScreen(onPick = { f -> scope.launch { prefs.setFormat(f); prefs.setFormatAsked() } })
+                            else if (current == FirstRunStep.VIEW) ViewChoiceScreen(onPick = { pro -> scope.launch { prefs.setViewChoice(pro) } })
                             else {
                                 // Download now's full count, from the data; no count line until the data has loaded.
                                 val offer = remember(data) { data?.let(::offlinePictureCount) }
