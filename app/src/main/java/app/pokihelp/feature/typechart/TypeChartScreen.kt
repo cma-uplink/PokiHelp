@@ -5,11 +5,9 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.components.groupsShowSymbols
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +20,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,7 +40,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -60,7 +66,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.PixelShapes
@@ -71,17 +76,19 @@ import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.CheckBadge
+import app.pokihelp.core.designsystem.components.SelectedEdge
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
@@ -97,21 +104,14 @@ val TypeChartHelp = HelpTopic(
     "Dragon + Ground (Garchomp) takes ×4 from Ice and ×0 from Electric.",
 )
 
-/** Matrix cell side; the cells touch, so any tap lands on one. The quick lookup above gives the same answers with 48dp targets. */
-private val CELL = 40.dp
-private val AXIS_W = 48.dp
-private val AXIS_H = 40.dp
-/** The pinned readout is one fixed line, so a trace never moves the rows and landscape keeps room for the matrix. */
+/** The pinned readout is at least one line, so a trace rarely moves the rows and landscape keeps room for the matrix. */
 private val READOUT_H = 40.dp
-/** Axis and tile labels: 12sp (labels, not body text). */
-private const val LABEL_STEP = 12f / LabelSp
 private val LINE = 1.dp
-private val TILE_H = 40.dp
+private val TILE_H = 48.dp
 private val TILE_PAD = 6.dp
+private val GRID_GAP = 4.dp
 /** A result row's badge (44dp, a little more for "×½") and gap, beside its chips. */
 private val RESULT_INSET = 60.dp
-/** Symbols over a name in the 40dp tiles and axes: at most 16dp drawn, over a 12sp label that stops growing at 1.15x. */
-private val TILE_SYMBOL = 14.dp
 
 /** Type chart sub-screen. Picks and the traced row/column survive rotation. */
 @Composable
@@ -137,11 +137,13 @@ fun TypeChartContent(
     chart: TypeChart, attackingMode: Boolean, defending: List<String>, attacking: String?, row: Int, col: Int,
     onMode: (Boolean) -> Unit, onPick: (String) -> Unit, onTrace: (Int, Int) -> Unit, modifier: Modifier = Modifier,
 ) {
-    val pan = rememberScrollState() // shared by the column axis and every row, so they pan as one
     val wide = LocalWidthClass.current != WidthClass.Compact
     HelpInTopBar(TypeChartHelp)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    // 18 types plus the axis column share the width: no sideways scroll.
+    val cell = matrixCellDp(maxWidth.value - 2 * screenPadding().value).dp
     LazyColumn(
-        modifier.fillMaxSize(),
+        Modifier.fillMaxSize(),
         // No top padding: the sticky header pins at the very top, so no strip of rows shows above it.
         contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
     ) {
@@ -158,9 +160,10 @@ fun TypeChartContent(
                     ResultsCard(chart, attackingMode, picked, Modifier.weight(1f))
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    TypeGrid(picked, attackingMode, onPick, Modifier)
+                // Results first: the answer sits under the segmented control, the picker below it.
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ResultsCard(chart, attackingMode, picked, Modifier)
+                    TypeGrid(picked, attackingMode, onPick, Modifier)
                 }
             }
         }
@@ -173,31 +176,32 @@ fun TypeChartContent(
                 )
             }
         }
-        stickyHeader(key = "matrix-head") { MatrixHead(chart, row, col, pan, onTrace) }
-        items(ALL_TYPES.size, key = { "row-$it" }) { r -> MatrixRow(chart, r, row, col, pan, onTrace) }
+        stickyHeader(key = "matrix-head") { MatrixHead(chart, row, col, cell, onTrace) }
+        items(ALL_TYPES.size, key = { "row-$it" }) { r -> MatrixRow(chart, r, row, col, cell, onTrace) }
         item(key = "legend") { Legend(Modifier.padding(top = Rhythm.block)) }
+    }
     }
 }
 
 /** The quick-lookup picker: type tiles in as many columns as the widest name allows. Picked tiles are full colour, pressed in, with a check. */
 @Composable
 private fun TypeGrid(picked: List<String>, attackingMode: Boolean, onPick: (String) -> Unit, modifier: Modifier) {
-    val style = MaterialTheme.pokiType.label.scaledBy(LABEL_STEP)
+    val style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.02).em)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val widest = remember(style, density) { ALL_TYPES.maxOf { measurer.measure(it.uppercase(), style, softWrap = false).size.width } }
+    val widest = remember(style, density) { ALL_TYPES.maxOf { measurer.measure(it, style, softWrap = false).size.width } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             if (attackingMode) "Pick the attacking type" else "Pick up to 2 defending types",
             style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val tile = with(density) { widest.toDp() } + TILE_PAD * 2
-            val cols = gridColumns(maxWidth.value, tile.value, Spacing.sm.value)
-            Column {
+            val layout = typePickerLayout(maxWidth.value, with(density) { widest.toDp() }.value, GRID_GAP.value)
+            val cols = layout.columns
+            Column(verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
                 ALL_TYPES.chunked(cols).forEach { chunk ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        chunk.forEach { t -> TypeTile(t, t in picked, attackingMode, style, Modifier.weight(1f)) { onPick(t) } }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GRID_GAP)) {
+                        chunk.forEach { t -> TypeTile(t, t in picked, attackingMode, layout.stacked, style, Modifier.weight(1f)) { onPick(t) } }
                         repeat(cols - chunk.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -207,22 +211,34 @@ private fun TypeGrid(picked: List<String>, attackingMode: Boolean, onPick: (Stri
 }
 
 @Composable
-private fun TypeTile(type: String, on: Boolean, single: Boolean, style: TextStyle, modifier: Modifier, onClick: () -> Unit) {
+private fun TypeTile(type: String, on: Boolean, single: Boolean, stacked: Boolean, style: TextStyle, modifier: Modifier, onClick: () -> Unit) {
     val tc = LocalPokiTypeColors.current[type]
     val ink = if (on) tc.onChip else tc.onTint
     PixelSurface(
         // Single pick (Attacking) reads as a radio button, multi pick as a checkbox.
-        if (single) modifier.semantics { selected = on } else modifier, shape = PixelShapes.c2, color = if (on) tc.chip else tc.tint, contentColor = ink,
-        border = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+        if (single) modifier.semantics { selected = on } else modifier, shape = PixelShapes.c4, color = if (on) tc.chip else tc.tint, contentColor = ink,
+        border = MaterialTheme.colorScheme.outline,
         shadow = 2.dp, pressed = on, onClick = onClick, role = if (single) Role.RadioButton else Role.Checkbox, tileHeight = TILE_H,
         toggleState = if (single) null else ToggleableState(on), feedback = Feedback.Select,
     ) {
-        // The symbol sits over the name, so the columns stay as wide as the names alone need.
-        Column(Modifier.align(Alignment.Center).padding(horizontal = TILE_PAD), horizontalAlignment = Alignment.CenterHorizontally) {
-            TypeIcon(type, size = TILE_SYMBOL)
-            Text(type.uppercase(), Modifier.semantics { contentDescription = type }, style = style, color = ink, softWrap = false, maxLines = 1)
+        val name: @Composable () -> Unit = {
+            Text(type, Modifier.semantics { contentDescription = type }, style = style, color = ink, softWrap = false, maxLines = 1)
         }
-        if (on) CheckBadge()
+        if (stacked) {
+            Column(Modifier.align(Alignment.Center).padding(horizontal = TILE_PAD), horizontalAlignment = Alignment.CenterHorizontally) {
+                TypeIcon(type, size = 16.dp)
+                name()
+            }
+        } else {
+            Row(Modifier.align(Alignment.Center).padding(horizontal = TILE_PAD), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                TypeIcon(type, size = 16.dp)
+                name()
+            }
+        }
+        if (on) {
+            SelectedEdge(PixelShapes.c4)
+            CheckBadge()
+        }
     }
 }
 
@@ -231,7 +247,10 @@ private fun TypeTile(type: String, on: Boolean, single: Boolean, style: TextStyl
 private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<String>, modifier: Modifier) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    PixelCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    PixelCard(
+        modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        kind = CardKind.Hero, band = MaterialTheme.colorScheme.outlineVariant,
+    ) {
         TypeChipFlow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }, gap = Spacing.sm, lineGap = Spacing.xs) {
             Text(if (attackingMode) "Damage dealt by" else "Damage taken by", style = t.cardTitle)
             picked.forEach { TypeChip(it, size = ChipSize.Full) }
@@ -267,14 +286,14 @@ private fun ResultRow(m: Double, word: String, types: List<String>, symbols: Boo
     }
 }
 
-/** Sticky: one fixed line of what the trace shows (the full text goes to TalkBack), then the defending axis (pans with the rows). */
+/** Sticky: the readout (full text goes to TalkBack), then the defending axis, one cell per type. */
 @Composable
-private fun MatrixHead(chart: TypeChart, row: Int, col: Int, pan: ScrollState, onTrace: (Int, Int) -> Unit) {
+private fun MatrixHead(chart: TypeChart, row: Int, col: Int, cell: Dp, onTrace: (Int, Int) -> Unit) {
     val t = MaterialTheme.pokiType
     val full = traceText(chart, row, col)
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
         Row(
-            Modifier.fillMaxWidth().height(READOUT_H).clearAndSetSemantics { contentDescription = full; liveRegion = LiveRegionMode.Polite },
+            Modifier.fillMaxWidth().heightIn(min = READOUT_H).clearAndSetSemantics { contentDescription = full; liveRegion = LiveRegionMode.Polite },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (row >= 0 && col >= 0) {
@@ -291,40 +310,53 @@ private fun MatrixHead(chart: TypeChart, row: Int, col: Int, pan: ScrollState, o
                 )
             }
         }
-        Row(Modifier.background(MaterialTheme.colorScheme.outlineVariant)) {
-            Spacer(Modifier.size(AXIS_W + LINE, AXIS_H))
-            Row(Modifier.horizontalScroll(pan), horizontalArrangement = Arrangement.spacedBy(LINE)) {
-                ALL_TYPES.forEachIndexed { i, type -> AxisTile(type, "defending", i == col, Modifier.size(CELL, AXIS_H)) { onTrace(-1, i) } }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Row(Modifier.width(cell * 19).tableEdge(MaterialTheme.colorScheme.outline, top = true, bottom = false)) {
+                Spacer(Modifier.size(cell, 24.dp)) // the corner
+                ALL_TYPES.forEachIndexed { i, type -> AxisTile(type, "defending", i == col, Modifier.size(cell, 24.dp)) { onTrace(-1, i) } }
             }
         }
     }
 }
 
-/** One matrix row. TalkBack gets one summary per row (with a trace action) instead of 18 cells and a scroll container. */
+/** One matrix row. TalkBack gets one summary per row (with a trace action) instead of 18 cells. */
 @Composable
-private fun MatrixRow(chart: TypeChart, r: Int, row: Int, col: Int, pan: ScrollState, onTrace: (Int, Int) -> Unit) {
+private fun MatrixRow(chart: TypeChart, r: Int, row: Int, col: Int, cell: Dp, onTrace: (Int, Int) -> Unit) {
     val atk = ALL_TYPES[r]
     val tracing = row >= 0 || col >= 0
     val spoken = remember(chart, atk) { rowSpoken(chart, atk) }
     val fire = rememberFeedback()
-    Row(
-        Modifier.background(MaterialTheme.colorScheme.outlineVariant).padding(top = LINE).clearAndSetSemantics {
+    Box(
+        Modifier.fillMaxWidth().clearAndSetSemantics {
             contentDescription = spoken
             selected = r == row
             onClick("Trace this row") { onTrace(r, -1); true }
         },
+        contentAlignment = Alignment.TopCenter,
     ) {
-        AxisTile(atk, "attacking", r == row, Modifier.size(AXIS_W, CELL)) { onTrace(r, -1) }
-        Spacer(Modifier.width(LINE))
-        Row(Modifier.horizontalScroll(pan), horizontalArrangement = Arrangement.spacedBy(LINE)) {
+        // One tall cell at 1.3× makes the whole row tall: the children fill the Row's intrinsic height.
+        Row(Modifier.width(cell * 19).height(IntrinsicSize.Min).tableEdge(MaterialTheme.colorScheme.outline, top = false, bottom = r == ALL_TYPES.lastIndex)) {
+            AxisTile(atk, "attacking", r == row, Modifier.width(cell).fillMaxHeight()) { onTrace(r, -1) }
             ALL_TYPES.forEachIndexed { c, def ->
-                Cell(multiplier(chart, atk, listOf(def)), dim = tracing && r != row && c != col, picked = r == row && c == col) { fire(Feedback.Select); onTrace(r, c) }
+                Cell(
+                    multiplier(chart, atk, listOf(def)), dim = tracing && r != row && c != col, picked = r == row && c == col,
+                    modifier = Modifier.width(cell).heightIn(min = 21.dp).fillMaxHeight(),
+                ) { fire(Feedback.Select); onTrace(r, c) }
             }
         }
     }
 }
 
-/** A type-coloured axis label: the type's symbol over "FIR", its full name spoken; a primary frame while its row or column is traced. */
+/** A 1dp [color] frame on the table's sides (and top or bottom when asked). Symmetric, so it needs no RTL mirror. */
+private fun Modifier.tableEdge(color: Color, top: Boolean, bottom: Boolean): Modifier = drawBehind {
+    val w = LINE.toPx()
+    drawRect(color, Offset.Zero, Size(w, size.height))
+    drawRect(color, Offset(size.width - w, 0f), Size(w, size.height))
+    if (top) drawRect(color, Offset.Zero, Size(size.width, w))
+    if (bottom) drawRect(color, Offset(0f, size.height - w), Size(size.width, w))
+}
+
+/** A type-coloured axis label: the type's symbol, its full name spoken; a primary frame while its row or column is traced. */
 @Composable
 private fun AxisTile(type: String, role: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tc = LocalPokiTypeColors.current[type]
@@ -335,26 +367,32 @@ private fun AxisTile(type: String, role: String, on: Boolean, modifier: Modifier
             .semantics { contentDescription = "$type $role"; selected = on },
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            TypeIcon(type, size = TILE_SYMBOL)
-            Text(typeAbbr(type), style = MaterialTheme.pokiType.label.scaledBy(LABEL_STEP), color = tc.onChip, softWrap = false, maxLines = 1)
-        }
+        TypeIcon(type, size = 14.dp)
     }
 }
 
 /** One matrix cell: multiplier colour and numeral ("2", "½", "0"; blank for ×1); dimmed when the trace is elsewhere. Its row speaks for it. */
 @Composable
-private fun Cell(m: Double, dim: Boolean, picked: Boolean, onClick: () -> Unit) {
+private fun Cell(m: Double, dim: Boolean, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val (bg, fg) = multiplierColors(m)
     val scrim = MaterialTheme.colorScheme.background.copy(alpha = 0.6f)
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
-        Modifier.size(CELL).background(bg)
-            .drawWithContent { drawContent(); if (dim) drawRect(scrim) }
+        modifier.background(bg)
+            .drawWithContent {
+                drawContent()
+                if (dim) drawRect(scrim)
+                // End and bottom hairlines; the end edge mirrors in RTL.
+                val w = LINE.toPx()
+                drawRect(line, Offset(if (rtl) 0f else size.width - w, 0f), Size(w, size.height))
+                drawRect(line, Offset(0f, size.height - w), Size(size.width, w))
+            }
             .then(if (picked) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (m != 1.0) PixelNumber(cellText(m), fg, capHeight = 10.sp)
+        if (m != 1.0) Text(cellText(m), style = MaterialTheme.pokiType.numberDense.copy(fontSize = 12.sp, lineHeight = 14.sp), color = fg, maxLines = 1, softWrap = false)
     }
 }
 
