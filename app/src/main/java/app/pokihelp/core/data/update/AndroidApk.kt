@@ -48,7 +48,7 @@ class AndroidApkPlatform(context: Context) : ApkPlatform {
 
     override fun canInstall(): Boolean = canInstallUpdates(app)
 
-    override fun commit(file: File, release: AppRelease): Int {
+    override fun openSession(file: File): Int {
         val installer = app.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
@@ -66,16 +66,25 @@ class AndroidApkPlatform(context: Context) : ApkPlatform {
                         session.fsync(out)
                     }
                 }
-                // Explicit, to our own non-exported receiver. Mutable on 31+ because the installer adds the status extras.
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-                val status = Intent(app, InstallStatusReceiver::class.java).setPackage(app.packageName)
-                session.commit(PendingIntent.getBroadcast(app, id, status, flags).intentSender)
             }
         } catch (e: Exception) {
             try { installer.abandonSession(id) } catch (ignored: Exception) { } // the first error is the one to report
             throw e
         }
         return id
+    }
+
+    override fun commit(sessionId: Int) {
+        // Explicit, to our own non-exported receiver. Mutable on 31+ because the installer adds the status extras.
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+        val status = Intent(app, InstallStatusReceiver::class.java).setPackage(app.packageName)
+        app.packageManager.packageInstaller.openSession(sessionId).use { session ->
+            session.commit(PendingIntent.getBroadcast(app, sessionId, status, flags).intentSender)
+        }
+    }
+
+    override fun abandon(sessionId: Int) {
+        try { app.packageManager.packageInstaller.abandonSession(sessionId) } catch (ignored: Exception) { } // gone or already final
     }
 
     private fun certFlags(): Int =

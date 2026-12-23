@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.update
 
+import app.pokihelp.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -7,12 +8,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.Call
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -23,8 +26,8 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-/** The only package an update may carry. */
-const val APP_PACKAGE = "app.pokihelp"
+/** The only package an update may carry: our own. */
+const val APP_PACKAGE = BuildConfig.APPLICATION_ID
 
 private const val NOT_GENUINE = "This download isn't a genuine Wardeko update"
 
@@ -129,14 +132,20 @@ interface ApkPlatform {
     fun inspect(file: File): ApkFacts?
     fun ownCertDigests(): Set<String>
     fun canInstall(): Boolean
-    /** Writes [file] into a new PackageInstaller session and commits it. Returns the session id; throws on failure. */
-    fun commit(file: File, release: AppRelease): Int
+    /** Creates a PackageInstaller session and writes [file] into it, not yet committed. Returns its id; throws on failure. */
+    fun openSession(file: File): Int
+    /** Commits [sessionId]. Its status comes back through the receiver, possibly before this returns. Throws on failure. */
+    fun commit(sessionId: Int)
+    /** Abandons [sessionId]. Never throws. */
+    fun abandon(sessionId: Int)
 }
 
 /**
  * Downloads, verifies and installs an update. Lives in the container, so closing the dialog doesn't stop a download.
  * Downloads stream into [dir] (cacheDir/updates) and restart from zero on retry: GitHub's signed download links expire,
- * so a resume would often fail anyway. A failed, cancelled or rejected download leaves no file behind.
+ * so a resume would often fail anyway. A failed, cancelled or rejected download leaves no file behind. Each run writes
+ * into its own `run-<n>` folder, so a cancelled run that is still closing can never delete the next run's files.
+ * An install that hears nothing back within [installTimeoutMs] (and shows no confirm screen) fails, so it never hangs.
  */
 class ApkUpdater(
     client: OkHttpClient,
@@ -146,8 +155,9 @@ class ApkUpdater(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val testBase: String? = updateTestBase,
+    private val installTimeoutMs: Long = INSTALL_TIMEOUT_MS,
 ) {
-    private val client = client.newBuilder()
+    internal val client = client.newBuilder()
         .addNetworkInterceptor(TrustedHops(testBase))
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS) // a large file on a slow line; the read timeout ends a stall
@@ -162,6 +172,7 @@ class ApkUpdater(
     @Volatile private var call: Call? = null
     private var session = NO_SESSION
     private var installing: UpdateRun.Ready? = null
+    private var timeout: Job? = null
 
     /** Files from an earlier run (an update that finished, or a run the system ended) go before the first download. */
     private val cleaned = scope.async(io) { runCatching { dir.deleteRecursively() } }
@@ -171,7 +182,7 @@ class ApkUpdater(
         synchronized(lock) {
             when (val s = _state.value) {
                 is UpdateRun.Downloading, UpdateRun.Installing, UpdateRun.Installed -> return
-                is UpdateRun.Ready -> if (s.release.versionCode == release.versionCode) return else s.file.delete()
+                is UpdateRun.Ready -> if (s.release.versionCode == release.versionCode) return else drop(s.file)
                 else -> Unit
             }
             val gen = ++generation
@@ -186,15 +197,16 @@ class ApkUpdater(
         }
     }
 
-    /** Stops a download (its partial file is deleted) or drops a ready file. Does nothing once the install has begun. */
+    /** Stops a download (its partial file is deleted), drops a ready file, or abandons an install still in progress. */
     fun cancel() {
         synchronized(lock) {
             val s = _state.value
-            if (s == UpdateRun.Installing || s == UpdateRun.Installed) return
+            if (s == UpdateRun.Installed) return
             generation++
             job?.cancel()
             call?.cancel()
-            if (s is UpdateRun.Ready) s.file.delete()
+            if (s == UpdateRun.Installing) endSession()
+            if (s is UpdateRun.Ready) drop(s.file)
             _state.value = UpdateRun.Idle
         }
     }
@@ -216,21 +228,86 @@ class ApkUpdater(
         job = scope.launch(io) {
             val failure = try { verifyFile(ready.file, ready.release) } catch (e: IOException) { UpdateFailure.Damaged }
             if (failure != null) {
-                ready.file.delete()
-                set(gen, UpdateRun.Failed(failure))
+                failBeforeSession(gen, ready, failure)
                 return@launch
             }
+            var id = NO_SESSION
             try {
-                val id = platform.commit(ready.file, ready.release)
-                synchronized(lock) { if (gen == generation) session = id }
+                id = platform.openSession(ready.file)
+                // Recorded before the commit: a status can arrive before commit() returns.
+                synchronized(lock) {
+                    if (gen != generation) {
+                        platform.abandon(id)
+                        return@launch
+                    }
+                    session = id
+                    timeout = scope.launch(io) {
+                        delay(installTimeoutMs)
+                        failInstall(id, UpdateFailure.InstallFailed("no answer from the installer"))
+                    }
+                }
+                platform.commit(id)
             } catch (e: CancellationException) {
+                if (id != NO_SESSION) platform.abandon(id)
                 throw e
             } catch (e: Exception) {
-                ready.file.delete()
-                set(gen, UpdateRun.Failed(UpdateFailure.InstallFailed(e.message)))
+                if (id == NO_SESSION) {
+                    failBeforeSession(gen, ready, UpdateFailure.InstallFailed(e.message))
+                } else {
+                    failInstall(id, UpdateFailure.InstallFailed(e.message))
+                }
             }
         }
         return true
+    }
+
+    /**
+     * The receiver's report on Android's confirm screen for [sessionId]. Shown: the person decides, so the timeout stops
+     * (Cancel still works). Not shown: nothing can finish the install, so it fails.
+     */
+    fun onConfirm(sessionId: Int, opened: Boolean) {
+        if (opened) {
+            synchronized(lock) { if (sessionId != NO_SESSION && sessionId == session) timeout?.cancel() }
+        } else {
+            failInstall(sessionId, UpdateFailure.InstallFailed("the confirm screen didn't open"))
+        }
+    }
+
+    /** The install of [ready] stopped before any session existed. */
+    private fun failBeforeSession(gen: Int, ready: UpdateRun.Ready, reason: UpdateFailure) {
+        drop(ready.file)
+        synchronized(lock) {
+            if (gen != generation) return
+            installing = null
+            _state.value = UpdateRun.Failed(reason)
+        }
+    }
+
+    /** Ends the install of [sessionId] as Failed, if it is still the one running. */
+    private fun failInstall(sessionId: Int, reason: UpdateFailure) {
+        synchronized(lock) {
+            if (sessionId == NO_SESSION || sessionId != session || _state.value != UpdateRun.Installing) return
+            generation++
+            endSession()
+            _state.value = UpdateRun.Failed(reason)
+        }
+    }
+
+    /** Under [lock]: abandons the running session, stops its timeout and drops its file. */
+    private fun endSession() {
+        timeout?.cancel()
+        timeout = null
+        val id = session
+        session = NO_SESSION
+        if (id != NO_SESSION) scope.launch(io) { platform.abandon(id) }
+        installing?.file?.let(::drop)
+        installing = null
+    }
+
+    /** Deletes an update file and its run folder. */
+    private fun drop(file: File) {
+        file.delete()
+        file.parentFile?.takeIf { it.name.startsWith(RUN_PREFIX) }?.deleteRecursively()
     }
 
     /** The install status receiver's answer for [sessionId]. Answers for any other session are ignored. */
@@ -238,13 +315,15 @@ class ApkUpdater(
         synchronized(lock) {
             if (sessionId == NO_SESSION || sessionId != session || _state.value != UpdateRun.Installing) return
             session = NO_SESSION
+            timeout?.cancel()
+            timeout = null
             val ready = installing
             installing = null
             _state.value = when (outcome) {
                 InstallOutcome.Success -> UpdateRun.Installed
                 InstallOutcome.Aborted -> ready ?: UpdateRun.Idle
                 is InstallOutcome.Failure -> {
-                    ready?.file?.delete()
+                    ready?.file?.let(::drop)
                     UpdateRun.Failed(outcome.reason)
                 }
             }
@@ -258,17 +337,21 @@ class ApkUpdater(
     private suspend fun download(gen: Int, url: String, release: AppRelease) {
         cleaned.await()
         val name = "Wardeko-${release.versionName}.apk"
-        val part = File(dir, "$name.part")
-        val apk = File(dir, name)
+        val runDir = File(dir, "$RUN_PREFIX$gen")
+        val part = File(runDir, "$name.part")
+        val apk = File(runDir, name)
         var kept = false
         var failure: UpdateFailure? = null
+        var c: Call? = null
         try {
             dir.mkdirs()
-            dir.listFiles()?.forEach { it.delete() } // one update at a time
+            dir.listFiles()?.forEach { if (it != runDir) it.deleteRecursively() } // one update at a time: older runs go
+            runDir.mkdirs()
             if (release.apkSize > 0 && dir.usableSpace in 1 until release.apkSize + SPACE_MARGIN) throw Stop(UpdateFailure.Storage)
-            val c = client.newCall(Request.Builder().url(url).build())
-            call = c
-            c.execute().use { r -> save(gen, r, release, part) }
+            val newCall = client.newCall(Request.Builder().url(url).build())
+            c = newCall
+            synchronized(lock) { if (gen == generation) call = newCall else return }
+            newCall.execute().use { r -> save(gen, r, release, part) }
             if (!part.renameTo(apk)) throw IOException("rename failed")
             verifyFile(apk, release)?.let { throw Stop(it) }
             synchronized(lock) {
@@ -287,9 +370,9 @@ class ApkUpdater(
             currentCoroutineContext().ensureActive() // a cancel closes the socket: that is not a network failure
             failure = if (dir.usableSpace in 1 until SPACE_MARGIN) UpdateFailure.Storage else UpdateFailure.Network
         } finally {
-            call = null
+            synchronized(lock) { if (call === c) call = null }
             part.delete()
-            if (!kept) apk.delete()
+            if (!kept) runDir.deleteRecursively() // this run's folder only
         }
         // Set after the files are gone, so a failed state never has a file behind it.
         failure?.let { set(gen, UpdateRun.Failed(it)) }
@@ -339,6 +422,8 @@ class ApkUpdater(
 
     companion object {
         const val NO_SESSION = -1
+        const val INSTALL_TIMEOUT_MS = 2 * 60 * 1000L
+        private const val RUN_PREFIX = "run-"
         private const val MAX_APK_BYTES = 200L * 1024 * 1024
         private const val SPACE_MARGIN = 20L * 1024 * 1024
         private const val EMIT_MS = 200L
@@ -390,15 +475,20 @@ internal class UntrustedHop(url: String) : IOException("untrusted download host:
  * Every request of a download, redirects included, must go to github.com or GitHub's download hosts over https
  * (or to the debug test base). The hash check would catch a swapped file anyway; this keeps the bytes from coming from elsewhere.
  */
-private class TrustedHops(private val testBase: String?) : Interceptor {
+internal class TrustedHops(private val testBase: String?) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val u = chain.request().url
-        val github = u.scheme == "https" && u.port == 443 &&
-            (u.host == "github.com" || u.host == "githubusercontent.com" || u.host.endsWith(".githubusercontent.com"))
-        val test = testBase?.toHttpUrlOrNull()?.let {
-            u.scheme == it.scheme && u.host == it.host && u.port == it.port
-        } ?: false
-        if (!github && !test) throw UntrustedHop(u.toString())
+        if (!isTrustedHop(u, testBase)) throw UntrustedHop(u.toString())
         return chain.proceed(chain.request())
     }
+}
+
+/** One request of a download: https github.com or *.githubusercontent.com on 443, or the debug test base's host and port. */
+internal fun isTrustedHop(u: HttpUrl, testBase: String?): Boolean {
+    val github = u.scheme == "https" && u.port == 443 &&
+        (u.host == "github.com" || u.host == "githubusercontent.com" || u.host.endsWith(".githubusercontent.com"))
+    val test = testBase?.takeIf(::isLoopbackBase)?.toHttpUrlOrNull()?.let {
+        u.scheme == it.scheme && u.host == it.host && u.port == it.port
+    } ?: false
+    return github || test
 }

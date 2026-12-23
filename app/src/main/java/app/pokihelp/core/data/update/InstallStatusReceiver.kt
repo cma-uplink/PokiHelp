@@ -30,7 +30,8 @@ fun installOutcome(status: Int, message: String?): InstallOutcome = when (status
 
 /**
  * Not exported: only the PackageInstaller status PendingIntent (explicit, made by [AndroidApkPlatform.commit]) reaches it.
- * Opens Android's confirm screen when the installer asks for it, and hands every other answer to the updater.
+ * Opens Android's confirm screen when the installer asks for it (telling the updater whether it opened), and hands every
+ * other answer to the updater.
  */
 class InstallStatusReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -44,13 +45,16 @@ class InstallStatusReceiver : BroadcastReceiver() {
             } else {
                 @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
             }
-            try {
-                confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            val opened = try {
+                confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } != null
             } catch (e: ActivityNotFoundException) {
                 Log.w("Update", "No confirm screen for the install", e)
+                false
             } catch (e: SecurityException) {
                 Log.w("Update", "The confirm screen could not open", e)
+                false
             }
+            (context.applicationContext as? PokiHelpApp)?.container?.apkUpdater?.onConfirm(session, opened)
             return
         }
         if (status != PackageInstaller.STATUS_SUCCESS) Log.w("Update", "Install ended with status $status: $message")
