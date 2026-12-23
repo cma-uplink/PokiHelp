@@ -51,9 +51,26 @@ fun rowSummary(chart: TypeChart, type: String): String =
 fun columnSummary(chart: TypeChart, type: String): String =
     "$type defending: " + defendingGroups(chart, listOf(type)).joinToString(" · ") { (m, ts) -> "${timesText(m)} from ${ts.size}" }
 
-/** Most picker columns (9, 6, 5, 4, 3, else 2) whose [tile]-wide tiles and [gap]s fit in [width]: a type name is never cut. */
-fun gridColumns(width: Float, tile: Float, gap: Float): Int =
-    listOf(9, 6, 5, 4, 3).firstOrNull { it * tile + (it - 1) * gap <= width } ?: 2
+/** Picker columns and whether each tile stacks its symbol over the name. */
+data class PickerLayout(val columns: Int, val stacked: Boolean)
+
+/**
+ * Four columns when a side-by-side tile (6 + 16 symbol + 5 gap + name + 6) fits, else three, else three stacked
+ * (symbol over name), else two stacked: a type name is never cut.
+ */
+fun typePickerLayout(availableDp: Float, nameDp: Float, gapDp: Float = 4f): PickerLayout {
+    val row = nameDp + 33f
+    val stack = maxOf(nameDp, 16f) + 12f
+    return when {
+        4 * row + 3 * gapDp <= availableDp -> PickerLayout(4, false)
+        3 * row + 2 * gapDp <= availableDp -> PickerLayout(3, false)
+        3 * stack + 2 * gapDp <= availableDp -> PickerLayout(3, true)
+        else -> PickerLayout(2, true)
+    }
+}
+
+/** Matrix cell side: the axis column and 18 types share the width (19 cells), capped at 40 dp on wide windows. */
+fun matrixCellDp(availableDp: Float): Float = minOf(availableDp / 19f, 40f)
 
 /** The trace readout in full (the strip shows one line of it; TalkBack reads all): a cell, a row or column summary, or the hint. */
 fun traceText(chart: TypeChart, row: Int, col: Int): String = when {

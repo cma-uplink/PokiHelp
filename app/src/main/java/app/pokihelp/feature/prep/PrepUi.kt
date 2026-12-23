@@ -27,7 +27,8 @@ import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.decodeLastCalc
 import app.pokihelp.feature.calc.defaultInputs
 import app.pokihelp.feature.calc.itemName
-import app.pokihelp.feature.teams.brainui.ActionRow
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -60,18 +61,15 @@ internal fun rememberDoubles(): Boolean? {
 @Composable
 internal fun SetHeader(data: GameData, side: Side, source: String, onChange: (() -> Unit)?) {
     val species = data.speciesById[side.speciesId] ?: return
-    val body: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("${side.nature.displayName} · ${itemName(data, side.item)}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    val title: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(breakAfterHyphen(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
+            Text(
+                setHeaderLine(side.nature.displayName, itemName(data, side.item), source),
+                style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        if (onChange != null) PixelButton("Change", onChange, style = PixelButtonStyle.Secondary, spokenText = "Change ${displayName(species)}")
     }
-    if (onChange != null) ActionRow("Change", onChange, spokenButton = "Change ${displayName(species)}", stackUnder = 200.dp, below = body) { title() }
-    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { title(); body() }
 }

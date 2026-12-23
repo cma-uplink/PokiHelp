@@ -7,6 +7,7 @@ import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,8 +31,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -181,7 +185,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         SectionCard("Your Pokémon") {
             SetHeader(data, me, st.source, onChange = { changing = true })
         }
-        SectionCard("Goals") {
+        SectionCard("Goals", trailing = { Text(goalCountText(st.goals.size), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant) }) {
             st.notice?.let { HonestyNote(it) }
             if (st.goals.isEmpty()) Text("Add up to $MAX_GOALS goals: survive a hit, KO a Pokémon, or outspeed one.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             st.goals.forEachIndexed { i, g ->
@@ -194,14 +198,40 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
                 }
             }
             if (st.goals.size >= MAX_GOALS) Text("Remove a goal to add another.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else PixelButton("Add goal", { adding = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
+            else PixelButton(
+                "Add goal", { adding = true }, Modifier.fillMaxWidth(),
+                style = if (optimizerGold(st.goals.size) == OptimizerGold.ADD_GOAL) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, icon = PixelIcons.plus,
+            )
         }
         // The top threats' sets come from it: never inside a card, as on the other tools.
         if (threats.isNotEmpty()) usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
         SectionCard("Leftover to") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target spaces the rows
-                Stat.entries.forEach { s ->
-                    PixelFilterChip(s.short, s in st.order, { st.order = if (s in st.order) st.order - s else st.order + s; st.changed() })
+            // Six chips share a row when they fit, else two rows of three (T5); each chip is at least 48 dp tall.
+            val measurer = rememberTextMeasurer()
+            val labelStyle = MaterialTheme.pokiType.label
+            val numberStyle = MaterialTheme.pokiType.numberDense
+            val density = LocalDensity.current
+            val chipNeed = remember(labelStyle, numberStyle, density) {
+                with(density) {
+                    val label = Stat.entries.maxOf { measurer.measure(it.short, labelStyle).size.width }
+                    val digit = measurer.measure("1", numberStyle).size.width
+                    (label + digit).toDp().value + 6f + 20f
+                }
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val cols = leftoverColumns(maxWidth.value, chipNeed)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Stat.entries.chunked(cols).forEach { rowStats ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowStats.forEach { s ->
+                                PixelFilterChip(
+                                    s.short, s in st.order, { st.order = if (s in st.order) st.order - s else st.order + s; st.changed() },
+                                    Modifier.weight(1f).heightIn(min = 48.dp),
+                                    leading = leftoverNumber(st.order, s)?.let { n -> { Text(n.toString(), style = numberStyle) } },
+                                )
+                            }
+                        }
+                    }
                 }
             }
             Text(
@@ -209,7 +239,11 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
                 style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        PixelButton("Find spread", { st.find(data) }, Modifier.fillMaxWidth(), enabled = st.goals.isNotEmpty() && !st.running)
+        PixelButton(
+            "Find spread", { st.find(data) }, Modifier.fillMaxWidth(),
+            style = if (optimizerGold(st.goals.size) == OptimizerGold.FIND_SPREAD) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
+            enabled = st.goals.isNotEmpty() && !st.running, disabledReason = findSpreadReason(st.goals.size, st.running),
+        )
         if (st.running) PixelProgressBar(null)
         if (st.failed) HonestyNote(PREP_ERROR)
         st.plans?.let { plans ->

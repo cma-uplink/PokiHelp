@@ -55,10 +55,19 @@ class TypeChartLogicTest {
     }
 
     @Test fun pickerColumnsNeverCutAName() {
-        assertEquals(4, gridColumns(379f, 74f, 8f)) // 411dp phone: 4 × 74 + 3 × 8 = 320
-        assertEquals(3, gridColumns(300f, 89f, 8f)) // 320dp at font 1.3
-        assertEquals(2, gridColumns(200f, 120f, 8f)) // nothing fits: still two
-        assertEquals(9, gridColumns(1000f, 90f, 8f))
+        // "Fighting" in body Medium: 56 dp at 1×, 73 dp at 1.3×.
+        assertEquals(PickerLayout(4, false), typePickerLayout(379f, 56f)) // 411 dp phone: 4 × 89 + 3 × 4 = 368
+        assertEquals(PickerLayout(3, false), typePickerLayout(328f, 56f)) // 360 dp
+        assertEquals(PickerLayout(3, false), typePickerLayout(379f, 73f)) // 411 dp at 1.3×: 3 × 106 + 8 = 326
+        assertEquals(PickerLayout(3, true), typePickerLayout(288f, 73f))  // 320 dp at 1.3×: the symbol goes above the name
+        assertEquals(PickerLayout(2, true), typePickerLayout(200f, 73f))
+        assertEquals(PickerLayout(4, false), typePickerLayout(1000f, 56f)) // wide: still four (Q105)
+    }
+
+    @Test fun matrixFitsTheWidth() {
+        assertEquals(19.95f, matrixCellDp(379f), 0.01f) // 411 dp phone
+        assertEquals(17.26f, matrixCellDp(328f), 0.01f) // 360 dp phone
+        assertEquals(40f, matrixCellDp(1000f), 0f)      // wide: today's cells, centred
     }
 
     @Test fun traceReadoutAndRowSpeech() {
