@@ -4,6 +4,31 @@ import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.GuessTag
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,25 +76,28 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
     UpdatingText(updating)
     Muted("How many of your team hit each type super effectively with a move they carry.")
     if (part.guessed.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        PixelIcon(PixelIcons.info, null)
-        Text("Guess: ${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+        GuessTag()
+        Text("${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }
     fixes?.invoke(fixing) { fixing = false }
     val gaps = part.gaps
-    val grid: @Composable (List<OffenseTile>) -> Unit = { tiles ->
-        TileGrid(tiles, { it.type }, ::offenseWords, { opened = it.type }) { HitPips(it) }
+    val rows: @Composable (List<OffenseTile>) -> Unit = { tiles ->
+        tiles.forEachIndexed { i, tile ->
+            if (i > 0) PixelDivider()
+            OffenseRow(tile) { opened = tile.type }
+        }
     }
-    if (gaps.isEmpty()) TileSection("Every type is hit hard", PixelIcons.check) { grid(part.types) }
+    if (gaps.isEmpty()) OffenseCard("Every type is hit hard", PixelIcons.check, MaterialTheme.pokiColors.success) { rows(part.types) }
     else {
-        TileSection("Nothing super effective", PixelIcons.warn) {
-            grid(gaps)
+        OffenseCard("Nothing super effective", PixelIcons.warn, MaterialTheme.colorScheme.error) {
+            rows(gaps)
             if (fixes != null) PixelButton(
-                "Find moves", { fixing = true }, Modifier.fillMaxWidth(),
+                "Find moves", { fixing = true }, Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 style = PixelButtonStyle.Secondary, icon = PixelIcons.search,
                 spokenText = if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard",
             )
         }
-        if (gaps.size < part.types.size) TileSection("Hit hard", PixelIcons.check) { grid(part.types - gaps.toSet()) }
+        if (gaps.size < part.types.size) OffenseCard("Hit hard", PixelIcons.check, MaterialTheme.pokiColors.success) { rows(part.types - gaps.toSet()) }
     }
 
     part.types.firstOrNull { it.type == opened }?.let { tile ->
@@ -107,27 +135,61 @@ private fun reachTag(r: Reach): Triple<String, ImageVector, StatusTone> {
     }
 }
 
-/** The number, then one block per team slot: filled for a hit, an outline for a guess, faint for the rest. */
+/** One step of the six: a Pokémon that hits it hard for sure, one that is a guess from its types, or none. */
+internal enum class Step { Hit, Guess, None }
+
+/** Always [TEAM_SIZE] steps (Q44): the sure hits, then the guesses, then the empty ones. */
+internal fun hitSteps(tile: OffenseTile): List<Step> =
+    List(TEAM_SIZE) { i -> if (i < tile.hard - tile.guesses) Step.Hit else if (i < tile.hard) Step.Guess else Step.None }
+
+/** A card with its glyph and title; [content] holds the rows. */
 @Composable
-private fun HitPips(tile: OffenseTile) = Row(
-    Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
-) {
-    val x = MaterialTheme.pokiColors
-    val c = MaterialTheme.colorScheme
-    Text("${tile.hard}", style = MaterialTheme.pokiType.numberDense, color = if (tile.gap) c.error else c.onSurface)
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        val sure = tile.hard - tile.guesses
-        repeat(TEAM_SIZE) { i ->
-            Box(
-                Modifier.size(9.dp).then(
-                    when {
-                        i < sure -> Modifier.background(x.success)
-                        i < tile.hard -> Modifier.pixelBorder(2.dp, x.success, PixelShapes.c2)
-                        else -> Modifier.background(c.surfaceContainerHighest)
-                    },
-                ),
-            )
+private fun OffenseCard(title: String, icon: ImageVector, tint: Color, content: @Composable ColumnScope.() -> Unit) =
+    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), contentGap = 0.dp) {
+        Row(Modifier.heightIn(min = 44.dp).semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            PixelIcon(icon, null, tint = tint)
+            Text(title, style = MaterialTheme.pokiType.cardTitle)
         }
+        content()
+    }
+
+/** A type, its six steps and how many hit it; a row opens the six. */
+@Composable
+private fun OffenseRow(tile: OffenseTile, onOpen: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = offenseWords(tile); role = Role.Button; onClick("Show the team") { onOpen(); true } }
+            .clickable(role = Role.Button, onClick = onOpen),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(104.dp)) { TypeChip(tile.type) }
+        Box(Modifier.weight(1f)) { HitPips(tile) }
+        Text(
+            "${tile.hard}", Modifier.widthIn(min = 20.dp), style = MaterialTheme.pokiType.numberDense.copy(fontWeight = if (tile.gap) FontWeight.Bold else FontWeight.Medium),
+            color = if (tile.gap) c.error else c.onSurface, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+        )
+    }
+}
+
+private val STEP = 12.dp
+
+/** Six steps, one per team slot: filled for a hit, dashed for a guess, empty for the rest. */
+@Composable
+private fun HitPips(tile: OffenseTile) = Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+    val x = MaterialTheme.pokiColors
+    val edge = MaterialTheme.colorScheme.outline
+    hitSteps(tile).forEach { step ->
+        Box(
+            Modifier.size(STEP).background(if (step == Step.Hit) x.value else x.track).pixelBorder(1.dp, edge, PixelShapes.c2).then(
+                if (step == Step.Guess) Modifier.drawBehind {
+                    val inset = 1.dp.toPx() + 0.5.dp.toPx()
+                    drawRect(
+                        x.value, topLeft = Offset(inset, inset), size = Size(size.width - 2 * inset, size.height - 2 * inset),
+                        style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))),
+                    )
+                } else Modifier,
+            ),
+        )
     }
 }
 

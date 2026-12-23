@@ -57,69 +57,11 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 
-private val BAND_PAD = 6.dp
-private val BAND_GAP = 4.dp
-private val SMALL_SYMBOL = 16.dp
-private val BIG_SYMBOL = 24.dp
-
-/** How many tiles share a row: the most whose width still holds the longest type name with its symbol ([need]). All in the same unit. */
-internal fun tileColumns(width: Float, need: Float, gap: Float): Int = listOf(6, 3, 2).firstOrNull { (width - gap * (it - 1)) / it >= need } ?: 1
-
-/** Type tiles in even columns. [content] goes under each tile's type band; [words] is the whole tile for TalkBack. */
-@Composable
-internal fun <T> TileGrid(tiles: List<T>, type: (T) -> String, words: (T) -> String, onOpen: (T) -> Unit, content: @Composable (T) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val name = with(LocalDensity.current) { (MaterialTheme.pokiType.label.fontSize * (LABEL_LETTER_EM * LONGEST_TYPE)).toDp() }
-    val room = BAND_PAD * 2 + BAND_GAP + name + 2.dp // 2dp: the border
-    val small = typeIconSide(SMALL_SYMBOL)
-    val columns = tileColumns(maxWidth.value, (room + small).value, Rhythm.item.value)
-    val width = (maxWidth - Rhythm.item * (columns - 1)) / columns
-    val symbol = if (room + typeIconSide(BIG_SYMBOL) <= width) BIG_SYMBOL else SMALL_SYMBOL
-    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-                row.forEach { t -> TypeTile(type(t), words(t), symbol, { onOpen(t) }, Modifier.weight(1f)) { content(t) } }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-/** A white tile on a slab of the type's colour: the type's band with its symbol and name, then [content]. */
-@Composable
-private fun TypeTile(type: String, words: String, symbol: Dp, onOpen: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
-    val t = LocalPokiTypeColors.current[type]
-    val c = MaterialTheme.colorScheme
-    PixelSurface(
-        modifier.clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick("Show the team") { onOpen(); true } },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp,
-        ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, c.outline), onClick = onOpen,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(1.dp).clip(PixelShapes.c4)) {
-            Row(
-                Modifier.fillMaxWidth().background(t.tint).heightIn(min = 32.dp).padding(horizontal = BAND_PAD),
-                horizontalArrangement = Arrangement.spacedBy(BAND_GAP), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TypeIcon(type, size = symbol)
-                PixelText(type.uppercase(), color = t.onTint)
-            }
-            Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) { content() }
-        }
-    }
-}
-
-/** A group of tiles under its heading; the icon and the words carry the state, so colour never has to. */
-@Composable
-internal fun TileSection(title: String, icon: ImageVector, spoken: String = title, content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().padding(top = Rhythm.section - Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-        Row(
-            Modifier.clearAndSetSemantics { contentDescription = spoken; heading() },
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PixelIcon(icon, null)
-            Text(title, style = MaterialTheme.pokiType.cardTitle)
-        }
-        content()
-    }
+/**
+ * How many Defense cells share a row: the most (4, 3 or 2) whose width still holds a whole cell ([need]), else one. All in the same unit.
+ * [need] is measured: padding, the type symbol, the gaps, the widest type name and the three counts.
+ */
+internal fun defenseColumns(width: Float, need: Float, gap: Float): Int = listOf(4, 3, 2).firstOrNull { (width - gap * (it - 1)) / it >= need } ?: 1
 
 /** One type opened: its symbol and [title], what it means in a sentence, then the six. */
 @OptIn(ExperimentalMaterial3Api::class)
