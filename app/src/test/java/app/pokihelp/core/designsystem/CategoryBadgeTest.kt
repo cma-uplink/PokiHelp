@@ -52,6 +52,10 @@ class CategoryBadgeTest {
                 assertEquals("$c lit top", s.light.toArgb(), a[t + i][mid]); assertEquals("$c lit left", s.light.toArgb(), a[mid][t + i])
                 assertEquals("$c dark bottom", s.dark.toArgb(), a[last - t - i][mid]); assertEquals("$c dark right", s.dark.toArgb(), a[mid][last - t - i])
             }
+            // The cell just inside each band is flat fill (x or y = 2t is outside the glyph margin): bands are no thicker than t.
+            assertEquals("$c fill below lit rows", s.fill.toArgb(), a[2 * t][2 * t])
+            assertEquals("$c fill above dark rows", s.fill.toArgb(), a[last - 2 * t][2 * t])
+            assertEquals("$c fill left of dark columns", s.fill.toArgb(), a[2 * t][last - 2 * t])
             for (y in 0 until grid) for (x in 0 until grid) if (a[y][x] == ink && x in t until grid - t && y in t until grid - t)
                 assertTrue("$c glyph clear of bands at $x,$y", x >= 2 * t && y >= 2 * t && x < grid - 2 * t && y < grid - 2 * t)
             assertTrue("$c glyph ink", a.any { row -> row.any { it == MoveCategoryColors.OnTile.toArgb() } })
