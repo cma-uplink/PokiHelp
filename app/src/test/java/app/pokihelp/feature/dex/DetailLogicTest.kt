@@ -64,14 +64,6 @@ class DetailLogicTest {
     }
 
     @Test fun natureEdits() {
-        assertEquals(Stat.ATK to null, withNatureMod(null, null, Stat.ATK, 1))
-        assertEquals(Stat.ATK to Stat.SPA, withNatureMod(Stat.ATK, null, Stat.SPA, -1))
-        assertEquals(null to Stat.SPA, withNatureMod(Stat.ATK, Stat.SPA, Stat.ATK, 0))
-        assertEquals(Stat.SPA to null, withNatureMod(Stat.ATK, Stat.SPA, Stat.SPA, 1)) // +10% moves onto the −10% stat, which clears it
-        assertEquals(Stat.ATK to null, withNatureMod(Stat.ATK, null, Stat.HP, -1)) // natures never touch HP
-        assertEquals(1, natureMod(Stat.ATK, Stat.SPA, Stat.ATK))
-        assertEquals(-1, natureMod(Stat.ATK, Stat.SPA, Stat.SPA))
-        assertEquals(0, natureMod(Stat.ATK, Stat.SPA, Stat.DEF))
         assertEquals(Nature.ADAMANT, natureOf(Stat.ATK, Stat.SPA))
         assertNull(natureOf(Stat.ATK, null))
     }

@@ -3,6 +3,7 @@ package app.pokihelp.feature.dex
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.calcRoster
@@ -30,7 +31,7 @@ interface DetailActions {
     fun onTab(tab: DetailTab) {}
     fun onSpStat(stat: Stat) {}
     fun onSp(value: Int) {}
-    fun onNatureMod(mod: Int) {}
+    fun onNature(n: Nature) {}
     fun onMoveType(type: String?) {}
     fun onMoveCategory(category: String) {}
     fun onFavorite() {}
@@ -113,10 +114,7 @@ class DetailViewModel(
     override fun onSp(value: Int) =
         edit { it.copy(sp = withSp(it.sp, it.spStat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
-    override fun onNatureMod(mod: Int) = edit {
-        val (plus, minus) = withNatureMod(it.plus, it.minus, it.spStat, mod)
-        it.copy(plus = plus, minus = minus)
-    }
+    override fun onNature(n: Nature) = edit { it.copy(plus = n.plus, minus = n.minus, picked = n) }
 
     override fun onMoveType(type: String?) = edit { it.copy(moveType = type) }
     override fun onMoveCategory(category: String) = edit {

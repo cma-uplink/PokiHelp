@@ -6,6 +6,8 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
+import app.pokihelp.core.designsystem.components.natureButtonLabel
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -83,19 +85,42 @@ class DetailViewModelTest {
     @Test fun spAndNatureMatchTheStatsMock() {
         val vm = vm()
         vm.onSp(32)
-        vm.onNatureMod(1)
+        vm.onNature(Nature.ADAMANT)
         assertEquals(StatRow(Stat.ATK, 200, 150, 130), atk(vm))
         assertEquals(34, vm.state.value.spLeft)
-        assertNull(vm.state.value.nature) // only +10% is set
-        vm.onSpStat(Stat.SPA)
-        vm.onNatureMod(-1)
         assertEquals("Adamant", vm.state.value.nature?.displayName)
+        vm.onNature(Nature.HARDY)
+        assertNull(vm.state.value.nature)
+        assertNull(vm.state.value.inputs.plus)
+        assertNull(vm.state.value.inputs.minus)
+    }
+
+    @Test fun neutralNaturePickShowsThatNature() {
+        val hardy = vm(); hardy.onSp(32); hardy.onNature(Nature.HARDY)
+        val vm = vm(); vm.onSp(32); vm.onNature(Nature.DOCILE)
+        assertEquals(Nature.DOCILE, vm.state.value.inputs.picked)
+        assertEquals("Nature: Docile · neutral", natureButtonLabel(vm.state.value.inputs.picked))
+        assertEquals(hardy.state.value.stats, vm.state.value.stats)
+        assertEquals(hardy.state.value.spLeft, vm.state.value.spLeft)
+    }
+
+    @Test fun pickingNatureKeepsSp() {
+        val vm = vm()
+        vm.onSpStat(Stat.ATK); vm.onSp(32)
+        vm.onSpStat(Stat.SPE); vm.onSp(2)
+        val sp = vm.state.value.inputs.sp
+        val left = vm.state.value.spLeft
+        vm.onNature(Nature.JOLLY)
+        assertEquals(sp, vm.state.value.inputs.sp)
+        assertEquals(left, vm.state.value.spLeft)
+        assertEquals(Stat.SPE, vm.state.value.inputs.plus)
+        assertEquals(Stat.SPA, vm.state.value.inputs.minus)
     }
 
     @Test fun megaKeepsTheSpPreview() {
         val vm = vm()
         vm.onSp(32)
-        vm.onNatureMod(1)
+        vm.onNature(Nature.ADAMANT)
         vm.onForm("garchompmega")
         assertEquals("Mega Garchomp", vm.state.value.name)
         assertEquals(244, atk(vm).value)
@@ -113,13 +138,6 @@ class DetailViewModelTest {
         assertEquals(0, vm.state.value.spLeft)
         vm.onSp(40)
         assertEquals(2, vm.state.value.inputs.sp.def)
-    }
-
-    @Test fun hpIgnoresNaturePicks() {
-        val vm = vm()
-        vm.onSpStat(Stat.HP)
-        vm.onNatureMod(1)
-        assertNull(vm.state.value.inputs.plus)
     }
 
     @Test fun favoriteTogglesThroughTheStore() = runTest(dispatcher) {
