@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.scaledBy
+import androidx.compose.ui.text.TextStyle
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.mascot.MascotCue
@@ -72,6 +74,13 @@ internal fun BrainLoading(rows: Int = 2) = Column(verticalArrangement = Arrangem
 internal fun BrainUnavailable() = ReasonLine(Reason("unavailable", UNAVAILABLE))
 
 /**
+ * The header title's style: the chrome label follows the font scale only to 1.15x while the body subtitle follows all of it, so at
+ * 1.3x the title would draw smaller than its subtitle. The title is raised to the subtitle's size, never lowered.
+ */
+internal fun headerTitleStyle(title: TextStyle, subtitle: TextStyle): TextStyle =
+    if (title.fontSize.value >= subtitle.fontSize.value) title else title.scaledBy(subtitle.fontSize.value / title.fontSize.value)
+
+/**
  * A 48dp collapsible header: title, one wrapping summary line and a chevron; spoken as a button with its state. [inline]: one row,
  * the title, then the summary taking the rest, then the chevron ("Conditions  Rain").
  */
@@ -97,7 +106,7 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            PixelText(title, style = MaterialTheme.pokiType.label.forLabel(title), maxLines = Int.MAX_VALUE)
+            PixelText(title, style = headerTitleStyle(MaterialTheme.pokiType.label.forLabel(title), MaterialTheme.pokiType.body), maxLines = Int.MAX_VALUE)
             if (summary != null) Text(summary, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
