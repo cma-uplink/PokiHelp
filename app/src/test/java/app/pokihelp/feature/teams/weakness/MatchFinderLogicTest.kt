@@ -25,7 +25,8 @@ class MatchFinderLogicTest {
         assertEquals(FinderMode.WEAK, FinderMode.parse("weak"))
         FinderMode.entries.forEach { assertEquals(it, FinderMode.parse(it.arg)) } // every mode survives the route
         // From a team only the open (first) type starts selected; from the Dex every given type does.
-        assertEquals(FinderChoice(FinderMode.RESIST, listOf("Ground")), initialChoice(listOf("Ground", "Ice", "Fire"), "resist", "t1"))
+        // Types in the route open the sentence (advanced); the bare screen is Pokémon-first.
+        assertEquals(FinderChoice(FinderMode.RESIST, listOf("Ground"), advanced = true), initialChoice(listOf("Ground", "Ice", "Fire"), "resist", "t1"))
         assertEquals(listOf("Ground", "Ice"), initialChoice(listOf("ground", "ice", "bogus"), null, null).selected)
         assertEquals(FinderChoice(FinderMode.RESIST, emptyList()), initialChoice(emptyList(), null, null))
     }

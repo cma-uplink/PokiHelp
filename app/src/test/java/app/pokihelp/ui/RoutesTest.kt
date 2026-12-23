@@ -18,6 +18,7 @@ class RoutesTest {
         assertEquals("matchfinder", Routes.matchFinder(emptyList()))
         assertEquals("matchfinder?types=Ground,Ice&mode=resist&team=t1", Routes.matchFinder(listOf("Ground", "Ice"), "resist", "t1"))
         assertEquals("matchfinder?types=Fire", Routes.matchFinder(listOf("Fire")))
+        assertEquals("matchfinder?advanced=1", Routes.matchFinder(emptyList(), advanced = true)) // the Dex "By matchup" entry
         assertEquals("planner", Routes.planner())
         assertEquals("planner?team=t1&meta=2", Routes.planner("t1", 2))
         assertEquals("planner?meta=0", Routes.planner(meta = 0))
