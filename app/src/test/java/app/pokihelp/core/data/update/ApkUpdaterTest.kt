@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.update
 
+import app.pokihelp.AppIdentity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -191,7 +192,7 @@ class ApkUpdaterTest {
         assertEquals(UpdateRun.Idle, u.state.value) // the stopped run never writes a late state
     }
 
-    @Test fun backingOutOfTheConfirmScreenKeepsTheFileReady() {
+    @Test fun backingOutOfTheConfirmScreenFailsAsCancelledAndKeepsTheFile() {
         val platform = FakePlatform()
         val u = updater(platform)
         u.start(release())
@@ -199,8 +200,37 @@ class ApkUpdaterTest {
         assertTrue(u.install())
         awaitCommit(platform)
         u.onInstallResult(42, InstallOutcome.Aborted)
-        assertEquals(ready, u.state.value)
+        assertEquals(UpdateRun.Failed(UpdateFailure.Cancelled, ready), u.state.value)
         assertTrue(ready.file.exists())
+    }
+
+    @Test fun aRejectedInstallFailsWithTheReasonAndTryAgainInstallsWithoutDownloading() {
+        val platform = FakePlatform()
+        val u = updater(platform)
+        u.start(release())
+        val ready = u.settle() as UpdateRun.Ready
+        assertTrue(u.install())
+        awaitCommit(platform)
+        u.onInstallResult(42, InstallOutcome.Failure(UpdateFailure.InstallFailed("INSTALL_FAILED_VERIFICATION_FAILURE")))
+        assertEquals(UpdateRun.Failed(UpdateFailure.InstallFailed("INSTALL_FAILED_VERIFICATION_FAILURE"), ready), u.state.value)
+        assertTrue(ready.file.exists())
+        u.start(release()) // Try again
+        u.awaitState { it == UpdateRun.Installing }
+        runBlocking { withTimeout(5_000) { while (platform.committed.size < 2) kotlinx.coroutines.delay(10) } }
+        assertEquals(listOf(ready.file, ready.file), platform.opened.toList()) // the same verified file, no second download
+    }
+
+    @Test fun cancelAfterARejectedInstallDropsTheKeptFile() {
+        val platform = FakePlatform()
+        val u = updater(platform)
+        u.start(release())
+        val ready = u.settle() as UpdateRun.Ready
+        assertTrue(u.install())
+        awaitCommit(platform)
+        u.onInstallResult(42, InstallOutcome.Aborted)
+        u.cancel()
+        assertEquals(UpdateRun.Idle, u.state.value)
+        assertFalse(ready.file.exists())
     }
 
     @Test fun withoutInstallPermissionNothingChanges() {
@@ -375,6 +405,28 @@ class ApkUpdaterTest {
             InstallOutcome.Failure(UpdateFailure.InstallFailed("x")),
             installOutcome(android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT, "x"),
         )
-        assertEquals("Wardeko updated to 0.18.0. Tap to open", updatedText("0.18.0"))
+        assertEquals("Updated to 0.18.0", updatedTitle("0.18.0"))
+        assertEquals("Tap to open ${AppIdentity.APP_NAME}.", updatedText())
+    }
+
+    @Test fun everyInstallerStatusMapsToAStepAndALine() {
+        val pi = android.content.pm.PackageInstaller::class.java
+        fun c(n: String) = pi.getField(n).getInt(null)
+        assertEquals(InstallStep.Confirm, installStep(c("STATUS_PENDING_USER_ACTION"), null))
+        assertEquals(InstallStep.Done(InstallOutcome.Success), installStep(c("STATUS_SUCCESS"), null))
+        assertEquals(InstallStep.Done(InstallOutcome.Aborted), installStep(c("STATUS_FAILURE_ABORTED"), null))
+        for (n in listOf("STATUS_FAILURE", "STATUS_FAILURE_BLOCKED", "STATUS_FAILURE_INVALID", "STATUS_FAILURE_CONFLICT", "STATUS_FAILURE_INCOMPATIBLE")) {
+            val step = installStep(c(n), "INSTALL_FAILED_VERIFICATION_FAILURE") as InstallStep.Done
+            assertEquals(n, InstallOutcome.Failure(UpdateFailure.InstallFailed("INSTALL_FAILED_VERIFICATION_FAILURE")), step.outcome)
+        }
+        assertEquals("Android stopped the install. Try again.", UpdateFailure.InstallFailed(null).message)
+        assertEquals("Install cancelled.", UpdateFailure.Cancelled.message)
+    }
+
+    @Test fun theUpdatedNoticeOnlyFollowsAnIncrease() {
+        assertTrue(shouldPostUpdated(1700, 1800))
+        assertTrue(shouldPostUpdated(null, 1800))
+        assertFalse(shouldPostUpdated(1800, 1800)) // a reinstall
+        assertFalse(shouldPostUpdated(1900, 1800)) // a downgrade
     }
 }

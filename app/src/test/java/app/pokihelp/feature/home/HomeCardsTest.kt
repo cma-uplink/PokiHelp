@@ -37,4 +37,10 @@ class HomeCardsTest {
         assertTrue("UpdateCard(state.update, onDismissUpdate, onOpenUpdate, h)" in home)
         assertTrue("onOpenUpdate = onOpenUpdate" in home)
     }
+    @Test fun theUpdateCardShowsNotesAsCleanBullets() {
+        val text = updateCardNotes("## Added\n- Updates download inside the app.\n## Fixed\n- **Bold** fix. More.")
+        assertEquals("• Updates download inside the app.\n• Bold fix.", text)
+        assertFalse("#" in text || "- " in text)
+        assertEquals("", updateCardNotes("## Added\n"))
+    }
 }

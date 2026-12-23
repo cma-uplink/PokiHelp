@@ -1,5 +1,8 @@
 package app.pokihelp.feature.update
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -26,6 +29,7 @@ import app.pokihelp.core.data.update.canInstallUpdates
 import app.pokihelp.core.data.update.installPermissionIntent
 import app.pokihelp.core.data.update.isTrustedReleaseUrl
 import app.pokihelp.core.data.update.shouldShowUpdateDialog
+import app.pokihelp.core.notify.Notifier
 import kotlinx.coroutines.launch
 
 /**
@@ -94,6 +98,23 @@ fun UpdateDialogHost(
     val available = (update as? UpdateState.Available)?.release
     val readyRelease by remember { derivedStateOf { (run.value as? UpdateRun.Ready)?.release } }
     val latest = available ?: readyRelease
+    // "Update now" asks for notifications once (Android 13+), so the after-update notice can show; the download starts whatever the answer.
+    var startAfterAsk by rememberSaveable { mutableStateOf(false) } // survives rotation while Android's prompt shows
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (startAfterAsk) (requests.release ?: latest)?.let(updater::start)
+        startAfterAsk = false
+    }
+    fun updateNow(release: AppRelease) {
+        scope.launch {
+            if (Notifier.needsPermission(context) && !prefs.notifyAsked()) {
+                prefs.setNotifyAsked()
+                startAfterAsk = true
+                try { notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } catch (e: Exception) { startAfterAsk = false; updater.start(release) }
+            } else {
+                updater.start(release)
+            }
+        }
+    }
     LaunchedEffect(latest) { if (latest != null) requests.release = latest }
     val state = remember(run, canInstall) { { updateDialogState(run.value, canInstall.value) } }
 
@@ -134,7 +155,7 @@ fun UpdateDialogHost(
     UpdateDialog(
         r, state,
         UpdateDialogActions(
-            onUpdateNow = { updater.start(r) },
+            onUpdateNow = { updateNow(r) },
             onCancel = updater::cancel,
             onInstall = { if (!updater.install()) canInstall.value = canInstallUpdates(context) },
             onAllow = {

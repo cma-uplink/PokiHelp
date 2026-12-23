@@ -84,6 +84,8 @@ class Preferences(
     private val notifyRegulationKey = booleanPreferencesKey("notify_regulation")
     private val notifyWatchlistKey = booleanPreferencesKey("notify_watchlist")
     private val notifyTeamsKey = booleanPreferencesKey("notify_teams")
+    private val notifyAskedKey = booleanPreferencesKey("notify_asked")
+    private val lastSeenVersionKey = intPreferencesKey("last_seen_version_code")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -164,6 +166,18 @@ class Preferences(
     val notifyRegulation: Flow<Boolean> = alertData.map { it[notifyRegulationKey] ?: false }.distinctUntilChanged()
     val notifyWatchlist: Flow<Boolean> = alertData.map { it[notifyWatchlistKey] ?: false }.distinctUntilChanged()
     val notifyTeams: Flow<Boolean> = alertData.map { it[notifyTeamsKey] ?: false }.distinctUntilChanged()
+    /** The notification permission was asked for at "Update now" (once; never again after a denial). Kept with the alerts, out of backups. */
+    suspend fun notifyAsked(): Boolean = alertData.first()[notifyAskedKey] ?: false
+    suspend fun setNotifyAsked() = editAlert { it[notifyAskedKey] = true }
+
+    /** The versionCode last run (null before the first record), for the after-update notice. */
+    /** Stores [code] and returns what was stored before, in one edit. */
+    suspend fun swapLastSeenVersion(code: Int): Int? {
+        var before: Int? = null
+        editAlert { before = it[lastSeenVersionKey]; it[lastSeenVersionKey] = code }
+        return before
+    }
+
     suspend fun setNotifyUpdate(v: Boolean) = editAlert { it[notifyUpdateKey] = v }
     suspend fun setNotifyRegulation(v: Boolean) = editAlert { it[notifyRegulationKey] = v }
     suspend fun setNotifyWatchlist(v: Boolean) = editAlert { it[notifyWatchlistKey] = v }

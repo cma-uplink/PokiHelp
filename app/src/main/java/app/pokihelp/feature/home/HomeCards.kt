@@ -88,6 +88,7 @@ import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
+import app.pokihelp.core.data.update.whatsNew
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
@@ -134,6 +135,9 @@ import app.pokihelp.core.designsystem.AppIconSize
 
 internal fun UpdateState.shownRelease(): AppRelease? = (this as? UpdateState.Available)?.release
 
+/** The card's notes as the dialog reads them ([whatsNew]): no headings or markdown, one "• " line per item. Empty when there is nothing to show. */
+internal fun updateCardNotes(notes: String): String = whatsNew(notes).joinToString("\n") { "• $it" }
+
 /** A newer Wardeko: "Update now" opens the update dialog, which downloads, checks and installs it inside the app. */
 @Composable
 fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier) {
@@ -147,8 +151,9 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, onOpenUpdate: () -> U
             Text("${AppIdentity.APP_NAME} ${release.versionName} is available", Modifier.weight(1f), style = t.cardTitle)
             PixelIconButton(PixelIcons.cross, "Dismiss", onDismiss, boxed = false)
         }
-        if (release.notes.isNotBlank()) {
-            Text(release.notes, style = t.body, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+        val notes = remember(release.notes) { updateCardNotes(release.notes) }
+        if (notes.isNotEmpty()) {
+            Text(notes, style = t.body, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
             PixelButton(if (expanded) "Show less" else "What's new", { expanded = !expanded }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact)
         }
         // Neutral too: the dialog it opens holds the gold button.

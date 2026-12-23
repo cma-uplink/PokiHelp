@@ -54,7 +54,9 @@ sealed class UpdateFailure(val message: String) {
     data object Network : UpdateFailure("The download stopped. Check your connection and try again.")
     data object Storage : UpdateFailure("There isn't enough free space for the update.")
     /** PackageInstaller refused it; [detail] is the system's own text, for logs only. */
-    data class InstallFailed(val detail: String?) : UpdateFailure("Android couldn't install the update.")
+    data class InstallFailed(val detail: String?) : UpdateFailure("Android stopped the install. Try again.")
+    /** The person backed out of Android's install screen. */
+    data object Cancelled : UpdateFailure("Install cancelled.")
 }
 
 /** One in-app update, from download to install. */
@@ -65,7 +67,8 @@ sealed interface UpdateRun {
     /** Downloaded and verified. */
     data class Ready(val file: File, val release: AppRelease) : UpdateRun
     data object Installing : UpdateRun
-    data class Failed(val reason: UpdateFailure) : UpdateRun
+    /** [ready] is the verified file kept after Android rejected or cancelled the install, so "Try again" installs without downloading. */
+    data class Failed(val reason: UpdateFailure, val ready: Ready? = null) : UpdateRun
     data object Installed : UpdateRun
 }
 
@@ -127,7 +130,7 @@ data class ApkFacts(val packageName: String?, val versionCode: Long, val certDig
 /** How PackageInstaller answered a commit (the confirm screen is handled by the receiver, not here). */
 sealed interface InstallOutcome {
     data object Success : InstallOutcome
-    /** The person backed out of Android's confirm screen: the verified file stays ready. */
+    /** The person backed out of Android's confirm screen: the dialog says so, and the verified file is kept for Try again. */
     data object Aborted : InstallOutcome
     data class Failure(val reason: UpdateFailure) : InstallOutcome
 }
@@ -189,6 +192,15 @@ class ApkUpdater(
             when (val s = _state.value) {
                 is UpdateRun.Downloading, UpdateRun.Installing, UpdateRun.Installed -> return
                 is UpdateRun.Ready -> if (s.release.versionCode == release.versionCode) return else drop(s.file)
+                is UpdateRun.Failed -> s.ready?.let { kept ->
+                    if (kept.release.versionCode == release.versionCode && kept.file.exists()) {
+                        // The install was rejected or cancelled: the verified file goes straight to the installer again.
+                        _state.value = kept
+                        scope.launch(io) { install() }
+                        return
+                    }
+                    drop(kept.file)
+                }
                 else -> Unit
             }
             val gen = ++generation
@@ -213,6 +225,7 @@ class ApkUpdater(
             call?.cancel()
             if (s == UpdateRun.Installing) endSession()
             if (s is UpdateRun.Ready) drop(s.file)
+            if (s is UpdateRun.Failed) s.ready?.let { drop(it.file) }
             _state.value = UpdateRun.Idle
         }
     }
@@ -327,11 +340,8 @@ class ApkUpdater(
             installing = null
             _state.value = when (outcome) {
                 InstallOutcome.Success -> UpdateRun.Installed
-                InstallOutcome.Aborted -> ready ?: UpdateRun.Idle
-                is InstallOutcome.Failure -> {
-                    ready?.file?.let(::drop)
-                    UpdateRun.Failed(outcome.reason)
-                }
+                InstallOutcome.Aborted -> if (ready != null) UpdateRun.Failed(UpdateFailure.Cancelled, ready) else UpdateRun.Idle
+                is InstallOutcome.Failure -> UpdateRun.Failed(outcome.reason, ready)
             }
         }
     }
