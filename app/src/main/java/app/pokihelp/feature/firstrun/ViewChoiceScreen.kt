@@ -227,9 +227,12 @@ private fun GridRow(cells: List<String>, widths: List<Float>, style: TextStyle, 
         GridCells(cells, widths, style, color)
     }
 
-/** Right-aligned fixed-width cells. A Box aligns the text: Text's own textAlign does nothing with softWrap off. */
+/**
+ * Right-aligned fixed-width cells. A Box aligns the text: Text's own textAlign does nothing with softWrap off. The cells sit in
+ * their own gapless Row, so a parent row's spacing never pushes the number columns away from the header columns.
+ */
 @Composable
-private fun GridCells(cells: List<String>, widths: List<Float>, style: TextStyle, color: Color) {
+private fun GridCells(cells: List<String>, widths: List<Float>, style: TextStyle, color: Color) = Row {
     val density = LocalDensity.current
     cells.forEachIndexed { i, text ->
         Box(Modifier.width(with(density) { widths[i].sp.toDp() }), contentAlignment = Alignment.CenterEnd) {
