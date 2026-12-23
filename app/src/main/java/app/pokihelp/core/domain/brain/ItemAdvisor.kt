@@ -126,7 +126,7 @@ class ItemAdvisor(
             val carriers = threats.count { th -> th.damaging.any { it.type == type } }
             val v = minOf(6.0, 2.0 + (if (net > 0) 2.0 else 0.0) + (if (x >= 4) 1.0 else 0.0) + (if (carriers >= 2) 1.0 else 0.0))
             val weakCount = team.count { it.takes[t] > 1.0 }
-            add(berry, v, "${name(berry)}: halves one $type hit" + if (net > 0) "; your team has $weakCount $type weaknesses." else ".")
+            add(berry, v, "${name(berry)}: halves one $type hit" + if (net > 0) "; your team has ${typeWeaknesses(weakCount, type)}." else ".")
         }
         if (m.takesFrom("Normal") > 0) add(RESIST_BERRY.getValue("Normal"), 1.0, "Halves one Normal hit")
         if (m.bulky && attacker && m.takes.count { it > 1.0 } >= 2) add("weaknesspolicy", 3.0, "Bulky enough to take a super-effective hit and hit back harder")
@@ -195,3 +195,6 @@ class ItemAdvisor(
         return out to notes
     }
 }
+
+/** "1 Rock weakness", "3 Rock weaknesses". */
+internal fun typeWeaknesses(count: Int, type: String): String = "$count $type " + if (count == 1) "weakness" else "weaknesses"

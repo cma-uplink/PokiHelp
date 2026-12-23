@@ -164,6 +164,11 @@ class TeamBrainTest {
         assertTrue(held.fixes.berries.isEmpty())
     }
 
+    @Test fun berryReasonsCountWeaknessesInTheRightNumber() {
+        assertEquals("1 Rock weakness", typeWeaknesses(1, "Rock"))
+        assertEquals("3 Rock weaknesses", typeWeaknesses(3, "Rock"))
+    }
+
     @Test fun weaknessAbilityFixAndChosenTypeAlwaysListed() {
         val w = b.weakness(six(mon("snorlax", "bodyslam", ability = "immunity"), mon("garchomp", "earthquake")), "Fire")
         assertTrue("Fire" in w.teamWeakTypes)
