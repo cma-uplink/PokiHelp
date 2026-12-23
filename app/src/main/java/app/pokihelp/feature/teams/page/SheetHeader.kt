@@ -39,7 +39,7 @@ import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.AppIcon
+import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -124,7 +124,7 @@ internal fun SheetHeader(
                     "Mega", mega.on, toggleMega, Modifier.semantics { contentDescription = megaWords },
                     leading = { ItemTile(held, megaTypes[held], size = 20.dp) }, role = Role.Checkbox,
                 )
-                PixelFilterChip("Shiny", shinyOn, { onShiny(!shinyOn) }, leading = { AppIcon(IconMeaning.Shiny, null, size = 20.dp) }, role = Role.Checkbox)
+                PixelFilterChip("Shiny", shinyOn, { onShiny(!shinyOn) }, leading = { PixelImage(appIconVector(IconMeaning.Shiny, onGold = shinyOn), targetDp = 20.dp, contentDescription = null) }, role = Role.Checkbox)
             }
         }
     }

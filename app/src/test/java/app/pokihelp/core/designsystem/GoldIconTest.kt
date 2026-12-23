@@ -3,6 +3,7 @@ package app.pokihelp.core.designsystem
 import app.pokihelp.core.designsystem.art.IconColouring
 import app.pokihelp.core.designsystem.art.WardekoIcons
 import app.pokihelp.core.designsystem.components.iconColouringDark
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,7 +22,8 @@ class GoldIconTest {
 
     @Test fun theShinyTogglesSayWhenTheyAreGold() {
         fun src(f: String) = File("src/main/java/app/pokihelp/$f").readText()
-        assertTrue("appIconVector(IconMeaning.Shiny, onGold = slot.shiny)" in src("feature/teams/page/PokemonSheet.kt"))
+        // Phase 3 moved the toggle into the pinned header: the compact icon button and the full header's chip are both gold when on.
+        assertEquals(2, Regex(Regex.escape("appIconVector(IconMeaning.Shiny, onGold = shinyOn)")).findAll(src("feature/teams/page/SheetHeader.kt")).count())
         assertTrue("appIconVector(IconMeaning.Shiny, onGold = entry.shiny)" in src("feature/collection/CollectionScreen.kt"))
     }
 }
