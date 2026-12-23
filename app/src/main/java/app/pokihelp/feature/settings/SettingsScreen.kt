@@ -236,7 +236,7 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsGroup("Alerts", IconMeaning.Update, wide) {
+            SettingsGroup("Alerts", IconMeaning.Backup, wide) {
                 if (updaterEnabled) { // debug builds have no updater to announce
                     SwitchSettingRow("New version", "When a new ${AppIdentity.APP_NAME} is out. Tap to update", notifyUpdate) { onNotify(NotifyKind.UPDATE, it) }
                     PixelDivider()
@@ -256,7 +256,7 @@ fun SettingsContent(
                 Text(ALERTS_NOTE, Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { SettingsGroup("Backup", IconMeaning.Backup, wide) { ComingLaterNote() } }
+        item { SettingsGroup("Backup", IconMeaning.TeamSheet, wide) { ComingLaterNote() } }
         creditsItems()
     }
 }
