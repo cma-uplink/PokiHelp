@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -100,6 +101,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
+/** How long a pick waits for its live moves before settling on its types. */
+const val MOVES_TIMEOUT_MS = 6_000L
+
 val MatchFinderHelp = HelpTopic(
     "Matchup finder",
     listOf(
@@ -167,7 +171,7 @@ class MatchFinderViewModel(
         pickJob?.cancel()
         choice.update { it.copy(mode = FinderMode.RESIST, selected = attackTypesFor(species, emptyList()), pick = FinderPick(id, PickBasis.LOADING)) }
         pickJob = viewModelScope.launch {
-            val usage = runCatching { usageOf(id) }.getOrNull()?.takeIf { it.live && it.moves.isNotEmpty() }
+            val usage = runCatching { withTimeoutOrNull(MOVES_TIMEOUT_MS) { usageOf(id) } }.getOrNull()?.takeIf { it.live && it.moves.isNotEmpty() }
             choice.update { c ->
                 if (c.pick?.speciesId != id) c
                 else if (usage == null) c.copy(pick = FinderPick(id, PickBasis.TYPES_ONLY))
@@ -178,12 +182,18 @@ class MatchFinderViewModel(
 
     fun onAdvanced(on: Boolean) = choice.update { it.copy(advanced = on) }
 
-    fun onMode(m: FinderMode) = choice.update { it.copy(mode = m) }
+    /** Any edit by the player ends the move load, so late moves never overwrite their choice; a still-loading pick settles on its types. */
+    private fun edit(change: (FinderChoice) -> FinderChoice) {
+        pickJob?.cancel()
+        choice.update { c -> change(c).let { n -> if (n.pick?.basis == PickBasis.LOADING) n.copy(pick = n.pick.copy(basis = PickBasis.TYPES_ONLY)) else n } }
+    }
+
+    fun onMode(m: FinderMode) = edit { it.copy(mode = m) }
     fun onOwnedFirst(on: Boolean) = choice.update { it.copy(ownedFirst = on) }
     fun onAbilities(on: Boolean) = choice.update { it.copy(abilities = on) }
     /** Selected types stay in the 18-type order, so the sentence and reasons read the same way every time. */
-    fun onTypes(types: Set<String>) = choice.update { it.copy(selected = ALL_TYPES.filter { t -> t in types }, pick = null) }
-    fun onToggle(type: String) = choice.update { c -> c.copy(selected = ALL_TYPES.filter { it in toggleType(c.selected.toSet(), type, FINDER_MAX_TYPES) }) }
+    fun onTypes(types: Set<String>) = edit { it.copy(selected = ALL_TYPES.filter { t -> t in types }, pick = null) }
+    fun onToggle(type: String) = edit { c -> c.copy(selected = ALL_TYPES.filter { it in toggleType(c.selected.toSet(), type, FINDER_MAX_TYPES) }) }
 }
 
 /** H12, route MATCH_FINDER (types, mode, team); also the Dex "By matchup" chip. */
@@ -363,8 +373,8 @@ private fun FinderResultRow(r: FinderRow, mode: FinderMode, onOpenPokemon: (Stri
 
 /** The line naming what the filled types came from; the source (when moves were used) sits under it. */
 fun pickLine(name: String, basis: PickBasis): String = when (basis) {
-    PickBasis.LOADING -> "Filling in $name's types and most-used moves…"
-    PickBasis.TYPES_ONLY -> "From $name's types only. No live move data for it yet."
+    PickBasis.LOADING -> "Loading moves…"
+    PickBasis.TYPES_ONLY -> "From $name's types (no move data yet)"
     PickBasis.WITH_MOVES -> "From $name's types and most-used moves"
 }
 
