@@ -92,6 +92,7 @@ class NotifyRun(private val env: NotifyEnv) {
         if (switches.regulation) step { regulation() }
         if (switches.watchlist) step { watchlist() }
         if (switches.teams) step { teams() }
+        if (!rankingsAsked && env.widgetPlaced()) step { rankings(env.doubles()) } // update/regulation only: a placed widget still gets fresh ranks
     }
 
     private suspend fun step(block: suspend () -> Unit) { runCatchingStep { block() } }

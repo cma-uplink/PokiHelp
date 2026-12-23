@@ -64,18 +64,18 @@ class WidgetRowsTest {
     }
 
     @Test fun rowsFitTheRealHeight() {
-        assertEquals(2, rowsThatFit(110f)) // the 3x2 minimum keeps the footer and two rows
+        assertEquals(1, rowsThatFit(110f)) // the 3x2 minimum keeps the footer (and the 12 x 8 dp padding) and one row
         assertEquals(1, rowsThatFit(110f, 1.3f)) // large text: fewer rows, footer whole
         assertEquals(3, rowsThatFit(150f))
-        assertEquals(5, rowsThatFit(180f))
+        assertEquals(4, rowsThatFit(180f))
         assertEquals(1, rowsThatFit(40f)) // never under one
-        assertEquals(5, rowsThatFit(900f))
+        assertEquals(8, rowsThatFit(900f))
     }
 
     @Test fun footerAlwaysFitsBesideRows() {
         for (h in listOf(110f, 130f, 150f, 180f, 250f)) for (fs in listOf(1f, 1.15f, 1.3f, 1.5f)) {
             val n = rowsThatFit(h, fs)
-            val fixed = 8f + (13f + 3 * 11.5f) * fs
+            val fixed = 18f + (13f + 3 * 11.5f) * fs
             assertTrue("h=$h fs=$fs", n == 1 || fixed + n * ROW_DP <= h + 0.01f)
         }
     }

@@ -262,7 +262,7 @@ fun SettingsContent(
 }
 
 /** Under the Alerts switches: the job is best effort (the system may delay it); it never fetches sets. */
-internal const val ALERTS_NOTE = "Checks about every 12 hours for a new version and new rankings. Uses little data."
+internal const val ALERTS_NOTE = "Checks about every 12 hours for a new version, a new regulation and new rankings. Uses little data."
 
 /** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
 internal val mascotLabels = listOf("Lively", "Quiet", "Off")

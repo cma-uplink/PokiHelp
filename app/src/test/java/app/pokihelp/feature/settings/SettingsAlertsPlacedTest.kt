@@ -42,7 +42,7 @@ class SettingsAlertsPlacedTest {
     }
 
     @Test fun theNoteIsAccurateAndAlertSwitchesLiveInTheirOwnBackupExcludedFile() {
-        assertTrue("Checks about every 12 hours for a new version and new rankings. Uses little data." in screen)
+        assertTrue("Checks about every 12 hours for a new version, a new regulation and new rankings. Uses little data." in screen)
         assertFalse("fetch only" in screen)
         val manifest = File("src/main/AndroidManifest.xml").readText()
         assertTrue("@xml/data_extraction_rules" in manifest && "@xml/backup_rules" in manifest)

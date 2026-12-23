@@ -37,7 +37,7 @@ class NoMaterialDrawablesTest {
             "SeasonReminderReceiver.kt" to listOf(".setSmallIcon(R.drawable.ic_stat_season)"),
             "Notifier.kt" to listOf(".setSmallIcon(R.drawable.ic_stat_wardeko)"),
             "MetaNowWidget.kt" to listOf(
-                "GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(3.dp).clickable(meta),",
+                "Column(root.background(ImageProvider(R.drawable.widget_bg)).padding(horizontal = WIDGET_PAD_H.dp, vertical = WIDGET_PAD_V.dp).clickable(meta)) {",
                 "provider = if (bitmap != null) ImageProvider(bitmap) else ImageProvider(R.drawable.widget_sprite_missing),",
             ),
         )

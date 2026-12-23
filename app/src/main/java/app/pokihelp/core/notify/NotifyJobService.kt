@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Not exported; only the system's job scheduler may bind it. Runs [NotifyRun] and never crashes the app. WorkManager is only here
- * through Glance; its default job-id range (0..1000) cannot meet our JOB_ID 7100, so the lint warning is a false alarm.
+ * through Glance; its default job-id range is 0..Int.MAX_VALUE, which a negative JOB_ID (-7100) can never meet, so the lint warning is a false alarm.
  */
 @SuppressLint("SpecifyJobSchedulerIdRange")
 class NotifyJobService : JobService() {

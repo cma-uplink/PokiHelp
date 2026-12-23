@@ -17,7 +17,8 @@ fun syncAction(wanted: Boolean, pendingMatches: Boolean): SyncAction = when {
 
 /** The one periodic job behind every alert (and the widget's refresh): about twice a day, best effort. */
 object NotifyJobs {
-    const val JOB_ID = 7100
+    /** Negative: WorkManager (here through Glance) hands out ids from 0..Int.MAX_VALUE, so a negative id can never meet it. */
+    const val JOB_ID = -7100
     const val PERIOD_MS = 12 * 60 * 60 * 1000L
     const val FLEX_MS = 4 * 60 * 60 * 1000L
 

@@ -302,6 +302,19 @@ class NotifyRunTest {
         assertTrue(env.posts.isEmpty())
     }
 
+    @Test fun aPlacedWidgetStillGetsRanksWhenOnlyUpdateAndRegulationAreOn() = runTest {
+        val env = FakeEnv().apply { placed = true; switches = NotifySwitches(update = true, regulation = true); current = ranks("a") }
+        NotifyRun(env).runAll()
+        assertEquals(1, env.refreshCalls)
+        assertEquals(1, env.widgetRefreshes)
+    }
+
+    @Test fun noExtraFetchWhenAWatchlistStepAlreadyFetched() = runTest {
+        val env = FakeEnv().apply { placed = true; switches = NotifySwitches(watchlist = true, update = true); state = NotifyState(weeklySentWeek = "2026-W52"); current = ranks("a") }
+        NotifyRun(env).runAll()
+        assertEquals(1, env.refreshCalls)
+    }
+
     @Test fun noWidgetAndNoAlertsStillMeansNothingAsked() = runTest {
         val env = FakeEnv().apply { current = ranks("a") }
         NotifyRun(env).runAll()

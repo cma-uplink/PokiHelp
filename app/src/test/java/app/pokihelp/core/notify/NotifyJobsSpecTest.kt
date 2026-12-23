@@ -10,7 +10,7 @@ class NotifyJobsSpecTest {
         assertEquals(4 * 60 * 60 * 1000L, NotifyJobs.FLEX_MS)
         assertTrue(NotifyJobs.FLEX_MS <= NotifyJobs.PERIOD_MS)
         assertTrue(NotifyJobs.PERIOD_MS >= 15 * 60 * 1000L && NotifyJobs.FLEX_MS >= 5 * 60 * 1000L) // JobScheduler's minimums
-        assertEquals(7100, NotifyJobs.JOB_ID)
+        assertEquals(-7100, NotifyJobs.JOB_ID)
     }
 
     @Test fun syncSchedulesKeepsOrCancels() {
