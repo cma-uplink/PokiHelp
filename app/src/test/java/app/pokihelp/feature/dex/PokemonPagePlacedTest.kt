@@ -21,13 +21,13 @@ class PokemonPagePlacedTest {
     @Test fun everyPieceOfTheOldTabsIsStillPlaced() {
         val pieces = listOf(
             "Level 50 · Champions", "Base stat total", "Stat Points", "Natures never change HP.", "SpSlider(", "spInfo", "spCaption",
-            "\"−10%\"", "Neutral", "+10%", "megaNotes", "Hidden", "onOpenAbility",
+            "\"−10%\"", "Neutral", "+10%", "megaNotes", "onOpenAbility",
             "No usage stats yet", "No usage data yet", "isn't in the", " ladder", "usageSummary(", "TrendWord(",
             "SourceLine(", "LADDER_NOTE", "LIVE_SHARES_NOTE", "TournamentUse(", "No tournament numbers here", "UsageTrend(",
             "Other items", "Other spreads", "Teammates", "\"Ladder\"", "\"Tournament\"",
             "Damage taken by", "Neutral (×1) from the other", "ABILITY_RULE_NOTE", "Who beats", "Find counters", "Open counter finder",
             "Moves not announced yet", "No moves in the data", "No moves match", "Clear a filter to see more moves.", "MoveListHeader(",
-            "No description in the game data yet.", "spreadNote(", "calcSupportNote(", "Learned by", "Hidden for ", "NotInChampionsTag(",
+            "No description in the game data yet.", "spreadNote(", "calcSupportNote(", "Learned by", "NotInChampionsTag(",
         )
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
     }

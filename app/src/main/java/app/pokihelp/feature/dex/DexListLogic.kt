@@ -106,7 +106,7 @@ fun filterItems(items: List<Item>, query: String): List<Item> = byName(items, qu
 fun legalLearners(data: GameData, moveId: String): List<Species> =
     moveLearners(data, moveId).filter { it.status == "legal" }.sortedBy { it.num }
 
-/** Champions Pokémon that can have the ability, with the slot it sits in (Hidden is marked on the ability page). */
+/** Champions Pokémon that can have the ability, with the slot it sits in (slots are not shown: every ability is an equal choice). */
 fun legalHolders(data: GameData, abilityId: String): List<Pair<Species, AbilitySlot>> =
     abilityHolders(data, abilityId).filter { it.first.status == "legal" }.sortedBy { it.first.num }
 

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -41,7 +42,7 @@ val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 
 /** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill). */
 data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int)
-data class AbilityRow(val id: String, val name: String, val desc: String, val slot: AbilitySlot)
+data class AbilityRow(val id: String, val name: String, val desc: String)
 /**
  * What the Usage tab needs from the meta files, live: the app's format and both files. [shown] is MetaRepository.shownUsage
  * for that format; the Smogon [usage] stays for its sets while live ones load or when they fail.
@@ -198,11 +199,12 @@ fun abilitySlot(species: Species, abilityId: String): AbilitySlot? = when (abili
     else -> null
 }
 
-fun abilityRows(data: GameData, species: Species): List<AbilityRow> = with(species.abilities) {
-    listOfNotNull(slot0 to AbilitySlot.FIRST, slot1?.let { it to AbilitySlot.SECOND }, hidden?.let { it to AbilitySlot.HIDDEN })
-}.map { (id, slot) ->
+/** Every ability of the species in slot order (0, 1, H), each once: in Champions they are equal choices, so slots are never named. */
+fun abilityIds(abilities: Abilities): List<String> = listOfNotNull(abilities.slot0, abilities.slot1, abilities.hidden).distinct()
+
+fun abilityRows(data: GameData, species: Species): List<AbilityRow> = abilityIds(species.abilities).map { id ->
     val a = data.abilitiesById[id]
-    AbilityRow(id, a?.name ?: id, a?.desc.orEmpty(), slot)
+    AbilityRow(id, a?.name ?: id, a?.desc.orEmpty())
 }
 
 /** Megas stay (their ability is their own); battle-only formes would only repeat their base. */

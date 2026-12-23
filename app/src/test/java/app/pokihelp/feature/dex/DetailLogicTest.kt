@@ -2,6 +2,7 @@ package app.pokihelp.feature.dex
 
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.MetaFixtures.format
@@ -102,8 +103,8 @@ class DetailLogicTest {
 
     @Test fun abilitiesAndMegaNotes() {
         assertEquals(
-            listOf("Sand Veil" to AbilitySlot.FIRST, "Rough Skin" to AbilitySlot.HIDDEN),
-            abilityRows(data, sp("garchomp")).map { it.name to it.slot },
+            listOf("Sand Veil", "Rough Skin"),
+            abilityRows(data, sp("garchomp")).map { it.name },
         )
         val group = formGroup(data, sp("garchomp"))
         assertEquals(
@@ -120,6 +121,11 @@ class DetailLogicTest {
             listOf("sharpedo" to AbilitySlot.FIRST, "garchomp" to AbilitySlot.HIDDEN),
             abilityHolders(data, "roughskin").map { it.first.id to it.second },
         )
+    }
+
+    @Test fun repeatedAbilityListedOnce() {
+        assertEquals(listOf("levitate"), abilityIds(Abilities(slot0 = "levitate", hidden = "levitate")))
+        assertEquals(listOf("a", "b", "c"), abilityIds(Abilities(slot0 = "a", slot1 = "b", hidden = "c")))
     }
 
     @Test fun learnersSkipMegasAndBattleFormes() {
