@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -34,6 +35,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
@@ -196,12 +199,19 @@ internal fun PokemonSheetContent(
     PixelCard {
         PixelText("Moves")
         view.moves.forEachIndexed { i, m ->
-            if (m != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f), onClick = { moveIndex = i; picker = Picker.MOVE })
-                // Only the chip's own target, so the row still fits at 360 dp and 1.3x text. Foes have no locks.
-                if (own) {
+            if (m != null) BoxWithConstraints {
+                val open = { moveIndex = i; picker = Picker.MOVE }
+                // Foes have no locks. The chip is only its own target; too narrow for it beside the name, it goes below.
+                val keep: @Composable () -> Unit = {
                     val kept = i in slot.keep
                     PixelFilterChip("Keep", kept, { actions.onKeep(index, i, !kept) }, Modifier.semantics { contentDescription = "Keep ${m.name}: tips won't change it" }, role = Role.Checkbox)
+                }
+                if (!own || keepBesideMove(maxWidth, LocalDensity.current.fontScale)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f), onClick = open)
+                    if (own) keep()
+                } else Column {
+                    MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = open)
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { keep() }
                 }
             }
             else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
@@ -279,3 +289,13 @@ private fun MostUsedChips(what: String, options: List<Option>?, role: Role = Rol
         options.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share) + if (atLeast) "+" else "", o.on, o.onPick, role = role) }
     }
 }
+
+/**
+ * The Keep chip sits beside a move when the name keeps [KEEP_NAME_MIN] (scaled with the text) after the row's fixed parts
+ * (category tile, type mark, the three 36dp numbers, gaps: about 208dp) and the chip (64dp). At 360dp the name was
+ * squeezed to a letter a line ("Drai/n/Pun/ch"), so there the chip goes below the move.
+ */
+internal fun keepBesideMove(width: Dp, fontScale: Float): Boolean = width - 208.dp - 64.dp >= KEEP_NAME_MIN * fontScale
+
+/** 72dp of name at 1x text: a two-word name wraps between its words, as on a 411dp phone ("High / Horsepower"). */
+private val KEEP_NAME_MIN = 72.dp
