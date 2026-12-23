@@ -77,7 +77,7 @@ internal fun categoryColor(category: String): Color = when (category) {
 }
 
 /** The filters that are on: the type (0 or 1) and each picked category. */
-internal fun moveFilterCount(state: DetailUiState): Int = (if (state.inputs.moveType != null) 1 else 0) + state.inputs.categories.size
+internal fun moveFilterCount(state: DetailUiState): Int = (if (state.inputs.moveType != null) 1 else 0) + state.inputs.categories.size + state.inputs.kinds.size
 
 /** Moves tab rows inside the detail LazyColumn: the Dex moves list (Q77), in full. Empty learnsets (Mega Zygarde, Mega Zeraora) get an empty state. */
 internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions, onOpen: (String) -> Unit) {
@@ -106,13 +106,14 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
     }
 }
 
-/** The Filters button (one sheet for Type and Category) and what is on as removable chips. */
+/** The Filters button (one sheet for Type, Category and Kind) and what is on as removable chips. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val type = state.inputs.moveType
     val cats = MOVE_CATEGORIES.filter { it in state.inputs.categories }
+    val kinds = MoveKind.entries.filter { it in state.inputs.kinds }
     val n = moveFilterCount(state)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PixelButton(
@@ -122,15 +123,18 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
         if (n > 0) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (type != null) MoveFilterChip(type) { actions.onMoveType(null) }
             cats.forEach { c -> MoveFilterChip(c) { actions.onMoveCategory(c) } }
+            kinds.forEach { k -> MoveFilterChip(k.label) { actions.onMoveKind(k) } }
         }
     }
     when (sheet) {
         "all" -> ActionSheet("Filter moves", listOf(
             SheetAction("Type", PixelIcons.plus, type) { sheet = "type" },
             SheetAction("Category", PixelIcons.plus, categoryLabel(cats).takeIf { cats.isNotEmpty() }) { sheet = "category" },
+            SheetAction("Kind", PixelIcons.plus, kindLabel(state.inputs.kinds)) { sheet = "kind" },
         )) { if (sheet == "all") sheet = null }
         "type" -> PickSheet("Move type", listOf(null to "All types") + state.moveTypes.map { it to it }, { it == type }, { sheet = null }, single = true) { actions.onMoveType(it); sheet = null }
         "category" -> PickSheet("Move category", MOVE_CATEGORIES.map { it to it }, { it in cats }, { sheet = null }, onPick = actions::onMoveCategory)
+        "kind" -> PickSheet("Move kind", state.kindChips.map { (k, n) -> k to "${k.label} $n" }, { it in state.inputs.kinds }, { sheet = null }, onPick = actions::onMoveKind)
     }
 }
 

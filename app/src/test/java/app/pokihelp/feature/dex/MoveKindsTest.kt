@@ -1,0 +1,64 @@
+package app.pokihelp.feature.dex
+
+import app.pokihelp.core.data.Move
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MoveKindsTest {
+    private fun mv(id: String, flags: List<String> = emptyList(), priority: Int = 0, target: String = "normal") =
+        Move(id, id, "Normal", "Physical", 50, 100, 10, priority, target, "", flags = flags)
+
+    @Test fun `sound flag matches SOUND only among flag kinds`() {
+        val m = mv("hypervoice", listOf("sound"))
+        assertEquals(listOf(MoveKind.SOUND), MoveKind.entries.filter { it.matches(m) })
+    }
+
+    @Test fun `priority above zero matches PRIORITY`() {
+        assertTrue(MoveKind.PRIORITY.matches(mv("quick", priority = 1)))
+        assertFalse(MoveKind.PRIORITY.matches(mv("slow", priority = -6)))
+        assertFalse(MoveKind.PRIORITY.matches(mv("plain")))
+    }
+
+    @Test fun `spread targets`() {
+        val eq = mv("earthquake", target = "allAdjacent")
+        assertTrue(MoveKind.HITS_EVERYONE.matches(eq))
+        assertFalse(MoveKind.HITS_BOTH_FOES.matches(eq))
+        assertTrue(MoveKind.HITS_BOTH_FOES.matches(mv("rockslide", target = "allAdjacentFoes")))
+    }
+
+    @Test fun `heal and charge flags map to Healing and Two-turn`() {
+        assertTrue(MoveKind.HEALING.matches(mv("roost", listOf("heal"))))
+        assertTrue(MoveKind.TWO_TURN.matches(mv("solarbeam", listOf("charge"))))
+    }
+
+    private val moves = listOf(
+        mv("a", listOf("sound")), mv("b", listOf("sound", "pulse")), mv("c", listOf("pulse")),
+        mv("d", listOf("noparentalbond")), mv("e", target = "allAdjacent"), mv("f", target = "allAdjacentFoes"),
+    )
+
+    @Test fun `chips count per kind and omit zero`() {
+        val chips = kindChips(moves, emptySet(), doubles = true)
+        assertEquals(listOf(MoveKind.SOUND to 2, MoveKind.PULSE to 2, MoveKind.HITS_BOTH_FOES to 1, MoveKind.HITS_EVERYONE to 1), chips)
+    }
+
+    @Test fun `singles omits both spread kinds`() {
+        assertEquals(listOf(MoveKind.SOUND, MoveKind.PULSE), kindChips(moves, emptySet(), doubles = false).map { it.first })
+    }
+
+    @Test fun `selectedKindWithZeroCountStillShown`() {
+        val chips = kindChips(moves, setOf(MoveKind.PUNCH), doubles = true)
+        assertTrue(MoveKind.PUNCH to 0 in chips)
+    }
+
+    @Test fun `noparentalbond never produces a chip`() {
+        val chips = kindChips(listOf(mv("d", listOf("noparentalbond"))), emptySet(), doubles = true)
+        assertTrue(chips.isEmpty())
+    }
+
+    @Test fun `filterMoves keeps moves with any selected kind`() {
+        assertEquals(listOf("a", "b", "c"), filterMoves(moves, null, emptySet(), setOf(MoveKind.SOUND, MoveKind.PULSE)).map { it.id })
+        assertEquals(moves.size, filterMoves(moves, null, emptySet()).size)
+    }
+}

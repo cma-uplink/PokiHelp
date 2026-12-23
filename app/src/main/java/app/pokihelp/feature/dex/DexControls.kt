@@ -60,7 +60,7 @@ internal data class ActiveChip(val label: String, val spoken: String, val remove
  */
 internal fun activeChips(
     f: DexFilters, filters: List<QueryFilter>, onTypes: (Set<String>) -> Unit, onOwnedOnly: () -> Unit, onFavouritesOnly: () -> Unit,
-    onCategory: (String) -> Unit,
+    onCategory: (String) -> Unit, onKind: (MoveKind) -> Unit = {},
 ): List<ActiveChip> = when (f.tab) {
     DexTab.POKEMON -> f.pokemonTypes.map { t -> ActiveChip(t, "$t filter. Remove") { onTypes(f.pokemonTypes.toSet() - t) } } +
         listOfNotNull(
@@ -68,7 +68,8 @@ internal fun activeChips(
             if (f.favouritesOnly) ActiveChip("Favourites", "Favourites filter. Remove", onFavouritesOnly) else null,
         )
     DexTab.MOVES -> f.moveTypes.map { t -> ActiveChip(t, "$t filter. Remove") { onTypes(f.moveTypes - t) } } +
-        CATEGORIES.filter { it in f.categories }.map { c -> ActiveChip(c, "$c filter. Remove") { onCategory(c) } }
+        CATEGORIES.filter { it in f.categories }.map { c -> ActiveChip(c, "$c filter. Remove") { onCategory(c) } } +
+        MoveKind.entries.filter { it in f.kinds }.map { k -> ActiveChip(k.label, "${k.label} filter. Remove") { onKind(k) } }
     else -> emptyList()
 }
 

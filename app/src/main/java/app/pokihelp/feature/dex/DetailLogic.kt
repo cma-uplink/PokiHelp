@@ -104,6 +104,7 @@ data class DetailInputs(
     val spStat: Stat = Stat.ATK,
     val moveType: String? = null,
     val categories: Set<String> = emptySet(),
+    val kinds: Set<MoveKind> = emptySet(),
     val openedId: String = speciesId, // shared-element key: stays the opened species while the form changes
 )
 
@@ -128,6 +129,7 @@ data class DetailUiState(
     val canOpenInCalc: Boolean,
     val favorite: Boolean,
     val usageLoading: Boolean = false, // true until the meta files and the format have been read once
+    val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the Kind sheet: counts over the Type and Category result
 ) {
     /** The base form's id: favourites and the form switcher hang off it. */
     val rootId: String get() = group.first().id
@@ -189,8 +191,8 @@ fun learnsetMoves(data: GameData, species: Species): List<Move> =
         .sortedWith(compareBy({ it.category == "Status" }, { it.type !in species.types }, { -it.power }, { it.name }))
 
 /** No type and no categories selected means "all". */
-fun filterMoves(moves: List<Move>, type: String?, categories: Set<String>): List<Move> =
-    moves.filter { (type == null || it.type == type) && (categories.isEmpty() || it.category in categories) }
+fun filterMoves(moves: List<Move>, type: String?, categories: Set<String>, kinds: Set<MoveKind> = emptySet()): List<Move> =
+    filterKinds(moves.filter { (type == null || it.type == type) && (categories.isEmpty() || it.category in categories) }, kinds)
 
 fun abilitySlot(species: Species, abilityId: String): AbilitySlot? = when (abilityId) {
     species.abilities.slot0 -> AbilitySlot.FIRST
@@ -325,7 +327,8 @@ fun buildDetail(
         maxSpTotal = data.rules.maxSpTotal,
         matchups = matchupGroups(data.typeChart, species),
         moves = moves,
-        shownMoves = filterMoves(moves, inputs.moveType, inputs.categories),
+        shownMoves = filterMoves(moves, inputs.moveType, inputs.categories, inputs.kinds),
+        kindChips = kindChips(filterMoves(moves, inputs.moveType, inputs.categories), inputs.kinds, meta.doubles),
         moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),
