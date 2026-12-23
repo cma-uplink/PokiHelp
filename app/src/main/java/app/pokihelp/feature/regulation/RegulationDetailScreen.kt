@@ -2,14 +2,13 @@ package app.pokihelp.feature.regulation
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,17 +38,16 @@ fun RegulationDetailScreen(
     reg: Regulation, file: RegulationFile, data: GameData, onOpenSpecies: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
     val legalNow = data.speciesById.keys
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-        Text(reg.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-        Text(regulationDates(reg.start, reg.end), style = MaterialTheme.typography.bodyLarge)
-        reg.added?.species?.takeIf { it.isNotEmpty() }?.let { NameCard("Added", it, file, data, onOpenSpecies) }
-        reg.removed?.species?.takeIf { it.isNotEmpty() }?.let { NameCard("Removed", it, file, data, onOpenSpecies) }
-        reg.added?.items?.takeIf { it.isNotEmpty() }?.let { NameCard("Items added", it, file, data, null) }
-        reg.removed?.items?.takeIf { it.isNotEmpty() }?.let { NameCard("Items removed", it, file, data, null) }
-        SectionCard("Legal Pokémon (${reg.legal.species.size})") {
-            reg.legal.species.forEach { SpeciesLine(it, file, data, it in legalNow, onOpenSpecies) }
-        }
-        Text("Source: ${file.source} · updated ${file.generatedAt.take(10)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LazyColumn(modifier.fillMaxSize().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        item { Text(reg.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title) }
+        item { Text(regulationDates(reg.start, reg.end), style = MaterialTheme.typography.bodyLarge) }
+        reg.added?.species?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Added", it, file, data, onOpenSpecies) } }
+        reg.removed?.species?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Removed", it, file, data, onOpenSpecies) } }
+        reg.added?.items?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Items added", it, file, data, null) } }
+        reg.removed?.items?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Items removed", it, file, data, null) } }
+        item { Text("Legal Pokémon (${reg.legal.species.size})", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title) }
+        items(reg.legal.species) { SpeciesLine(it, file, data, it in legalNow, onOpenSpecies) }
+        item { Text("Source: ${file.source} \u00B7 updated ${file.generatedAt.take(10)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

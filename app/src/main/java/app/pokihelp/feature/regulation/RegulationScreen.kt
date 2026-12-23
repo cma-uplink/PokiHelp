@@ -58,14 +58,14 @@ fun RegulationScreen(regulation: String, rules: Rules, file: RegulationFile?, on
         if (file != null) {
             Text("All regulations", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             regulationRows(file).forEach { RegulationLine(it) { onOpen(it.id) } }
-            Text("Source: ${file.source} · updated ${file.generatedAt.take(10)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Source: ${file.source} Â· updated ${file.generatedAt.take(10)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun RegulationLine(r: RegRow, onClick: () -> Unit) {
-    val changes = if (r.added != null && r.removed != null) "+${r.added} added · \u2212${r.removed} removed" else null
+    val changes = if (r.added != null && r.removed != null) "+${r.added} added Â· \u2212${r.removed} removed" else null
     val spoken = listOfNotNull("${r.name}, ${if (r.current) "current" else "ended"}", "${r.dates}, ${r.legalCount} legal", changes).joinToString(". ")
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).clickable(role = Role.Button, onClickLabel = "Open regulation", onClick = onClick)
@@ -77,7 +77,7 @@ private fun RegulationLine(r: RegRow, onClick: () -> Unit) {
                 OneLineText(r.name, Modifier.weight(1f, fill = false), MaterialTheme.pokiType.cardTitle)
                 OneLineText(if (r.current) "Current" else "Ended", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OneLineText("${r.dates} · ${r.legalCount} legal", style = MaterialTheme.typography.bodyMedium)
+            OneLineText("${r.dates} Â· ${r.legalCount} legal", style = MaterialTheme.typography.bodyMedium)
             if (changes != null) OneLineText(changes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
