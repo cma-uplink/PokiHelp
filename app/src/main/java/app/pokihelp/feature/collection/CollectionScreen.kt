@@ -61,6 +61,7 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.RowSize
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -143,12 +144,15 @@ private fun CollectionContent(
             if (tab == 0) {
                 item(key = "head") {
                     Column(Modifier.padding(bottom = Rhythm.header), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                        Text("${pokemonCount(shown.size)} · ${buildsCount(entries.sumOf { it.builds.size })}", style = t.body)
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             PixelButton("Add Pokémon", onAdd, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Add"))
                             PixelButton("Add from my teams", vm::addFromTeams, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, shorter = listOf("From my teams", "From teams"))
                         }
                         if (shown.isNotEmpty()) PixelSearchBar(query, { query = it }, "Search ${shown.size} Pokémon")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(pokemonCount(shown.size), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(buildsCount(entries.sumOf { it.builds.size }), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 if (shown.isEmpty()) item(key = "empty") {
@@ -157,11 +161,11 @@ private fun CollectionContent(
                     EmptyState(BittoPose.NoResults, "Nothing found", "Check the spelling.")
                 }
                 items(rows, key = { it.second.speciesId }) { (s, e) ->
-                    val n = e.builds.size
+                    // Everything in this list is owned, so the owned tick is left off.
                     PokemonListRow(
-                        s.num, displayName(s), s.types, s.spriteId, onClick = { open = s.id }, owned = true,
-                        trailingValue = if (n == 0) "No build" else "$n", trailingLabel = if (n == 0) null else if (n == 1) "build" else "builds",
-                        shiny = e.shiny,
+                        s.num, displayName(s), s.types, s.spriteId, onClick = { open = s.id }, owned = false,
+                        trailingValue = buildsTrailing(e.builds.size), trailingLabel = null,
+                        size = RowSize.Dex, numberColumn = true, shiny = e.shiny,
                     )
                     PixelDivider()
                 }
@@ -182,6 +186,9 @@ private fun CollectionContent(
 
 private fun pokemonCount(n: Int) = "$n Pokémon"
 private fun buildsCount(n: Int) = if (n == 1) "1 build" else "$n builds"
+
+/** A row's right-hand text: "No build", "1 build" or "N builds". */
+internal fun buildsTrailing(n: Int): String = if (n == 0) "No build" else buildsCount(n)
 
 /** One Pokémon's builds and actions (spec 6.4). Remove asks first when it has builds. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

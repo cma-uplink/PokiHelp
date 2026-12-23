@@ -51,6 +51,9 @@ import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SkeletonBlock
@@ -190,14 +193,14 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelFilterChip("Owned first", c.ownedFirst, { vm.onOwnedFirst(!c.ownedFirst) })
-                    PixelFilterChip("Count abilities", c.abilities, { vm.onAbilities(!c.abilities) })
+                    PixelFilterChip("Owned first", c.ownedFirst, { vm.onOwnedFirst(!c.ownedFirst) }, leading = if (c.ownedFirst) ({ PixelIcon(PixelIcons.check, null) }) else null)
+                    PixelFilterChip("Count abilities", c.abilities, { vm.onAbilities(!c.abilities) }, leading = if (c.abilities) ({ PixelIcon(PixelIcons.check, null) }) else null)
                 }
             }
         }
         item(key = "summary") {
             when {
-                c.selected.isEmpty() -> Text("Pick one or more types to see matches.", style = t.body, color = muted)
+                c.selected.isEmpty() -> EmptyState(BittoPose.Thinking, "Pick one or more types to see matches", body = null)
                 s.groups.isEmpty() -> EmptyState(BittoPose.NoResults, "No matches", "No Pokémon fits all of these. Remove a type or try another word.")
                 else -> Text("${s.count} Pokémon, best matches first", style = t.body, color = muted)
             }
@@ -236,15 +239,16 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
 @Composable
 private fun Blank(text: String, spoken: String, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
+    // A white dropdown (frame 121): raised fill, not the gold of a selection.
     PixelSurface(
-        Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, shape = PixelShapes.c2,
-        color = cs.primaryContainer, contentColor = cs.onPrimaryContainer, shadow = 2.dp, onClick = onClick, tileHeight = LocalDenseTokens.current.chipTile,
+        Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = spoken }, shape = PixelShapes.c4,
+        color = MaterialTheme.pokiColors.raisedFill, contentColor = cs.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = 48.dp,
     ) {
         Row(
-            Modifier.align(Alignment.Center).padding(horizontal = Spacing.sm, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+            Modifier.align(Alignment.Center).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.cardTitle)
+            Text(text, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
             PixelIcon(PixelIcons.chevronDown, null)
         }
     }
