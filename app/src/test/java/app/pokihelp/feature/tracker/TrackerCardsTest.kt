@@ -36,6 +36,13 @@ class TrackerCardsTest {
     @Test fun resumeLineKeepsTeamAndFoes() =
         assertEquals("Rain Balance vs Garchomp, Kingambit", resumeLine(data, preview(team = "Rain Balance", foes = listOf("garchomp", null, "kingambit"))))
 
+    /** JVM tests cannot see layout: PixelBottomSheet pads only its title, so the note must pad its own sides or it meets the screen edge. */
+    @Test fun theHowToNoteKeepsItsSideMargins() {
+        val src = File("src/main/java/app/pokihelp/feature/tracker/TrackerCards.kt").readText()
+        val note = src.substringAfter("title = \"How turn ideas work\")").substringBefore("SectionCard(")
+        assertTrue(note.contains("start = Spacing.lg, end = Spacing.lg"))
+    }
+
     @Test fun ideasKeepTheirWords() {
         val src = File("src/main/java/app/pokihelp/feature/tracker/TrackerCards.kt").readText()
         for (p in listOf("How turn ideas work", "ADVISOR_NOTE", "ADVISOR_SHORT", "Show ideas", "Hide ideas", "One of yours faints first", "RiskTag(", "ReasonList(", "No ideas: none of yours is out.", "Turn ideas are unavailable right now.", "UPDATING"))

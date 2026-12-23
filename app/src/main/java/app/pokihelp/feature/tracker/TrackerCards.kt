@@ -69,7 +69,8 @@ private const val USAGE_WAIT_MS = 3_000L
 internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: IdeasState, onOpen: (Boolean) -> Unit, infoOpen: Boolean = false) {
     var how by rememberSaveable { mutableStateOf(infoOpen) } // infoOpen: for previews
     if (how) PixelBottomSheet({ how = false }, title = "How turn ideas work") {
-        Text(ADVISOR_NOTE, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.pokiType.body)
+        // The titled sheet pads only its header; the body lines up under the title, like ActionSheet.
+        Text(ADVISOR_NOTE, Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.md), style = MaterialTheme.pokiType.body)
     }
     SectionCard("Turn ideas", trailing = { PixelIconButton(PixelIcons.info, "How turn ideas work", { how = true }) }) {
         Text(ADVISOR_SHORT, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
