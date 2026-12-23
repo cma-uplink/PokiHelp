@@ -6,4 +6,8 @@
     <string name="shortcut_calc_long">Damage Calc</string>
     <string name="shortcut_teams_short">Teams</string>
     <string name="shortcut_teams_long">My teams</string>
+    <string name="widget_label">Meta now</string>
+    <string name="widget_description">The top of the live ladder, with the source and its date.</string>
+    <string name="widget_empty">Open Wardeko to load the ladder</string>
+    <string name="widget_cd_row">Rank %1$d, %2$s. Opens its page</string>
 </resources>

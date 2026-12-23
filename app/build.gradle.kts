@@ -83,6 +83,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.datastore.preferences)
     implementation(libs.play.services.code.scanner) // approved: QR scanning without the camera permission
+    implementation(libs.glance.appwidget) // approved: the home-screen widget
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.junit)

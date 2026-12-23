@@ -44,6 +44,7 @@ class MetaRepository(
     private val now: () -> Long = System::currentTimeMillis,
     private val live: BattleDataSource? = null, // Pokémon Champions Battle Data; null = the Smogon file only
     private val snapshots: RankSnapshots? = null, // the phone's own daily live ranks, for live movers; null = Smogon movers only
+    private val onLiveRefreshed: () -> Unit = {}, // after a refresh that holds live data: the home-screen widget redraws
 ) {
     /** One meta file: how to parse it, when it is usable, and its version. */
     private inner class Slot<T : Any>(val name: String, val parse: (String) -> T, val problems: (T) -> List<String>, val optional: Boolean = false, val version: (T) -> Long) {
@@ -168,6 +169,7 @@ class MetaRepository(
             val sets = old?.format?.pokemon.orEmpty().associateBy { it.id }
             fresh?.let { l -> l.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> sets[m.id]?.copy(rank = m.rank) ?: m })) }
         }
+        if (fresh != null) runCatching { onLiveRefreshed() }
         return fresh != null
     }
 
