@@ -73,4 +73,11 @@ class MoverRowsTest {
         assertFalse(heroSparkFits(298f, 1f))  // 360dp
         assertFalse(heroSparkFits(349f, 1.3f))
     }
+
+    // Gate finding: a fixed 56 sp column cut "▲ +5.8" to "▲ +5." at 360 dp x 1.3; it is a minimum now.
+    @Test fun theChangeColumnGrowsToItsText() {
+        val src = File("src/main/java/app/pokihelp/feature/meta/MoverRows.kt").readText()
+        assertTrue("Row(Modifier.widthIn(min = with(density) { 56.sp.toDp() })" in src)
+        assertFalse("Row(Modifier.width(with(density) { 56.sp.toDp() })" in src)
+    }
 }

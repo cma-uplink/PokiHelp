@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,7 +120,8 @@ internal fun MoverRowItem(row: UsageRow, fit: MoverRowFit, showRank: Boolean, on
                 if (fit.spark) TrendLine(row.mon.trend)
                 Text(number, Modifier.width(with(density) { 46.sp.toDp() }), style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
-            if (fit.layout != MoverLayout.UNDER) Row(Modifier.width(with(density) { 56.sp.toDp() }), horizontalArrangement = Arrangement.End) { change() }
+            // A minimum, not a fixed width: "▲ +5.8" was cut to "▲ +5." at 360 dp x 1.3 (the arrow and minus are wider glyphs).
+            if (fit.layout != MoverLayout.UNDER) Row(Modifier.widthIn(min = with(density) { 56.sp.toDp() }), horizontalArrangement = Arrangement.End) { change() }
         }
     }
 }
