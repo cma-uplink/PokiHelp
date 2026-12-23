@@ -7,6 +7,7 @@ import app.pokihelp.core.designsystem.PokiTypography
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.chromeTextScale
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.nameWords
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.domain.damage.Status
@@ -54,13 +55,15 @@ class TrackerLayoutTest {
         fun pixel(t: String, sp: Float) = (Fonts.width(Fonts.pixel, t, sp, 1f) + t.length * sp * 0.01f) * scale * chromeTextScale(scale)
 
         val logBar = minOf(width, 840f) - 2 * (if (narrow) LOG_PAD_NARROW else LOG_PAD).value
-        fun logFit() = logBarFit(logBar, LOG_GAP.value, 48f, LOG_TILE_INSET.value, LOG_LABEL_SP.size) { t, i -> pixel(t, LOG_LABEL_SP[i]) }
+        val next = nextButtonDp(pixel("Next", LOG_LABEL_SP[0]))
+        fun logFit() = logBarFit(logBar, LOG_GAP.value, 48f, LOG_TILE_INSET.value, LOG_LABEL_SP.size, next) { t, i -> pixel(t, LOG_LABEL_SP[i]) }
 
         val asList = battleAsList(content.dp, scale)
         fun columns(count: Int = 4) = tileColumns(content.dp, count, Rhythm.block, scale)
         val tile = cellPx(content, columns(), Rhythm.block.value) - 2 * cardPad
         val tileBesideSprite = tile - (Dense.listSprite + Rhythm.item).value
-        val cell = cellPx(card, if (asList) 1 else tileColumns(card.dp, 4, CELL_BETWEEN, scale), CELL_BETWEEN.value)
+        /** The calc row's content column at every width, lists and tiles alike. */
+        val calcRoom = card - PAIR_SPRITE.value - 10f
         fun badge(t: String, icon: Boolean = true) = body(t) + koChrome(icon).value
         /** The list's row for [names], with the widest item percent and HP. */
         fun row(names: List<String>, percent: String, hp: String): Pair<RowFit, Float> {
@@ -71,6 +74,8 @@ class TrackerLayoutTest {
         /** Body text in 600, like [title]. */
         fun bold(t: String) = body(t) * 1.06f
     }
+
+    private fun LogBarFit.labels() = order.map { it?.let(::label) ?: MORE }
 
     private val small = Screen(320f, 1.3f)
     private val mid = Screen(360f, 1f)
@@ -87,15 +92,17 @@ class TrackerLayoutTest {
         for (w in 320..1280 step 8) for (s in listOf(1f, 1.15f, 1.3f, 2f)) {
             val screen = Screen(w.toFloat(), s)
             val fit = screen.logFit()
-            val tile = cellPx(screen.logBar, fit.tiles, LOG_GAP.value)
+            val tile = cellPx(screen.logBar - screen.next - LOG_GAP.value, fit.tiles, LOG_GAP.value)
             assertTrue("$w/$s: tile $tile", tile >= 48f)
             fit.order.forEach { a ->
                 val label = a?.let(fit::label) ?: MORE
                 assertTrue("$w/$s: \"$label\" in $tile", screen.pixel(label, LOG_LABEL_SP[fit.style]) + LOG_TILE_INSET.value <= tile)
                 assertFalse("$label wraps", ' ' in label && tile < screen.pixel(label, LOG_LABEL_SP[fit.style]))
             }
-            assertTrue("$w/$s", fit.shown.containsAll(listOf(LogAction.MOVE, LogAction.SWITCH, LogAction.NEXT, LogAction.UNDO)))
-            assertEquals(LogAction.entries.toSet(), (fit.shown + fit.more).toSet()) // nothing is lost
+            assertTrue("$w/$s", fit.shown.containsAll(listOf(LogAction.MOVE, LogAction.SWITCH, LogAction.UNDO)))
+            assertFalse(LogAction.NEXT in fit.shown)
+            assertEquals(LogAction.entries.toSet(), (fit.shown + fit.more + LogAction.NEXT).toSet()) // nothing is lost
+            assertTrue(screen.pixel("Next", LOG_LABEL_SP[0]) + 50f <= screen.next)
         }
     }
 
@@ -104,7 +111,7 @@ class TrackerLayoutTest {
         for (w in 320..1280 step 8) for (s in listOf(1f, 1.15f, 1.3f, 2f)) {
             val screen = Screen(w.toFloat(), s)
             val fit = screen.logFit()
-            val tile = cellPx(screen.logBar, fit.tiles, LOG_GAP.value)
+            val tile = cellPx(screen.logBar - screen.next - LOG_GAP.value, fit.tiles, LOG_GAP.value)
             fit.order.forEach { a ->
                 val label = a?.let(fit::label) ?: MORE
                 assertTrue("$w/$s: \"$label\" in $tile", screen.pixel(label, LOG_LABEL_SP[fit.style]) + 6f <= tile)
@@ -113,11 +120,9 @@ class TrackerLayoutTest {
     }
 
     @Test fun logBarPerWidth() {
-        // 320dp at 1.3: "Switch" has no room with air around it, so it says "Swap", which leaves room for Item as well.
-        assertEquals(listOf("Move", "Swap", "Item", "More", "Next", "Undo"), small.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
-        for (s in listOf(mid, phone, Screen(411f, 1.3f))) assertEquals(listOf("Move", "Switch", "Item", "More", "Next", "Undo"), s.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
-        val tablet = Screen(800f, 1f).logFit()
-        assertEquals(LogAction.entries.map { it.label }, tablet.order.map { tablet.label(it!!) })
+        assertEquals(listOf("Move", "Switch", "Item", "More", "Undo"), phone.logFit().labels()) // design 76
+        assertEquals(listOf("Move", "Switch", "Item", "Ability", "Fainted", "Undo"), Screen(800f, 1f).logFit().labels()) // tablets keep Ability and Fainted
+        for (s in listOf(small, mid)) s.logFit().labels().let { assertEquals("Move", it.first()); assertEquals("Undo", it.last()); assertTrue(MORE in it) }
     }
 
     // ---------- Tiles and matchups ----------
@@ -166,30 +171,31 @@ class TrackerLayoutTest {
     private val badges = listOf("KO 5%", "KO 46%", "KO 100%", "KO >90%", "KO likely")
     private val charge = "charges first"
 
-    @Test fun matchupCellsNeverBreakAWordOrANumber() {
-        for (s in everyWidth.filter { !it.asList }) {
+    @Test fun liveCalcRowsNeverBreakAWordOrANumber() {
+        for (s in everyWidth) {
             val at = "${s.width}/${s.scale}"
-            for (m in damaging) for (w in m.split(' ')) assertTrue("$w at $at", s.body(w) <= s.cell)
-            for (w in firstWords) assertTrue("$w at $at", s.body(w) <= s.cell - 72f) // beside the two sprites
-            for (r in ranges) assertTrue("$r at $at", s.mono(r) <= s.cell)
-            for (b in badges) assertTrue("$b at $at: ${s.badge(b, icon = false)} in ${s.cell}", s.badge(b, icon = false) <= s.cell) // the icon goes first
+            val label = maxOf(s.body("You"), s.body("Foe")) + 8f
+            for (m in damaging) for (w in m.split(' ')) assertTrue("$w at $at", label + s.body(w) <= s.calcRoom)
+            for (r in ranges) assertTrue("$r at $at", label + s.mono(r) + 8f + maxOf(54f, hits.maxOf(s::body)) <= s.calcRoom)
+            for (w in firstWords) assertTrue("$w at $at", s.badge(w) <= s.calcRoom)
         }
-        // At 411 a usual range shares its line with any outcome, icon and all; a very wide one puts it underneath.
-        for (x in hits.map(phone::body) + badges.map(phone::badge)) assertTrue("$x", phone.mono("67-80%+") + 6f + x <= phone.cell)
     }
 
-    @Test fun theTableHoldsEveryNumberOnSmallPhones() = listOf(small, mid).forEach { small ->
-        val col = tableColumn(small.card)
-        for (r in ranges) assertTrue("$r: ${small.mono(r)} in $col", small.mono(r) <= col)
-        // The KO percent is body text; its icon goes first when it doesn't fit (I7).
-        for (x in hits.map(small::body) + badges.map { small.badge(it, icon = false) } + (listOf("You hit", "Foe hits") + charge.split(' ')).map(small::body)) assertTrue("$x in $col", x <= col)
+    @Test fun everyKoBadgeKeepsItsIcon() {
+        for (s in everyWidth) for (b in badges) assertTrue("$b at ${s.width}/${s.scale}", s.badge(koBadgeText(b, mine = false)) <= s.calcRoom)
     }
 
-    @Test fun theKoBadgeKeepsItsIconWhereThereIsRoom() {
-        for (b in badges) assertTrue(b, phone.badge(b) <= phone.cell)
-        // 320dp at 2.0: some drop it. (At 1.3 the 13sp body fits every badge with its icon since the type scale pass.)
-        val tiny = Screen(320f, 2f)
-        assertFalse(badges.all { tiny.badge(it) <= tableColumn(tiny.card) })
+    @Test fun aUsualLineHoldsMoveRangeAndHitsAt411() =
+        assertFalse(liveLineStacks(phone.calcRoom, phone.body("Foe"), phone.body("Earthquake"), phone.mono("67-80%+"), maxOf(54f, phone.body("2-3 hits"))))
+
+    @Test fun aLongLineStacksAt320WithLargeText() =
+        assertTrue(liveLineStacks(small.calcRoom, small.body("Foe"), small.body("Behemoth Blade"), small.mono("212-250%+"), maxOf(54f, small.body("5+ hits"))))
+
+    @Test fun whoMovesFirstIsABadgeWithGlyphAndWord() {
+        assertEquals("You first 100%" to StatusTone.GOOD, firstBadge(0.0))
+        assertEquals("Foe first 100%" to StatusTone.BAD, firstBadge(1.0))
+        assertEquals("Even 50%" to StatusTone.NEUTRAL, firstBadge(0.5))
+        assertEquals("KO 46%", koBadgeText("KO 46%", mine = true)); assertEquals("Foe KO 46%", koBadgeText("KO 46%", mine = false))
     }
 
     // ---------- Preview ----------
@@ -214,28 +220,23 @@ class TrackerLayoutTest {
     private val line = type.body.lineHeight.value
 
     /** The height under the top bar, less the status bar (52), top bar (56), gesture bar (24) and log bar. */
-    private fun room(height: Float) = height - 52f - 56f - 24f - (2f + 2 * LOG_PAD_V.value + LOG_TILE_HEIGHT.value)
+    private fun room(height: Float) = height - 52f - 56f - 24f - (1f + 6f + 56f + 12f)
 
-    @Test fun theWholeBattleShowsWithoutScrollingAt411() {
+    @Test fun theTurnAndBothSidesShowWithoutScrollingAt411() {
         val s = phone
-        val item = Rhythm.item.value
-        fun tile(itemLines: Int) = 2 * s.cardPad + 2 * line + item + METER_HEIGHT.value + item + maxOf(ITEM_ICON.value, itemLines * line)
-        val cell = 2 * line + 4f + 2 * (2 * line + 2f + 4f) - 4f
-        val calcs = 2 * s.cardPad + 48f + Dense.cardGap.value + 2 * cell + 2 * item + 2f
-        val total = 48f + Rhythm.block.value + tile(2) + BLOCK_GAP.value + tile(1) + BLOCK_GAP.value + calcs
+        val eyebrow = type.eyebrow.lineHeight.value
+        val tile = 2 * 8f + maxOf(40f, 2 * line) + 6f + 10f + 6f + maxOf(ITEM_ICON.value, line) + 6f + line // sprite row, meter, item, guess
+        val total = 48f + Rhythm.block.value + 2 * (eyebrow + 6f + tile) + 6f
         assertTrue("$total in ${room(914f)}", total <= room(914f))
-        assertTrue("$total in ${room(890f)}", total - s.cardPad <= room(890f)) // all but the card's bottom edge
-        // Pro mode's 48dp switch bar: all but the last line.
-        assertTrue(total - s.cardPad - line <= room(914f) - 48f)
+        assertTrue(total <= room(914f) - 48f) // Pro mode's 48dp switch bar too
     }
 
-    @Test fun allFourAndTwoMatchupsShowAt320WithLargeText() {
+    @Test fun bothSidesShowAt320WithLargeText() {
         val s = small
         val body = line * s.scale
         val label = type.eyebrow.lineHeight.value * s.scale * chromeTextScale(s.scale)
         val list = 2 * s.cardPad + 2 * label + 2 * (ITEM_ICON.value + body) + 2 * 48f + Dense.cardGap.value
-        val twoRows = s.cardPad + 48f + 2 * (2 * body) + Rhythm.item.value
-        val total = 48f + Rhythm.block.value + list + BLOCK_GAP.value + twoRows
+        val total = 48f + Rhythm.block.value + list
         val small320 = 1867f / 2.625f // the test size: 840 x 1867 px
         assertTrue("$total in ${room(small320)}", total <= room(small320))
     }

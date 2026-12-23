@@ -11,10 +11,10 @@ class BigSlotsTest {
     private fun smooth(path: String) = Regex("SpriteStyle\\.Smooth").findAll(File(src, path).readText()).count()
 
     @Test fun onlyTheDetailHeroUsesTheHomeRender() {
-        assertEquals(1, smooth("feature/dex/DetailScreen.kt"))
+        assertEquals(1, smooth("feature/dex/DetailHeader.kt"))
         assertEquals(0, smooth("feature/calc/CalcCards.kt"))
         val others = src.walkTopDown()
-            .filter { it.extension == "kt" && it.name !in setOf("DetailScreen.kt", "SpriteSlot.kt") }
+            .filter { it.extension == "kt" && it.name !in setOf("DetailHeader.kt", "SpriteSlot.kt") }
             .filter { "SpriteStyle.Smooth" in it.readText() }.map { it.name }.toList()
         assertEquals(emptyList<String>(), others)
     }
