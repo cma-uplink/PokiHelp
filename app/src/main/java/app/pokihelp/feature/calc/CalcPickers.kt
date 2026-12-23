@@ -32,6 +32,8 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.components.chipSymbolWidth
+import app.pokihelp.core.designsystem.components.longestChipName
+import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -103,6 +105,9 @@ internal fun MovePickerSheet(
     }
 }
 
+/** The move picker's leading slot: 80 dp, or the longest type name's chip when large text needs more, so no type is cut. */
+internal fun moveTypeSlot(longestChip: Dp): Dp = maxOf(80.dp, longestChip)
+
 @Composable
 private fun MoveRow(o: MoveOption, onPick: (String) -> Unit, doubles: Boolean) {
     Row(
@@ -112,7 +117,7 @@ private fun MoveRow(o: MoveOption, onPick: (String) -> Unit, doubles: Boolean) {
     ) {
         val symbol = isRoomyWindow()
         // One fixed leading slot for every row, so names start at the same x.
-        Box(Modifier.width(80.dp + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp), contentAlignment = Alignment.CenterStart) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
+        Box(Modifier.width(moveTypeSlot(longestChipName()) + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp), contentAlignment = Alignment.CenterStart) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
         Column(Modifier.weight(1f)) {
             FitText(o.move.name, MaterialTheme.typography.titleMedium)
             FitText(

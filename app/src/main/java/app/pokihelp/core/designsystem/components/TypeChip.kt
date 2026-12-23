@@ -180,6 +180,10 @@ internal fun groupsFitSymbols(groups: List<List<String>>, letterPx: Float, padPx
 @Composable
 private fun chipLetter(): TextUnit = MaterialTheme.pokiType.tag.fontSize * LABEL_LETTER_EM
 
+/** The width of a Full chip holding the longest type name without its symbol, at the current text size. */
+@Composable
+internal fun longestChipName(): Dp = with(LocalDensity.current) { ceil(chipLetter().toPx() * LONGEST_TYPE).toDp() } + chipPad() * 2
+
 /** One answer for a card whose Full chips wrap in [width] on every row: all its [groups] of types show symbols, or none do. */
 @Composable
 internal fun groupsShowSymbols(groups: List<List<String>>, width: Dp, gap: Dp = 6.dp): Boolean {

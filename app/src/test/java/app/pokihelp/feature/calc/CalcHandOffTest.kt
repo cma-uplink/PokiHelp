@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import androidx.compose.ui.unit.dp
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +62,13 @@ class CalcHandOffTest {
     @Test fun theMovePickerRowFitsItsTextToOneLine() {
         val src = File("src/main/java/app/pokihelp/feature/calc/CalcPickers.kt").readText()
         assertTrue("FitText(o.move.name" in src); assertFalse("TextOverflow" in src)
+    }
+
+    @Test fun theMovePickerTypeSlotFitsTheLongestTypeName() {
+        assertEquals(80.dp, moveTypeSlot(70.dp))
+        assertEquals(88.dp, moveTypeSlot(88.dp))
+        val src = File("src/main/java/app/pokihelp/feature/calc/CalcPickers.kt").readText()
+        assertTrue("moveTypeSlot(longestChipName())" in src)
     }
 
     @Test fun theTeamPageUsesTheMegaHandOff() {
