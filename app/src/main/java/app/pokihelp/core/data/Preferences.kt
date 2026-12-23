@@ -27,7 +27,6 @@ import kotlinx.serialization.json.JsonArray
 enum class BattleFormat { DOUBLES, SINGLES }
 
 /** Showdown's limit on user names. */
-const val SHOWDOWN_NAME_MAX = 18
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
@@ -72,7 +71,6 @@ class Preferences(
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
     private val proModeKey = booleanPreferencesKey("pro_mode")
-    private val showdownNameKey = stringPreferencesKey("showdown_name")
     private val teamTabsKey = stringPreferencesKey("team_tabs")
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
@@ -133,10 +131,6 @@ class Preferences(
     /** Pro tools' dense layout and switch bar (pro spec 4.2); off by default. */
     val proMode: Flow<Boolean> = data.map { it[proModeKey] ?: false }.distinctUntilChanged()
     suspend fun setProMode(v: Boolean) = edit { it[proModeKey] = v }
-
-    /** The user's Showdown name, to find their side in replays; stays on the phone. "" when not set. */
-    val showdownName: Flow<String> = data.map { it[showdownNameKey] ?: "" }.distinctUntilChanged()
-    suspend fun setShowdownName(v: String) = edit { it[showdownNameKey] = v.trim().take(SHOWDOWN_NAME_MAX) }
 
     /** The team page's open tab per team, as "id=TAB" lines, newest first. */
     suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')
@@ -250,7 +244,7 @@ class Preferences(
     )
     private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
 
-    /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */
+    /** Null when the file can't be read. Only settings the user changed. */
     suspend fun backup(): SettingsBackup? = try {
         val p = store.data.first()
         SettingsBackup((textSettings.keys + switchSettings).mapNotNull { k -> p[k]?.let { k.name to it.toString() } }.toMap(), p[favoritesKey].orEmpty(), p[savedCalcsKey], p[shinyKey].orEmpty())

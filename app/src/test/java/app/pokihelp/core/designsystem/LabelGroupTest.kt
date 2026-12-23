@@ -66,7 +66,7 @@ class LabelGroupTest {
         assertEquals(2, Regex("LabelGroup\\(pixel = false\\)").findAll(read("feature/teams/page/PokemonSheet.kt")).count())
         for (p in listOf(
             "feature/calc/FieldPanel.kt", "feature/teams/page/DamageTab.kt", "feature/teams/CounterScreen.kt", "feature/teams/TeamDataUi.kt",
-            "feature/tracker/TrackerSheets.kt", "feature/replay/ReplayScreen.kt", "feature/ranked/MatchLogScreen.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
+            "feature/tracker/TrackerSheets.kt", "feature/ranked/MatchLogScreen.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
         )) assertTrue(p, "LabelGroup(" in read(p))
     }
 

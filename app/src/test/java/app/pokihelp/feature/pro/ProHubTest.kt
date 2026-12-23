@@ -6,13 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ProHubTest {
-    private val off = ProFlags(tracker = false, replay = false, prep = false, sheet = false, ranked = false, drills = false)
+    private val off = ProFlags(tracker = false, prep = false, sheet = false, ranked = false, drills = false)
 
     @Test fun allFlagsOnShowsEverySectionInOrder() {
-        val all = proHubSections(ProFlags(tracker = true, replay = true, prep = true, sheet = true, ranked = true, drills = true))
+        val all = proHubSections(ProFlags(tracker = true, prep = true, sheet = true, ranked = true, drills = true))
         assertEquals(listOf("Basics", "Battle", "Prep", "Ranked", "Practice"), all.map { it.title })
         assertEquals(
-            listOf(ProTool.TRACKER, ProTool.REPLAY, ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS, ProTool.TEAM_SHEET, ProTool.MATCH_LOG, ProTool.SEASONS, ProTool.DRILLS),
+            listOf(ProTool.TRACKER, ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS, ProTool.TEAM_SHEET, ProTool.MATCH_LOG, ProTool.SEASONS, ProTool.DRILLS),
             all.drop(1).flatMap { it.tools },
         )
     }
@@ -21,7 +21,7 @@ class ProHubTest {
         assertEquals(listOf("Basics"), proHubSections(off).map { it.title })
         val sheetOnly = proHubSections(off.copy(sheet = true))
         assertEquals(ProSection("Prep", listOf(ProTool.TEAM_SHEET)), sheetOnly.last())
-        assertEquals(listOf("Basics", "Battle"), proHubSections(off.copy(replay = true)).map { it.title })
+        assertEquals(listOf("Basics", "Battle"), proHubSections(off.copy(tracker = true)).map { it.title })
     }
 
     @Test fun theHubListsEveryToolOnce() {

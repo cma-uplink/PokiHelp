@@ -246,24 +246,6 @@ object WardekoIcons {
             "................",
             "................",
         ),
-        "tool-replay-review" to listOf(
-            "................",
-            ".oooooooooooooo.",
-            "onnnnnnnnnnnnnno",
-            "ondddgddddddddno",
-            "ondddgggddddddno",
-            "ondddgggggddddno",
-            "ondddgyygggggdno",
-            "ondddgyygggggdno",
-            "ondddgggggddddno",
-            "ondddgggddddddno",
-            "ondddgddddddddno",
-            "onddddddddddddno",
-            "onnnnnnnnnnnnnno",
-            ".oooooooooooooo.",
-            "....occcccco....",
-            "....oooooooo....",
-        ),
         "tool-best-6" to listOf(
             ".......oo.......",
             "......oggo......",
@@ -616,7 +598,6 @@ fun gridFor(m: IconMeaning): String? = when (m) {
     IconMeaning.Collection -> "tool-my-pokemon"
     IconMeaning.Matchup -> "tool-find-by-matchup"
     IconMeaning.Tracker -> "tool-battle-tracker"
-    IconMeaning.Replay -> "tool-replay-review"
     IconMeaning.Optimizer -> "tool-spread-optimizer"
     IconMeaning.VsMeta -> "tool-vs-the-meta"
     IconMeaning.KoOdds -> "tool-ko-odds"

@@ -30,6 +30,18 @@ class MatchLogTest {
         assertEquals(full, store.state.first().matches.last())
     }
 
+    @Test fun aLegacyReplayMatchStillLoadsAndRoundTrips() = runBlocking {
+        val ds = MemoryPrefsStore()
+        ds.edit { it[key] = """[{"id":"r","at":5,"format":"DOUBLES","result":"WIN","source":"REPLAY","replayId":"gen9x-1"}]""" }
+        val store = MatchLogStore(ds)
+        val loaded = store.state.first().matches.single()
+        assertEquals(MatchSource.REPLAY, loaded.source)
+        assertEquals("gen9x-1", loaded.replayId)
+        assertEquals(0, store.state.first().unreadable)
+        assertTrue(store.update { it + match("b", 9) }) // written back with the legacy entry intact
+        assertEquals(loaded, MatchLogStore(ds).state.first().matches.last())
+    }
+
     @Test fun anUnreadableEntryIsKeptAndWrittenBack() = runBlocking {
         val ds = MemoryPrefsStore()
         ds.edit { it[key] = """[{"id":"a","at":1,"format":"DOUBLES","result":"WIN"},{"id":"x","at":2,"format":"TRIPLES","result":"WIN"}]""" }

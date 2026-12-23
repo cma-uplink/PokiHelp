@@ -128,7 +128,7 @@ class BattleDataTest {
         val r = repo()
         r.refreshLive(true)
         assertTrue(r.shownUsage(true).first().live)
-        assertEquals(smogon.doubles, r.usageFor(true).first()) // Replay's set guesses need Smogon's sets and shares
+        assertEquals(smogon.doubles, r.usageFor(true).first()) // Set guesses need Smogon's sets and shares
     }
 
     @Test fun liveDataOlderThanAWeekIsRejected() = runTest {
