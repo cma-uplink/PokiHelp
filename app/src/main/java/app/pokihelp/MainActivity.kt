@@ -5,11 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import app.pokihelp.feature.firstrun.isUpgrade
 import app.pokihelp.feature.teams.incomingText
 import app.pokihelp.ui.PokiHelpAppUi
 import app.pokihelp.ui.Shortcut
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
     // Launcher shortcuts; conflated so one that arrives before the UI collects still runs once.
@@ -31,6 +33,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) intent?.let { Shortcut.fromLaunch(it.action, it.flags) }?.let(shortcuts::trySend)
         // A shared team or pokepast.es link; not again after rotation (the preview already has it).
         if (savedInstanceState == null) incomingText(intent)?.let { container.incoming.value = it }
+        // An update over an older install skips the first-run screens. Done before the UI reads the flags, so it waits for the write.
+        val info = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        if (info != null && isUpgrade(info.firstInstallTime, info.lastUpdateTime)) runBlocking { container.preferences.markFirstRunDoneForUpgrade() }
         val shortcutFlow = shortcuts.receiveAsFlow()
         setContent { PokiHelpAppUi(container, shortcutFlow) }
     }

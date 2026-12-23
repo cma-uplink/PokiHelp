@@ -118,6 +118,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.flow.first
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -207,9 +209,16 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.widthClassFor
 import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.feature.firstrun.FirstRunFormatScreen
+import app.pokihelp.feature.firstrun.FirstRunPicturesScreen
+import app.pokihelp.feature.firstrun.FirstRunStep
+import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
+import app.pokihelp.feature.firstrun.firstRunStep
 
 object Routes {
     const val HOME = "home"
+    const val FIRST_RUN_FORMAT = "firstrun/format"
+    const val FIRST_RUN_PICTURES = "firstrun/pictures"
     const val DEX = "dex"
     const val CALC = "calc"
     const val TEAMS = "teams"
@@ -353,8 +362,17 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     )
     val dataState by appVm.state.collectAsStateWithLifecycle()
     val data = (dataState as? DataState.Ready)?.data
+    // Held until both first-run flags have loaded once; the start route is then fixed, so answering never re-roots the graph.
+    val startRoute by produceState<String?>(null, prefs) {
+        value = when (firstRunStep(prefs.formatAsked.first(), prefs.picturesOffered.first())) {
+            FirstRunStep.FORMAT -> Routes.FIRST_RUN_FORMAT
+            FirstRunStep.PICTURES -> Routes.FIRST_RUN_PICTURES
+            FirstRunStep.DONE -> Routes.HOME
+        }
+    }
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
+    val firstRun = startRoute == null || route == Routes.FIRST_RUN_FORMAT || route == Routes.FIRST_RUN_PICTURES
     val snackbar = remember { SnackbarHostState() }
     // The Scaffold body between the bars, in window px: the backdrop pins its sky and ground to it.
     val scope = rememberCoroutineScope()
@@ -405,7 +423,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
-            val tab = tabs.firstOrNull { it.route == route }
+            val tab = if (startRoute == null) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
@@ -439,7 +457,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                         foldTitles = tabs.map { it.title }, help = topBarHelp.current, more = topBarMore.current,
-                    ) else if (route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
+                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
                             Routes.TERMS -> "Terms"
@@ -494,13 +512,30 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                 SharedTransitionLayout(Modifier.padding(pad).consumeWindowInsets(pad)) {
                     CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                         val reduced = rememberReducedMotion()
+                        val start = startRoute
+                        if (start == null) { LoadingSkeleton(); return@CompositionLocalProvider }
                         NavHost(
-                            nav, startDestination = Routes.HOME,
+                            nav, startDestination = start,
                             // Spec §4: each destination's Dissolving wrapper draws the dissolve; reduced motion swaps in a 100ms
                             // cross-fade. Anything to or from Pokémon detail keeps None here (detail sets its own transitions).
                             enterTransition = { if (reduced && dissolves()) fadeIn(tween(PokiMotion.reducedCrossfadeMs)) else EnterTransition.None },
                             exitTransition = { if (reduced && dissolves()) fadeOut(tween(PokiMotion.reducedCrossfadeMs)) else ExitTransition.None },
                         ) {
+                            composable(Routes.FIRST_RUN_FORMAT) {
+                                FirstRunFormatScreen(onPick = { f ->
+                                    scope.launch { prefs.setFormat(f); prefs.setFormatAsked() }
+                                    nav.navigate(Routes.FIRST_RUN_PICTURES) { popUpTo(Routes.FIRST_RUN_FORMAT) { inclusive = true } }
+                                })
+                            }
+                            composable(Routes.FIRST_RUN_PICTURES) {
+                                val pictures by container.sprites.progress.collectAsStateWithLifecycle()
+                                val done = { nav.navigate(Routes.HOME) { popUpTo(Routes.FIRST_RUN_PICTURES) { inclusive = true } } }
+                                FirstRunPicturesScreen(
+                                    total = pictures.total, approxMb = OFFLINE_PICTURES_APPROX_MB,
+                                    onDownload = { container.sprites.downloadNow(); scope.launch { prefs.setPicturesOffered() }; done() },
+                                    onLater = { scope.launch { prefs.setPicturesOffered() }; done() },
+                                )
+                            }
                             composable(Routes.HOME) { entry -> Dissolving {
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     data?.let {
