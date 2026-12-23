@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.feature.calc.FitText
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -58,7 +62,6 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.teams.share.ShareIcons
@@ -121,13 +124,29 @@ internal fun shareShowdownText(context: Context, team: Team, data: GameData, onM
 }
 
 /** A folder's heading in My teams: name and team count, then (named folders only) one options button. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) {
+internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) =
     // The options button's 48dp target carries 6dp of air of its own.
-    SectionHeader(folder ?: "No folder", Modifier.padding(top = if (folder == null) Rhythm.section else Rhythm.section - 6.dp)) {
-        Text(if (count == 1) "1 team" else "$count teams", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (folder != null) PixelIconButton(ShareIcons.more, "Options for folder $folder", { onOptions(folder) })
+    TeamsGroupHeader(
+        folder ?: "No folder", count, folder?.let { { onOptions(it) } }, folder?.let { "Options for folder $it" },
+        Modifier.padding(top = if (folder == null) Rhythm.section else Rhythm.section - 6.dp),
+    )
+
+/**
+ * A group heading in My teams (frame 30, M14): the title in Inter on one line (it shrinks, then ends in "…"), the team count,
+ * and an unboxed options button whose 48dp target reaches into the screen padding. Min 40dp, 36dp for "No folder".
+ */
+@Composable
+internal fun TeamsGroupHeader(title: String, count: Int?, onOptions: (() -> Unit)?, optionsLabel: String?, modifier: Modifier = Modifier) {
+    val t = MaterialTheme.pokiType
+    Row(
+        modifier.fillMaxWidth().heightIn(min = if (count != null && onOptions == null) 36.dp else 40.dp)
+            .padding(bottom = if (onOptions != null) 4.dp else Rhythm.header),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        FitText(title, t.body, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.SemiBold)
+        if (count != null) Text(if (count == 1) "1 team" else "$count teams", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        if (onOptions != null) PixelIconButton(ShareIcons.more, optionsLabel ?: "Options for $title", onOptions, Modifier.offset(x = 12.dp), boxed = false)
     }
 }
 

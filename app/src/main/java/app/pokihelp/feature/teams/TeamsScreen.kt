@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import app.pokihelp.core.designsystem.components.EMPTY_SLOT_NAME
+import app.pokihelp.core.designsystem.components.appIconVector
 import androidx.compose.runtime.CompositionLocalProvider
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.LocalNarrowWindow
@@ -11,7 +15,6 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 
-import app.pokihelp.core.designsystem.components.SectionHeader
 
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
@@ -75,12 +78,12 @@ import kotlinx.coroutines.launch
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.SheetAction
 
-/** What a TeamCard needs: empty slots show as silhouettes. */
+/** What a TeamCard needs: empty slots show as "+" tiles. */
 data class TeamListItem(val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null)
 
 fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams.map { t ->
     TeamListItem(t.id, t.name.ifBlank { "Untitled team" }, t.slots.map { s ->
-        s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name, s.shiny) } ?: TeamMember(null, "normal", "Empty slot")
+        s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name, s.shiny) } ?: TeamMember(null, "normal", EMPTY_SLOT_NAME)
     }, t.folder)
 }
 
@@ -204,11 +207,12 @@ fun TeamsContent(
     val none = items.isEmpty()
     val menu = teamsMenu(onOpenBestSix.takeIf { none }, onImport.takeUnless { none && onOpenBestSix != null }, onScan, onOpenCollection, onBackup, onRestore)
     val actions: @Composable () -> Unit = {
+        // Equal halves with one explicit minimum height: no intrinsic measuring (PixelButton holds a BoxWithConstraints).
         Row(Modifier.widthIn(max = ACTIONS_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelButton("New team", onNew, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("New"))
+            PixelButton("New team", onNew, Modifier.weight(1f).heightIn(min = 48.dp), icon = PixelIcons.plus, shorter = listOf("New"))
             onOpenBestSix?.let { best ->
-                if (none) PixelButton("Paste", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-                else PixelButton("Best 6", best, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+                if (none) PixelButton("Paste", onImport, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
+                else PixelButton("Best 6", best, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
             }
         }
     }
@@ -252,11 +256,12 @@ fun TeamsContent(
         val foldered = groups.any { it.folder != null }
         groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
             if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
-            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section))
+            else TeamsGroupHeader("My teams", null, null, null, Modifier.padding(top = Rhythm.section))
         }
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
             TeamCard(t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) }) {
-                PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id })
+                // Unboxed, its 48dp target reaching into the card padding; the title row is as tall as the button.
+                PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id }, Modifier.offset(x = 12.dp), boxed = false)
             }
         } }
     }
