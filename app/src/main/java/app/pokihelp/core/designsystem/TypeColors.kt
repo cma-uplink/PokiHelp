@@ -12,12 +12,26 @@ class PokiTypeColors(private val map: Map<String, TypeColor>) {
     operator fun get(type: String): TypeColor = map[type.lowercase()] ?: map.getValue("normal")
 }
 
+/** One category badge: [fill] mid tone, [light] top band, [dark] bottom band and the 1 px outline. */
+data class CategoryShade(val fill: Color, val light: Color, val dark: Color)
+
 object MoveCategoryColors {
     val Physical = Color(0xFFFF6A3D)
     val Special = Color(0xFF4C8DFF)
     val Status = Color(0xFFB0ABC2)
     /** Ink for the pixel icon drawn on a category tile. */
     val OnTile = Color(0xFF1C1428)
+
+    // The dark edge doubles as the outline, so it stays readable on both the light and the dark page (3:1 on each).
+    val PhysicalShade = CategoryShade(Physical, Color(0xFFFF9A78), Color(0xFFC4421F))
+    val SpecialShade = CategoryShade(Special, Color(0xFF8DB6FF), Color(0xFF2F66DB))
+    val StatusShade = CategoryShade(Status, Color(0xFFD3D0E0), Color(0xFF746F8C))
+
+    fun shade(category: String): CategoryShade = when (category) {
+        "Physical" -> PhysicalShade
+        "Special" -> SpecialShade
+        else -> StatusShade
+    }
 }
 
 private val LightTypes = PokiTypeColors(mapOf(

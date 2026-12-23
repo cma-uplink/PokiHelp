@@ -1,6 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -34,15 +39,31 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pokiType
 
-/** Physical burst / Special rings / Status half-circle, ink icon on the category fill (handoff move category colors). */
+/**
+ * Shaded pixel badge: rounded square with a 1 px dark outline, a light band on top and a dark band on the bottom, and the
+ * category glyph (burst / ringed orb / half circle) in ink on the fill. Our own drawing.
+ */
 @Composable
 fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
-    val (fill, icon) = when (category) {
-        "Physical" -> MoveCategoryColors.Physical to PixelIcons.physical
-        "Special" -> MoveCategoryColors.Special to PixelIcons.special
-        else -> MoveCategoryColors.Status to PixelIcons.status
+    val shade = MoveCategoryColors.shade(category)
+    val icon = when (category) {
+        "Physical" -> PixelIcons.physical
+        "Special" -> PixelIcons.special
+        else -> PixelIcons.status
     }
-    Box(modifier.size(size).background(fill, PixelShapes.c2).semantics { contentDescription = category }, contentAlignment = Alignment.Center) {
+    val shape = PixelShapes.c2
+    val band = size / 16 // 2 dp at the 32 dp default
+    Box(
+        modifier.size(size).clip(shape).background(shade.fill)
+            .drawBehind {
+                val h = band.toPx()
+                drawRect(shade.light, Offset.Zero, Size(this.size.width, h))
+                drawRect(shade.dark, Offset(0f, this.size.height - h), Size(this.size.width, h))
+            }
+            .border(1.dp, shade.dark, shape)
+            .semantics { contentDescription = category },
+        contentAlignment = Alignment.Center,
+    ) {
         PixelIcon(icon, null, tint = MoveCategoryColors.OnTile)
     }
 }
