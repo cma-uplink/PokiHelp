@@ -58,6 +58,11 @@ class CalcHandOffTest {
         assertEquals(listOf("This set"), movePickerHeadings(first, emptyList()))
     }
 
+    @Test fun theMovePickerRowFitsItsTextToOneLine() {
+        val src = File("src/main/java/app/pokihelp/feature/calc/CalcPickers.kt").readText()
+        assertTrue("FitText(o.move.name" in src); assertFalse("TextOverflow" in src)
+    }
+
     @Test fun theTeamPageUsesTheMegaHandOff() {
         val src = File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
         assertTrue("calcAttackerFromSlot(" in src); assertFalse("slotToCalcSide" in src)

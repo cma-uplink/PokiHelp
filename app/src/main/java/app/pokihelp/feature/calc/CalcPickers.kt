@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.components.ChipSize
@@ -115,10 +114,10 @@ private fun MoveRow(o: MoveOption, onPick: (String) -> Unit, doubles: Boolean) {
         // One fixed leading slot for every row, so names start at the same x.
         Box(Modifier.width(80.dp + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp), contentAlignment = Alignment.CenterStart) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
         Column(Modifier.weight(1f)) {
-            Text(o.move.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
+            FitText(o.move.name, MaterialTheme.typography.titleMedium)
+            FitText(
                 "${o.move.category} · ${moveLine(o.move, o.supported, doubles)}",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
