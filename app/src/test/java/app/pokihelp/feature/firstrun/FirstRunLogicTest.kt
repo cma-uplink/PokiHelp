@@ -10,6 +10,14 @@ class FirstRunLogicTest {
 
     @Test fun bothAnsweredIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(true, true))
 
+    /** Shortcuts and replay links wait under the overlay (and while the flags load); the conflated channel keeps them. */
+    @Test fun externalNavWaitsForFirstRun() {
+        assertEquals(false, shouldHandleExternalNav(null))
+        assertEquals(false, shouldHandleExternalNav(FirstRunStep.FORMAT))
+        assertEquals(false, shouldHandleExternalNav(FirstRunStep.PICTURES))
+        assertEquals(true, shouldHandleExternalNav(FirstRunStep.DONE))
+    }
+
     @Test fun updateIsUpgrade() {
         assertEquals(false, isUpgrade(1000, 2000))
         assertEquals(false, isUpgrade(1000, 1000))

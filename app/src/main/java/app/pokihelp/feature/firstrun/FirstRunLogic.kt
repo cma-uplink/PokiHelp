@@ -10,6 +10,12 @@ fun firstRunStep(formatAsked: Boolean, picturesOffered: Boolean): FirstRunStep =
     else -> FirstRunStep.DONE
 }
 
+/**
+ * Launcher shortcuts and shared replay links act only once first run is done: until then the app sits under the first-run
+ * overlay (and before the step is known, the NavHost has no graph yet). Null is "not loaded yet".
+ */
+fun shouldHandleExternalNav(step: FirstRunStep?): Boolean = step == FirstRunStep.DONE
+
 /** A fresh Play or split-APK install can show update time a few ms after install time, so only a real gap counts. */
 private const val UPGRADE_GAP_MS = 60_000L
 
