@@ -11,7 +11,7 @@ class ProHubStillPlacedTest {
         .joinToString("\n")
 
     @Test fun everyToolRowAndTheTeamPickerAreStillPlaced() {
-        for (piece in listOf("proHubSections()", "SectionHeader(", "ProToolRow(", "tool.line", "ActionSheet(\"Team sheet for\"",
+        for (piece in listOf("proHubSections()", "SectionHeader(", "ProToolRow(", "tool.line", "title = \"Team sheet for\"",
             "Make a team first", "Team sheets print a saved team.", "breakAfterHyphen(", "PixelDivider()", "AppIconSize.header"))
             assertTrue("ProHubScreen lost $piece", piece in src)
     }

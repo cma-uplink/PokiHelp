@@ -44,6 +44,9 @@ class SheetAction private constructor(
     /** A registry icon: [icon] holds its light colouring for tests; the sheet draws the current theme's from [meaning]. */
     constructor(label: String, meaning: IconMeaning, detail: String? = null, onClick: () -> Unit) :
         this(label, AppIcons.get(meaning, false), detail, null, false, false, onClick, meaning)
+    /** The same, for a row that opens a second list (a chevron). */
+    constructor(label: String, meaning: IconMeaning, detail: String?, opensList: Boolean, onClick: () -> Unit) :
+        this(label, AppIcons.get(meaning, false), detail, null, opensList, false, onClick, meaning)
 }
 
 /** A row of a pick-one sheet: a check and the selected state on the current choice, else [icon]. */
