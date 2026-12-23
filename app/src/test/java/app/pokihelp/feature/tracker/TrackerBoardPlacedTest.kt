@@ -2,6 +2,7 @@ package app.pokihelp.feature.tracker
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -25,4 +26,11 @@ class TrackerBoardPlacedTest {
     }
 
     @Test fun tilesDropTheSidePrefix() = assertFalse(sources.any { "\"Yours · \"" in it || "\"Theirs · \"" in it })
+
+    /** JVM tests cannot see layout: side by side (Singles, tablets) the two sides share one height, so a guess line under theirs leaves no gap under yours. */
+    @Test fun sidesBesideEachOtherShareOneHeight() {
+        val grid = File(dir, "TrackerMons.kt").readText().substringAfter("internal fun MonGrid(").substringBefore("private val TILE_PAD_H")
+        assertTrue(Regex("""if \(beside\) Row\(Modifier\.fillMaxWidth\(\)\.height\(IntrinsicSize\.Min\)""").containsMatchIn(grid))
+        assertTrue("fill = true" in grid)
+    }
 }

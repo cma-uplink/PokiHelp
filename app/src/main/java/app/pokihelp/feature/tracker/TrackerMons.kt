@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -179,17 +180,22 @@ internal fun MonGrid(data: GameData, st: TrackerState, width: Dp, asList: Boolea
     // One placement for every tile, so names line up: beside the sprite when the longest word fits there, else under it.
     val sideWidth = if (beside) (width - TILE_GAP) / 2 else width
     val nameBeside = word <= cellPx(sideWidth.value, perSide, TILE_GAP.value) - (TILE_PAD_H * 2 + LocalDenseTokens.current.listSprite + TILE_GAP).value
-    @Composable fun Side(mine: Boolean, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val label = if (mine) "Yours" else "Theirs"
-        PixelText(label.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+    @Composable fun ColumnScope.Tiles(mine: Boolean, fill: Boolean) =
+        // Beside each other, the tiles fill the taller side, so a guess line under theirs does not leave yours short.
+        Row((if (fill) Modifier.weight(1f) else Modifier).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
             refs.filter { it.first == mine }.forEach { (_, r) ->
                 val m = Modifier.weight(1f).fillMaxHeight()
                 if (r != null) MonTile(data, st, r, nameBeside, m) { onOpen(r) } else PixelCard(m) { EmptySide(mine) }
             }
         }
+    @Composable fun Side(mine: Boolean, modifier: Modifier, fill: Boolean = false) = Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val label = if (mine) "Yours" else "Theirs"
+        PixelText(label.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
+        Tiles(mine, fill)
     }
-    if (beside) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) { Side(false, Modifier.weight(1f)); Side(true, Modifier.weight(1f)) }
+    if (beside) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+        Side(false, Modifier.weight(1f).fillMaxHeight(), fill = true); Side(true, Modifier.weight(1f).fillMaxHeight(), fill = true)
+    }
     else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Side(false, Modifier.fillMaxWidth()); Side(true, Modifier.fillMaxWidth()) }
 }
 
