@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
@@ -60,6 +61,13 @@ internal fun toneBand(tone: StatusTone): KoBand? = when (tone) {
 @Composable
 internal fun bandFor(tone: StatusTone): Color =
     toneBand(tone)?.let { MaterialTheme.scales.ko.getValue(it).band } ?: MaterialTheme.colorScheme.outlineVariant
+
+/** The compact header's known height: 4 + 40 + 8 dp of strip and the 49 dp tab row. */
+internal val COMPACT_HEADER_ESTIMATE = 101.dp
+
+/** What the shrink gives back: the measured difference, or until the compact height is measured, [fullPx] less the estimate, so the first shrink never guesses 0. */
+internal fun savedHeight(fullPx: Int, compactPx: Int, estimatePx: Int): Int =
+    if (compactPx in 1 until fullPx) fullPx - compactPx else (fullPx - estimatePx).coerceAtLeast(0)
 
 /** Compact stays until the page is back at the top; full turns compact only when it has scrolled [startPx] and has room left to scroll past the saved height. */
 internal fun compactHeader(scroll: Int, maxScroll: Int, wasCompact: Boolean, startPx: Int, savedPx: Int): Boolean =

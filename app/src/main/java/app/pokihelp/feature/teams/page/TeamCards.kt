@@ -78,8 +78,8 @@ internal fun cardWords(index: Int, name: String?, item: String?, unfinished: Boo
 internal fun dropTarget(index: Int, dx: Float, cellW: Float, rtl: Boolean = false): Int =
     (index + (dx / cellW).roundToInt() * (if (rtl) -1 else 1)).coerceIn(0, TEAM_SIZE - 1)
 
-/** Names show only when the longest of the six fits its cell, or a gap beside it. */
-internal fun stripShowsNames(widestNamePx: Float, cellPx: Float, gapPx: Float): Boolean = widestNamePx <= cellPx + gapPx
+/** Names show only when the longest of the six fits its own cell, so none is ever cut. */
+internal fun stripShowsNames(widestNamePx: Float, cellPx: Float): Boolean = widestNamePx <= cellPx
 
 fun Team.withSlotsSwapped(a: Int, b: Int): Team =
     copy(slots = slots.mapIndexed { i, s -> when (i) { a -> slots[b]; b -> slots[a]; else -> s } })
@@ -109,7 +109,7 @@ internal fun TeamStrip(
         val gapPx = with(density) { STRIP_GAP.toPx() }
         val showNames = !compact && remember(names, nameStyle, measurer, density) {
             names.maxOf { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width }.toFloat()
-        }.let { stripShowsNames(it, cellPx, gapPx) }
+        }.let { stripShowsNames(it, cellPx) }
         val sprite = if (compact) 40.dp else 48.dp
         Row(
             Modifier.width(rowWidth).padding(start = STRIP_SIDE, end = STRIP_SIDE, top = 4.dp, bottom = if (compact) 8.dp else 4.dp),
@@ -160,7 +160,7 @@ internal fun TeamStrip(
                         ) { PixelIcon(PixelIcons.warn, null, tint = MaterialTheme.pokiColors.onWarningContainer) }
                     }
                     // One line, never wrapped or cut: when the longest name would not fit, no names show at all.
-                    if (showNames) Text(names[i], style = nameStyle, color = if (species == null) c.onSurfaceVariant else c.onSurface, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.Center)
+                    if (showNames) Text(names[i], style = nameStyle, color = if (species == null) c.onSurfaceVariant else c.onSurface, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }
         }
