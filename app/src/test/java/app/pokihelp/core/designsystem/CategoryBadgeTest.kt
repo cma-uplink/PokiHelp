@@ -40,11 +40,13 @@ class CategoryBadgeTest {
     }
 
     @Test fun gridHasOutlineBandsAndGlyph() {
-        for (grid in listOf(16, 24, 32)) for (c in categories) {
+        for (grid in listOf(16)) for (c in categories) {
             val s = MoveCategoryColors.shade(c); val a = CategoryBadgeArt.paint(c, grid); val last = grid - 1; val mid = grid / 2
             assertEquals("$c corner", 0, a[0][0]); assertEquals(0, a[last][last])
-            assertEquals("$c outline top", s.dark.toArgb(), a[0][mid]); assertEquals(s.dark.toArgb(), a[mid][0])
-            assertEquals(s.dark.toArgb(), a[last][mid]); assertEquals(s.dark.toArgb(), a[mid][last])
+            val ink = MoveCategoryColors.OnTile.toArgb()
+            assertTrue("$c ink outline differs from the dark band", ink != s.dark.toArgb())
+            assertEquals("$c outline top", ink, a[0][mid]); assertEquals(ink, a[mid][0])
+            assertEquals(ink, a[last][mid]); assertEquals(ink, a[mid][last])
             assertEquals("$c lit top", s.light.toArgb(), a[1][mid]); assertEquals("$c lit left", s.light.toArgb(), a[mid][1])
             assertEquals("$c dark bottom", s.dark.toArgb(), a[last - 1][mid]); assertEquals("$c dark right", s.dark.toArgb(), a[mid][last - 1])
             assertTrue("$c glyph ink", a.any { row -> row.any { it == MoveCategoryColors.OnTile.toArgb() } })

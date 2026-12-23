@@ -34,6 +34,7 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.ranked.OneLineText
 
 /**
@@ -47,7 +48,7 @@ fun RegulationDetailScreen(
     val reg = regulationById(file, regId)
         ?: return EmptyState(BittoPose.NoResults, "Regulation not found", "It may have left the regulation list.", modifier)
     val legalNow = data.speciesById.keys
-    val legal = remember(reg) { reg.legal.species.distinct() } // keys must be unique
+    val legal = remember(reg, data) { reg.legal.species.distinct().sortedBy { shownName(it, file, data).lowercase() } } // keys must be unique
     LazyColumn(
         modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
@@ -63,10 +64,15 @@ fun RegulationDetailScreen(
     }
 }
 
+/** The house-style species name; ids the data no longer has keep the regulation file's own name. */
+private fun shownName(id: String, file: RegulationFile, data: GameData): String =
+    if (id in data.speciesById) displayName(data, id) else file.nameOf(id, data)
+
 @Composable
 private fun NameCard(title: String, ids: List<String>, file: RegulationFile, data: GameData, onOpenSpecies: ((String) -> Unit)?) =
     SectionCard("$title (${ids.size})") {
-        ids.forEach { id ->
+        val shown = if (onOpenSpecies != null) ids.sortedBy { shownName(it, file, data).lowercase() } else ids
+        shown.forEach { id ->
             if (onOpenSpecies != null) SpeciesLine(id, file, data, id in data.speciesById, onOpenSpecies)
             else Text(file.nameOf(id, data), Modifier.heightIn(min = Dense.rowMin).padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodyLarge)
         }
@@ -76,7 +82,7 @@ private fun NameCard(title: String, ids: List<String>, file: RegulationFile, dat
 @Composable
 private fun SpeciesLine(id: String, file: RegulationFile, data: GameData, known: Boolean, onOpen: (String) -> Unit) {
     val s = data.speciesById[id]
-    val name = file.nameOf(id, data)
+    val name = shownName(id, file, data)
     val click = if (s != null && known) Modifier.clickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpen(id) } else Modifier
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).then(click).clearAndSetSemantics {

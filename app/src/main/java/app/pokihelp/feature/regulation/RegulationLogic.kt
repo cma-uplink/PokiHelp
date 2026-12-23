@@ -27,6 +27,11 @@ fun regulationDates(start: String?, end: String?): String {
 fun regulationDay(iso: String): String =
     runCatching { day(LocalDate.parse(iso.take(10)), true) }.getOrElse { iso.take(10) }
 
+/** "+32 added", "\u22123 removed" or "+5 added · \u22122 removed"; a zero count is left out, and null when nothing changed or the counts are unknown. */
+fun changeLine(added: Int?, removed: Int?): String? =
+    listOfNotNull(added?.takeIf { it > 0 }?.let { "+$it added" }, removed?.takeIf { it > 0 }?.let { "\u2212$it removed" })
+        .joinToString(" \u00B7 ").ifEmpty { null }
+
 /** The regulation with [id]; null when the file has none (an old link, or a data update dropped it). */
 fun regulationById(file: RegulationFile, id: String?): Regulation? = file.regulations.firstOrNull { it.id == id }
 

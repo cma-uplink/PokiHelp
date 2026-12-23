@@ -16,6 +16,13 @@ class RegulationLogicTest {
     @Test fun unknownWhenNoDates() = assertEquals("Dates not known", regulationDates(null, null))
     @Test fun rangeAcrossYearsShowsBoth() = assertEquals("20 Dec 2026 – 3 Jan 2027", regulationDates("2026-12-20", "2027-01-03"))
 
+    @Test fun changeLineLeavesOutZeros() {
+        assertEquals("+32 added", changeLine(32, 0))
+        assertEquals("\u22123 removed", changeLine(0, 3))
+        assertEquals("+5 added \u00B7 \u22122 removed", changeLine(5, 2))
+        assertNull(changeLine(0, 0)); assertNull(changeLine(null, null))
+    }
+
     @Test fun footerDayMatchesTheRows() {
         assertEquals("15 Dec 2026", regulationDay("2026-12-15T15:21:51.440Z"))
         assertEquals("2 Dec 2026", regulationDay("2026-12-02"))
