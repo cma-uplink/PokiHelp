@@ -195,6 +195,9 @@ class MetaRepository(
         return app.pokihelp.core.data.meta.liveMovers(l, snapshots?.all(doubles) ?: return null)
     }
 
+    /** The phone's own daily rank snapshots for [doubles], oldest first (local files only); empty when none are kept. */
+    suspend fun rankSnapshots(doubles: Boolean): List<RankSnapshot> = snapshots?.all(doubles).orEmpty()
+
     /** Emits when live rankings or their sets change, in either format: threat lists read [topThreats] again. */
     val liveChanges: Flow<Any?> = combine(liveRankings.getValue(true), liveRankings.getValue(false)) { d, s -> d to s }
 
