@@ -35,6 +35,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import app.pokihelp.core.designsystem.art.TypeIcon
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -60,15 +67,15 @@ import app.pokihelp.core.designsystem.pokiType
 private const val MINIATURE_SCALE = 0.6f
 
 /** Fixed sample rows (base stats of three real Pokémon: HP, Atk, Def, SpA, SpD, Spe), the same in both miniatures. */
-internal data class ViewSample(val name: String, val stats: List<Int>) {
+internal data class ViewSample(val name: String, val type: String, val stats: List<Int>) {
     val total get() = stats.sum()
     val speed get() = stats.last()
 }
 
 internal val VIEW_SAMPLES = listOf(
-    ViewSample("Garchomp", listOf(108, 130, 95, 80, 85, 102)),
-    ViewSample("Incineroar", listOf(95, 115, 90, 80, 90, 60)),
-    ViewSample("Rillaboom", listOf(100, 125, 90, 60, 70, 85)),
+    ViewSample("Garchomp", "dragon", listOf(108, 130, 95, 80, 85, 102)),
+    ViewSample("Incineroar", "fire", listOf(95, 115, 90, 80, 90, 60)),
+    ViewSample("Rillaboom", "grass", listOf(100, 125, 90, 60, 70, 85)),
 )
 
 /** First launch, question 2: Default or Pro view. Default is pre-selected; system back means Continue with what is shown. */
@@ -124,7 +131,8 @@ internal fun ViewMiniature(pro: Boolean, height: Dp, modifier: Modifier = Modifi
     Layout(
         content = { MiniatureContent(pro) }, modifier = modifier.fillMaxWidth().height(height).clipToBounds(),
     ) { measurables, c ->
-        val placeable = measurables.first().measure(Constraints.fixedWidth(wideWidthPx(c.maxWidth, MINIATURE_SCALE)))
+        // Measured at the full height the tile reserves (scaled back up), so the frame fills it with no gap under it.
+        val placeable = measurables.first().measure(Constraints.fixed(wideWidthPx(c.maxWidth, MINIATURE_SCALE), wideWidthPx(c.maxHeight, MINIATURE_SCALE)))
         layout(c.maxWidth, c.maxHeight) {
             placeable.placeWithLayer(0, 0) { scaleX = MINIATURE_SCALE; scaleY = MINIATURE_SCALE; transformOrigin = TransformOrigin(0f, 0f) }
         }
@@ -157,33 +165,55 @@ private fun SharedMiniatureHeight(content: @Composable (Dp) -> Unit) {
     }
 }
 
-/** The sample: rows as tall and as tightly spaced as the live lists are in each mode; Pro adds the six numbers and the total. */
+/** Width of one stat number cell (and its header) in the Pro sample; the total gets a wider one. */
+private val STAT_CELL = 32.dp
+private val TOTAL_CELL = 44.dp
+private val STAT_HEADERS = listOf("HP", "Atk", "Def", "SpA", "SpD", "Spe")
+
+/**
+ * The sample: rows as tall and as tightly spaced as the live lists are in each mode; Pro adds a small header over six number
+ * cells and the total. The frame fills whatever height it is given and the rows sit centred in it. A type icon stands in for
+ * the sprite: pictures are not downloaded yet during first run, and the icon draws offline.
+ */
 @Composable
 private fun ViewSampleBlock() {
     val dense = LocalDenseTokens.current
     val pro = LocalProMode.current
     val t = MaterialTheme.pokiType
-    PixelSurface(Modifier.fillMaxWidth(), shape = PixelShapes.c4) {
-        Column(Modifier.fillMaxWidth().padding(dense.cardPad), verticalArrangement = Arrangement.spacedBy(dense.cardGap)) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    PixelSurface(Modifier.fillMaxSize(), shape = PixelShapes.c4) {
+        Column(
+            Modifier.fillMaxWidth().align(Alignment.Center).padding(dense.cardPad),
+            verticalArrangement = Arrangement.spacedBy(dense.cardGap, Alignment.CenterVertically),
+        ) {
+            if (pro) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                STAT_HEADERS.forEach { StatCell(it, STAT_CELL, t.caption, muted) }
+                StatCell("Total", TOTAL_CELL, t.caption, muted)
+            }
             VIEW_SAMPLES.forEach { s ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = dense.spriteRowMin), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(Modifier.size(dense.listSprite).pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c4))
+                    Box(Modifier.size(dense.listSprite), contentAlignment = Alignment.Center) { TypeIcon(s.type, size = 24.dp) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(s.name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         StatBar(s.total / 6, s.total / 6)
                     }
-                    Text(
-                        if (pro) s.stats.joinToString(" ") + " · ${s.total}" else "Speed ${s.speed}",
-                        style = t.numberDense, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    )
+                    if (pro) {
+                        s.stats.forEach { StatCell("$it", STAT_CELL, t.numberDense, Color.Unspecified) }
+                        StatCell("${s.total}", TOTAL_CELL, t.numberDense, Color.Unspecified)
+                    } else Text("Speed ${s.speed}", style = t.numberDense, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
     }
 }
+
+@Composable
+private fun StatCell(text: String, width: Dp, style: TextStyle, color: Color) =
+    Text(text, Modifier.width(width), style = style, color = color, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
 
 @Preview(name = "360 x 1.3", widthDp = 360, heightDp = 780, fontScale = 1.3f, showBackground = true)
 @Composable private fun ViewChoicePreviewLight() = PokiHelpTheme(darkTheme = false) { ViewChoiceScreen {} }
