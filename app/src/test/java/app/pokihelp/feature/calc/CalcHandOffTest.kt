@@ -50,6 +50,19 @@ class CalcHandOffTest {
         assertEquals(options, movePickerGroups(options, emptyList()).second)
     }
 
+    @Test fun theMovePickerHeadsBothGroupsInOrder() {
+        val s = calcAttackerFromSlot(data, golurk)!!
+        val (first, rest) = movePickerGroups(moveOptions(data, data.speciesById.getValue(s.speciesId)), s.setMoves)
+        assertEquals(listOf("This set", "Other moves"), movePickerHeadings(first, rest))
+        assertEquals(emptyList<String>(), movePickerHeadings(emptyList(), rest))
+        assertEquals(listOf("This set"), movePickerHeadings(first, emptyList()))
+    }
+
+    @Test fun theMovePickerRowFitsItsTextToOneLine() {
+        val src = File("src/main/java/app/pokihelp/feature/calc/CalcPickers.kt").readText()
+        assertTrue("FitText(o.move.name" in src); assertFalse("TextOverflow" in src)
+    }
+
     @Test fun theTeamPageUsesTheMegaHandOff() {
         val src = File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
         assertTrue("calcAttackerFromSlot(" in src); assertFalse("slotToCalcSide" in src)
