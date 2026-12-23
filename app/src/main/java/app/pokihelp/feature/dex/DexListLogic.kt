@@ -33,6 +33,7 @@ data class DexFilters(
     val pokemonTypes: List<String> = emptyList(), // oldest first, at most 2; a Pokémon must have all of them
     val moveTypes: Set<String> = emptySet(), // a move matches any of them
     val categories: Set<String> = emptySet(),
+    val kinds: Set<MoveKind> = emptySet(), // a move matches any of them
     val ownedOnly: Boolean = false, // My Pokémon only (spec 6.3)
     val favouritesOnly: Boolean = false, // starred on their page
     val savedQueries: Map<DexTab, String> = emptyMap(), // other tabs' queries (filters included), back when the tab is
@@ -40,7 +41,7 @@ data class DexFilters(
     /** True when something the current tab shows is narrowing the list. */
     val active: Boolean get() = query.isNotBlank() || when (tab) {
         DexTab.POKEMON -> pokemonTypes.isNotEmpty() || ownedOnly || favouritesOnly
-        DexTab.MOVES -> moveTypes.isNotEmpty() || categories.isNotEmpty()
+        DexTab.MOVES -> moveTypes.isNotEmpty() || categories.isNotEmpty() || kinds.isNotEmpty()
         else -> false
     }
 }
@@ -95,7 +96,7 @@ private fun <T> byName(list: List<T>, query: String, name: (T) -> String): List<
 }
 
 fun filterMoves(moves: List<Move>, f: DexFilters): List<Move> =
-    byName(moves.filter { (f.moveTypes.isEmpty() || it.type in f.moveTypes) && (f.categories.isEmpty() || it.category in f.categories) }, f.query) { it.name }
+    byName(filterKinds(moves.filter { (f.moveTypes.isEmpty() || it.type in f.moveTypes) && (f.categories.isEmpty() || it.category in f.categories) }, f.kinds), f.query) { it.name }
 
 /** With no search, abilities Champions lacks sort after the rest; a search ranks by name only. */
 fun filterAbilities(abilities: List<Ability>, query: String): List<Ability> =
@@ -106,7 +107,7 @@ fun filterItems(items: List<Item>, query: String): List<Item> = byName(items, qu
 fun legalLearners(data: GameData, moveId: String): List<Species> =
     moveLearners(data, moveId).filter { it.status == "legal" }.sortedBy { it.num }
 
-/** Champions Pokémon that can have the ability, with the slot it sits in (Hidden is marked on the ability page). */
+/** Champions Pokémon that can have the ability, with the slot it sits in (slots are not shown: every ability is an equal choice). */
 fun legalHolders(data: GameData, abilityId: String): List<Pair<Species, AbilitySlot>> =
     abilityHolders(data, abilityId).filter { it.first.status == "legal" }.sortedBy { it.first.num }
 

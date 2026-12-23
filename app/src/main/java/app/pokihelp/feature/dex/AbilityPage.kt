@@ -27,7 +27,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PokemonListRow
@@ -36,7 +35,7 @@ import app.pokihelp.feature.search.SearchGroupHeader
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 
-/** Route ABILITY: what the ability does, then every Champions Pokémon that can have it (Hidden marked); a row opens it. */
+/** Route ABILITY: what the ability does, then every Champions Pokémon that can have it; a row opens it. */
 @Composable
 fun AbilityPage(data: GameData, abilityId: String, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
     val a = data.abilitiesById[abilityId] ?: return EmptyState(BittoPose.NoResults, "Ability not found", "It may have left the game data.", modifier)
@@ -56,11 +55,9 @@ fun AbilityPage(data: GameData, abilityId: String, onOpenPokemon: (String) -> Un
                 style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        items(holders, key = { it.first.id }) { (s, slot) ->
+        items(holders, key = { it.first.id }) { (s, _) ->
             PokemonListRow(
                 s.num, displayName(s), s.types, s.spriteId, onClick = { onOpenPokemon(s.id) }, size = RowSize.Dex, numberColumn = true,
-                trailingValue = if (slot == AbilitySlot.HIDDEN) slot.label else null,
-                trailingIcon = if (slot == AbilitySlot.HIDDEN) PixelIcons.eyeOff else null,
             )
             PixelDivider()
         }

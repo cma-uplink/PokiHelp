@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,22 +27,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.MoveCategoryColors
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.CategoryBadge
 import app.pokihelp.core.designsystem.pokiType
 
-/** Physical burst / Special rings / Status half-circle, ink icon on the category fill (handoff move category colors). */
+/**
+ * Shaded pixel badge, drawn on a pixel grid like the type icons ([CategoryBadge]): 1-cell outline, lit top and left, dark
+ * bottom and right, and the category glyph (burst / ringed orb / half circle) in ink. Our own drawing.
+ */
 @Composable
 fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
-    val (fill, icon) = when (category) {
-        "Physical" -> MoveCategoryColors.Physical to PixelIcons.physical
-        "Special" -> MoveCategoryColors.Special to PixelIcons.special
-        else -> MoveCategoryColors.Status to PixelIcons.status
-    }
-    Box(modifier.size(size).background(fill, PixelShapes.c2).semantics { contentDescription = category }, contentAlignment = Alignment.Center) {
-        PixelIcon(icon, null, tint = MoveCategoryColors.OnTile)
+    Box(modifier.size(size).semantics { contentDescription = category }, contentAlignment = Alignment.Center) {
+        CategoryBadge(category, size = size)
     }
 }
 

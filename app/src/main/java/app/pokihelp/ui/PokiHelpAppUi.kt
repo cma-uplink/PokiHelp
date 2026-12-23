@@ -118,6 +118,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.flow.first
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -158,6 +160,7 @@ import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.feature.home.HomeScreen
 import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.feature.regulation.RegulationDetailScreen
 import app.pokihelp.feature.regulation.RegulationScreen
 import app.pokihelp.feature.search.SearchScreen
 import app.pokihelp.feature.settings.LegalPage
@@ -207,6 +210,16 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.widthClassFor
 import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.feature.firstrun.FirstRunFormatScreen
+import app.pokihelp.feature.firstrun.FirstRunPicturesScreen
+import app.pokihelp.feature.firstrun.FirstRunStep
+import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
+import app.pokihelp.feature.firstrun.firstRunStep
+import app.pokihelp.feature.firstrun.isUpgrade
+import app.pokihelp.feature.firstrun.shouldHandleExternalNav
+import app.pokihelp.core.data.sprites.offlinePictureCount
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.flow.combine
 
 object Routes {
     const val HOME = "home"
@@ -216,6 +229,8 @@ object Routes {
     const val META = "meta"
     const val SETTINGS = "settings"
     const val REGULATION = "regulation"
+    const val REGULATION_DETAIL = "regulation/{id}"
+    fun regulationDetail(id: String) = "regulation/$id"
     const val TERMS = "terms"
     const val PRIVACY = "privacy"
     const val SPEED = "speed"
@@ -318,7 +333,7 @@ internal val FORMAT_TOGGLE = listOf("2v2" to "Doubles", "1v1" to "Singles")
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow()) {
+fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow(), firstInstallTime: Long = 0L, lastUpdateTime: Long = 0L) {
     val prefs = container.preferences
     val themeMode by prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
@@ -329,6 +344,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val mascotPref by prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val proMode = PRO_MODE_READY && proModePref
     val metaSource by container.meta.metaSource.collectAsStateWithLifecycle()
+    val regulationFile by container.meta.regulations.collectAsStateWithLifecycle()
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -353,8 +369,17 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     )
     val dataState by appVm.state.collectAsStateWithLifecycle()
     val data = (dataState as? DataState.Ready)?.data
+    // Null until both first-run flags have loaded once, then it follows the answers. Home is always the graph's start; the
+    // first-run screens are an overlay above it, so answering never re-roots the graph.
+    val step by produceState<FirstRunStep?>(null, prefs, firstInstallTime, lastUpdateTime) {
+        // An update over an older install skips the first-run screens. Written before the flags are read, so the step waits for it.
+        if (isUpgrade(firstInstallTime, lastUpdateTime)) prefs.markFirstRunDoneForUpgrade()
+        combine(prefs.formatAsked, prefs.picturesOffered, ::firstRunStep).collect { value = it }
+    }
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
+    val firstRun = step != FirstRunStep.DONE // still loading counts too: no bars until the step is known
+    val externalNav = shouldHandleExternalNav(step)
     val snackbar = remember { SnackbarHostState() }
     // The Scaffold body between the bars, in window px: the backdrop pins its sky and ground to it.
     val scope = rememberCoroutineScope()
@@ -386,13 +411,18 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     // Pushes a sub-screen; a double tap must not push it twice.
     fun open(entry: NavBackStackEntry, r: String) { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(r) }
     // A Showdown replay link shared into the app opens replay review; the team import skips these links (consumeIncoming).
-    LaunchedEffect(container) {
-        if (REPLAY_READY) container.incoming.filterNotNull().collect { t ->
+    // Both wait for first run to finish (the link stays in incoming, the shortcut in its conflated channel), then for the graph.
+    LaunchedEffect(container, externalNav) {
+        if (!REPLAY_READY || !externalNav) return@LaunchedEffect
+        nav.currentBackStackEntryFlow.first()
+        container.incoming.filterNotNull().collect { t ->
             val link = replayLinkFor(t) // only the replay's own link goes into the route, never the whole shared text
             if (link != null && container.incoming.compareAndSet(t, null)) nav.navigate(Routes.replay(link)) { launchSingleTop = true }
         }
     }
-    LaunchedEffect(shortcuts) {
+    LaunchedEffect(shortcuts, externalNav) {
+        if (!externalNav) return@LaunchedEffect
+        nav.currentBackStackEntryFlow.first()
         shortcuts.collect { s -> if (s == Shortcut.SEARCH) nav.navigate(Routes.SEARCH) { launchSingleTop = true } else goTop(s.route) }
     }
 
@@ -405,7 +435,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
-            val tab = tabs.firstOrNull { it.route == route }
+            val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
@@ -439,7 +469,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                         foldTitles = tabs.map { it.title }, help = topBarHelp.current, more = topBarMore.current,
-                    ) else if (route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
+                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
                             Routes.TERMS -> "Terms"
@@ -494,8 +524,13 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                 SharedTransitionLayout(Modifier.padding(pad).consumeWindowInsets(pad)) {
                     CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                         val reduced = rememberReducedMotion()
+                        val current = step
+                        if (current == null) { LoadingSkeleton(); return@CompositionLocalProvider }
+                        Box {
                         NavHost(
                             nav, startDestination = Routes.HOME,
+                            // Under the first-run overlay the app is hidden from TalkBack too.
+                            modifier = if (firstRun) Modifier.clearAndSetSemantics {} else Modifier,
                             // Spec §4: each destination's Dissolving wrapper draws the dissolve; reduced motion swaps in a 100ms
                             // cross-fade. Anything to or from Pokémon detail keeps None here (detail sets its own transitions).
                             enterTransition = { if (reduced && dissolves()) fadeIn(tween(PokiMotion.reducedCrossfadeMs)) else EnterTransition.None },
@@ -603,7 +638,11 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { goTop(Routes.TEAMS) }, onOpenCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() } }
-                            composable(Routes.REGULATION) { Dissolving { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() } }
+                            composable(Routes.REGULATION) { entry -> Dissolving { data?.let { RegulationScreen(it.regulation, it.rules, regulationFile, onOpen = { id -> open(entry, Routes.regulationDetail(id)) }) } ?: LoadingSkeleton() } }
+                            composable(Routes.REGULATION_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
+                                val file = regulationFile
+                                if (data != null && file != null) RegulationDetailScreen(entry.arguments?.getString("id"), file, data, onOpenSpecies = { id -> open(entry, Routes.pokemon(id)) }) else LoadingSkeleton()
+                            } }
                             composable(
                                 Routes.POKEMON,
                                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
@@ -751,6 +790,23 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 data?.let { TeamSheetScreen(it, entry.arg("team").orEmpty()) } ?: LoadingSkeleton()
                             } }
                         }
+                        // First run: full screen above the app, which stays composed underneath. No bars show meanwhile (tab is
+                        // null); the screens' own BackHandlers answer system back (Continue / Later). The empty pointerInput
+                        // keeps taps from reaching Home underneath.
+                        if (firstRun) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}) {
+                            if (current == FirstRunStep.FORMAT) FirstRunFormatScreen(onPick = { f -> scope.launch { prefs.setFormat(f); prefs.setFormatAsked() } })
+                            else {
+                                // Download now's full count, from the data; no count line until the data has loaded.
+                                val offer = remember(data) { data?.let(::offlinePictureCount) }
+                                FirstRunPicturesScreen(
+                                    total = offer, approxMb = OFFLINE_PICTURES_APPROX_MB,
+                                    // Offered first, so the answer is kept even if starting the download fails.
+                                    onDownload = { scope.launch { prefs.setPicturesOffered(); container.sprites.downloadNow() } },
+                                    onLater = { scope.launch { prefs.setPicturesOffered() } },
+                                )
+                            }
+                        }
+                        }
                     }
                 }
             }
@@ -758,8 +814,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
               }
               }
             }
-            // A team shared into the app or a pokepast.es link: preview, then import and open it.
-            data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
+            // A team shared into the app or a pokepast.es link: preview, then import and open it. Waits for first run (the share
+            // stays in incoming), so the sheet never covers the first-run screens.
+            if (!firstRun) data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
           } } }
         }
     }

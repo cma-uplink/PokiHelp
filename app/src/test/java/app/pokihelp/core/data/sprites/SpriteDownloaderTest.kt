@@ -117,6 +117,15 @@ class SpriteDownloaderTest {
         assertEquals(SpriteProgress(4, 4, 2L * PNG.size, running = false, extraBytes = 0), d.progress.value)
     }
 
+    /** The first-run offer's count is the total Download now's progress will show, before any pass has run. */
+    @Test fun offerCountIsDownloadNowsTotal() = runTest {
+        val data = TestData.data(listOf(TestData.garchomp, TestData.garchompMega.copy(spriteId = "darkrai-mega")))
+        assertEquals(12, offlinePictureCount(data)) // 3 forms (Darkrai drawn for the Mega stand-in) x gen5, shiny, HOME, HOME shiny
+        val d = downloader()
+        d.pass(data, manual = true)
+        assertEquals(offlinePictureCount(data), d.progress.value.total)
+    }
+
     @Test fun standInBaseFormsAreDownloadedToo() {
         val data = TestData.data(listOf(TestData.garchomp, TestData.garchompMega.copy(spriteId = "darkrai-mega")))
         assertEquals(listOf("garchomp", "darkrai-mega", "darkrai"), neededIds(data)) // Darkrai itself is not in the data

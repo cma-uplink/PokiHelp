@@ -15,11 +15,12 @@ class DexPagesStillPlacedTest {
 
     @Test fun abilityPageKeepsEveryPart() {
         for (piece in listOf("Ability not found", "It may have left the game data.", "NotInChampionsTag()", "No description yet.", "\"Holders\"",
-            "No Champions Pokémon can have it yet.", "PixelIcons.eyeOff", "slot.label", "AbilitySlot.HIDDEN", "legalHolders(")) assertTrue("AbilityPage lost $piece", piece in ability)
+            "No Champions Pokémon can have it yet.", "legalHolders(")) assertTrue("AbilityPage lost $piece", piece in ability)
     }
 
-    // The word itself comes from the slot, so the word is pinned there.
-    @Test fun theHiddenWordStays() = org.junit.Assert.assertEquals("Hidden", AbilitySlot.HIDDEN.label)
+    @Test fun abilityPageNeverSaysHidden() {
+        assertTrue("Hidden" !in ability && "eyeOff" !in ability && "slot.label" !in ability)
+    }
 
     @Test fun itemPageKeepsEveryPart() {
         for (piece in listOf("Item not found", "HelpInTopBar(ITEM_USAGE_HELP)", "NotInChampionsTag()", "No description yet.", "\"Top users\"",

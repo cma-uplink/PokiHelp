@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.0
+- Doubles is now the default format. The first time you open the app it asks which battles you play most (Doubles is picked already), and you can change it any time in Settings, Default format. Updating from an older version keeps your choice and skips the question.
+- Save every Pokémon picture for offline use: a new install offers to download them all at once (about 18 MB), or later on Wi-Fi only.
+- Regulations: the Regulation page now lists every regulation with its dates, how many Pokémon are legal and how many were added or removed. Tap one to see exactly which Pokémon and items it added and removed.
+- Abilities no longer show a "Hidden" tag. In Pokémon Champions you simply pick any ability a Pokémon has. Every Pokémon's ability list was checked against Showdown's data and Serebii, and all of them match.
+- Stat Points: a Nature button opens a grid of all 25 natures, with what each raises and lowers. It replaces the −10% / Neutral / +10% buttons, and the raised and lowered stats are marked.
+- Move filters have a new Kind filter: Priority, Contact, Sound, Punch, Bite, Slicing, Pulse, Bullet, Wind, Dance, Powder, Healing, Two-turn, and in Doubles also moves that hit both foes or everyone. Each kind shows how many moves it has, and kinds with none are hidden.
+- New Physical, Special and Status badges drawn in the same shaded pixel style as the type icons.
+
 ## 0.16.0
 - The redesign is finished: Home and Search, the Dex and Pokémon pages, the Damage Calc, team pages, the Teams list, Meta, the Battle tracker, Settings and every tool now share one clean pixel design. Text is a step smaller and easier to read: your phone's font for buttons, labels and longer text, and Wardeko's pixel font only on small tags like type badges. A name too long for its space shrinks to fit on one line instead of wrapping, and works at large text sizes and on narrow phones.
 - The bottom bar is light parchment in light mode, and the tabs you are not on keep their colours instead of turning grey.

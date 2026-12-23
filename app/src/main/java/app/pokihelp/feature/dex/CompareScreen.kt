@@ -333,7 +333,6 @@ private fun Abilities(data: GameData, s: Species, name: String, modifier: Modifi
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(r.name) }
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" · ${r.slot.label}") }
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
