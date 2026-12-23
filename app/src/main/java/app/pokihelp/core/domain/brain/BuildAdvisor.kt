@@ -452,7 +452,12 @@ class BuildAdvisor(
      * Trick Room's −Speed natures, bulk for [BULKY_ROLES], then attackers. A Trick Room setter never takes +Speed.
      */
     fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, roles: Set<SlotRole>, trMember: Boolean, needs: TeamNeeds, usage: SlotUsage?): Pair<Nature, List<Reason>> {
-        usageSpread(usage, roles, trMember, attacks)?.let { (spread, why) -> return spread.first to listOf(why) }
+        usageSpread(usage, roles, trMember, attacks)?.let { (spread, _, at) ->
+            // Nature and Stat Points each say their own part of the spread, so the same line is not shown twice.
+            val own = natureOfSpreadReason(usage!!, at)
+            val trLine = Reason("nature", "Trick Room: slower moves first", 0.0, Tone.GOOD).takeIf { (trMember || SlotRole.TRICK_ROOM_SETTER in roles) && spread.first.minus == Stat.SPE }
+            return spread.first to listOfNotNull(own, trLine)
+        }
         val b = form.baseStats
         val phys = attacks.count(::usesAtk)
         val spec = attacks.count { it.category == "Special" }
@@ -505,7 +510,17 @@ class BuildAdvisor(
      * (0 for Trick Room and its setter), 32 in the main attack unless bulky, the rest to HP and the defences.
      */
     fun chooseSp(form: Species, nature: Nature, attacks: List<Move>, roles: Set<SlotRole>, trMember: Boolean, needs: TeamNeeds, usage: SlotUsage?): Triple<Stats, List<Reason>, SpeedTarget?> {
-        usageSpread(usage, roles, trMember, attacks)?.takeIf { it.first.first == nature }?.let { (spread, why) -> return Triple(spread.second, listOf(why), null) }
+        usageSpread(usage, roles, trMember, attacks)?.takeIf { it.first.first == nature }?.let { (spread, why, _) ->
+            // The spread is the usage's, but a Trick Room set still says why its Speed is what it is, and flags a spread that fights it.
+            val speed = when {
+                trMember -> Reason("sp:speed", "Trick Room: no Speed SP", 0.0, Tone.GOOD)
+                SlotRole.TRICK_ROOM_SETTER in roles ->
+                    if (spread.second.spe == 0) Reason("sp:speed", "Sets Trick Room: no Speed SP", 0.0, Tone.GOOD)
+                    else Reason("sp:speed", "Sets Trick Room, but this spread puts ${spread.second.spe} SP in Speed", 0.0, Tone.WARN)
+                else -> null
+            }
+            return Triple(spread.second, listOfNotNull(why, speed), null)
+        }
         val per = data.rules.maxSpPerStat
         val total = data.rules.maxSpTotal
         val b = form.baseStats
@@ -587,7 +602,7 @@ class BuildAdvisor(
      * uses one attack ([attacks], as [chooseSp] counts them) skips spreads that lower it, and unless bulky (0 attack SP by role)
      * spreads with no SP in it: usage never overrides what the set really hits with.
      */
-    private fun usageSpread(usage: SlotUsage?, roles: Set<SlotRole>, trMember: Boolean, attacks: List<Move>): Pair<Pair<Nature, Stats>, Reason>? {
+    private fun usageSpread(usage: SlotUsage?, roles: Set<SlotRole>, trMember: Boolean, attacks: List<Move>): Triple<Pair<Nature, Stats>, Reason, Int>? {
         if (usage == null) return null
         val tr = trMember || SlotRole.TRICK_ROOM_SETTER in roles
         val bulky = roles.any { it in BULKY_ROLES }
@@ -598,7 +613,7 @@ class BuildAdvisor(
             !(tr && n.plus == Stat.SPE) && (trMember || n.minus != Stat.SPE) && (!trMember || sp.spe == 0) &&
                 (main == null || (n.minus != main && (bulky || sp[main] > 0)))
         }
-        return if (i < 0) null else usage.spreads[i] to spreadReason(usage, i)
+        return if (i < 0) null else Triple(usage.spreads[i], spreadReason(usage, i), i)
     }
 
     /** A usage spread's reason: its share of sets, or for the live ladder's nature + SP pairing, the app's guess. */
@@ -606,6 +621,13 @@ class BuildAdvisor(
         usage.pairingGuessed -> Reason("guess:spread", "Most common nature with the most common Stat Points (paired by the app)", tone = Tone.INFO)
         else -> usage.spreadShares.getOrNull(i)?.let { Reason("usage:spread", "Most used spread: ${Math.round(it * 100)}% of sets", 0.0, Tone.GOOD) }
             ?: Reason("usage:spread", "Most used spread", 0.0, Tone.GOOD)
+    }
+
+    /** The nature's own line for a usage spread: the spread's reason says what it is, this says what it means for the nature. */
+    private fun natureOfSpreadReason(usage: SlotUsage, i: Int): Reason = when {
+        usage.pairingGuessed -> Reason("guess:spread", "Most common nature (the app pairs it with the most common Stat Points)", tone = Tone.INFO)
+        else -> usage.spreadShares.getOrNull(i)?.let { Reason("usage:spread", "Nature of the most used spread: ${Math.round(it * 100)}% of sets", 0.0, Tone.GOOD) }
+            ?: Reason("usage:spread", "Nature of the most used spread", 0.0, Tone.GOOD)
     }
 
     /** The defence bulk raises: Defense when more than half the threats hit physically, Sp. Def when fewer; on a tie the lower base defence. */

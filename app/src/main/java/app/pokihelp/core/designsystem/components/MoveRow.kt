@@ -44,9 +44,12 @@ fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp =
     }
 }
 
-/** 48dp move row: category tile, name with its 16dp type symbol on the same line, then BP / Acc / PP in 36dp columns ("—" when the move has none). */
+/**
+ * 48dp move row: category tile, name with its 16dp type symbol on the same line, then BP / Acc / PP in 36dp columns ("—" when the move has none).
+ * [stacked]: the numbers move to a second line under the name, so a narrow row gives the name its full width.
+ */
 @Composable
-fun MoveRow(name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun MoveRow(name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, stacked: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Row(
@@ -55,16 +58,27 @@ fun MoveRow(name: String, type: String, category: String, power: Int, accuracy: 
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         MoveCategoryTile(category)
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = t.bodyLarge, fontWeight = FontWeight.SemiBold)
-            TypeChip(type, size = ChipSize.Symbol)
+        val nameAndType: @Composable (Modifier) -> Unit = { m ->
+            Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = t.bodyLarge, fontWeight = FontWeight.SemiBold)
+                TypeChip(type, size = ChipSize.Symbol)
+            }
         }
         val label = "Power ${if (power > 0) power.toString() else "none"}, accuracy ${accuracy ?: "never misses"}, $pp PP"
-        Row(Modifier.semantics(mergeDescendants = true) { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val w = Modifier.width(36.dp)
-            Text(if (power > 0) power.toString() else "—", w, style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
-            Text(accuracy?.toString() ?: "—", w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End)
-            Text(pp.toString(), w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+        val numbers: @Composable (Modifier) -> Unit = { m ->
+            Row(m.semantics(mergeDescendants = true) { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val w = Modifier.width(36.dp)
+                Text(if (power > 0) power.toString() else "—", w, style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
+                Text(accuracy?.toString() ?: "—", w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+                Text(pp.toString(), w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+            }
+        }
+        if (stacked) Column(Modifier.weight(1f)) {
+            nameAndType(Modifier)
+            numbers(Modifier.align(Alignment.End))
+        } else {
+            nameAndType(Modifier.weight(1f))
+            numbers(Modifier)
         }
     }
 }

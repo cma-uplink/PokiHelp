@@ -38,4 +38,9 @@ class SetBuilderPiecesTest {
         }
         assertEquals(emptyList<String>(), bad)
     }
+
+    @Test fun everyPickerIsPlaced() {
+        val src = File("$PAGE/PokemonSheet.kt").readText()
+        assertEquals(emptyList<String>(), listOf("SetMoveSheet(", "SetItemSheet(", "SetNatureSheet(", "AbilityCards(", "pickerUsage(", "SuggestedItems(").filter { it !in src })
+    }
 }
