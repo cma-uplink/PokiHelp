@@ -22,9 +22,12 @@ class UsageRowsTest {
 
     @Test fun rowWithoutSetsHasNoSetLine() = assertNull(usageSetLine(mon("garchomp", 4, 0.0, null), data))
 
-    @Test fun stackedValueSaysRankThenShare() {
-        val rows = usageRows(format(mon("garchomp", 12, 0.414, 0.40)), data)
-        assertEquals("#12 · 41.4%", stackedValueText(rows.single()))
-        assertEquals("#1", stackedValueText(usageRows(format(mon("garchomp", 1, 0.0, null)).copy(rankOnly = true), data).first()))
+    @Test fun stackedRowKeepsRankAndShare() {
+        val row = usageRows(format(mon("garchomp", 12, 0.414, 0.40)), data).single()
+        assertEquals("#12", stackedRankText(row))
+        assertEquals("41.4%", stackedShareText(row))
+        val live = usageRows(format(mon("garchomp", 1, 0.0, null)).copy(rankOnly = true), data).first()
+        assertEquals("#1", stackedRankText(live))
+        assertNull(stackedShareText(live)) // a live row has no share, so no made-up 0%
     }
 }

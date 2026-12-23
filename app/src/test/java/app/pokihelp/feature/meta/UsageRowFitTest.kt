@@ -35,11 +35,33 @@ class UsageRowFitTest {
         assertEquals(UsageRowFit(UsageLayout.STACKED, spark = false), usageRowFit(300f, 2f))
     }
 
+    /** Column rows wrap the name at word breaks, so every word must fit its room. */
     @Test fun everyNameWordFitsTheUsageRow() {
         val words = RealData.data.species.flatMap { nameWords(glueShortTail(displayName(it))) }.distinct()
-        for ((content, scale) in listOf(379f to 1f, 328f to 1f, 379f to 1.3f, 328f to 1.3f, 300f to 1.3f, 379f to 1.5f, 300f to 2f)) {
+        for ((content, scale) in listOf(379f to 1f, 328f to 1f, 379f to 1.3f, 379f to 1.5f)) {
+            assertEquals(UsageLayout.COLUMNS, usageRowFit(content, scale).layout)
             val room = usageNameRoom(content, scale)
             for (w in words) assertTrue("$w is ${dp(w, scale)}dp of ${room}dp at $content x$scale", dp(w, scale) <= room)
         }
+    }
+
+    /**
+     * Stacked rows (owner ruling, final gate): the rank sits before the name on one line, never alone on a line of its own, and
+     * the share stays at its end. The name shrinks to the caption size (11 sp) before it ends in "…"; at 360 dp x1.3 common long
+     * names still fit whole at that size.
+     */
+    @Test fun stackedRowsPutTheRankBeforeAOneLineName() {
+        val src = File("src/main/java/app/pokihelp/feature/meta/UsageRows.kt").readText()
+        assertTrue("Text(stackedRankText(row)" in src)
+        assertTrue("FitText(row.name" in src)
+        assertTrue("PercentText(row.mon.usage)" in src)
+        assertTrue("stackedValueText" !in src)
+        fun atFloor(text: String, scale: Float) = inter.deriveFont(11f * scale).getStringBounds(text, frc).width.toFloat() * 1.06f
+        for (name in listOf("Mega Charizard Y", "Mega Salamence", "Rillaboom", "Incineroar", "Whimsicott")) {
+            val room = usageNameRoom(328f, 1.3f)
+            assertTrue("$name is ${atFloor(name, 1.3f)}dp of ${room}dp", atFloor(name, 1.3f) <= room)
+        }
+        // Even at 300 dp x2 a stacked name keeps some room.
+        assertTrue(usageNameRoom(300f, 2f, share = false) > 0f)
     }
 }

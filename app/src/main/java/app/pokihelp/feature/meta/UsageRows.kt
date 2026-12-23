@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
@@ -39,6 +40,7 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.pro.PercentText
 import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.feature.pro.percentText
@@ -52,8 +54,11 @@ internal fun usageSetLine(m: UsageMon, data: GameData): String? {
     return listOfNotNull(item, move).joinToString(" · ").ifEmpty { null }
 }
 
-/** The stacked row's value line: "#12 · 41.4%", or "#12" for a live row, which has no share. */
-internal fun stackedValueText(row: UsageRow): String = "#${row.mon.rank}" + if (row.rankOnly) "" else " · ${percentText(row.mon.usage)}"
+/** The stacked row's rank, before the name on the name line: "#12". */
+internal fun stackedRankText(row: UsageRow): String = "#${row.mon.rank}"
+
+/** The stacked row's share, at the end of the name line: "41.4%", or null for a live row, which has no share. */
+internal fun stackedShareText(row: UsageRow): String? = if (row.rankOnly) null else percentText(row.mon.usage)
 
 internal enum class UsageLayout { COLUMNS, STACKED }
 internal data class UsageRowFit(val layout: UsageLayout, val spark: Boolean)
@@ -67,18 +72,23 @@ internal fun usageRowFit(contentDp: Float, fontScale: Float): UsageRowFit {
     return UsageRowFit(if (columns) UsageLayout.COLUMNS else UsageLayout.STACKED, columns && contentDp >= 162 + (85 + NAME_MIN_SP) * fontScale)
 }
 
-/** What the name gets in a row [contentDp] wide. */
-internal fun usageNameRoom(contentDp: Float, fontScale: Float): Float {
+/**
+ * What the name gets in a row [contentDp] wide. Stacked rows put the rank ("#20": 24 sp of 13 sp mono) and the share ("41.4%": 40 sp)
+ * on the name line with two 16 dp type icons and 6 dp gaps; 50 = sprite 40 and a 10 dp gap.
+ */
+internal fun usageNameRoom(contentDp: Float, fontScale: Float, share: Boolean = true): Float {
     val fit = usageRowFit(contentDp, fontScale)
     return when (fit.layout) {
         UsageLayout.COLUMNS -> contentDp - 96 - 85 * fontScale - (if (fit.spark) 66 else 0)
-        UsageLayout.STACKED -> contentDp - 50
+        UsageLayout.STACKED -> contentDp - 50 - (24 * fontScale + 6) - 2 * (16 + 6) - (if (share) 40 * fontScale + 6 else 0f)
     }
 }
 
 /**
  * One Usage row (frame 50): rank, sprite, name with its types over its set line, trend line, value and a chevron. A row whose
  * sets are not loaded has no set line (no "0%"). The whole row opens the Pokémon.
+ * Stacked (narrow or large text): the rank, the name (one line: it shrinks to the caption size, then ends in "…"), its types and
+ * the share on the first line; the set line and the trend word on the second. Nothing sits alone on a third line.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -92,7 +102,8 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
     Row(
         modifier.fillMaxWidth().heightIn(min = if (dense.spriteRowMin == Dense.spriteRowMin) 64.dp else dense.spriteRowMin)
             .clickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = spoken },
+            .clearAndSetSemantics { contentDescription = spoken }
+            .padding(vertical = 6.dp), // text never touches the dividers
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (columns) Text(
@@ -100,16 +111,24 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
         )
         SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(breakAfterHyphen(glueShortTail(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold)
-                row.species.types.forEach { TypeIcon(it) }
-            }
             if (columns) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(breakAfterHyphen(glueShortTail(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold)
+                    row.species.types.forEach { TypeIcon(it) }
+                }
                 if (setLine != null) Text(setLine, style = t.body, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
-                setLine?.let { Text(it, style = t.body, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stackedValueText(row), style = t.numberDense, color = muted, maxLines = 1, softWrap = false)
+                    // The name takes what the rank, types and share leave, and no more, so the types follow it.
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stackedRankText(row), style = t.numberDense, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        FitText(row.name, t.body, Modifier.weight(1f, fill = false).realName(row.name), fontWeight = FontWeight.SemiBold)
+                        row.species.types.forEach { TypeIcon(it) }
+                    }
+                    if (stackedShareText(row) != null) PercentText(row.mon.usage)
+                }
+                if (setLine != null || row.mover != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    setLine?.let { FitText(it, t.body, Modifier.weight(1f, fill = false), color = muted) }
                     row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
                 }
             }
