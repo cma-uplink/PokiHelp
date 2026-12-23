@@ -42,6 +42,13 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Meta now widget: answers only the system's widget updates; its taps are explicit intents to MainActivity. -->
+        <receiver android:name=".widget.MetaNowWidgetReceiver" android:exported="true" android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/meta_now_widget_info" />
+        </receiver>
         <provider
             android:name=".feature.teams.share.ShareFileProvider"
             android:authorities="${applicationId}.share"

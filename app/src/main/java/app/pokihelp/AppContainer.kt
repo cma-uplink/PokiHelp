@@ -110,6 +110,7 @@ class AppContainer(context: Context) {
         ),
         // The phone's own daily live ranks, for live movers: no-backup files, so they never leave the device.
         snapshots = RankSnapshots(File(context.noBackupFilesDir, "rank-snapshots")),
+        onLiveRefreshed = { app.pokihelp.widget.WidgetRefresh.request(context) },
     )
     val matches = MatchLogStore(context.matchesDataStore, StoreFile(context, "matches"))
     val seasons = SeasonStore(context.seasonsDataStore, StoreFile(context, "seasons"))
