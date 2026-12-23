@@ -1,6 +1,12 @@
 package app.pokihelp.feature.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -91,7 +97,10 @@ fun LegalContent(blocks: List<LegalBlock>, modifier: Modifier = Modifier) {
                     if (isEffectiveLine(b.text)) Text(b.text, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else LegalText(b.text)
                 is LegalBlock.Bullet -> Row(Modifier.padding(start = 18.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text("▪", style = t.textBody)
+                    // A drawn square (frames 130/131): the pixel font has no "▪", and PixelFontTest checks every literal.
+                    Box(Modifier.height(with(LocalDensity.current) { t.textBody.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(5.dp).background(MaterialTheme.colorScheme.onSurface))
+                    }
                     LegalText(b.text, Modifier.weight(1f))
                 }
             }
