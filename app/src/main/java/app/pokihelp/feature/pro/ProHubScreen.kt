@@ -1,10 +1,13 @@
 package app.pokihelp.feature.pro
 
 import app.pokihelp.core.designsystem.LocalProMode
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -128,14 +131,15 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
     val pro = LocalProMode.current // Pro mode keeps the hub tighter
     val dense = LocalDenseTokens.current
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.sm, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.md else Rhythm.section),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = 4.dp, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.md else 8.dp),
     ) {
         sections.forEach { s ->
             Column(verticalArrangement = Arrangement.spacedBy(if (pro) dense.headerGap else 0.dp)) {
                 SectionHeader(s.title)
                 PixelCard {
-                    s.tools.forEach { tool ->
+                    s.tools.forEachIndexed { i, tool ->
+                        if (i > 0) PixelDivider()
                         ProToolRow(tool.meaning, tool.title, tool.line) { tool.route?.let(onOpen) ?: run { pickTeam = true } }
                     }
                 }
@@ -149,18 +153,21 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
     }
 }
 
-/** A whole-row 48dp button: glyph, title, one line (wraps by words), chevron. Shared with the team editor's Pro tools card. */
+/** A whole-row 56dp button: 32dp glyph, title, one line (wraps by words), chevron. Shared with the team editor's Pro tools card. */
 @Composable
 internal fun ProToolRow(icon: IconMeaning, title: String, line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.rowMin).clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
+        modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(icon, null, size = AppIconSize.tile)
+        // A 32dp column keeps titles aligned in Pro mode, where the glyph is the smaller tile size.
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            AppIcon(icon, null, size = if (LocalProMode.current) AppIconSize.tile else AppIconSize.header)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.pokiType.cardTitle)
+            Text(title, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
             Text(line, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
         }
         PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
