@@ -11,7 +11,9 @@ class FirstRunLogicTest {
     @Test fun bothAnsweredIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(true, true))
 
     @Test fun updateIsUpgrade() {
-        assertEquals(true, isUpgrade(1000, 2000))
+        assertEquals(false, isUpgrade(1000, 2000))
         assertEquals(false, isUpgrade(1000, 1000))
+        assertEquals(false, isUpgrade(1000, 1000 + 59_999))
+        assertEquals(true, isUpgrade(1000, 1000 + 60_001))
     }
 }

@@ -10,8 +10,11 @@ fun firstRunStep(formatAsked: Boolean, picturesOffered: Boolean): FirstRunStep =
     else -> FirstRunStep.DONE
 }
 
+/** A fresh Play or split-APK install can show update time a few ms after install time, so only a real gap counts. */
+private const val UPGRADE_GAP_MS = 60_000L
+
 /** An update over an older install: that user has used the app, so the first-run screens are skipped. */
-fun isUpgrade(firstInstallTime: Long, lastUpdateTime: Long): Boolean = firstInstallTime < lastUpdateTime
+fun isUpgrade(firstInstallTime: Long, lastUpdateTime: Long): Boolean = lastUpdateTime - firstInstallTime > UPGRADE_GAP_MS
 
 /** Download size shown on the offer, in whole megabytes; null until measured (then the line shows the count only). */
 val OFFLINE_PICTURES_APPROX_MB: Int? = null

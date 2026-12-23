@@ -130,7 +130,13 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
 
     /** An updating user has used the app already: skips both first-run screens, but only when neither key exists yet. */
-    suspend fun markFirstRunDoneForUpgrade() = edit { p ->
+    suspend fun markFirstRunDoneForUpgrade() {
+        val now = data.first()
+        if (now[formatAskedKey] != null || now[picturesOfferedKey] != null) return // the usual launch: no write
+        markFirstRunDoneForUpgradeEdit()
+    }
+
+    private suspend fun markFirstRunDoneForUpgradeEdit() = edit { p ->
         if (p[formatAskedKey] == null && p[picturesOfferedKey] == null) { p[formatAskedKey] = true; p[picturesOfferedKey] = true }
     }
 
