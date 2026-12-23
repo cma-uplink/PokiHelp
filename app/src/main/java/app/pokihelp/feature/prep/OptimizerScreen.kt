@@ -8,6 +8,18 @@ import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.SelectedEdge
+import app.pokihelp.core.designsystem.components.SpriteSlot
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -375,7 +387,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
             if (kind < 2) {
                 if (threats.isNotEmpty()) SegmentedControl(listOf("Top threats", "Custom"), if (custom) 1 else 0, { customPick = it == 1; theirMove = null })
                 if (!custom) {
-                    ThreatChips(threats, threatId) { threatId = it; theirMove = null }
+                    ThreatGrid(data, threats, threatId, null) { threatId = it; theirMove = null }
                     ThreatSource(data, usage, threat)
                 }
                 else {
@@ -391,14 +403,22 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                     PixelButton("Their move: ${attackMove?.let { id -> data.movesById[id]?.name?.let { it + moveCatch(data, opponent, id, field)?.let { c -> ", $c" }.orEmpty() } } ?: "none"}", { sheet = "theirMove" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
                 }
                 if (kind == 1) PixelButton("My move: ${myMove?.let { id -> data.movesById[id]?.name?.let { it + moveCatch(data, me, id, field)?.let { c -> ", $c" }.orEmpty() } } ?: "none"}", { sheet = "myMove" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
-                SegmentedControl(listOf("1 hit", "2 hits"), hits - 1, { hits = it + 1 })
-                SegmentedControl(if (kind == 0) listOf("Always", "15 of 16 rolls") else listOf("Guaranteed", "50% or more"), if (strict) 0 else 1, { strict = it == 0 })
+                val hitsControl: @Composable (Modifier) -> Unit = { m -> SegmentedControl(listOf("1 hit", "2 hits"), hits - 1, { hits = it + 1 }, m) }
+                val rollControl: @Composable (Modifier) -> Unit = { m ->
+                    SegmentedControl(if (kind == 0) listOf("Always", "15 of 16 rolls") else listOf("Guaranteed", "50% or more"), if (strict) 0 else 1, { strict = it == 0 }, m)
+                }
+                // Side by side when both fit; else stacked, each on its own full row.
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (twoChoicesShareRow(maxWidth.value, LocalDensity.current.fontScale)) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        hitsControl(Modifier.weight(1f)); rollControl(Modifier.weight(1.35f))
+                    } else Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) { hitsControl(Modifier.fillMaxWidth()); rollControl(Modifier.fillMaxWidth()) }
+                }
             } else {
                 SegmentedControl(if (threats.isEmpty()) listOf("Max speed", "Number") else listOf("Threat", "Max speed", "Number"),
                     if (threats.isEmpty()) speedFrom - 1 else speedFrom, { speedPick = if (threats.isEmpty()) it + 1 else it })
                 when (speedFrom) {
                     0 -> {
-                        ThreatChips(threats, threatId, speed = { threatSpeed(data, it) }) { threatId = it }
+                        ThreatGrid(data, threats, threatId, speed = { threatSpeed(data, it) }) { threatId = it }
                         ThreatSource(data, usage, threat)
                     }
                     1 -> PixelButton(speciesId?.let { data.speciesById[it]?.let(::displayName) } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
@@ -437,12 +457,62 @@ private fun ThreatSource(data: GameData, usage: BestUsage?, threat: ThreatSet?) 
     usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Columns of the threat grid: 3 when three tiles (the longest word + 50dp for padding, sprite and gaps) fit the width, else 2. */
+internal fun threatGridColumns(availableDp: Float, longestWordDp: Float, gapDp: Float = 6f): Int {
+    val need = longestWordDp + 50f // 6 + 32 sprite + 6 + 6
+    return if (3 * need + 2 * gapDp <= availableDp) 3 else 2
+}
+
+/** The hits and roll controls share a row when each gets about 150dp at the current text scale. */
+internal fun twoChoicesShareRow(widthDp: Float, fontScale: Float): Boolean = widthDp / fontScale >= 300f
+
+/** The top threats as sprite tiles, three or two to a row; the picked one is gold with the selection edge. Outspeed adds each one's Speed under its name. */
 @Composable
-private fun ThreatChips(threats: List<ThreatSet>, selected: String?, speed: ((ThreatSet) -> Int?)? = null, onPick: (String) -> Unit) =
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        threats.forEach { t ->
-            val label = speed?.invoke(t)?.let { "${t.label} $it" } ?: t.label
-            PixelFilterChip(label, t.mon.id == selected, { onPick(t.mon.id) })
+private fun ThreatGrid(data: GameData, threats: List<ThreatSet>, selected: String?, speed: ((ThreatSet) -> Int?)?, onPick: (String) -> Unit) {
+    val t = MaterialTheme.pokiType
+    val c = MaterialTheme.colorScheme
+    val tileStyle = t.caption.copy(fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Labels wrap at spaces only, so the longest single word sets how many tiles fit.
+        val longest = remember(threats, tileStyle, density) {
+            threats.maxOfOrNull { th ->
+                th.label.split(' ').maxOf { w -> with(density) { measurer.measure(w, tileStyle, softWrap = false, maxLines = 1).size.width.toDp().value } }
+            } ?: 0f
+        }
+        val cols = threatGridColumns(maxWidth.value, longest)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            threats.chunked(cols).forEach { rowThreats ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    rowThreats.forEach { th ->
+                        val on = th.mon.id == selected
+                        val sp = speed?.invoke(th)
+                        val species = battleSpecies(data, th.slot)
+                        PixelSurface(
+                            Modifier.weight(1f).semantics { this.selected = on; contentDescription = if (sp != null) "${th.label} $sp" else th.label },
+                            shape = PixelShapes.c4, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
+                            contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = { onPick(th.mon.id) },
+                            role = Role.RadioButton, tileHeight = 48.dp,
+                        ) {
+                            Row(
+                                Modifier.align(Alignment.CenterStart).padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PixelSurface(Modifier.size(32.dp), shape = PixelShapes.c2, color = MaterialTheme.pokiColors.tileFill, role = null) {
+                                    if (species != null) SpriteSlot(species.spriteId, species.types.first(), 32.dp, contentDescription = null)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text(th.label, style = tileStyle)
+                                    if (sp != null) Text(sp.toString(), style = t.numberDense, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant)
+                                }
+                            }
+                            if (on) SelectedEdge(PixelShapes.c4)
+                        }
+                    }
+                    repeat(cols - rowThreats.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
         }
     }
+}
