@@ -313,4 +313,88 @@ class SpriteDownloaderTest {
         assertEquals(2, savedCount())
         job.cancel()
     }
+
+    // ---- 5. Phone networks (0.16.0 on LTE: 835 to 840 in 2 minutes) ----
+
+    private val forty = TestData.data((1..40).map { TestData.garchomp.copy(id = "m$it", spriteId = "m$it") })
+
+    /**
+     * The crawl: a weak signal drops a few requests in a row, so the pass stops at the failure cap. A pass that saved pictures
+     * used to double the wait anyway (30 s, 60 s, 2 min ... 30 min), so the pictures came in short bursts between ever longer
+     * waits. Now a pass that saved something tries again soon and the wait starts over.
+     */
+    @Test fun shortDropsOnAPhoneNetworkDoNotGrowTheWait() = runTest {
+        // Every 12 requests, 6 fail in a row (past the cap, with both workers) and the other 6 load.
+        answer = { url -> if ((urls.size - 1) % 12 < MAX_FAILURES_IN_A_ROW + 1) SpriteFetch.Failed else picture(url) }
+        backgroundScope.launch { downloader().runInBackground(MutableStateFlow(forty), open) }
+        advanceTimeBy(3 * 60_000L)
+        assertEquals(80, savedCount())
+    }
+
+    @Test fun aPassThatSavedNothingStillBacksOff() = runTest {
+        answer = { SpriteFetch.Failed }
+        backgroundScope.launch { downloader().runInBackground(MutableStateFlow(forty), open) }
+        advanceTimeBy(1_000)
+        val perPass = urls.size
+        advanceTimeBy(QUICK_RETRY_MS * 2)
+        assertEquals(perPass, urls.size) // not the quick retry: nothing loaded
+    }
+
+    @Test fun theAutomaticPassOnMobileDataSaysItIsWaitingForWifi() = runTest {
+        net = NetworkKind.Metered
+        val d = downloader()
+        assertEquals(PassEnd.Stopped, d.pass(two, manual = false))
+        assertEquals(0, urls.size)
+        assertTrue(d.progress.value.waitingForWifi)
+        assertTrue(d.progress.value.metered)
+        d.pass(two, manual = true) // Download now uses mobile data, and says so
+        assertFalse(d.progress.value.waitingForWifi)
+        assertTrue(d.progress.value.metered)
+        net = NetworkKind.Unmetered
+        d.pass(five, manual = false)
+        assertFalse(d.progress.value.waitingForWifi || d.progress.value.metered)
+    }
+
+    @Test fun stopEndsThePassUntilDownloadNow() = runTest {
+        val d = downloader()
+        backgroundScope.launch { d.runInBackground(MutableStateFlow(five), open) }
+        d.downloadNow()
+        advanceTimeBy(15) // two saved, two in flight
+        assertTrue(d.progress.value.running)
+        d.stop()
+        advanceTimeBy(MAX_RETRY_MS * 2)
+        assertEquals(2, savedCount()) // in-flight calls were cancelled, nothing ran after
+        assertFalse(d.progress.value.running)
+        d.downloadNow()
+        settle()
+        assertEquals(fiveForms * 4, savedCount())
+    }
+
+    @Test fun stopHoldsUntilTheAppOpensAgain() = runTest {
+        val d = downloader()
+        backgroundScope.launch { d.runInBackground(MutableStateFlow(five), open) }
+        advanceTimeBy(15)
+        d.stop()
+        settle()
+        assertEquals(2, savedCount())
+        open.value = false
+        runCurrent()
+        open.value = true
+        settle()
+        assertEquals(fiveForms * 2, savedCount())
+    }
+
+    /** Bytes per second over the running pass, for the time left; nothing until a second has passed, and 0 once it stops. */
+    @Test fun speedIsMeasuredWhileRunning() = runTest {
+        val many = TestData.data((1..200).map { TestData.garchomp.copy(id = "m$it", spriteId = "m$it") })
+        val d = SpriteDownloader(store, fetcher, network, StandardTestDispatcher(testScheduler), ticks = { testScheduler.currentTime }) { clock }
+        val job = launch { d.pass(many, manual = false) }
+        advanceTimeBy(500)
+        assertEquals(0L, d.progress.value.bytesPerSec)
+        advanceTimeBy(1_000)
+        // Two 12-byte files every 10 ms.
+        assertEquals(2_400.0, d.progress.value.bytesPerSec.toDouble(), 100.0)
+        job.join()
+        assertEquals(0L, d.progress.value.bytesPerSec)
+    }
 }

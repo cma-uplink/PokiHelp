@@ -23,6 +23,7 @@ class SettingsEverythingPlacedTest {
             "Privacy", "What the app sends, and to whom", "Alerts, backup", "Coming later", "COMING_LATER_LINES",
             "Your saved calcs can't be read, so calcs can't be saved.", "Your settings can't be read, so changes can't be saved.",
             "StartFreshButton(", "creditsItems()", "MaxContentWidth",
+            "PixelProgressBar(", "status.progress", "progress.detail", "\"Stop\"", "Stop downloading pictures", "DataCheckRow(", "dataCheckText(",
         )) assertTrue(s, s in src)
     }
     @Test fun oldPiecesAreGone() {

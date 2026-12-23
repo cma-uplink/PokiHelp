@@ -28,6 +28,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.feature.ranked.OneLineText
 
 import androidx.compose.foundation.layout.Arrangement
 import app.pokihelp.core.designsystem.art.IconMeaning
@@ -70,7 +72,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val haptics by vm.prefs.haptics.collectAsStateWithLifecycle(true)
     val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(false)
     val mascot by vm.prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
-    val checking by vm.checking.collectAsStateWithLifecycle()
+    val dataCheck by vm.dataCheck.collectAsStateWithLifecycle()
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
@@ -79,13 +81,13 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     SettingsContent(
         theme = theme, format = format,
         dataText = data?.let { "${it.dataVersion} · ${it.regulation}" } ?: "Loading…",
-        checkingData = checking, update = update, updaterEnabled = BuildConfig.UPDATER_ENABLED,
+        dataCheck = dataCheck, update = update, updaterEnabled = BuildConfig.UPDATER_ENABLED,
         versionName = BuildConfig.VERSION_NAME,
         onTheme = vm::setTheme, onFormat = vm::setFormat,
         onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true) },
         modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
-        pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
+        pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow, onStopPictures = vm::stopPictures,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
         onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
         onOpenTerms = onOpenTerms, onOpenPrivacy = onOpenPrivacy,
@@ -95,7 +97,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
 
 @Composable
 fun SettingsContent(
-    theme: ThemeMode, format: BattleFormat, dataText: String, checkingData: Boolean,
+    theme: ThemeMode, format: BattleFormat, dataText: String, dataCheck: DataCheckState,
     update: UpdateState, updaterEnabled: Boolean, versionName: String,
     onTheme: (ThemeMode) -> Unit, onFormat: (BattleFormat) -> Unit,
     onCheckData: () -> Unit, onCheckApp: () -> Unit,
@@ -109,6 +111,7 @@ fun SettingsContent(
     damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
     onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
     mascot: MascotSetting = MascotSetting.LIVELY, onMascot: (MascotSetting) -> Unit = {},
+    onStopPictures: () -> Unit = {},
 ) {
     LazyColumn(
         modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.xl),
@@ -140,7 +143,7 @@ fun SettingsContent(
                 PixelDivider()
                 ChoiceSettingRow("Mascot", mascotLabels, mascot.ordinal, { onMascot(MascotSetting.entries[it]) }, subtitle = MASCOT_ROW_SUBTITLE)
                 PixelDivider()
-                OfflinePicturesRow(pictures, onDownloadPictures)
+                OfflinePicturesRow(pictures, onDownloadPictures, onStopPictures)
                 if (PRO_MODE_READY) {
                     PixelDivider()
                     SwitchSettingRow("Pro mode", "Denser screens with more numbers. Text and buttons keep their size.", proMode, onProMode)
@@ -152,15 +155,7 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsGroup("Data", IconMeaning.GameData, wide) {
-                ActionSettingRow(
-                    "Data version", dataText,
-                    SettingButton(
-                        if (checkingData) "Checking…" else "Check data", onCheckData, enabled = !checkingData,
-                        spokenText = if (checkingData) "Checking…" else "Check for data update",
-                    ),
-                )
-            }
+            SettingsGroup("Data", IconMeaning.GameData, wide) { DataCheckRow(dataText, dataCheck, onCheckData) }
         }
         item {
             SettingsGroup("About", IconMeaning.App, wide) {
@@ -194,25 +189,75 @@ private fun ShowdownNameRow(initial: String, onSave: (String) -> Unit) {
     }
 }
 
-/** Status as an icon plus words; the text wraps between words at 320dp/font 1.3 instead of truncating. */
+/**
+ * Status as an icon plus words. While pictures are still to come, the bar, the progress line (one line: it shrinks, then ends
+ * in an ellipsis), the time left or "Waiting for Wi-Fi" and the note sit under the title at the card's full width. The note
+ * wraps between words. Stop while a pass runs, Download now when one can start.
+ */
 @Composable
-private fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit) {
+private fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit, onStop: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable
+    fun Status() {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val icon = when (status.icon) {
+                OfflineIcon.Saved -> PixelIcons.check
+                OfflineIcon.Downloading -> PixelIcons.download
+                OfflineIcon.Waiting -> PixelIcons.clock
+            }
+            PixelIcon(icon, null, tint = muted)
+            OneLineText(status.text, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = muted)
+        }
+    }
+    val progress = status.progress
     ActionSettingRow(
         "Offline pictures", null,
-        if (status.canDownload) SettingButton("Download now", onDownload, shorter = listOf("Download")) else null,
-        status = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val icon = when (status.icon) {
-                    OfflineIcon.Saved -> PixelIcons.check
-                    OfflineIcon.Downloading -> PixelIcons.download
-                    OfflineIcon.Waiting -> PixelIcons.clock
-                }
-                PixelIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(status.text, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            status.note?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        when {
+            status.canStop -> SettingButton("Stop", onStop, spokenText = "Stop downloading pictures")
+            status.canDownload -> SettingButton("Download now", onDownload, shorter = listOf("Download"))
+            else -> null
         },
+        status = if (progress != null) null else ({
+            Status()
+            status.note?.let { Text(it, style = MaterialTheme.pokiType.body, color = muted) }
+        }),
+        below = if (progress == null) null else ({
+            PixelProgressBar(progress.fraction)
+            Status()
+            progress.detail?.let { OneLineText(it, style = MaterialTheme.pokiType.body, color = muted) }
+            status.note?.let { Text(it, style = MaterialTheme.pokiType.body, color = muted) }
+        }),
     )
+}
+
+/** Check data always ends in words on the row: Up to date, Updated, or a failure with Retry. */
+@Composable
+private fun DataCheckRow(dataText: String, state: DataCheckState, onCheck: () -> Unit) {
+    val checking = state == DataCheckState.Checking
+    ActionSettingRow(
+        "Data version", dataText,
+        SettingButton(
+            if (checking) "Checking…" else "Check data", onCheck, enabled = !checking,
+            spokenText = if (checking) "Checking…" else "Check for data update",
+        ),
+        below = if (state == DataCheckState.Idle || checking) null else ({
+            if (state == DataCheckState.Failed) {
+                Text(dataCheckText(state), style = MaterialTheme.pokiType.body)
+                PixelButton("Retry", onCheck, style = PixelButtonStyle.Secondary, spokenText = "Check for data update again")
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.check, null)
+                Text(dataCheckText(state), style = MaterialTheme.pokiType.body)
+            }
+        }),
+    )
+}
+
+/** The row's words for each end state; empty while idle or checking (the button says "Checking…"). */
+internal fun dataCheckText(state: DataCheckState): String = when (state) {
+    DataCheckState.Idle, DataCheckState.Checking -> ""
+    DataCheckState.UpToDate -> "Up to date"
+    DataCheckState.Updated -> "Updated"
+    DataCheckState.Failed -> "Couldn't check for new data"
 }
 
 @Composable
@@ -270,20 +315,31 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
 private val previewRelease = AppRelease("0.3.0", 300, "", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0")
 
 @Composable
-private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
+private fun SettingsPreview(
+    update: UpdateState, dark: Boolean,
+    pictures: SpriteProgress = SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591),
+    dataCheck: DataCheckState = DataCheckState.Idle,
+) = PokiHelpTheme(darkTheme = dark) {
     Surface {
         SettingsContent(
-            ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", false, update, true, "0.2.0",
+            ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", dataCheck, update, true, "0.2.0",
             {}, {}, {}, {},
             reducedMotion = false, onReducedMotion = {},
             haptics = true, onHaptics = {}, sounds = false, onSounds = {},
-            pictures = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591)), onDownloadPictures = {},
+            pictures = offlineStatus(pictures), onDownloadPictures = {},
         )
     }
 }
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1600) @Composable private fun SettingsNarrowLargeText() = SettingsPreview(UpdateState.Idle, false)
 @Preview(showBackground = true, widthDp = 360, heightDp = 1400) @Composable private fun SettingsCompact() = SettingsPreview(UpdateState.Idle, false)
+/** The 0.16.0 phone's row as it should have looked: bar, percent, count, size, time left and Stop; Check data failed. */
+@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, heightDp = 1600) @Composable private fun SettingsPicturesDownloading() = SettingsPreview(
+    UpdateState.Idle, false, SpriteProgress(835, 1600, 10_276_045, running = true, bytesPerSec = 60_000, metered = true), DataCheckState.Failed,
+)
+@Preview(showBackground = true, widthDp = 360, heightDp = 1400, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsPicturesWaitingDark() = SettingsPreview(
+    UpdateState.Idle, true, SpriteProgress(418, 800, 700_000, running = false, waitingForWifi = true, metered = true), DataCheckState.UpToDate,
+)
 @Preview(showBackground = true, widthDp = 411, heightDp = 1100) @Composable private fun SettingsAvailableLight() =
     SettingsPreview(UpdateState.Available(previewRelease), false)
 @Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsAvailableDark() =
