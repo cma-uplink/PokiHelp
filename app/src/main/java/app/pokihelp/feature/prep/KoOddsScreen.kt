@@ -7,7 +7,18 @@ import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.eyebrowNow
+import app.pokihelp.core.domain.pro.prep.chanceText
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -182,17 +193,31 @@ fun KoOddsScreen(data: GameData) {
         value = safely { withContext(Dispatchers.Default) { koOdds(data, input) { ensureActive() } } }
     }
 
+    val o = result?.getOrNull()
+    val failed = built1 == null || built2 == null || result?.isFailure == true
+    val notes = if (o != null && !noMove && !failed) oddsNotes(data, o, hits1 + hits2, st.crits, st.accuracy) else emptyList()
+    // The height left under the top bar, not the whole window.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val pinned = koResultPinned(maxHeight.value, LocalDensity.current.fontScale)
+    Column(Modifier.fillMaxSize()) {
+    // With room the result stays above the page while the rest scrolls; on a short window it is the page's first item.
+    if (pinned) Box(Modifier.fillMaxWidth().padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block)) { KoResult(noMove, failed, o, notes) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Rhythm.block),
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Rhythm.block),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
+        if (!pinned) KoResult(noMove, failed, o, notes)
         SectionCard("Target") {
             SetHeader(data, defender, "From the calc", onChange = { picking = "defender" })
         }
-        TurnCard(data, "Turn 1", hits1, onMove = { moveFor = "t1:$it" }, onRemove = { i -> st.turn1 = st.turn1.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t1" })
-        SectionCard("Turn 2") {
-            SwitchRow("Same as turn 1", null, st.sameTurn2) { on -> st.sameTurn2 = on; if (!on) st.turn2 = st.turn1 }
-            if (!st.sameTurn2) TurnHits(data, hits2, onMove = { moveFor = "t2:$it" }, onRemove = { i -> st.turn2 = st.turn2.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t2" })
+        SectionCard("Turn 1") {
+            TurnHits(data, hits1, onMove = { moveFor = "t1:$it" }, onRemove = { i -> st.turn1 = st.turn1.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t1" })
+            PixelDivider()
+            SwitchRow("Turn 2: same as turn 1", null, st.sameTurn2) { on -> st.sameTurn2 = on; if (!on) st.turn2 = st.turn1 }
+            if (!st.sameTurn2) {
+                "Turn 2".uppercase().let { caps -> PixelText(caps, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow(caps), color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "Turn 2") }
+                TurnHits(data, hits2, onMove = { moveFor = "t2:$it" }, onRemove = { i -> st.turn2 = st.turn2.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t2" })
+            }
         }
         SectionCard("Conditions") {
             SwitchRow("Count crits", null, st.crits) { st.crits = it }
@@ -216,25 +241,10 @@ fun KoOddsScreen(data: GameData) {
                 Text("Sand doesn't hurt ${data.speciesById[defender.speciesId]?.let(::displayName) ?: "this Pokémon"}.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        SectionCard("Result") {
-            val o = result?.getOrNull()
-            when {
-                noMove -> Text("Pick a damaging move: add an attack to turn 1.", style = MaterialTheme.pokiType.body)
-                built1 == null || built2 == null || result?.isFailure == true -> HonestyNote(PREP_ERROR)
-                o == null -> PixelProgressBar(null)
-                else -> {
-                o.byTurn.forEachIndexed { t, p ->
-                    val line = turnLine(t, p)
-                    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = line }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Text(line, style = MaterialTheme.pokiType.cardTitle)
-                        PixelProgressBar(p.toFloat())
-                    }
-                }
-                oddsNotes(data, o, hits1 + hits2, st.crits, st.accuracy).forEach { Text(it, style = MaterialTheme.pokiType.body) }
-                }
-            }
-            HonestyNote("Uses the calc's damage rules: the abilities and items it models count, others don't. Each hit uses the start HP for HP-based power, and items aren't knocked off or used up between turns except Sitrus Berry and Focus Sash.")
-        }
+        // The rules note closes the page, in full.
+        HonestyNote("Uses the calc's damage rules: the abilities and items it models count, others don't. Each hit uses the start HP for HP-based power, and items aren't knocked off or used up between turns except Sitrus Berry and Focus Sash.")
+    }
+    }
     }
 
     // Sheets: choose the target, add a partner attack, or change a hit's move.
@@ -269,9 +279,34 @@ internal fun partnerSide(data: GameData, slots: List<app.pokihelp.core.data.Team
     return threatSide(data, species).copy(moveId = defaultMoveId(data, species))
 }
 
+/** The answer, first on the page: a chance per turn with its bar (spoken as one line), the odds notes, or the state that stands in for them. */
 @Composable
-private fun TurnCard(data: GameData, title: String, hits: List<OddsHit>, onMove: (Int) -> Unit, onRemove: (Int) -> Unit, onAdd: () -> Unit) =
-    SectionCard(title) { TurnHits(data, hits, onMove, onRemove, onAdd) }
+private fun KoResult(noMove: Boolean, failed: Boolean, o: KoOdds?, notes: List<String>) {
+    val t = MaterialTheme.pokiType
+    PixelCard(
+        kind = CardKind.Hero, band = MaterialTheme.colorScheme.outlineVariant,
+        contentPadding = PaddingValues(start = 18.dp, top = 10.dp, end = 12.dp, bottom = 12.dp), contentGap = 6.dp,
+    ) {
+        when {
+            noMove -> Text("Pick a damaging move: add an attack to turn 1.", style = t.body)
+            failed -> HonestyNote(PREP_ERROR)
+            o == null -> PixelProgressBar(null)
+            else -> {
+                o.byTurn.forEachIndexed { turn, p ->
+                    val line = turnLine(turn, p)
+                    Column(Modifier.semantics(mergeDescendants = true) { contentDescription = line }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(turnLabel(turn), Modifier.weight(1f), style = t.body)
+                            Text(chanceText(p), style = t.numberMid)
+                        }
+                        PixelProgressBar(p.toFloat())
+                    }
+                }
+                notes.forEach { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -298,5 +333,5 @@ private fun TurnHits(data: GameData, hits: List<OddsHit>, onMove: (Int) -> Unit,
             }
         }
     }
-    PixelButton("Add attack", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add partner attack")
+    PixelButton("Add attack", onAdd, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add partner attack")
 }

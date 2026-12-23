@@ -186,8 +186,14 @@ fun massCalcInputs(data: GameData, mine: TeamSlot, row: MassRow, mineAttacks: Bo
 fun hasSpreadHit(data: GameData, field: Field, hits: List<OddsHit>): Boolean =
     field.doubles && hits.any { h -> h.attacker.moveId?.let(data.movesById::get)?.target in SPREAD_TARGETS }
 
+/** "KO by end of turn 1": the label half of a result line; the screen draws it beside the chance. */
+fun turnLabel(turn: Int): String = "KO by end of turn ${turn + 1}"
+
 /** "KO by end of turn 1: 12.5%". */
-fun turnLine(turn: Int, p: Double): String = "KO by end of turn ${turn + 1}: ${chanceText(p)}"
+fun turnLine(turn: Int, p: Double): String = "${turnLabel(turn)}: ${chanceText(p)}"
+
+/** The result stays above the scrolling page only where the screen leaves room for the rest (height / text scale of 560 dp or more). */
+internal fun koResultPinned(windowHeightDp: Float, fontScale: Float): Boolean = windowHeightDp / fontScale >= 560f
 
 /** "Crits add 4.1%" and "Misses cost 9.8% (Rock Slide, 90% accuracy)", at the last turn; only the effects that are counted and change it. */
 fun oddsNotes(data: GameData, odds: KoOdds, hits: List<OddsHit>, countCrits: Boolean, countAccuracy: Boolean): List<String> {

@@ -183,4 +183,9 @@ class PrepLogicTest {
         assertEquals("Metal Burst: the calc can't work it out, skipped. nosuchmove: not in the game data, skipped.", skippedMovesLine(data, gambit))
         assertNull(skippedMovesLine(data, inc.copy(moves = listOf("fakeout", "flareblitz", "partingshot", null))))
     }
+
+    @Test fun aTurnLineSplitsIntoLabelAndChance() {
+        assertEquals("KO by end of turn 2", turnLabel(1))
+        assertEquals("${turnLabel(1)}: 87.9%", turnLine(1, 0.879))
+    }
 }
