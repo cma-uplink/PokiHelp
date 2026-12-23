@@ -16,6 +16,12 @@ class RegulationLogicTest {
     @Test fun unknownWhenNoDates() = assertEquals("Dates not known", regulationDates(null, null))
     @Test fun rangeAcrossYearsShowsBoth() = assertEquals("20 Dec 2026 – 3 Jan 2027", regulationDates("2026-12-20", "2027-01-03"))
 
+    @Test fun footerDayMatchesTheRows() {
+        assertEquals("15 Dec 2026", regulationDay("2026-12-15T15:21:51.440Z"))
+        assertEquals("2 Dec 2026", regulationDay("2026-12-02"))
+        assertEquals("not-a-date", regulationDay("not-a-date")) // shown as it came, never a crash
+    }
+
     private fun ids(vararg s: String) = LegalIds(species = s.toList())
     private val file = RegulationFile(
         schema = 1, version = 1, generatedAt = "2026-12-15T15:21:51.440Z", source = "src", sourceUrl = "u",
@@ -25,6 +31,12 @@ class RegulationLogicTest {
             Regulation("c", "Reg C", "2026-09-09", null, ids("w", "v"), LegalIds(), ids("x", "z", "w", "v")),
         ),
     )
+
+    @Test fun unknownIdFindsNothing() {
+        assertEquals("b", regulationById(file, "b")?.id)
+        assertNull(regulationById(file, "zz"))
+        assertNull(regulationById(file, null))
+    }
 
     @Test fun rowsNewestFirst() = assertEquals(listOf("c", "b", "a"), regulationRows(file).map { it.id })
 

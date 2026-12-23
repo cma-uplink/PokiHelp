@@ -1,5 +1,6 @@
 package app.pokihelp.feature.regulation
 
+import app.pokihelp.core.data.meta.Regulation
 import app.pokihelp.core.data.meta.RegulationFile
 import java.time.LocalDate
 
@@ -21,6 +22,13 @@ fun regulationDates(start: String?, end: String?): String {
         else -> "Dates not known"
     }
 }
+
+/** "2 Dec 2026" from "2026-12-02" or a timestamp starting with it, as the rows show dates; the raw date when it doesn't parse. */
+fun regulationDay(iso: String): String =
+    runCatching { day(LocalDate.parse(iso.take(10)), true) }.getOrElse { iso.take(10) }
+
+/** The regulation with [id]; null when the file has none (an old link, or a data update dropped it). */
+fun regulationById(file: RegulationFile, id: String?): Regulation? = file.regulations.firstOrNull { it.id == id }
 
 /** Newest first. Only the last entry with no end date is the current regulation. */
 fun regulationRows(file: RegulationFile): List<RegRow> {

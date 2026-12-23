@@ -641,8 +641,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             composable(Routes.REGULATION) { entry -> Dissolving { data?.let { RegulationScreen(it.regulation, it.rules, regulationFile, onOpen = { id -> open(entry, Routes.regulationDetail(id)) }) } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 val file = regulationFile
-                                val reg = file?.regulations?.firstOrNull { it.id == entry.arguments?.getString("id") }
-                                if (data != null && file != null && reg != null) RegulationDetailScreen(reg, file, data, onOpenSpecies = { id -> open(entry, Routes.pokemon(id)) }) else LoadingSkeleton()
+                                if (data != null && file != null) RegulationDetailScreen(entry.arguments?.getString("id"), file, data, onOpenSpecies = { id -> open(entry, Routes.pokemon(id)) }) else LoadingSkeleton()
                             } }
                             composable(
                                 Routes.POKEMON,
