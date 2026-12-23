@@ -172,8 +172,9 @@ internal fun ColumnScope.PokemonSheetContent(
     var fullHeight by remember { mutableIntStateOf(0) }
     var compactHeight by remember { mutableIntStateOf(0) }
     val startPx = with(density) { 24.dp.roundToPx() }
-    LaunchedEffect(scroll, startPx) {
-        snapshotFlow { compactHeader(scroll.value, scroll.maxValue, compact, startPx, if (compactHeight in 1 until fullHeight) fullHeight - compactHeight else 0) }
+    val estimatePx = with(density) { COMPACT_SHEET_HEADER_ESTIMATE.roundToPx() }
+    LaunchedEffect(scroll, startPx, estimatePx) {
+        snapshotFlow { compactHeader(scroll.value, scroll.maxValue, compact, startPx, savedHeight(fullHeight, compactHeight, estimatePx)) }
             .collect { compact = it }
     }
     Box(Modifier.padding(horizontal = screenPadding()).padding(bottom = Spacing.sm).onSizeChanged { if (compact) compactHeight = it.height else fullHeight = it.height }) {
@@ -359,6 +360,9 @@ internal fun keepBesideMove(width: Dp, fontScale: Float): Boolean = width - 208.
 
 /** 72dp of name at 1x text: a two-word name wraps between its words, as on a 411dp phone ("High / Horsepower"). */
 private val KEEP_NAME_MIN = 72.dp
+
+/** The editor's compact header before it is measured: the 48dp row and the 8dp under it. */
+internal val COMPACT_SHEET_HEADER_ESTIMATE = 56.dp
 
 /** The Keep chip's room beside a move: its 64dp and the gap. */
 private val KEEP_SLOT = 72.dp

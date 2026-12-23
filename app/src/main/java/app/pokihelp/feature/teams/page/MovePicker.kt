@@ -1,7 +1,9 @@
 package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -76,7 +78,7 @@ internal fun SetMoveSheet(moves: List<Move>, ctx: MovePickContext, hasMove: Bool
         order = sort.label, onOrder = { choosingOrder = true }, columns = { MoveListHeader(Modifier.padding(end = 52.dp)) },
     )
     SetPickerSheet(
-        "Choose move", controls, listOf<Pair<String?, List<Move>>>(null to shown), { it.id }, noMatchText("move", filters.count > 0 || query.isNotBlank()), onDismiss,
+        "Choose move", controls, listOf<Pair<String?, List<Move>>>(null to shown), { it.id }, noMatchText("move", filters.count > 0), onDismiss,
         clear = if (hasMove) "Remove move" to { onPick(null) } else null,
         onClearFilters = if (filters.count > 0) ({ filters = MoveFilters() }) else null,
         top = { CoverageStrip(ctx) },
@@ -88,7 +90,7 @@ internal fun SetMoveSheet(moves: List<Move>, ctx: MovePickContext, hasMove: Bool
         MoveSort.entries.filter { it != MoveSort.USAGE || !ctx.usage?.moves.isNullOrEmpty() }.map { s -> choiceAction(s.label, s == sort) { sortName = s.name } },
         { choosingOrder = false },
     )
-    if (filtering) MoveFilterSheet(filters, availableMarks(moves, ctx), ctx, shown.size, { filters = it }) { filtering = false }
+    if (filtering) MoveFilterSheet(filters, remember(moves, ctx) { availableMarks(moves, ctx) }, ctx, shown.size, { filters = it }) { filtering = false }
 }
 
 /** One row: the move, its details button, then why it fits (and, open, what it does). */
@@ -100,10 +102,13 @@ private fun MoveOption(m: Move, ctx: MovePickContext, open: Boolean, doubles: Bo
     val marks = remember(m, ctx) { moveMarks(m, ctx) }
     val words = remember(marks) { markWords(marks) }
     Column {
+        // The details button keeps 48dp; the name gets what is left, and when that is under its floor the numbers drop under it.
+        BoxWithConstraints {
+            val stacked = moveRowStacked(maxWidth - 48.dp, LocalDensity.current.fontScale)
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The name, numbers and marks read as one row to TalkBack; the details button is its own target.
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-                MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = onPick.takeIf { marks.inPlace == null })
+                MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = onPick.takeIf { marks.inPlace == null }, stacked = stacked)
                 if (words.isNotEmpty()) FlowRow(Modifier.padding(start = 44.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     words.forEach { w ->
                         when {
@@ -119,6 +124,7 @@ private fun MoveOption(m: Move, ctx: MovePickContext, open: Boolean, doubles: Bo
                 }
             }
             PixelIconButton(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, "Details for ${m.name}", onToggle, boxed = false)
+        }
         }
         if (open) Column(Modifier.padding(start = 44.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(m.desc, style = t.body, color = c.onSurfaceVariant)

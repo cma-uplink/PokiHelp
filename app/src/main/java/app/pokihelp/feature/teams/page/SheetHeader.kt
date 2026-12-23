@@ -6,6 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import app.pokihelp.feature.calc.FitText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -92,13 +95,20 @@ internal fun SheetHeader(
     val shinyOn = view.slot.shiny
     val reduced = rememberReducedMotion()
     Column(Modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else tween(Motion.glideMs))) {
-        if (compact) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(look.spriteId, look.types.first(), Sprites.inline, shiny = look.shiny, contentDescription = null)
-            Text(breakAfterHyphen(look.name), Modifier.weight(1f).realName(look.name), style = t.cardTitle)
+        if (compact) BoxWithConstraints(Modifier.fillMaxWidth()) {
+          // One line: the name shrinks to the caption size, and the sprite steps aside before the name is cut with "…".
+          val plan = compactName(
+            look.name.length, maxWidth.value, (if (mega != null && held != null) 1 else 0) + if (own) 3 else 0,
+            t.cardTitle.fontSize.value, t.caption.fontSize.value, LocalDensity.current.fontScale,
+          )
+          Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            if (plan.sprite) SpriteSlot(look.spriteId, look.types.first(), Sprites.inline, shiny = look.shiny, contentDescription = null)
+            FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))
             if (mega != null && held != null) CompactToggle(mega.on, megaWords, toggleMega) { ItemTile(held, megaTypes[held], size = 24.dp) }
             if (own) PixelIconButton(appIconVector(IconMeaning.Shiny, onGold = shinyOn), "Shiny", { onShiny(!shinyOn) }, selected = shinyOn, boxed = false)
             if (own) UndoButton(canUndo, onUndo)
             if (own) PixelIconButton(PixelIcons.more, "More for $baseName", onMore, boxed = false)
+          }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, shiny = look.shiny, contentDescription = null)
