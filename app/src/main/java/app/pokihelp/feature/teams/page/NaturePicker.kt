@@ -20,11 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.teams.PickRow
+import app.pokihelp.feature.teams.valueInk
 import app.pokihelp.feature.teams.StatChangeLine
 import app.pokihelp.feature.teams.filterByName
 import app.pokihelp.feature.teams.natureGroups
@@ -56,7 +56,7 @@ private fun ColumnScope.SetNatureBody(current: Nature, recommended: List<Nature>
         val selected = n == current
         PickRow(
             selected, { onPick(n) },
-            trailing = share[n]?.let { s -> { Text("${Math.round(s * 100)}%" + if (usage?.live == false) "+" else "", style = t.numberMid, color = MaterialTheme.pokiColors.value) } },
+            trailing = share[n]?.let { s -> { Text("${Math.round(s * 100)}%" + if (usage?.live == false) "+" else "", style = t.numberMid, color = valueInk(onGold = selected)) } },
         ) { muted ->
             Text(n.displayName, style = t.body, fontWeight = FontWeight.SemiBold)
             if (n.plus != null) StatChangeLine(n, if (selected) muted else null)

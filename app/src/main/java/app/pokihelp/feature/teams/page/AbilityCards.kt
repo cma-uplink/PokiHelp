@@ -18,7 +18,6 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.AbilityEffects
 import app.pokihelp.core.domain.brain.Reason
@@ -27,6 +26,7 @@ import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.PickRow
+import app.pokihelp.feature.teams.valueInk
 import app.pokihelp.feature.teams.SlotView
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import java.util.IdentityHashMap
@@ -90,7 +90,7 @@ internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, move
         view.abilities.forEach { a ->
             PickRow(
                 slot.ability == a.id, { onPick(a.id) }, enabled = own, role = Role.RadioButton,
-                trailing = share[a.id]?.let { s -> { Text("${Math.round(s * 100)}%", style = t.numberMid, color = MaterialTheme.pokiColors.value) } },
+                trailing = share[a.id]?.let { s -> { Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onGold = slot.ability == a.id)) } },
             ) { muted ->
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(a.name, style = t.body, fontWeight = FontWeight.SemiBold)

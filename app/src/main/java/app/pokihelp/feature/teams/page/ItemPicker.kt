@@ -35,6 +35,7 @@ import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.PickRow
+import app.pokihelp.feature.teams.valueInk
 
 /**
  * The team editor's item picker (spec 29): this Pokémon's top items first with their shares and source, then groups (Choice, Berries,
@@ -64,7 +65,7 @@ internal fun SetItemSheet(
         PickRow(
             item.id == current, { onPick(item.id) }, enabled = available, minHeight = 72.dp,
             leading = { ItemTile(item.id, megaTypes[item.id], Modifier.alpha(if (available) 1f else 0.4f)) },
-            trailing = share[item.id]?.takeIf { available }?.let { s -> { Text("${Math.round(s * 100)}%", style = t.numberMid, color = MaterialTheme.pokiColors.value) } },
+            trailing = share[item.id]?.takeIf { available }?.let { s -> { Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onGold = item.id == current)) } },
         ) { muted ->
             Text(item.name, style = t.body, fontWeight = FontWeight.SemiBold, color = if (available) Color.Unspecified else muted)
             if (!available) NotInChampionsNote(muted)

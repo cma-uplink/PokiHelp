@@ -48,6 +48,7 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiLightColors
+import app.pokihelp.core.designsystem.PokiLightExtended
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
@@ -238,6 +239,10 @@ internal fun PickRow(
         Box(m.clickable(role = role, onClick = onClick)) { body() }
     }
 }
+
+/** A set value's teal; on a selected row's gold (both themes share it) the light theme's teal, as the night one fades there. */
+@Composable
+internal fun valueInk(onGold: Boolean): Color = if (onGold) PokiLightExtended.value else MaterialTheme.pokiColors.value
 
 /** Light in both themes, so the ink outline of dark art (Colbur Berry, Iron Ball) reads on a night sheet too. */
 private val ItemTileFill = PokiLightColors.surfaceContainerLowest
