@@ -49,7 +49,6 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.appIconVector
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
@@ -113,7 +112,7 @@ internal fun SheetHeader(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, shiny = look.shiny, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(breakAfterHyphen(look.name), Modifier.realName(look.name), style = t.title)
+                    FitText(look.name, t.title, Modifier.realName(look.name)) // one line: "Mega Charizard Y" left the Y alone at 360 dp x 1.3
                     TypeChipFlow { look.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                 }
                 if (own) UndoButton(canUndo, onUndo)

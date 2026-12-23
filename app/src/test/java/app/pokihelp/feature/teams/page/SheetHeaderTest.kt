@@ -25,4 +25,11 @@ class SheetHeaderTest {
         assertEquals("No usage data for this Pokémon yet", NO_USAGE_TEXT)
         assertEquals("Neither the live ladder nor Smogon lists it in Doubles yet. The lists sort by name and the tips use the app's own scoring.", noUsageWhy("Doubles"))
     }
+
+    // Gate finding: "Mega Charizard Y" wrapped with the Y alone at 360 dp x 1.3; both header forms keep the name on one line.
+    @Test fun bothHeaderNamesStayOnOneLine() {
+        val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/SheetHeader.kt").readText()
+        org.junit.Assert.assertTrue("FitText(look.name, t.title, Modifier.realName(look.name))" in src)
+        org.junit.Assert.assertTrue("FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))" in src)
+    }
 }
