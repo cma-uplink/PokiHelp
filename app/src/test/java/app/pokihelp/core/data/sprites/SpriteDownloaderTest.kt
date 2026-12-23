@@ -134,7 +134,7 @@ class SpriteDownloaderTest {
     @Test fun automaticRunWaitsForUnmetered() = runTest {
         net = NetworkKind.Metered
         val d = downloader()
-        assertEquals(PassEnd.Stopped, d.pass(two, manual = false))
+        assertEquals(PassEnd.WaitingForWifi, d.pass(two, manual = false))
         assertEquals(0, urls.size)
         assertEquals(0 to 4, d.progress.value.let { it.saved to it.total })
         net = NetworkKind.None
@@ -340,10 +340,34 @@ class SpriteDownloaderTest {
         assertEquals(perPass, urls.size) // not the quick retry: nothing loaded
     }
 
+    /** A server that lets one request through per pass gets the usual growing wait, not a retry every 5 s. */
+    @Test fun aPassThatSavedOnlyAFewPicturesDoesNotRetryQuickly() = runTest {
+        // One answer in six loads. With two in flight a pass saves two (one lands after the other worker stopped), then stops.
+        var answered = 0
+        answer = { url -> if (answered++ % (MAX_FAILURES_IN_A_ROW + 1) == 0) picture(url) else SpriteFetch.Failed }
+        backgroundScope.launch { downloader().runInBackground(MutableStateFlow(forty), open) }
+        advanceTimeBy(60_000)
+        // Passes at 0 s and 30 s only (the next wait is 60 s); a retry every 5 s would have made about a dozen passes.
+        assertEquals(4, savedCount())
+    }
+
+    /** On mobile data the automatic pass waits for a network change, not on a timer. */
+    @Test fun waitingForWifiDoesNotLoopOnATimer() = runTest {
+        net = NetworkKind.Metered
+        backgroundScope.launch { downloader().runInBackground(MutableStateFlow(two), open) }
+        advanceTimeBy(1_000)
+        val loops = Sprites.retries.value
+        advanceTimeBy(MAX_RETRY_MS * 2)
+        assertEquals(loops, Sprites.retries.value)
+        net = NetworkKind.Unmetered
+        settle()
+        assertEquals(4, savedCount())
+    }
+
     @Test fun theAutomaticPassOnMobileDataSaysItIsWaitingForWifi() = runTest {
         net = NetworkKind.Metered
         val d = downloader()
-        assertEquals(PassEnd.Stopped, d.pass(two, manual = false))
+        assertEquals(PassEnd.WaitingForWifi, d.pass(two, manual = false))
         assertEquals(0, urls.size)
         assertTrue(d.progress.value.waitingForWifi)
         assertTrue(d.progress.value.metered)

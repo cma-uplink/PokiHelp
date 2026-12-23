@@ -69,14 +69,22 @@ internal const val KNOWN_ID = "pikachu"
 internal const val FIRST_RETRY_MS = 30_000L
 internal const val MAX_RETRY_MS = 30 * 60_000L
 
-/** The wait after a pass that stopped early but saved pictures: the server answers, so a short drop on a phone network ends soon. */
+/**
+ * The wait after a pass that stopped early but saved at least [QUICK_RETRY_MIN_SAVED] pictures: the server answers, so a short
+ * drop on a phone network ends soon. A pass that saved fewer (a server letting one request through now and then) waits as
+ * usual, so the quick retries never send more failures than pictures.
+ */
 internal const val QUICK_RETRY_MS = 5_000L
+internal const val QUICK_RETRY_MIN_SAVED = MAX_FAILURES_IN_A_ROW
 
 /** The speed shows once a pass has run this long, so the first picture or two don't swing the time left. */
 internal const val SPEED_AFTER_MS = 1_000L
 
-/** How a pass ended. [Stopped]: the network, the failure cap or an error cut it short, so it isn't finished. */
-internal enum class PassEnd { Complete, SomeFailed, Stopped }
+/**
+ * How a pass ended. [Stopped]: the network, the failure cap or an error cut it short, so it isn't finished. [WaitingForWifi]:
+ * the automatic pass has work left on a metered network; only a network change (or the app opening again) starts it.
+ */
+internal enum class PassEnd { Complete, SomeFailed, Stopped, WaitingForWifi }
 
 /** The data's sprite ids plus the base forms the Mega stand-ins draw (some, like Darkrai, are not in the Champions data). */
 internal fun neededIds(data: GameData): List<String> =
@@ -146,14 +154,15 @@ class SpriteDownloader(
                 }
                 // Only a pass that ran to its end uses the tap up: a network change or a stop leaves it manual.
                 if (manual && end != PassEnd.Stopped) handledTaps = taps
-                if (end == PassEnd.Complete) {
+                if (end == PassEnd.Complete || end == PassEnd.WaitingForWifi) {
+                    // Waiting for Wi-Fi: no retries on a timer; the network change that brings Wi-Fi restarts this loop.
                     open.first { !it }
                     open.first { it } // reopened: 404s may be due by now
                     wait = FIRST_RETRY_MS
                 } else {
                     // A pass that saved pictures met a short drop, not a dead server: try again soon, and the wait starts over.
-                    val saved = savedLastPass.get() > 0
-                    wait = if (cameBack(open, if (saved) QUICK_RETRY_MS else wait) || saved) FIRST_RETRY_MS else minOf(wait * 2, MAX_RETRY_MS)
+                    val quick = savedLastPass.get() >= QUICK_RETRY_MIN_SAVED
+                    wait = if (cameBack(open, if (quick) QUICK_RETRY_MS else wait) || quick) FIRST_RETRY_MS else minOf(wait * 2, MAX_RETRY_MS)
                 }
             }
         }
@@ -189,7 +198,7 @@ class SpriteDownloader(
         if (!manual && network.current().kind == NetworkKind.Metered) {
             // The automatic pass is Wi-Fi only: say so, and leave mobile data to Download now.
             _progress.update { it.copy(waitingForWifi = true) }
-            return@withContext PassEnd.Stopped
+            return@withContext PassEnd.WaitingForWifi
         }
         val failuresInARow = AtomicInteger()
         fun goOn() = failuresInARow.get() < MAX_FAILURES_IN_A_ROW && allowed(manual)

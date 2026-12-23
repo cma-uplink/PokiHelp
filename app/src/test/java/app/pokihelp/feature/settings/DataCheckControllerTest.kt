@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -34,7 +35,42 @@ class DataCheckControllerTest {
         c.check()
         advanceTimeBy(DATA_CHECK_TIMEOUT_MS + 1)
         assertEquals(DataCheckState.Failed, c.state.value)
-        never.complete(UpdateResult.UPDATED) // the late answer is dropped: Retry asks again
+        never.complete(UpdateResult.UPDATED) // a late answer still shows: the newer result wins over Failed
+        runCurrent()
+        assertEquals(DataCheckState.Updated, c.state.value)
+    }
+
+    @Test fun aLateAnswerNeverOverwritesANewerCheck() = runTest {
+        val first = CompletableDeferred<UpdateResult>()
+        var calls = 0
+        val c = DataCheckController(backgroundScope, check = {
+            if (calls++ == 0) withContext(NonCancellable) { first.await() } else UpdateResult.FAILED
+        })
+        c.check()
+        advanceTimeBy(DATA_CHECK_TIMEOUT_MS + 1)
+        assertEquals(DataCheckState.Failed, c.state.value)
+        c.check() // Retry, which fails on its own
+        runCurrent()
+        assertEquals(DataCheckState.Failed, c.state.value)
+        first.complete(UpdateResult.UPDATED) // the first check's late answer: older than the Retry's
+        runCurrent()
+        assertEquals(DataCheckState.Failed, c.state.value)
+    }
+
+    /** The timeout cancels the check itself, so the real fetch (OkHttpFetcher) ends and frees the data lock for Retry. */
+    @Test fun theTimeoutCancelsTheCheck() = runTest {
+        var cancelled = false
+        val c = DataCheckController(backgroundScope, check = {
+            try { awaitCancellation() } finally { cancelled = true }
+        })
+        c.check()
+        advanceTimeBy(DATA_CHECK_TIMEOUT_MS + 1)
+        assertTrue(cancelled)
+    }
+
+    @Test fun anErrorThatIsNotAnExceptionIsFailedToo() = runTest {
+        val c = DataCheckController(backgroundScope, check = { throw StackOverflowError() })
+        c.check()
         runCurrent()
         assertEquals(DataCheckState.Failed, c.state.value)
     }
