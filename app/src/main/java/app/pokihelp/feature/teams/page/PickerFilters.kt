@@ -1,0 +1,80 @@
+package app.pokihelp.feature.teams.page
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.feature.calc.SwitchRow
+import app.pokihelp.feature.teams.PickerField
+
+/** The head of the picker's value column: what the number at the end of each row is, per order. */
+internal fun pickerValueHead(order: PickSort): String = when (order) {
+    PickSort.FITS -> "Points it adds"
+    PickSort.USED -> "Share"
+    PickSort.WITH_THESE -> "Teams"
+    PickSort.WIN_RATE -> "Win rate"
+}
+
+/** Best fit shows only while a newer order waits and the list is scrolled (today's four conditions). */
+internal fun bestFitShown(fitsOrder: Boolean, ready: Boolean, shownIsReady: Boolean, scrolled: Boolean): Boolean = fitsOrder && ready && !shownIsReady && scrolled
+
+/** How many filters are on: My Pokémon, the types, and the filters typed into the search. */
+internal fun pickerFilterCount(mine: Boolean, types: Int, queryFilters: Int): Int = (if (mine) 1 else 0) + types + queryFilters
+
+/** The order, My Pokémon and the type, move and ability filters in one sheet. [onClear] is null while no filter is on. */
+@Composable
+internal fun PickerFiltersSheet(
+    order: PickSort, onOrder: (PickSort) -> Unit, mine: Boolean, onMine: (Boolean) -> Unit, typesLabel: String, onTypes: () -> Unit,
+    moveLabel: String, onMove: () -> Unit, abilityLabel: String, onAbility: () -> Unit, onClear: (() -> Unit)?, onDismiss: () -> Unit,
+) = PixelBottomSheet(onDismiss, title = "Filters") {
+    val c = MaterialTheme.colorScheme
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = Spacing.sm, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Column {
+            SectionHeader("Order")
+            PickSort.entries.forEachIndexed { i, o ->
+                if (i > 0) PixelDivider()
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { selected = o == order }.clickable(role = Role.RadioButton) { onOrder(o) }.padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (o == order) PixelIcon(PixelIcons.check, null, tint = c.onSurface) else PixelIcon(if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, null, tint = c.onSurfaceVariant)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(o.label, style = MaterialTheme.pokiType.cardTitle)
+                        Text(o.detail, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        SwitchRow("My Pokémon", null, mine, onChange = onMine)
+        PickerField("Type", typesLabel, onTypes)
+        PickerField("Move", moveLabel, onMove)
+        PickerField("Ability", abilityLabel, onAbility)
+        onClear?.let { PixelButton("Clear all", it, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Clear all filters") }
+    }
+}

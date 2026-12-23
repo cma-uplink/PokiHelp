@@ -35,10 +35,10 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * Handoff EmptyState: mascot pose + card-title title + body + one button, with no card of its own (Q20). The mascot plays its pose and answers taps like a corner spot
  * (the tip shows under the art), then rests on its pose with the 2dp bob and blink (still under reduced motion). Under the Off setting it keeps the bob and blink but
- * takes no taps; pro mode hides it.
+ * takes no taps; pro mode hides it. A null body draws no body line.
  */
 @Composable
-fun EmptyState(pose: BittoPose, title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
+fun EmptyState(pose: BittoPose, title: String, body: String?, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
     EmptyStateLayout(modifier, { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
 
 /** Spec §5: a stepped 2dp bob (a whole-pixel translation, so the layout never moves) and a blink at random gaps. Still under reduced motion. */
@@ -60,11 +60,11 @@ private fun BittoArt(pose: BittoPose) {
 }
 
 @Composable
-private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String, action: (@Composable () -> Unit)?) {
+private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String?, action: (@Composable () -> Unit)?) {
     Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         art()
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle, textAlign = TextAlign.Center)
-        Text(body, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (body != null) Text(body, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         action?.invoke()
     }
 }

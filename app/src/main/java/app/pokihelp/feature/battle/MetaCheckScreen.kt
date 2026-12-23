@@ -8,6 +8,20 @@ import app.pokihelp.feature.teams.teamLabel
 import androidx.compose.ui.text.style.TextOverflow
 import app.pokihelp.core.data.meta.metaCheckIntro
 import app.pokihelp.core.data.meta.LocalMetaSource
+import androidx.compose.foundation.background
+import app.pokihelp.feature.ranked.OneLineText
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.pokiColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -79,11 +93,23 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item {
-            SectionCard("Your team", trailing = { SampleTag() }) {
-                state.team?.let { Text(teamLabel(it.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                Text(metaCheckIntro(LocalMetaSource.current), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val x = MaterialTheme.pokiColors
+            val c = MaterialTheme.colorScheme
+            val good = state.matchups.count { it.verdict == MatchVerdict.GOOD }
+            val bad = state.matchups.count { it.verdict == MatchVerdict.BAD }
+            val band = when (metaCheckTone(good, bad)) { StatusTone.BAD -> c.errorContainer; StatusTone.GOOD -> x.successContainer; else -> c.outlineVariant }
+            PixelCard(
+                Modifier.fillMaxWidth(), kind = CardKind.Hero, band = band, contentPadding = PaddingValues(start = 18.dp, top = 10.dp, end = 12.dp, bottom = 12.dp), contentGap = 6.dp,
+            ) {
+                state.team?.let { OneLineText(teamLabel(it.name), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+                if (state.message == null) {
+                    Text(state.summary, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.headline)
+                    MatchupStrip(state.matchups)
+                }
+                Text(metaCheckIntro(LocalMetaSource.current), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                // Always shown, as before: the chip names where the matchups come from.
+                SampleTag()
                 if (state.message != null) ReasonLine(Reason("meta:message", state.message))
-                else Text(state.summary, style = MaterialTheme.pokiType.cardTitle)
             }
         }
         items(state.matchups.chunked(perRow), key = { row -> row.first().index }) { row ->
@@ -103,25 +129,41 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
         MatchVerdict.EVEN -> PixelIcons.minus to StatusTone.WARN
         MatchVerdict.BAD -> PixelIcons.warn to StatusTone.BAD
     }
-    SectionCard(null, modifier) {
-        // The action sits on the name row as a compact button (density pass: six big primary buttons were heavy).
-        ActionRow("Plan", { onPlan(m.index) }, spokenButton = "Plan this battle against ${m.team.name}, ${LocalMetaSource.current.label.lowercase()}", below = {
-            Column(Modifier.padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-                // Real teams are named at the top of the screen; sample ones say so on every card.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                    StatusBadge(m.verdict.label, icon, tone)
-                    if (LocalMetaSource.current.isSample) SampleTag()
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    m.team.slots.forEach { s ->
-                        val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-                        SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = displayName(sp))
-                    }
-                }
-                ReasonList(m.reasons, max = 2)
+    PixelCard(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                StatusBadge(m.verdict.label, icon, tone)
+                Text(m.team.name, Modifier.realName(m.team.name), style = MaterialTheme.pokiType.cardTitle)
             }
-        }) {
-            Text(m.team.name, Modifier.realName(m.team.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            PixelButton("Plan", { onPlan(m.index) }, style = PixelButtonStyle.Secondary, spokenText = "Plan this battle against ${m.team.name}, ${LocalMetaSource.current.label.lowercase()}")
+        }
+        FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            m.team.slots.forEach { s ->
+                val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
+                SpriteSlot(sp.spriteId, sp.types.first(), 36.dp, contentDescription = displayName(sp))
+            }
+        }
+        // Real teams are named at the top of the screen; sample ones say so on every card.
+        if (LocalMetaSource.current.isSample) SampleTag()
+        ReasonList(m.reasons, max = 2)
+    }
+}
+
+/** One mark per matchup in card order (Bad, Even, Good): fill, glyph and outline; the summary above speaks, so the strip is silent. */
+@Composable
+private fun MatchupStrip(matchups: List<MetaMatchup>) {
+    val c = MaterialTheme.colorScheme
+    val x = MaterialTheme.pokiColors
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        matchups.forEach { m ->
+            val (fill, ink, icon) = when (m.verdict) {
+                MatchVerdict.GOOD -> Triple(x.successContainer, x.onSuccessContainer, PixelIcons.check)
+                MatchVerdict.EVEN -> Triple(x.warningContainer, x.onWarningContainer, PixelIcons.minus)
+                MatchVerdict.BAD -> Triple(c.errorContainer, c.onErrorContainer, PixelIcons.warn)
+            }
+            Box(Modifier.weight(1f).heightIn(min = 20.dp).background(fill).border(1.dp, c.outline), contentAlignment = Alignment.Center) {
+                PixelImage(icon, 12.dp, null, tint = ink)
+            }
         }
     }
 }

@@ -118,6 +118,13 @@ fun bringLine(data: GameData, plan: BringPlan, mine: List<TeamSlot>): String =
 /** Bad first, then Even, then Good (spec 9.3); the engine's order is kept within a verdict. */
 fun sortedMatchups(list: List<MetaMatchup>): List<MetaMatchup> = list.sortedByDescending { it.verdict.ordinal }
 
+/** The meta-check hero leans to the bigger side: Bad when more bad than good, Good when more good, else neutral (null). */
+fun metaCheckTone(good: Int, bad: Int): StatusTone? = when {
+    bad > good -> StatusTone.BAD
+    good > bad -> StatusTone.GOOD
+    else -> null
+}
+
 /** "2 good, 3 even, 1 bad". */
 fun metaSummary(list: List<MetaMatchup>): String {
     fun n(v: MatchVerdict) = list.count { it.verdict == v }

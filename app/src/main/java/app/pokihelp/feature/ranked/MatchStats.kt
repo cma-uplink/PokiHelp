@@ -38,6 +38,14 @@ fun headerText(w: WinLoss): String = buildString {
     if (w.ties > 0) append(if (w.ties == 1) " · 1 tie" else " · ${w.ties} ties")
 }
 
+/** The empty state both match screens share. */
+const val NO_MATCHES_TITLE = "No matches yet"
+const val NO_MATCHES_BODY = "Log a match after you play, or use the battle tracker."
+
+/** "Overall · Doubles · Rain Balance": what the stats header counts. */
+fun statsContext(format: BattleFormat, allFormats: Boolean, teamName: String?): String =
+    "Overall · ${if (allFormats) "All formats" else formatWord(format)} · ${teamName ?: "All teams"}"
+
 /** [format] null keeps both formats (the "All" chip). */
 fun inFormat(matches: List<MatchRecord>, format: BattleFormat?) = if (format == null) matches else matches.filter { it.format == format }
 

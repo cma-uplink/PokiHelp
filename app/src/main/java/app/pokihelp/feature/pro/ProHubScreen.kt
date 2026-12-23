@@ -43,7 +43,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.drills.DRILLS_READY
@@ -51,8 +51,15 @@ import app.pokihelp.feature.export.SHEET_READY
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.ranked.RANKED_READY
 import app.pokihelp.feature.replay.REPLAY_READY
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.pixelBorder
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
@@ -122,11 +129,11 @@ val ProTool.meaning: IconMeaning get() = when (this) {
 fun ProHubScreen(data: GameData, onOpen: (String) -> Unit) {
     val container = LocalAppContainer.current
     val teams by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
-    ProHubContent(proHubSections(), teams?.teams.orEmpty(), onOpen)
+    ProHubContent(proHubSections(), teams?.teams.orEmpty(), onOpen, data = data)
 }
 
 @Composable
-fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, data: GameData? = null) {
     var pickTeam by rememberSaveable { mutableStateOf(false) }
     val pro = LocalProMode.current // Pro mode keeps the hub tighter
     val dense = LocalDenseTokens.current
@@ -147,9 +154,63 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
         }
     }
     if (pickTeam) {
-        val actions = teams.map { t -> SheetAction(breakAfterHyphen(t.name), PixelIcons.teams) { onOpen(Routes.teamSheet(t.id)) } }
-            .ifEmpty { listOf(SheetAction("Make a team first", PixelIcons.plus, "Team sheets print a saved team.") { onOpen(Routes.TEAMS) }) }
-        ActionSheet("Team sheet for", actions) { pickTeam = false }
+        PixelBottomSheet(onDismissRequest = { pickTeam = false }, title = "Team sheet for") {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                if (teams.isEmpty()) {
+                    TeamSheetEmptyRow { pickTeam = false; onOpen(Routes.TEAMS) }
+                } else teams.forEachIndexed { i, t ->
+                    if (i > 0) PixelDivider()
+                    TeamSheetRow(t, data) { pickTeam = false; onOpen(Routes.teamSheet(t.id)) }
+                }
+            }
+        }
+    }
+}
+
+/** What TalkBack reads for a "Team sheet for" row: the team and who is on it. */
+internal fun teamSheetRowSpoken(name: String, members: List<String>): String =
+    "$name: ${if (members.isEmpty()) "no Pokémon yet" else members.joinToString(", ")}"
+
+/** One team: its name, then its six slots as sprites (a plus tile where a slot is empty; decorative, no semantics of its own). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TeamSheetRow(team: Team, data: GameData?, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val species = team.slots.map { s -> s.speciesId?.let { data?.speciesById?.get(it) } }
+    val names = team.slots.mapNotNull { s -> s.speciesId?.let { id -> data?.speciesById?.get(id)?.name ?: id } }
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = teamSheetRowSpoken(team.name, names) }.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OneLineText(team.name, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            team.slots.forEachIndexed { i, s ->
+                val sp = species[i]
+                if (s.speciesId == null) {
+                    Box(Modifier.size(Sprites.inline).background(c.background, PixelShapes.c4).pixelBorder(color = c.outlineVariant, shape = PixelShapes.c4), contentAlignment = Alignment.Center) {
+                        PixelIcon(PixelIcons.plus, null, tint = c.onSurfaceVariant)
+                    }
+                } else Box(Modifier.background(c.surfaceContainerHigh, PixelShapes.c2)) {
+                    SpriteSlot(sp?.spriteId ?: s.speciesId, sp?.types?.firstOrNull() ?: "normal", Sprites.inline, shiny = s.shiny, contentDescription = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamSheetEmptyRow(onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelIcon(PixelIcons.plus, null, tint = c.onSurface)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Make a team first", style = MaterialTheme.pokiType.cardTitle)
+            Text("Team sheets print a saved team.", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+        }
     }
 }
 
