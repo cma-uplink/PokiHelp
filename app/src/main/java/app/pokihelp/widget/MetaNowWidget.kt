@@ -51,10 +51,12 @@ private const val MAX_ROWS = 8 // the ladder holds more than fits a small widget
 private const val SPRITE_DP = 22
 private val SMALL = DpSize(180.dp, 110.dp)
 private val LARGE = DpSize(250.dp, 180.dp)
+private val TALL = DpSize(250.dp, 220.dp)   // Responsive renders at the largest preset that fits, so taller presets let a tall widget show more rows
+private val TALLER = DpSize(250.dp, 270.dp)
 
 /** "Meta now": the live ladder's top Pokémon with the exact credit. Live data only, so a missing or old ladder shows a prompt. */
 class MetaNowWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, LARGE))
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, LARGE, TALL, TALLER))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = loadState(context)
