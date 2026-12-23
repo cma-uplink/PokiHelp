@@ -50,7 +50,7 @@ data class PlannerUiState(
 fun savedTeams(store: Flow<TeamsState>, pending: Flow<Map<String, Team>>): Flow<List<Team>> =
     combine(store, pending) { s, p -> s.teams.map { p[it.id] ?: it } }
 
-const val PICK_THEIRS = "Choose at least one of their Pokémon to see a plan."
+const val PICK_THEIRS = "Choose at least one of their Pokémon"
 
 interface PlannerActions {
     fun onTeam(id: String) {}
