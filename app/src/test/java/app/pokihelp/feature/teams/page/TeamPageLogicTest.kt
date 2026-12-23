@@ -54,29 +54,30 @@ class TeamPageLogicTest {
         assertEquals("Slot 3, Weavile, no item, unfinished", cardWords(2, "Weavile", null, true))
     }
 
-    @Test fun cardNamesStepDownToFontSizeOneAndNoFurther() {
-        assertEquals(listOf(1f), nameScales(1f))
-        assertEquals(listOf(1f), nameScales(0.85f)) // a small font is never made smaller
-        assertEquals(listOf(1f, 0.75f, 0.5f), nameScales(2f))
+    @Test fun theTabsAreOneRowInTabOrder() =
+        assertEquals(listOf("Summary", "Defense", "Offense", "Threats", "Speed", "Damage"), teamTabLabels())
+
+    @Test fun aMemberDropsOnTheColumnUnderIt() {
+        assertEquals(0, dropTarget(0, 20f, 60f))   // hardly moved
+        assertEquals(1, dropTarget(0, 31f, 60f))
+        assertEquals(3, dropTarget(0, 200f, 60f))
+        assertEquals(3, dropTarget(5, -130f, 60f))
+        assertEquals(0, dropTarget(0, -50f, 60f))  // past the edge: the nearest
+        assertEquals(5, dropTarget(0, 900f, 60f))
+        assertEquals(1, dropTarget(2, 60f, 60f, rtl = true)) // right is towards slot 1 in RTL
+        assertEquals(4, dropTarget(2, -120f, 60f, rtl = true))
     }
 
-    @Test fun aCardDropsOnTheCellUnderIt() {
-        assertEquals(0, dropTarget(0, 20f, 10f, cellW = 100f, cellH = 80f)) // hardly moved
-        assertEquals(1, dropTarget(0, 60f, 0f, 100f, 80f))
-        assertEquals(5, dropTarget(0, 210f, 90f, 100f, 80f))
-        assertEquals(2, dropTarget(5, 30f, -70f, 100f, 80f))
-        assertEquals(3, dropTarget(0, -300f, 900f, 100f, 80f)) // past the edge: the nearest cell
+    @Test fun namesShowOnlyWhenTheLongestFits() {
+        assertTrue(stripShowsNames(widestNamePx = 57f, cellPx = 55f, gapPx = 6f))   // 411 dp
+        assertFalse(stripShowsNames(57f, 49f, 6f))                                  // 360 dp
+        assertFalse(stripShowsNames(75f, 55f, 6f))                                  // 1.3x
     }
 
     @Test fun swappingTwoSlotsKeepsTheRest() {
         val t = teamOf(weavileSlot, snorlaxSlot)
         assertEquals(listOf("weavile", null, null, "snorlax"), t.withSlotsSwapped(1, 3).slots.take(4).map { it.speciesId })
         assertEquals(t, t.withSlotsSwapped(2, 2))
-    }
-
-    @Test fun tabsAreTwoRowsOfThreeOnPhonesAndOneRowOnWideScreens() {
-        assertEquals(listOf(listOf("Summary", "Defense", "Offense"), listOf("Threats", "Speed", "Damage")), tabRows(wide = false).map { r -> r.map { it.label } })
-        assertEquals(1, tabRows(wide = true).size)
     }
 
     /** Spec section 7: nothing the old editor held may become unreachable. The tabs hold the rest. */
@@ -105,11 +106,5 @@ class TeamPageLogicTest {
             "toolsMenu(", "TeamNoteCard(", "RenameSheet(", "MoveToFolderSheet(", "shareActions", "UndoButton(", "onRedo()", "onOpenHistory()", "onDelete()", // the bar
         )
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
-    }
-
-    @Test fun theStripMarksUnfinishedPokemonAndTabsStayBelowIt() {
-        assertFalse(stripShown(scroll = 0, cardsEnd = 600, tabsHeight = 250))
-        assertFalse(stripShown(scroll = 600, cardsEnd = 600, tabsHeight = 250)) // the tabs have just reached the top
-        assertTrue(stripShown(scroll = 850, cardsEnd = 600, tabsHeight = 250))
     }
 }
