@@ -5,6 +5,8 @@
     <!-- Season goal reminders (off by default; asked for only when the user turns one on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- In-app updates (owner's pick, 0.18.0): Wardeko installs its own verified update through PackageInstaller. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:enableOnBackInvokedCallback="true"
         android:name=".PokiHelpApp"
@@ -40,6 +42,13 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- In-app updates: install status comes only from our own explicit PendingIntent; the replaced-app broadcast is the system's. -->
+        <receiver android:name=".core.data.update.InstallStatusReceiver" android:exported="false" />
+        <receiver android:name=".core.data.update.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
         <provider

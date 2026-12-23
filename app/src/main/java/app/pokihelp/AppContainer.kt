@@ -49,6 +49,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import app.pokihelp.core.data.update.AndroidApkPlatform
+import app.pokihelp.core.data.update.ApkUpdater
+import app.pokihelp.core.data.update.updateTestBase
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -137,11 +140,13 @@ class AppContainer(context: Context) {
     private val updateChecker = AppUpdateChecker(
         fetcher = OkHttpFetcher(http, callTimeout = 60.seconds), url = BuildConfig.RELEASES_URL, // a small JSON, not the APK
         currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
-        updateJsonUrl = BuildConfig.UPDATE_JSON_URL,
+        // Debug builds with -PupdateTestBase read the local update.json instead.
+        updateJsonUrl = updateTestBase?.let { it + "update.json" } ?: BuildConfig.UPDATE_JSON_URL,
     )
     val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope)
-    init {
-        // Up to 0.14.0 the in-app updater downloaded APKs here; updates now open the release page, so clear any it left.
-        appScope.launch(Dispatchers.IO) { runCatching { File(context.cacheDir, "updates").deleteRecursively() } }
-    }
+    /** The in-app updater (spec 2). It clears cacheDir/updates of earlier runs before its first download. */
+    val apkUpdater = ApkUpdater(
+        client = http, dir = File(context.cacheDir, "updates"), currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+        platform = AndroidApkPlatform(context), scope = appScope,
+    )
 }

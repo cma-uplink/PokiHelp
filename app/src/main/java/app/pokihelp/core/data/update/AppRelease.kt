@@ -1,8 +1,10 @@
 package app.pokihelp.core.data.update
 
+import app.pokihelp.BuildConfig
 import app.pokihelp.core.data.GameJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
@@ -16,16 +18,40 @@ fun isTrustedReleaseUrl(url: String): Boolean {
 }
 
 /**
+ * The debug-only test base (`-PupdateTestBase=http://127.0.0.1:8765/`): the checker reads `<base>update.json` and
+ * [isTrustedApkUrl] also accepts `<base><name>.apk`. Always null in release builds, and in debug builds unless the
+ * property was given; only a 127.0.0.1 base counts (the debug network config allows cleartext there only).
+ */
+val updateTestBase: String? =
+    BuildConfig.UPDATE_TEST_BASE.takeIf { BuildConfig.DEBUG && it.isNotEmpty() && isLoopbackBase(it) }
+
+internal fun isLoopbackBase(base: String): Boolean {
+    val b = base.toHttpUrlOrNull() ?: return false
+    return b.host == "127.0.0.1" && base.endsWith("/") && b.query == null && b.username.isEmpty()
+}
+
+/**
  * The download link of a release APK: https, github.com:443, exactly
  * `/cma-uplink/PokiHelp/releases/download/<tag>/<name>.apk`. Parsed, so `..` and `%2e%2e` cannot escape it.
+ * With a [testBase] (debug builds only, see [updateTestBase]), `<testBase><name>.apk` passes too.
  */
-fun isTrustedApkUrl(url: String, tag: String): Boolean {
+fun isTrustedApkUrl(url: String, tag: String, testBase: String? = updateTestBase): Boolean {
     val u = url.toHttpUrlOrNull() ?: return false
     val seg = u.pathSegments
+    if (testBase != null && isLoopbackBase(testBase) && isTestApkUrl(u, testBase)) return true
     return u.scheme == "https" && u.host == "github.com" && u.port == 443 && u.username.isEmpty() &&
         u.password.isEmpty() && u.query == null && u.fragment == null && seg.size == 6 &&
         seg.take(5) == listOf("cma-uplink", "PokiHelp", "releases", "download", tag) &&
         seg[5].length > 4 && seg[5].endsWith(".apk") && seg[5] != "." && seg[5] != ".."
+}
+
+private fun isTestApkUrl(u: HttpUrl, testBase: String): Boolean {
+    val b = testBase.toHttpUrlOrNull() ?: return false
+    val base = b.pathSegments.filter { it.isNotEmpty() }
+    val seg = u.pathSegments
+    return u.scheme == b.scheme && u.host == b.host && u.port == b.port && u.username.isEmpty() && u.password.isEmpty() &&
+        u.query == null && u.fragment == null && seg.size == base.size + 1 && seg.take(base.size) == base &&
+        seg.last().length > 4 && seg.last().endsWith(".apk")
 }
 
 /**

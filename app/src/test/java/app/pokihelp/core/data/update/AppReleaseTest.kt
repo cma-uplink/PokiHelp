@@ -28,6 +28,24 @@ class AppReleaseTest {
         )) assertFalse(u, isTrustedApkUrl(u, "v0.18.0"))
     }
 
+    @Test fun theTestBaseIsOffInUnitTestsAndAcceptsOnlyItsOwnApks() {
+        assertNull(updateTestBase) // no -PupdateTestBase in test runs
+        val t = "http://127.0.0.1:8765/"
+        assertTrue(isTrustedApkUrl("${t}Wardeko-0.18.0.apk", "v0.18.0", t))
+        assertTrue(isTrustedApkUrl("${base}Wardeko-0.18.0.apk", "v0.18.0", t)) // GitHub still passes
+        for (u in listOf(
+            "${t}Wardeko-0.18.0.apk?x=1", "${t}sub/Wardeko.apk", "${t}.apk", "${t}W.zip",
+            "http://127.0.0.1:8766/Wardeko.apk", "http://10.0.2.2:8765/Wardeko.apk", "https://127.0.0.1:8765/Wardeko.apk",
+        )) assertFalse(u, isTrustedApkUrl(u, "v0.18.0", t))
+        val sub = "http://127.0.0.1:8765/u/" // dot segments can't climb out of a base path
+        assertTrue(isTrustedApkUrl("${sub}W.apk", "v0.18.0", sub))
+        assertFalse(isTrustedApkUrl("${sub}../W.apk", "v0.18.0", sub))
+        assertFalse(isTrustedApkUrl("${sub}%2e%2e/W.apk", "v0.18.0", sub))
+        // Only a loopback base counts, even if one were somehow set.
+        assertFalse(isTrustedApkUrl("http://evil.example/W.apk", "v0.18.0", "http://evil.example/"))
+        assertFalse(isLoopbackBase("http://127.0.0.1:8765")) // must end with a slash
+    }
+
     @Test fun updateJsonMustAgreeWithItself() {
         fun j(name: String, code: Int) = """{"versionName":"$name","versionCode":$code}"""
         assertEquals(1800, parseUpdateJson(j("0.18.0", 1800))?.versionCode)
