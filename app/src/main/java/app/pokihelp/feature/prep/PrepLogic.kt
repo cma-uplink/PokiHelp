@@ -286,18 +286,22 @@ fun massThreatsNote(data: GameData, best: BestUsage?, ids: Collection<String>): 
 }
 
 /**
- * The usage a picked Pokémon [id] starts from: runs [load] (its own live set), and collects [usage] until it holds [id]'s set,
- * or the load fails, or [timeoutMs] passes (then the latest usage: the Smogon file or nothing). Never reads usage before the
- * load's own re-emit; a failure or the give-up is passed to [log].
+ * The usage a picked Pokémon [id] starts from. Live data drives usage and Smogon is only the fallback, so it runs [load] (the
+ * species' own live set) and collects [usage] until: (a) a live set for [id] is present; (b) the load failed, or finished and
+ * [graceMs] later still no live entry came; or (c) [timeoutMs] passed. Only then it returns the latest usage (the Smogon file or
+ * nothing). A Smogon set seen on the way never ends the wait. The failure and the give-up are passed to [log].
  */
-suspend fun awaitPickedUsage(id: String, usage: Flow<BestUsage?>, load: suspend () -> Unit, timeoutMs: Long, log: (String, Throwable?) -> Unit): BestUsage? = coroutineScope {
+suspend fun awaitPickedUsage(
+    id: String, usage: Flow<BestUsage?>, load: suspend () -> Unit, timeoutMs: Long, graceMs: Long = 500, log: (String, Throwable?) -> Unit,
+): BestUsage? = coroutineScope {
     var latest: BestUsage? = null
-    val failed = MutableStateFlow(false)
+    val over = MutableStateFlow(false) // the load failed, or ended and its re-emit did not come
     val job = launch {
-        try { load() } catch (e: CancellationException) { throw e } catch (e: Exception) { log("Live set for $id did not load; using what there is", e); failed.value = true }
+        try { load(); kotlinx.coroutines.delay(graceMs) } catch (e: CancellationException) { throw e } catch (e: Exception) { log("Live set for $id did not load; using what there is", e) }
+        over.value = true
     }
     val done = withTimeoutOrNull(timeoutMs) {
-        combine(usage, failed) { u, f -> u to f }.onEach { latest = it.first }.first { (u, f) -> f || usageMon(u?.format, id) != null }
+        combine(usage, over) { u, o -> u to o }.onEach { latest = it.first }.first { (u, o) -> o || (u?.live == true && usageMon(u.format, id) != null) }
     }
     if (done == null) log("Live set for $id was not ready after $timeoutMs ms; using what there is", null)
     job.cancel()

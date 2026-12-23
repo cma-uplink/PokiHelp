@@ -103,6 +103,12 @@ class AwaitPickedUsageTest {
         assertTrue(logs.isEmpty())
     }
 
+    @Test fun aSmogonSetNeverEndsTheWaitForTheLiveOne() = kotlinx.coroutines.runBlocking {
+        val flow = kotlinx.coroutines.flow.flow { emit(best(false, true)); kotlinx.coroutines.delay(1000); emit(best(true, true)) }
+        val got = awaitPickedUsage("garchomp", flow, { kotlinx.coroutines.delay(900) }, 3000) { _, _ -> }
+        assertTrue("expected live", got!!.live)
+    }
+
     @Test fun aFailedLoadLogsAndKeepsWhatThereIs() = kotlinx.coroutines.runBlocking {
         val logs = ArrayList<String>()
         val got = awaitPickedUsage("garchomp", kotlinx.coroutines.flow.flowOf(best(false, false)), { error("offline") }, 2000) { m, _ -> logs += m }
