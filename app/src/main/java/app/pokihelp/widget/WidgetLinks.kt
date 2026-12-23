@@ -4,12 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import app.pokihelp.MainActivity
+import app.pokihelp.ui.LaunchTarget
 
 /** Intents the widget sends to MainActivity: explicit, with our own actions; routing them is MainActivity's job. */
 object WidgetLinks {
-    const val ACTION_META = "app.pokihelp.action.META"
-    const val ACTION_POKEMON = "app.pokihelp.action.POKEMON"
-    const val EXTRA_SPECIES = "species"
+    // The same actions and extras as notification taps: MainActivity turns them into a LaunchTarget on cold and warm starts.
+    const val ACTION_META = LaunchTarget.ACTION_META
+    const val ACTION_POKEMON = LaunchTarget.ACTION_POKEMON
+    const val EXTRA_SPECIES = LaunchTarget.EXTRA_SPECIES
     private val SAFE = Regex("[a-z0-9-]+")
 
     /** The species id when it is plain `a-z0-9-`, else null. */

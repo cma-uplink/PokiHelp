@@ -443,6 +443,7 @@ fun PokiHelpAppUi(
             when (t) {
                 LaunchTarget.Meta -> goTop(Routes.META)
                 LaunchTarget.Regulation -> nav.navigate(Routes.REGULATION) { launchSingleTop = true }
+                is LaunchTarget.Pokemon -> nav.navigate(Routes.pokemon(t.speciesId)) { launchSingleTop = true }
                 is LaunchTarget.Team -> {
                     val saved = container.teams.teams.first().teams.firstOrNull { it.id == t.teamId }
                     if (saved == null) goTop(Routes.TEAMS) else nav.navigate(Routes.counters(t.threatId, saved.id)) { launchSingleTop = true }

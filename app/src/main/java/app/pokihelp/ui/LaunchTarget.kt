@@ -11,27 +11,33 @@ sealed interface LaunchTarget {
     data class Team(val teamId: String, val threatId: String?) : LaunchTarget
     data object Meta : LaunchTarget
     data object Regulation : LaunchTarget
+    /** A Pokémon page, from a Meta now widget row. */
+    data class Pokemon(val speciesId: String) : LaunchTarget
 
     companion object {
         const val ACTION_UPDATE = "app.pokihelp.action.OPEN_UPDATE"
         const val ACTION_TEAM = "app.pokihelp.action.OPEN_TEAM"
         const val ACTION_META = "app.pokihelp.action.OPEN_META"
         const val ACTION_REGULATION = "app.pokihelp.action.OPEN_REGULATION"
+        const val ACTION_POKEMON = "app.pokihelp.action.OPEN_POKEMON"
+        const val EXTRA_SPECIES = "app.pokihelp.extra.SPECIES_ID"
         const val EXTRA_TEAM = "app.pokihelp.extra.TEAM_ID"
         const val EXTRA_THREAT = "app.pokihelp.extra.THREAT_ID"
         const val MAX_ID = 64
         private val ID = Regex("[A-Za-z0-9_-]{1,$MAX_ID}")
+        private val SPECIES = Regex("[a-z0-9-]{1,$MAX_ID}")
 
         /**
          * Null for anything that is not one of ours, and for a reopen from Recents (it replays the original intent, and must not
          * open the page again). A team target with a blank, oversized or odd team id is null; a bad threat id is just dropped.
          */
-        fun fromLaunch(action: String?, flags: Int, teamId: String?, threatId: String?): LaunchTarget? {
+        fun fromLaunch(action: String?, flags: Int, teamId: String?, threatId: String?, speciesId: String? = null): LaunchTarget? {
             if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
             return when (action) {
                 ACTION_UPDATE -> UpdateDialog
                 ACTION_META -> Meta
                 ACTION_REGULATION -> Regulation
+                ACTION_POKEMON -> speciesId?.takeIf { SPECIES.matches(it) }?.let { Pokemon(it) }
                 ACTION_TEAM -> teamId?.takeIf { ID.matches(it) }?.let { Team(it, threatId?.takeIf { t -> ID.matches(t) }) }
                 else -> null
             }
@@ -43,6 +49,7 @@ sealed interface LaunchTarget {
             is Team -> ACTION_TEAM
             Meta -> ACTION_META
             Regulation -> ACTION_REGULATION
+            is Pokemon -> ACTION_POKEMON
         }
     }
 }

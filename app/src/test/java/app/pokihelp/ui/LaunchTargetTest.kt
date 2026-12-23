@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LaunchTargetTest {
-    private fun at(action: String?, team: String? = null, threat: String? = null, flags: Int = 0) = LaunchTarget.fromLaunch(action, flags, team, threat)
+    private fun at(action: String?, team: String? = null, threat: String? = null, flags: Int = 0, speciesOf: String? = null) = LaunchTarget.fromLaunch(action, flags, team, threat, speciesOf)
 
     @Test fun eachActionGivesItsTarget() {
         assertEquals(LaunchTarget.UpdateDialog, at(LaunchTarget.ACTION_UPDATE))
@@ -70,5 +70,17 @@ class LaunchTargetTest {
         assertEquals(listOf(7101, 7102, 7103, 7104), NotifyKind.entries.map { it.notificationId })
         assertEquals(listOf("app_update", "regulation", "watchlist", "team_alerts"), NotifyKind.entries.map { it.channelId })
         assertNotEquals(NotifyKind.UPDATE.channelId, NotifyKind.TEAMS.channelId)
+    }
+    @Test fun widgetPokemonTapsRouteAndBadSpeciesAreRejected() {
+        fun sp(id: String?, flags: Int = 0) = LaunchTarget.fromLaunch(LaunchTarget.ACTION_POKEMON, flags, null, null, id)
+        assertEquals(LaunchTarget.Pokemon("kingambit"), sp("kingambit"))
+        assertEquals(LaunchTarget.Pokemon("ogerpon-wellspring"), sp("ogerpon-wellspring"))
+        assertEquals(LaunchTarget.Pokemon("a"), at(LaunchTarget.actionOf(LaunchTarget.Pokemon("a")), speciesOf = "a"))
+        assertNull(sp(null))
+        assertNull(sp(""))
+        assertNull(sp("../x"))
+        assertNull(sp("Kingambit"))
+        assertNull(sp("a".repeat(LaunchTarget.MAX_ID + 1)))
+        assertNull(sp("kingambit", Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
     }
 }
