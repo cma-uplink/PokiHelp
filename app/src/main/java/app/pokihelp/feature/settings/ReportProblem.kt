@@ -2,7 +2,7 @@ package app.pokihelp.feature.settings
 
 import java.net.URLEncoder
 
-private const val ISSUES_URL = "https://github.com/cma-uplink/PokiHelp/issues/new"
+internal const val ISSUES_URL = "https://github.com/cma-uplink/PokiHelp/issues/new"
 
 /**
  * A new GitHub issue for Bitto, prefilled with the app version, Android version and device model only (no personal data).
