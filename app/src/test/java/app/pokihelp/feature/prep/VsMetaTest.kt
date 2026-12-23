@@ -21,7 +21,7 @@ class VsMetaTest {
     }
 
     @Test fun everythingVsTheMetaShowedIsStillPlaced() {
-        for (piece in listOf("SetHeader(", "skippedMovesLine(", "BestSourceLine(", "My hits", "Their hits", "Compare with", "Top 10", "Use their top 3 spreads",
+        for (piece in listOf("SetHeader(", "skippedMovesLine(", "BestSourceLine(", "My hits", "Their hits", "Compare with", "Top \$it", "Use their top 3 spreads",
             "Count Intimidate", "No usage data yet.", "HonestyNote(PREP_ERROR)", "Nothing to show:", "KoVerdictBadge(", "speedWord(", "Opens in the calc.",
             "massThreatsNote("))
             assertTrue("MassCalcScreen lost $piece", piece in src)

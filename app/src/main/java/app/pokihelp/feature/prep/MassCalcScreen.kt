@@ -7,7 +7,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
@@ -132,26 +131,23 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             result?.isFailure == true -> item { HonestyNote(PREP_ERROR) }
             rows == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Rhythm.block)) }
             rows.isEmpty() -> item { HonestyNote("Nothing to show: this Pokémon or the threats aren't in the current game data.") }
-            else -> item {
-                // One card for every row, a divider between them; two rows to a line on Expanded, 12 dp apart.
+            // Lazy again: a card per line of rows (two rows to a line on Expanded, 12 dp apart).
+            else -> items(rows.chunked(perRow), key = { r -> r.first().threat.mon.id }) { pair ->
                 PixelCard {
-                    rows.chunked(perRow).forEachIndexed { i, pair ->
-                        if (i > 0) PixelDivider()
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            pair.forEach { row ->
-                                MassRowCard(data, row, theirs, Modifier.weight(1f), rankOnly = usage?.format?.rankOnly == true) {
-                                    mine?.let { massCalcInputs(data, it, row, !theirs, doubles == true, intimidate) }?.let(onOpenCalc)
-                                }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { row ->
+                            MassRowCard(data, row, theirs, Modifier.weight(1f), rankOnly = usage?.format?.rankOnly == true) {
+                                mine?.let { massCalcInputs(data, it, row, !theirs, doubles == true, intimidate) }?.let(onOpenCalc)
                             }
-                            repeat(perRow - pair.size) { Row(Modifier.weight(1f)) {} }
                         }
+                        repeat(perRow - pair.size) { Row(Modifier.weight(1f)) {} }
                     }
                 }
             }
         }
         item {
             SectionCard("Compare with") {
-                SegmentedControl(listOf("Top 10", "Top 20", "Top 30"), top, { top = it })
+                SegmentedControl(TOPS.map { "Top $it" }, top, { top = it })
                 SwitchRow("Use their top 3 spreads", null, spreads == 3) { spreads = if (it) 3 else 1 }
                 SwitchRow("Count Intimidate", null, intimidate) { intimidate = it }
             }
@@ -203,7 +199,7 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                     if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold)
                 }
                 Text(vsMetaMoveLine(move), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                BoxWithConstraints { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                BoxWithConstraints { Row(Modifier.fillMaxWidth(), horizontalArrangement = if (cell != null) Arrangement.SpaceBetween else Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     if (cell != null) KoVerdictBadge(cell.badge, cell.kind, compact = true, hits = cell.ko?.hits)
                     val (icon, outcome) = when (row.speed.order) {
                         Order.FIRST -> PixelIcons.check to SpeedOutcome.FASTER
@@ -211,8 +207,8 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                         Order.LAST -> PixelIcons.warn to SpeedOutcome.SLOWER
                     }
                     val tone = MaterialTheme.scales.speed.getValue(outcome)
-                    // "Faster 154-113" beside the badge where it fits, else the numbers under the word, on every row alike.
-                    val roomy = this@BoxWithConstraints.maxWidth >= 290.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale)
+                    // 290 dp was the card width; this column is 50 dp (sprite 40 + gap 10) narrower. "Faster 154-113" beside the badge where it fits, else the numbers under the word, on every row alike.
+                    val roomy = this@BoxWithConstraints.maxWidth >= (290.dp - 50.dp) * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale)
                     val speed = speedWord(row.speed)
                     if (roomy) StatusBadge(speed, icon, tone)
                     else Column(horizontalAlignment = Alignment.End) {

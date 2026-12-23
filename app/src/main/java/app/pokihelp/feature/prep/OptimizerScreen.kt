@@ -7,6 +7,7 @@ import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,8 +31,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -204,10 +207,10 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         if (threats.isNotEmpty()) usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
         SectionCard("Leftover to") {
             // Six chips share a row when they fit, else two rows of three (T5); each chip is at least 48 dp tall.
-            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val measurer = rememberTextMeasurer()
             val labelStyle = MaterialTheme.pokiType.label
             val numberStyle = MaterialTheme.pokiType.numberDense
-            val density = androidx.compose.ui.platform.LocalDensity.current
+            val density = LocalDensity.current
             val chipNeed = remember(labelStyle, numberStyle, density) {
                 with(density) {
                     val label = Stat.entries.maxOf { measurer.measure(it.short, labelStyle).size.width }
@@ -215,7 +218,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
                     (label + digit).toDp().value + 6f + 20f
                 }
             }
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val cols = leftoverColumns(maxWidth.value, chipNeed)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Stat.entries.chunked(cols).forEach { rowStats ->
