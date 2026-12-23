@@ -210,7 +210,7 @@ fun applySuggestion(index: Int, suggestion: Suggestion, slots: List<TeamSlot>, d
     val held = slots.withIndex().filter { it.index != index }.mapNotNullTo(HashSet()) { it.value.item }
     actions.onApplySlot(index, suggestion.candidate.slot.let { s -> s.copy(item = s.item?.takeUnless { it in held }) })
     val outName = data.speciesName(old.speciesId)
-    return if (outName == null) "Added ${incoming.name}" else "Swapped in ${incoming.name} for $outName"
+    return if (outName == null) "Added ${displayName(incoming)}" else "Swapped in ${displayName(incoming)} for $outName"
 }
 
 /** Only what differs from the slot now (spec 8.3). [count] drives the collapsed line. */

@@ -130,13 +130,13 @@ private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean
         Row(m, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Text(word, style = body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
             SpriteSlot(defender.spriteId, defender.types.first(), HEADER_SPRITE_DP.dp, contentDescription = null)
-            WholeWords(defender.name, body, Modifier.weight(1f, fill = false))
+            WholeWords(displayName(defender), body, Modifier.weight(1f, fill = false))
         }
     }
-    val beside = full && headerFitsBeside((px("Compare", title) + px("· vs", body) + px(defender.name, body)) / density.density, width.value)
+    val beside = full && headerFitsBeside((px("Compare", title) + px("· vs", body) + px(displayName(defender), body)) / density.density, width.value)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).clearAndSetSemantics { heading(); contentDescription = "Compare, against ${defender.name}" },
+            Modifier.weight(1f).clearAndSetSemantics { heading(); contentDescription = "Compare, against ${displayName(defender)}" },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Compare", style = title, softWrap = false)

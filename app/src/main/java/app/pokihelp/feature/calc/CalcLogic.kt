@@ -580,7 +580,7 @@ fun buildState(
         result = result,
         ko = ko,
         verdict = verdictOf(ko, immune),
-        sentence = koSentence(dSpecies.name, move.name, ko, immune, sitrus, blockedReason(data, result)),
+        sentence = koSentence(displayName(dSpecies), move.name, ko, immune, sitrus, blockedReason(data, result)),
         sitrus = sitrus,
         itemStrip = strip,
         items = calcItems(data),
@@ -593,7 +593,7 @@ fun buildState(
         hits = result.hits.size,
         speedLine = speedLine(
             // Tailwind is already in the attacker's Speed.
-            aSpecies.name, aSpeed, dSpecies.name, sideSpeed(data, inputs, d, false),
+            displayName(aSpecies), aSpeed, displayName(dSpecies), sideSpeed(data, inputs, d, false),
             raw.priority, false, inputs.trickRoom,
         ),
         hitsRandom = a.hits == null && result.counts.size > 1 && raw.id !in MULTI_ACCURACY,

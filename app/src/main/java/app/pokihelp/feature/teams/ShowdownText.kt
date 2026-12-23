@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
@@ -116,21 +117,21 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
     var species = lookup.species[normalizeForSearch(who)]
     if (species == null) { notes += "Skipped \"$who\": not a Pokémon in the game data."; return null }
     var item = if (itemName.isEmpty()) null else lookup.items[normalizeForSearch(itemName)]
-    if (itemName.isNotEmpty() && item == null) notes += "${species.name}: unknown item \"$itemName\" was dropped."
+    if (itemName.isNotEmpty() && item == null) notes += "${displayName(species)}: unknown item \"$itemName\" was dropped."
     if (species.isMega) {
         val base = species.battleOnly?.let { lookup.species[normalizeForSearch(it)] }
         val stone = species.megaItem?.let(data.itemsById::get)
         if (base != null) {
             if (item == null) item = stone
             val how = if (stone == null) "" else if (item == stone) " holding ${stone.name}" else "; give it ${stone.name} to Mega Evolve"
-            notes += "${species.name} was imported as ${base.name}$how."
+            notes += "${displayName(species)} was imported as ${displayName(base)}$how."
             species = base
         }
     } else if (species.isBattleOnly) {
         // Aegislash-Blade, Mimikyu-Busted...: a team can't start in that form, so it would show as not legal.
         val base = species.battleOnly?.let { lookup.species[normalizeForSearch(it)] }
         if (base != null) {
-            notes += "${species.name} was imported as ${base.name}: it takes that form only in battle."
+            notes += "${displayName(species)} was imported as ${displayName(base)}: it takes that form only in battle."
             species = base
         }
     }
@@ -144,29 +145,29 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
                 val a = line.removePrefix("Ability:").trim()
                 val ability = lookup.abilities[normalizeForSearch(a)]
                 abilityGiven = true
-                if (ability == null) notes += "${species.name}: unknown ability \"$a\"${if (slot.ability == null) ", so pick one" else " was dropped"}."
+                if (ability == null) notes += "${displayName(species)}: unknown ability \"$a\"${if (slot.ability == null) ", so pick one" else " was dropped"}."
                 else slot = slot.copy(ability = ability.id)
             }
             line.startsWith("Shiny:") -> slot = slot.copy(shiny = line.removePrefix("Shiny:").trim().equals("yes", ignoreCase = true))
-            line.startsWith("EVs:") -> slot = slot.copy(sp = parseSp(line.removePrefix("EVs:"), data) { notes += "${species.name}: $it" })
+            line.startsWith("EVs:") -> slot = slot.copy(sp = parseSp(line.removePrefix("EVs:"), data) { notes += "${displayName(species)}: $it" })
             line.endsWith(" Nature") -> {
                 val word = line.removeSuffix(" Nature").trim()
                 val nature = Nature.entries.firstOrNull { it.name.equals(word, ignoreCase = true) }
-                if (nature == null) notes += "${species.name}: unknown nature \"$word\"; kept Hardy." else slot = slot.copy(nature = nature)
+                if (nature == null) notes += "${displayName(species)}: unknown nature \"$word\"; kept Hardy." else slot = slot.copy(nature = nature)
             }
             line.startsWith("-") || line.startsWith("~") -> {
                 val m = line.drop(1).trim()
                 val move = lookup.moves[normalizeForSearch(m)]
                 when {
-                    move == null -> notes += "${species.name}: unknown move \"$m\" was dropped."
-                    moves.size == MOVES_PER_SLOT -> notes += "${species.name}: only the first $MOVES_PER_SLOT moves were kept."
+                    move == null -> notes += "${displayName(species)}: unknown move \"$m\" was dropped."
+                    moves.size == MOVES_PER_SLOT -> notes += "${displayName(species)}: only the first $MOVES_PER_SLOT moves were kept."
                     else -> moves += move.id
                 }
             }
             // Level, IVs, Tera Type, Happiness and the rest have no place in a Champions team.
         }
     }
-    if (!abilityGiven && slot.ability == null) notes += "${species.name}: $NO_ABILITY_NOTE"
+    if (!abilityGiven && slot.ability == null) notes += "${displayName(species)}: $NO_ABILITY_NOTE"
     return slot.copy(moves = List(MOVES_PER_SLOT) { moves.getOrNull(it) })
 }
 
