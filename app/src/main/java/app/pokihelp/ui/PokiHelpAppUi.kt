@@ -225,6 +225,12 @@ import app.pokihelp.core.data.sprites.offlinePictureCount
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.flow.combine
 
+/**
+ * A handoff into a tab (Open in calc, Open teams...) pushes the tab on top when it starts from a pushed sub-screen, so Back returns there.
+ * From a tab root (or an unknown route) it switches tabs the standard way (goTop), and Back from a tab root goes Home.
+ */
+fun handoffPushes(currentRoute: String?, tabRoutes: Set<String>): Boolean = currentRoute != null && currentRoute !in tabRoutes
+
 object Routes {
     const val HOME = "home"
     const val DEX = "dex"
@@ -417,6 +423,12 @@ fun PokiHelpAppUi(
         goTop(r)
         nav.popBackStack(tool, inclusive = false) // a restored stack can be [Calc, Tiers]: drop what sits above the tool
     }
+    // Handoff into a tab: from a pushed sub-screen the tab goes on top (Back returns to the sub-screen), from a tab root it switches tabs.
+    // RESUMED-guarded like open, and launchSingleTop, so a double tap never pushes twice.
+    fun handoff(entry: NavBackStackEntry, r: String) {
+        if (!entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (handoffPushes(entry.destination.route, tabs.mapTo(HashSet()) { it.route })) nav.navigate(r) { launchSingleTop = true } else goTop(r)
+    }
     // Pushes a sub-screen; a double tap must not push it twice.
     fun open(entry: NavBackStackEntry, r: String) { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(r) }
     // A Showdown replay link shared into the app opens replay review; the team import skips these links (consumeIncoming).
@@ -584,8 +596,8 @@ fun PokiHelpAppUi(
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     data?.let {
                                         SearchScreen(
-                                            it, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) },
-                                            onOpenDexSearch = { q -> dexSearches.trySend(q); goTop(Routes.DEX) },
+                                            it, onOpen = { r -> if (tabs.any { t -> t.route == r }) handoff(entry, r) else open(entry, r) },
+                                            onOpenDexSearch = { q -> dexSearches.trySend(q); handoff(entry, Routes.DEX) },
                                             onBack = dropUnlessResumed { nav.popBackStack() },
                                         )
                                     } ?: LoadingSkeleton()
@@ -636,9 +648,9 @@ fun PokiHelpAppUi(
                                                 if (side == null) {
                                                     val name = slot.speciesId?.let(it.speciesById::get)?.name ?: "this Pokémon"
                                                     scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
-                                                } else { calcSets.trySend(side); goTop(Routes.CALC) }
+                                                } else { calcSets.trySend(side); handoff(entry, Routes.CALC) }
                                             },
-                                            onOpenMatchup = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) },
+                                            onOpenMatchup = { inputs -> calcMatchups.trySend(inputs); handoff(entry, Routes.CALC) },
                                             onOpenCounters = { threat -> open(entry, Routes.counters(threat, id)) },
                                             onOpenWeakness = { type -> open(entry, Routes.weakness(id, type)) },
                                             onOpenPlanner = { open(entry, Routes.planner(id)) },
@@ -669,7 +681,7 @@ fun PokiHelpAppUi(
                             } }
                             composable(Routes.TERMS) { Dissolving { LegalScreen(LegalPage.Terms) } }
                             composable(Routes.PRIVACY) { Dissolving { LegalScreen(LegalPage.Privacy) } }
-                            composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
+                            composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { handoff(entry, Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,
                                 arguments = listOf(
@@ -677,7 +689,7 @@ fun PokiHelpAppUi(
                                     navArgument("team") { type = NavType.StringType; nullable = true; defaultValue = null },
                                 ),
                             ) { entry -> Dissolving {
-                                data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { goTop(Routes.TEAMS) }, onOpenCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
+                                data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { handoff(entry, Routes.TEAMS) }, onOpenCalc = { inputs -> calcMatchups.trySend(inputs); handoff(entry, Routes.CALC) }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION) { entry -> Dissolving { data?.let { RegulationScreen(it.regulation, it.rules, regulationFile, onOpen = { id -> open(entry, Routes.regulationDetail(id)) }) } ?: LoadingSkeleton() } }
@@ -705,7 +717,7 @@ fun PokiHelpAppUi(
                                             onBack = dropUnlessResumed { nav.popBackStack() }, // a double tap must not pop Home too
                                             // Pop first so the Home tab afterwards shows Home, not this detail.
                                             onOpenInCalc = { sid -> // a second tap during the exit fade must not pop the restored Calc
-                                                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { calcRequests.trySend(sid); nav.popBackStack(); goTop(Routes.CALC) }
+                                                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { calcRequests.trySend(sid); handoff(entry, Routes.CALC) }
                                             },
                                             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                                             onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
@@ -784,16 +796,16 @@ fun PokiHelpAppUi(
                             val int = { name: String -> navArgument(name) { type = NavType.IntType; defaultValue = -1 } }
                             fun NavBackStackEntry.slot() = arguments?.getInt("slot")?.takeIf { it >= 0 }
                             composable(Routes.PRO) { entry -> Dissolving {
-                                data?.let { ProHubScreen(it, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) }) } ?: LoadingSkeleton()
+                                data?.let { ProHubScreen(it, onOpen = { r -> if (tabs.any { t -> t.route == r }) handoff(entry, r) else open(entry, r) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TOURNAMENT, arguments = listOf(str("id"))) { entry -> Dissolving {
                                 data?.let { TournamentScreen(it, entry.arg("id").orEmpty(), onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.OPTIMIZER, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
-                                data?.let { OptimizerScreen(it, entry.arg("team"), entry.slot(), onUseInCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }) } ?: LoadingSkeleton()
+                                data?.let { OptimizerScreen(it, entry.arg("team"), entry.slot(), onUseInCalc = { inputs -> calcMatchups.trySend(inputs); handoff(entry, Routes.CALC) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.MASS_CALC, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
-                                data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }) } ?: LoadingSkeleton()
+                                data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> calcMatchups.trySend(inputs); handoff(entry, Routes.CALC) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) } ?: LoadingSkeleton() } }
                             composable(Routes.TRACKER, arguments = listOf(optional("team"))) { entry -> Dissolving {
