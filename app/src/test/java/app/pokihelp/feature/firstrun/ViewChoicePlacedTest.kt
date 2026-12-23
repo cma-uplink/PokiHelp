@@ -33,11 +33,11 @@ class ViewChoicePlacedTest {
 
     /** The layout reserves the scaled content height (rounded up) and measures wide enough to fill the tile after scaling. */
     @Test fun miniatureSizeIsTheScaledContentRoundedUp() {
-        assertEquals(60, miniatureSize(100, 0.6f))
-        assertEquals(61, miniatureSize(101, 0.6f))
-        assertEquals(0, miniatureSize(0, 0.6f))
-        assertEquals(600, wideWidthPx(360, 0.6f))
-        assertEquals(360, (wideWidthPx(360, 0.6f) * 0.6f).toInt())
+        assertEquals(75, miniatureSize(100, 0.75f))
+        assertEquals(76, miniatureSize(101, 0.75f))
+        assertEquals(0, miniatureSize(0, 0.75f))
+        assertEquals(480, wideWidthPx(360, 0.75f))
+        assertEquals(360, (wideWidthPx(360, 0.75f) * 0.75f).toInt())
     }
 
     /** The miniature is placed by a layout from the top-left, never centred, and the old fixed height is gone. */
@@ -47,8 +47,18 @@ class ViewChoicePlacedTest {
         assertTrue("@Preview" in src && "fontScale = 1.3f" in src && "widthDp = 360" in src)
     }
 
+    /** Header and numbers read one width list, so each header sits exactly over its column of numbers. */
+    @Test fun headerAndCellsShareColumnPositions() {
+        val w = gridColumnWidths(STAT_CELL_SP, TOTAL_CELL_SP)
+        assertEquals(7, w.size)
+        assertEquals(listOf(0f, 32f, 64f, 96f, 128f, 160f, 192f), gridColumnLefts(w))
+        assertEquals(238f, w.sum(), 0.001f)
+        // every right edge: left + width, identical for the header row and each number row because both call gridColumnWidths once
+        assertTrue("GridCells(cells, widths" in src && "fontFeatureSettings = \"tnum\"" in src)
+    }
+
     @Test fun sampleIsFixedAndIdenticalForBothModes() {
-        assertEquals(3, VIEW_SAMPLES.size)
+        assertEquals(2, VIEW_SAMPLES.size)
         assertTrue(VIEW_SAMPLES.all { it.stats.size == 6 })
         assertEquals(600, VIEW_SAMPLES[0].total) // Garchomp base stat total
     }

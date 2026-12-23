@@ -39,6 +39,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import app.pokihelp.core.designsystem.art.TypeIcon
@@ -63,8 +66,8 @@ import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
-/** The sample block is drawn at this scale: 0.6 keeps the Pro numbers legible. */
-private const val MINIATURE_SCALE = 0.6f
+/** The sample block is drawn at this scale: 0.75 keeps the Pro numbers legible. */
+private const val MINIATURE_SCALE = 0.75f
 
 /** Fixed sample rows (base stats of three real Pokémon: HP, Atk, Def, SpA, SpD, Spe), the same in both miniatures. */
 internal data class ViewSample(val name: String, val type: String, val stats: List<Int>) {
@@ -75,7 +78,6 @@ internal data class ViewSample(val name: String, val type: String, val stats: Li
 internal val VIEW_SAMPLES = listOf(
     ViewSample("Garchomp", "dragon", listOf(108, 130, 95, 80, 85, 102)),
     ViewSample("Incineroar", "fire", listOf(95, 115, 90, 80, 90, 60)),
-    ViewSample("Rillaboom", "grass", listOf(100, 125, 90, 60, 70, 85)),
 )
 
 /** First launch, question 2: Default or Pro view. Default is pre-selected; system back means Continue with what is shown. */
@@ -97,8 +99,8 @@ fun ViewChoiceScreen(onPick: (pro: Boolean) -> Unit) {
     }
 }
 
-private const val DEFAULT_SPOKEN = "Preview: three Pokémon with a stat bar and the speed number on each row."
-private const val PRO_SPOKEN = "Preview: three Pokémon with all six base stats and the total on each row."
+private const val DEFAULT_SPOKEN = "Preview: two Pokémon with a stat bar and the speed number on each row."
+private const val PRO_SPOKEN = "Preview: two Pokémon with all six base stats and the total on each row."
 
 /** One stacked choice: the live miniature above its label, a 48 dp minimum tile, the ink edge and "Selected" when chosen (never gold). */
 @Composable
@@ -165,32 +167,37 @@ private fun SharedMiniatureHeight(content: @Composable (Dp) -> Unit) {
     }
 }
 
-/** Width of one stat number cell (and its header) in the Pro sample; the total gets a wider one. */
-private val STAT_CELL = 32.dp
-private val TOTAL_CELL = 44.dp
+/** Column widths in sp, so the grid grows with the text: six equal stat columns, then a slightly wider Total. */
+internal const val STAT_CELL_SP = 32f
+internal const val TOTAL_CELL_SP = 46f
 private val STAT_HEADERS = listOf("HP", "Atk", "Def", "SpA", "SpD", "Spe")
 
+/** The seven column widths shared by the header and every row. */
+internal fun gridColumnWidths(cell: Float, total: Float, stats: Int = 6): List<Float> = List(stats) { cell } + total
+
+/** Left edge of each column from the grid's left edge: the header and the numbers under it read the same list. */
+internal fun gridColumnLefts(widths: List<Float>): List<Float> = widths.runningFold(0f) { x, w -> x + w }.dropLast(1)
+
 /**
- * The sample: rows as tall and as tightly spaced as the live lists are in each mode; Pro adds a small header over six number
- * cells and the total. The frame fills whatever height it is given and the rows sit centred in it. A type icon stands in for
- * the sprite: pictures are not downloaded yet during first run, and the icon draws offline.
+ * The sample: rows as tall and as tightly spaced as the live lists are in each mode. Pro is a table: a bold header on a tinted
+ * band over seven right-aligned columns, the same widths in every row. The frame fills whatever height it is given and the rows
+ * sit centred in it. A type icon stands in for the sprite: pictures are not downloaded during first run, and the icon draws offline.
  */
 @Composable
 private fun ViewSampleBlock() {
     val dense = LocalDenseTokens.current
     val pro = LocalProMode.current
     val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val widths = gridColumnWidths(STAT_CELL_SP, TOTAL_CELL_SP)
     PixelSurface(Modifier.fillMaxSize(), shape = PixelShapes.c4) {
         Column(
             Modifier.fillMaxWidth().align(Alignment.Center).padding(dense.cardPad),
             verticalArrangement = Arrangement.spacedBy(dense.cardGap, Alignment.CenterVertically),
         ) {
-            if (pro) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                STAT_HEADERS.forEach { StatCell(it, STAT_CELL, t.caption, muted) }
-                StatCell("Total", TOTAL_CELL, t.caption, muted)
-            }
+            if (pro) GridRow(
+                STAT_HEADERS + "Total", widths, t.bodyLarge.copy(fontWeight = FontWeight.Bold), MaterialTheme.colorScheme.onSurface,
+                Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(vertical = 4.dp),
+            )
             VIEW_SAMPLES.forEach { s ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = dense.spriteRowMin), verticalAlignment = Alignment.CenterVertically,
@@ -201,19 +208,35 @@ private fun ViewSampleBlock() {
                         Text(s.name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         StatBar(s.total / 6, s.total / 6)
                     }
-                    if (pro) {
-                        s.stats.forEach { StatCell("$it", STAT_CELL, t.numberDense, Color.Unspecified) }
-                        StatCell("${s.total}", TOTAL_CELL, t.numberDense, Color.Unspecified)
-                    } else Text("Speed ${s.speed}", style = t.numberDense, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    if (pro) GridCells((s.stats + s.total).map { "$it" }, widths, t.numberDense, Color.Unspecified)
+                    else GridCells(listOf("Speed ${s.speed}"), listOf(SPEED_CELL_SP), t.numberDense, Color.Unspecified)
                 }
             }
         }
     }
 }
 
+/** Default's one right-hand column: "Speed" and its number in the same fixed width on every row. */
+private const val SPEED_CELL_SP = 80f
+
+/** The header row: a spacer for the icon, name and bar, then the same cells the numbers use. */
 @Composable
-private fun StatCell(text: String, width: Dp, style: TextStyle, color: Color) =
-    Text(text, Modifier.width(width), style = style, color = color, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+private fun GridRow(cells: List<String>, widths: List<Float>, style: TextStyle, color: Color, modifier: Modifier) =
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.weight(1f))
+        GridCells(cells, widths, style, color)
+    }
+
+/** Right-aligned fixed-width cells. A Box aligns the text: Text's own textAlign does nothing with softWrap off. */
+@Composable
+private fun GridCells(cells: List<String>, widths: List<Float>, style: TextStyle, color: Color) {
+    val density = LocalDensity.current
+    cells.forEachIndexed { i, text ->
+        Box(Modifier.width(with(density) { widths[i].sp.toDp() }), contentAlignment = Alignment.CenterEnd) {
+            Text(text, style = style.copy(fontFeatureSettings = "tnum"), color = color, maxLines = 1, softWrap = false)
+        }
+    }
+}
 
 @Preview(name = "360 x 1.3", widthDp = 360, heightDp = 780, fontScale = 1.3f, showBackground = true)
 @Composable private fun ViewChoicePreviewLight() = PokiHelpTheme(darkTheme = false) { ViewChoiceScreen {} }
