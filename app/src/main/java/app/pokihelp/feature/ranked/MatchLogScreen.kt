@@ -76,6 +76,9 @@ import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SectionCard
@@ -240,29 +243,33 @@ fun MatchLogContent(
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             item(key = "head") {
-                SectionCard("Matches") {
-                    Text(header, style = MaterialTheme.pokiType.numberDense)
+                PixelCard(
+                    Modifier.fillMaxWidth(), kind = CardKind.Hero, band = MaterialTheme.colorScheme.outlineVariant,
+                    contentPadding = PaddingValues(start = 18.dp, top = 10.dp, end = 12.dp, bottom = 12.dp), contentGap = 8.dp,
+                ) {
+                    Text(header, style = MaterialTheme.pokiType.headline)
                     if (total >= NEAR_CAP) StatusBadge(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusBadge("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
                     if (state.error) StartFreshButton("match log", "your logged matches", onStartFresh)
                     if (state.unreadable > 0) StatusBadge("${state.unreadable} unreadable, kept as they are", PixelIcons.info, StatusTone.NEUTRAL)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
-                        PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
-                    }
+                    SegmentedControl(listOf(formatWord(format), "All formats"), if (allFormats) 1 else 0, { onAllFormats(it == 1) })
                     if (chips.isNotEmpty()) MatchTeamRow(chips, team, onTeam)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        PixelButton("Add match", onAdd, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Add"))
-                        PixelButton("Stats", onStats, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.MatchStats))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        PixelButton("Season goals", onSeasons, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, shorter = listOf("Season"))
-                        if (onTrack != null) PixelButton("Track battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.Tracker), shorter = listOf("Track"), spokenText = "Track a battle")
+                    PixelButton("Add match", onAdd, Modifier.fillMaxWidth(), icon = PixelIcons.plus, shorter = listOf("Add"))
+                }
+            }
+            item(key = "links") {
+                PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), contentGap = 0.dp) {
+                    ToolLinkRow(IconMeaning.MatchStats, "Stats", "Stats", onStats)
+                    PixelDivider()
+                    ToolLinkRow(IconMeaning.Seasons, "Season goals", "Season goals", onSeasons)
+                    if (onTrack != null) {
+                        PixelDivider()
+                        ToolLinkRow(IconMeaning.Tracker, "Track battle", "Track a battle", onTrack)
                     }
                 }
             }
             if (shown.isEmpty() && !state.error) item(key = "empty") {
-                EmptyState(BittoPose.NoTeams, "No matches yet", "Log a match after you play, or use the battle tracker.")
+                EmptyState(BittoPose.Happy, NO_MATCHES_TITLE, NO_MATCHES_BODY)
             }
             items(shown, key = { it.id }) { m -> MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
         }

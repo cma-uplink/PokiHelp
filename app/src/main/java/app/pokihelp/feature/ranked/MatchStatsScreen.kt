@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.SegmentedControl
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -131,16 +135,19 @@ fun MatchStatsContent(
                 .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
-            SectionCard("Overall") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
-                    PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
-                }
+            PixelCard(
+                Modifier.fillMaxWidth(), kind = CardKind.Hero, band = MaterialTheme.colorScheme.outlineVariant,
+                contentPadding = PaddingValues(start = 18.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
+            ) {
+                Text(overall, style = t.headline)
+                Text(
+                    statsContext(format, allFormats, team?.let { teamNameOf(matches, it, savedNames[it]) }), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SegmentedControl(listOf(formatWord(format), "All formats"), if (allFormats) 1 else 0, { onAllFormats(it == 1) })
                 if (chips.size > 1 || team != null) MatchTeamRow(chips, team, onTeam)
-                Text(overall, style = t.numberDense)
             }
             if (shown.isEmpty()) {
-                EmptyState(BittoPose.NoTeams, "No matches yet", "Log a match after you play, or use the battle tracker.")
+                EmptyState(BittoPose.Happy, NO_MATCHES_TITLE, NO_MATCHES_BODY)
                 return@Column
             }
             if (team == null && teams.size > 1) SectionCard("By team") {
