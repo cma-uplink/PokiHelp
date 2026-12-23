@@ -10,6 +10,7 @@ import app.pokihelp.core.data.UpdateResult
 import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.designsystem.mascot.MascotSetting
+import app.pokihelp.core.notify.NotifyKind
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,8 @@ class SettingsViewModel(
     private val downloadPictures: () -> Unit,
     /** Schedules or cancels the periodic alert job to match the switches (AppContainer.syncNotifyJobs); a lambda so tests need no Context. */
     private val syncNotifyJobs: suspend () -> Unit = {},
+    /** Forgets what a kind remembered (AppContainer.resetAlertState): a switch turned on starts from a silent baseline. */
+    private val resetAlertState: suspend (NotifyKind) -> Unit = {},
 ) : ViewModel() {
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** One-shot snackbar messages. */
@@ -45,12 +48,17 @@ class SettingsViewModel(
     fun setFormat(v: BattleFormat) = save { prefs.setFormat(v) }
     fun setProMode(v: Boolean) = save { prefs.setProMode(v) }
     fun setShowdownName(v: String) = save { prefs.setShowdownName(v) }
-    /** An alert switch: saved, then the job follows. Turning one on is asked for the notification permission first (the screen does that). */
-    private fun saveAlert(write: suspend () -> Boolean) { viewModelScope.launch { if (write()) syncNotifyJobs() else _messages.send("Couldn't save that setting. Try again.") } }
-    fun setNotifyUpdate(v: Boolean) = saveAlert { prefs.setNotifyUpdate(v) }
-    fun setNotifyRegulation(v: Boolean) = saveAlert { prefs.setNotifyRegulation(v) }
-    fun setNotifyWatchlist(v: Boolean) = saveAlert { prefs.setNotifyWatchlist(v) }
-    fun setNotifyTeams(v: Boolean) = saveAlert { prefs.setNotifyTeams(v) }
+    /** An alert switch: turning one on first forgets its old memory (a silent baseline), then it is saved, then the job follows. */
+    private fun saveAlert(kind: NotifyKind, on: Boolean, write: suspend () -> Boolean) {
+        viewModelScope.launch {
+            if (on) resetAlertState(kind)
+            if (write()) syncNotifyJobs() else _messages.send("Couldn't save that setting. Try again.")
+        }
+    }
+    fun setNotifyUpdate(v: Boolean) = saveAlert(NotifyKind.UPDATE, v) { prefs.setNotifyUpdate(v) }
+    fun setNotifyRegulation(v: Boolean) = saveAlert(NotifyKind.REGULATION, v) { prefs.setNotifyRegulation(v) }
+    fun setNotifyWatchlist(v: Boolean) = saveAlert(NotifyKind.WATCHLIST, v) { prefs.setNotifyWatchlist(v) }
+    fun setNotifyTeams(v: Boolean) = saveAlert(NotifyKind.TEAMS, v) { prefs.setNotifyTeams(v) }
     fun downloadPicturesNow() = downloadPictures()
     /** A one-off snackbar line from the screen (Report a problem with no browser). */
     fun say(message: String) { viewModelScope.launch { _messages.send(message) } }

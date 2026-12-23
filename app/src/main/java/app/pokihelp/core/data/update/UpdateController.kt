@@ -19,6 +19,8 @@ class UpdateController(
     private val enabled: Boolean,
     private val checkForUpdate: suspend (force: Boolean) -> AppUpdateResult,
     private val scope: CoroutineScope,
+    /** The cached newer release, for when the network check fails (AppUpdateChecker.cachedNewer). */
+    private val cachedRelease: suspend () -> AppRelease? = { null },
 ) {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
@@ -40,7 +42,11 @@ class UpdateController(
      * Null when none, when the check failed, and in builds with the updater off.
      */
     suspend fun checkRelease(): AppRelease? =
-        if (!enabled) null else (checkForUpdate(false) as? AppUpdateResult.Available)?.release
+        if (!enabled) null else when (val r = checkForUpdate(false)) {
+            is AppUpdateResult.Available -> r.release
+            AppUpdateResult.Failed -> cachedRelease() // offline: the last release the job or a check found
+            AppUpdateResult.UpToDate -> null
+        }
 
     fun dismiss() {
         _state.value = UpdateState.Idle

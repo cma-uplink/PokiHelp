@@ -32,7 +32,7 @@ fun teamNotificationId(teamId: String): Int = 710_400 + (teamId.hashCode() and 0
 /** A request code per target (and team), so the extras of one pending intent never overwrite another's. */
 fun requestCodeOf(target: LaunchTarget?): Int = when (target) {
     null -> 7100
-    LaunchTarget.UpdateDialog -> 7101
+    is LaunchTarget.UpdateDialog -> 7101
     LaunchTarget.Regulation -> 7102
     LaunchTarget.Meta -> 7103
     is LaunchTarget.Team -> 710_400 + (target.teamId.hashCode() and 0xFFFF)
@@ -64,7 +64,8 @@ object Notifier {
     }
 
     /** Posts nothing when notifications are off or not allowed. Never throws. */
-    fun post(context: Context, kind: NotifyKind, title: String, text: String, tap: PendingIntent?, id: Int = kind.notificationId) {
+    /** [source]: where the facts come from and when (shown under the text), for alerts about data. */
+    fun post(context: Context, kind: NotifyKind, title: String, text: String, tap: PendingIntent?, id: Int = kind.notificationId, source: String? = null) {
         if (!canNotify(context)) return
         ensureChannels(context)
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -72,7 +73,7 @@ object Notifier {
             .setSmallIcon(R.drawable.ic_stat_wardeko)
             .setContentTitle(title)
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (source == null) text else "$text\n$source"))
             .setContentIntent(tap)
             .setAutoCancel(true)
             .build()
@@ -84,6 +85,7 @@ object Notifier {
         val intent = Intent(context, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (target != null) {
             intent.action = LaunchTarget.actionOf(target)
+            if (target is LaunchTarget.UpdateDialog) target.versionCode?.let { intent.putExtra(LaunchTarget.EXTRA_VERSION, it) }
             if (target is LaunchTarget.Team) {
                 intent.putExtra(LaunchTarget.EXTRA_TEAM, target.teamId)
                 target.threatId?.let { intent.putExtra(LaunchTarget.EXTRA_THREAT, it) }

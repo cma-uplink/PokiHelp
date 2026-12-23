@@ -242,8 +242,10 @@ fun SettingsContent(
         }
         item {
             SettingsGroup("Alerts", IconMeaning.Update, wide) {
-                SwitchSettingRow("New version", "When a new Wardeko is out. Tap to update", notifyUpdate) { onNotify(NotifyKind.UPDATE, it) }
-                PixelDivider()
+                if (updaterEnabled) { // debug builds have no updater to announce
+                    SwitchSettingRow("New version", "When a new Wardeko is out. Tap to update", notifyUpdate) { onNotify(NotifyKind.UPDATE, it) }
+                    PixelDivider()
+                }
                 SwitchSettingRow("New regulation", "When a new regulation starts", notifyRegulation) { onNotify(NotifyKind.REGULATION, it) }
                 PixelDivider()
                 SwitchSettingRow("Watchlist", "Big rank moves of your favourites and team Pokémon, plus a Monday summary", notifyWatchlist) { onNotify(NotifyKind.WATCHLIST, it) }
@@ -264,8 +266,8 @@ fun SettingsContent(
     }
 }
 
-/** Under the Alerts switches: the job is best effort, and sets are never fetched in the background. */
-internal const val ALERTS_NOTE = "Checks run about twice a day while Wardeko is installed. They fetch only the daily rankings."
+/** Under the Alerts switches: the job is best effort (the system may delay it); it never fetches sets. */
+internal const val ALERTS_NOTE = "Checks about every 12 hours for a new version and new rankings. Uses little data."
 
 /** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
 internal val mascotLabels = listOf("Lively", "Quiet", "Off")

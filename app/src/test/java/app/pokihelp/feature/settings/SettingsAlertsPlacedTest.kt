@@ -41,6 +41,15 @@ class SettingsAlertsPlacedTest {
         for (s in listOf("fun setNotifyUpdate", "fun setNotifyRegulation", "fun setNotifyWatchlist", "fun setNotifyTeams", "syncNotifyJobs()")) assertTrue(s, s in vm)
     }
 
+    @Test fun theNoteIsAccurateAndAlertSwitchesLiveInTheirOwnBackupExcludedFile() {
+        assertTrue("Checks about every 12 hours for a new version and new rankings. Uses little data." in screen)
+        assertFalse("fetch only" in screen)
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        assertTrue("@xml/data_extraction_rules" in manifest && "@xml/backup_rules" in manifest)
+        for (f in listOf("backup_rules", "data_extraction_rules")) assertTrue(File("src/main/res/xml/$f.xml").readText().contains("datastore/alerts.preferences_pb"))
+        assertTrue("alertsDataStore" in File("src/main/java/app/pokihelp/AppContainer.kt").readText())
+    }
+
     @Test fun rowsKeepFortyEightDpTargetsAndPlainWords() {
         val rows = File(dir + "SettingsRows.kt").readText()
         assertTrue("heightIn(min = 48.dp)" in rows)

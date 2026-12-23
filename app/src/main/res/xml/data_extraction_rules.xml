@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: the alert switches are not backed up or transferred, so a new phone starts with them off. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/alerts.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/alerts.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>
