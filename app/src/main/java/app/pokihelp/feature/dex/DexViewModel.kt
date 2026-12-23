@@ -27,9 +27,10 @@ class DexViewModel : ViewModel() {
         if (it.tab == DexTab.POKEMON) it.copy(pokemonTypes = ALL_TYPES.filter(types::contains).take(MAX_POKEMON_TYPES)) else it.copy(moveTypes = types)
     }
     fun onCategory(c: String) = _filters.update { it.copy(categories = it.categories.toggle(c)) }
+    fun onKind(k: MoveKind) = _filters.update { it.copy(kinds = it.kinds.toggled(k)) }
     fun onOwnedOnly() = _filters.update { it.copy(ownedOnly = !it.ownedOnly) }
     fun onFavouritesOnly() = _filters.update { it.copy(favouritesOnly = !it.favouritesOnly) }
-    fun clearFilters() = _filters.update { it.copy(query = "", pokemonTypes = emptyList(), moveTypes = emptySet(), categories = emptySet(), ownedOnly = false, favouritesOnly = false) }
+    fun clearFilters() = _filters.update { it.copy(query = "", pokemonTypes = emptyList(), moveTypes = emptySet(), categories = emptySet(), kinds = emptySet(), ownedOnly = false, favouritesOnly = false) }
 
     private fun Set<String>.toggle(v: String) = if (v in this) this - v else this + v
 }

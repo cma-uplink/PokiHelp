@@ -70,6 +70,9 @@ internal enum class PassEnd { Complete, SomeFailed, Stopped }
 internal fun neededIds(data: GameData): List<String> =
     spriteIds(data).let { ids -> (ids + ids.mapNotNull(OwnSprites::baseOf)).filter(::isSafeSpriteId).distinct() }
 
+/** The total Download now's progress counts for [data] (every form, HOME renders included), known before any pass runs. */
+fun offlinePictureCount(data: GameData): Int = neededIds(data).size * FULL_PICTURES_PER_FORM
+
 /**
  * Saves the pictures the app needs offline by itself (no screen, no tap), on unmetered networks: the pixel sprites, and for
  * forms with none their ani still and HOME render. Download now also saves every other HOME render, on any network.

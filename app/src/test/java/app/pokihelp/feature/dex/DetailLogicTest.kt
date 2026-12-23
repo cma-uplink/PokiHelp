@@ -2,6 +2,7 @@ package app.pokihelp.feature.dex
 
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.MetaFixtures.format
@@ -64,14 +65,6 @@ class DetailLogicTest {
     }
 
     @Test fun natureEdits() {
-        assertEquals(Stat.ATK to null, withNatureMod(null, null, Stat.ATK, 1))
-        assertEquals(Stat.ATK to Stat.SPA, withNatureMod(Stat.ATK, null, Stat.SPA, -1))
-        assertEquals(null to Stat.SPA, withNatureMod(Stat.ATK, Stat.SPA, Stat.ATK, 0))
-        assertEquals(Stat.SPA to null, withNatureMod(Stat.ATK, Stat.SPA, Stat.SPA, 1)) // +10% moves onto the −10% stat, which clears it
-        assertEquals(Stat.ATK to null, withNatureMod(Stat.ATK, null, Stat.HP, -1)) // natures never touch HP
-        assertEquals(1, natureMod(Stat.ATK, Stat.SPA, Stat.ATK))
-        assertEquals(-1, natureMod(Stat.ATK, Stat.SPA, Stat.SPA))
-        assertEquals(0, natureMod(Stat.ATK, Stat.SPA, Stat.DEF))
         assertEquals(Nature.ADAMANT, natureOf(Stat.ATK, Stat.SPA))
         assertNull(natureOf(Stat.ATK, null))
     }
@@ -102,8 +95,8 @@ class DetailLogicTest {
 
     @Test fun abilitiesAndMegaNotes() {
         assertEquals(
-            listOf("Sand Veil" to AbilitySlot.FIRST, "Rough Skin" to AbilitySlot.HIDDEN),
-            abilityRows(data, sp("garchomp")).map { it.name to it.slot },
+            listOf("Sand Veil", "Rough Skin"),
+            abilityRows(data, sp("garchomp")).map { it.name },
         )
         val group = formGroup(data, sp("garchomp"))
         assertEquals(
@@ -120,6 +113,11 @@ class DetailLogicTest {
             listOf("sharpedo" to AbilitySlot.FIRST, "garchomp" to AbilitySlot.HIDDEN),
             abilityHolders(data, "roughskin").map { it.first.id to it.second },
         )
+    }
+
+    @Test fun repeatedAbilityListedOnce() {
+        assertEquals(listOf("levitate"), abilityIds(Abilities(slot0 = "levitate", hidden = "levitate")))
+        assertEquals(listOf("a", "b", "c"), abilityIds(Abilities(slot0 = "a", slot1 = "b", hidden = "c")))
     }
 
     @Test fun learnersSkipMegasAndBattleFormes() {
@@ -232,5 +230,18 @@ class DetailLogicTest {
         assertEquals("garchompmega", s.inputs.openedId)
         assertEquals(s.moves.size, s.shownMoves.size)
         assertTrue("Dragon" in s.moveTypes && "Ice" !in s.moveTypes)
+    }
+
+    /** Kinds narrow the Type/Category list; the kind chips count within that list, not the whole learnset. */
+    @Test fun buildDetailFiltersKindsWithinTypeAndCategory() {
+        val inputs = DetailInputs("sylveon", categories = setOf("Special"), kinds = setOf(MoveKind.SOUND))
+        val s = buildDetail(inputs, data, DetailMeta(true, usage, null), emptySet(), emptySet())
+        val special = s.moves.filter { it.category == "Special" }
+        assertTrue(s.shownMoves.isNotEmpty())
+        assertTrue(s.shownMoves.all { MoveKind.SOUND.matches(it) && it.category == "Special" })
+        assertEquals(special.count(MoveKind.SOUND::matches), s.shownMoves.size)
+        assertEquals(kindChips(special, inputs.kinds, doubles = true), s.kindChips)
+        // Counted from the Special list: a Status sound move (if any) is not in the Sound chip's count.
+        assertEquals(special.count(MoveKind.SOUND::matches), s.kindChips.first { it.first == MoveKind.SOUND }.second)
     }
 }

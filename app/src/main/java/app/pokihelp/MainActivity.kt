@@ -31,7 +31,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) intent?.let { Shortcut.fromLaunch(it.action, it.flags) }?.let(shortcuts::trySend)
         // A shared team or pokepast.es link; not again after rotation (the preview already has it).
         if (savedInstanceState == null) incomingText(intent)?.let { container.incoming.value = it }
+        // An update over an older install skips the first-run screens: the UI checks these times where it loads the flags.
+        val info = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
+        val firstInstall = info?.firstInstallTime ?: 0L
+        val lastUpdate = info?.lastUpdateTime ?: 0L
         val shortcutFlow = shortcuts.receiveAsFlow()
-        setContent { PokiHelpAppUi(container, shortcutFlow) }
+        setContent { PokiHelpAppUi(container, shortcutFlow, firstInstall, lastUpdate) }
     }
 }

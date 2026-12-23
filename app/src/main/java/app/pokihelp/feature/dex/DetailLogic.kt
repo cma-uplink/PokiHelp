@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -41,7 +42,7 @@ val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 
 /** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill). */
 data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int)
-data class AbilityRow(val id: String, val name: String, val desc: String, val slot: AbilitySlot)
+data class AbilityRow(val id: String, val name: String, val desc: String)
 /**
  * What the Usage tab needs from the meta files, live: the app's format and both files. [shown] is MetaRepository.shownUsage
  * for that format; the Smogon [usage] stays for its sets while live ones load or when they fail.
@@ -100,9 +101,11 @@ data class DetailInputs(
     val sp: Stats = Stats.ZERO,
     val plus: Stat? = null,
     val minus: Stat? = null,
+    val picked: Nature? = null, // the nature last picked, kept so a neutral one (Docile...) shows as itself; plus/minus follow it
     val spStat: Stat = Stat.ATK,
     val moveType: String? = null,
     val categories: Set<String> = emptySet(),
+    val kinds: Set<MoveKind> = emptySet(),
     val openedId: String = speciesId, // shared-element key: stays the opened species while the form changes
 )
 
@@ -127,6 +130,7 @@ data class DetailUiState(
     val canOpenInCalc: Boolean,
     val favorite: Boolean,
     val usageLoading: Boolean = false, // true until the meta files and the format have been read once
+    val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the Kind sheet: counts over the Type and Category result
 ) {
     /** The base form's id: favourites and the form switcher hang off it. */
     val rootId: String get() = group.first().id
@@ -144,24 +148,6 @@ fun formGroup(data: GameData, species: Species): List<Species> {
 fun formLabel(species: Species): String = if (!species.isMega) "Base" else species.forme.orEmpty().replace('-', ' ')
 
 fun dexNumber(num: Int): String = String.format(Locale.ROOT, "#%04d", num)
-
-/** Sets [stat] to +10% ([mod] 1), −10% (-1) or neutral (0). HP is never changed by a nature. */
-fun withNatureMod(plus: Stat?, minus: Stat?, stat: Stat, mod: Int): Pair<Stat?, Stat?> {
-    if (stat == Stat.HP) return plus to minus
-    val p = if (plus == stat) null else plus
-    val m = if (minus == stat) null else minus
-    return when (mod) {
-        1 -> stat to m
-        -1 -> p to stat
-        else -> p to m
-    }
-}
-
-fun natureMod(plus: Stat?, minus: Stat?, stat: Stat): Int = when (stat) {
-    plus -> 1
-    minus -> -1
-    else -> 0
-}
 
 /** The real nature for a +/− pair, or null while only one side is set. */
 fun natureOf(plus: Stat?, minus: Stat?): Nature? =
@@ -188,8 +174,8 @@ fun learnsetMoves(data: GameData, species: Species): List<Move> =
         .sortedWith(compareBy({ it.category == "Status" }, { it.type !in species.types }, { -it.power }, { it.name }))
 
 /** No type and no categories selected means "all". */
-fun filterMoves(moves: List<Move>, type: String?, categories: Set<String>): List<Move> =
-    moves.filter { (type == null || it.type == type) && (categories.isEmpty() || it.category in categories) }
+fun filterMoves(moves: List<Move>, type: String?, categories: Set<String>, kinds: Set<MoveKind> = emptySet()): List<Move> =
+    filterKinds(moves.filter { (type == null || it.type == type) && (categories.isEmpty() || it.category in categories) }, kinds)
 
 fun abilitySlot(species: Species, abilityId: String): AbilitySlot? = when (abilityId) {
     species.abilities.slot0 -> AbilitySlot.FIRST
@@ -198,11 +184,12 @@ fun abilitySlot(species: Species, abilityId: String): AbilitySlot? = when (abili
     else -> null
 }
 
-fun abilityRows(data: GameData, species: Species): List<AbilityRow> = with(species.abilities) {
-    listOfNotNull(slot0 to AbilitySlot.FIRST, slot1?.let { it to AbilitySlot.SECOND }, hidden?.let { it to AbilitySlot.HIDDEN })
-}.map { (id, slot) ->
+/** Every ability of the species in slot order (0, 1, H), each once: in Champions they are equal choices, so slots are never named. */
+fun abilityIds(abilities: Abilities): List<String> = listOfNotNull(abilities.slot0, abilities.slot1, abilities.hidden).distinct()
+
+fun abilityRows(data: GameData, species: Species): List<AbilityRow> = abilityIds(species.abilities).map { id ->
     val a = data.abilitiesById[id]
-    AbilityRow(id, a?.name ?: id, a?.desc.orEmpty(), slot)
+    AbilityRow(id, a?.name ?: id, a?.desc.orEmpty())
 }
 
 /** Megas stay (their ability is their own); battle-only formes would only repeat their base. */
@@ -310,6 +297,8 @@ fun buildDetail(
     val species = data.speciesById.getValue(inputs.speciesId)
     val group = formGroup(data, species)
     val moves = learnsetMoves(data, species)
+    // Type and Category first, once: the shown list narrows it by kind, and the kind chips count within it.
+    val typed = filterMoves(moves, inputs.moveType, inputs.categories)
     return DetailUiState(
         inputs = inputs,
         species = species,
@@ -323,7 +312,8 @@ fun buildDetail(
         maxSpTotal = data.rules.maxSpTotal,
         matchups = matchupGroups(data.typeChart, species),
         moves = moves,
-        shownMoves = filterMoves(moves, inputs.moveType, inputs.categories),
+        shownMoves = filterKinds(typed, inputs.kinds),
+        kindChips = kindChips(typed, inputs.kinds, meta.doubles),
         moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),

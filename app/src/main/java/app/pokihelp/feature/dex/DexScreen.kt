@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pokihelp.core.data.Ability
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -81,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
@@ -118,8 +120,10 @@ fun DexScreen(
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
     val favourites by container.preferences.favoriteSpecies.collectAsStateWithLifecycle(emptySet())
     val shinySpecies by container.preferences.shinySpecies.collectAsStateWithLifecycle(emptySet())
+    val doubles by remember(container) { container.preferences.format.map { it == BattleFormat.DOUBLES }.distinctUntilChanged() }.collectAsStateWithLifecycle(true)
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
+        onKind = vm::onKind, doubles = doubles,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
         onOpenAbility = onOpenAbility, onOpenItem = onOpenItem, favourites = favourites, onFavouritesOnly = vm::onFavouritesOnly,
@@ -152,6 +156,8 @@ fun DexContent(
     favourites: Set<String> = emptySet(), // starred ids: the Favourites chip
     onFavouritesOnly: () -> Unit = {},
     shinySpecies: Set<String> = emptySet(), // Dex rows the user keeps shiny: the row sprite shows it
+    onKind: (MoveKind) -> Unit = {},
+    doubles: Boolean = true, // the Kind sheet lists the spread kinds only in Doubles
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
@@ -195,7 +201,7 @@ fun DexContent(
     val showHeads = !rows.isEmpty && (pokemonTab || f.tab == DexTab.MOVES)
     val headsKind = if (pokemonTab) DexHead.POKEMON else DexHead.MOVES
     val valueHead = dexValueHead(f.sort)
-    val filterCount = if (pokemonTab) dexFilterCount(filters, f) else f.moveTypes.size + f.categories.size
+    val filterCount = if (pokemonTab) dexFilterCount(filters, f) else f.moveTypes.size + f.categories.size + f.kinds.size
     // One head per grid column, each over its own column (the grid's gap is 16 dp).
     val heads: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
@@ -237,7 +243,7 @@ fun DexContent(
                         }
                         DexActiveChips(
                             filters, { onQuery(removeToken(f.query, it)) },
-                            activeChips(f, filters, onTypes, onOwnedOnly, onFavouritesOnly, onCategory),
+                            activeChips(f, filters, onTypes, onOwnedOnly, onFavouritesOnly, onCategory, onKind),
                         )
                         emptyStatRange(filters)?.let { stat ->
                             Row(Modifier.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -284,6 +290,10 @@ fun DexContent(
     when (sheet) {
         FilterKind.SORT -> PickSheet("Sort by", SORTS.mapIndexed { i, s -> s.first to SORT_SPOKEN[i] }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
         FilterKind.CATEGORY -> PickSheet("Move category", CATEGORIES.map { it to it }, { it in f.categories }, { sheet = null }, onPick = onCategory)
+        FilterKind.KIND -> {
+            val chips = remember(data, f.moveTypes, f.categories, f.kinds, doubles) { kindChips(filterMoves(data.moves, DexFilters(moveTypes = f.moveTypes, categories = f.categories)), f.kinds, doubles) }
+            PickSheet("Move kind", chips.map { (k, n) -> k to "${k.label} $n" }, { it in f.kinds }, { sheet = null }, onPick = onKind)
+        }
         FilterKind.ALL -> ActionSheet("Filter Pokémon", listOfNotNull(
             SheetAction("Type", PixelIcons.plus, f.pokemonTypes.joinToString().ifEmpty { null }) { sheet = FilterKind.TYPE },
             SheetAction("Stat", PixelIcons.plus, "Speed at least 100") { sheet = FilterKind.STAT },
@@ -298,6 +308,7 @@ fun DexContent(
             ActionSheet("Filter moves", listOf(
                 SheetAction("Type", PixelIcons.plus, f.moveTypes.joinToString().ifEmpty { null }) { sheet = FilterKind.TYPE },
                 SheetAction("Category", PixelIcons.plus, categoryLabel(cats).takeIf { cats.isNotEmpty() }) { sheet = FilterKind.CATEGORY },
+                SheetAction("Kind", PixelIcons.plus, kindLabel(f.kinds)) { sheet = FilterKind.KIND },
             )) { if (sheet == FilterKind.MOVE_FILTERS) sheet = null }
         }
         FilterKind.TYPE -> TypePickerSheet(if (pokemonTab) f.pokemonTypes.toSet() else f.moveTypes, if (pokemonTab) MAX_POKEMON_TYPES else ALL_TYPES.size) { onTypes(it); sheet = null }
@@ -318,7 +329,7 @@ fun DexContent(
 }
 
 /** Which chip-bar picker is open. */
-private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, ALL, MOVE_FILTERS }
+private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, KIND, ALL, MOVE_FILTERS }
 
 /** Filters on the Pokémon list: the query's, the picked types, Owned and Favourites. */
 internal fun dexFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = filters.size + f.pokemonTypes.size + listOf(f.ownedOnly, f.favouritesOnly).count { it }

@@ -60,6 +60,8 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val proModeKey = booleanPreferencesKey("pro_mode")
     private val showdownNameKey = stringPreferencesKey("showdown_name")
     private val teamTabsKey = stringPreferencesKey("team_tabs")
+    private val formatAskedKey = booleanPreferencesKey("format_asked")
+    private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -120,6 +122,23 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     }
 
     suspend fun clearRecentSearches() = edit { it.remove(recentSearchesKey) }
+
+    /** First-run screens already answered: the format question, then the offline-pictures offer. */
+    val formatAsked: Flow<Boolean> = data.map { it[formatAskedKey] ?: false }.distinctUntilChanged()
+    val picturesOffered: Flow<Boolean> = data.map { it[picturesOfferedKey] ?: false }.distinctUntilChanged()
+    suspend fun setFormatAsked() = edit { it[formatAskedKey] = true }
+    suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
+
+    /** An updating user has used the app already: skips both first-run screens, but only when neither key exists yet. */
+    suspend fun markFirstRunDoneForUpgrade() {
+        val now = data.first()
+        if (now[formatAskedKey] != null || now[picturesOfferedKey] != null) return // the usual launch: no write
+        markFirstRunDoneForUpgradeEdit()
+    }
+
+    private suspend fun markFirstRunDoneForUpgradeEdit() = edit { p ->
+        if (p[formatAskedKey] == null && p[picturesOfferedKey] == null) { p[formatAskedKey] = true; p[picturesOfferedKey] = true }
+    }
 
     suspend fun setFormat(v: BattleFormat) = edit { it[formatKey] = v.name }
     suspend fun setThemeMode(v: ThemeMode) = edit { it[themeKey] = v.name }
