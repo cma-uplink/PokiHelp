@@ -19,6 +19,8 @@ class AppUpdateChecker(
     private val url: String,
     private val currentVersionCode: Int,
     private val dir: File,
+    /** The release's `update.json` (no API quota, so it works on phone networks); tried first. Null = API only. */
+    private val updateJsonUrl: String? = null,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val mutex = Mutex()
@@ -34,13 +36,13 @@ class AppUpdateChecker(
                 val body = if (!force && recent && cache.exists()) {
                     cache.readText()
                 } else {
-                    fetcher.fetch(url)?.also {
+                    fetchBody()?.also {
                         dir.mkdirs()
                         cache.writeText(it)
                         stamp.writeText(now().toString())
                     }
                 }
-                val release = body?.let(::parseRelease) ?: return@withContext AppUpdateResult.Failed
+                val release = body?.let(::parseAny) ?: return@withContext AppUpdateResult.Failed
                 if (release.versionCode > currentVersionCode) AppUpdateResult.Available(release)
                 else AppUpdateResult.UpToDate
             } catch (e: CancellationException) {
@@ -50,6 +52,18 @@ class AppUpdateChecker(
             }
         }
     }
+
+    /** `update.json` first; the GitHub API on any failure (network, 403, garbage). Only a body that parses is returned. */
+    private suspend fun fetchBody(): String? {
+        updateJsonUrl?.let { u ->
+            val b = try { fetcher.fetch(u) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (b != null && parseUpdateJson(b) != null) return b
+        }
+        return fetcher.fetch(url)
+    }
+
+    /** Cached bodies may be either shape. */
+    private fun parseAny(body: String): AppRelease? = parseUpdateJson(body) ?: parseRelease(body)
 
     companion object { const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L }
 }

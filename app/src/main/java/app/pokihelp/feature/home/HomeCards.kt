@@ -66,7 +66,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -135,11 +134,10 @@ import app.pokihelp.core.designsystem.AppIconSize
 
 internal fun UpdateState.shownRelease(): AppRelease? = (this as? UpdateState.Available)?.release
 
-/** A newer Bitto: opens its GitHub release page in the browser, where the APK is downloaded and installed by hand. */
+/** A newer Wardeko: "Update now" opens the update dialog, which downloads, checks and installs it inside the app. */
 @Composable
-fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier) {
     val release = update.shownRelease() ?: return
-    val uri = LocalUriHandler.current
     var expanded by remember { mutableStateOf(false) }
     val t = MaterialTheme.pokiType
     // A flat neutral card, not gold: gold stays with Home's one main action.
@@ -153,13 +151,14 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = 
             Text(release.notes, style = t.body, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
             PixelButton(if (expanded) "Show less" else "What's new", { expanded = !expanded }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact)
         }
-        PixelButton("Open download page", { runCatching { uri.openUri(release.pageUrl) } }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
+        // Neutral too: the dialog it opens holds the gold button.
+        PixelButton("Update now", onOpenUpdate, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Update ${AppIdentity.APP_NAME} now")
         Text(UPDATE_HOW_TO, style = t.body)
     }
 }
 
 /** Under the update button, on Home and in Settings. */
-const val UPDATE_HOW_TO = "Download the APK there and open it to update. Your teams stay."
+const val UPDATE_HOW_TO = "It downloads here, then Wardeko restarts on the new version. Your teams stay."
 
 private val GRADE_TILE = 48.dp
 private val LINE = 48.dp

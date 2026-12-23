@@ -1,0 +1,156 @@
+package app.pokihelp.feature.update
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.BuildConfig
+import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.data.update.ApkUpdater
+import app.pokihelp.core.data.update.AppRelease
+import app.pokihelp.core.data.update.UpdateController
+import app.pokihelp.core.data.update.UpdateRun
+import app.pokihelp.core.data.update.UpdateState
+import app.pokihelp.core.data.update.canInstallUpdates
+import app.pokihelp.core.data.update.installPermissionIntent
+import app.pokihelp.core.data.update.isTrustedReleaseUrl
+import app.pokihelp.core.data.update.shouldShowUpdateDialog
+import kotlinx.coroutines.launch
+
+/**
+ * Who asked for the update dialog, and the release it shows. Kept across rotation; [shownThisLaunch] makes the automatic
+ * dialog appear at most once per launch, and a dialog opened by hand (Home card, Settings) counts as that one.
+ */
+@Stable
+class UpdateDialogRequests(
+    open: Boolean = false, checkAsked: Boolean = false, shownThisLaunch: Boolean = false, release: AppRelease? = null,
+) {
+    var open by mutableStateOf(open)
+    /** Settings' "Check app" is running: an Available answer opens the dialog. */
+    var checkAsked by mutableStateOf(checkAsked)
+    var shownThisLaunch by mutableStateOf(shownThisLaunch)
+    /** The release last offered. Saved, so the dialog stays after rotation even when the check's answer is gone (card dismissed). */
+    var release by mutableStateOf(release)
+
+    /** Opens the dialog (the Home card's and Settings' "Update now"). */
+    fun show() {
+        shownThisLaunch = true
+        open = true
+    }
+
+    companion object {
+        val Saver = listSaver<UpdateDialogRequests, Any?>(
+            save = {
+                val r = it.release
+                listOf(it.open, it.checkAsked, it.shownThisLaunch, r?.versionName, r?.versionCode, r?.notes, r?.pageUrl, r?.apkUrl, r?.apkSize, r?.sha256)
+            },
+            restore = { v ->
+                val release = (v[3] as String?)?.let { name ->
+                    AppRelease(name, v[4] as Int, v[5] as String, v[6] as String, v[7] as String?, v[8] as Long, v[9] as String?)
+                }
+                UpdateDialogRequests(v[0] as Boolean, v[1] as Boolean, v[2] as Boolean, release)
+            },
+        )
+    }
+}
+
+@Composable
+fun rememberUpdateDialogRequests(): UpdateDialogRequests = rememberSaveable(saver = UpdateDialogRequests.Saver) { UpdateDialogRequests() }
+
+/**
+ * Hosts the update dialog above the app. The caller composes it only after first run; [dataReady] is true once the game data
+ * has loaded, and only then may the dialog open on its own (when [shouldShowUpdateDialog] says so, once per launch).
+ * Closing before a download counts as Later (3 days); after, it only hides the dialog and the download carries on.
+ * The download's progress is never read here: the dialog's progress part reads it, so a tick redraws only that part.
+ */
+@Composable
+fun UpdateDialogHost(
+    controller: UpdateController,
+    updater: ApkUpdater,
+    prefs: Preferences,
+    requests: UpdateDialogRequests,
+    dataReady: Boolean,
+) {
+    val context = LocalContext.current
+    val uri = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val update by controller.state.collectAsStateWithLifecycle()
+    val run = updater.state.collectAsStateWithLifecycle() // a State, read lazily below
+    val answers by prefs.updatePrompt.collectAsStateWithLifecycle(null)
+    val canInstall = remember { mutableStateOf(canInstallUpdates(context)) }
+    // "Allow updates" was tapped: back from Android's screen with the permission given, the install carries on by itself.
+    var awaitingAllow by rememberSaveable { mutableStateOf(false) }
+    val available = (update as? UpdateState.Available)?.release
+    val readyRelease by remember { derivedStateOf { (run.value as? UpdateRun.Ready)?.release } }
+    val latest = available ?: readyRelease
+    LaunchedEffect(latest) { if (latest != null) requests.release = latest }
+    val state = remember(run, canInstall) { { updateDialogState(run.value, canInstall.value) } }
+
+    LifecycleResumeEffect(updater) {
+        canInstall.value = canInstallUpdates(context)
+        if (awaitingAllow && canInstall.value && updater.state.value is UpdateRun.Ready) {
+            awaitingAllow = false
+            updater.install()
+        }
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(dataReady, available, answers) {
+        val a = answers ?: return@LaunchedEffect // not loaded yet: a skipped version must never flash up
+        if (!dataReady || requests.shownThisLaunch) return@LaunchedEffect
+        if (shouldShowUpdateDialog(System.currentTimeMillis(), a.lastPrompt, a.skippedCode, available, BuildConfig.VERSION_CODE)) requests.show()
+    }
+    LaunchedEffect(update) {
+        if (!requests.checkAsked) return@LaunchedEffect
+        when (update) {
+            is UpdateState.Available -> { requests.checkAsked = false; requests.show() }
+            UpdateState.UpToDate, is UpdateState.Failed -> requests.checkAsked = false
+            UpdateState.Idle, UpdateState.Checking -> Unit
+        }
+    }
+
+    val r = requests.release ?: latest ?: return
+    if (!requests.open) return
+    // The last fallback, and only ever this repo's own release page.
+    fun openPage() {
+        if (!isTrustedReleaseUrl(r.pageUrl)) return
+        try { uri.openUri(r.pageUrl) } catch (ignored: Exception) { } // no browser: the dialog stays as it is
+    }
+    fun close(later: Boolean) {
+        requests.open = false
+        awaitingAllow = false // closed without coming back allowed: a later resume must not install by surprise
+        if (later) scope.launch { prefs.setUpdateLater(System.currentTimeMillis()) }
+    }
+    UpdateDialog(
+        r, state,
+        UpdateDialogActions(
+            onUpdateNow = { updater.start(r) },
+            onCancel = updater::cancel,
+            onInstall = { if (!updater.install()) canInstall.value = canInstallUpdates(context) },
+            onAllow = {
+                awaitingAllow = true
+                if (runCatching { context.startActivity(installPermissionIntent(context)) }.isFailure) awaitingAllow = false
+            },
+            onRetry = { updater.start(r) },
+            onOpenPage = ::openPage,
+            onLater = { close(later = true) },
+            onSkip = {
+                updater.cancel()
+                controller.dismiss()
+                scope.launch { prefs.setUpdateSkipped(r.versionCode) }
+                close(later = false)
+            },
+            onHide = { close(later = false) },
+        ),
+    )
+}

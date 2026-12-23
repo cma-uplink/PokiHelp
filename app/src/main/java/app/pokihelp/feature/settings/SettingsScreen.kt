@@ -1,5 +1,12 @@
 package app.pokihelp.feature.settings
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.pokihelp.core.notify.Notifier
+import app.pokihelp.core.notify.NotifyKind
 import app.pokihelp.AppIdentity
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
@@ -17,6 +24,7 @@ import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.replay.REPLAY_READY
 import app.pokihelp.feature.teams.PixelTextBox
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,7 +73,10 @@ import app.pokihelp.core.designsystem.screenPadding
 private val themeLabels = listOf("System", "Light", "Dark")
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {}) {
+fun SettingsScreen(
+    vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
+    onOpenUpdate: () -> Unit, onAppCheckAsked: () -> Unit,
+) {
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
@@ -78,20 +89,73 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
     val damage by vm.prefs.damage.collectAsStateWithLifecycle(SettingsDamage.NONE)
     val showdownName by vm.prefs.showdownName.collectAsStateWithLifecycle(null)
+    val notifyUpdate by vm.prefs.notifyUpdate.collectAsStateWithLifecycle(false)
+    val notifyRegulation by vm.prefs.notifyRegulation.collectAsStateWithLifecycle(false)
+    val notifyWatchlist by vm.prefs.notifyWatchlist.collectAsStateWithLifecycle(false)
+    val notifyTeams by vm.prefs.notifyTeams.collectAsStateWithLifecycle(false)
+    val alerts = rememberAlertsFlow(vm)
     SettingsContent(
         theme = theme, format = format,
         dataText = data?.let { "${it.dataVersion} · ${it.regulation}" } ?: "Loading…",
         dataCheck = dataCheck, update = update, updaterEnabled = BuildConfig.UPDATER_ENABLED,
         versionName = BuildConfig.VERSION_NAME,
         onTheme = vm::setTheme, onFormat = vm::setFormat,
-        onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true) },
+        onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true); onAppCheckAsked() },
         modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow, onStopPictures = vm::stopPictures,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
         onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
         onOpenTerms = onOpenTerms, onOpenPrivacy = onOpenPrivacy,
-        mascot = mascot, onMascot = vm::setMascot,
+        mascot = mascot, onMascot = vm::setMascot, onOpenUpdate = onOpenUpdate,
+        notifyUpdate = notifyUpdate, notifyRegulation = notifyRegulation, notifyWatchlist = notifyWatchlist, notifyTeams = notifyTeams,
+        onNotify = alerts.onChange, notifyBlocked = alerts.blocked(notifyUpdate || notifyRegulation || notifyWatchlist || notifyTeams),
+        onOpenNotificationSettings = alerts.openSettings,
+    )
+}
+
+/** What the Alerts group needs from the system: the permission flow, and whether notifications are blocked. */
+internal class AlertsFlow(val onChange: (NotifyKind, Boolean) -> Unit, val blocked: (anyOn: Boolean) -> Boolean, val openSettings: () -> Unit)
+
+/**
+ * Turning a switch on asks for POST_NOTIFICATIONS first (Android 13+). Denied, or notifications blocked in system settings: the
+ * switch stays off and the group says why, with a way to open the system's notification settings. Reads the state again on resume,
+ * so coming back from there clears the note.
+ */
+@Composable
+private fun rememberAlertsFlow(vm: SettingsViewModel): AlertsFlow {
+    val context = LocalContext.current
+    var canNotify by remember { mutableStateOf(Notifier.canNotify(context)) }
+    var denied by rememberSaveable { mutableStateOf(false) }
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    LifecycleResumeEffect(Unit) {
+        canNotify = Notifier.canNotify(context)
+        if (canNotify) denied = false
+        onPauseOrDispose { }
+    }
+    fun apply(kind: NotifyKind, on: Boolean) = when (kind) {
+        NotifyKind.UPDATE -> vm.setNotifyUpdate(on)
+        NotifyKind.REGULATION -> vm.setNotifyRegulation(on)
+        NotifyKind.WATCHLIST -> vm.setNotifyWatchlist(on)
+        NotifyKind.TEAMS -> vm.setNotifyTeams(on)
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val kind = asking?.let { n -> NotifyKind.entries.firstOrNull { it.name == n } }
+        asking = null
+        canNotify = Notifier.canNotify(context)
+        if (kind != null) { if (granted && canNotify) { denied = false; apply(kind, true) } else denied = true }
+    }
+    return AlertsFlow(
+        onChange = { kind, on ->
+            when {
+                !on -> apply(kind, false)
+                Notifier.needsPermission(context) -> { asking = kind.name; permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                Notifier.canNotify(context) -> { canNotify = true; denied = false; apply(kind, true) }
+                else -> denied = true // blocked in the system's settings: the switch stays off
+            }
+        },
+        blocked = { anyOn -> denied || (anyOn && !canNotify) },
+        openSettings = { Notifier.openSettings(context) },
     )
 }
 
@@ -112,6 +176,9 @@ fun SettingsContent(
     onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
     mascot: MascotSetting = MascotSetting.LIVELY, onMascot: (MascotSetting) -> Unit = {},
     onStopPictures: () -> Unit = {},
+    onOpenUpdate: () -> Unit,
+    notifyUpdate: Boolean = false, notifyRegulation: Boolean = false, notifyWatchlist: Boolean = false, notifyTeams: Boolean = false,
+    onNotify: (NotifyKind, Boolean) -> Unit = { _, _ -> }, notifyBlocked: Boolean = false, onOpenNotificationSettings: () -> Unit = {},
 ) {
     LazyColumn(
         modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.xl),
@@ -159,7 +226,7 @@ fun SettingsContent(
         }
         item {
             SettingsGroup("About", IconMeaning.App, wide) {
-                AppUpdateRow(versionName, updaterEnabled, update, onCheckApp)
+                AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onOpenUpdate)
                 PixelDivider()
                 ReportProblemRow(versionName, onMessage)
                 PixelDivider()
@@ -168,10 +235,32 @@ fun SettingsContent(
                 LinkSettingRow("Privacy", "What the app sends, and to whom", onOpenPrivacy)
             }
         }
-        item { SettingsGroup("Alerts, backup", IconMeaning.Backup, wide) { ComingLaterNote() } }
+        item {
+            SettingsGroup("Alerts", IconMeaning.Update, wide) {
+                SwitchSettingRow("New version", "When a new Wardeko is out. Tap to update", notifyUpdate) { onNotify(NotifyKind.UPDATE, it) }
+                PixelDivider()
+                SwitchSettingRow("New regulation", "When a new regulation starts", notifyRegulation) { onNotify(NotifyKind.REGULATION, it) }
+                PixelDivider()
+                SwitchSettingRow("Watchlist", "Big rank moves of your favourites and team Pokémon, plus a Monday summary", notifyWatchlist) { onNotify(NotifyKind.WATCHLIST, it) }
+                PixelDivider()
+                SwitchSettingRow("Team alerts", "When a saved team gets a new top threat it has no answer to", notifyTeams) { onNotify(NotifyKind.TEAMS, it) }
+                if (notifyBlocked) {
+                    PixelDivider()
+                    ActionSettingRow(
+                        "Notifications are off for Wardeko", "Allow them in your phone's settings to get alerts.",
+                        SettingButton("Open settings", onOpenNotificationSettings, shorter = listOf("Settings"), spokenText = "Open notification settings"),
+                    )
+                }
+                Text(ALERTS_NOTE, Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item { SettingsGroup("Backup", IconMeaning.Backup, wide) { ComingLaterNote() } }
         creditsItems()
     }
 }
+
+/** Under the Alerts switches: the job is best effort, and sets are never fetched in the background. */
+internal const val ALERTS_NOTE = "Checks run about twice a day while Wardeko is installed. They fetch only the daily rankings."
 
 /** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
 internal val mascotLabels = listOf("Lively", "Quiet", "Off")
@@ -261,7 +350,7 @@ internal fun dataCheckText(state: DataCheckState): String = when (state) {
 }
 
 @Composable
-private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit) {
+private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit, onOpenUpdate: () -> Unit) {
     ActionSettingRow(
         "${AppIdentity.APP_NAME} by 14bit", aboutLine(versionName, updaterEnabled),
         if (updaterEnabled) SettingButton("Check app", onCheck, enabled = state !is UpdateState.Checking, spokenText = "Check for app update") else null,
@@ -274,10 +363,9 @@ private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: Up
                     Text("Up to date", style = MaterialTheme.pokiType.body)
                 }
                 is UpdateState.Available -> {
-                    val uri = LocalUriHandler.current
                     Text("${AppIdentity.APP_NAME} ${state.release.versionName} is available", style = MaterialTheme.pokiType.body)
-                    // Gold: the one main action on this screen.
-                    PixelButton("Download", { runCatching { uri.openUri(state.release.pageUrl) } }, style = PixelButtonStyle.Primary, spokenText = "Open download page")
+                    // Gold: the one main action on this screen. It opens the update dialog, which downloads and installs here.
+                    PixelButton("Update now", onOpenUpdate, style = PixelButtonStyle.Primary, spokenText = "Update ${AppIdentity.APP_NAME} now")
                     Text(UPDATE_HOW_TO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 is UpdateState.Failed -> {
@@ -327,6 +415,7 @@ private fun SettingsPreview(
             reducedMotion = false, onReducedMotion = {},
             haptics = true, onHaptics = {}, sounds = false, onSounds = {},
             pictures = offlineStatus(pictures), onDownloadPictures = {},
+            onOpenUpdate = {},
         )
     }
 }

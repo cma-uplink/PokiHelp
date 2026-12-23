@@ -10,7 +10,7 @@ sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data object UpToDate : UpdateState
-    /** The UI offers [AppRelease.pageUrl] in the browser; Bitto never downloads or installs APKs itself. */
+    /** A newer version exists; the update dialog offers to download it, with [AppRelease.pageUrl] as the fallback. */
     data class Available(val release: AppRelease) : UpdateState
     data class Failed(val message: String) : UpdateState
 }
@@ -34,6 +34,13 @@ class UpdateController(
             }
         }
     }
+
+    /**
+     * The newer release, for the background alert: the checker's own cache and throttle apply, and the screen state stays as it is.
+     * Null when none, when the check failed, and in builds with the updater off.
+     */
+    suspend fun checkRelease(): AppRelease? =
+        if (!enabled) null else (checkForUpdate(false) as? AppUpdateResult.Available)?.release
 
     fun dismiss() {
         _state.value = UpdateState.Idle

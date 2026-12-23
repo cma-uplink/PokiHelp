@@ -31,6 +31,7 @@ import app.pokihelp.core.data.sprites.SpriteDownloader
 import app.pokihelp.core.data.sprites.SpriteStore
 import app.pokihelp.core.data.teamsDataStore
 import app.pokihelp.core.data.update.AppUpdateChecker
+import app.pokihelp.core.notify.NotifyJobs
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.feature.drills.DrillScoreStore
 import app.pokihelp.feature.drills.drillsDataStore
@@ -49,6 +50,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import app.pokihelp.core.data.update.AndroidApkPlatform
+import app.pokihelp.core.data.update.ApkUpdater
+import app.pokihelp.core.data.update.updateTestBase
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -56,6 +60,16 @@ import kotlin.time.Duration.Companion.seconds
 
 /** Manual dependency wiring for the whole app. */
 class AppContainer(context: Context) {
+    private val appContext = context.applicationContext ?: context
+
+    /** Whether a home-screen widget is placed (it needs the periodic job too). The widget wiring replaces this; none until then. */
+    @Volatile var widgetPlaced: () -> Boolean = { false }
+
+    /** Schedules or cancels the periodic alert job to match the switches and the widget. Never throws. */
+    suspend fun syncNotifyJobs() {
+        runCatching { NotifyJobs.sync(appContext, preferences.anyNotifyOn() || widgetPlaced()) }
+    }
+
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -126,6 +140,8 @@ class AppContainer(context: Context) {
         }
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.
         appScope.launch(Dispatchers.IO) { app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
+        // The alert job: an update cancels jobs, so each start puts it back when a switch is on.
+        appScope.launch(Dispatchers.IO) { syncNotifyJobs() }
     }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
     val brainHub = BrainHub(
@@ -138,10 +154,13 @@ class AppContainer(context: Context) {
     private val updateChecker = AppUpdateChecker(
         fetcher = OkHttpFetcher(http, callTimeout = 60.seconds), url = BuildConfig.RELEASES_URL, // a small JSON, not the APK
         currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
+        // Debug builds with -PupdateTestBase read the local update.json instead.
+        updateJsonUrl = updateTestBase?.let { it + "update.json" } ?: BuildConfig.UPDATE_JSON_URL,
     )
     val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope)
-    init {
-        // Up to 0.14.0 the in-app updater downloaded APKs here; updates now open the release page, so clear any it left.
-        appScope.launch(Dispatchers.IO) { runCatching { File(context.cacheDir, "updates").deleteRecursively() } }
-    }
+    /** The in-app updater (spec 2). It clears cacheDir/updates of earlier runs before its first download. */
+    val apkUpdater = ApkUpdater(
+        client = http, dir = File(context.cacheDir, "updates"), currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+        platform = AndroidApkPlatform(context), scope = appScope,
+    )
 }

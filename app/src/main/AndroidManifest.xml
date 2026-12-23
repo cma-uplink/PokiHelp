@@ -5,6 +5,10 @@
     <!-- Season goal reminders (off by default; asked for only when the user turns one on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- In-app updates (owner's pick, 0.18.0): Wardeko installs its own verified update through PackageInstaller. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- API 31+, normal (no prompt): once Wardeko is the installer of record, its own updates install without a confirm screen. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <application
         android:enableOnBackInvokedCallback="true"
         android:name=".PokiHelpApp"
@@ -49,6 +53,15 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/meta_now_widget_info" />
         </receiver>
+        <!-- In-app updates: install status comes only from our own explicit PendingIntent; the replaced-app broadcast is the system's. -->
+        <receiver android:name=".core.data.update.InstallStatusReceiver" android:exported="false" />
+        <receiver android:name=".core.data.update.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <!-- Alerts: one periodic job; only the system's job scheduler may bind it. -->
+        <service android:name=".core.notify.NotifyJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider
             android:name=".feature.teams.share.ShareFileProvider"
             android:authorities="${applicationId}.share"

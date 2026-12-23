@@ -79,9 +79,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Collects the view model. [onOpen] takes a route, a tab's included. */
+/** Collects the view model. [onOpen] takes a route, a tab's included; [onOpenUpdate] opens the app's update dialog. */
 @Composable
-fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
     val appContext = LocalContext.current.applicationContext
     val vm: HomeViewModel = viewModel(
@@ -119,7 +119,7 @@ fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> 
     }
     HomeContent(
         data, state, page, onOpen, modifier,
-        writing = writing, onDismissUpdate = vm::onDismissUpdate,
+        writing = writing, onDismissUpdate = vm::onDismissUpdate, onOpenUpdate = onOpenUpdate,
         onNewTeam = { vm.onNewTeam { onOpen(Routes.team(it)) } },
         // The app-wide preview for a shared team takes it from here.
         onPaste = {
@@ -164,6 +164,7 @@ fun HomeContent(
     data: GameData, state: HomeUiState, page: HomePage?, onOpen: (String) -> Unit, modifier: Modifier = Modifier,
     writing: Boolean = false,
     onDismissUpdate: () -> Unit = {},
+    onOpenUpdate: () -> Unit,
     onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
     mascot: MascotCue? = null, // the top line's mascot; null leaves it out (previews)
     onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
@@ -177,7 +178,7 @@ fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         if (mascot != null) item(key = "mascot") { MascotLine(mascot, mascotState, h, onSpotShown = onMascotShown) }
-        if (state.update.shownRelease() != null) item(key = "update") { UpdateCard(state.update, onDismissUpdate, h) }
+        if (state.update.shownRelease() != null) item(key = "update") { UpdateCard(state.update, onDismissUpdate, onOpenUpdate, h) }
         if (page == null) item(key = "loading") { SkeletonBlock(h.fillMaxWidth().height(264.dp)) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy)
     }
 }
@@ -259,7 +260,7 @@ private val previewRelease = AppRelease("0.2.0", 200, "Home screen and many fixe
 
 @Composable
 private fun PreviewHome(dark: Boolean, page: HomePage?, narrow: Boolean = false, update: UpdateState = UpdateState.Idle) = PokiHelpTheme(darkTheme = dark) {
-    CompositionLocalProvider(LocalNarrowWindow provides narrow) { Surface { HomeContent(previewDetailData, HomeUiState(update = update), page, {}) } }
+    CompositionLocalProvider(LocalNarrowWindow provides narrow) { Surface { HomeContent(previewDetailData, HomeUiState(update = update), page, {}, onOpenUpdate = {}) } }
 }
 
 @Preview(showBackground = true, heightDp = 1100, widthDp = 411) @Composable private fun Home411() = PreviewHome(false, previewPage)

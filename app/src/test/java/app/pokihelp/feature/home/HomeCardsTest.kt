@@ -27,4 +27,14 @@ class HomeCardsTest {
         assertFalse("SourceLine" in card || "GlanceSource" in card || "SampleTag" in card)
         assertTrue("GlanceSource(" in src)
     }
+    @Test fun theUpdateCardOpensTheDialogNotGitHub() {
+        val cards = File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText().replace("\r\n", "\n")
+        val card = cards.substringAfter("fun UpdateCard(").substringBefore("\n}\n")
+        assertTrue("PixelButton(\"Update now\", onOpenUpdate" in card)
+        assertFalse("openUri" in card || "pageUrl" in card || "Open download page" in card)
+        assertFalse("PixelButtonStyle.Primary" in card) // the dialog it opens holds the gold button
+        val home = File("src/main/java/app/pokihelp/feature/home/HomeScreen.kt").readText()
+        assertTrue("UpdateCard(state.update, onDismissUpdate, onOpenUpdate, h)" in home)
+        assertTrue("onOpenUpdate = onOpenUpdate" in home)
+    }
 }
