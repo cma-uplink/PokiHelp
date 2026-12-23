@@ -31,6 +31,22 @@ class ViewChoicePlacedTest {
         assertTrue("clickable" !in mini && "onClick" !in mini)
     }
 
+    /** The layout reserves the scaled content height (rounded up) and measures wide enough to fill the tile after scaling. */
+    @Test fun miniatureSizeIsTheScaledContentRoundedUp() {
+        assertEquals(60, miniatureSize(100, 0.6f))
+        assertEquals(61, miniatureSize(101, 0.6f))
+        assertEquals(0, miniatureSize(0, 0.6f))
+        assertEquals(600, wideWidthPx(360, 0.6f))
+        assertEquals(360, (wideWidthPx(360, 0.6f) * 0.6f).toInt())
+    }
+
+    /** The miniature is placed by a layout from the top-left, never centred, and the old fixed height is gone. */
+    @Test fun layoutScalesFromTopLeftAndSharesTheTallerHeight() {
+        assertTrue("TransformOrigin(0f, 0f)" in src && "SubcomposeLayout" in src && "maxOf" in src)
+        assertTrue("requiredWidth" !in src && "MINIATURE_HEIGHT" !in src)
+        assertTrue("@Preview" in src && "fontScale = 1.3f" in src && "widthDp = 360" in src)
+    }
+
     @Test fun sampleIsFixedAndIdenticalForBothModes() {
         assertEquals(3, VIEW_SAMPLES.size)
         assertTrue(VIEW_SAMPLES.all { it.stats.size == 6 })
