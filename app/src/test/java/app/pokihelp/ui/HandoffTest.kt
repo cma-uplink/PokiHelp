@@ -46,4 +46,13 @@ class HandoffTest {
     @Test fun copyBelowASubScreenIsLeftAlone() {
         assertEquals(0, pushedTabCopiesOnTop(listOf(Routes.HOME, Routes.DEX, Routes.POKEMON, Routes.CALC, Routes.POKEMON), tabs))
     }
+
+    @Test fun pairCheckUsedByGoTop() {
+        assertEquals(false, isPushedTabCopy(Routes.DEX, Routes.HOME, tabs)) // a tab's own root
+        assertEquals(true, isPushedTabCopy(Routes.CALC, Routes.POKEMON, tabs)) // pushed by a handoff
+        assertEquals(true, isPushedTabCopy(Routes.DEX, Routes.CALC, tabs)) // stacked copies
+        assertEquals(false, isPushedTabCopy(Routes.POKEMON, Routes.CALC, tabs)) // not a tab
+        assertEquals(false, isPushedTabCopy(Routes.HOME, null, tabs)) // the start, nothing below
+        assertEquals(false, isPushedTabCopy(null, Routes.HOME, tabs))
+    }
 }

@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.navigation.NavGraph
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import app.pokihelp.feature.dex.DetailScreen
@@ -238,9 +237,17 @@ fun handoffPushes(currentRoute: String?, tabRoutes: Set<String>): Boolean = curr
 fun pushedTabCopiesOnTop(stackRoutes: List<String>, tabRoutes: Set<String>): Int {
     var n = 0
     var i = stackRoutes.lastIndex
-    while (i >= 2 && stackRoutes[i] in tabRoutes) { n++; i-- }
+    while (i >= 1 && isPushedTabCopy(stackRoutes[i], stackRoutes[i - 1], tabRoutes)) { n++; i-- }
     return n
 }
+
+/**
+ * Whether the top entry ([top]) is a pushed tab copy, judged from the entry right below it ([below]): a tab route is the tab's own
+ * root only when it sits straight on the start (Home), which is only ever at the bottom (a handoff to Home re-roots, never pushes).
+ * goTop asks this one pair at a time through the public current/previous entries (the whole back stack is restricted API).
+ */
+fun isPushedTabCopy(top: String?, below: String?, tabRoutes: Set<String>): Boolean =
+    top != null && below != null && top in tabRoutes && below != Routes.HOME
 
 object Routes {
     const val HOME = "home"
@@ -427,8 +434,9 @@ fun PokiHelpAppUi(
     // Every re-rooting path (bar, rail, tools, shortcuts, notification targets, Home's cards) comes through here. Pushed tab copies on
     // top are dropped first, so the stack saved under a tab never ends with one (a later tap on that tab would land on the copy).
     fun goTop(r: String) {
-        val stack = nav.currentBackStack.value.filter { it.destination !is NavGraph }.mapNotNull { it.destination.route }
-        repeat(pushedTabCopiesOnTop(stack, tabRoutes)) { nav.popBackStack() }
+        while (isPushedTabCopy(nav.currentBackStackEntry?.destination?.route, nav.previousBackStackEntry?.destination?.route, tabRoutes)) {
+            if (!nav.popBackStack()) break
+        }
         nav.navigate(r) {
             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
