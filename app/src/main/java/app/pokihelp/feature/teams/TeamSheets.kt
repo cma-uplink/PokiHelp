@@ -305,13 +305,17 @@ internal fun PickerField(
 @Composable
 internal fun ItemField(
     itemId: String?, name: String, megaTypes: List<String>?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-) = PickerField("Item", name, onClick, modifier, enabled, leading = itemId?.let { id -> { ItemTile(id, megaTypes, size = 28.dp) } })
+    stacked: Boolean = false,
+) = PickerFrame("Item", onClick, modifier, enabled, itemId?.let { id -> { ItemTile(id, megaTypes, size = 28.dp) } }, stacked) { colour ->
+    // Wraps at word boundaries or after a hyphen (a parenthetical stays whole); names are never cut.
+    Text(keepParensTogether(breakAfterHyphen(name)), Modifier.realName(name), style = MaterialTheme.pokiType.body, color = colour)
+}
 
 /** "Nature  Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    PickerFrame("Nature", onClick, modifier) { colour ->
+internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier, stacked: Boolean = false) =
+    PickerFrame("Nature", onClick, modifier, stacked = stacked) { colour ->
         val style = MaterialTheme.pokiType.body
         // The name and the parenthetical wrap as two whole pieces, like keepParensTogether.
         FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -331,7 +335,7 @@ internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier
 @Composable
 private fun PickerFrame(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null, value: @Composable (colour: Color) -> Unit,
+    leading: (@Composable () -> Unit)? = null, stacked: Boolean = false, value: @Composable (colour: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
@@ -340,7 +344,20 @@ private fun PickerFrame(
     ) {
         // Density pass: label left, value beside it on the same line (was label stacked over value). The label is measured
         // first at its own width, so only the value wraps, at whole words.
-        Row(
+        // Stacked: the label sits over the value, the chevron stays at the end, centred.
+        if (stacked) Row(
+            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PixelText(label, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    leading?.invoke()
+                    Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
+                }
+            }
+            if (enabled) PixelIcon(PixelIcons.chevronDown, null)
+        } else Row(
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

@@ -46,3 +46,23 @@ private fun openChoices(data: GameData, i: Int, slot: TeamSlot): List<Todo> {
         Todo(i, SheetField.STAT_POINTS, "Stat Points", "$left left").takeIf { left > 0 },
     )
 }
+
+/** The move breaks of one slot: each under its move, the rest after the list. */
+data class MoveBreaks(val byMove: Map<Int, List<String>>, val rest: List<String>)
+
+/**
+ * Puts each of [breaks] under the move whose name it contains (the longest name that matches; for a move twice, its last place).
+ * "A move that is not in the game data" goes under the first place whose id the data lacks; anything else is left in [MoveBreaks.rest].
+ */
+internal fun placeMoveBreaks(data: GameData, slot: TeamSlot, breaks: List<String>): MoveBreaks {
+    val by = sortedMapOf<Int, MutableList<String>>()
+    val rest = mutableListOf<String>()
+    breaks.forEach { text ->
+        val named = slot.moves.withIndex().filter { (_, id) -> id != null && data.movesById[id]?.name?.let { it in text } == true }
+            .maxWithOrNull(compareBy({ data.movesById.getValue(it.value!!).name.length }, { it.index }))?.index
+        val missing = if ("a move that is not in the game data" in text) slot.moves.indexOfFirst { it != null && it !in data.movesById }.takeIf { it >= 0 } else null
+        val at = named ?: missing
+        if (at == null) rest += text else by.getOrPut(at) { mutableListOf() } += text
+    }
+    return MoveBreaks(by, rest)
+}
