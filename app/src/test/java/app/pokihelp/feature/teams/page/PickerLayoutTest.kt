@@ -27,7 +27,7 @@ class PickerLayoutTest {
 
     @Test fun thePickerKeepsEveryPart() {
         for (piece in listOf("Choose Pokémon", "How points work", "Filters", "My Pokémon", "Learns a move", "Has an ability", "TypePickerSheet(", "SearchFilterChips(",
-            "Show all", "missingNote(", "SourceNote(", "TEAM_LIST_SOURCE_NOTE", "Few teams", "SampleTag(", "There are no usage numbers for", "Counting tournament teams.",
+            "Show all", "missingNote(", "SourceNote(", "TEAM_LIST_SOURCE_NOTE", "Few teams", "SampleTag(", "pickerUsedNote(", "LiveSourceBlock(", "Counting tournament teams.",
             "Working out who fits your team.", "\$UNAVAILABLE Sorted by number.", "Points it adds to your team", "Species Clause",
             "You haven't marked any Pokémon in My Pokémon yet.", "Check the spelling, or show all to clear the filters.", "too few teams or matches for a win rate",
             "Best fit", "Sort by best fit", "ReasonLine(")) assertTrue("PokemonPicker lost $piece", piece in (picker + filters))

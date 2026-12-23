@@ -136,6 +136,12 @@ class BuildAdvisor(
      */
     private fun realRoles(moves: List<Move>, form: Species, usage: SlotUsage?) = roleOf(moves, form, usage.takeIf { moves.isEmpty() }, doubles)
 
+    /**
+     * The slot sets Trick Room with one of its own [moves]; usage never counts. Move scoring reads this, so an empty set does not
+     * borrow Trick Room while Trick Room and Tailwind are scored for it (0.18.0 B3); only [completeBuild] borrows, for nature and SP.
+     */
+    private fun setsTrickRoom(moves: List<Move>, form: Species) = SlotRole.TRICK_ROOM_SETTER in roleOf(moves, form, null, doubles)
+
     /** A team that plays under Trick Room: a teammate sets it, or two or more slow members with this one. */
     private fun trTeam(form: Species, needs: TeamNeeds) = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
 
@@ -157,7 +163,7 @@ class BuildAdvisor(
         val needs = needs(others)
         val usage = usageOf(slot)
         // Move value keeps propose's slow-team reading of Trick Room; the slot's own Trick Room counts too.
-        val trTeam = trTeam(form, needs) || SlotRole.TRICK_ROOM_SETTER in realRoles(kept, form, usage)
+        val trTeam = trTeam(form, needs) || setsTrickRoom(kept, form)
         val added = pickMoves(form, battleAbility(slot, form), learnable(species), needs, trTeam, kept, usage = usage).drop(kept.size).map { it.move.id }
         val moves = slot.moves.toMutableList()
         places.zip(added).forEach { (i, id) -> moves[i] = id }
@@ -392,8 +398,9 @@ class BuildAdvisor(
     }
 
     /**
-     * The best ability by the 5.6 value table; Megas keep the Mega's ability. Ties go to the ability more players run (at least
-     * [USAGE_MIN_ABILITY_SHARE]), so a proposal reads its moves' usage ([usageFits]); then the current one, then slot order.
+     * The best ability by the 5.6 value table plus [USAGE_ABILITY_WEIGHT] × its share of sets (at least
+     * [USAGE_MIN_ABILITY_SHARE]), so the ability players run wins unless the team gives another a clear job; Megas keep the
+     * Mega's ability. A proposal reads its moves' usage ([usageFits]). Ties go to the current one, then slot order.
      */
     fun chooseAbility(species: Species, form: Species, moveIds: Set<String>, needs: TeamNeeds, slot: TeamSlot): Pair<String?, List<Reason>> {
         if (form.isMega) {
@@ -404,10 +411,13 @@ class BuildAdvisor(
         val scored = options.map { it to abilityValue(it, moveIds, needs, form) }
         val shares = usageOf(slot)?.abilities?.associate { it.first.id to it.second }.orEmpty()
         fun share(id: String) = shares[id]?.takeIf { it >= USAGE_MIN_ABILITY_SHARE } ?: 0.0
-        val best = scored.minWithOrNull(compareBy({ -it.second.first }, { -share(it.first) }, { if (it.first == slot.ability) 0 else 1 }, { options.indexOf(it.first) }))!!
+        fun total(s: Pair<String, Pair<Double, String>>) = s.second.first + USAGE_ABILITY_WEIGHT * share(s.first)
+        val best = scored.minWithOrNull(compareBy({ -total(it) }, { -share(it.first) }, { if (it.first == slot.ability) 0 else 1 }, { options.indexOf(it.first) }))!!
         val name = data.abilitiesById[best.first]?.name ?: best.first
-        // The table gives a bare name when it has nothing to say; then the share is the reason.
-        val text = if (best.second.second == name && share(best.first) > 0.0) "$name: on ${Math.round(share(best.first) * 100)}% of sets" else best.second.second
+        // The share is the reason when the table has nothing to say (a bare name), or when usage beat a higher table value.
+        val tableBest = scored.maxOf { it.second.first }
+        val byUsage = share(best.first) > 0.0 && (best.second.second == name || best.second.first < tableBest)
+        val text = if (byUsage) "$name: on ${Math.round(share(best.first) * 100)}% of sets" else best.second.second
         return best.first to listOf(Reason("ability:${best.first}", text, 0.0, Tone.GOOD))
     }
 
@@ -448,7 +458,8 @@ class BuildAdvisor(
         chooseNature(form, moves, attacks, if (support) setOf(SlotRole.SUPPORT) else emptySet(), trMember, needs, null)
 
     /**
-     * Nature by role (spec 12); [attacks] excludes Fake Out, [moves] is every pick. In order: the first usage spread that fits,
+     * Nature by role (spec 12); [attacks] excludes Fake Out, [moves] is every pick. In order: the most used nature with a usage
+     * spread that fits ([usageSpread]),
      * Trick Room's −Speed natures, bulk for [BULKY_ROLES], then attackers. A Trick Room setter never takes +Speed.
      */
     fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, roles: Set<SlotRole>, trMember: Boolean, needs: TeamNeeds, usage: SlotUsage?): Pair<Nature, List<Reason>> {
@@ -577,15 +588,18 @@ class BuildAdvisor(
     fun valueOnSlot(slot: TeamSlot, move: Move, needs: TeamNeeds): Double {
         val form = battleSpecies(data, slot) ?: return 0.0
         val usage = usageOf(slot)
-        val trTeam = slotTrTeam(slot, form, needs, usage)
+        val trTeam = slotTrTeam(slot, form, needs)
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
         return utility(move, emptyList(), form, battleAbility(slot, form), needs, trTeam, slower, usage = usage).value
     }
 
-    /** As in fillMoves: propose's slow-team reading, plus the slot's own Trick Room. [valueOnSlot] and [swapGain] share it. */
-    private fun slotTrTeam(slot: TeamSlot, form: Species, needs: TeamNeeds, usage: SlotUsage?) =
-        trTeam(form, needs) || SlotRole.TRICK_ROOM_SETTER in realRoles(slot.moves.mapNotNull { it?.let(data.movesById::get) }, form, usage)
+    /**
+     * As in fillMoves: propose's slow-team reading, plus the slot's own Trick Room from its real moves ([setsTrickRoom]).
+     * [valueOnSlot] and [swapGain] share it, and so do the options rows ([placeOptions]).
+     */
+    private fun slotTrTeam(slot: TeamSlot, form: Species, needs: TeamNeeds) =
+        trTeam(form, needs) || setsTrickRoom(slot.moves.mapNotNull { it?.let(data.movesById::get) }, form)
 
     /**
      * A place a fill may take: empty, a move the data lacks, or one the species can't learn (an old import). Such a place is
@@ -597,7 +611,7 @@ class BuildAdvisor(
     }
 
     /**
-     * The first usage spread a build can take, with its reason: never +Speed for a Trick Room setter or member, never −Speed
+     * The usage spread a build can take, with its reason: of the most used nature that has one that fits, its first. Never +Speed for a Trick Room setter or member, never −Speed
      * unless [trMember]. A Trick Room member also skips spreads with Speed SP: they would undo Trick Room. A set that mainly
      * uses one attack ([attacks], as [chooseSp] counts them) skips spreads that lower it, and unless bulky (0 attack SP by role)
      * spreads with no SP in it: usage never overrides what the set really hits with.
@@ -609,24 +623,43 @@ class BuildAdvisor(
         val phys = attacks.count(::usesAtk)
         val spec = attacks.count { it.category == "Special" }
         val main = when { phys > spec -> Stat.ATK; spec > phys -> Stat.SPA; else -> null }
-        val i = usage.spreads.indexOfFirst { (n, sp) ->
-            !(tr && n.plus == Stat.SPE) && (trMember || n.minus != Stat.SPE) && (!trMember || sp.spe == 0) &&
+        fun fits(s: Pair<Nature, Stats>): Boolean {
+            val (n, sp) = s
+            return !(tr && n.plus == Stat.SPE) && (trMember || n.minus != Stat.SPE) && (!trMember || sp.spe == 0) &&
                 (main == null || (n.minus != main && (bulky || sp[main] > 0)))
         }
-        return if (i < 0) null else Triple(usage.spreads[i], spreadReason(usage, i), i)
+        // The nature by its own share of sets first (summed over spreads on Smogon, the ladder's share live), then that nature's
+        // spreads in list order: on Smogon one Calm spread can top the list while Bold spreads together are run twice as often.
+        val natureRank = usage.natures.withIndex().associate { (k, n) -> n.first to k }
+        val i = usage.spreads.indices.sortedWith(compareBy({ natureRank[usage.spreads[it].first] ?: Int.MAX_VALUE }, { it }))
+            .firstOrNull { fits(usage.spreads[it]) } ?: return null
+        return Triple(usage.spreads[i], spreadReason(usage, i), i)
     }
 
-    /** A usage spread's reason: its share of sets, or for the live ladder's nature + SP pairing, the app's guess. */
-    private fun spreadReason(usage: SlotUsage, i: Int): Reason = when {
-        usage.pairingGuessed -> Reason("guess:spread", "Most common nature with the most common Stat Points (paired by the app)", tone = Tone.INFO)
-        else -> usage.spreadShares.getOrNull(i)?.let { Reason("usage:spread", "Most used spread: ${Math.round(it * 100)}% of sets", 0.0, Tone.GOOD) }
-            ?: Reason("usage:spread", "Most used spread", 0.0, Tone.GOOD)
+    /** [usage]'s share of sets for [nature], when it lists one. */
+    private fun natureShare(usage: SlotUsage, nature: Nature): Double? = usage.natures.firstOrNull { it.first == nature }?.second
+
+    /**
+     * A usage spread's reason: its share of sets ("Bold's most used spread: 3% of sets" when the nature was picked by its own
+     * share), or for the live ladder's nature + SP pairing, the app's guess.
+     */
+    private fun spreadReason(usage: SlotUsage, i: Int): Reason {
+        if (usage.pairingGuessed) return Reason("guess:spread", "Most common nature with the most common Stat Points (paired by the app)", tone = Tone.INFO)
+        val nature = usage.spreads[i].first
+        val head = if (natureShare(usage, nature) != null) "${nature.displayName}'s most used spread" else "Most used spread"
+        return usage.spreadShares.getOrNull(i)?.let { Reason("usage:spread", "$head: ${Math.round(it * 100)}% of sets", 0.0, Tone.GOOD) }
+            ?: Reason("usage:spread", head, 0.0, Tone.GOOD)
     }
 
     /** The nature's own line for a usage spread: the spread's reason says what it is, this says what it means for the nature. */
-    private fun natureOfSpreadReason(usage: SlotUsage, i: Int): Reason = when {
-        usage.pairingGuessed -> Reason("guess:spread", "Most common nature (the app pairs it with the most common Stat Points)", tone = Tone.INFO)
-        else -> usage.spreadShares.getOrNull(i)?.let { Reason("usage:spread", "Nature of the most used spread: ${Math.round(it * 100)}% of sets", 0.0, Tone.GOOD) }
+    private fun natureOfSpreadReason(usage: SlotUsage, i: Int): Reason {
+        if (usage.pairingGuessed) return Reason("guess:spread", "Most common nature (the app pairs it with the most common Stat Points)", tone = Tone.INFO)
+        val nature = usage.spreads[i].first
+        natureShare(usage, nature)?.let { share ->
+            val head = if (usage.natures.first().first == nature) "Most used nature" else "Most used nature that fits"
+            return Reason("usage:nature", "$head: ${nature.displayName}, ${Math.round(share * 100)}% of sets", 0.0, Tone.GOOD)
+        }
+        return usage.spreadShares.getOrNull(i)?.let { Reason("usage:spread", "Nature of the most used spread: ${Math.round(it * 100)}% of sets", 0.0, Tone.GOOD) }
             ?: Reason("usage:spread", "Nature of the most used spread", 0.0, Tone.GOOD)
     }
 
@@ -684,7 +717,7 @@ class BuildAdvisor(
         val ctx = if (!context) emptyList() else slot.moves.indices.filter { it != place }.mapNotNull { placedMove(slot, it) }.map { Pick(it, 0.0, emptyList()) }
         val ability = battleAbility(slot, form)
         val usage = usageOf(slot)
-        val trTeam = slotTrTeam(slot, form, needs, usage)
+        val trTeam = slotTrTeam(slot, form, needs)
         val slower = slowerThanThreats(form)
         val current = slot.moves.filterNotNullTo(HashSet())
         return { m, explain -> utility(m, ctx, form, ability, needs, trTeam, slower, explain, current, usage) }
@@ -868,6 +901,12 @@ const val USAGE_WEIGHT = 120.0
  * belong to another ability (Keen Eye Pelipper 0.07%, Cute Charm Sylveon 0.1%), while a real second ability still counts.
  */
 const val USAGE_MIN_ABILITY_SHARE = 0.05
+/**
+ * An ability on every set gains 10 on the 5.6 value table (0.18.0). Kingambit: Singles players run Supreme Overlord on 76.5%
+ * of sets (Battle Data, 23 Dec 2026), so it scores 1 + 7.65 against Defiant's 4 + 2.32; in Doubles Defiant (94.7%) still wins.
+ * A team-specific job (a weather setter with users 9, Intimidate 10 in Doubles) still beats a rival ability on few sets.
+ */
+const val USAGE_ABILITY_WEIGHT = 10.0
 /** A status move the table doesn't list is worth 70 on every set (as much as the team's only Fake Out): Imprison on 15% of Farigiraf sets gets 10.5 instead of 5. */
 const val UNLISTED_STATUS_FROM_USAGE = 70.0
 /** The slot's own Trick Room: as much as a Doubles team's only setter (66); in Singles as much as healing itself (45). */

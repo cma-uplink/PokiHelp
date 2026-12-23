@@ -95,4 +95,54 @@ class AppUpdateCheckerTest {
         checker(releaseJson(), calls = calls).check(force = false)
         assertEquals(1, calls[0])
     }
+
+    private val updateJson = """{"versionName":"0.3.0","versionCode":300,"notes":"- New calc","apkUrl":"${PREFIX}v0.3.0/Wardeko-0.3.0.apk","apkSize":1234,"sha256":"${"ab".repeat(32)}"}"""
+
+    private fun twoSource(json: String?, api: String?, calls: MutableList<String> = mutableListOf()) = AppUpdateChecker(
+        fetcher = Fetcher { calls += it; if (it == "json") json else api },
+        url = "api", updateJsonUrl = "json", currentVersionCode = 200, dir = tmp.root, now = { 1_000_000L },
+    )
+
+    @Test fun parsesUpdateJson() = runTest {
+        val calls = mutableListOf<String>()
+        val r = (twoSource(updateJson, releaseJson(), calls).check(force = true) as AppUpdateResult.Available).release
+        assertEquals(listOf("json"), calls)
+        assertEquals("0.3.0", r.versionName)
+        assertEquals(300, r.versionCode)
+        assertEquals("${PREFIX}v0.3.0/Wardeko-0.3.0.apk", r.apkUrl)
+        assertEquals(1234L, r.apkSize)
+        assertEquals("ab".repeat(32), r.sha256)
+        assertEquals("https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0", r.pageUrl)
+    }
+
+    @Test fun untrustedApkUrlBecomesNull() = runTest {
+        val bad = updateJson.replace("github.com/cma-uplink", "evil.example/cma-uplink")
+        val r = (twoSource(bad, null).check(force = true) as AppUpdateResult.Available).release
+        assertNull(r.apkUrl)
+        assertNull(r.sha256)
+        assertEquals(0L, r.apkSize)
+    }
+
+    @Test fun forbiddenUpdateJsonFallsBackToTheApi() = runTest {
+        val calls = mutableListOf<String>()
+        val r = (twoSource(null, releaseJson(), calls).check(force = true) as AppUpdateResult.Available).release // 403 -> null body
+        assertEquals(listOf("json", "api"), calls)
+        assertEquals("0.3.0", r.versionName)
+    }
+
+    @Test fun garbageUpdateJsonFallsBackToTheApi() = runTest {
+        assertTrue(twoSource("<html>", releaseJson()).check(force = true) is AppUpdateResult.Available)
+        assertTrue(twoSource(updateJson.replace("300", "999"), releaseJson()).check(force = true) is AppUpdateResult.Available)
+    }
+
+    @Test fun bothFailingIsFailed() = runTest {
+        assertEquals(AppUpdateResult.Failed, twoSource(null, null).check(force = true))
+    }
+
+    @Test fun cachedUpdateJsonIsReused() = runTest {
+        val calls = mutableListOf<String>()
+        twoSource(updateJson, null, calls).check(force = true)
+        assertTrue(twoSource(null, null, calls).check(force = false) is AppUpdateResult.Available)
+        assertEquals(1, calls.size)
+    }
 }

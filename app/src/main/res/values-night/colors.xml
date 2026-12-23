@@ -2,4 +2,6 @@
 <resources>
     <!-- Equals PokiDarkColors.background (WindowColorsTest). -->
     <color name="window_background">#0C0D26</color>
+    <color name="widget_text">#F6EEDA</color>
+    <color name="widget_muted">#CACDEB</color>
 </resources>

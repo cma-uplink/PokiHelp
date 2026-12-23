@@ -38,4 +38,26 @@ class ManifestReceiversTest {
         )
         assertTrue(".feature.ranked.SeasonReminderReceiver" !in receivers) // the old single exported receiver is gone
     }
+
+    @Test fun theInstallStatusReceiverIsNotExportedAndHasNoFilter() {
+        val status = receivers.getValue(".core.data.update.InstallStatusReceiver")
+        assertEquals("false", status.getAttributeNS(ns, "exported"))
+        assertTrue(actions(status).isEmpty())
+    }
+
+    @Test fun theUpdatedReceiverIsNotExportedAndAnswersOnlyThePackageReplacedBroadcast() {
+        val updated = receivers.getValue(".core.data.update.UpdatedReceiver")
+        assertEquals("false", updated.getAttributeNS(ns, "exported"))
+        assertEquals(setOf("android.intent.action.MY_PACKAGE_REPLACED"), actions(updated))
+    }
+
+    @Test fun noOtherReceivers() {
+        assertEquals(
+            setOf(
+                ".feature.ranked.SeasonAlarmReceiver", ".feature.ranked.SeasonBootReceiver", ".widget.MetaNowWidgetReceiver",
+                ".core.data.update.InstallStatusReceiver", ".core.data.update.UpdatedReceiver",
+            ),
+            receivers.keys,
+        )
+    }
 }

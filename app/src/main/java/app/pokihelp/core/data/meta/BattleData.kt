@@ -165,6 +165,15 @@ class BattleDataSource(
     private val backoffLock = Mutex()
     private val backoffFile = File(store, "backoff.txt") // "<last failure ms> <failures in a row>"
 
+    /** The cached ladder when it is still usable; never a request. */
+    suspend fun cachedLiveRankings(doubles: Boolean): LiveRankings? {
+        val data = gameData() ?: return null
+        val format = apiFormat(doubles)
+        val (text, at) = read("rankings-${format.lowercase()}") ?: return null
+        if (clock() - at !in 0 until USABLE_MS) return null
+        return live(text, data, format)
+    }
+
     /** For screens; no production caller yet (Task 2 and later read [liveRankings] through MetaRepository). */
     suspend fun rankings(doubles: Boolean): UsageFormat? = liveRankings(doubles)?.format
 

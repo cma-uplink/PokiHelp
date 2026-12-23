@@ -122,7 +122,21 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
 }
 
 /** How many of the most used Pokémon Home checks a team against: a glance, lighter than the team page's full list. */
-private const val HOME_THREATS = 6
+internal const val HOME_THREATS = 6
+
+/**
+ * The top [threatIds] (the first [HOME_THREATS] known ones) no member of [team] beats, judged as the Threats tab does. Home's line
+ * and the team alerts both call it, so they never disagree. CPU work: not for the main thread.
+ */
+fun unansweredThreats(
+    team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}, usage: UsageFormat? = null,
+): List<Species> {
+    val filled = team.slots.count { it.speciesId in data.speciesById }
+    val threats = threatIds.filter { it in data.speciesById }.take(HOME_THREATS)
+    // The Threats tab's own judge, foes and sets ([usage]'s most used), so Home never disagrees with the team page.
+    return if (filled == 0 || threats.isEmpty()) emptyList()
+        else threatsPart(AnalysisInput(data, emptySet(), team.slots, doubles, brain, Foes.Top(threats, null, usage))) { checkCancel() }.rows.filter { it.level == ThreatLevel.DANGER }.map { it.species }
+}
 
 /**
  * The team editor's own numbers for [team]: grade, shared weak spots, and the [threatIds] no member beats. [label] and [updated]
@@ -134,9 +148,7 @@ fun teamGlance(
 ): TeamGlance {
     val filled = team.slots.count { it.speciesId in data.speciesById }
     val threats = threatIds.filter { it in data.speciesById }.take(HOME_THREATS)
-    // The Threats tab's own judge, foes and sets ([usage]'s most used), so Home never disagrees with the team page.
-    val unanswered = if (filled == 0 || threats.isEmpty()) emptyList()
-        else threatsPart(AnalysisInput(data, emptySet(), team.slots, doubles, brain, Foes.Top(threats, null, usage))) { checkCancel() }.rows.filter { it.level == ThreatLevel.DANGER }.map { it.species }
+    val unanswered = unansweredThreats(team, data, doubles, brain, threatIds, checkCancel, usage)
     val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     // Live threats carry their credit in full ("Top 6 · Battle data provided by ... · updated 22 Dec 2026"), with the link.
     val source = threats.takeIf { it.isNotEmpty() }?.let { if (updated != null) "Top ${it.size} · ${liveHeaderText(updated)}" else foesLabel(Foes.Top(it, label, usage, updated = null)) }

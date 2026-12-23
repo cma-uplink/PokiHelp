@@ -6,6 +6,8 @@ plugins {
 
 // Bump this to publish an update; the release tag must be "v" + this value.
 val appVersionName = "0.17.0"
+// Debug-only update test hook: -PupdateTestBase=http://127.0.0.1:8765/ (the emulator reaches it through adb reverse).
+val updateTestBase: String = providers.gradleProperty("updateTestBase").orNull.orEmpty()
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
     require(b in 0..99 && c in 0..99) { "minor and patch must be 0..99" }
     a * 10000 + b * 100 + c
@@ -31,6 +33,10 @@ android {
             "String", "RELEASES_URL",
             "\"https://api.github.com/repos/cma-uplink/PokiHelp/releases/latest\""
         )
+        buildConfigField(
+            "String", "UPDATE_JSON_URL",
+            "\"https://github.com/cma-uplink/PokiHelp/releases/latest/download/update.json\""
+        )
     }
     val keystorePath: String? = System.getenv("SIGNING_KEYSTORE_PATH")
     signingConfigs {
@@ -44,12 +50,15 @@ android {
     }
     buildTypes {
         debug {
-            buildConfigField("boolean", "UPDATER_ENABLED", "false")
+            // Off, unless the update test base is given: then the whole in-app update can be tried on the emulator.
+            buildConfigField("boolean", "UPDATER_ENABLED", (updateTestBase.isNotEmpty()).toString())
+            buildConfigField("String", "UPDATE_TEST_BASE", "\"$updateTestBase\"")
         }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("boolean", "UPDATER_ENABLED", "true")
+            buildConfigField("String", "UPDATE_TEST_BASE", "\"\"") // release builds have no test hook
             // Unsigned when no key is provided (CI test builds); the release workflow always provides one.
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
@@ -83,6 +92,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.datastore.preferences)
     implementation(libs.play.services.code.scanner) // approved: QR scanning without the camera permission
+    implementation(libs.glance.appwidget) // approved: the home-screen widget
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.junit)

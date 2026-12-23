@@ -44,6 +44,7 @@ class MetaRepository(
     private val now: () -> Long = System::currentTimeMillis,
     private val live: BattleDataSource? = null, // Pokémon Champions Battle Data; null = the Smogon file only
     private val snapshots: RankSnapshots? = null, // the phone's own daily live ranks, for live movers; null = Smogon movers only
+    private val onLiveRefreshed: () -> Unit = {}, // after a refresh that holds live data: the home-screen widget redraws
 ) {
     /** One meta file: how to parse it, when it is usable, and its version. */
     private inner class Slot<T : Any>(val name: String, val parse: (String) -> T, val problems: (T) -> List<String>, val optional: Boolean = false, val version: (T) -> Long) {
@@ -162,12 +163,14 @@ class MetaRepository(
      */
     suspend fun refreshLive(doubles: Boolean): Boolean {
         val source = live ?: return false
+        val before = withContext(Dispatchers.IO) { source.cachedLiveRankings(doubles) }?.builtAt
         val fresh = withContext(Dispatchers.IO) { source.liveRankings(doubles) }
         fresh?.let { snapshots?.record(doubles, it) } // today's ranks, kept on the phone for the movers
         liveRankings.getValue(doubles).update { old ->
             val sets = old?.format?.pokemon.orEmpty().associateBy { it.id }
             fresh?.let { l -> l.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> sets[m.id]?.copy(rank = m.rank) ?: m })) }
         }
+        if (fresh != null && fresh.builtAt != before) runCatching { onLiveRefreshed() } // a real refresh, not a cache hit
         return fresh != null
     }
 
@@ -183,6 +186,10 @@ class MetaRepository(
         liveRankings.getValue(doubles).update { l -> l?.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> got[m.id]?.copy(rank = m.rank) ?: m })) }
     }
 
+    /** The ladder cached on disk for [doubles] while usable; never a request (the widget draws from it). */
+    suspend fun cachedLive(doubles: Boolean): LiveRankings? =
+        withContext(Dispatchers.IO) { live?.cachedLiveRankings(doubles) }?.takeIf { it.usableAt(now()) }
+
     /** Live rankings for [doubles] while still fit to show (built under 7 days ago), with the sets merged so far; null otherwise. */
     fun liveNow(doubles: Boolean): LiveRankings? = liveRankings.getValue(doubles).value?.takeIf { it.usableAt(now()) }
 
@@ -194,6 +201,9 @@ class MetaRepository(
         val l = liveNow(doubles) ?: return null
         return app.pokihelp.core.data.meta.liveMovers(l, snapshots?.all(doubles) ?: return null)
     }
+
+    /** The phone's own daily rank snapshots for [doubles], oldest first (local files only); empty when none are kept. */
+    suspend fun rankSnapshots(doubles: Boolean): List<RankSnapshot> = snapshots?.all(doubles).orEmpty()
 
     /** Emits when live rankings or their sets change, in either format: threat lists read [topThreats] again. */
     val liveChanges: Flow<Any?> = combine(liveRankings.getValue(true), liveRankings.getValue(false)) { d, s -> d to s }

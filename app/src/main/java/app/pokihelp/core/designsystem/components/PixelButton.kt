@@ -117,6 +117,8 @@ fun PixelButton(
     val iconSize = icon?.let { buttonIconSize(it) } ?: Dense.glyph
     val reason = disabledReason?.takeIf { !enabled }
     val spoken = buttonSpokenLabel(spokenText, enabled, disabledReason)
+    // Buttons in one [LabelGroup] row share its face; alone, each decides by its own label.
+    val groupPixel = LocalLabelGroupPixel.current
     // The tile stays "enabled" for drawing (no 45% fade); the click is withheld and the semantics say disabled.
     @Composable
     fun Tile(m: Modifier) = PixelSurface(
@@ -130,7 +132,7 @@ fun PixelButton(
             horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) PixelIcon(icon, null, size = iconSize)
-            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = maxLines, spokenText = spoken)
+            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel), maxLines = maxLines, spokenText = spoken)
         }
         if (shorter.isEmpty()) Label(text)
         else {
@@ -139,7 +141,7 @@ fun PixelButton(
             val density = LocalDensity.current
             val labels = remember(text, shorter) { listOf(text) + shorter }
             // Each label is measured in the face it will be drawn in (long ones fall back to Inter).
-            val widths = remember(labels, labelStyle, measurer) { labels.map { measurer.measure(it, labelStyle.forLabel(it), softWrap = false, maxLines = 1).size.width } }
+            val widths = remember(labels, labelStyle, measurer, groupPixel) { labels.map { measurer.measure(it, labelStyle.forLabel(it, groupPixel), softWrap = false, maxLines = 1).size.width } }
             BoxWithConstraints(Modifier.align(Alignment.Center)) {
                 // Room for the words: tile width less the side padding and the icon with its gap.
                 val chromePx = with(density) { (padH * 2 + if (icon != null) iconSize + gap else 0.dp).roundToPx() }

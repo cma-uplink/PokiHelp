@@ -1,13 +1,17 @@
 package app.pokihelp.feature.firstrun
 
-/** Where the first-run flow stands: the format question, then the offline-pictures offer, then the app itself. */
-enum class FirstRunStep { FORMAT, PICTURES, DONE }
+/** Where the first-run flow stands: the format question, the Default or Pro view, the offline-pictures offer, then the app itself. */
+enum class FirstRunStep { FORMAT, VIEW, PICTURES, DONE }
 
-/** Killed after the format answer: the next launch resumes at the pictures offer. */
-fun firstRunStep(formatAsked: Boolean, picturesOffered: Boolean): FirstRunStep = when {
+/**
+ * Killed after an answer: the next launch resumes at the next question. A finished flow (offer answered) is done even without
+ * the view key: that user finished first run before the view step existed.
+ */
+fun firstRunStep(formatAsked: Boolean, viewAsked: Boolean, picturesOffered: Boolean): FirstRunStep = when {
     !formatAsked -> FirstRunStep.FORMAT
-    !picturesOffered -> FirstRunStep.PICTURES
-    else -> FirstRunStep.DONE
+    picturesOffered -> FirstRunStep.DONE
+    !viewAsked -> FirstRunStep.VIEW
+    else -> FirstRunStep.PICTURES
 }
 
 /**

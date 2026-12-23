@@ -7,6 +7,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -30,15 +32,27 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
 
+/** The alert switches, kept apart so Auto Backup can leave them out (res/xml/backup_rules.xml, data_extraction_rules.xml). */
+val Context.alertsDataStore: DataStore<Prefs> by preferencesDataStore(name = "alerts")
+
 /** What a backup takes from the settings file; [savedCalcs] as stored. */
 data class SettingsBackup(val settings: Map<String, String>, val favorites: Set<String>, val savedCalcs: String?, val shinySpecies: Set<String> = emptySet())
 
 enum class SettingsDamage { NONE, SAVED_CALCS, WHOLE_FILE }
 
+/** See [Preferences.updatePrompt]; null until answered. */
+data class UpdatePromptPrefs(val lastPrompt: Long?, val skippedCode: Int?)
+
 /** What a restore added to the settings file. */
 data class SettingsAdded(val favorites: Int, val settings: Int, val shiny: Int = 0)
 
-class Preferences(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default) {
+class Preferences(
+    private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default,
+    /** The four alert switches live in a file of their own that Auto Backup leaves out (res/xml backup rules), so a restore on a new phone starts with them off. */
+    alerts: DataStore<Prefs>? = null,
+) {
+    private val alertStore = alerts ?: store
+    private val alertData: Flow<Prefs> = alertStore.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
     /** A file that can't be read shows the defaults instead of crashing; nothing is written over it (edits fail the same way). */
     private val data: Flow<Prefs> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .let { file?.rereading(it) ?: it }
@@ -62,6 +76,16 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val teamTabsKey = stringPreferencesKey("team_tabs")
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
+    private val viewAskedKey = booleanPreferencesKey("view_asked")
+    private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
+    private val updateSkippedKey = intPreferencesKey("update_skipped")
+    // Alerts (0.18.0): all off until the person turns them on. Not in switchSettings, so a restored backup never switches one on without the permission.
+    private val notifyUpdateKey = booleanPreferencesKey("notify_update")
+    private val notifyRegulationKey = booleanPreferencesKey("notify_regulation")
+    private val notifyWatchlistKey = booleanPreferencesKey("notify_watchlist")
+    private val notifyTeamsKey = booleanPreferencesKey("notify_teams")
+    private val notifyAskedKey = booleanPreferencesKey("notify_asked")
+    private val lastSeenVersionKey = intPreferencesKey("last_seen_version_code")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -126,8 +150,40 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     /** First-run screens already answered: the format question, then the offline-pictures offer. */
     val formatAsked: Flow<Boolean> = data.map { it[formatAskedKey] ?: false }.distinctUntilChanged()
     val picturesOffered: Flow<Boolean> = data.map { it[picturesOfferedKey] ?: false }.distinctUntilChanged()
+    val viewAsked: Flow<Boolean> = data.map { it[viewAskedKey] ?: false }.distinctUntilChanged()
+    /** The first-run view answer: writes the Pro mode preference and the flag in one edit. */
+    suspend fun setViewChoice(pro: Boolean) = edit { it[proModeKey] = pro; it[viewAskedKey] = true }
     suspend fun setFormatAsked() = edit { it[formatAskedKey] = true }
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
+
+    /** The update dialog's answers: when "Later" was last chosen (epoch ms) and the version code "Skip this version" chose. */
+    val updatePrompt: Flow<UpdatePromptPrefs> = data.map { UpdatePromptPrefs(it[updateLastPromptKey], it[updateSkippedKey]) }.distinctUntilChanged()
+    suspend fun setUpdateLater(now: Long) = edit { it[updateLastPromptKey] = now }
+    suspend fun setUpdateSkipped(versionCode: Int) = edit { it[updateSkippedKey] = versionCode }
+
+    /** The four alert switches (Settings > Alerts); off by default and kept out of backups. */
+    val notifyUpdate: Flow<Boolean> = alertData.map { it[notifyUpdateKey] ?: false }.distinctUntilChanged()
+    val notifyRegulation: Flow<Boolean> = alertData.map { it[notifyRegulationKey] ?: false }.distinctUntilChanged()
+    val notifyWatchlist: Flow<Boolean> = alertData.map { it[notifyWatchlistKey] ?: false }.distinctUntilChanged()
+    val notifyTeams: Flow<Boolean> = alertData.map { it[notifyTeamsKey] ?: false }.distinctUntilChanged()
+    /** The notification permission was asked for at "Update now" (once; never again after a denial). Kept with the alerts, out of backups. */
+    suspend fun notifyAsked(): Boolean = alertData.first()[notifyAskedKey] ?: false
+    suspend fun setNotifyAsked() = editAlert { it[notifyAskedKey] = true }
+
+    /** The versionCode last run (null before the first record), for the after-update notice. */
+    /** Stores [code] and returns what was stored before, in one edit. */
+    suspend fun swapLastSeenVersion(code: Int): Int? {
+        var before: Int? = null
+        editAlert { before = it[lastSeenVersionKey]; it[lastSeenVersionKey] = code }
+        return before
+    }
+
+    suspend fun setNotifyUpdate(v: Boolean) = editAlert { it[notifyUpdateKey] = v }
+    suspend fun setNotifyRegulation(v: Boolean) = editAlert { it[notifyRegulationKey] = v }
+    suspend fun setNotifyWatchlist(v: Boolean) = editAlert { it[notifyWatchlistKey] = v }
+    suspend fun setNotifyTeams(v: Boolean) = editAlert { it[notifyTeamsKey] = v }
+    /** Whether any alert switch is on: the background job exists only then (or while a widget is placed). */
+    suspend fun anyNotifyOn(): Boolean = alertData.first().let { p -> listOf(notifyUpdateKey, notifyRegulationKey, notifyWatchlistKey, notifyTeamsKey).any { p[it] == true } }
 
     /** An updating user has used the app already: skips both first-run screens, but only when neither key exists yet. */
     suspend fun markFirstRunDoneForUpgrade() {
@@ -137,7 +193,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     }
 
     private suspend fun markFirstRunDoneForUpgradeEdit() = edit { p ->
-        if (p[formatAskedKey] == null && p[picturesOfferedKey] == null) { p[formatAskedKey] = true; p[picturesOfferedKey] = true }
+        if (p[formatAskedKey] == null && p[picturesOfferedKey] == null) { p[formatAskedKey] = true; p[viewAskedKey] = true; p[picturesOfferedKey] = true }
     }
 
     suspend fun setFormat(v: BattleFormat) = edit { it[formatKey] = v.name }
@@ -173,6 +229,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     /** False when nothing was saved (a full disk, an unreadable file). */
     private suspend fun edit(change: (MutablePreferences) -> Unit): Boolean =
         try { store.editFully { change(it) }; true } catch (e: IOException) { false }
+
+    private suspend fun editAlert(change: (MutablePreferences) -> Unit): Boolean =
+        try { alertStore.editFully { change(it) }; true } catch (e: IOException) { false }
 
     /** Saved calcs are the one list in here; text that isn't a list can't be saved to. */
     private fun readable(savedCalcs: String?) = savedCalcs == null || runCatching { Json.parseToJsonElement(savedCalcs) as JsonArray }.isSuccess

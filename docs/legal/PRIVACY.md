@@ -1,6 +1,6 @@
 # Privacy
 
-Effective 21 December 2026
+Effective 23 December 2026
 
 This is a plain-language description of what Wardeko does with your data. It is a draft, not legal advice.
 
@@ -29,6 +29,8 @@ The QR scanner uses Google Play services' on-device code scanner. Wardeko needs 
 ## Notifications
 
 Wardeko can show season reminders. They are scheduled on your device and use no server.
+
+Alerts are off by default. When an alert is on, or a Meta now widget is placed, Wardeko checks about every 12 hours. It fetches the public update.json from GitHub releases and the public rankings and regulation files, the same files the app already downloads. No account is needed, no personal data is sent, and there is no server of ours.
 
 ## Public tournament data
 
