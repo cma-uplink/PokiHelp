@@ -59,9 +59,9 @@ class DetailLogicTest {
         assertEquals(zero.map { it.value }, zero.map { it.zeroSp })
         assertEquals(listOf(108, 130, 95, 80, 85, 102), zero.map { it.base })
         val atk = statRows(sp("garchomp"), Stats(0, 32, 0, 0, 0, 0), Stat.ATK, null, 32).first { it.stat == Stat.ATK }
-        assertEquals(StatRow(Stat.ATK, 200, 150, 130), atk) // detail-stats mock: "Atk 150 → 200"
+        assertEquals(StatRow(Stat.ATK, 200, 150, 130, 182), atk) // detail-stats mock: "Atk 150 → 200"
         val mega = statRows(sp("garchompmega"), Stats(0, 32, 0, 0, 0, 0), Stat.ATK, null, 32).first { it.stat == Stat.ATK }
-        assertEquals(StatRow(Stat.ATK, 244, 190, 170), mega) // detail-mega-shiny mock: "Atk 190 → 244"
+        assertEquals(StatRow(Stat.ATK, 244, 190, 170, 222), mega) // detail-mega-shiny mock: "Atk 190 → 244"
     }
 
     @Test fun natureEdits() {
