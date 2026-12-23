@@ -40,7 +40,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -89,6 +88,7 @@ import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
@@ -172,7 +172,7 @@ fun TypeChartContent(
                 SectionHeader("Full chart")
                 Text(
                     "Rows attack, columns defend. Tap a cell, row or column to trace it.",
-                    style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -222,7 +222,12 @@ private fun TypeTile(type: String, on: Boolean, single: Boolean, stacked: Boolea
         toggleState = if (single) null else ToggleableState(on), feedback = Feedback.Select,
     ) {
         val name: @Composable () -> Unit = {
-            Text(type, Modifier.semantics { contentDescription = type }, style = style, color = ink, softWrap = false, maxLines = 1)
+            // Shrinks to 80% in steps when the name overshoots, then ends in an ellipsis: never clipped.
+            var step by remember(type, style) { mutableIntStateOf(0) }
+            Text(
+                type, Modifier.semantics { contentDescription = type }, style = style.scaledBy(1f - 0.05f * step), color = ink, softWrap = false, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow && step < 4) step++ },
+            )
         }
         if (stacked) {
             Column(Modifier.align(Alignment.Center).padding(horizontal = TILE_PAD), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -312,8 +317,8 @@ private fun MatrixHead(chart: TypeChart, row: Int, col: Int, cell: Dp, onTrace: 
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Row(Modifier.width(cell * 19).tableEdge(MaterialTheme.colorScheme.outline, top = true, bottom = false)) {
-                Spacer(Modifier.size(cell, 24.dp)) // the corner
-                ALL_TYPES.forEachIndexed { i, type -> AxisTile(type, "defending", i == col, Modifier.size(cell, 24.dp)) { onTrace(-1, i) } }
+                Spacer(Modifier.width(cell).heightIn(min = 24.dp)) // the corner
+                ALL_TYPES.forEachIndexed { i, type -> AxisTile(type, "defending", i == col, Modifier.width(cell).heightIn(min = 24.dp)) { onTrace(-1, i) } }
             }
         }
     }
@@ -347,8 +352,9 @@ private fun MatrixRow(chart: TypeChart, r: Int, row: Int, col: Int, cell: Dp, on
     }
 }
 
-/** A 1dp [color] frame on the table's sides (and top or bottom when asked). Symmetric, so it needs no RTL mirror. */
-private fun Modifier.tableEdge(color: Color, top: Boolean, bottom: Boolean): Modifier = drawBehind {
+/** A 1dp [color] frame (over the content) on the table's sides (and top or bottom when asked). Symmetric, so it needs no RTL mirror. */
+private fun Modifier.tableEdge(color: Color, top: Boolean, bottom: Boolean): Modifier = drawWithContent {
+    drawContent() // drawn after the opaque cells, so the frame stays visible
     val w = LINE.toPx()
     drawRect(color, Offset.Zero, Size(w, size.height))
     drawRect(color, Offset(size.width - w, 0f), Size(w, size.height))
