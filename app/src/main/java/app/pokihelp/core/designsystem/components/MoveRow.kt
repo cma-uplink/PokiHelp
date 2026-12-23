@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,11 +27,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.MoveCategoryColors
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.CategoryBadge
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pokiType
 
 /**

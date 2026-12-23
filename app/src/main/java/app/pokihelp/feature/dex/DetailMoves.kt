@@ -6,7 +6,6 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.runtime.saveable.rememberSaveable
 
-import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -37,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.designsystem.MoveCategoryColors
 import app.pokihelp.core.designsystem.NumberStyle
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.components.ChipSize
@@ -63,18 +60,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
-
-internal fun categoryIcon(category: String): ImageVector = when (category) {
-    "Physical" -> PixelIcons.physical
-    "Special" -> PixelIcons.special
-    else -> PixelIcons.status
-}
-
-internal fun categoryColor(category: String): Color = when (category) {
-    "Physical" -> MoveCategoryColors.Physical
-    "Special" -> MoveCategoryColors.Special
-    else -> MoveCategoryColors.Status
-}
 
 /** The filters that are on: the type (0 or 1) and each picked category. */
 internal fun moveFilterCount(state: DetailUiState): Int = (if (state.inputs.moveType != null) 1 else 0) + state.inputs.categories.size + state.inputs.kinds.size

@@ -82,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
@@ -119,7 +120,7 @@ fun DexScreen(
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
     val favourites by container.preferences.favoriteSpecies.collectAsStateWithLifecycle(emptySet())
     val shinySpecies by container.preferences.shinySpecies.collectAsStateWithLifecycle(emptySet())
-    val doubles by container.preferences.format.map { it == BattleFormat.DOUBLES }.collectAsStateWithLifecycle(true)
+    val doubles by remember(container) { container.preferences.format.map { it == BattleFormat.DOUBLES }.distinctUntilChanged() }.collectAsStateWithLifecycle(true)
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
         onKind = vm::onKind, doubles = doubles,

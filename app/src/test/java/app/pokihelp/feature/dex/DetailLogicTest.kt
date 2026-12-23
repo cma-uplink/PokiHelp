@@ -231,4 +231,17 @@ class DetailLogicTest {
         assertEquals(s.moves.size, s.shownMoves.size)
         assertTrue("Dragon" in s.moveTypes && "Ice" !in s.moveTypes)
     }
+
+    /** Kinds narrow the Type/Category list; the kind chips count within that list, not the whole learnset. */
+    @Test fun buildDetailFiltersKindsWithinTypeAndCategory() {
+        val inputs = DetailInputs("sylveon", categories = setOf("Special"), kinds = setOf(MoveKind.SOUND))
+        val s = buildDetail(inputs, data, DetailMeta(true, usage, null), emptySet(), emptySet())
+        val special = s.moves.filter { it.category == "Special" }
+        assertTrue(s.shownMoves.isNotEmpty())
+        assertTrue(s.shownMoves.all { MoveKind.SOUND.matches(it) && it.category == "Special" })
+        assertEquals(special.count(MoveKind.SOUND::matches), s.shownMoves.size)
+        assertEquals(kindChips(special, inputs.kinds, doubles = true), s.kindChips)
+        // Counted from the Special list: a Status sound move (if any) is not in the Sound chip's count.
+        assertEquals(special.count(MoveKind.SOUND::matches), s.kindChips.first { it.first == MoveKind.SOUND }.second)
+    }
 }

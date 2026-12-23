@@ -76,7 +76,7 @@ fun PokemonListRow(
     trailingValue: String? = null, trailingLabel: String? = null, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier,
     owned: Boolean = false, // My Pokémon: the green check badge, and ", owned" in the spoken row
     note: (@Composable () -> Unit)? = null, // a line under the types, spoken with the row ("Not in Champions yet")
-    trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word ("Hidden")
+    trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word
     size: RowSize = RowSize.Row,
     shiny: Boolean = false, // own Pokémon only: the shiny sprite, and ", shiny" after the name in the spoken row
     numberColumn: Boolean = false, // Dex list: the number in its own right-aligned cell, name and symbols on one line

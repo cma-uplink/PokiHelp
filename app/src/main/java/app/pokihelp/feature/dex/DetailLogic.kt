@@ -297,6 +297,8 @@ fun buildDetail(
     val species = data.speciesById.getValue(inputs.speciesId)
     val group = formGroup(data, species)
     val moves = learnsetMoves(data, species)
+    // Type and Category first, once: the shown list narrows it by kind, and the kind chips count within it.
+    val typed = filterMoves(moves, inputs.moveType, inputs.categories)
     return DetailUiState(
         inputs = inputs,
         species = species,
@@ -310,8 +312,8 @@ fun buildDetail(
         maxSpTotal = data.rules.maxSpTotal,
         matchups = matchupGroups(data.typeChart, species),
         moves = moves,
-        shownMoves = filterMoves(moves, inputs.moveType, inputs.categories, inputs.kinds),
-        kindChips = kindChips(filterMoves(moves, inputs.moveType, inputs.categories), inputs.kinds, meta.doubles),
+        shownMoves = filterKinds(typed, inputs.kinds),
+        kindChips = kindChips(typed, inputs.kinds, meta.doubles),
         moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),

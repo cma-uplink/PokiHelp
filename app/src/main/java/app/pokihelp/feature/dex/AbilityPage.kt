@@ -35,7 +35,7 @@ import app.pokihelp.feature.search.SearchGroupHeader
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 
-/** Route ABILITY: what the ability does, then every Champions Pokémon that can have it ; a row opens it. */
+/** Route ABILITY: what the ability does, then every Champions Pokémon that can have it; a row opens it. */
 @Composable
 fun AbilityPage(data: GameData, abilityId: String, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
     val a = data.abilitiesById[abilityId] ?: return EmptyState(BittoPose.NoResults, "Ability not found", "It may have left the game data.", modifier)
