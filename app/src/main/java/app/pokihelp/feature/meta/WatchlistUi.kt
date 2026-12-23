@@ -81,7 +81,7 @@ internal fun WatchlistTab(
     LaunchedEffect(container, data, s.doubles, risers) { loadWhenRanked(container.meta, container.appScope, data, s.doubles, TOP_THREATS, risers) }
     val liveDay = (watch as? WatchUi.Ready)?.best?.updated
     MetaList(list) {
-        item(key = "header") { liveDay?.let { LiveRanksHeader(it, s.doubles, checking, vm::onCheck) } ?: UsageHeader(s, checking, vm::onCheck) }
+        item(key = "header") { liveDay?.let { LiveRanksHeader(it, s.doubles, checking, vm::onCheck, notes = listOf(WATCH_RULE)) } ?: UsageHeader(s, checking, vm::onCheck, notes = listOf(WATCH_RULE)) }
         when (val w = watch) {
             WatchUi.Loading -> item { SkeletonBlock(Capped.height(160.dp)) }
             WatchUi.NoTeams -> item {

@@ -171,15 +171,15 @@ internal fun MetaList(state: LazyListState, gap: Dp = Rhythm.block, content: Laz
 
 internal val Capped = Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()
 
-/** The usage header (Usage, Movers, Watchlist). */
+/** The usage header (Usage, Movers, Watchlist): two caption lines, the second [second]; [notes] join the About sheet. */
 @Composable
-internal fun UsageHeader(s: MetaState, checking: Boolean, onCheck: () -> Unit) {
+internal fun UsageHeader(
+    s: MetaState, checking: Boolean, onCheck: () -> Unit,
+    second: String? = s.file?.let { "Updated ${dateText(it.generatedAt)}" }, notes: List<String> = emptyList(),
+) {
     val f = s.format ?: return
     val file = s.file ?: return
-    MetaHeader(
-        file.label, usageSourceShorts(file.label, f), usageSourceText(file.label, f), file.sourceUrl, dateText(file.generatedAt),
-        listOfNotNull(sourceNote(usageSourceText(file.label, f)), LADDER_NOTE, s.regulationNote), checking, onCheck, Capped,
-    )
+    FileMetaHeader(file.label, usageSourceShorts(file.label, f), second, usageInfo(s, notes) ?: return, checking, onCheck, Capped)
 }
 
 /** The Usage tab's header over live ladder ranks: the credit their API rules ask for, in full, linked to their site. */
@@ -188,8 +188,8 @@ private fun LiveHeader(live: LiveUsage, doubles: Boolean, checking: Boolean, onC
 
 /** The live credit header for a tab built on live ranks built on [updated] (Usage, live Movers, a live Watchlist). */
 @Composable
-internal fun LiveRanksHeader(updated: String, doubles: Boolean, checking: Boolean, onCheck: () -> Unit) =
-    LiveSourceHeader(liveHeaderLines(updated, doubles), listOf(RANK_ONLY_NOTE), checking, onCheck, Capped)
+internal fun LiveRanksHeader(updated: String, doubles: Boolean, checking: Boolean, onCheck: () -> Unit, notes: List<String> = emptyList()) =
+    LiveMetaHeader(liveHeaderLines(updated, doubles), liveInfo(notes), checking, onCheck, Capped)
 
 /** What a Meta tab shows for [s]; [tab] is the index in [META_TABS]. */
 enum class MetaBody { LOADING, TEAMS, LOAD_PROBLEM, NO_MONTHLY, USAGE, MOVERS, WATCHLIST }
@@ -320,12 +320,11 @@ private fun TeamsTab(
     }
 }
 
-/** Short: "Limitless · M-D · 18 events"; the details add the Stat Points warning. */
+/** Short: "Limitless · M-D · 18 events"; the sheet adds the Stat Points warning. */
 @Composable
-private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolean, onCheck: () -> Unit) = MetaHeader(
+private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolean, onCheck: () -> Unit) = FileMetaHeader(
     file.label, listOf("${file.label} · ${file.regulation.removePrefix("Reg ")} · $events events", "${file.label} · $events events"),
-    "${file.source} · ${file.regulation} · $events tournaments · top 8 teams", file.sourceUrl, dateText(file.generatedAt),
-    listOf(SP_NOTE), checking, onCheck, Capped,
+    "Updated ${dateText(file.generatedAt)}", tournamentInfo(file, events), checking, onCheck, Capped,
 )
 
 private const val TOP_ROWS = 4
