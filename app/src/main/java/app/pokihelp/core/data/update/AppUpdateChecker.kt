@@ -53,6 +53,11 @@ class AppUpdateChecker(
         }
     }
 
+    /** The release the last network check cached, however old, when it is newer than this build; null when none. For a tap while offline. Never throws. */
+    suspend fun cachedNewer(): AppRelease? = withContext(Dispatchers.IO) {
+        runCatching { File(dir, "app_release.json").takeIf { it.exists() }?.readText()?.let(::parseAny)?.takeIf { it.versionCode > currentVersionCode } }.getOrNull()
+    }
+
     /** `update.json` first; the GitHub API on any failure (network, 403, garbage). Only a body that parses is returned. */
     private suspend fun fetchBody(): String? {
         updateJsonUrl?.let { u ->

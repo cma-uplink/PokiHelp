@@ -25,6 +25,7 @@ import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.data.settingsDataStore
+import app.pokihelp.core.data.alertsDataStore
 import app.pokihelp.core.data.sprites.AndroidNetworkCheck
 import app.pokihelp.core.data.sprites.OkHttpSpriteFetcher
 import app.pokihelp.core.data.sprites.SpriteDownloader
@@ -32,6 +33,10 @@ import app.pokihelp.core.data.sprites.SpriteStore
 import app.pokihelp.core.data.teamsDataStore
 import app.pokihelp.core.data.update.AppUpdateChecker
 import app.pokihelp.core.notify.NotifyJobs
+import app.pokihelp.core.notify.NotifyKind
+import app.pokihelp.core.notify.NotifyStateStore
+import app.pokihelp.core.notify.Notifier
+import app.pokihelp.core.notify.without
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.feature.drills.DrillScoreStore
 import app.pokihelp.feature.drills.drillsDataStore
@@ -65,9 +70,20 @@ class AppContainer(context: Context) {
     /** Whether a Meta now widget is placed (it needs the periodic job too): any widget id for its receiver. */
     @Volatile var widgetPlaced: () -> Boolean = { app.pokihelp.widget.WidgetRefresh.placed(appContext) }
 
-    /** Schedules or cancels the periodic alert job to match the switches and the widget. Never throws. */
+    /** What the alert job remembers (no-backup storage). */
+    val notifyState = NotifyStateStore(File(appContext.noBackupFilesDir, "notify"))
+
+    /** A switch turned on starts from a silent baseline: forget what this kind remembered from the last time it was on. */
+    suspend fun resetAlertState(kind: NotifyKind) {
+        runCatching { notifyState.write(notifyState.read().without(kind)) }
+    }
+
+    /**
+     * Schedules or cancels the periodic alert job to match the switches and the widget. Switches that are on while notifications
+     * are not allowed count as off: nothing could be posted. Never throws.
+     */
     suspend fun syncNotifyJobs() {
-        runCatching { NotifyJobs.sync(appContext, preferences.anyNotifyOn() || widgetPlaced()) }
+        runCatching { NotifyJobs.sync(appContext, (preferences.anyNotifyOn() && Notifier.canNotify(appContext)) || widgetPlaced()) }
     }
 
     val http: OkHttpClient = OkHttpClient.Builder()
@@ -83,7 +99,7 @@ class AppContainer(context: Context) {
         url = BuildConfig.DATA_URL,
     )
 
-    val preferences = Preferences(context.settingsDataStore, StoreFile(context, "settings"))
+    val preferences = Preferences(context.settingsDataStore, StoreFile(context, "settings"), alerts = context.alertsDataStore)
     private val teamsFile = StoreFile(context, "teams")
     val teams = TeamsStore(context.teamsDataStore, teamsFile)
     val samples = SampleRepository { name -> context.assets.open("sample/$name").bufferedReader().use { it.readText() } }
@@ -157,7 +173,7 @@ class AppContainer(context: Context) {
         // Debug builds with -PupdateTestBase read the local update.json instead.
         updateJsonUrl = updateTestBase?.let { it + "update.json" } ?: BuildConfig.UPDATE_JSON_URL,
     )
-    val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope)
+    val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope, cachedRelease = updateChecker::cachedNewer)
     /** The in-app updater (spec 2). It clears cacheDir/updates of earlier runs before its first download. */
     val apkUpdater = ApkUpdater(
         client = http, dir = File(context.cacheDir, "updates"), currentVersionCode = BuildConfig.VERSION_CODE.toLong(),

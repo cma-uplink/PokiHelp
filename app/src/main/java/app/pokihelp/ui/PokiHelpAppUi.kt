@@ -371,7 +371,7 @@ fun PokiHelpAppUi(
     val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = false) }) } })
     val settingsVm: SettingsViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow, container.sprites::stop, container::syncNotifyJobs) }
+            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow, container.sprites::stop, container::syncNotifyJobs, container::resetAlertState) }
         },
     )
     val dataState by appVm.state.collectAsStateWithLifecycle()
@@ -448,10 +448,16 @@ fun PokiHelpAppUi(
                     val saved = container.teams.teams.first().teams.firstOrNull { it.id == t.teamId }
                     if (saved == null) goTop(Routes.TEAMS) else nav.navigate(Routes.counters(t.threatId, saved.id)) { launchSingleTop = true }
                 }
-                // Opens the dialog even if it was shown this launch. Cold start: no answer yet, so ask the checker now; the host opens the dialog on Available and drops the ask on any other answer.
-                LaunchTarget.UpdateDialog -> {
-                    if (updateRequests.release != null || container.updates.state.value is UpdateState.Available) updateRequests.show()
-                    else { updateRequests.checkAsked = true; container.updates.check(force = true) }
+                // Opens the dialog even if it was shown this launch, on the newest release: the checker's cache first, then a plain
+                // (not forced) check, then whatever it cached while offline. A skipped version stays skipped unless this tap came from
+                // that version's own notification. Nothing to show: Settings, where "Check app" says why.
+                is LaunchTarget.UpdateDialog -> {
+                    val release = container.updates.checkRelease()
+                    val skipped = prefs.updatePrompt.first().skippedCode
+                    if (release != null && (release.versionCode != skipped || release.versionCode == t.versionCode)) {
+                        updateRequests.release = release
+                        updateRequests.show()
+                    } else nav.navigate(Routes.SETTINGS) { launchSingleTop = true }
                 }
             }
         }

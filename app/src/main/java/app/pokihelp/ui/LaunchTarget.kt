@@ -7,7 +7,8 @@ import android.content.Intent
  * the UI checks that a team exists before opening it, and the update dialog still needs a real update to show anything.
  */
 sealed interface LaunchTarget {
-    data object UpdateDialog : LaunchTarget
+    /** [versionCode]: the release the notification announced; a skip of that same version does not stop its own notification's tap. */
+    data class UpdateDialog(val versionCode: Int? = null) : LaunchTarget
     data class Team(val teamId: String, val threatId: String?) : LaunchTarget
     data object Meta : LaunchTarget
     data object Regulation : LaunchTarget
@@ -23,6 +24,7 @@ sealed interface LaunchTarget {
         const val EXTRA_SPECIES = "app.pokihelp.extra.SPECIES_ID"
         const val EXTRA_TEAM = "app.pokihelp.extra.TEAM_ID"
         const val EXTRA_THREAT = "app.pokihelp.extra.THREAT_ID"
+        const val EXTRA_VERSION = "app.pokihelp.extra.VERSION_CODE"
         const val MAX_ID = 64
         private val ID = Regex("[A-Za-z0-9_-]{1,$MAX_ID}")
         private val SPECIES = Regex("[a-z0-9-]{1,$MAX_ID}")
@@ -31,10 +33,10 @@ sealed interface LaunchTarget {
          * Null for anything that is not one of ours, and for a reopen from Recents (it replays the original intent, and must not
          * open the page again). A team target with a blank, oversized or odd team id is null; a bad threat id is just dropped.
          */
-        fun fromLaunch(action: String?, flags: Int, teamId: String?, threatId: String?, speciesId: String? = null): LaunchTarget? {
+        fun fromLaunch(action: String?, flags: Int, teamId: String?, threatId: String?, speciesId: String? = null, versionCode: Int? = null): LaunchTarget? {
             if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
             return when (action) {
-                ACTION_UPDATE -> UpdateDialog
+                ACTION_UPDATE -> UpdateDialog(versionCode?.takeIf { it > 0 })
                 ACTION_META -> Meta
                 ACTION_REGULATION -> Regulation
                 ACTION_POKEMON -> speciesId?.takeIf { SPECIES.matches(it) }?.let { Pokemon(it) }
@@ -45,7 +47,7 @@ sealed interface LaunchTarget {
 
         /** The intent action of [target]. */
         fun actionOf(target: LaunchTarget): String = when (target) {
-            UpdateDialog -> ACTION_UPDATE
+            is UpdateDialog -> ACTION_UPDATE
             is Team -> ACTION_TEAM
             Meta -> ACTION_META
             Regulation -> ACTION_REGULATION

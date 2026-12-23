@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
     private val targets = Channel<LaunchTarget>(Channel.CONFLATED)
 
     private fun targetOf(intent: Intent?): LaunchTarget? = intent?.let {
-        LaunchTarget.fromLaunch(it.action, it.flags, it.getStringExtra(LaunchTarget.EXTRA_TEAM), it.getStringExtra(LaunchTarget.EXTRA_THREAT), it.getStringExtra(LaunchTarget.EXTRA_SPECIES))
+        LaunchTarget.fromLaunch(it.action, it.flags, it.getStringExtra(LaunchTarget.EXTRA_TEAM), it.getStringExtra(LaunchTarget.EXTRA_THREAT), it.getStringExtra(LaunchTarget.EXTRA_SPECIES), it.getIntExtra(LaunchTarget.EXTRA_VERSION, 0))
     }
 
     override fun onNewIntent(intent: Intent) {

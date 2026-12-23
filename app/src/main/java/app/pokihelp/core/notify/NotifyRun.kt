@@ -6,6 +6,7 @@ import app.pokihelp.core.data.meta.RegulationFile
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.shouldNotifyUpdate
 import app.pokihelp.core.data.update.whatsNew
+import app.pokihelp.feature.meta.dateText
 import app.pokihelp.ui.LaunchTarget
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
@@ -17,7 +18,8 @@ data class NotifySwitches(val update: Boolean = false, val regulation: Boolean =
 }
 
 /** A saved team as the background run sees it: what its threats look like now. */
-data class TeamNow(val id: String, val name: String, val memory: TeamThreatMemory)
+/** [source]: where the threat list came from and its date ("Smogon · Dec 2026"), shown with the alert. */
+data class TeamNow(val id: String, val name: String, val memory: TeamThreatMemory, val source: String = "")
 
 /** Teams checked per run at most. */
 const val NOTIFY_MAX_TEAMS = 10
@@ -50,8 +52,8 @@ interface NotifyEnv {
     /** Favourites plus team members. */
     suspend fun watched(): Set<String>
 
-    /** At most [NOTIFY_MAX_TEAMS] saved teams with six Pokémon, judged on cached data only. */
-    suspend fun teamsNow(doubles: Boolean): List<TeamNow>
+    /** "Battle data provided by Pokémon Champions Battle Data · updated 23 Dec 2026" for the live rankings in hand; null when none. */
+    suspend fun rankingsSource(doubles: Boolean): String?
 
     /** True when a Meta now widget is on a home screen: the job then fetches rankings even with every alert off. */
     fun widgetPlaced(): Boolean = false
@@ -59,7 +61,13 @@ interface NotifyEnv {
     /** Called after a successful rankings fetch: the widget redraws. */
     fun rankingsRefreshed() {}
 
-    fun post(kind: NotifyKind, title: String, text: String, target: LaunchTarget?, id: Int)
+    /**
+     * At most [NOTIFY_MAX_TEAMS] saved teams with six Pokémon, judged on cached data only. Null when no real data is there to judge
+     * by (nothing loaded, or only the bundled sample): the step then does nothing and touches no baseline.
+     */
+    suspend fun teamsNow(doubles: Boolean): List<TeamNow>?
+
+    fun post(kind: NotifyKind, title: String, text: String, target: LaunchTarget?, id: Int, source: String? = null)
 }
 
 /**
@@ -73,7 +81,8 @@ class NotifyRun(private val env: NotifyEnv) {
 
     suspend fun runAll() {
         val switches = runCatchingStep { env.switches() } ?: return
-        if (!switches.anyOn) {
+        val alertsOn = switches.anyOn && env.canNotify() // switches on without permission count as off: no posting, no baseline
+        if (!alertsOn) {
             if (env.widgetPlaced()) step { rankings(env.doubles()) } // widget only: just keep its ranks fresh
             return
         }
@@ -98,7 +107,7 @@ class NotifyRun(private val env: NotifyEnv) {
         val latest = env.checkUpdate() ?: return
         if (!env.canNotify() || !shouldNotifyUpdate(latest, env.currentVersionCode, env.skippedUpdate(), state.lastNotifiedUpdate)) return
         val line = whatsNew(latest.notes).firstOrNull() ?: "Tap to see what's new and update"
-        env.post(NotifyKind.UPDATE, "Wardeko ${latest.versionName} is available", line, LaunchTarget.UpdateDialog, NotifyKind.UPDATE.notificationId)
+        env.post(NotifyKind.UPDATE, "Wardeko ${latest.versionName} is available", line, LaunchTarget.UpdateDialog(latest.versionCode), NotifyKind.UPDATE.notificationId)
         save(state.copy(lastNotifiedUpdate = latest.versionCode))
     }
 
@@ -113,6 +122,7 @@ class NotifyRun(private val env: NotifyEnv) {
         env.post(
             NotifyKind.REGULATION, "New regulation", regulationText(fresh, fresh.added?.species?.size ?: 0, fresh.removed?.species?.size ?: 0),
             LaunchTarget.Regulation, NotifyKind.REGULATION.notificationId,
+            source = "${file.source} · ${dateText(file.generatedAt)}",
         )
         save(state.copy(lastRegulation = fresh.id))
     }
@@ -133,13 +143,13 @@ class NotifyRun(private val env: NotifyEnv) {
         val sent = state.watchSent.mapNotNull { (k, d) -> runCatching { LocalDate.parse(d) }.getOrNull()?.let { k to it } }.toMap()
         val moves = dailyWatchMoves(current, env.snapshots(doubles), today, env.watched(), sent)
         if (moves.isNotEmpty() && env.canNotify()) {
-            env.post(NotifyKind.WATCHLIST, "Watchlist", watchText(moves, env::nameOf), LaunchTarget.Meta, NotifyKind.WATCHLIST.notificationId)
+            env.post(NotifyKind.WATCHLIST, "Watchlist", watchText(moves, env::nameOf), LaunchTarget.Meta, NotifyKind.WATCHLIST.notificationId, env.rankingsSource(doubles))
             val stamped = state.watchSent + moves.associate { "${it.id}:${if (it.places > 0) "up" else "down"}" to today.toString() }
             save(state.copy(watchSent = stamped.filterValues { d -> runCatching { LocalDate.parse(d).toEpochDay() >= today.toEpochDay() - WATCH_REPEAT_DAYS }.getOrDefault(false) }))
         }
         if (weeklyDue(now, state.weeklySentWeek) && env.canNotify()) {
             weeklySummary(env.weeklyRows(doubles), env::nameOf)?.let {
-                env.post(NotifyKind.WATCHLIST, "Watchlist: this week", it, LaunchTarget.Meta, NotifyKind.WATCHLIST.notificationId + 1_000)
+                env.post(NotifyKind.WATCHLIST, "Watchlist: this week", it, LaunchTarget.Meta, NotifyKind.WATCHLIST.notificationId + 1_000, env.rankingsSource(doubles))
             }
             save(state.copy(weeklySentWeek = isoWeek(now))) // also when there was nothing to say this week
         }
@@ -147,15 +157,15 @@ class NotifyRun(private val env: NotifyEnv) {
 
     private suspend fun teams() {
         val doubles = env.doubles()
-        rankings(doubles) // fresh ranks first; the judgement itself reads cached data only
-        val now = env.teamsNow(doubles).take(NOTIFY_MAX_TEAMS)
+        runCatchingStep { rankings(doubles) } // fresh ranks first, when they can be had; the judgement itself reads cached data only
+        val now = env.teamsNow(doubles)?.take(NOTIFY_MAX_TEAMS) ?: return
         var next = state.pruneTeams(now.map { it.id }.toSet()).teams
         for (t in now) {
             val alerts = threatAlerts(state.teams[t.id], t.memory)
             if (alerts.isEmpty()) { next = next + (t.id to t.memory); continue } // a baseline, a source flip or nothing new: just remember
             if (!env.canNotify()) continue // keep the old memory: announced once it is allowed
             env.post(
-                NotifyKind.TEAMS, "Team alert", threatText(t.name, alerts.map(env::nameOf)), LaunchTarget.Team(t.id, alerts.first()), teamNotificationId(t.id),
+                NotifyKind.TEAMS, "Team alert", threatText(t.name, alerts.map(env::nameOf)), LaunchTarget.Team(t.id, alerts.first()), teamNotificationId(t.id), t.source.ifBlank { null },
             )
             next = next + (t.id to t.memory)
         }

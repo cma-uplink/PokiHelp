@@ -17,7 +17,7 @@ import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-private class Posted(val kind: NotifyKind, val title: String, val text: String, val target: LaunchTarget?, val id: Int)
+private class Posted(val kind: NotifyKind, val title: String, val text: String, val target: LaunchTarget?, val id: Int, val source: String?)
 
 private class FakeEnv(var now: ZonedDateTime = ZonedDateTime.of(2026, 12, 23, 10, 0, 0, 0, ZoneId.of("UTC"))) : NotifyEnv {
     var switches = NotifySwitches()
@@ -30,7 +30,9 @@ private class FakeEnv(var now: ZonedDateTime = ZonedDateTime.of(2026, 12, 23, 10
     var snaps: List<RankSnapshot> = emptyList()
     var rows: List<MoverRow> = emptyList()
     var watch: Set<String> = emptySet()
-    var teams: List<TeamNow> = emptyList()
+    var teams: List<TeamNow>? = emptyList()
+    var source: String? = "Live data · 23 Dec"
+    var refreshFails = false
     var failUpdate = false
     var cancelUpdate = false
     var failRegulation = false
@@ -56,12 +58,13 @@ private class FakeEnv(var now: ZonedDateTime = ZonedDateTime.of(2026, 12, 23, 10
     override suspend fun skippedUpdate() = skipped
     override suspend fun regulationFile(): RegulationFile? { regulationCalls++; if (failRegulation) throw IllegalStateException("bad file"); return regs }
     override suspend fun doubles() = true
-    override suspend fun refreshRankings(doubles: Boolean): Map<String, Int>? { refreshCalls++; if (failWatch) throw java.io.IOException("offline"); return current }
+    override suspend fun refreshRankings(doubles: Boolean): Map<String, Int>? { refreshCalls++; if (refreshFails) throw java.io.IOException("offline"); if (failWatch) throw java.io.IOException("offline"); return current }
     override suspend fun snapshots(doubles: Boolean) = snaps
     override suspend fun weeklyRows(doubles: Boolean) = rows
     override suspend fun watched() = watch
-    override suspend fun teamsNow(doubles: Boolean): List<TeamNow> { teamCalls++; return teams }
-    override fun post(kind: NotifyKind, title: String, text: String, target: LaunchTarget?, id: Int) { posts += Posted(kind, title, text, target, id) }
+    override suspend fun rankingsSource(doubles: Boolean) = source
+    override suspend fun teamsNow(doubles: Boolean): List<TeamNow>? { teamCalls++; return teams }
+    override fun post(kind: NotifyKind, title: String, text: String, target: LaunchTarget?, id: Int, source: String?) { posts += Posted(kind, title, text, target, id, source) }
 }
 
 class NotifyRunTest {
@@ -108,7 +111,7 @@ class NotifyRunTest {
         NotifyRun(env).runAll()
         val p = env.posts.single()
         assertEquals(NotifyKind.UPDATE, p.kind); assertEquals("Wardeko 0.19.0 is available", p.title); assertEquals("Faster updates.", p.text)
-        assertEquals(LaunchTarget.UpdateDialog, p.target); assertEquals(7101, p.id)
+        assertEquals(LaunchTarget.UpdateDialog(1900), p.target); assertEquals(7101, p.id)
         assertEquals(1900, env.state.lastNotifiedUpdate)
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
@@ -120,36 +123,31 @@ class NotifyRunTest {
         assertTrue(env.posts.isEmpty())
     }
 
-    @Test fun noPermissionNoPostAndTheUpdateWaits() = runTest {
-        val env = FakeEnv().apply { switches = NotifySwitches(update = true); release = release(); can = false }
+    @Test fun noPermissionMeansSwitchesCountAsOff() = runTest {
+        val env = FakeEnv().apply {
+            switches = NotifySwitches(update = true, regulation = true, watchlist = true, teams = true); release = release(); can = false
+            regs = regFile("regm"); current = ranks("a"); teams = listOf(team("t1", listOf("a"), setOf("b")))
+        }
         NotifyRun(env).runAll()
-        assertTrue(env.posts.isEmpty()); assertNull(env.state.lastNotifiedUpdate)
+        assertEquals(0, env.updateCalls + env.regulationCalls + env.refreshCalls + env.teamCalls) // nothing fetched, nothing judged
+        assertTrue(env.posts.isEmpty()); assertEquals(NotifyState(), env.state) // and no baseline recorded
         env.can = true
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
     }
 
     @Test fun regulationBaselineIsSilentThenANewIdIsAnnounced() = runTest {
-        val env = FakeEnv().apply { switches = NotifySwitches(regulation = true); regs = regFile("regm", "regmd"); can = false }
+        val env = FakeEnv().apply { switches = NotifySwitches(regulation = true); regs = regFile("regm", "regmd") }
         NotifyRun(env).runAll()
-        assertTrue(env.posts.isEmpty()); assertEquals("regmd", env.state.lastRegulation) // the baseline advances even without permission
-        env.can = true
+        assertTrue(env.posts.isEmpty()); assertEquals("regmd", env.state.lastRegulation)
         NotifyRun(env).runAll()
         assertTrue(env.posts.isEmpty())
         env.regs = regFile("regm", "regmd", "regme")
         NotifyRun(env).runAll()
         val p = env.posts.single()
         assertEquals(NotifyKind.REGULATION, p.kind); assertEquals("Reg REGME is live: 2 Pokémon added, 1 removed.", p.text); assertEquals(LaunchTarget.Regulation, p.target)
+        assertEquals("src · 1 Dec 2026", p.source) // names its source and date
         assertEquals("regme", env.state.lastRegulation)
-        NotifyRun(env).runAll()
-        assertEquals(1, env.posts.size)
-    }
-
-    @Test fun anAnnouncedRegulationWaitsForPermission() = runTest {
-        val env = FakeEnv().apply { switches = NotifySwitches(regulation = true); regs = regFile("regm", "regmd"); state = NotifyState(lastRegulation = "regm"); can = false }
-        NotifyRun(env).runAll()
-        assertTrue(env.posts.isEmpty()); assertEquals("regm", env.state.lastRegulation)
-        env.can = true
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
     }
@@ -227,18 +225,56 @@ class NotifyRunTest {
         assertTrue(env.posts.isEmpty()); assertEquals(false, env.state.teams.getValue("t1").live)
     }
 
-    @Test fun deletedTeamsAreForgottenAndTeamsWithoutPermissionKeepTheirMemory() = runTest {
+    @Test fun deletedTeamsAreForgotten() = runTest {
         val old = TeamThreatMemory(listOf("a"), emptySet(), true)
+        val env = FakeEnv().apply { switches = NotifySwitches(teams = true); state = NotifyState(teams = mapOf("gone" to old, "t1" to old)); teams = listOf(team("t1", listOf("a"), emptySet())) }
+        NotifyRun(env).runAll()
+        assertEquals(setOf("t1"), env.state.teams.keys)
+    }
+
+    @Test fun noRealDataSkipsTheTeamStepAndKeepsTheBaseline() = runTest {
+        val old = TeamThreatMemory(listOf("a"), emptySet(), true)
+        val env = FakeEnv().apply { switches = NotifySwitches(teams = true); state = NotifyState(teams = mapOf("t1" to old)); teams = null }
+        NotifyRun(env).runAll()
+        assertTrue(env.posts.isEmpty()); assertEquals(mapOf("t1" to old), env.state.teams)
+    }
+
+    @Test fun teamAlertsNameTheirSource() = runTest {
         val env = FakeEnv().apply {
-            switches = NotifySwitches(teams = true); can = false
-            state = NotifyState(teams = mapOf("gone" to old, "t1" to old)); teams = listOf(team("t1", listOf("n", "a"), setOf("n")))
+            switches = NotifySwitches(teams = true); state = NotifyState(teams = mapOf("t1" to TeamThreatMemory(listOf("a"), emptySet(), false)))
+            teams = listOf(TeamNow("t1", "Rain", TeamThreatMemory(listOf("k", "a"), setOf("k"), false), "Smogon · Dec 2026"))
         }
         NotifyRun(env).runAll()
-        assertTrue(env.posts.isEmpty()); assertEquals(setOf("t1"), env.state.teams.keys)
-        assertEquals(old, env.state.teams.getValue("t1")) // not advanced: the alert comes once it is allowed
-        env.can = true
+        assertEquals("Smogon · Dec 2026", env.posts.single().source)
+    }
+
+    @Test fun watchlistNamesItsSource() = runTest {
+        val env = FakeEnv().apply {
+            switches = NotifySwitches(watchlist = true); state = NotifyState(weeklySentWeek = "2026-W52")
+            snaps = listOf(RankSnapshot("2026-12-20", ranks("a", "b", "c", "d", "e", "f"))); current = ranks("d", "a", "b", "c", "e", "f"); watch = setOf("d")
+        }
+        NotifyRun(env).runAll()
+        assertEquals("Live data · 23 Dec", env.posts.single().source)
+    }
+
+    @Test fun teamsStillRunWhenTheRankingsFetchFailsAndWatchlistIsOff() = runTest {
+        val env = FakeEnv().apply {
+            switches = NotifySwitches(teams = true); refreshFails = true
+            state = NotifyState(teams = mapOf("t1" to TeamThreatMemory(listOf("a"), emptySet(), true))); teams = listOf(team("t1", listOf("k", "a"), setOf("k")))
+        }
         NotifyRun(env).runAll()
         assertEquals(1, env.posts.size)
+    }
+
+    @Test fun aSwitchTurnedOnStartsFromASilentBaseline() {
+        val s = NotifyState(
+            lastNotifiedUpdate = 1900, lastRegulation = "regm", weeklySentWeek = "2026-W40", watchSent = mapOf("a:up" to "2026-10-01"),
+            teams = mapOf("t1" to TeamThreatMemory(listOf("a"), emptySet(), true)),
+        )
+        assertEquals(s.copy(lastRegulation = null), s.without(NotifyKind.REGULATION))
+        assertEquals(s.copy(weeklySentWeek = null, watchSent = emptyMap()), s.without(NotifyKind.WATCHLIST))
+        assertEquals(s.copy(teams = emptyMap()), s.without(NotifyKind.TEAMS))
+        assertEquals(s, s.without(NotifyKind.UPDATE)) // an update that is out is news once per version
     }
 
     @Test fun rankingsAreFetchedOncePerRunForWatchlistAndTeams() = runTest {

@@ -19,6 +19,17 @@ data class NotifyState(
     fun pruneTeams(existing: Set<String>): NotifyState = copy(teams = teams.filterKeys { it in existing })
 }
 
+/**
+ * What [kind] remembers is forgotten, so the next run after its switch goes on is a silent baseline. The update alert keeps its
+ * memory: an update that is out is news the first time, and it is announced once per version either way.
+ */
+fun NotifyState.without(kind: NotifyKind): NotifyState = when (kind) {
+    NotifyKind.UPDATE -> this
+    NotifyKind.REGULATION -> copy(lastRegulation = null)
+    NotifyKind.WATCHLIST -> copy(weeklySentWeek = null, watchSent = emptyMap())
+    NotifyKind.TEAMS -> copy(teams = emptyMap())
+}
+
 private const val SEP = '\t'
 private const val LIST = ','
 

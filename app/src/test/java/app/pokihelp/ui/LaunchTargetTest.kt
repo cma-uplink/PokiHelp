@@ -12,15 +12,20 @@ class LaunchTargetTest {
     private fun at(action: String?, team: String? = null, threat: String? = null, flags: Int = 0, speciesOf: String? = null) = LaunchTarget.fromLaunch(action, flags, team, threat, speciesOf)
 
     @Test fun eachActionGivesItsTarget() {
-        assertEquals(LaunchTarget.UpdateDialog, at(LaunchTarget.ACTION_UPDATE))
+        assertEquals(LaunchTarget.UpdateDialog(), at(LaunchTarget.ACTION_UPDATE))
         assertEquals(LaunchTarget.Meta, at(LaunchTarget.ACTION_META))
         assertEquals(LaunchTarget.Regulation, at(LaunchTarget.ACTION_REGULATION))
         assertEquals(LaunchTarget.Team("t-1", "kingambit"), at(LaunchTarget.ACTION_TEAM, "t-1", "kingambit"))
         assertEquals(LaunchTarget.Team("t-1", null), at(LaunchTarget.ACTION_TEAM, "t-1"))
     }
 
+    @Test fun theUpdateTapKeepsItsVersion() {
+        assertEquals(LaunchTarget.UpdateDialog(1900), LaunchTarget.fromLaunch(LaunchTarget.ACTION_UPDATE, 0, null, null, versionCode = 1900))
+        assertEquals(LaunchTarget.UpdateDialog(null), LaunchTarget.fromLaunch(LaunchTarget.ACTION_UPDATE, 0, null, null, versionCode = 0))
+    }
+
     @Test fun actionsRoundTrip() {
-        for (t in listOf(LaunchTarget.UpdateDialog, LaunchTarget.Meta, LaunchTarget.Regulation, LaunchTarget.Team("t", null))) {
+        for (t in listOf(LaunchTarget.UpdateDialog(), LaunchTarget.Meta, LaunchTarget.Regulation, LaunchTarget.Team("t", null))) {
             assertEquals(t, at(LaunchTarget.actionOf(t), "t"))
         }
     }
@@ -61,7 +66,7 @@ class LaunchTargetTest {
     }
 
     @Test fun tapsKeepTheirOwnRequestCodes() {
-        val codes = listOf(null, LaunchTarget.UpdateDialog, LaunchTarget.Regulation, LaunchTarget.Meta, LaunchTarget.Team("a", null), LaunchTarget.Team("b", null)).map(::requestCodeOf)
+        val codes = listOf(null, LaunchTarget.UpdateDialog(), LaunchTarget.Regulation, LaunchTarget.Meta, LaunchTarget.Team("a", null), LaunchTarget.Team("b", null)).map(::requestCodeOf)
         assertEquals(codes.size, codes.toSet().size)
         assertEquals(requestCodeOf(LaunchTarget.Team("a", null)), requestCodeOf(LaunchTarget.Team("a", "x"))) // same team: one pending intent, updated
     }
