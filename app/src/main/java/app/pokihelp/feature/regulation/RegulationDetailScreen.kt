@@ -92,6 +92,6 @@ private fun SpeciesLine(id: String, file: RegulationFile, data: GameData, known:
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(s?.spriteId, s?.types?.firstOrNull() ?: "Normal", Dense.listSprite, contentDescription = null)
-        Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+        OneLineText(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
     }
 }
