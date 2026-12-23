@@ -63,14 +63,11 @@ fun FirstRunFormatScreen(onPick: (BattleFormat) -> Unit) {
 
 /** First launch, question 2: save every picture now. System back means Later. */
 @Composable
-fun FirstRunPicturesScreen(total: Int, approxMb: Int?, onDownload: () -> Unit, onLater: () -> Unit) {
+fun FirstRunPicturesScreen(total: Int?, approxMb: Int?, onDownload: () -> Unit, onLater: () -> Unit) {
     BackHandler(onBack = onLater)
     FirstRunColumn {
         Text("Save all Pokémon pictures for offline use?", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-        Text(
-            "$total pictures" + (approxMb?.let { " · about $it MB" } ?: ""),
-            style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        picturesOfferLine(total, approxMb)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         PixelButton("Download now", onDownload, Modifier.fillMaxWidth())
         PixelButton("Later — Wi-Fi only", onLater, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
     }

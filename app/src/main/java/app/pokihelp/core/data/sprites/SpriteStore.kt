@@ -159,6 +159,9 @@ private fun concurrentSet(ids: Set<String>): MutableSet<String> = ConcurrentHash
 /** Average bytes per HOME picture asked for, the forms with none included (16.4 MB over 800, measured 2026-12-15): sizes the Settings row. */
 internal const val HOME_AVG_BYTES = 20_600L
 
+/** Files a full pass (Download now) counts per form: gen5, gen5-shiny, HOME and HOME shiny (stand-ins count with their form). */
+internal const val FULL_PICTURES_PER_FORM = 4
+
 /** One pass's view of the disk, kept current as pictures arrive. [full]: every HOME render too (Download now). */
 internal class SpriteShelf(
     private val ids: List<String>,
@@ -194,7 +197,7 @@ internal class SpriteShelf(
         }
         val homeDone = home.sumOf { set -> ids.count { settled(set, it) } }
         return SpriteProgress(
-            saved = pixelDone + if (full) homeDone else 0, total = ids.size * if (full) 4 else 2, bytes = bytes.get(), running = running,
+            saved = pixelDone + if (full) homeDone else 0, total = ids.size * if (full) FULL_PICTURES_PER_FORM else 2, bytes = bytes.get(), running = running,
             extraBytes = (ids.size * 2 - homeDone) * HOME_AVG_BYTES,
         )
     }

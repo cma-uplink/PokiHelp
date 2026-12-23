@@ -24,3 +24,7 @@ fun isUpgrade(firstInstallTime: Long, lastUpdateTime: Long): Boolean = lastUpdat
 
 /** Download size shown on the offer, in whole megabytes; null until measured (then the line shows the count only). */
 val OFFLINE_PICTURES_APPROX_MB: Int? = null
+
+/** The offer's count line, "1234 pictures · about 25 MB" (plain numbers, as Settings shows them); null (no line) while the data isn't loaded, never "0 pictures". */
+fun picturesOfferLine(total: Int?, approxMb: Int?): String? =
+    total?.takeIf { it > 0 }?.let { "$it pictures" + (approxMb?.let { mb -> " · about $mb MB" } ?: "") }

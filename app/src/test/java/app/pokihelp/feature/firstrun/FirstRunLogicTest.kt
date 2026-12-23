@@ -18,6 +18,14 @@ class FirstRunLogicTest {
         assertEquals(true, shouldHandleExternalNav(FirstRunStep.DONE))
     }
 
+    /** No count while the data loads, never "0 pictures"; the size joins only once measured. */
+    @Test fun offerLineHidesUntilThereIsACount() {
+        assertEquals(null, picturesOfferLine(null, null))
+        assertEquals(null, picturesOfferLine(0, 25))
+        assertEquals("1236 pictures", picturesOfferLine(1236, null))
+        assertEquals("1236 pictures · about 25 MB", picturesOfferLine(1236, 25))
+    }
+
     @Test fun updateIsUpgrade() {
         assertEquals(false, isUpgrade(1000, 2000))
         assertEquals(false, isUpgrade(1000, 1000))

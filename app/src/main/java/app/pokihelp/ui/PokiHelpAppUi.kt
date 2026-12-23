@@ -217,6 +217,7 @@ import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
 import app.pokihelp.feature.firstrun.firstRunStep
 import app.pokihelp.feature.firstrun.isUpgrade
 import app.pokihelp.feature.firstrun.shouldHandleExternalNav
+import app.pokihelp.core.data.sprites.offlinePictureCount
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.flow.combine
 
@@ -796,10 +797,12 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         if (firstRun) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}) {
                             if (current == FirstRunStep.FORMAT) FirstRunFormatScreen(onPick = { f -> scope.launch { prefs.setFormat(f); prefs.setFormatAsked() } })
                             else {
-                                val pictures by container.sprites.progress.collectAsStateWithLifecycle()
+                                // Download now's full count, from the data; no count line until the data has loaded.
+                                val offer = remember(data) { data?.let(::offlinePictureCount) }
                                 FirstRunPicturesScreen(
-                                    total = pictures.total, approxMb = OFFLINE_PICTURES_APPROX_MB,
-                                    onDownload = { container.sprites.downloadNow(); scope.launch { prefs.setPicturesOffered() } },
+                                    total = offer, approxMb = OFFLINE_PICTURES_APPROX_MB,
+                                    // Offered first, so the answer is kept even if starting the download fails.
+                                    onDownload = { scope.launch { prefs.setPicturesOffered(); container.sprites.downloadNow() } },
                                     onLater = { scope.launch { prefs.setPicturesOffered() } },
                                 )
                             }
