@@ -53,6 +53,8 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Alerts: one periodic job; only the system's job scheduler may bind it. -->
+        <service android:name=".core.notify.NotifyJobService" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider
             android:name=".feature.teams.share.ShareFileProvider"
             android:authorities="${applicationId}.share"

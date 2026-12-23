@@ -69,6 +69,11 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
     private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
     private val updateSkippedKey = intPreferencesKey("update_skipped")
+    // Alerts (0.18.0): all off until the person turns them on. Not in switchSettings, so a restored backup never switches one on without the permission.
+    private val notifyUpdateKey = booleanPreferencesKey("notify_update")
+    private val notifyRegulationKey = booleanPreferencesKey("notify_regulation")
+    private val notifyWatchlistKey = booleanPreferencesKey("notify_watchlist")
+    private val notifyTeamsKey = booleanPreferencesKey("notify_teams")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -140,6 +145,18 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     val updatePrompt: Flow<UpdatePromptPrefs> = data.map { UpdatePromptPrefs(it[updateLastPromptKey], it[updateSkippedKey]) }.distinctUntilChanged()
     suspend fun setUpdateLater(now: Long) = edit { it[updateLastPromptKey] = now }
     suspend fun setUpdateSkipped(versionCode: Int) = edit { it[updateSkippedKey] = versionCode }
+
+    /** The four alert switches (Settings > Alerts); off by default and kept out of backups. */
+    val notifyUpdate: Flow<Boolean> = data.map { it[notifyUpdateKey] ?: false }.distinctUntilChanged()
+    val notifyRegulation: Flow<Boolean> = data.map { it[notifyRegulationKey] ?: false }.distinctUntilChanged()
+    val notifyWatchlist: Flow<Boolean> = data.map { it[notifyWatchlistKey] ?: false }.distinctUntilChanged()
+    val notifyTeams: Flow<Boolean> = data.map { it[notifyTeamsKey] ?: false }.distinctUntilChanged()
+    suspend fun setNotifyUpdate(v: Boolean) = edit { it[notifyUpdateKey] = v }
+    suspend fun setNotifyRegulation(v: Boolean) = edit { it[notifyRegulationKey] = v }
+    suspend fun setNotifyWatchlist(v: Boolean) = edit { it[notifyWatchlistKey] = v }
+    suspend fun setNotifyTeams(v: Boolean) = edit { it[notifyTeamsKey] = v }
+    /** Whether any alert switch is on: the background job exists only then (or while a widget is placed). */
+    suspend fun anyNotifyOn(): Boolean = data.first().let { p -> listOf(notifyUpdateKey, notifyRegulationKey, notifyWatchlistKey, notifyTeamsKey).any { p[it] == true } }
 
     /** An updating user has used the app already: skips both first-run screens, but only when neither key exists yet. */
     suspend fun markFirstRunDoneForUpgrade() {

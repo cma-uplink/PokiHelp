@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import app.pokihelp.R
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
+import app.pokihelp.core.notify.Notifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -64,11 +65,10 @@ object SeasonReminders {
     internal suspend fun readSeasons(app: Context): SeasonsState? =
         try { SeasonStore(app.seasonsDataStore).state.first() } catch (e: Exception) { null }
 
-    /** Android 13+ needs the runtime permission; every version can have notifications switched off in Settings. */
-    fun needsPermission(context: Context) = Build.VERSION.SDK_INT >= 33 &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    /** One rule for every alert: see [Notifier]. */
+    fun needsPermission(context: Context) = Notifier.needsPermission(context)
 
-    fun canNotify(context: Context) = !needsPermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
+    fun canNotify(context: Context) = Notifier.canNotify(context)
 
     internal fun post(context: Context, text: String) {
         if (!canNotify(context)) return

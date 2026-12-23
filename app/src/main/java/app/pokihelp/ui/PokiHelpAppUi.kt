@@ -201,6 +201,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.pokihelp.feature.update.UpdateDialogHost
+import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.feature.update.rememberUpdateDialogRequests
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -335,7 +336,10 @@ internal val FORMAT_TOGGLE = listOf("2v2" to "Doubles", "1v1" to "Singles")
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow(), firstInstallTime: Long = 0L, lastUpdateTime: Long = 0L) {
+fun PokiHelpAppUi(
+    container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow(), firstInstallTime: Long = 0L, lastUpdateTime: Long = 0L,
+    targets: Flow<LaunchTarget> = emptyFlow(),
+) {
     val prefs = container.preferences
     val themeMode by prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
@@ -366,7 +370,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = false) }) } })
     val settingsVm: SettingsViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow) }
+            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow, container::syncNotifyJobs) }
         },
     )
     val dataState by appVm.state.collectAsStateWithLifecycle()
@@ -428,6 +432,27 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
         if (!externalNav) return@LaunchedEffect
         nav.currentBackStackEntryFlow.first()
         shortcuts.collect { s -> if (s == Shortcut.SEARCH) nav.navigate(Routes.SEARCH) { launchSingleTop = true } else goTop(s.route) }
+    }
+
+    // Notification taps: the same wait as shortcuts (first run over, graph up). Ids are checked here, never trusted.
+    LaunchedEffect(targets, externalNav) {
+        if (!externalNav) return@LaunchedEffect
+        nav.currentBackStackEntryFlow.first()
+        targets.collect { t ->
+            when (t) {
+                LaunchTarget.Meta -> goTop(Routes.META)
+                LaunchTarget.Regulation -> nav.navigate(Routes.REGULATION) { launchSingleTop = true }
+                is LaunchTarget.Team -> {
+                    val saved = container.teams.teams.first().teams.firstOrNull { it.id == t.teamId }
+                    if (saved == null) goTop(Routes.TEAMS) else nav.navigate(Routes.counters(t.threatId, saved.id)) { launchSingleTop = true }
+                }
+                // Opens the dialog even if it was shown this launch. Cold start: no answer yet, so ask the checker now; the host opens the dialog on Available and drops the ask on any other answer.
+                LaunchTarget.UpdateDialog -> {
+                    if (updateRequests.release != null || container.updates.state.value is UpdateState.Available) updateRequests.show()
+                    else { updateRequests.checkAsked = true; container.updates.check(force = true) }
+                }
+            }
+        }
     }
 
     val topBarHelp = remember { TopBarHelp() }

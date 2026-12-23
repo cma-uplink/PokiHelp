@@ -20,18 +20,20 @@ class NoMaterialDrawablesTest {
     }
 
     /**
-     * The one exception: a notification's status-bar icon must be a resource. Only this exact line, only in the season
-     * reminder file, and only the icon generated from Bitto (SeasonIconTest).
+     * The exceptions: a notification's status-bar icon must be a resource. Only these exact lines, each in its own file: the
+     * season reminders' icon generated from Bitto (SeasonIconTest) and the alerts' hand-drawn lantern (Notifier).
      */
-    private fun isStatusIcon(f: File, line: String) = f.name == STATUS_ICON_FILE && line.trim() == STATUS_ICON_LINE
+    private fun isStatusIcon(f: File, line: String) = STATUS_ICONS[f.name] == line.trim()
 
-    @Test fun theStatusIconExceptionIsUsedExactlyOnce() {
+    @Test fun eachStatusIconExceptionIsUsedExactlyOnce() {
         val uses = sources.walkTopDown().filter { it.extension == "kt" }.sumOf { f -> f.readLines().count { l -> isStatusIcon(f, l) } }
-        assertEquals(1, uses)
+        assertEquals(STATUS_ICONS.size, uses)
     }
 
     private companion object {
-        const val STATUS_ICON_FILE = "SeasonReminderReceiver.kt"
-        const val STATUS_ICON_LINE = ".setSmallIcon(R.drawable.ic_stat_season)"
+        val STATUS_ICONS = mapOf(
+            "SeasonReminderReceiver.kt" to ".setSmallIcon(R.drawable.ic_stat_season)",
+            "Notifier.kt" to ".setSmallIcon(R.drawable.ic_stat_wardeko)",
+        )
     }
 }

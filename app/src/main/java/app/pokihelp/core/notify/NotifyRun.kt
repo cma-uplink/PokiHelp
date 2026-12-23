@@ -1,0 +1,155 @@
+package app.pokihelp.core.notify
+
+import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.RankSnapshot
+import app.pokihelp.core.data.meta.RegulationFile
+import app.pokihelp.core.data.update.AppRelease
+import app.pokihelp.core.data.update.shouldNotifyUpdate
+import app.pokihelp.core.data.update.whatsNew
+import app.pokihelp.ui.LaunchTarget
+import kotlinx.coroutines.CancellationException
+import java.time.LocalDate
+import java.time.ZonedDateTime
+
+/** The four alert switches; all off until the person turns one on. */
+data class NotifySwitches(val update: Boolean = false, val regulation: Boolean = false, val watchlist: Boolean = false, val teams: Boolean = false) {
+    val anyOn get() = update || regulation || watchlist || teams
+}
+
+/** A saved team as the background run sees it: what its threats look like now. */
+data class TeamNow(val id: String, val name: String, val memory: TeamThreatMemory)
+
+/** Teams checked per run at most. */
+const val NOTIFY_MAX_TEAMS = 10
+
+/**
+ * Everything [NotifyRun] needs from the phone, as plain calls so a test can fake it. Background rules: rankings only are fetched
+ * (about 30 KB a day), never sets; every call may fail, and [NotifyRun] catches each step on its own.
+ */
+interface NotifyEnv {
+    fun now(): ZonedDateTime
+    suspend fun switches(): NotifySwitches
+    fun canNotify(): Boolean
+    suspend fun readState(): NotifyState
+    suspend fun writeState(s: NotifyState)
+    fun nameOf(id: String): String
+    val currentVersionCode: Int
+
+    /** The newer release, from the checker's cache or the network; null when none, or the updater is off in this build. */
+    suspend fun checkUpdate(): AppRelease?
+    suspend fun skippedUpdate(): Int?
+
+    /** The regulations file after its own throttled refresh. */
+    suspend fun regulationFile(): RegulationFile?
+
+    suspend fun doubles(): Boolean
+    /** Fetches today's live rankings (the one background request); returns id to rank, null when none are available. */
+    suspend fun refreshRankings(doubles: Boolean): Map<String, Int>?
+    suspend fun snapshots(doubles: Boolean): List<RankSnapshot>
+    suspend fun weeklyRows(doubles: Boolean): List<MoverRow>
+    /** Favourites plus team members. */
+    suspend fun watched(): Set<String>
+
+    /** At most [NOTIFY_MAX_TEAMS] saved teams with six Pokémon, judged on cached data only. */
+    suspend fun teamsNow(doubles: Boolean): List<TeamNow>
+
+    fun post(kind: NotifyKind, title: String, text: String, target: LaunchTarget?, id: Int)
+}
+
+/**
+ * One background pass: update, regulation, watchlist, teams. A step runs only when its switch is on; one that fails never blocks
+ * the rest; nothing is posted without permission. The first run of each step stores a silent baseline instead of announcing.
+ */
+class NotifyRun(private val env: NotifyEnv) {
+    private var state = NotifyState()
+    private var rankings: Map<String, Int>? = null
+    private var rankingsAsked = false
+
+    suspend fun runAll() {
+        val switches = runCatchingStep { env.switches() } ?: return
+        if (!switches.anyOn) return
+        state = runCatchingStep { env.readState() } ?: NotifyState()
+        if (switches.update) step { update() }
+        if (switches.regulation) step { regulation() }
+        if (switches.watchlist) step { watchlist() }
+        if (switches.teams) step { teams() }
+    }
+
+    private suspend fun step(block: suspend () -> Unit) { runCatchingStep { block() } }
+
+    private suspend fun <T> runCatchingStep(block: suspend () -> T): T? =
+        try { block() } catch (e: CancellationException) { throw e } catch (e: Throwable) { null }
+
+    private suspend fun save(s: NotifyState) {
+        state = s
+        env.writeState(s)
+    }
+
+    private suspend fun update() {
+        val latest = env.checkUpdate() ?: return
+        if (!env.canNotify() || !shouldNotifyUpdate(latest, env.currentVersionCode, env.skippedUpdate(), state.lastNotifiedUpdate)) return
+        val line = whatsNew(latest.notes).firstOrNull() ?: "Tap to see what's new and update"
+        env.post(NotifyKind.UPDATE, "Wardeko ${latest.versionName} is available", line, LaunchTarget.UpdateDialog, NotifyKind.UPDATE.notificationId)
+        save(state.copy(lastNotifiedUpdate = latest.versionCode))
+    }
+
+    private suspend fun regulation() {
+        val file = env.regulationFile() ?: return
+        val list = file.regulations.takeIf { it.isNotEmpty() } ?: return
+        val newest = list.lastOrNull { it.end == null } ?: list.last()
+        val last = state.lastRegulation
+        if (last == null) { save(state.copy(lastRegulation = newest.id)); return } // the first run: silent baseline
+        val fresh = newRegulation(last, file) ?: return
+        if (!env.canNotify()) return // announced once it is allowed
+        env.post(
+            NotifyKind.REGULATION, "New regulation", regulationText(fresh, fresh.added?.species?.size ?: 0, fresh.removed?.species?.size ?: 0),
+            LaunchTarget.Regulation, NotifyKind.REGULATION.notificationId,
+        )
+        save(state.copy(lastRegulation = fresh.id))
+    }
+
+    /** Today's rankings, asked for once per run. */
+    private suspend fun rankings(doubles: Boolean): Map<String, Int>? {
+        if (!rankingsAsked) { rankingsAsked = true; rankings = env.refreshRankings(doubles) }
+        return rankings
+    }
+
+    private suspend fun watchlist() {
+        val doubles = env.doubles()
+        val now = env.now()
+        // Weekly: the first run only records the week, so the first summary comes the next week.
+        if (state.weeklySentWeek == null) save(state.copy(weeklySentWeek = isoWeek(now)))
+        val current = rankings(doubles) ?: return
+        val today = now.toLocalDate()
+        val sent = state.watchSent.mapNotNull { (k, d) -> runCatching { LocalDate.parse(d) }.getOrNull()?.let { k to it } }.toMap()
+        val moves = dailyWatchMoves(current, env.snapshots(doubles), today, env.watched(), sent)
+        if (moves.isNotEmpty() && env.canNotify()) {
+            env.post(NotifyKind.WATCHLIST, "Watchlist", watchText(moves, env::nameOf), LaunchTarget.Meta, NotifyKind.WATCHLIST.notificationId)
+            val stamped = state.watchSent + moves.associate { "${it.id}:${if (it.places > 0) "up" else "down"}" to today.toString() }
+            save(state.copy(watchSent = stamped.filterValues { d -> runCatching { LocalDate.parse(d).toEpochDay() >= today.toEpochDay() - WATCH_REPEAT_DAYS }.getOrDefault(false) }))
+        }
+        if (weeklyDue(now, state.weeklySentWeek) && env.canNotify()) {
+            weeklySummary(env.weeklyRows(doubles), env::nameOf)?.let {
+                env.post(NotifyKind.WATCHLIST, "Watchlist: this week", it, LaunchTarget.Meta, NotifyKind.WATCHLIST.notificationId + 1_000)
+            }
+            save(state.copy(weeklySentWeek = isoWeek(now))) // also when there was nothing to say this week
+        }
+    }
+
+    private suspend fun teams() {
+        val doubles = env.doubles()
+        rankings(doubles) // fresh ranks first; the judgement itself reads cached data only
+        val now = env.teamsNow(doubles).take(NOTIFY_MAX_TEAMS)
+        var next = state.pruneTeams(now.map { it.id }.toSet()).teams
+        for (t in now) {
+            val alerts = threatAlerts(state.teams[t.id], t.memory)
+            if (alerts.isEmpty()) { next = next + (t.id to t.memory); continue } // a baseline, a source flip or nothing new: just remember
+            if (!env.canNotify()) continue // keep the old memory: announced once it is allowed
+            env.post(
+                NotifyKind.TEAMS, "Team alert", threatText(t.name, alerts.map(env::nameOf)), LaunchTarget.Team(t.id, alerts.first()), teamNotificationId(t.id),
+            )
+            next = next + (t.id to t.memory)
+        }
+        save(state.copy(teams = next))
+    }
+}

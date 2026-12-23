@@ -1,0 +1,102 @@
+package app.pokihelp.core.notify
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import app.pokihelp.MainActivity
+import app.pokihelp.R
+import app.pokihelp.ui.LaunchTarget
+
+/** The four kinds of alert, each with a channel of its own so the person can switch one off in system settings. */
+enum class NotifyKind(val channelId: String, val title: String, val notificationId: Int) {
+    UPDATE("app_update", "App updates", 7101),
+    REGULATION("regulation", "New regulation", 7102),
+    WATCHLIST("watchlist", "Watchlist", 7103),
+    TEAMS("team_alerts", "Team alerts", 7104),
+}
+
+/** One notification id per saved team, so two teams' alerts never replace each other. */
+fun teamNotificationId(teamId: String): Int = 710_400 + (teamId.hashCode() and 0xFFFF)
+
+/** A request code per target (and team), so the extras of one pending intent never overwrite another's. */
+fun requestCodeOf(target: LaunchTarget?): Int = when (target) {
+    null -> 7100
+    LaunchTarget.UpdateDialog -> 7101
+    LaunchTarget.Regulation -> 7102
+    LaunchTarget.Meta -> 7103
+    is LaunchTarget.Team -> 710_400 + (target.teamId.hashCode() and 0xFFFF)
+}
+
+object Notifier {
+    /** Android 13+ needs the runtime permission; every version can have notifications switched off in Settings. */
+    fun needsPermission(context: Context) = Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    fun canNotify(context: Context) = !needsPermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    /** Idempotent: called before every post. The update and regulation alerts are rare and wanted, the other two a quiet nudge. */
+    fun ensureChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        for (k in NotifyKind.entries) {
+            val loud = k == NotifyKind.UPDATE || k == NotifyKind.REGULATION
+            nm.createNotificationChannel(
+                NotificationChannel(k.channelId, k.title, if (loud) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW).apply {
+                    description = when (k) {
+                        NotifyKind.UPDATE -> "When a new Wardeko is out or has been installed."
+                        NotifyKind.REGULATION -> "When a new regulation starts."
+                        NotifyKind.WATCHLIST -> "Big rank moves of your favourites and team Pokémon, and a Monday summary."
+                        NotifyKind.TEAMS -> "When a saved team gets a new top threat it has no answer to."
+                    }
+                },
+            )
+        }
+    }
+
+    /** Posts nothing when notifications are off or not allowed. Never throws. */
+    fun post(context: Context, kind: NotifyKind, title: String, text: String, tap: PendingIntent?, id: Int = kind.notificationId) {
+        if (!canNotify(context)) return
+        ensureChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val n = NotificationCompat.Builder(context, kind.channelId)
+            .setSmallIcon(R.drawable.ic_stat_wardeko)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .build()
+        try { nm.notify(id, n) } catch (e: SecurityException) { } // permission withdrawn between the check and here
+    }
+
+    /** Opens Wardeko on [target]; null just opens the app. Explicit and immutable: nothing outside can change it. */
+    fun tapIntent(context: Context, target: LaunchTarget?, requestCode: Int = requestCodeOf(target)): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (target != null) {
+            intent.action = LaunchTarget.actionOf(target)
+            if (target is LaunchTarget.Team) {
+                intent.putExtra(LaunchTarget.EXTRA_TEAM, target.teamId)
+                target.threatId?.let { intent.putExtra(LaunchTarget.EXTRA_THREAT, it) }
+            }
+        }
+        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** The app's notification settings (Android 8+), else its app info page. */
+    fun openSettings(context: Context) {
+        val notif = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        try { context.startActivity(notif) } catch (e: ActivityNotFoundException) {
+            runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
+        }
+    }
+}

@@ -31,6 +31,7 @@ import app.pokihelp.core.data.sprites.SpriteDownloader
 import app.pokihelp.core.data.sprites.SpriteStore
 import app.pokihelp.core.data.teamsDataStore
 import app.pokihelp.core.data.update.AppUpdateChecker
+import app.pokihelp.core.notify.NotifyJobs
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.feature.drills.DrillScoreStore
 import app.pokihelp.feature.drills.drillsDataStore
@@ -59,6 +60,16 @@ import kotlin.time.Duration.Companion.seconds
 
 /** Manual dependency wiring for the whole app. */
 class AppContainer(context: Context) {
+    private val appContext = context.applicationContext ?: context
+
+    /** Whether a home-screen widget is placed (it needs the periodic job too). The widget wiring replaces this; none until then. */
+    @Volatile var widgetPlaced: () -> Boolean = { false }
+
+    /** Schedules or cancels the periodic alert job to match the switches and the widget. Never throws. */
+    suspend fun syncNotifyJobs() {
+        runCatching { NotifyJobs.sync(appContext, preferences.anyNotifyOn() || widgetPlaced()) }
+    }
+
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -128,6 +139,8 @@ class AppContainer(context: Context) {
         }
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.
         appScope.launch(Dispatchers.IO) { app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
+        // The alert job: an update cancels jobs, so each start puts it back when a switch is on.
+        appScope.launch(Dispatchers.IO) { syncNotifyJobs() }
     }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
     val brainHub = BrainHub(

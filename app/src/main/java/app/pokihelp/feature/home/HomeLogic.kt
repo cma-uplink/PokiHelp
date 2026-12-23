@@ -122,7 +122,7 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
 }
 
 /** How many of the most used Pokémon Home checks a team against: a glance, lighter than the team page's full list. */
-private const val HOME_THREATS = 6
+internal const val HOME_THREATS = 6
 
 /**
  * The top [threatIds] (the first [HOME_THREATS] known ones) no member of [team] beats, judged as the Threats tab does. Home's line

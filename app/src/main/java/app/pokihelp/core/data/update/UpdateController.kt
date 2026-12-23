@@ -35,6 +35,13 @@ class UpdateController(
         }
     }
 
+    /**
+     * The newer release, for the background alert: the checker's own cache and throttle apply, and the screen state stays as it is.
+     * Null when none, when the check failed, and in builds with the updater off.
+     */
+    suspend fun checkRelease(): AppRelease? =
+        if (!enabled) null else (checkForUpdate(false) as? AppUpdateResult.Available)?.release
+
     fun dismiss() {
         _state.value = UpdateState.Idle
     }
