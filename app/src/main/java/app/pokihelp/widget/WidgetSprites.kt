@@ -1,5 +1,6 @@
 package app.pokihelp.widget
 
+import androidx.core.graphics.scale
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import app.pokihelp.core.data.sprites.SpriteSet
@@ -19,8 +20,8 @@ internal object WidgetSprites {
             val src = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching null
             val h = src.height.coerceAtLeast(1)
             when {
-                h > targetPx -> Bitmap.createScaledBitmap(src, (src.width * targetPx / h).coerceAtLeast(1), targetPx, true).also { if (it !== src) src.recycle() }
-                else -> (targetPx / h).coerceAtLeast(1).let { k -> if (k == 1) src else Bitmap.createScaledBitmap(src, src.width * k, h * k, false).also { src.recycle() } }
+                h > targetPx -> src.scale((src.width * targetPx / h).coerceAtLeast(1), targetPx, true).also { if (it !== src) src.recycle() }
+                else -> (targetPx / h).coerceAtLeast(1).let { k -> if (k == 1) src else src.scale(src.width * k, h * k, false).also { src.recycle() } }
             }
         }.getOrNull()
     }

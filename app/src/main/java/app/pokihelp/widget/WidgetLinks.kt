@@ -1,8 +1,8 @@
 package app.pokihelp.widget
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import app.pokihelp.MainActivity
 import app.pokihelp.ui.LaunchTarget
 
@@ -18,9 +18,9 @@ object WidgetLinks {
     fun parseSpecies(id: String?): String? = id?.takeIf { SAFE.matches(it) }
 
     // The data URI keeps each PendingIntent apart: intents that differ only in extras would otherwise be one.
-    fun meta(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_META).setData(Uri.parse("wardeko://widget/meta"))
+    fun meta(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_META).setData("wardeko://widget/meta".toUri())
 
     fun pokemon(context: Context, id: String): Intent =
         Intent(context, MainActivity::class.java).setAction(ACTION_POKEMON).putExtra(EXTRA_SPECIES, parseSpecies(id) ?: "")
-            .setData(Uri.parse("wardeko://widget/pokemon/${parseSpecies(id) ?: "unknown"}"))
+            .setData("wardeko://widget/pokemon/${parseSpecies(id) ?: "unknown"}".toUri())
 }

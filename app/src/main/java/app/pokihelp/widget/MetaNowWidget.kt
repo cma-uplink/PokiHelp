@@ -1,9 +1,10 @@
 package app.pokihelp.widget
 
+import androidx.core.net.toUri
+import app.pokihelp.AppIdentity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -82,7 +83,7 @@ class MetaNowWidget : GlanceAppWidget() {
             GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(3.dp).clickable(meta),
         ) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Wardeko · Meta now", style = small(WidgetColors.muted), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                Text("${AppIdentity.APP_NAME} · Meta now", style = small(WidgetColors.muted), maxLines = 1, modifier = GlanceModifier.defaultWeight())
                 Text(listOfNotNull(state.format, state.regulation).joinToString(" · "), style = small(WidgetColors.accent, bold = true), maxLines = 1)
             }
             Spacer(GlanceModifier.height(2.dp))
@@ -97,7 +98,7 @@ class MetaNowWidget : GlanceAppWidget() {
                     body.updatedLine?.let { Text(it, style = small(WidgetColors.muted), maxLines = 1) }
                     Text(
                         WIDGET_CREDIT, style = small(WidgetColors.muted), // never cut: no line limit; the rows give way instead
-                        modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BATTLE_DATA_SITE)))),
+                        modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, BATTLE_DATA_SITE.toUri()))),
                     )
                 }
             }

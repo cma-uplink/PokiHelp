@@ -1,5 +1,6 @@
 package app.pokihelp.feature.update
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.update.UpdateFailure
 import app.pokihelp.core.data.update.UpdateRun
 import app.pokihelp.core.data.update.progressLine
@@ -69,6 +70,6 @@ fun closeRecordsLater(state: UpdateDialogState): Boolean = state == UpdateDialog
 internal const val RELEASE_PAGE = "Release page"
 
 /** The explainer above "Allow updates" (spec 2). */
-internal const val ALLOW_UPDATES_LINE = "Android will ask once to let Wardeko install its own updates."
+internal const val ALLOW_UPDATES_LINE = "Android will ask once to let ${AppIdentity.APP_NAME} install its own updates."
 
-internal const val INSTALLING_LINE = "Installing… Wardeko will close and reopen"
+internal const val INSTALLING_LINE = "Installing… ${AppIdentity.APP_NAME} will close and reopen"

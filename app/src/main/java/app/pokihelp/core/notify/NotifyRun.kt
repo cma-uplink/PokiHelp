@@ -1,5 +1,6 @@
 package app.pokihelp.core.notify
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.RankSnapshot
 import app.pokihelp.core.data.meta.RegulationFile
@@ -107,7 +108,7 @@ class NotifyRun(private val env: NotifyEnv) {
         val latest = env.checkUpdate() ?: return
         if (!env.canNotify() || !shouldNotifyUpdate(latest, env.currentVersionCode, env.skippedUpdate(), state.lastNotifiedUpdate)) return
         val line = whatsNew(latest.notes).firstOrNull() ?: "Tap to see what's new and update"
-        env.post(NotifyKind.UPDATE, "Wardeko ${latest.versionName} is available", line, LaunchTarget.UpdateDialog(latest.versionCode), NotifyKind.UPDATE.notificationId)
+        env.post(NotifyKind.UPDATE, "${AppIdentity.APP_NAME} ${latest.versionName} is available", line, LaunchTarget.UpdateDialog(latest.versionCode), NotifyKind.UPDATE.notificationId)
         save(state.copy(lastNotifiedUpdate = latest.versionCode))
     }
 

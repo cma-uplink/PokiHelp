@@ -158,7 +158,7 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, onOpenUpdate: () -> U
 }
 
 /** Under the update button, on Home and in Settings. */
-const val UPDATE_HOW_TO = "It downloads here, then Wardeko restarts on the new version. Your teams stay."
+const val UPDATE_HOW_TO = "It downloads here, then ${AppIdentity.APP_NAME} restarts on the new version. Your teams stay."
 
 private val GRADE_TILE = 48.dp
 private val LINE = 48.dp

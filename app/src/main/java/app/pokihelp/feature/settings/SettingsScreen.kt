@@ -238,7 +238,7 @@ fun SettingsContent(
         item {
             SettingsGroup("Alerts", IconMeaning.Update, wide) {
                 if (updaterEnabled) { // debug builds have no updater to announce
-                    SwitchSettingRow("New version", "When a new Wardeko is out. Tap to update", notifyUpdate) { onNotify(NotifyKind.UPDATE, it) }
+                    SwitchSettingRow("New version", "When a new ${AppIdentity.APP_NAME} is out. Tap to update", notifyUpdate) { onNotify(NotifyKind.UPDATE, it) }
                     PixelDivider()
                 }
                 SwitchSettingRow("New regulation", "When a new regulation starts", notifyRegulation) { onNotify(NotifyKind.REGULATION, it) }
@@ -249,7 +249,7 @@ fun SettingsContent(
                 if (notifyBlocked) {
                     PixelDivider()
                     ActionSettingRow(
-                        "Notifications are off for Wardeko", "Allow them in your phone's settings to get alerts.",
+                        "Notifications are off for ${AppIdentity.APP_NAME}", "Allow them in your phone's settings to get alerts.",
                         SettingButton("Open settings", onOpenNotificationSettings, shorter = listOf("Settings"), spokenText = "Open notification settings"),
                     )
                 }

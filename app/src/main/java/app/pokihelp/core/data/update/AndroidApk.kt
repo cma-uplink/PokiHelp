@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.update
 
+import androidx.core.net.toUri
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -7,7 +8,6 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.pm.Signature
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import java.io.File
@@ -18,7 +18,7 @@ fun canInstallUpdates(context: Context): Boolean = context.packageManager.canReq
 
 /** Android's "Install unknown apps" page for Wardeko alone. Android asks once; the dialog carries on when the person returns. */
 fun installPermissionIntent(context: Context): Intent =
-    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
 
 /** The real platform: PackageManager reads the APK, PackageInstaller installs it. */
 class AndroidApkPlatform(context: Context) : ApkPlatform {

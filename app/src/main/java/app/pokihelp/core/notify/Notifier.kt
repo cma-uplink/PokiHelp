@@ -1,5 +1,6 @@
 package app.pokihelp.core.notify
 
+import app.pokihelp.AppIdentity
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -54,7 +55,7 @@ object Notifier {
             nm.createNotificationChannel(
                 NotificationChannel(k.channelId, k.title, if (loud) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_LOW).apply {
                     description = when (k) {
-                        NotifyKind.UPDATE -> "When a new Wardeko is out or has been installed."
+                        NotifyKind.UPDATE -> "When a new ${AppIdentity.APP_NAME} is out or has been installed."
                         NotifyKind.REGULATION -> "When a new regulation starts."
                         NotifyKind.WATCHLIST -> "Big rank moves of your favourites and team Pokémon, and a Monday summary."
                         NotifyKind.TEAMS -> "When a saved team gets a new top threat it has no answer to."

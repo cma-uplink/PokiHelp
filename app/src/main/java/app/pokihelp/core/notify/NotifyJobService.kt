@@ -1,5 +1,6 @@
 package app.pokihelp.core.notify
 
+import android.annotation.SuppressLint
 import android.app.job.JobParameters
 import android.app.job.JobService
 import android.util.Log
@@ -13,7 +14,11 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Not exported; only the system's job scheduler may bind it. Runs [NotifyRun] and never crashes the app. */
+/**
+ * Not exported; only the system's job scheduler may bind it. Runs [NotifyRun] and never crashes the app. WorkManager is only here
+ * through Glance; its default job-id range (0..1000) cannot meet our JOB_ID 7100, so the lint warning is a false alarm.
+ */
+@SuppressLint("SpecifyJobSchedulerIdRange")
 class NotifyJobService : JobService() {
     private var work: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

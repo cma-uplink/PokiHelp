@@ -20,20 +20,26 @@ class NoMaterialDrawablesTest {
     }
 
     /**
-     * The exceptions: a notification's status-bar icon must be a resource. Only these exact lines, each in its own file: the
-     * season reminders' icon generated from Bitto (SeasonIconTest) and the alerts' hand-drawn lantern (Notifier).
+     * The exceptions: a notification's status-bar icon must be a resource, and so must a Glance widget's images (it renders through
+     * RemoteViews, which show only resources or bitmaps). Only these exact lines: the season reminders' icon generated from Bitto
+     * (SeasonIconTest), the alerts' hand-drawn lantern (Notifier), and the Meta now widget's plain card shape and grey placeholder
+     * square (both our own XML shapes).
      */
-    private fun isStatusIcon(f: File, line: String) = STATUS_ICONS[f.name] == line.trim()
+    private fun isStatusIcon(f: File, line: String) = line.trim() in STATUS_ICONS[f.name].orEmpty()
 
     @Test fun eachStatusIconExceptionIsUsedExactlyOnce() {
         val uses = sources.walkTopDown().filter { it.extension == "kt" }.sumOf { f -> f.readLines().count { l -> isStatusIcon(f, l) } }
-        assertEquals(STATUS_ICONS.size, uses)
+        assertEquals(STATUS_ICONS.values.sumOf { it.size }, uses)
     }
 
     private companion object {
         val STATUS_ICONS = mapOf(
-            "SeasonReminderReceiver.kt" to ".setSmallIcon(R.drawable.ic_stat_season)",
-            "Notifier.kt" to ".setSmallIcon(R.drawable.ic_stat_wardeko)",
+            "SeasonReminderReceiver.kt" to listOf(".setSmallIcon(R.drawable.ic_stat_season)"),
+            "Notifier.kt" to listOf(".setSmallIcon(R.drawable.ic_stat_wardeko)"),
+            "MetaNowWidget.kt" to listOf(
+                "GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(3.dp).clickable(meta),",
+                "provider = if (bitmap != null) ImageProvider(bitmap) else ImageProvider(R.drawable.widget_sprite_missing),",
+            ),
         )
     }
 }

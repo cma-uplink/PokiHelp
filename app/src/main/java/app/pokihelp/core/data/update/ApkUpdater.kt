@@ -1,5 +1,7 @@
 package app.pokihelp.core.data.update
 
+import android.annotation.SuppressLint
+import app.pokihelp.AppIdentity
 import app.pokihelp.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -29,7 +31,11 @@ import java.util.concurrent.TimeUnit
 /** The only package an update may carry: our own. */
 const val APP_PACKAGE = BuildConfig.APPLICATION_ID
 
-private const val NOT_GENUINE = "This download isn't a genuine Wardeko update"
+// File.usableSpace on purpose: the check only decides whether to try; allocateBytes is not used by the download.
+@SuppressLint("UsableSpace")
+private fun freeBytes(dir: java.io.File): Long = dir.usableSpace
+
+private const val NOT_GENUINE = "This download isn't a genuine ${AppIdentity.APP_NAME} update"
 
 /** Why an update stopped. [message] is the line the update dialog shows. */
 sealed class UpdateFailure(val message: String) {
@@ -336,7 +342,7 @@ class ApkUpdater(
 
     private suspend fun download(gen: Int, url: String, release: AppRelease) {
         cleaned.await()
-        val name = "Wardeko-${release.versionName}.apk"
+        val name = "${AppIdentity.APP_NAME}-${release.versionName}.apk"
         val runDir = File(dir, "$RUN_PREFIX$gen")
         val part = File(runDir, "$name.part")
         val apk = File(runDir, name)
@@ -347,7 +353,7 @@ class ApkUpdater(
             dir.mkdirs()
             dir.listFiles()?.forEach { if (it != runDir) it.deleteRecursively() } // one update at a time: older runs go
             runDir.mkdirs()
-            if (release.apkSize > 0 && dir.usableSpace in 1 until release.apkSize + SPACE_MARGIN) throw Stop(UpdateFailure.Storage)
+            if (release.apkSize > 0 && freeBytes(dir) in 1 until release.apkSize + SPACE_MARGIN) throw Stop(UpdateFailure.Storage)
             val newCall = client.newCall(Request.Builder().url(url).build())
             c = newCall
             synchronized(lock) { if (gen == generation) call = newCall else return }
@@ -368,7 +374,7 @@ class ApkUpdater(
             failure = UpdateFailure.Untrusted
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive() // a cancel closes the socket: that is not a network failure
-            failure = if (dir.usableSpace in 1 until SPACE_MARGIN) UpdateFailure.Storage else UpdateFailure.Network
+            failure = if (freeBytes(dir) in 1 until SPACE_MARGIN) UpdateFailure.Storage else UpdateFailure.Network
         } finally {
             synchronized(lock) { if (call === c) call = null }
             part.delete()

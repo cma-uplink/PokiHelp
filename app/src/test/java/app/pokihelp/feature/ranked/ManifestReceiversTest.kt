@@ -54,7 +54,7 @@ class ManifestReceiversTest {
     @Test fun noOtherReceivers() {
         assertEquals(
             setOf(
-                ".feature.ranked.SeasonAlarmReceiver", ".feature.ranked.SeasonBootReceiver",
+                ".feature.ranked.SeasonAlarmReceiver", ".feature.ranked.SeasonBootReceiver", ".widget.MetaNowWidgetReceiver",
                 ".core.data.update.InstallStatusReceiver", ".core.data.update.UpdatedReceiver",
             ),
             receivers.keys,

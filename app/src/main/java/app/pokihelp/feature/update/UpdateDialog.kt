@@ -214,11 +214,11 @@ private fun LaterAndSkip(actions: UpdateDialogActions) = ButtonPair(
     "Skip this version", "Skip this version", actions.onSkip, secondShorter = listOf("Skip"),
 )
 
-/** "18.5 MB download, then Wardeko restarts. Your teams stay." The size is left out when the release doesn't state it. */
+/** the line under the update button, for example 18.5 MB then a restart. The size is left out when the release doesn't state it. */
 internal fun sizeLine(release: AppRelease): String {
-    if (release.apkSize <= 0) return "Downloads here, then restarts Wardeko. Your teams stay."
+    if (release.apkSize <= 0) return "Downloads here, then restarts ${AppIdentity.APP_NAME}. Your teams stay."
     val tenths = (release.apkSize + 50_000) / 100_000
-    return "${tenths / 10}.${tenths % 10} MB download, then Wardeko restarts. Your teams stay."
+    return "${tenths / 10}.${tenths % 10} MB download, then ${AppIdentity.APP_NAME} restarts. Your teams stay."
 }
 
 /** Null (a download is running) shows the searching pose. */
@@ -235,7 +235,7 @@ private fun poseFor(settled: UpdateDialogState?): BittoPose = when (settled) {
 
 private val previewRelease = AppRelease(
     "0.18.0", 1800,
-    "## Added\n- Updates download and install inside Wardeko, with a moving percentage. No more trips to GitHub.\n" +
+    "## Added\n- Updates download and install inside ${AppIdentity.APP_NAME}, with a moving percentage. No more trips to GitHub.\n" +
         "- Four kinds of notifications.\n- A home-screen widget for your team.",
     "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.18.0", apkSize = 18_500_000,
 )

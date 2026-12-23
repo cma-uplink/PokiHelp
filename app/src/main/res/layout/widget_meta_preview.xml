@@ -9,9 +9,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:maxLines="1"
-        android:text="Wardeko · Meta now"
+        android:text="@string/widget_label"
         android:textColor="@color/widget_muted"
-        android:textSize="10sp" />
+        android:textSize="12sp" />
     <TextView
         android:layout_width="match_parent"
         android:layout_height="0dp"
