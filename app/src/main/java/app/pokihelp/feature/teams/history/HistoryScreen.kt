@@ -134,6 +134,7 @@ fun HistoryContent(
     var picking by rememberSaveable { mutableStateOf<String?>(null) } // the first version chosen for Compare
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
     val first = state.versions.firstOrNull { it.id == picking }
+    val days = remember(state.versions, now, zone) { versionDays(state.versions, now, zone) }
     Column(Modifier.fillMaxSize()) {
     // The compare banner stays above the list: picking a version far down must still show "Compare with now" and Cancel.
     if (first != null) PixelCard(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block)) {
@@ -152,7 +153,7 @@ fun HistoryContent(
         if (state.versions.isEmpty()) item {
             EmptyState(BittoPose.Searching, "No versions yet", "Changes are saved here a few seconds after you stop editing.")
         }
-        items(remember(state.versions, now, zone) { versionDays(state.versions, now, zone) }, key = { (day, vs) -> "$day-${vs.first().id}" }) { (day, vs) ->
+        items(days, key = { (day, vs) -> "$day-${vs.first().id}" }) { (day, vs) ->
             // One card per day: the heading, then that day's versions with a rule between them.
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(day, Modifier.heightIn(min = 32.dp).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)

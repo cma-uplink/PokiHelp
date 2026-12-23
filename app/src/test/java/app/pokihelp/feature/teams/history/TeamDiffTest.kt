@@ -88,7 +88,7 @@ class TeamDiffTest {
         assertEquals("2:32 PM", clockLabel(atL("2026-12-14T14:32"), london, false))
         assertEquals("Yesterday", dayLabel(atL("2026-12-13T09:10"), nowL, london))
         assertEquals("12 Dec", dayLabel(atL("2026-12-12T14:32"), nowL, london)); assertEquals("30 Dec 2025", dayLabel(atL("2025-12-30T08:05"), nowL, london))
-        assertEquals("Today", dayLabel(LocalDateTime.parse("2026-12-14T15:30").atZone(ZoneId.of("Asia/Tokyo")).toInstant().toEpochMilli(), nowL, ZoneId.of("Asia/Tokyo")))
+        assertEquals("Today", dayLabel(atL("2026-12-14T15:30"), nowL, ZoneId.of("Asia/Tokyo"))) // 00:30 on the 15th there, and so is now
         for (t in listOf("2026-12-14T14:32", "2026-12-13T09:10", "2026-12-12T14:32")) {
             val sep = if (dayLabel(atL(t), nowL, london) in setOf("Today", "Yesterday")) " " else ", "
             assertEquals(timeLabel(atL(t), nowL, london, true), dayLabel(atL(t), nowL, london) + sep + clockLabel(atL(t), london, true))
