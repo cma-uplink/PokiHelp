@@ -62,8 +62,8 @@ import kotlin.time.Duration.Companion.seconds
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext ?: context
 
-    /** Whether a home-screen widget is placed (it needs the periodic job too). The widget wiring replaces this; none until then. */
-    @Volatile var widgetPlaced: () -> Boolean = { false }
+    /** Whether a Meta now widget is placed (it needs the periodic job too): any widget id for its receiver. */
+    @Volatile var widgetPlaced: () -> Boolean = { app.pokihelp.widget.WidgetRefresh.placed(appContext) }
 
     /** Schedules or cancels the periodic alert job to match the switches and the widget. Never throws. */
     suspend fun syncNotifyJobs() {
