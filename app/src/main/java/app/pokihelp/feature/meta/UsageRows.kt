@@ -1,0 +1,134 @@
+package app.pokihelp.feature.meta
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.feature.pro.PercentText
+import app.pokihelp.feature.pro.TrendWord
+import app.pokihelp.feature.pro.percentText
+import app.pokihelp.ui.LocalAppContainer
+
+/** The row's second line: the top item and its share, then the top move ("Sitrus Berry 50.0% · Fake Out"). Null when the sets are not loaded. */
+internal fun usageSetLine(m: UsageMon, data: GameData): String? {
+    val item = m.items.filter { it.id.isNotEmpty() }.maxByOrNull { it.p }
+        ?.let { "${data.itemsById[it.id]?.name ?: it.id} ${percentText(it.p)}" }
+    val move = m.moves.maxByOrNull { it.p }?.let { data.movesById[it.id]?.name ?: it.id }
+    return listOfNotNull(item, move).joinToString(" · ").ifEmpty { null }
+}
+
+/** The stacked row's value line: "#12 · 41.4%", or "#12" for a live row, which has no share. */
+internal fun stackedValueText(row: UsageRow): String = "#${row.mon.rank}" + if (row.rankOnly) "" else " · ${percentText(row.mon.usage)}"
+
+internal enum class UsageLayout { COLUMNS, STACKED }
+internal data class UsageRowFit(val layout: UsageLayout, val spark: Boolean)
+
+/**
+ * How a row [contentDp] wide is laid out. 96 = sprite 40, chevron 16 and four 10dp gaps; 85 sp = rank 26 and value 59; the name
+ * keeps [NAME_MIN_SP]. The trend line (56 and a gap) joins when there is room for it too.
+ */
+internal fun usageRowFit(contentDp: Float, fontScale: Float): UsageRowFit {
+    val columns = contentDp >= 96 + (85 + NAME_MIN_SP) * fontScale
+    return UsageRowFit(if (columns) UsageLayout.COLUMNS else UsageLayout.STACKED, columns && contentDp >= 162 + (85 + NAME_MIN_SP) * fontScale)
+}
+
+/** What the name gets in a row [contentDp] wide. */
+internal fun usageNameRoom(contentDp: Float, fontScale: Float): Float {
+    val fit = usageRowFit(contentDp, fontScale)
+    return when (fit.layout) {
+        UsageLayout.COLUMNS -> contentDp - 96 - 85 * fontScale - (if (fit.spark) 66 else 0)
+        UsageLayout.STACKED -> contentDp - 50
+    }
+}
+
+/**
+ * One Usage row (frame 50): rank, sprite, name with its types over its set line, trend line, value and a chevron. A row whose
+ * sets are not loaded has no set line (no "0%"). The whole row opens the Pokémon.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val dense = LocalDenseTokens.current
+    val t = MaterialTheme.pokiType
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val density = LocalDensity.current
+    val columns = fit.layout == UsageLayout.COLUMNS
+    val spoken = row.spoken + (setLine?.let { ", $it" } ?: "")
+    Row(
+        modifier.fillMaxWidth().heightIn(min = if (dense.spriteRowMin == Dense.spriteRowMin) 64.dp else dense.spriteRowMin)
+            .clickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (columns) Text(
+            "${row.mon.rank}", Modifier.width(with(density) { 26.sp.toDp() }), style = t.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End,
+        )
+        SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(breakAfterHyphen(glueShortTail(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold)
+                row.species.types.forEach { TypeIcon(it) }
+            }
+            if (columns) {
+                if (setLine != null) Text(setLine, style = t.body, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                setLine?.let { Text(it, style = t.body, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stackedValueText(row), style = t.numberDense, color = muted, maxLines = 1, softWrap = false)
+                    row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
+                }
+            }
+        }
+        if (columns) {
+            if (fit.spark) TrendLine(row.mon.trend)
+            Column(Modifier.width(with(density) { 59.sp.toDp() }), horizontalAlignment = Alignment.End) {
+                if (!row.rankOnly) PercentText(row.mon.usage)
+                row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
+            }
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            PixelIcon(PixelIcons.chevronRight, null, Modifier.graphicsLayer { scaleX = if (rtl) -1f else 1f }, size = Dense.glyph, tint = muted)
+        }
+    }
+}
+
+/** The Usage tab was opened: ask for the live top 20's sets (BattleDataSource keeps it to one request a day each). Nothing on a passive screen calls this. */
+@Composable
+internal fun AskForTopSets(data: GameData, doubles: Boolean) {
+    val container = LocalAppContainer.current
+    LaunchedEffect(container, data, doubles) { loadWhenRanked(container.meta, container.appScope, data, doubles, TOP_THREATS) }
+}
