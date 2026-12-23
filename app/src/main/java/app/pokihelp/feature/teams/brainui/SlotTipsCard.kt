@@ -119,7 +119,9 @@ private fun TipsBody(
         }
     }
     // 5. Moves: the swaps and fills, the options per place, "Use all", and the rebuild switch.
-    Section("Moves")
+    // A heading with nothing under it (a rebuild that only changes the nature, say) is left out.
+    val optionPlaces = advice.options.count { it.place !in slot.keep && it.options.isNotEmpty() }
+    if (showMovesSection(tips, optionPlaces)) Section("Moves")
     if (tips.count == 0) ReasonLine(Reason("fits", "This build already fits its job.", tone = Tone.GOOD))
     tips.moves.forEach { m ->
         val move = data.movesById[m.moveId] ?: return@forEach

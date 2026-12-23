@@ -216,6 +216,9 @@ fun slotTips(advice: BuildAdvice, slot: TeamSlot): SlotTips = SlotTips(
     sp = advice.sp.takeIf { it != slot.sp },
 )
 
+/** The card's "Moves" heading: only when something sits under it (a move tip, a place's options) or it says the build already fits. */
+fun showMovesSection(tips: SlotTips, optionPlaces: Int): Boolean = tips.moves.isNotEmpty() || optionPlaces > 0 || tips.count == 0
+
 fun tipsHeadline(count: Int, name: String): String = when (count) {
     0 -> "$name's build already fits its job"
     1 -> "1 tip for $name's job on this team"
