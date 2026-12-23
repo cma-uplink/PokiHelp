@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.calc.FitText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.height
@@ -59,7 +60,7 @@ private fun ColumnScope.SetNatureBody(current: Nature, recommended: List<Nature>
         ) { muted ->
             Text(n.displayName, style = t.body, fontWeight = FontWeight.SemiBold)
             if (n.plus != null) StatChangeLine(n, if (selected) muted else null)
-            if (n != current) deltas(n).takeIf { it.isNotEmpty() }?.let { d -> Text(d.joinToString(" · ", transform = ::deltaText), style = t.numberDense) }
+            if (n != current) deltas(n).takeIf { it.isNotEmpty() }?.let { d -> FitText(d.joinToString(" · ", transform = ::deltaText), t.numberDense) } // one line: it wrapped before "→ 110" at 360 dp x 1.3
             Text(natureHint(n), style = t.body, color = muted)
         }
     }

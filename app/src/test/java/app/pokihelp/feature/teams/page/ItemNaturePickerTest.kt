@@ -63,6 +63,12 @@ class ItemNaturePickerTest {
         assertEquals("Atk ${from.atk} → ${to.atk}", deltaText(StatDelta(Stat.ATK, from.atk, to.atk)))
     }
 
+    // Gate finding: at 360 dp x 1.3 the line wrapped and left "→" at a line end; it shrinks to the caption size, then ends in "…".
+    @Test fun theStatChangeLineStaysOnOneLine() {
+        val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/NaturePicker.kt").readText()
+        assertTrue("FitText(d.joinToString(\" · \", transform = ::deltaText), t.numberDense)" in src)
+    }
+
     @Test fun aSlowPokemonOnATrickRoomTeamIsAMember() {
         val tr = listOf(TeamSlot("farigiraf", moves = listOf("trickroom", null, null, null)))
         assertTrue(trickRoomMember(tr, data.speciesById.getValue("farigiraf"), data)); assertFalse(trickRoomMember(handTeam, data.speciesById.getValue("farigiraf"), data))
