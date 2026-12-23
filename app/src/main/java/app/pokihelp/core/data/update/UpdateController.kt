@@ -10,7 +10,7 @@ sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data object UpToDate : UpdateState
-    /** The UI offers [AppRelease.pageUrl] in the browser; Bitto never downloads or installs APKs itself. */
+    /** A newer version exists; the update dialog offers to download it, with [AppRelease.pageUrl] as the fallback. */
     data class Available(val release: AppRelease) : UpdateState
     data class Failed(val message: String) : UpdateState
 }

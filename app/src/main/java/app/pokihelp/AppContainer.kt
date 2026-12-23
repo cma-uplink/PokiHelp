@@ -137,6 +137,7 @@ class AppContainer(context: Context) {
     private val updateChecker = AppUpdateChecker(
         fetcher = OkHttpFetcher(http, callTimeout = 60.seconds), url = BuildConfig.RELEASES_URL, // a small JSON, not the APK
         currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
+        updateJsonUrl = BuildConfig.UPDATE_JSON_URL,
     )
     val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope)
     init {

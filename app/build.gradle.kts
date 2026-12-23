@@ -31,6 +31,10 @@ android {
             "String", "RELEASES_URL",
             "\"https://api.github.com/repos/cma-uplink/PokiHelp/releases/latest\""
         )
+        buildConfigField(
+            "String", "UPDATE_JSON_URL",
+            "\"https://github.com/cma-uplink/PokiHelp/releases/latest/download/update.json\""
+        )
     }
     val keystorePath: String? = System.getenv("SIGNING_KEYSTORE_PATH")
     signingConfigs {

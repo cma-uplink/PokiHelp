@@ -15,16 +15,54 @@ fun isTrustedReleaseUrl(url: String): Boolean {
         u.pathSegments.size > 3 && u.pathSegments.take(3) == listOf("cma-uplink", "PokiHelp", "releases")
 }
 
-/** A newer Bitto; [pageUrl] is its GitHub release page, where the APK is downloaded in the browser. */
+/**
+ * The download link of a release APK: https, github.com:443, exactly
+ * `/cma-uplink/PokiHelp/releases/download/<tag>/<name>.apk`. Parsed, so `..` and `%2e%2e` cannot escape it.
+ */
+fun isTrustedApkUrl(url: String, tag: String): Boolean {
+    val u = url.toHttpUrlOrNull() ?: return false
+    val seg = u.pathSegments
+    return u.scheme == "https" && u.host == "github.com" && u.port == 443 && u.username.isEmpty() &&
+        u.password.isEmpty() && u.query == null && u.fragment == null && seg.size == 6 &&
+        seg.take(5) == listOf("cma-uplink", "PokiHelp", "releases", "download", tag) &&
+        seg[5].length > 4 && seg[5].endsWith(".apk") && seg[5] != "." && seg[5] != ".."
+}
+
+/**
+ * A newer Wardeko. [pageUrl] is its GitHub release page. [apkUrl] is set only when it passed [isTrustedApkUrl];
+ * [sha256] (lower-case hex) is what the downloaded file must hash to, when the release states it.
+ */
 data class AppRelease(
     val versionName: String,
     val versionCode: Int,
     val notes: String,
     val pageUrl: String,
+    val apkUrl: String? = null,
+    val apkSize: Long = 0L,
+    val sha256: String? = null,
+)
+
+private val SHA256 = Regex("^[0-9a-f]{64}$")
+
+private fun cleanSha(s: String?): String? = s?.trim()?.removePrefix("sha256:")?.lowercase()?.takeIf { SHA256.matches(it) }
+
+@Serializable
+private data class GhAsset(
+    val name: String,
+    @SerialName("browser_download_url") val url: String = "",
+    val size: Long = 0L,
+    val digest: String? = null,
 )
 
 @Serializable
-private data class GhAsset(val name: String)
+private data class UpdateJson(
+    val versionName: String,
+    val versionCode: Int,
+    val notes: String = "",
+    val apkUrl: String? = null,
+    val apkSize: Long = 0L,
+    val sha256: String? = null,
+)
 
 @Serializable
 private data class GhRelease(
@@ -49,11 +87,62 @@ fun parseRelease(json: String): AppRelease? {
     if (r.draft || r.prerelease) return null
     val code = versionCodeOf(r.tag) ?: return null
     if (!isTrustedReleaseUrl(r.htmlUrl)) return null
-    if (r.assets.none { it.name.endsWith(".apk") }) return null // nothing to download there yet
+    val apks = r.assets.filter { it.name.endsWith(".apk") }
+    if (apks.isEmpty()) return null // nothing to download there yet
+    val tag = r.tag.trim()
+    val apk = apks.firstOrNull { isTrustedApkUrl(it.url, tag) }
     return AppRelease(
-        versionName = r.tag.trim().removePrefix("v"),
+        versionName = tag.removePrefix("v"),
         versionCode = code,
         notes = r.body.orEmpty().trim(),
         pageUrl = r.htmlUrl,
+        apkUrl = apk?.url,
+        apkSize = apk?.size?.coerceAtLeast(0L) ?: 0L,
+        sha256 = apk?.let { cleanSha(it.digest) },
     )
+}
+
+/** The release's `update.json` asset. Null unless it is well formed and its code matches its version name. */
+fun parseUpdateJson(json: String): AppRelease? {
+    val u = runCatching { GameJson.decodeFromString<UpdateJson>(json) }.getOrNull() ?: return null
+    val name = u.versionName.trim().removePrefix("v")
+    val code = versionCodeOf(name) ?: return null
+    if (code != u.versionCode) return null
+    val apkUrl = u.apkUrl?.takeIf { isTrustedApkUrl(it, "v$name") }
+    return AppRelease(
+        versionName = name,
+        versionCode = code,
+        notes = u.notes.trim(),
+        pageUrl = "https://github.com/cma-uplink/PokiHelp/releases/tag/v$name",
+        apkUrl = apkUrl,
+        apkSize = if (apkUrl != null) u.apkSize.coerceAtLeast(0L) else 0L,
+        sha256 = if (apkUrl != null) cleanSha(u.sha256) else null,
+    )
+}
+
+private val LINK = Regex("""\[([^\]]*)]\([^)]*\)""")
+private val SENTENCE_END = Regex("""[.!?](?=\s)""")
+
+/**
+ * Short bullets for the update dialog from release notes: headings dropped, markdown stripped, one entry per
+ * bullet, each cut after its first sentence. At most [maxLines] entries and [maxChars] characters in all
+ * (the entry that crosses the limit is cut with "…"; later ones are dropped). No notes gives an empty list.
+ */
+fun whatsNew(notes: String, maxLines: Int = 5, maxChars: Int = 420): List<String> {
+    val out = ArrayList<String>()
+    var used = 0
+    for (raw in notes.lines()) {
+        val line = raw.trim()
+        if (line.isEmpty() || line.startsWith("#")) continue
+        var t = line.replace(Regex("""^([-*+]|\d+[.)])\s+"""), "")
+        t = LINK.replace(t) { it.groupValues[1] }.replace("**", "").replace("__", "").replace("`", "").trim()
+        SENTENCE_END.find(t)?.let { t = t.substring(0, it.range.last + 1) }
+        if (t.isEmpty()) continue
+        if (out.size >= maxLines || used >= maxChars) break
+        val room = maxChars - used
+        if (t.length > room) t = t.take(room - 1).trimEnd() + "…"
+        out += t
+        used += t.length
+    }
+    return out
 }
