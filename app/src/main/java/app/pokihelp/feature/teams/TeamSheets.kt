@@ -211,19 +211,21 @@ internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: (
  * [content] gets the secondary text colour that reads on the row.
  */
 @Composable
-private fun PickRow(
-    selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
+internal fun PickRow(
+    selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null, minHeight: Dp = 56.dp, role: Role = Role.Button, content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val body: @Composable () -> Unit = {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 content(if (selected) c.onPrimaryContainer else c.onSurfaceVariant)
             }
+            trailing?.invoke()
         }
     }
     // Both branches: Role.Button and the selected flag, so TalkBack reads a row the same either way.
@@ -231,9 +233,9 @@ private fun PickRow(
     if (!enabled) {
         Box(m.semantics { disabled() }) { body() }
     } else if (selected) {
-        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button) { SelectedEdge(PixelShapes.c4); body() }
+        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = role) { SelectedEdge(PixelShapes.c4); body() }
     } else {
-        Box(m.clickable(role = Role.Button, onClick = onClick)) { body() }
+        Box(m.clickable(role = role, onClick = onClick)) { body() }
     }
 }
 
