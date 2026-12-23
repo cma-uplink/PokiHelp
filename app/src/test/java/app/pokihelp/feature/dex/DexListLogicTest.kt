@@ -109,4 +109,12 @@ class DexListLogicTest {
         vm.clearFilters()
         assertEquals(DexFilters(), vm.filters.value)
     }
+
+    @Test fun `kind filter narrows the Moves tab and counts as active`() {
+        val moves = data.moves + Move("bulldoze", "Bulldoze", "Ground", "Physical", 60, 100, 20, 0, "allAdjacent", "") + Move("quickattack", "Quick Attack", "Normal", "Physical", 40, 100, 30, 1, "normal", "")
+        assertEquals(listOf("quickattack"), filterMoves(moves, DexFilters(kinds = setOf(MoveKind.PRIORITY))).map { it.id })
+        assertEquals(listOf("bulldoze", "earthquake", "quickattack"), filterMoves(moves, DexFilters(kinds = setOf(MoveKind.PRIORITY, MoveKind.HITS_EVERYONE))).map { it.id })
+        assertEquals(true, DexFilters(tab = DexTab.MOVES, kinds = setOf(MoveKind.SOUND)).active)
+        assertEquals(false, DexFilters(tab = DexTab.POKEMON, kinds = setOf(MoveKind.SOUND)).active)
+    }
 }

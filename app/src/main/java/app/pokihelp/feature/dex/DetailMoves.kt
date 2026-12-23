@@ -1,7 +1,6 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -78,7 +77,7 @@ internal fun categoryColor(category: String): Color = when (category) {
 }
 
 /** The filters that are on: the type (0 or 1) and each picked category. */
-internal fun moveFilterCount(state: DetailUiState): Int = (if (state.inputs.moveType != null) 1 else 0) + state.inputs.categories.size
+internal fun moveFilterCount(state: DetailUiState): Int = (if (state.inputs.moveType != null) 1 else 0) + state.inputs.categories.size + state.inputs.kinds.size
 
 /** Moves tab rows inside the detail LazyColumn: the Dex moves list (Q77), in full. Empty learnsets (Mega Zygarde, Mega Zeraora) get an empty state. */
 internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions, onOpen: (String) -> Unit) {
@@ -107,13 +106,14 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
     }
 }
 
-/** The Filters button (one sheet for Type and Category) and what is on as removable chips. */
+/** The Filters button (one sheet for Type, Category and Kind) and what is on as removable chips. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val type = state.inputs.moveType
     val cats = MOVE_CATEGORIES.filter { it in state.inputs.categories }
+    val kinds = MoveKind.entries.filter { it in state.inputs.kinds }
     val n = moveFilterCount(state)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PixelButton(
@@ -123,15 +123,18 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
         if (n > 0) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (type != null) MoveFilterChip(type) { actions.onMoveType(null) }
             cats.forEach { c -> MoveFilterChip(c) { actions.onMoveCategory(c) } }
+            kinds.forEach { k -> MoveFilterChip(k.label) { actions.onMoveKind(k) } }
         }
     }
     when (sheet) {
         "all" -> ActionSheet("Filter moves", listOf(
             SheetAction("Type", PixelIcons.plus, type) { sheet = "type" },
             SheetAction("Category", PixelIcons.plus, categoryLabel(cats).takeIf { cats.isNotEmpty() }) { sheet = "category" },
+            SheetAction("Kind", PixelIcons.plus, kindLabel(state.inputs.kinds)) { sheet = "kind" },
         )) { if (sheet == "all") sheet = null }
         "type" -> PickSheet("Move type", listOf(null to "All types") + state.moveTypes.map { it to it }, { it == type }, { sheet = null }, single = true) { actions.onMoveType(it); sheet = null }
         "category" -> PickSheet("Move category", MOVE_CATEGORIES.map { it to it }, { it in cats }, { sheet = null }, onPick = actions::onMoveCategory)
+        "kind" -> PickSheet("Move kind", state.kindChips.map { (k, n) -> k to "${k.label} $n" }, { it in state.inputs.kinds }, { sheet = null }, onPick = actions::onMoveKind)
     }
 }
 
@@ -139,23 +142,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
 private fun MoveFilterChip(label: String, onRemove: () -> Unit) =
     PixelFilterChip(label, true, onRemove, Modifier.asButton("$label filter. Remove", onRemove), leading = { PixelIcon(PixelIcons.cross, null) })
 
-@Composable
-private fun HiddenChip(text: String) {
-    Surface(
-        shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-    ) {
-        Row(
-            Modifier.heightIn(min = 24.dp).padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            PixelIcon(PixelIcons.eyeOff, null)
-            Text(text, style = MaterialTheme.typography.labelMedium.forLabel(text))
-        }
-    }
-}
-
-/** Abilities card (D9, in Stats): each ability opens its sheet; the hidden one is marked with an icon and the word. */
+/** Abilities card (D9, in Stats): each ability opens its sheet; all are equal choices, none is marked. */
 @Composable
 internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpen: (String) -> Unit) {
     val t = MaterialTheme.pokiType
@@ -168,18 +155,12 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpe
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .clickable(role = Role.Button, onClickLabel = "Open ability") { onOpen(r.id) }
-                        .semantics(mergeDescendants = true) { contentDescription = "${r.name}, ${r.slot.label}. Open" }
+                        .semantics(mergeDescendants = true) { contentDescription = "${r.name}. Open" }
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(r.name, style = t.body.copy(fontWeight = FontWeight.SemiBold))
-                            if (r.slot == AbilitySlot.HIDDEN) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                PixelIcon(PixelIcons.eyeOff, null, size = 16.dp, tint = ink)
-                                Text("Hidden", style = t.caption, color = ink)
-                            }
-                        }
+                        Text(r.name, style = t.body.copy(fontWeight = FontWeight.SemiBold))
                         if (r.desc.isNotBlank()) Text(r.desc, style = t.body, color = ink)
                     }
                     PixelIcon(PixelIcons.chevronRight, null, tint = ink)
@@ -226,7 +207,7 @@ private fun CountHeading(label: String, count: Int) {
 }
 
 @Composable
-private fun SpeciesLine(species: Species, trailing: String?) {
+private fun SpeciesLine(species: Species) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -236,7 +217,6 @@ private fun SpeciesLine(species: Species, trailing: String?) {
             Text(displayName(species), style = MaterialTheme.typography.titleMedium)
             TypeChipFlow(gap = 4.dp) { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
         }
-        if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -252,15 +232,14 @@ internal fun MoveSheet(move: Move, data: GameData, species: Species, onDismiss: 
 @Composable
 internal fun AbilitySheet(abilityId: String, data: GameData, species: Species, onDismiss: () -> Unit) {
     val ability = data.abilitiesById[abilityId]
-    val holders = remember(abilityId, data) { abilityHolders(data, abilityId).sortedByDescending { it.first.id == species.id } } // stable: the opening species first
-    val hiddenFor = if (abilitySlot(species, abilityId) == AbilitySlot.HIDDEN) displayName(species) else null
+    val holders = remember(abilityId, data) { abilityHolders(data, abilityId).map { it.first }.sortedByDescending { it.id == species.id } } // stable: the opening species first
     PixelBottomSheet(onDismiss) {
-        AbilitySheetBody(ability?.name ?: abilityId, ability?.desc.orEmpty(), hiddenFor, holders, notInChampions = ability?.champions == false)
+        AbilitySheetBody(ability?.name ?: abilityId, ability?.desc.orEmpty(), holders, notInChampions = ability?.champions == false)
     }
 }
 
 @Composable
-internal fun AbilitySheetBody(name: String, desc: String, hiddenFor: String?, holders: List<Pair<Species, AbilitySlot>>, notInChampions: Boolean = false) {
+internal fun AbilitySheetBody(name: String, desc: String, holders: List<Species>, notInChampions: Boolean = false) {
     LazyColumn(
         Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -268,11 +247,10 @@ internal fun AbilitySheetBody(name: String, desc: String, hiddenFor: String?, ho
     ) {
         item { SheetKicker("ABILITY") }
         item { Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall) }
-        if (hiddenFor != null) item { HiddenChip("Hidden for $hiddenFor") }
         if (notInChampions) item { NotInChampionsTag() }
         item { Description(desc) }
         item { CountHeading("Pokémon with this ability ·", holders.size) }
-        items(holders, key = { it.first.id }) { (s, slot) -> SpeciesLine(s, slot.label) }
+        items(holders, key = { it.id }) { SpeciesLine(it) }
     }
 }
 
@@ -297,6 +275,6 @@ private val previewRoughSkin get() = previewDetailData.abilitiesById.getValue("r
 private val previewChomp get() = previewDetailData.speciesById.getValue("garchomp")
 
 @Preview(showBackground = true, heightDp = 600) @Composable private fun AbilitySheetLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
+    PokiHelpTheme(darkTheme = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, listOf(previewChomp)) } }
 @Preview(showBackground = true, heightDp = 600, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitySheetDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
+    PokiHelpTheme(darkTheme = true) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, listOf(previewChomp)) } }

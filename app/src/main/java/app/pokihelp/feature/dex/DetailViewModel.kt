@@ -34,6 +34,7 @@ interface DetailActions {
     fun onNature(n: Nature) {}
     fun onMoveType(type: String?) {}
     fun onMoveCategory(category: String) {}
+    fun onMoveKind(kind: MoveKind) {}
     fun onFavorite() {}
 }
 
@@ -120,6 +121,8 @@ class DetailViewModel(
     override fun onMoveCategory(category: String) = edit {
         it.copy(categories = if (category in it.categories) it.categories - category else it.categories + category)
     }
+
+    override fun onMoveKind(kind: MoveKind) = edit { it.copy(kinds = it.kinds.toggled(kind)) }
 
     override fun onFavorite() {
         val s = _state.value

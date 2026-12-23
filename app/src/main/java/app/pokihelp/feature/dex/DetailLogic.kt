@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -41,7 +42,7 @@ val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 
 /** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill). */
 data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int)
-data class AbilityRow(val id: String, val name: String, val desc: String, val slot: AbilitySlot)
+data class AbilityRow(val id: String, val name: String, val desc: String)
 /**
  * What the Usage tab needs from the meta files, live: the app's format and both files. [shown] is MetaRepository.shownUsage
  * for that format; the Smogon [usage] stays for its sets while live ones load or when they fail.
@@ -104,6 +105,7 @@ data class DetailInputs(
     val spStat: Stat = Stat.ATK,
     val moveType: String? = null,
     val categories: Set<String> = emptySet(),
+    val kinds: Set<MoveKind> = emptySet(),
     val openedId: String = speciesId, // shared-element key: stays the opened species while the form changes
 )
 
@@ -128,6 +130,7 @@ data class DetailUiState(
     val canOpenInCalc: Boolean,
     val favorite: Boolean,
     val usageLoading: Boolean = false, // true until the meta files and the format have been read once
+    val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the Kind sheet: counts over the Type and Category result
 ) {
     /** The base form's id: favourites and the form switcher hang off it. */
     val rootId: String get() = group.first().id
@@ -171,8 +174,8 @@ fun learnsetMoves(data: GameData, species: Species): List<Move> =
         .sortedWith(compareBy({ it.category == "Status" }, { it.type !in species.types }, { -it.power }, { it.name }))
 
 /** No type and no categories selected means "all". */
-fun filterMoves(moves: List<Move>, type: String?, categories: Set<String>): List<Move> =
-    moves.filter { (type == null || it.type == type) && (categories.isEmpty() || it.category in categories) }
+fun filterMoves(moves: List<Move>, type: String?, categories: Set<String>, kinds: Set<MoveKind> = emptySet()): List<Move> =
+    filterKinds(moves.filter { (type == null || it.type == type) && (categories.isEmpty() || it.category in categories) }, kinds)
 
 fun abilitySlot(species: Species, abilityId: String): AbilitySlot? = when (abilityId) {
     species.abilities.slot0 -> AbilitySlot.FIRST
@@ -181,11 +184,12 @@ fun abilitySlot(species: Species, abilityId: String): AbilitySlot? = when (abili
     else -> null
 }
 
-fun abilityRows(data: GameData, species: Species): List<AbilityRow> = with(species.abilities) {
-    listOfNotNull(slot0 to AbilitySlot.FIRST, slot1?.let { it to AbilitySlot.SECOND }, hidden?.let { it to AbilitySlot.HIDDEN })
-}.map { (id, slot) ->
+/** Every ability of the species in slot order (0, 1, H), each once: in Champions they are equal choices, so slots are never named. */
+fun abilityIds(abilities: Abilities): List<String> = listOfNotNull(abilities.slot0, abilities.slot1, abilities.hidden).distinct()
+
+fun abilityRows(data: GameData, species: Species): List<AbilityRow> = abilityIds(species.abilities).map { id ->
     val a = data.abilitiesById[id]
-    AbilityRow(id, a?.name ?: id, a?.desc.orEmpty(), slot)
+    AbilityRow(id, a?.name ?: id, a?.desc.orEmpty())
 }
 
 /** Megas stay (their ability is their own); battle-only formes would only repeat their base. */
@@ -306,7 +310,8 @@ fun buildDetail(
         maxSpTotal = data.rules.maxSpTotal,
         matchups = matchupGroups(data.typeChart, species),
         moves = moves,
-        shownMoves = filterMoves(moves, inputs.moveType, inputs.categories),
+        shownMoves = filterMoves(moves, inputs.moveType, inputs.categories, inputs.kinds),
+        kindChips = kindChips(filterMoves(moves, inputs.moveType, inputs.categories), inputs.kinds, meta.doubles),
         moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),
