@@ -1,5 +1,7 @@
 package app.pokihelp.feature.update
 
+import androidx.compose.runtime.saveable.SaverScope
+import app.pokihelp.core.data.update.AppRelease
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,12 +33,14 @@ class UpdateDialogPlacedTest {
 
     @Test fun permissionIsReadAgainOnResume() {
         val resume = host.substringAfter("LifecycleResumeEffect(updater) {").substringBefore("onPauseOrDispose")
-        assertTrue("canInstall = canInstallUpdates(context)" in resume)
+        assertTrue("canInstall.value = canInstallUpdates(context)" in resume)
         assertTrue("installPermissionIntent(context)" in host)
     }
 
     @Test fun neverSendsPeopleToGitHubExceptTheReleasePageFallback() {
-        assertFalse("apkUrl" in host || "apkUrl" in dialog)
+        assertFalse("apkUrl" in dialog)
+        // The only link the host opens is the release page; the APK is downloaded by the updater, never by the browser.
+        assertEquals(listOf("r.pageUrl"), Regex("""openUri\(([^)]*)\)""").findAll(host).map { it.groupValues[1] }.toList())
         assertTrue("isTrustedReleaseUrl(r.pageUrl)" in host)
     }
 
@@ -46,5 +50,33 @@ class UpdateDialogPlacedTest {
         assertTrue(calls.size >= 10)
         for (c in calls) assertTrue(c, c.startsWith("gold!!") || "PixelButtonStyle.Secondary" in c)
         assertFalse("PixelButtonStyle.Primary" in dialog)
+    }
+
+    @Test fun closingClearsAStaleAllowAndEveryActionMustBeWired() {
+        val close = host.substringAfter("fun close(later: Boolean) {").substringBefore("\n    }\n")
+        assertTrue("awaitingAllow = false" in close)
+        val actions = dialog.substringAfter("class UpdateDialogActions(").substringBefore("\n)\n")
+        assertFalse("= {}" in actions)
+    }
+
+    @Test fun buttonRowsShareOneFaceAndMovingNumbersDoNotReshrink() {
+        assertTrue("LabelGroup(listOf(first, second) + secondShorter)" in dialog)
+        assertTrue("forLabel(label, groupPixel)" in read("core/designsystem/components/PixelButton.kt"))
+        val progress = dialog.substringAfter("private fun DownloadProgress(").substringBefore("\n}\n")
+        assertFalse("OneLineText" in progress)
+        assertTrue("SampleFitText(d.percentText, PERCENT_SAMPLE" in progress && "PROGRESS_SAMPLE" in progress)
+        // The host never reads the progress itself; only the dialog's progress part does.
+        assertFalse("val run by" in host)
+    }
+
+    @Test fun theShownReleaseSurvivesRotation() {
+        val r = AppRelease("0.18.0", 1800, "Notes", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.18.0", "https://x/a.apk", 18_500_000, "ab")
+        val saver = UpdateDialogRequests.Saver
+        val saved = with(saver) { SaverScope { true }.save(UpdateDialogRequests(true, false, true, r)) }!!
+        val back = saver.restore(saved)!!
+        assertEquals(r, back.release)
+        assertTrue(back.open && back.shownThisLaunch && !back.checkAsked)
+        val empty = saver.restore(with(saver) { SaverScope { true }.save(UpdateDialogRequests()) }!!)!!
+        assertEquals(null, empty.release)
     }
 }

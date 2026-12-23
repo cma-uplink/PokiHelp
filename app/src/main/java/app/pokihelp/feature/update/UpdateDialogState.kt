@@ -44,6 +44,12 @@ fun updateDialogState(run: UpdateRun, canInstall: Boolean): UpdateDialogState = 
     )
 }
 
+/**
+ * [state] with a running download hidden (null). The dialog keys its layout on this, so the five progress ticks a second
+ * redraw only the progress part, which reads the live state itself.
+ */
+fun settledState(state: UpdateDialogState): UpdateDialogState? = state.takeUnless { it is UpdateDialogState.Downloading }
+
 /** The one gold button of [state], or null when the state has none (a download or install is running). */
 fun goldAction(state: UpdateDialogState): String? = when (state) {
     UpdateDialogState.Offer -> "Update now"

@@ -65,7 +65,7 @@ private val themeLabels = listOf("System", "Light", "Dark")
 @Composable
 fun SettingsScreen(
     vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
-    onOpenUpdate: () -> Unit = {}, onAppCheckAsked: () -> Unit = {},
+    onOpenUpdate: () -> Unit, onAppCheckAsked: () -> Unit,
 ) {
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
@@ -112,7 +112,7 @@ fun SettingsContent(
     damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
     onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
     mascot: MascotSetting = MascotSetting.LIVELY, onMascot: (MascotSetting) -> Unit = {},
-    onOpenUpdate: () -> Unit = {},
+    onOpenUpdate: () -> Unit,
 ) {
     LazyColumn(
         modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.xl),
@@ -281,6 +281,7 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
             reducedMotion = false, onReducedMotion = {},
             haptics = true, onHaptics = {}, sounds = false, onSounds = {},
             pictures = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591)), onDownloadPictures = {},
+            onOpenUpdate = {},
         )
     }
 }

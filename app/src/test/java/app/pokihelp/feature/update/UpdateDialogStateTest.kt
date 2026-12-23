@@ -6,6 +6,8 @@ import app.pokihelp.core.data.update.UpdateRun
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import app.pokihelp.core.data.update.progressLine
 import org.junit.Test
 
 class UpdateDialogStateTest {
@@ -74,5 +76,22 @@ class UpdateDialogStateTest {
         assertEquals(false, closeRecordsLater(UpdateDialogState.NeedsPermission))
         assertEquals(false, closeRecordsLater(UpdateDialogState.Ready))
         assertEquals(false, closeRecordsLater(UpdateDialogState.Installing))
+    }
+
+    @Test fun settledHidesOnlyTheMovingDownload() {
+        assertNull(settledState(UpdateDialogState.Downloading(5, "5%", "")))
+        assertEquals(UpdateDialogState.Ready, settledState(UpdateDialogState.Ready))
+        assertEquals(UpdateDialogState.Offer, settledState(UpdateDialogState.Offer))
+    }
+
+    @Test fun progressSamplesAreTheWidestText() {
+        // The fitted size holds for real updates (at most 200 MB, at least 1 KB/s): no line is longer than the sample.
+        val lines = listOf(
+            progressLine(0, 200_000_000, 1_000), progressLine(199_999_999, 200_000_000, 1), progressLine(150_500_000, 199_900_000, 1_000),
+            progressLine(3_200_000, -1, 0), "Downloading… " + progressLine(199_900_000, -1, 0),
+        )
+        for (l in lines) assertTrue(l, l.length <= PROGRESS_SAMPLE.length)
+        assertEquals("100%", (updateDialogState(UpdateRun.Downloading(10, 10, 0), true) as UpdateDialogState.Downloading).percentText)
+        assertEquals(PERCENT_SAMPLE, "100%")
     }
 }

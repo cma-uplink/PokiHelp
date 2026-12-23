@@ -81,7 +81,7 @@ import kotlinx.coroutines.launch
 
 /** Collects the view model. [onOpen] takes a route, a tab's included; [onOpenUpdate] opens the app's update dialog. */
 @Composable
-fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> Unit, modifier: Modifier = Modifier, onOpenUpdate: () -> Unit = {}) {
+fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
     val appContext = LocalContext.current.applicationContext
     val vm: HomeViewModel = viewModel(
@@ -164,7 +164,7 @@ fun HomeContent(
     data: GameData, state: HomeUiState, page: HomePage?, onOpen: (String) -> Unit, modifier: Modifier = Modifier,
     writing: Boolean = false,
     onDismissUpdate: () -> Unit = {},
-    onOpenUpdate: () -> Unit = {},
+    onOpenUpdate: () -> Unit,
     onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
     mascot: MascotCue? = null, // the top line's mascot; null leaves it out (previews)
     onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
@@ -260,7 +260,7 @@ private val previewRelease = AppRelease("0.2.0", 200, "Home screen and many fixe
 
 @Composable
 private fun PreviewHome(dark: Boolean, page: HomePage?, narrow: Boolean = false, update: UpdateState = UpdateState.Idle) = PokiHelpTheme(darkTheme = dark) {
-    CompositionLocalProvider(LocalNarrowWindow provides narrow) { Surface { HomeContent(previewDetailData, HomeUiState(update = update), page, {}) } }
+    CompositionLocalProvider(LocalNarrowWindow provides narrow) { Surface { HomeContent(previewDetailData, HomeUiState(update = update), page, {}, onOpenUpdate = {}) } }
 }
 
 @Preview(showBackground = true, heightDp = 1100, widthDp = 411) @Composable private fun Home411() = PreviewHome(false, previewPage)
