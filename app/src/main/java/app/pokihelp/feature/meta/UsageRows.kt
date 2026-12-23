@@ -96,7 +96,7 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (columns) Text(
-            "${row.mon.rank}", Modifier.width(with(density) { 26.sp.toDp() }), style = t.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End,
+            "${row.mon.rank}", Modifier.width(with(density) { 26.sp.toDp() }), style = t.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
         )
         SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

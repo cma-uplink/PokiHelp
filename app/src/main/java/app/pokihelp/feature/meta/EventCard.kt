@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -32,6 +29,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.GameData
@@ -39,6 +37,7 @@ import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -61,6 +60,9 @@ internal fun tourSprites(roomDp: Float): TourSprites = when {
     roomDp >= 183 -> TourSprites(28, 3, false)
     else -> TourSprites(28, 3, true)
 }
+
+/** The long label when it fits [roomPx] (measured by [widthPx] in the button's own style), else the short one. */
+internal fun eventButtonLabel(long: String, short: String, roomPx: Int, widthPx: (String) -> Int): String = if (widthPx(long) <= roomPx) long else short
 
 /** One team of an event (frame 52): placing, record, the six sprites (one tap opens the tournament) and the copy button. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -103,6 +105,7 @@ internal fun MetaEventCard(t: Tournament, data: GameData, writing: Boolean, onCo
     var all by rememberSaveable(t.id) { mutableStateOf(false) }
     val teams = remember(t, data) { shownTeams(t, data) } // only teams that copy whole (usableMetaTeam)
     val fontScale = LocalDensity.current.fontScale
+    val density = LocalDensity.current
     MetaBox(modifier, vertical = 4.dp) {
         Text(t.name, Modifier.padding(top = 6.dp).realName(t.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Body(tournamentLine(t))
@@ -117,15 +120,22 @@ internal fun MetaEventCard(t: Tournament, data: GameData, writing: Boolean, onCo
             }
         }
         hiddenTeamsNote(t.teams.size - teams.size)?.let { Body(it) }
-        // Both buttons share the taller one's height: IntrinsicSize.Min, then fillMaxHeight on the children.
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (teams.size > TOP_ROWS) {
-                PixelButton(
-                    if (all) "Show top 4" else "Show all ${teams.size}", { all = !all }, Modifier.weight(1f).fillMaxHeight(),
-                    style = PixelButtonStyle.Secondary, shorter = listOf(if (all) "Top 4" else "All ${teams.size}"),
-                )
+        // Equal weights and one explicit minimum height: no intrinsic measuring (PixelButton holds a BoxWithConstraints).
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            val measurer = rememberTextMeasurer()
+            val labelStyle = MaterialTheme.pokiType.label
+            val count = if (teams.size > TOP_ROWS) 2 else 1
+            // Room for the words in one button: its share of the row less the tile's side padding (14 dp each, the wider case).
+            val roomPx = with(density) { ((maxWidth - 8.dp * (count - 1)) / count - 28.dp).roundToPx() }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (count == 2) {
+                    val label = eventButtonLabel(if (all) "Show top 4" else "Show all ${teams.size}", if (all) "Top 4" else "All ${teams.size}", roomPx) {
+                        measurer.measure(it, labelStyle.forLabel(it), softWrap = false, maxLines = 1).size.width
+                    }
+                    PixelButton(label, { all = !all }, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary)
+                }
+                PixelButton("Open", onOpen, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Primary, spokenText = "Open ${t.name}")
             }
-            PixelButton("Open", onOpen, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Primary, spokenText = "Open ${t.name}")
         }
     }
 }

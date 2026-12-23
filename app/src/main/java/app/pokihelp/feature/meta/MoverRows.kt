@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.LocalDenseTokens
@@ -100,7 +101,7 @@ internal fun MoverRowItem(row: UsageRow, fit: MoverRowFit, showRank: Boolean, on
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (showRank) Text(
-                "${row.mon.rank}", Modifier.width(with(density) { 26.sp.toDp() }), style = t.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End,
+                "${row.mon.rank}", Modifier.width(with(density) { 26.sp.toDp() }), style = t.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
             )
             SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -116,7 +117,7 @@ internal fun MoverRowItem(row: UsageRow, fit: MoverRowFit, showRank: Boolean, on
             }
             if (fit.layout == MoverLayout.COLUMNS) {
                 if (fit.spark) TrendLine(row.mon.trend)
-                Text(number, Modifier.width(with(density) { 46.sp.toDp() }), style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                Text(number, Modifier.width(with(density) { 46.sp.toDp() }), style = t.numberDense, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
             if (fit.layout != MoverLayout.UNDER) Row(Modifier.width(with(density) { 56.sp.toDp() }), horizontalArrangement = Arrangement.End) { change() }
         }
@@ -163,8 +164,8 @@ internal fun LazyListScope.moverSection(
             Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, Modifier.weight(1f), style = t.eyebrow, color = muted)
                 if (rows.isNotEmpty() && fit.layout == MoverLayout.COLUMNS) {
-                    Text(if (live) "Rank" else "Usage", Modifier.width(with(density) { 46.sp.toDp() }), style = t.caption, color = muted, textAlign = TextAlign.End, maxLines = 1)
-                    Text("Change", Modifier.width(with(density) { 56.sp.toDp() }), style = t.caption, color = muted, textAlign = TextAlign.End, maxLines = 1)
+                    Text(if (live) "Rank" else "Usage", Modifier.width(with(density) { 46.sp.toDp() }), style = t.caption, color = muted, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text("Change", Modifier.width(with(density) { 56.sp.toDp() }), style = t.caption, color = muted, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (rows.isEmpty()) Body(none!!, Modifier.heightIn(min = 32.dp))

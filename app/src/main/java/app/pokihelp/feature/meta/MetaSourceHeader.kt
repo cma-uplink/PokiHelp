@@ -128,7 +128,7 @@ internal fun SourceInfoSheet(info: SourceInfo, checking: Boolean, onCheck: () ->
                     if (checking) "Checking" else "Check now", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, enabled = !checking,
                     spokenText = if (checking) "Checking for new meta data" else "Check for new meta data",
                 )
-                if (link != null) PixelButton("Source", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: ${info.label}")
+                if (link != null) PixelButton("Source", { runCatching { uri.openUri(link) }.getOrNull() }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: ${info.label}")
             }
         }
     }
