@@ -1,0 +1,20 @@
+package app.pokihelp.feature.firstrun
+
+/** Where the first-run flow stands: the format question, then the offline-pictures offer, then the app itself. */
+enum class FirstRunStep { FORMAT, PICTURES, DONE }
+
+/** Killed after the format answer: the next launch resumes at the pictures offer. */
+fun firstRunStep(formatAsked: Boolean, picturesOffered: Boolean): FirstRunStep = when {
+    !formatAsked -> FirstRunStep.FORMAT
+    !picturesOffered -> FirstRunStep.PICTURES
+    else -> FirstRunStep.DONE
+}
+
+/** A fresh Play or split-APK install can show update time a few ms after install time, so only a real gap counts. */
+private const val UPGRADE_GAP_MS = 60_000L
+
+/** An update over an older install: that user has used the app, so the first-run screens are skipped. */
+fun isUpgrade(firstInstallTime: Long, lastUpdateTime: Long): Boolean = lastUpdateTime - firstInstallTime > UPGRADE_GAP_MS
+
+/** Download size shown on the offer, in whole megabytes; null until measured (then the line shows the count only). */
+val OFFLINE_PICTURES_APPROX_MB: Int? = null
