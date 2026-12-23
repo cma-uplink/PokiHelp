@@ -1,5 +1,6 @@
 package app.pokihelp.feature.replay
 
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -223,8 +224,10 @@ private fun Header(r: ReplayReview, modifier: Modifier) = PixelCard(modifier, ki
 private fun SideCard(r: ReplayReview, team: Team?, teams: List<Team>, onSide: (Int?) -> Unit, onTeam: (Team?) -> Unit, modifier: Modifier) = PixelCard(modifier) {
     Text("You were:", style = MaterialTheme.pokiType.cardTitle)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        r.players.forEachIndexed { i, p ->
-            PixelFilterChip(sideChipLabel(i, p), r.mySide == i, { onSide(if (r.mySide == i) null else i) })
+        LabelGroup(r.players.mapIndexed { i, p -> sideChipLabel(i, p) }) {
+            r.players.forEachIndexed { i, p ->
+                PixelFilterChip(sideChipLabel(i, p), r.mySide == i, { onSide(if (r.mySide == i) null else i) })
+            }
         }
     }
     if (r.mySide == null) Body("Pick your side to see their sets and save the match.")

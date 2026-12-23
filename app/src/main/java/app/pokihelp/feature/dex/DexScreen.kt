@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -336,8 +337,10 @@ internal fun ButtonPair(modifier: Modifier, buttons: @Composable RowScope.(Modif
 internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T) -> Boolean, onDismiss: () -> Unit, single: Boolean = false, onPick: (T) -> Unit) = PixelBottomSheet(onDismiss) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         Text(title, Modifier.semantics { heading() }.padding(bottom = Rhythm.header), style = MaterialTheme.pokiType.title)
-        options.forEach { (value, label) ->
-            PixelFilterChip(label, on(value), { onPick(value) }, Modifier.fillMaxWidth(), role = if (single) Role.RadioButton else Role.Checkbox)
+        LabelGroup(options.map { it.second }) {
+            options.forEach { (value, label) ->
+                PixelFilterChip(label, on(value), { onPick(value) }, Modifier.fillMaxWidth(), role = if (single) Role.RadioButton else Role.Checkbox)
+            }
         }
     }
 }

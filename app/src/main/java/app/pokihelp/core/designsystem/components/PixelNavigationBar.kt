@@ -167,7 +167,8 @@ fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int
                 .padding(vertical = 8.dp).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, Modifier.fillMaxWidth()) }
+            // The bar's face (the tag), as measured above: the rail and the bar never differ.
+            items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, Modifier.fillMaxWidth(), MaterialTheme.pokiType.tag) }
         }
     }
 }

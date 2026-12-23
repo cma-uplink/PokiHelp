@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -193,8 +194,10 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelFilterChip("Owned first", c.ownedFirst, { vm.onOwnedFirst(!c.ownedFirst) }, leading = if (c.ownedFirst) ({ PixelIcon(PixelIcons.check, null) }) else null)
-                    PixelFilterChip("Count abilities", c.abilities, { vm.onAbilities(!c.abilities) }, leading = if (c.abilities) ({ PixelIcon(PixelIcons.check, null) }) else null)
+                    LabelGroup(listOf("Owned first", "Count abilities")) {
+                        PixelFilterChip("Owned first", c.ownedFirst, { vm.onOwnedFirst(!c.ownedFirst) }, leading = if (c.ownedFirst) ({ PixelIcon(PixelIcons.check, null) }) else null)
+                        PixelFilterChip("Count abilities", c.abilities, { vm.onAbilities(!c.abilities) }, leading = if (c.abilities) ({ PixelIcon(PixelIcons.check, null) }) else null)
+                    }
                 }
             }
         }

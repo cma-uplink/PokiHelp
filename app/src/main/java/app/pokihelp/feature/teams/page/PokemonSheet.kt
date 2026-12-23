@@ -51,6 +51,7 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.MoveRow
@@ -218,9 +219,11 @@ internal fun ColumnScope.PokemonSheetContent(
         }
         if (data != null) AbilityCards(view, form, usage, battleMoves, data, own) { actions.onAbility(index, it) }
         else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
-            view.abilities.forEach { a ->
-                val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
-                PixelFilterChip(optionLabel(a.name, share), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
+            LabelGroup(pixel = false) { // the editor's option chips are all the body face (see MostUsedChips)
+                view.abilities.forEach { a ->
+                    val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
+                    PixelFilterChip(optionLabel(a.name, share), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
+                }
             }
         }
         if (slot.ability == null) NoteRow("Pick an ability.")
@@ -351,8 +354,12 @@ private fun optionLabel(name: String, share: Double?): String = if (share == nul
 private fun MostUsedChips(what: String, options: List<Option>?, role: Role = Role.RadioButton, atLeast: Boolean = false) {
     if (options.isNullOrEmpty()) return
     PixelText("Most used", color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "Most used $what")
+    // One face for every option chip in the editor (owner ruling, final gate): item names rarely fit the pixel face, so the
+    // items, natures, abilities and moves all use the body face, and a short "Leftovers 3%" never sits beside a long name in another.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        options.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share) + if (atLeast) "+" else "", o.on, o.onPick, role = role) }
+        LabelGroup(pixel = false) {
+            options.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share) + if (atLeast) "+" else "", o.on, o.onPick, role = role) }
+        }
     }
 }
 

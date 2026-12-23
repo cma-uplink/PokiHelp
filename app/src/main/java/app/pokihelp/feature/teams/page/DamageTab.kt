@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.feature.calc.FitText
@@ -213,8 +214,10 @@ private fun ConditionsSheet(now: Conditions, setters: String?, doubles: Boolean,
     fun <T> Group(title: String, all: List<T>, picked: T?, words: (T) -> String, icon: (T) -> ImageVector?, onPick: (T?) -> Unit) {
         Text(title, Modifier.padding(top = Rhythm.block).semantics { heading() }, style = t.cardTitle)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelFilterChip(BROUGHT, picked == null, { onPick(null) }, role = Role.RadioButton)
-            all.forEach { v -> PixelFilterChip(words(v), picked == v, { onPick(v) }, role = Role.RadioButton, leading = icon(v)?.let { i -> { FieldIcon(i) } }) }
+            LabelGroup(listOf(BROUGHT) + all.map(words)) {
+                PixelFilterChip(BROUGHT, picked == null, { onPick(null) }, role = Role.RadioButton)
+                all.forEach { v -> PixelFilterChip(words(v), picked == v, { onPick(v) }, role = Role.RadioButton, leading = icon(v)?.let { i -> { FieldIcon(i) } }) }
+            }
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) {
@@ -224,9 +227,11 @@ private fun ConditionsSheet(now: Conditions, setters: String?, doubles: Boolean,
         Group("Terrain", Terrain.entries, set.terrain, ::terrainWords, { FieldIcons.of(it) }) { change(set.copy(terrain = it)) }
         Text("More", Modifier.padding(top = Rhythm.block).semantics { heading() }, style = t.cardTitle)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelFilterChip(CRIT, set.crit, { change(set.copy(crit = !set.crit)) }, leading = { FieldIcon(FieldIcons.crit) })
-            if (doubles) PixelFilterChip(HELPING_HAND, set.helpingHand, { change(set.copy(helpingHand = !set.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) })
-            PixelFilterChip(SCREENS, set.screens, { change(set.copy(screens = !set.screens)) }, leading = { FieldIcon(FieldIcons.screens) })
+            LabelGroup(listOf(CRIT, HELPING_HAND, SCREENS)) {
+                PixelFilterChip(CRIT, set.crit, { change(set.copy(crit = !set.crit)) }, leading = { FieldIcon(FieldIcons.crit) })
+                if (doubles) PixelFilterChip(HELPING_HAND, set.helpingHand, { change(set.copy(helpingHand = !set.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) })
+                PixelFilterChip(SCREENS, set.screens, { change(set.copy(screens = !set.screens)) }, leading = { FieldIcon(FieldIcons.screens) })
+            }
         }
     }
 }

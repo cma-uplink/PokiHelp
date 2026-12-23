@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -440,7 +441,7 @@ fun MatchEditContent(
     fun ChipRow(label: String, ids: List<String>, cap: Int, on: (String) -> Boolean, can: (String) -> Boolean, pick: (String) -> Unit) {
         Text("$label (up to $cap)", style = t.body, color = c.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            ids.forEach { id -> PixelFilterChip(breakAfterHyphen(displayName(data, id)), on(id), { pick(id) }, enabled = on(id) || can(id)) }
+            LabelGroup(ids.map { displayName(data, it) }) { ids.forEach { id -> PixelFilterChip(breakAfterHyphen(displayName(data, id)), on(id), { pick(id) }, enabled = on(id) || can(id)) } }
         }
     }
     /** Brought and Leads chips for one side; a lead is always one of the brought (picking it adds it there). */

@@ -44,6 +44,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.SectionCard
@@ -238,9 +239,11 @@ private fun MemberPickSheet(mode: PickMode, team: BestTeam, data: GameData, onDi
                 style = MaterialTheme.pokiType.body,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                ids.forEach { id ->
-                    val on = id in chosen
-                    PixelFilterChip(displayName(data, id), on, { chosen = if (on) chosen - id else chosen + id })
+                LabelGroup(ids.map { displayName(data, it) }) {
+                    ids.forEach { id ->
+                        val on = id in chosen
+                        PixelFilterChip(displayName(data, id), on, { chosen = if (on) chosen - id else chosen + id })
+                    }
                 }
             }
             PixelButton("Build again", { onBuild(chosen.toSet()) }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty(), icon = PixelIcons.sparkle)

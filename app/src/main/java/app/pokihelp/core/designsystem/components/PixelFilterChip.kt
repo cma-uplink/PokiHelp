@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -22,8 +24,23 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.labelsFitPixel
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+
+/** The face a chip group agreed on ([LabelGroup]); null outside one, where each chip decides by its own label. */
+val LocalLabelGroupPixel = compositionLocalOf<Boolean?> { null }
+
+/**
+ * Chips of one row or group share one face (owner ruling, final gate): the pixel face only when every one of [labels] fits it,
+ * else the body face for all. Wrap the row's chips in this.
+ */
+@Composable
+fun LabelGroup(labels: List<String>, content: @Composable () -> Unit) = LabelGroup(labelsFitPixel(labels), content)
+
+/** [LabelGroup] with the face already decided: true the pixel face, false the body face, for every chip inside. */
+@Composable
+fun LabelGroup(pixel: Boolean, content: @Composable () -> Unit) = CompositionLocalProvider(LocalLabelGroupPixel provides pixel, content = content)
 
 /**
  * 40dp (Pro 28dp; taller when the label wraps) c4 chip, 2dp slab depth (Low); selected = gold with a 2dp ink edge.
@@ -48,7 +65,7 @@ fun PixelFilterChip(
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
-            PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label), maxLines = Int.MAX_VALUE)
+            PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current), maxLines = Int.MAX_VALUE)
             if (opensList) PixelIcon(PixelIcons.chevronDown, null)
         }
     }

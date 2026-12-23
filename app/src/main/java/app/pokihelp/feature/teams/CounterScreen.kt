@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams
 
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.sideSpeed
@@ -680,9 +681,12 @@ private fun ColumnScope.AbilityRow(data: GameData, state: CounterUiState, build:
     }
     val species = build.speciesId?.let(data.speciesById::get) ?: return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        abilitiesByUse(abilityIds(species), state.abilityShares).forEach { id ->
+        val chips = abilitiesByUse(abilityIds(species), state.abilityShares).map { id ->
             val name = data.abilitiesById[id]?.name ?: id
-            PixelFilterChip(state.abilityShares[id]?.let { "$name ${shareText(it)}" } ?: name, build.ability == id, { onPick(id) })
+            id to (state.abilityShares[id]?.let { "$name ${shareText(it)}" } ?: name)
+        }
+        LabelGroup(chips.map { it.second }) {
+            chips.forEach { (id, label) -> PixelFilterChip(label, build.ability == id, { onPick(id) }) }
         }
     }
 }

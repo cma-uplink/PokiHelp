@@ -38,6 +38,7 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -123,12 +124,14 @@ fun SearchTipChips(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
 fun SearchFilterChips(filters: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, modifier: Modifier = Modifier) {
     if (filters.isEmpty()) return
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        filters.forEach { f ->
-            val unknown = f is QueryFilter.Unknown
-            PixelFilterChip(
-                f.label, false, { onRemove(f) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f) },
-                leading = { PixelIcon(if (unknown) PixelIcons.warn else PixelIcons.cross, null) },
-            )
+        LabelGroup(filters.map { it.label }) {
+            filters.forEach { f ->
+                val unknown = f is QueryFilter.Unknown
+                PixelFilterChip(
+                    f.label, false, { onRemove(f) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f) },
+                    leading = { PixelIcon(if (unknown) PixelIcons.warn else PixelIcons.cross, null) },
+                )
+            }
         }
     }
 }

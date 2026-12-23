@@ -117,8 +117,8 @@ fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
  * A tab's text and style at [fontScale] from [base], the unscaled tag (spec F3): tabs follow the scale to 1.3x like the
  * eyebrow. At or below 1.15x it is the pixel face as written; above, the pixel face is too rough, so Inter 600 caps.
  */
-fun tabLabel(fontScale: Float, base: TextStyle, text: String): Pair<String, TextStyle> =
-    if (fontScale <= ChromeMaxFontScale) text to eyebrowStyle(fontScale, base.forLabel(text))
+fun tabLabel(fontScale: Float, base: TextStyle, text: String, groupPixel: Boolean? = null): Pair<String, TextStyle> =
+    if (fontScale <= ChromeMaxFontScale) text to eyebrowStyle(fontScale, base.forLabel(text, groupPixel))
     else text.uppercase() to eyebrowStyle(fontScale, base).copy(letterSpacing = TextUnit.Unspecified)
 
 /** The eyebrow for the current font scale. */
@@ -140,6 +140,19 @@ fun fitsPixelLabel(text: String): Boolean {
 /** This label style for [text]: unchanged when it fits the pixel font (or is not the pixel face), else the body face 600 at the same size (the body face's own spacing, not the pixel tracking). */
 fun TextStyle.forLabel(text: String): TextStyle =
     if (fontFamily != AppFont.Pixel || fitsPixelLabel(text)) this else copy(fontFamily = AppFont.Body, fontWeight = FontWeight.SemiBold, letterSpacing = TextUnit.Unspecified)
+
+/**
+ * One face per group (owner ruling, final gate): a chip row, segmented control or tab row is never mixed. The pixel face only
+ * when every label in it fits ([fitsPixelLabel]); if one needs the body face, the whole group uses it.
+ */
+fun labelsFitPixel(labels: Iterable<String>): Boolean = labels.all(::fitsPixelLabel)
+
+/** [forLabel] for one label of a group: [groupPixel] (from [labelsFitPixel]) decides for the whole group; null decides by [text] alone. */
+fun TextStyle.forLabel(text: String, groupPixel: Boolean?): TextStyle = when {
+    groupPixel == null -> forLabel(text)
+    groupPixel || fontFamily != AppFont.Pixel -> this
+    else -> copy(fontFamily = AppFont.Body, fontWeight = FontWeight.SemiBold, letterSpacing = TextUnit.Unspecified)
+}
 
 /** [PokiTypography.title]'s size at font 1.0; title step-downs are written in sp and divide by this. */
 const val TitleSp = 17f

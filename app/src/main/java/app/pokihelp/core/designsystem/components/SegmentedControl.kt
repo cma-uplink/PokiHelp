@@ -7,6 +7,7 @@ import app.pokihelp.core.designsystem.disabledLook
 import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.labelsFitPixel
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scaledBy
@@ -105,9 +106,11 @@ fun SegmentedControl(
     val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     val fire = rememberFeedback()
     val density = LocalDensity.current
+    // One face for every segment: the body face for all when one label needs it.
+    val groupPixel = remember(options) { labelsFitPixel(options) }
     // Per style, each label as drawn.
     val widthsPerStyle = remember(options, styles, measurer) {
-        styles.map { st -> options.map { o -> measurer.measure(o, st.forLabel(o), maxLines = 1).size.width.toFloat() } }
+        styles.map { st -> options.map { o -> measurer.measure(o, st.forLabel(o, groupPixel), maxLines = 1).size.width.toFloat() } }
     }
     BoxWithConstraints(modifier) {
         val extra = with(density) { SEGMENT_SLACK.toPx() }
@@ -132,7 +135,7 @@ fun SegmentedControl(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val fg = quiet?.content ?: if (on) selectedContentColor else c.onSurfaceVariant
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
-                    PixelText(label, style = labelStyle.forLabel(label), color = fg, spokenText = contentDescriptions?.get(i) ?: label)
+                    PixelText(label, style = labelStyle.forLabel(label, groupPixel), color = fg, spokenText = contentDescriptions?.get(i) ?: label)
                 }
             }
         }

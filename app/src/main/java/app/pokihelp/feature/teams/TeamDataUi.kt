@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams
 
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.Role
@@ -159,8 +160,10 @@ internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Move $teamName", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                PixelFilterChip("No folder", current == null, { onMove("") })
-                folders.forEach { f -> PixelFilterChip(f, current == f, { onMove(f) }) }
+                LabelGroup(listOf("No folder") + folders) {
+                    PixelFilterChip("No folder", current == null, { onMove("") })
+                    folders.forEach { f -> PixelFilterChip(f, current == f, { onMove(f) }) }
+                }
             }
             PixelText("New folder")
             PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "New folder name", "Folder name")

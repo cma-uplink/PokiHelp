@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -145,8 +146,10 @@ internal fun DexActiveChips(filters: List<QueryFilter>, onRemoveQuery: (QueryFil
     Column(modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SearchFilterChips(filters, onRemoveQuery)
         if (chips.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            chips.forEach { c ->
-                PixelFilterChip(c.label, true, c.remove, Modifier.asButton(c.spoken, c.remove), leading = { PixelIcon(PixelIcons.cross, null) })
+            LabelGroup(chips.map { it.label }) {
+                chips.forEach { c ->
+                    PixelFilterChip(c.label, true, c.remove, Modifier.asButton(c.spoken, c.remove), leading = { PixelIcon(PixelIcons.cross, null) })
+                }
             }
         }
     }
