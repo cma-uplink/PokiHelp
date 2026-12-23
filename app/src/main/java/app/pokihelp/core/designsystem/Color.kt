@@ -62,8 +62,8 @@ val PokiLightExtended = PokiExtendedColors(
     bevelLo = Color(0x1F000000),
     slabHi = Color(0xFFFFFFFF), slabStep = Color(0xFFD9C9A6),
     accentHi = Color(0xFFFFE38A), accentStep = Color(0xFFC99418),
-    navTop = Color(0xFF3A2414), navBottom = Color(0xFF2A190C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF7A3E00),
-    navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06),
+    navTop = Color(0xFFEFE6D0), navBottom = Color(0xFFE8DCC2), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF2A1F35), // parchment bar, ink edge under the gold
+    navLabel = Color(0xFF5F516A), navLabelActive = Color(0xFF2A1F35), navPedestal = Color(0xFFD9CBA8), navIndicator = Color(0xFF8F4400),
     cardFill = Color(0xFFFFFDF7), raisedFill = Color(0xFFFFFDF7), tileFill = Color(0xFFFFFDF7),
     value = Color(0xFF00617F), track = Color(0xFFD8CAA9),
 )
@@ -121,10 +121,13 @@ val PokiDarkExtended = PokiExtendedColors(
     slabHi = Color(0xFF3D4482), slabStep = Color(0xFF3A4078),
     accentHi = Color(0xFFFFE38A), accentStep = Color(0xFFC99418),
     navTop = Color(0xFF2E2560), navBottom = Color(0xFF231C4C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF6B4A00),
-    navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440),
+    navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440), navIndicator = Color(0xFFFFC83D),
     cardFill = Color(0xFF1A1D40), raisedFill = Color(0xFF282D58), tileFill = Color(0xFF323866),
     value = Color(0xFF6EDAFF), track = Color(0xFF3B4178),
 )
+
+/** True when the bottom bar is a light (parchment) fill: its icons then use the on-page colourings. */
+val PokiExtendedColors.navBarIsLight: Boolean get() = navTop.luminance() > 0.5f
 
 /** Roles Material 3 lacks: verdict greens/ambers, hard shadows and bevels. */
 @Immutable
@@ -135,7 +138,7 @@ data class PokiExtendedColors(
     val slabHi: Color, val slabStep: Color,
     val accentHi: Color, val accentStep: Color,
     val navTop: Color, val navBottom: Color, val navTrim: Color, val navTrimDark: Color,
-    val navLabel: Color, val navLabelActive: Color, val navPedestal: Color,
+    val navLabel: Color, val navLabelActive: Color, val navPedestal: Color, val navIndicator: Color,
     /** Fills that step lighter with height in night: cards, then inputs/secondary buttons/switch tracks, then item and icon tiles. */
     val cardFill: Color, val raisedFill: Color, val tileFill: Color,
     /** A set value (teal); [track] is the empty groove under a bar or slider. */

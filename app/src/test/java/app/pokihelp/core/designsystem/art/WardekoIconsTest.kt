@@ -56,10 +56,11 @@ class WardekoIconsTest {
     @Test fun paletteValuesMatchIconGrids() {
         assertEquals(Color(0xFF2A1F35), WardekoIcons.palette(IconColouring.Light).getValue('o'))
         assertEquals(Color(0xFFA6ABDC), WardekoIcons.palette(IconColouring.Dark).getValue('o'))
-        assertEquals(Color(0xFF9A9FD0), WardekoIcons.palette(IconColouring.Unlit).getValue('o'))
-        assertEquals(Color(0xFF24305C), WardekoIcons.palette(IconColouring.Unlit).getValue('g'))
+        assertEquals(Color(0xFFA6ABDC), WardekoIcons.palette(IconColouring.Unlit).getValue('o'))
+        assertEquals(Color(0xFF6A6E9E), WardekoIcons.palette(IconColouring.Unlit).getValue('g'))
+        assertEquals(Color(0xFFB8AC8A), WardekoIcons.palette(IconColouring.UnlitLight).getValue('g'))
         assertEquals(Color(0xFF2C3A70), WardekoIcons.palette(IconColouring.Dark).getValue('d'))
-        assertEquals(Color(0xFF8A8FC4), WardekoIcons.palette(IconColouring.Unlit).getValue('c'))
+        assertEquals(Color(0xFFFFF4D8), WardekoIcons.palette(IconColouring.Unlit).getValue('c'))
     }
 
     @Test fun everyGridIsDistinct() = assertEquals(30, WardekoIcons.grids.values.toSet().size)
@@ -71,8 +72,8 @@ class WardekoIconsTest {
             assertTrue(WardekoIcons.nav(m, true).name.endsWith("-dark")); assertTrue(WardekoIcons.nav(m, false).name.endsWith("-unlit"))
             assertTrue(WardekoIcons.vector(gridFor(m)!!, IconColouring.Light).name.endsWith("-light"))
         }
-        // 30 grids x light and dark, plus the 5 nav icons unlit
-        assertEquals(30 * 2 + 5, WardekoIcons.all.size)
+        // 30 grids x light and dark, plus the 5 nav icons unlit on each bar
+        assertEquals(30 * 2 + 10, WardekoIcons.all.size)
         assertEquals(WardekoIcons.all.size, WardekoIcons.all.map { it.name }.toSet().size)
     }
 
