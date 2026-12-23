@@ -264,9 +264,11 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, data: Game
                 finderCreditLine(pick, s.suggestions)?.let { DataSourceLine(it, null, null) }
                 if (c.selected.isNotEmpty() && !c.advanced) {
                     Text("Hits with", style = t.label.forLabel("Hits with"), color = muted)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        c.selected.forEach { ty ->
-                            PixelFilterChip(ty, true, { vm.onToggle(ty) }, Modifier.semantics { contentDescription = "$ty. Remove" }, leading = { PixelIcon(PixelIcons.cross, null) })
+                    LabelGroup(c.selected) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            c.selected.forEach { ty ->
+                                PixelFilterChip(ty, true, { vm.onToggle(ty) }, Modifier.semantics { contentDescription = "$ty. Remove" }, leading = { PixelIcon(PixelIcons.cross, null) })
+                            }
                         }
                     }
                 }
@@ -303,8 +305,10 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, data: Game
                 }
                 if (s.problems.isNotEmpty()) {
                     Text("Your team is weak to", Modifier.semantics { heading() }, style = t.label.forLabel("Your team is weak to"), color = muted)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        s.problems.forEach { p -> PixelFilterChip(p, p in c.selected, { vm.onToggle(p) }, Modifier.semantics { contentDescription = "Team weak to $p" }) }
+                    LabelGroup(s.problems) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            s.problems.forEach { p -> PixelFilterChip(p, p in c.selected, { vm.onToggle(p) }, Modifier.semantics { contentDescription = "Team weak to $p" }) }
+                        }
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
