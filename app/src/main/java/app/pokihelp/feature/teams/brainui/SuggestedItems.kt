@@ -30,16 +30,16 @@ import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.TeamEditorUiState
 
-/** H9, the top of the item sheet; the sheet shows it only while its search is empty (spec 8.4). */
+/** H9, the top of the item sheet; the sheet shows it only while its search is empty (spec 8.4). [skip]: items the sheet lists itself above. */
 @Composable
-fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: Int, onPick: (String) -> Unit) {
+fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: Int, skip: Set<String> = emptySet(), onPick: (String) -> Unit) {
     val vm = rememberEditorBrain(data, state)
     val load by remember(vm, index) { vm.items(index) }.collectAsStateWithLifecycle(Load.Loading)
     // The same usage row the items came from: its source names the shares shown.
     val popular by remember(vm, index) { vm.popular(index) }.collectAsStateWithLifecycle(Load.Loading)
     val stones = remember(data) { megaStoneUsers(data) }
     val l = load
-    val rows = (l as? Load.Ready)?.value?.let { suggestedItemRows(it, state.team.slots, index, data, stones) }.orEmpty()
+    val rows = (l as? Load.Ready)?.value?.let { suggestedItemRows(it, state.team.slots, index, data, stones) }.orEmpty().filter { it.id !in skip } // the picker already lists these, with their shares
     val taken = (l as? Load.Ready)?.value?.let { betterButTakenText(it, state.team.slots, data) }
     if (l is Load.Ready && rows.isEmpty() && taken == null) return
     SectionHeader("Suggested")

@@ -1,0 +1,42 @@
+package app.pokihelp.feature.teams.page
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** How a one-line name sits in its room: at its size, shrunk to the floor, or (the last resort) cut with "…". It is never split mid-word. */
+internal enum class NameFit { AT_SIZE, SHRUNK, ELLIPSIS }
+
+/** A rough glyph width in em for the app's text faces; real text shrinks with TextAutoSize, this decides the layout around it. */
+private const val EM_PER_CHAR = 0.62f
+
+/** [chars] of name in [roomDp] at [startSp] (the style's size) and [floorSp], both times the text scale. */
+internal fun nameFit(chars: Int, roomDp: Float, startSp: Float, floorSp: Float, fontScale: Float): NameFit = when {
+    chars * EM_PER_CHAR * startSp * fontScale <= roomDp -> NameFit.AT_SIZE
+    chars * EM_PER_CHAR * floorSp * fontScale <= roomDp -> NameFit.SHRUNK
+    else -> NameFit.ELLIPSIS
+}
+
+/** The move row's fixed parts beside the name: tile 32, gaps 12 + 8 + 12, type mark 16, three 36dp numbers with 4dp gaps (about 196dp). */
+private val MOVE_ROW_FIXED = 196.dp
+/** The same floor [keepBesideMove] uses: below it a name is squeezed to a letter a line. */
+private val MOVE_NAME_FLOOR = 72.dp
+
+/** True when the name would get less than its floor beside the numbers: they go on a second line under it. [rowWidth] excludes the details button. */
+internal fun moveRowStacked(rowWidth: Dp, fontScale: Float): Boolean = rowWidth - MOVE_ROW_FIXED < MOVE_NAME_FLOOR * fontScale
+
+/** The name's room in a move row of [rowWidth]: beside the numbers, or (stacked) the whole row less tile, gaps and type mark. */
+internal fun moveNameRoom(rowWidth: Dp, stacked: Boolean): Dp = if (stacked) rowWidth - (32 + 12 + 8 + 16).dp else rowWidth - MOVE_ROW_FIXED
+
+/** The compact editor header's name: whether the sprite stays, and how the name sits. */
+internal data class CompactName(val sprite: Boolean, val fit: NameFit)
+
+/**
+ * The compact header row is [rowDp] wide with [targets] 48dp buttons. The 32dp sprite stays unless the name only fits without it;
+ * a name that fits in neither way ends in "…" at the floor size.
+ */
+internal fun compactName(chars: Int, rowDp: Float, targets: Int, startSp: Float, floorSp: Float, fontScale: Float): CompactName {
+    fun room(sprite: Boolean) = rowDp - targets * 48 - (targets + if (sprite) 1 else 0) * 8 - if (sprite) 32 else 0
+    val with = nameFit(chars, room(true), startSp, floorSp, fontScale)
+    if (with != NameFit.ELLIPSIS) return CompactName(true, with)
+    return CompactName(false, nameFit(chars, room(false), startSp, floorSp, fontScale))
+}

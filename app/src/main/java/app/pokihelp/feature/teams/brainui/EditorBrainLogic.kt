@@ -72,6 +72,12 @@ fun gradeView(score: TeamScore): GradeView {
     return GradeView("${score.filled}/$TEAM_SIZE", headline, headline.replace(" · ", ", "), StatusTone.NEUTRAL)
 }
 
+/** "Grade B · 68 of 100" as the hero's two lines: "68 of 100" and "Grade B"; any other headline stays whole. */
+fun gradeTitle(view: GradeView): Pair<String, String?> {
+    val (grade, score) = view.headline.split(" · ").takeIf { it.size == 2 && it[0].startsWith("Grade ") } ?: return view.headline to null
+    return score to grade
+}
+
 /** The strongest and the weakest part by share of their maximum; none for an empty team. */
 fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): List<Reason> {
     val parts = score.parts.filter { it.max > 0 }
@@ -97,6 +103,9 @@ fun weakestWhy(score: TeamScore): Reason? {
 fun gradedAgainst(t: BrainThreats): String = "Graded against ${t.line}."
 
 fun gradedAgainst(sample: Boolean, teams: Int): String = if (sample) "Graded against sample teams." else "Graded against $teams tournament teams."
+
+/** The teams row lists each graded team only when the grade was judged by whole teams, and there are some. */
+fun teamsRowOpens(threats: BrainThreats?, teams: Int): Boolean = threats?.fromTeams == true && teams > 0
 
 /** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
 fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }
@@ -215,6 +224,9 @@ fun slotTips(advice: BuildAdvice, slot: TeamSlot): SlotTips = SlotTips(
     nature = advice.nature.takeIf { it != slot.nature },
     sp = advice.sp.takeIf { it != slot.sp },
 )
+
+/** The card's "Moves" heading: only when something sits under it (a move tip, a place's options) or it says the build already fits. */
+fun showMovesSection(tips: SlotTips, optionPlaces: Int): Boolean = tips.moves.isNotEmpty() || optionPlaces > 0 || tips.count == 0
 
 fun tipsHeadline(count: Int, name: String): String = when (count) {
     0 -> "$name's build already fits its job"

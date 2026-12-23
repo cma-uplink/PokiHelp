@@ -10,6 +10,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.feature.calc.FitText
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pokiColors
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -19,10 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -84,10 +96,26 @@ class DamageActions(
     val onFoeSet: (key: String, set: TeamSlot?) -> Unit = { _, _ -> },
 )
 
-/** One of yours against one foe: who wins and who is faster, then every attack both ways under one row of conditions. */
+/** The hero band's tone for the verdict: wins good, a speed tie warns, a loss is bad, and a draw has none. */
+internal fun verdictTone(matchup: Matchup, draw: Boolean): StatusTone = when {
+    draw -> StatusTone.NEUTRAL
+    matchup == Matchup.WINS -> StatusTone.GOOD
+    matchup == Matchup.SPEED_TIE -> StatusTone.WARN
+    else -> StatusTone.BAD
+}
+
+/** The size a name takes in [roomDp]: [maxSp] while it fits, else stepped down by half a step to [floorSp]; null means the floor still overflows, so it ends in "…". Never two lines. */
+internal fun nameFit(widthAtMaxDp: Float, maxSp: Float, floorSp: Float, roomDp: Float): Float? {
+    var size = maxSp
+    while (size >= floorSp) { if (widthAtMaxDp * size / maxSp <= roomDp) return size; size -= 0.5f }
+    return null
+}
+
+/** The pair, who wins and who is faster, then every attack both ways under one row of conditions. */
 @Composable
 internal fun DamageTab(
     part: DamagePart, updating: Boolean, page: TeamEditorUiState, data: GameData?, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?, nav: TeamPageNav, act: DamageActions,
+    against: @Composable () -> Unit,
 ) {
     var sheet by rememberSaveable { mutableStateOf<DamageSheet?>(null) }
     val t = MaterialTheme.pokiType
@@ -95,39 +123,51 @@ internal fun DamageTab(
     val foe = part.foe
     val mine = part.mine
     val conditions = part.pair.conditions
-    PixelCard {
-        if (mine == null) Text("Add Pokémon to see their damage.", style = t.body) else Choice("Yours", mine.species, LocalSlotShiny.current(mine.slot)) { sheet = DamageSheet.MINE }
-        if (foe == null) Text("There is nobody to check against yet. Pick a team above.", style = t.body)
-        else {
-            Choice("Foe", foe.species, false) { sheet = DamageSheet.FOE }
-            data?.let { Text(setLine(it, foe), style = t.body) }
-            part.setNote?.let { Text(it, style = t.body, color = dim) }
-            if (data != null) PixelButton(
-                "Change set", { sheet = DamageSheet.SET }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
-                spokenText = "Change ${displayName(foe.species)}'s set",
-            )
-            if (foe.edited) PixelButton("Undo changes", { act.onFoeSet(foe.key, null) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Undo its changes")
-        }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { // no intrinsic height: the sprites subcompose
+        if (mine == null) SideEmpty("Add Pokémon to see their damage.", Modifier.weight(1f))
+        else SideTile("YOURS", "Yours", mine.species, LocalSlotShiny.current(mine.slot), Modifier.weight(1f)) { sheet = DamageSheet.MINE }
+        if (foe == null) SideEmpty("There is nobody to check against yet. Pick a team above.", Modifier.weight(1f))
+        else SideTile("FOE", "Foe", foe.species, false, Modifier.weight(1f)) { sheet = DamageSheet.FOE }
     }
     val duel = part.duel
     if (duel != null) {
-        PickerField("Conditions", conditionWords(duel.field), { sheet = DamageSheet.CONDITIONS }, Modifier.fillMaxWidth())
-        PixelCard {
-            val (icon, tone) = when {
-                duel.mineTurns == null && duel.theirsTurns == null -> PixelIcons.minus to StatusTone.NEUTRAL
-                duel.verdict.matchup == Matchup.WINS -> PixelIcons.check to StatusTone.GOOD
-                duel.verdict.matchup == Matchup.SPEED_TIE -> PixelIcons.compare to StatusTone.WARN
-                else -> PixelIcons.cross to StatusTone.BAD
-            }
+        val draw = duel.mineTurns == null && duel.theirsTurns == null
+        val tone = verdictTone(duel.verdict.matchup, draw)
+        val icon = when {
+            draw -> PixelIcons.minus
+            duel.verdict.matchup == Matchup.WINS -> PixelIcons.check
+            duel.verdict.matchup == Matchup.SPEED_TIE -> PixelIcons.compare
+            else -> PixelIcons.cross
+        }
+        PixelCard(
+            kind = CardKind.Hero, band = bandFor(tone),
+            contentPadding = PaddingValues(start = 18.dp, top = 12.dp, end = 12.dp, bottom = 12.dp), contentGap = 8.dp,
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { StatusBadge(verdictWord(duel), icon, tone) }
                 UpdatingText(updating)
             }
-            Text(duelSentence(duel), style = t.body)
+            Text(duelSentence(duel), style = t.cardTitle)
             Text(speedSentence(duel), style = t.body)
             duel.setters?.let { Text("$it.", style = t.body, color = dim) }
             part.assumed.forEach { NoteRow(it) }
         }
+    }
+    against()
+    if (foe != null) PixelCard(contentPadding = PaddingValues(start = 12.dp, top = 6.dp, end = 12.dp, bottom = 12.dp), contentGap = 0.dp) {
+        Text("FOE SET", Modifier.heightIn(min = 28.dp).wrapContentHeight(Alignment.CenterVertically).clearAndSetSemantics { contentDescription = "Foe set"; heading() }, style = t.eyebrow, color = dim)
+        data?.let { Text(setLine(it, foe), style = t.body.copy(fontWeight = FontWeight.Medium)) }
+        part.setNote?.let { Text(it, style = t.body, color = dim) }
+        if (data != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelButton(
+                "Change set", { sheet = DamageSheet.SET }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
+                spokenText = "Change ${displayName(foe.species)}'s set",
+            )
+            if (foe.edited) PixelButton("Undo changes", { act.onFoeSet(foe.key, null) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Undo its changes")
+        }
+    }
+    if (duel != null) {
+        PickerField("Conditions", conditionWords(duel.field), { sheet = DamageSheet.CONDITIONS }, Modifier.fillMaxWidth())
         Attacks("${displayName(duel.verdict.species)} hits", duel.deals)
         Attacks("${displayName(duel.foe)} hits", duel.takes)
         duel.calc?.let { PixelButton("Open calc", { nav.onOpenMatchup(it) }, Modifier.fillMaxWidth(), icon = PixelIcons.calc, spokenText = "Open in calc") }
@@ -191,9 +231,31 @@ private fun ConditionsSheet(now: Conditions, setters: String?, doubles: Boolean,
     }
 }
 
+/** One side of the pair: its sprite, the eyebrow and the name, a chevron; a tap opens the picker. */
 @Composable
-private fun Choice(label: String, species: Species, shiny: Boolean, onClick: () -> Unit) =
-    PickerField(label, displayName(species), onClick, leading = { SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = shiny, contentDescription = null) })
+private fun SideTile(eyebrow: String, who: String, species: Species, shiny: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val name = displayName(species)
+    PixelSurface(
+        modifier.heightIn(min = 60.dp), shape = PixelShapes.c6, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = onClick,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).clearAndSetSemantics { contentDescription = "$who, $name, change" },
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = shiny, contentDescription = null)
+            Column(Modifier.weight(1f)) {
+                Text(eyebrow, style = MaterialTheme.pokiType.eyebrow, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                FitText(name, MaterialTheme.pokiType.body, Modifier.realName(name), fontWeight = FontWeight.SemiBold) // one line: shrinks to the caption size, then "…"
+            }
+            PixelIcon(PixelIcons.chevronDown, null)
+        }
+    }
+}
+
+/** A side with nobody to show: today's sentence in the tile's place. */
+@Composable
+private fun SideEmpty(words: String, modifier: Modifier) = Text(words, modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
 
 /** "Wins", "Loses", "Speed tie" or "Draw", for your Pokémon. */
 internal fun verdictWord(d: DamageDuel): String = if (d.mineTurns == null && d.theirsTurns == null) "Draw" else d.verdict.matchup.label
