@@ -6,6 +6,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
+import app.pokihelp.core.designsystem.components.natureButtonLabel
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,15 @@ class DetailViewModelTest {
         assertNull(vm.state.value.nature)
         assertNull(vm.state.value.inputs.plus)
         assertNull(vm.state.value.inputs.minus)
+    }
+
+    @Test fun neutralNaturePickShowsThatNature() {
+        val hardy = vm(); hardy.onSp(32); hardy.onNature(Nature.HARDY)
+        val vm = vm(); vm.onSp(32); vm.onNature(Nature.DOCILE)
+        assertEquals(Nature.DOCILE, vm.state.value.inputs.picked)
+        assertEquals("Nature: Docile · neutral", natureButtonLabel(vm.state.value.inputs.picked))
+        assertEquals(hardy.state.value.stats, vm.state.value.stats)
+        assertEquals(hardy.state.value.spLeft, vm.state.value.spLeft)
     }
 
     @Test fun pickingNatureKeepsSp() {

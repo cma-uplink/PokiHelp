@@ -100,6 +100,7 @@ data class DetailInputs(
     val sp: Stats = Stats.ZERO,
     val plus: Stat? = null,
     val minus: Stat? = null,
+    val picked: Nature? = null, // the nature last picked, kept so a neutral one (Docile...) shows as itself; plus/minus follow it
     val spStat: Stat = Stat.ATK,
     val moveType: String? = null,
     val categories: Set<String> = emptySet(),

@@ -114,7 +114,7 @@ class DetailViewModel(
     override fun onSp(value: Int) =
         edit { it.copy(sp = withSp(it.sp, it.spStat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
-    override fun onNature(n: Nature) = edit { it.copy(plus = n.plus, minus = n.minus) }
+    override fun onNature(n: Nature) = edit { it.copy(plus = n.plus, minus = n.minus, picked = n) }
 
     override fun onMoveType(type: String?) = edit { it.copy(moveType = type) }
     override fun onMoveCategory(category: String) = edit {

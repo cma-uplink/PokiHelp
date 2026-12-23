@@ -92,7 +92,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbilit
                     contentDescriptions = Stat.entries.map(::statName),
                 )
                 SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, Modifier.heightIn(min = 48.dp), max = state.maxSpPerStat)
-                val current = state.nature ?: Nature.HARDY
+                val current = state.inputs.picked ?: state.nature ?: Nature.HARDY
                 PixelButton(
                     natureButtonLabel(current), { natureOpen = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
                     shorter = listOf(natureButtonLabel(current).removePrefix("Nature: "), current.displayName),
@@ -109,7 +109,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbilit
     }
     if (natureOpen) PixelBottomSheet({ natureOpen = false }, title = "Nature") {
         NatureGrid(
-            state.nature ?: Nature.HARDY, { actions.onNature(it); natureOpen = false },
+            state.inputs.picked ?: state.nature ?: Nature.HARDY, { actions.onNature(it); natureOpen = false },
             Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
         )
     }
