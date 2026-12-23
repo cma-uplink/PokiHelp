@@ -261,9 +261,9 @@ object Routes {
     const val BEST_SIX = "bestsix"
     const val WEAKNESS = "team/{id}/weakness/{type}"
     fun weakness(id: String, type: String) = "team/$id/weakness/$type"
-    const val MATCH_FINDER = "matchfinder?types={types}&mode={mode}&team={team}"
-    fun matchFinder(types: List<String>, mode: String? = null, team: String? = null): String = query(
-        "matchfinder", "types" to types.joinToString(",").ifEmpty { null }, "mode" to mode, "team" to team,
+    const val MATCH_FINDER = "matchfinder?types={types}&mode={mode}&team={team}&advanced={advanced}"
+    fun matchFinder(types: List<String>, mode: String? = null, team: String? = null, advanced: Boolean = false): String = query(
+        "matchfinder", "types" to types.joinToString(",").ifEmpty { null }, "mode" to mode, "team" to team, "advanced" to if (advanced) "1" else null,
     )
     const val PLANNER = "planner?team={team}&meta={meta}"
     fun planner(team: String? = null, meta: Int? = null) = query("planner", "team" to team, "meta" to meta?.toString())
@@ -598,7 +598,7 @@ fun PokiHelpAppUi(
                                             if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
                                         }, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
                                             onOpenCollection = { open(entry, Routes.COLLECTION) },
-                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList())) },
+                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList(), advanced = true)) }, // the Dex entry keeps the type sentence open
                                             onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) })
                                     } ?: LoadingSkeleton()
                                 }
@@ -760,9 +760,9 @@ fun PokiHelpAppUi(
                                     )
                                 } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.MATCH_FINDER, arguments = listOf(optional("types"), optional("mode"), optional("team"))) { entry -> Dissolving {
+                            composable(Routes.MATCH_FINDER, arguments = listOf(optional("types"), optional("mode"), optional("team"), optional("advanced"))) { entry -> Dissolving {
                                 data?.let {
-                                    MatchFinderScreen(it, Routes.typesArg(entry.arg("types")), entry.arg("mode"), entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) })
+                                    MatchFinderScreen(it, Routes.typesArg(entry.arg("types")), entry.arg("mode"), entry.arg("team"), entry.arg("advanced"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) })
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.PLANNER, arguments = listOf(optional("team"), optional("meta"))) { entry -> Dissolving {
