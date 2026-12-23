@@ -327,8 +327,6 @@ private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolea
     "Updated ${dateText(file.generatedAt)}", tournamentInfo(file, events), checking, onCheck, Capped,
 )
 
-private const val TOP_ROWS = 4
-
 /** Spec 8.2 tournament card: name, date line, the top 4 (or all) teams with copy, "Show all 8" and "Open". */
 @Composable
 private fun EventCard(t: Tournament, data: GameData, writing: Boolean, onCopy: (app.pokihelp.core.data.meta.TourTeam) -> Unit, onOpen: () -> Unit, modifier: Modifier) {
