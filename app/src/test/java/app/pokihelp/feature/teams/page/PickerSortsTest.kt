@@ -61,8 +61,9 @@ class PickerSortsTest {
         val fits = fitNumbers(brain, slots, 2) {}
         assertEquals(pickable(roster, slots).map { it.id }.toSet(), fits.keys)
         assertTrue(fits.values.all { it.notes.size in 1..2 && it.notes.first().points >= 0 })
-        val ids = fits.keys.toList()
-        assertEquals(ids.map { data.speciesById.getValue(it).num }.distinct().size, ids.indexOfFirst { id -> ids.take(ids.indexOf(id)).any { data.speciesById.getValue(it).num == data.speciesById.getValue(id).num } }.let { if (it < 0) ids.size else it }) // first forms first
+        // 0.18.0 B4: sorted by the points shown; first forms come first only among rows that show the same points.
+        val shown = fits.values.map { it.value.replace('−', '-').removePrefix("+").toDouble() }
+        assertEquals(shown.sortedDescending(), shown)
         // The quick answer is part of the full one.
         fitNumbers(brain, slots, 2, limit = 5) {}.forEach { (id, n) -> assertEquals(fits[id], n) }
         // A swap is judged by the other five, so a full team gets an order too.
@@ -150,15 +151,35 @@ class PickerSortsTest {
         val b = all.first { t -> t.slots.map { it.speciesId }.containsAll(listOf("floetteeternal", "incineroar", "delphox", "sinistcha", "indeedeef", "garchomp")) }
         val tenB = top(b.slots, b.slots.indexOfFirst { it.speciesId == "incineroar" })
         tenB.forEach { (id, n) -> println("B $id ${n.value} ${n.notes.map { it.text }}") }
-        assertTrue("incineroar" in tenB.take(3).map { it.first }) // the proven answer beats rare ones that fill the need a little better
-        // C: Rillaboom, Heatran, Raichu-Mega-Y, Incineroar, Primarina lost Salamence: once ten Ghost Trick Room setters.
+        assertTrue("incineroar" in tenB.take(3).map { it.first }) // its own points put the proven answer in the top 3 (0.18.0: usage only breaks ties)
+        // C: Rillaboom, Heatran, Raichu-Mega-Y, Incineroar, Primarina lost Salamence. 0.18.0 B4: the order follows the points, so
+        // the Trick Room setters that score most lead; variety and forms only order rows that show the same points.
         val c = all.first { t -> t.slots.map { it.speciesId }.containsAll(listOf("salamence", "rillaboom", "heatran", "raichu", "incineroar", "primarina")) }
         val tenC = top(c.slots, c.slots.indexOfFirst { it.speciesId == "salamence" })
         tenC.forEach { (id, n) -> println("C $id ${n.value} ${n.notes.map { it.text }}") }
-        assertTrue(tenC.groupingBy { it.second.notes.first().key.split(':').let { p -> if (p[0] in setOf("weak", "threat", "field", "gap")) p.take(2).joinToString(":") else p[0] } }.eachCount().values.all { it <= 3 })
+        val idsC = tenC.map { it.first }
+        assertTrue(idsC.toString(), idsC.indexOf("sinistcha") < idsC.indexOf("sinistchamasterpiece")) // both +12.3: the first form first
+        assertTrue(idsC.toString(), listOf("gourgeistlarge", "gourgeistsmall").all { idsC.indexOf("gourgeist") < idsC.indexOf(it) }) // all +12.1
     }
 
-    private fun fitSlot(brain: app.pokihelp.core.domain.brain.TeamBrain, slots: List<TeamSlot>, at: Int, id: String) =
+    @Test fun fitsOrderFollowsThePointsItShows() { // 0.18.0 B4: usage, variety and forms only break ties
+        val file = parseTournamentFile(File("src/test/resources/meta/real_tournaments_2026-12-21.json").readText())
+        val brain = BrainFactory.create(BrainContext(data, true, emptyList(), brainMetaTeams(file, null).first.filter { usableMetaTeam(it, data) }))
+        val shares = usageShares(parseUsageFile(File("src/test/resources/meta/real_usage_2026-12-21.json").readText()).doubles)
+        fun points(v: String) = v.replace('−', '-').removePrefix("+").toDouble()
+        val all = file.tournaments.flatMap { it.teams }.filter { it.slots.size == 6 }
+        val teams = listOf(
+            listOf("floetteeternal", "incineroar", "rillaboom", "garchomp", "basculegion", "sneasler"), // A
+            listOf("floetteeternal", "incineroar", "delphox", "sinistcha", "indeedeef", "garchomp"),     // B
+            listOf("salamence", "rillaboom", "heatran", "raichu", "incineroar", "primarina"),            // C
+        ).map { ids -> all.first { t -> t.slots.map { it.speciesId }.containsAll(ids) } }
+        for (team in teams) for (at in 0..5) {
+            val shown = fitNumbers(brain, team.slots, at, usage = shares) {}.values.map { points(it.value) }
+            assertEquals("team ${team.slots.map { it.speciesId }} slot $at", shown.sortedDescending(), shown)
+        }
+    }
+
+    private fun fitSlot(brain:app.pokihelp.core.domain.brain.TeamBrain, slots: List<TeamSlot>, at: Int, id: String) =
         brain.fillGaps(slots.mapIndexed { i, s -> if (i == at) TeamSlot() else s }, limit = Int.MAX_VALUE).let { it.owned + it.notOwned }.first { it.candidate.speciesId == id }.candidate.slot
 
     @Test fun mostUsedCountsAMegaWithItsPokemon() {

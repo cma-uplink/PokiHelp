@@ -10,7 +10,7 @@ import app.pokihelp.core.data.sample.MetaSample
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.data.sample.metaThreats
-import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.meta.liveHeaderLines
 import app.pokihelp.feature.pro.monthText
 import java.time.LocalDate
 
@@ -65,8 +65,9 @@ fun brainThreats(doubles: Boolean, best: BestUsage, file: TournamentFile?, sampl
     val format = best.format
     fun top(f: UsageFormat) = threatSets(f, data, BRAIN_THREATS).map { it.slot }
     if (best.live && format != null) {
-        return BrainThreats(top(format), "Battle Data top $BRAIN_THREATS", "Battle Data · ${if (doubles) "Doubles" else "Singles"} · updated ${dateText(best.updated!!)}",
-            isSample = false, liveUpdated = best.updated)
+        // The line reaches source rows ("Threats: …", "Graded against …"), so it carries the exact credit; the chip stays short.
+        val lines = liveHeaderLines(best.updated!!, doubles)
+        return BrainThreats(top(format), "Battle Data top $BRAIN_THREATS", "${lines.credit} · ${lines.detail}", isSample = false, liveUpdated = best.updated)
     }
     if (!doubles) {
         if (format == null) return BrainThreats(emptyList(), "No Singles usage", "No Singles usage data yet", isSample = false)

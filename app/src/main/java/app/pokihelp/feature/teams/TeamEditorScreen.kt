@@ -127,7 +127,7 @@ fun TeamEditorScreen(
             is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr ->
                 TeamPage(
                     s.ui, vm, analysis, tab, vm::onTab, onJump = vm::onJump, jumpedFrom = jumpedFrom, onJumpBack = { vm.onJumpBack() }, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
-                    mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists), nav = nav,
+                    mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists, live), nav = nav,
                     menu = TeamPageMenu(
                         shareActions = shareActions(
                             onCopy = {

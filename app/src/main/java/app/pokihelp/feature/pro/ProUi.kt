@@ -74,6 +74,12 @@ fun monthText(month: String): String {
     return MONTHS.getOrNull((m.toIntOrNull() ?: 0) - 1)?.let { "$it $y" } ?: month
 }
 
+/**
+ * A usage file format for @Preview only: previews build their source lines from it with [usageSourceText] and [shortSource],
+ * as the app does, so no hard-coded month sits in a shipping file.
+ */
+internal val PREVIEW_USAGE_FORMAT = UsageFormat("gen9championsvgc2026regmc", "Reg M-C", "2026-11", 1630, 1_063_949, listOf("2026-11"), pokemon = emptyList())
+
 /** "Smogon · Reg M-C · Nov 2026 · 1630+ · 1,063,949 battles". */
 fun usageSourceText(label: String, f: UsageFormat): String =
     "$label · ${f.regulation} · ${monthText(f.month)} · ${f.cutoff}+ · ${NumberFormat.getIntegerInstance(Locale.US).format(f.battles)} battles"
@@ -158,7 +164,7 @@ fun PercentText(p: Double, modifier: Modifier = Modifier) =
 
 @Composable
 private fun ProUiSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    SourceLine("Smogon", "Smogon · Reg M-C · Nov 2026 · 1630+ · 1,063,949 battles", "https://www.smogon.com/stats/")
+    SourceLine("Smogon", usageSourceText("Smogon", PREVIEW_USAGE_FORMAT), "https://www.smogon.com/stats/")
     SourceLine(SAMPLE_LABEL, "Sample usage built from the sample teams", null)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { Risk.entries.forEach { RiskTag(it) } }
     HonestyNote("Abilities that change damage are not counted.")

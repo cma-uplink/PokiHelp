@@ -30,10 +30,10 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.teams.PickerField
 
-/** The head of the picker's value column: what the number at the end of each row is, per order. */
-internal fun pickerValueHead(order: PickSort): String = when (order) {
+/** The head of the picker's value column: what the number at the end of each row is, per order. [rankOnly]: live ranks, no shares. */
+internal fun pickerValueHead(order: PickSort, rankOnly: Boolean = false): String = when (order) {
     PickSort.FITS -> "Points it adds"
-    PickSort.USED -> "Share"
+    PickSort.USED -> if (rankOnly) "Rank" else "Share"
     PickSort.WITH_THESE -> "Teams"
     PickSort.WIN_RATE -> "Win rate"
 }
