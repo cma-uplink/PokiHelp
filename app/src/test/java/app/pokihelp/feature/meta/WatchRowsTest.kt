@@ -26,4 +26,11 @@ class WatchRowsTest {
         assertFalse("PixelFilterChip" in src || "teamsFitAsChips" in src)
         assertTrue("Choose a team" in src)
     }
+
+    // 72 dp is the design's floor; Pro mode's 48 dp must not undercut it (gate follow-up).
+    @Test fun watchRowsKeepTheirFloorInProMode() {
+        val src = File("src/main/java/app/pokihelp/feature/meta/WatchlistUi.kt").readText()
+        assertTrue("heightIn(min = maxOf(72.dp, dense.spriteRowMin))" in src)
+        assertFalse("spriteRowMin == Dense.spriteRowMin" in src)
+    }
 }

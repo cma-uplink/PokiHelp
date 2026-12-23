@@ -33,7 +33,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.data.meta.UsageMon
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.LocalWidthClass
@@ -150,7 +149,7 @@ private fun WatchRowItem(
     val (answer, tone) = answerText(row.answers)
     val bad = tone == StatusTone.BAD
     Row(
-        modifier.heightIn(min = if (dense.spriteRowMin == Dense.spriteRowMin) 72.dp else dense.spriteRowMin)
+        modifier.heightIn(min = maxOf(72.dp, dense.spriteRowMin))
             .clickable(role = Role.Button, onClickLabel = "Open ${c.threat.label}", onClick = onOpen),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
