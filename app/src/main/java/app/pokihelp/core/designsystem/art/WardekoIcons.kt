@@ -3,8 +3,8 @@ package app.pokihelp.core.designsystem.art
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
-/** The three colourings of a 16-px Wardeko icon: on light pages, on dark pages (also lit in the bottom bar), and unlit in the bottom bar. */
-enum class IconColouring(val suffix: String) { Light("light"), Dark("dark"), Unlit("unlit") }
+/** The colourings of a 16-px Wardeko icon: on light pages, on dark pages (also lit on the dark bar), and unlit ("lantern off") on the dark and the light bar. */
+enum class IconColouring(val suffix: String) { Light("light"), Dark("dark"), Unlit("unlit"), UnlitLight("unlit-light") }
 
 /**
  * The redesign's 16x16 icons: one character is one pixel, '.' is transparent (transcribed from the design's ICON-GRIDS).
@@ -562,16 +562,15 @@ object WardekoIcons {
         'o' to Color(0xFFA6ABDC), 'n' to Color(0xFF465AA2), 'd' to Color(0xFF2C3A70), 'g' to Color(0xFFFFC83D),
         'y' to Color(0xFFFFE38A), 'c' to Color(0xFFFFF4D8), 'k' to Color(0xFF2A1F35), 'p' to Color(0xFFFF86B0),
     )
-    // 'p' is not used when unlit; it maps to the dark navy so every palette has all 8 keys.
-    private val unlit = mapOf(
-        'o' to Color(0xFF9A9FD0), 'n' to Color(0xFF3A4C88), 'd' to Color(0xFF24305C), 'g' to Color(0xFF24305C),
-        'y' to Color(0xFF2F3E74), 'c' to Color(0xFF8A8FC4), 'k' to Color(0xFF24305C), 'p' to Color(0xFF24305C),
-    )
+    // Lantern off: the lit colouring with only the gold keys swapped for unlit glass, so outline and navy stay as lit.
+    private val unlit = dark + mapOf('g' to Color(0xFF6A6E9E), 'y' to Color(0xFF8A8EBB))
+    private val unlitLight = light + mapOf('g' to Color(0xFFB8AC8A), 'y' to Color(0xFFD9CFB0))
 
     fun palette(c: IconColouring): Map<Char, Color> = when (c) {
         IconColouring.Light -> light
         IconColouring.Dark -> dark
         IconColouring.Unlit -> unlit
+        IconColouring.UnlitLight -> unlitLight
     }
 
     private val navGrids = listOf("nav-home", "nav-dex", "nav-calc", "nav-teams", "nav-meta")
@@ -583,13 +582,19 @@ object WardekoIcons {
         PixelArt.grid("icon-$grid-${c.suffix}", requireNotNull(grids[grid]) { "no grid $grid" }, palette(c))
     }
 
-    /** A bottom-bar icon: lit (the dark colouring, gold on any page) or unlit. */
-    fun nav(m: IconMeaning, lit: Boolean): ImageVector =
-        vector(requireNotNull(gridFor(m)?.takeIf { it in navGrids }) { "$m is not a bottom-bar icon" }, if (lit) IconColouring.Dark else IconColouring.Unlit)
+    /** The colouring of a bottom-bar icon on a light or dark bar. */
+    fun navColouring(lit: Boolean, lightBar: Boolean): IconColouring = when {
+        lightBar -> if (lit) IconColouring.Light else IconColouring.UnlitLight
+        else -> if (lit) IconColouring.Dark else IconColouring.Unlit
+    }
 
-    /** Every drawn icon: each grid light and dark, plus the five bottom-bar icons unlit. */
+    /** A bottom-bar icon: lit or unlit, in the colouring that suits the bar. */
+    fun nav(m: IconMeaning, lit: Boolean, lightBar: Boolean = false): ImageVector =
+        vector(requireNotNull(gridFor(m)?.takeIf { it in navGrids }) { "$m is not a bottom-bar icon" }, navColouring(lit, lightBar))
+
+    /** Every drawn icon: each grid light and dark, plus the five bottom-bar icons unlit on each bar. */
     val all: List<ImageVector> by lazy {
-        grids.keys.flatMap { listOf(vector(it, IconColouring.Light), vector(it, IconColouring.Dark)) } + navGrids.map { vector(it, IconColouring.Unlit) }
+        grids.keys.flatMap { listOf(vector(it, IconColouring.Light), vector(it, IconColouring.Dark)) } + navGrids.flatMap { listOf(vector(it, IconColouring.Unlit), vector(it, IconColouring.UnlitLight)) }
     }
 }
 

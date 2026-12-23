@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.SafeBarsInsets
+import app.pokihelp.core.designsystem.navBarIsLight
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.WardekoIcons
@@ -103,7 +104,7 @@ private val NAV_LABEL_GAP = 4.dp
 /** Index of the first label size whose widest word fits [slotPx] (slot already less the gaps); the smallest when none does. */
 internal fun navLabelStep(widestPx: List<Int>, slotPx: Int): Int = firstFitting(widestPx, slotPx).let { if (it >= 0) it else widestPx.lastIndex }
 
-/** Bottom bar: 64dp of wood (light) / indigo (dark) with gold trim; the bar colour also fills the nav-bar inset below. */
+/** Bottom bar: 64dp of parchment (light) / indigo (dark) with gold trim; the bar colour also fills the nav-bar inset below. */
 @Composable
 fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
@@ -185,12 +186,12 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
         },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
     ) {
-        PixelImage(WardekoIcons.nav(item.meaning, lit = on), ICON, null)
+        PixelImage(WardekoIcons.nav(item.meaning, lit = on, lightBar = n.navBarIsLight), ICON, null)
         Spacer(Modifier.height(3.dp))
         // 1dp of layout; the 4dp bar is pulled up 3dp so it sits right under the icon.
         Spacer(
             Modifier.width(BAR_W).height(1.dp).wrapContentHeight(Alignment.Top, unbounded = true).height(BAR_H).offset(y = -(BAR_H - 1.dp))
-                .background(if (on) MaterialTheme.colorScheme.primaryContainer else n.navPedestal, PixelCornerShape(1.dp, 1)),
+                .background(if (on) n.navIndicator else n.navPedestal, PixelCornerShape(1.dp, 1)),
         )
         Spacer(Modifier.height(3.dp))
         PixelText(item.label, style = labelStyle, color = if (on) n.navLabelActive else n.navLabel)
