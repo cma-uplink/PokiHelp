@@ -89,8 +89,9 @@ private fun FormatChoice(label: String, spoken: String, selected: Boolean, group
         shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface,
         shadow = 2.dp, onClick = onClick, role = null,
     ) {
+        // Centred in the surface: the row is often taller (48 dp minimum) than its text.
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Rhythm.block, vertical = Spacing.sm),
+            Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(horizontal = Rhythm.block, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel))

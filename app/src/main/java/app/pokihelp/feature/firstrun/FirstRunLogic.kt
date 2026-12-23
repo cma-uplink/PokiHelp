@@ -23,7 +23,8 @@ private const val UPGRADE_GAP_MS = 60_000L
 fun isUpgrade(firstInstallTime: Long, lastUpdateTime: Long): Boolean = lastUpdateTime - firstInstallTime > UPGRADE_GAP_MS
 
 /** Download size shown on the offer, in whole megabytes; null until measured (then the line shows the count only). */
-val OFFLINE_PICTURES_APPROX_MB: Int? = null
+// Measured 2026-12-23 on the emulator: a full Download now pass saved 1485 files, 17,784,504 bytes.
+val OFFLINE_PICTURES_APPROX_MB: Int? = 18
 
 /** The offer's count line, "1234 pictures · about 25 MB" (plain numbers, as Settings shows them); null (no line) while the data isn't loaded, never "0 pictures". */
 fun picturesOfferLine(total: Int?, approxMb: Int?): String? =

@@ -24,6 +24,7 @@ class FirstRunLogicTest {
         assertEquals(null, picturesOfferLine(0, 25))
         assertEquals("1236 pictures", picturesOfferLine(1236, null))
         assertEquals("1236 pictures · about 25 MB", picturesOfferLine(1236, 25))
+        assertEquals("1485 pictures · about 18 MB", picturesOfferLine(1485, OFFLINE_PICTURES_APPROX_MB)) // measured full pass
     }
 
     @Test fun updateIsUpgrade() {
