@@ -71,6 +71,20 @@ class BestEnabledMoveTest {
         assertTrue(set.fromUsage)
     }
 
+    // Final review M5: the Optimizer starts from the same prepSetFromCalc (rememberPrepStart, no usage format), so its slot now
+    // carries the calc attacker's own set moves, the calc's move first, where it used to hold only that one move.
+    @Test fun theOptimizerStartCarriesTheCalcAttackersOwnSet() {
+        val slot = TeamSlot("garchomp", "roughskin", "lifeorb", app.pokihelp.core.domain.Nature.JOLLY, app.pokihelp.core.data.Stats(0, 32, 0, 0, 2, 32), listOf("dragonclaw", "earthquake", "stoneedge", "protect"))
+        val side = app.pokihelp.feature.calc.calcAttackerFromSlot(data, slot)!!.copy(moveId = "earthquake")
+        val set = prepSetFromCalc(data, defaultInputs(data).copy(attacker = side))
+        assertEquals(listOf("earthquake", "dragonclaw", "stoneedge", "protect"), set.slot.moves)
+        assertEquals("From your calc", set.source)
+        assertTrue(!set.fromUsage && !set.plain && set.team == null)
+        // No set of its own and no usage format: only the calc's one move, as before.
+        val bare = prepSetFromCalc(data, defaultInputs(data))
+        assertEquals(1, bare.slot.moves.filterNotNull().size)
+    }
+
     @Test fun anotherPokemonStartsFromItsLiveSetElseAPlainBuild() {
         val live = BestUsage(MetaFixtures.format(MetaFixtures.mon("garchomp", 1, 0.4, moves = listOf(Share("earthquake", 0.9), Share("dragonclaw", 0.8)))), "Smogon")
         val set = prepSetFromSpecies(data, "garchomp", live)!!

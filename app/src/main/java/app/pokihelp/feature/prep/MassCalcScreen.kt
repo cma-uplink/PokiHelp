@@ -115,10 +115,11 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     val rawUsage = rememberBestUsage(data, doubles, TOPS.last(), fetch = true) // null only while the format is being read
     val usage = rawUsage?.takeIf { it.format != null }
     val latestUsage by rememberUpdatedState(usage)
-    // The starting set is decided once, when live data has arrived or been given up on; it never changes under the person after.
-    var settled by remember { mutableStateOf(false) }
-    var basis by remember { mutableStateOf<BestUsage?>(null) }
-    LaunchedEffect(rawUsage != null, rawUsage?.live) {
+    // The starting set is decided once per format, when live data has arrived or been given up on; it never changes under the
+    // person after. A Doubles/Singles switch on the top bar decides it again, so the calc start's moves and line follow the format.
+    var settled by remember(doubles) { mutableStateOf(false) }
+    var basis by remember(doubles) { mutableStateOf<BestUsage?>(null) }
+    LaunchedEffect(doubles, rawUsage != null, rawUsage?.live) {
         if (rawUsage == null || settled) return@LaunchedEffect
         if (rawUsage.live) { basis = usage; settled = true; return@LaunchedEffect }
         delay(SETTLE_MS)
@@ -190,11 +191,17 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                     skippedMovesLine(data, set.slot)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            // Never inside a card: the one source line sits under it, for the set in use.
-            set?.let { SetSourceLine(data, it, if (it.team != null) usage else setUsage) }
+            // Never inside a card. Only when the set's source differs from the threats' (their line is under My/Their hits).
+            set?.let { if (setLineNeeded(it, setUsage, usage)) SetSourceLine(data, it, setUsage) }
           }
         }
-        item { SegmentedControl(listOf("My hits", "Their hits"), if (theirs) 1 else 0, { theirs = it == 1 }) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SegmentedControl(listOf("My hits", "Their hits"), if (theirs) 1 else 0, { theirs = it == 1 })
+                // The threats' own line, always: source, date and credit (linked when live), and the other-regulation warning.
+                usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
+            }
+        }
         when {
             doubles == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Rhythm.block)) }
             usage == null -> item { HonestyNote("No usage data yet. Vs the meta needs the monthly usage file; it downloads when the app checks for meta updates.") }
@@ -209,7 +216,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                         if (i > 0) PixelDivider()
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             pair.forEach { row ->
-                                MassRowCard(data, row, theirs, Modifier.weight(1f), rankOnly = usage?.format?.rankOnly == true) {
+                                MassRowCard(data, row, theirs, Modifier.weight(1f), rankOnly = usage.format?.rankOnly == true) {
                                     mine?.let { massCalcInputs(data, it, row, !theirs, doubles == true, intimidate) }?.let(onOpenCalc)
                                 }
                             }
@@ -231,21 +238,32 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
         }
     }
     if (choosing) SpeciesPickerSheet(
-        attackerRoster(data, calcRoster(data)), { id -> picked = "s:$id"; choosing = false }, { choosing = false },
+        remember(data) { attackerRoster(data, calcRoster(data)) }, { id -> picked = "s:$id"; choosing = false }, { choosing = false },
         fromTeams = remember(teams, data) { teamPicks(data, teams) }, onPickTeam = { picked = it.key; choosing = false },
     )
 }
 
-/** The one source line under the set: the usage credit (live), "Smogon · Nov 2026", or the plain build's own words; none for a calc set with its own moves. */
+/** The set's own source line, shown only when [setLineNeeded]: the usage credit (live), "Smogon · Nov 2026", or the plain build's own words. */
 @Composable
 private fun SetSourceLine(data: GameData, set: PrepSet, usage: BestUsage?) {
     when {
         set.plain -> Text(plainBuildLine(data.speciesById[set.side.speciesId]?.let(::displayName) ?: set.side.speciesId), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        !set.fromUsage && set.team == null -> {}
         usage?.format == null -> {}
         usage.live -> BestSourceLine(usage)
         else -> Text(smogonSetLine(usage), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/**
+ * Whether the set needs a source line of its own under the threats' line: a plain build always (it says there is no usage data),
+ * a set read from usage only when that usage is not the threats' source (a Smogon set under live threats, or the other way), and
+ * never a set of the player's own moves (a team slot, or a calc attacker with its own set).
+ */
+internal fun setLineNeeded(set: PrepSet, setUsage: BestUsage?, usage: BestUsage?): Boolean = when {
+    set.plain -> true
+    !set.fromUsage -> false
+    setUsage?.format == null -> false
+    else -> usage?.format == null || setUsage.live != usage.live || setUsage.label != usage.label
 }
 
 /** Every saved team member that can attack, as the picker's "From your teams" list. */
