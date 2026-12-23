@@ -4,6 +4,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
@@ -59,9 +60,9 @@ class DetailLogicTest {
         assertEquals(zero.map { it.value }, zero.map { it.zeroSp })
         assertEquals(listOf(108, 130, 95, 80, 85, 102), zero.map { it.base })
         val atk = statRows(sp("garchomp"), Stats(0, 32, 0, 0, 0, 0), Stat.ATK, null, 32).first { it.stat == Stat.ATK }
-        assertEquals(StatRow(Stat.ATK, 200, 150, 130), atk) // detail-stats mock: "Atk 150 → 200"
+        assertEquals(StatRow(Stat.ATK, 200, 150, 130, 182), atk) // detail-stats mock: "Atk 150 → 200"
         val mega = statRows(sp("garchompmega"), Stats(0, 32, 0, 0, 0, 0), Stat.ATK, null, 32).first { it.stat == Stat.ATK }
-        assertEquals(StatRow(Stat.ATK, 244, 190, 170), mega) // detail-mega-shiny mock: "Atk 190 → 244"
+        assertEquals(StatRow(Stat.ATK, 244, 190, 170, 222), mega) // detail-mega-shiny mock: "Atk 190 → 244"
     }
 
     @Test fun natureEdits() {
@@ -243,5 +244,21 @@ class DetailLogicTest {
         assertEquals(kindChips(special, inputs.kinds, doubles = true), s.kindChips)
         // Counted from the Special list: a Status sound move (if any) is not in the Sound chip's count.
         assertEquals(special.count(MoveKind.SOUND::matches), s.kindChips.first { it.first == MoveKind.SOUND }.second)
+    }
+
+    @Test fun braveLowersSpeedAndNaughtyLowersSpDef() {
+        val g = sp("garchomp") // base 102 Spe, 85 SpD; 122 and 105 at Lv 50, no SP, neutral
+        val brave = statRows(g, Stats.ZERO, Nature.BRAVE.plus, Nature.BRAVE.minus, 32).associateBy { it.stat }
+        val naughty = statRows(g, Stats.ZERO, Nature.NAUGHTY.plus, Nature.NAUGHTY.minus, 32).associateBy { it.stat }
+        assertEquals(109, brave.getValue(Stat.SPE).value) // 122 * 90 / 100
+        assertEquals(122, naughty.getValue(Stat.SPE).value)
+        assertEquals(105, brave.getValue(Stat.SPD).value)
+        assertEquals(94, naughty.getValue(Stat.SPD).value) // 105 * 90 / 100
+        assertEquals(165, brave.getValue(Stat.ATK).value) // 150 * 110 / 100, both natures
+        assertEquals(165, naughty.getValue(Stat.ATK).value)
+        // The lowered stat keeps its neutral reference, so the bar can show what the nature took away.
+        assertEquals(122, brave.getValue(Stat.SPE).withSp)
+        assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.NATURE_DOWN), brave.getValue(Stat.SPE).segments().map { it.kind })
+        assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.NATURE_UP, BarSegmentKind.NATURE_DOWN), statLegendKinds(brave.values.toList()))
     }
 }
