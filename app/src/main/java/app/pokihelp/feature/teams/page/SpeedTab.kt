@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -73,22 +77,23 @@ internal fun SpeedTab(
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val rows = remember(part, switches) { speedOrder(part.lines, switches, part.turnOne) }
-    PixelCard { Conditions(switches, part.turnOne, onSwitches) }
-    PixelCard {
-        // A long source tag drops under the title instead of squeezing it to one letter a line.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-            PixelText("Speed order", maxLines = Int.MAX_VALUE)
+    PixelCard(contentPadding = PaddingValues(start = 12.dp, top = 0.dp, end = 12.dp, bottom = 12.dp), contentGap = 8.dp) { Conditions(switches, part.turnOne, onSwitches) }
+    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp), contentGap = 0.dp) {
+        Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text("Speed order", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
             UpdatingText(updating)
-            StatusBadge(foesLabel(part.foes), PixelIcons.info, StatusTone.NEUTRAL)
         }
         val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
             if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""
-        Text(order + part.foesNote, style = MaterialTheme.pokiType.body, color = muted)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { rows.forEach { SpeedRowView(it, onEdit) } }
+        Text(order + part.foesNote, Modifier.padding(bottom = 4.dp), style = MaterialTheme.pokiType.body, color = muted)
+        rows.forEachIndexed { i, r ->
+            if (i > 0) PixelDivider()
+            SpeedRowView(r, onEdit)
+        }
     }
     SectionHeader("Level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))
     part.members.forEach { m ->
-        PixelCard(onClick = { onEdit(m.slot) }) {
+        PixelCard(onClick = { onEdit(m.slot) }, chevron = true) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(m.species.spriteId, m.species.types.first(), Dense.listSprite, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -117,7 +122,7 @@ private fun NatureLine(m: SpeedMember) = FlowRow(horizontalArrangement = Arrange
 private fun Conditions(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) -> Unit) {
     val narrow = LocalNarrowWindow.current
     var open by rememberSaveable { mutableStateOf(!narrow) }
-    ExpandHeader("Conditions", s.summary(turn) ?: "None on", open) { open = !open }
+    ExpandHeader("Conditions", s.summary(turn) ?: "None on", open, inline = true) { open = !open }
     turn.line?.let { Text(it, style = MaterialTheme.pokiType.body) }
     turn.notes.forEach { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (!open) return
@@ -160,12 +165,16 @@ private fun Modifier.spoken(words: String) = semantics { contentDescription = wo
 @Composable
 private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.widthIn(min = 54.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, Modifier.widthIn(min = 52.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }
 }
 
-/** Sprite, name and what the Speed rests on, then the Speed with "Tie" under it. Yours: a raised fill, an icon and the word. */
+/** The line under a speed row's name: "Yours" or "Foe", then what the Speed rests on. */
+internal fun speedRowWho(r: SpeedRow): String =
+    (listOf(if (r.line.slot != null) "Yours" else "Foe") + r.details).joinToString(", ") { it.replace(" SP", "\u00A0SP") }
+
+/** Sprite, name and what the Speed rests on, then the Speed with "Tie" under it. Yours open that Pokémon. */
 @Composable
 private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -176,25 +185,25 @@ private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
     val muted = c.onSurfaceVariant
     val words = speedRowSpoken(r)
     Row(
-        Modifier.fillMaxWidth().background(if (slot != null) c.surfaceContainerHigh else Color.Transparent, PixelShapes.c2)
+        Modifier.fillMaxWidth()
             .then(if (slot != null) Modifier.clickable { onEdit(slot) } else Modifier)
             .clearAndSetSemantics {
                 contentDescription = words
                 if (slot != null) { role = Role.Button; onClick("Edit ${displayName(species)}") { onEdit(slot); true } }
             }
-            .heightIn(min = Dense.spriteRowMin).padding(horizontal = Spacing.xs, vertical = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = 56.dp).padding(vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = LocalSlotShiny.current(slot), contentDescription = null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(breakAfterHyphen(displayName(species)), style = t.cardTitle, color = fg)
+        Column(Modifier.weight(1f)) {
+            Text(breakAfterHyphen(displayName(species)), style = t.body.copy(fontWeight = FontWeight.SemiBold), color = fg)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (slot != null) PixelIcon(PixelIcons.user, null, Modifier.padding(top = 2.dp), tint = fg)
-                Text((listOfNotNull("Yours".takeIf { slot != null }) + r.details).joinToString(", ") { it.replace(" SP", "\u00A0SP") }, style = t.body, color = muted)
+                Text(speedRowWho(r), style = t.body, color = muted)
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(r.speed.toString(), style = t.numberDense, color = fg, maxLines = 1, softWrap = false)
+            Text(r.speed.toString(), style = t.numberMid, color = fg, maxLines = 1, softWrap = false)
             if (r.tiedWith.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.compare, null, tint = fg)
                 Text("Tie", style = t.body, color = fg, maxLines = 1, softWrap = false)
