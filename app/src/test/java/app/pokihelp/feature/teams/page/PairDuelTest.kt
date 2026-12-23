@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.speed.Order
@@ -200,5 +201,12 @@ class PairDuelTest {
         val mirror = duel(sneasler, sneasler)
         assertEquals("Speed tie at 172.", speedSentence(mirror))
         assertEquals("Speed tie", verdictWord(mirror))
+    }
+
+    @Test fun theVerdictToneFollowsTheMatchup() {
+        assertEquals(StatusTone.GOOD, verdictTone(Matchup.WINS, false))
+        assertEquals(StatusTone.WARN, verdictTone(Matchup.SPEED_TIE, false))
+        assertEquals(StatusTone.BAD, verdictTone(Matchup.LOSES, false))
+        assertEquals(StatusTone.NEUTRAL, verdictTone(Matchup.WINS, draw = true))
     }
 }
