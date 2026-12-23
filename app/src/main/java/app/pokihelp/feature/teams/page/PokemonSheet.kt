@@ -149,7 +149,7 @@ internal fun PokemonSheetContent(
                 Text(breakAfterHyphen(look.name), Modifier.realName(look.name), style = t.cardTitle)
                 TypeChipFlow { look.types.forEach { TypeChip(it, size = ChipSize.Full) } }
             }
-            if (own) PixelIconButton(appIconVector(IconMeaning.Shiny), "Shiny", { actions.onShiny(index, !slot.shiny) }, selected = slot.shiny)
+            if (own) PixelIconButton(appIconVector(IconMeaning.Shiny, onGold = slot.shiny), "Shiny", { actions.onShiny(index, !slot.shiny) }, selected = slot.shiny)
             if (own) PixelIconButton(ShareIcons.more, "More for ${displayName(species)}", { picker = Picker.MORE })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
