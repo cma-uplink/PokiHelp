@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,11 +26,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
@@ -41,15 +45,14 @@ import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Fix
-import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.pro.PercentText
+import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -57,6 +60,7 @@ import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.ReasonList
+import app.pokihelp.feature.calc.FitText
 import app.pokihelp.ui.LocalAppContainer
 
 const val WATCH_NOTE = "Rising and popular Pokémon your team has one answer or none to."
@@ -65,7 +69,7 @@ const val WATCH_RULE = "An answer wins the duel against the threat's most used s
     "A move that charges takes two turns. " +
     "A speed tie counts half."
 
-/** Spec 8.2 Watchlist: team picker, the honesty note, one card per threat with its answers and a Fixes sheet. */
+/** Spec 8.2 Watchlist (frame 53): team dropdown, the note, one card of threat rows with their answers, and a Fixes sheet. */
 @Composable
 internal fun WatchlistTab(
     vm: MetaViewModel, s: MetaState, data: GameData, list: LazyListState, checking: Boolean, writing: Boolean,
@@ -93,23 +97,29 @@ internal fun WatchlistTab(
             is WatchUi.Problem -> item { EmptyState(BittoPose.Error, w.title, w.body, Capped) }
             is WatchUi.Ready -> {
                 item(key = "teams") { TeamPickerRow(teams, w.team.id, vm::onTeam, Capped) }
-                item(key = "note") { HonestyNote(WATCH_NOTE, Capped) }
+                item(key = "note") { Body(WATCH_NOTE, Capped) }
                 val filled = w.team.slots.any { it.speciesId != null }
                 when {
                     !filled -> item(key = "empty") { Body("Add Pokémon to ${w.team.name.ifBlank { "this team" }} to see its watchlist.", Capped) }
                     w.rows.isEmpty() -> item(key = "clear") { EmptyState(BittoPose.Happy, "No gaps found", WATCH_EMPTY, Capped) }
-                    else -> {
-                        items(w.rows.chunked(perRow), key = { row -> "w-" + row.first().candidate.id }) { row ->
-                            Row(Capped, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                row.forEach { r ->
-                                    // Live rows take their trend from live history only, never from the Smogon file.
-                                    val trend = if (liveDay != null) w.trends.firstOrNull { it.mon.id == r.candidate.id } else s.format?.let { trendOf(it, r.candidate.threat.mon) }
-                                    WatchCard(r, data, trend, r.candidate.id in w.newIds, { onOpenPokemon(r.candidate.id) }, { vm.onFixes(r, w.team) }, Modifier.weight(1f), rankOnly = w.best?.format?.rankOnly == true)
+                    else -> item(key = "rows") {
+                        // One card holds every row (frame 53), a line between them; Expanded puts two side by side.
+                        MetaBox(Capped, vertical = 0.dp) {
+                            w.rows.chunked(perRow).forEachIndexed { i, row ->
+                                if (i > 0) PixelDivider()
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    row.forEach { r ->
+                                        // Live rows take their trend from live history only, never from the Smogon file.
+                                        val trend = if (liveDay != null) w.trends.firstOrNull { it.mon.id == r.candidate.id } else s.format?.let { trendOf(it, r.candidate.threat.mon) }
+                                        WatchRowItem(
+                                            r, data, trend, r.candidate.id in w.newIds, rankOnly = w.best?.format?.rankOnly == true,
+                                            { onOpenPokemon(r.candidate.id) }, { vm.onFixes(r, w.team) }, Modifier.weight(1f),
+                                        )
+                                    }
+                                    if (row.size < perRow) Spacer(Modifier.weight(1f))
                                 }
-                                if (row.size < perRow) Spacer(Modifier.weight(1f))
                             }
                         }
-                        item(key = "rule") { HonestyNote(WATCH_RULE, Capped) }
                     }
                 }
             }
@@ -120,38 +130,45 @@ internal fun WatchlistTab(
     }
 }
 
+/** The row's number (Q96 b): "#1 · 41.4%", or "#3" for a live row, which has no share. */
+internal fun watchValueText(m: UsageMon, rankOnly: Boolean): String = "#${m.rank}" + if (rankOnly) "" else " · " + percentText(m.usage)
+
+/**
+ * One watchlist row (frame 53): sprite, the name with its rank, share, trend and "New on list", the answer under it, and
+ * "Find fixes". The row opens the Pokémon; the name stays on one line and shrinks, then ends in "…".
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WatchCard(
-    row: WatchRow, data: GameData, trend: app.pokihelp.core.data.meta.MoverRow?, isNew: Boolean, onOpen: () -> Unit, onFixes: () -> Unit, modifier: Modifier,
-    rankOnly: Boolean = false, // live data: a ladder rank, no share
+private fun WatchRowItem(
+    row: WatchRow, data: GameData, trend: MoverRow?, isNew: Boolean, rankOnly: Boolean, onOpen: () -> Unit, onFixes: () -> Unit, modifier: Modifier,
 ) {
     val c = row.candidate
+    val dense = LocalDenseTokens.current
+    val t = MaterialTheme.pokiType
+    val colors = MaterialTheme.colorScheme
     val species = battleSpecies(data, c.threat.slot)
     val (answer, tone) = answerText(row.answers)
-    PixelCard(modifier) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${c.threat.label}", onClick = onOpen)
-                .semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            if (species != null) SpriteSlot(species.spriteId, species.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(breakAfterHyphen(c.threat.label), Modifier.realName(c.threat.label), style = MaterialTheme.pokiType.cardTitle)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    if (rankOnly) Text(usageValueText(c.threat.mon, rankOnly = true), style = MaterialTheme.pokiType.numberDense) else PercentText(c.threat.mon.usage)
-                    trend?.let { TrendWord(it.kind, it.delta, places = it.places) } // falling threats say so too
-                    if (isNew) StatusBadge("New on list", PixelIcons.sparkle, StatusTone.NEUTRAL)
-                }
+    val bad = tone == StatusTone.BAD
+    Row(
+        modifier.heightIn(min = if (dense.spriteRowMin == Dense.spriteRowMin) 72.dp else dense.spriteRowMin)
+            .clickable(role = Role.Button, onClickLabel = "Open ${c.threat.label}", onClick = onOpen),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (species != null) SpriteSlot(species.spriteId, species.types.first(), dense.listSprite, contentDescription = null)
+        Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                FitText(c.threat.label, t.body, Modifier.realName(c.threat.label), fontWeight = FontWeight.SemiBold)
+                Text(watchValueText(c.threat.mon, rankOnly), style = t.numberDense, fontWeight = FontWeight.Normal, color = colors.onSurfaceVariant, maxLines = 1, softWrap = false)
+                trend?.let { TrendWord(it.kind, it.delta, places = it.places) } // falling threats say so too
+                if (isNew) StatusBadge("New on list", PixelIcons.sparkle, StatusTone.NEUTRAL)
+            }
+            // The answer is a sentence naming the members, so it wraps at words like today's badge did ("No answer" stays, M12).
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(if (bad) PixelIcons.cross else PixelIcons.warn, null, size = 14.dp, tint = if (bad) colors.error else MaterialTheme.pokiColors.warning)
+                Text(answer, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.Medium, color = colors.onSurface)
             }
         }
-        FlowRow(
-            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            StatusBadge(answer, if (tone == StatusTone.BAD) PixelIcons.cross else PixelIcons.warn, tone, Modifier.weight(1f, fill = false))
-            PixelButton("Find fixes", onFixes, style = PixelButtonStyle.Secondary, shorter = listOf("Fixes"), spokenText = "Fixes for ${c.threat.label}")
-        }
+        PixelButton("Find fixes", onFixes, style = PixelButtonStyle.Secondary, shorter = listOf("Fixes"), spokenText = "Fixes for ${c.threat.label}")
     }
 }
 
