@@ -105,6 +105,9 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
+import app.pokihelp.core.domain.brain.battleAbility
+import app.pokihelp.core.domain.brain.roleOf
+import app.pokihelp.feature.teams.legalSp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -124,9 +127,10 @@ private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
 internal fun PokemonSheet(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
+    doubles: Boolean = true,
 ) = PixelBottomSheet(onDismiss) {
     Column(Modifier.fillMaxHeight()) { // bounded: the sheet's max height is the screen
-        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own)
+        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own, doubles = doubles)
     }
 }
 
@@ -136,7 +140,7 @@ internal fun PokemonSheet(
 internal fun ColumnScope.PokemonSheetContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
-    scroll: ScrollState = rememberScrollState(),
+    scroll: ScrollState = rememberScrollState(), doubles: Boolean = true,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -145,6 +149,9 @@ internal fun ColumnScope.PokemonSheetContent(
     if (own && data != null) LoadSheetSets(slot, data) // the one fetch on the Team page: this species' live sets, while the sheet is open
     val t = MaterialTheme.pokiType
     val most = if (LocalNarrowWindow.current) 3 else 4 // a narrow window fits one chip a line
+    val usage = remember(used) { pickerUsage(used) } // the chips' own row: a picker never shows another source's numbers
+    val form = view.form ?: species
+    val battleMoves = view.moves.filterNotNull()
     var moveIndex by rememberSaveable { mutableIntStateOf(moveToFix(slot, species)) }
     var picker by rememberSaveable {
         mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; SheetField.ABILITY, SheetField.STAT_POINTS, null -> null })
@@ -208,15 +215,16 @@ internal fun ColumnScope.PokemonSheetContent(
             PixelFilterChip(megaAbilityLabel(it), selected = true, onClick = {}, enabled = false, role = Role.RadioButton)
             Text("Before it Mega Evolves", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
+        if (data != null) AbilityCards(view, form, usage, battleMoves, data, own) { actions.onAbility(index, it) }
+        else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
             view.abilities.forEach { a ->
                 val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
                 PixelFilterChip(optionLabel(a.name, share), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
             }
         }
         if (slot.ability == null) NoteRow("Pick an ability.")
-        // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked.
-        view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
+        // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked (the cards mark each one themselves).
+        if (data == null) view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM }, stacked = true)
         view.stoneNote?.let { NoteRow(it) }
         MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
@@ -294,12 +302,24 @@ internal fun ColumnScope.PokemonSheetContent(
     val builds = if (COLLECTION_READY && data != null) ownedBuildActions(slot, data, { actions.onApplySlot(index, it) }, { message = it }) else emptyList()
     val close = { picker = null }
     when (picker) {
-        Picker.ITEM -> ItemSheet(
+        Picker.ITEM -> if (data != null) SetItemSheet(
+            itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, usage, { heldBy(it, state.team.slots, index, data) },
+            state.notInChampionsItems, state.megaTypes.keys, { actions.onItem(index, it); close() }, close,
+            suggested = { if (EDITOR_BRAIN_READY) SuggestedItems(data, state, index, skip = usage?.items.orEmpty().mapTo(HashSet()) { it.first.id }) { actions.onItem(index, it); close() } },
+        ) else ItemSheet(
             itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
-            suggested = { if (EDITOR_BRAIN_READY && data != null) SuggestedItems(data, state, index) { actions.onItem(index, it); close() } },
         )
-        Picker.NATURE -> NatureSheet(slot.nature, { actions.onNature(index, it); close() }, close)
-        Picker.MOVE -> MoveSheet(view.learnable, slot.moves.getOrNull(moveIndex) != null, { actions.onMove(index, moveIndex, it); close() }, close)
+        Picker.NATURE -> if (data != null) SetNatureSheet(
+            slot.nature, natureOrder(usage, roleOf(battleMoves, form, usage, doubles), trickRoomMember(state.team.slots, form, data)), usage,
+            { natureDeltas(form.baseStats, legalSp(data, slot.sp), slot.nature, it, state.rules.maxSpPerStat) }, { actions.onNature(index, it); close() }, close,
+        ) else NatureSheet(slot.nature, { actions.onNature(index, it); close() }, close)
+        Picker.MOVE -> if (data != null) {
+            val teammates = state.slots.filterIndexed { i, v -> i != index && v.species != null }.map { v -> displayName(v.species!!) to v.slot.moves }
+            SetMoveSheet(
+                view.learnable, MovePickContext(form, battleAbility(slot, form), view.stats?.atk ?: form.baseStats.atk, view.stats?.spa ?: form.baseStats.spa, view.moves, moveIndex, teammates, usage, data.typeChart),
+                slot.moves.getOrNull(moveIndex) != null, { actions.onMove(index, moveIndex, it); close() }, close, doubles,
+            )
+        } else MoveSheet(view.learnable, slot.moves.getOrNull(moveIndex) != null, { actions.onMove(index, moveIndex, it); close() }, close)
         Picker.REPLACE -> ActionSheet("Replace which move?", view.moves.mapIndexed { i, m ->
             SheetAction(m?.name ?: "Move ${i + 1}", PixelIcons.swap) { actions.onMove(index, i, replacement) }
         }, close)

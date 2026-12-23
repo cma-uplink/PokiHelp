@@ -420,7 +420,9 @@ class TeamEditorViewModel(
         editSlot(slot, "sp:$slot:${stat.name}") { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
     override fun onMove(slot: Int, index: Int, id: String?) = editSlot(slot) { s ->
-        if (id == null || species(s)?.learnset?.contains(id) == true) slotWithMove(s, index, id).copy(keep = keepAfterMove(s.keep, index, id)) else s
+        // A move fits one place only: one already in another place leaves the slot as it is (the same place, or clearing, is fine).
+        if (id != null && s.moves.withIndex().any { (i, m) -> i != index && m == id }) s
+        else if (id == null || species(s)?.learnset?.contains(id) == true) slotWithMove(s, index, id).copy(keep = keepAfterMove(s.keep, index, id)) else s
     }
 
     override fun onKeep(slot: Int, place: Int, on: Boolean) = editSlot(slot) { s ->
