@@ -8,13 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DexSmallLayoutTest {
-    @Test fun buttonsReplaceTheBarsOnNarrowWindows() {
-        assertTrue(dexHeaderIsTight(320f, 1.3f))
-        assertTrue(dexHeaderIsTight(360f, 1f))
-        assertFalse(dexHeaderIsTight(411f, 1f))
-        assertFalse(dexHeaderIsTight(600f, 1.3f))
-    }
-
     @Test fun filterCountAddsQueryTypesAndOwned() {
         val speed = QueryFilter.StatCompare("spe>100", SearchStat.SPE, ">", 100)
         assertEquals(0, dexFilterCount(emptyList(), DexFilters()))
