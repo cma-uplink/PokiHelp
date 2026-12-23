@@ -45,4 +45,14 @@ class StatBarSegmentsTest {
     @Test fun loweredBelowZeroSpDropsTheSpSegment() {
         assertEquals(listOf(BASE, NATURE_DOWN), kinds(statBarSegments(150, 182, 140, 255)))
     }
+
+    @Test fun aStatPastTheBarEndIsClampedToTheBar() {
+        val s = statBarSegments(255, 282, 310, 300)
+        assertEquals(1f, s.last().to)
+        assertEquals(listOf(BASE, SP, NATURE_UP), kinds(s))
+    }
+
+    @Test fun hpWithSpHasNoNatureSegments() {
+        assertEquals(listOf(BASE, SP), kinds(statBarSegments(183, 215, 215, 300)))
+    }
 }

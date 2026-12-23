@@ -14,11 +14,16 @@ class StatLegendTest {
 
     @Test fun onlyTheAppliedPartsAreListedInOrder() {
         val rows = listOf(row(Stat.ATK, 203, 150, 184), row(Stat.SPE, 85, 100, 95))
-        assertEquals(listOf(BarSegmentKind.SP, BarSegmentKind.NATURE_UP, BarSegmentKind.NATURE_DOWN), statLegendKinds(rows))
-        assertEquals(listOf(BarSegmentKind.NATURE_DOWN), statLegendKinds(listOf(row(Stat.SPE, 90, 100, 100))))
+        assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.SP, BarSegmentKind.NATURE_UP, BarSegmentKind.NATURE_DOWN), statLegendKinds(rows))
+        assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.NATURE_DOWN), statLegendKinds(listOf(row(Stat.SPE, 90, 100, 100))))
     }
 
-    @Test fun braveLowersSpeedWhereNaughtyDoesNot() {
+    @Test fun hpIgnoresNatureSoOnlySpShowsInTheLegend() {
+        val hp = row(Stat.HP, 140, 108, 140)
+        assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.SP), statLegendKinds(listOf(hp)))
+    }
+
+    @Test fun aHandBuiltLoweredRowSegmentsAsBaseThenLoss() {
         val spe = row(Stat.SPE, 85, 95, 95)
         assertEquals(listOf(BarSegmentKind.BASE, BarSegmentKind.NATURE_DOWN), spe.segments().map { it.kind })
     }

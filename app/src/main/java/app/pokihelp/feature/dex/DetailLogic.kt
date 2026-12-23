@@ -327,8 +327,10 @@ fun buildDetail(
     )
 }
 
-/** Which parts of the stat bars apply, in legend order: SP when any SP is on, a nature raise or drop when a row shows one. */
+/** Which parts of the stat bars apply, in legend order (nothing when no SP or nature applies; else the stat itself first): SP when any SP is on, a nature raise or drop when a row shows one. */
 fun statLegendKinds(rows: List<StatRow>): List<BarSegmentKind> = buildList {
+    if (rows.none { it.withSp > it.zeroSp || it.value != it.withSp }) return@buildList
+    add(BarSegmentKind.BASE)
     if (rows.any { it.withSp > it.zeroSp }) add(BarSegmentKind.SP)
     if (rows.any { it.value > it.withSp }) add(BarSegmentKind.NATURE_UP)
     if (rows.any { it.value < it.withSp }) add(BarSegmentKind.NATURE_DOWN)

@@ -9,17 +9,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.pokiColors
+import kotlin.math.round
 
 /** Stat bar: 12dp, one teal fill for [base], the SP gain up to [value] in success. One colour for every stat: length carries the value. */
 @Composable
@@ -65,19 +67,26 @@ fun statBarSegments(zero: Int, withSp: Int, now: Int, max: Int = 255): List<BarS
 fun StatBar(segments: List<BarSegment>, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val p = MaterialTheme.pokiColors
-    val colors = mapOf(BarSegmentKind.BASE to p.value, BarSegmentKind.SP to p.success, BarSegmentKind.NATURE_UP to p.accentStep, BarSegmentKind.NATURE_DOWN to c.error)
     Canvas(modifier.fillMaxWidth().height(12.dp)) {
-        val b = PixelLines.outline.toPx().let { kotlin.math.round(it).coerceAtLeast(1f) }
+        val b = PixelLines.outline.toPx().let { round(it).coerceAtLeast(1f) }
         drawRect(c.outline)
         val w = size.width - 2 * b; val h = size.height - 2 * b
         drawRect(p.track, Offset(b, b), Size(w, h))
         segments.forEach { s ->
-            val x0 = b + kotlin.math.round(w * s.from)
-            val x1 = b + minOf(w, maxOf(kotlin.math.round(w * s.to), x0 - b + 1f))
+            val x0 = b + round(w * s.from)
+            // A stretch narrower than 1 px is drawn 1 px wide, so it can overdraw the next one by 1 px (only for a tiny SP).
+            val x1 = b + minOf(w, maxOf(round(w * s.to), x0 - b + 1f))
             if (x1 <= x0) return@forEach
-            val color = colors.getValue(s.kind)
+            val color = when (s.kind) {
+                BarSegmentKind.BASE -> p.value
+                BarSegmentKind.SP -> p.success
+                BarSegmentKind.NATURE_UP -> p.accentStep
+                BarSegmentKind.NATURE_DOWN -> c.error
+            }
             if (s.kind == BarSegmentKind.NATURE_DOWN) drawHatched(color, x0, x1, b, h)
             else drawRect(color, Offset(x0, b), Size(x1 - x0, h))
+            // Gold alone is faint on the light track: an edge makes the nature gain read.
+            if (s.kind == BarSegmentKind.NATURE_UP) drawRect(c.outline, Offset(x0, b), Size(x1 - x0, h), style = Stroke(1.dp.toPx()))
         }
     }
 }
