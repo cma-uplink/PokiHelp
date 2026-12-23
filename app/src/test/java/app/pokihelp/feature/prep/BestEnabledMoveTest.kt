@@ -67,7 +67,8 @@ class BestEnabledMoveTest {
         assertTrue(set.slot.moves.filterNotNull().containsAll(listOf("dragonclaw", "stoneedge")))
         val moves = slotMoves(data, set.slot)
         assertTrue("more than the calc's one move: $moves", moves.size >= 3)
-        assertEquals("From the calc", set.source)
+        assertEquals("From your calc", set.source)
+        assertTrue(set.fromUsage)
     }
 
     @Test fun anotherPokemonStartsFromItsLiveSetElseAPlainBuild() {
@@ -75,7 +76,10 @@ class BestEnabledMoveTest {
         val set = prepSetFromSpecies(data, "garchomp", live)!!
         assertTrue("dragonclaw" in set.slot.moves)
         val plain = prepSetFromSpecies(data, "incineroar", live)!!
-        assertEquals("Plain build", plain.source)
+        assertTrue(plain.plain)
+        assertEquals("Plain build (no usage data for Incineroar)", plainBuildLine("Incineroar"))
+        assertEquals("Smogon · Nov 2026", smogonSetLine(live))
+        assertTrue(set.fromUsage && !set.plain)
         assertTrue(slotMoves(data, plain.slot).isNotEmpty())
     }
 

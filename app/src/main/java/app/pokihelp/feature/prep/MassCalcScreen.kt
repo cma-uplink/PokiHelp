@@ -50,6 +50,11 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.meta.BestUsage
+import android.util.Log
+import androidx.compose.runtime.rememberUpdatedState
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.pro.monthText
+import kotlinx.coroutines.delay
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Team
 import androidx.compose.runtime.LaunchedEffect
@@ -106,7 +111,20 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     val start = rememberPrepStart(data, teamId, slot)
     val doubles = rememberDoubles()
     // Live sets when the ladder's top 30 (the largest choice) all have them, else the Smogon file.
-    val usage = rememberBestUsage(data, doubles, TOPS.last(), fetch = true)?.takeIf { it.format != null }
+    val rawUsage = rememberBestUsage(data, doubles, TOPS.last(), fetch = true) // null only while the format is being read
+    val usage = rawUsage?.takeIf { it.format != null }
+    val latestUsage by rememberUpdatedState(usage)
+    // The starting set is decided once, when live data has arrived or been given up on; it never changes under the person after.
+    var settled by remember { mutableStateOf(false) }
+    var basis by remember { mutableStateOf<BestUsage?>(null) }
+    LaunchedEffect(rawUsage != null, rawUsage?.live) {
+        if (rawUsage == null || settled) return@LaunchedEffect
+        if (rawUsage.live) { basis = usage; settled = true; return@LaunchedEffect }
+        delay(SETTLE_MS)
+        basis = latestUsage
+        if (latestUsage?.live != true) Log.w("VsMeta", "Live Battle Data was not ready after ${SETTLE_MS} ms; starting from " + if (basis == null) "a plain build" else "the Smogon file")
+        settled = true
+    }
     var top by rememberSaveable { mutableIntStateOf(0) }
     var theirs by rememberSaveable { mutableStateOf(false) }
     var spreads by rememberSaveable { mutableIntStateOf(1) }
@@ -115,30 +133,40 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
     val teams by remember { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(emptyList())
-    val set = remember(start, picked, usage, teams, data) { vsMetaSet(data, start, picked, usage, teams) }
-    // A Pokémon outside the ladder's top 30 asks for its own live set.
+    // A picked Pokémon outside the ladder's top 30 asks for its own live set first, then starts from whatever there is: pickBasis is that moment's data.
+    var pickBasis by remember { mutableStateOf<Pair<String, BestUsage?>?>(null) }
     LaunchedEffect(picked, doubles) {
-        val id = picked?.takeIf { it.startsWith("s:") }?.drop(2)
-        if (id != null && doubles != null) safely { container.meta.loadLiveSetsOf(doubles, listOf(id)) }
+        val key = picked
+        val id = key?.takeIf { it.startsWith("s:") }?.drop(2)
+        if (key == null || id == null || doubles == null) return@LaunchedEffect
+        safely { container.meta.loadLiveSetsOf(doubles, listOf(id)) }.onFailure { Log.w("VsMeta", "Live set for $id did not load; using what there is", it) }
+        pickBasis = key to latestUsage
     }
+    val pickedSpecies = picked?.startsWith("s:") == true
+    val setUsage = when {
+        pickedSpecies -> pickBasis?.takeIf { it.first == picked }?.second
+        else -> basis
+    }
+    val ready = if (pickedSpecies) pickBasis?.first == picked else settled || start?.set?.team != null
+    val set = remember(start, picked, setUsage, ready, teams, data) { if (ready) vsMetaSet(data, start, picked, setUsage, teams) else null }
     val mine = set?.slot
     val moves = remember(set, data) { set?.let { slotMoves(data, it.slot) }.orEmpty() }
-    var off by rememberSaveable(picked, start == null) { mutableStateOf("") }
+    var off by rememberSaveable(picked, set?.slot?.speciesId) { mutableStateOf("") }
     val enabled = remember(moves, off) { moves.filter { it !in off.split(',') }.toSet().ifEmpty { moves.toSet() } }
     val options = doubles?.let { MassOptions(it, spreads, intimidate) }
     val threats = remember(usage, data, top) { usage?.format?.let { threatSets(it, data, TOPS[top]) }.orEmpty() }
     // The whole run once per move, so the chips only choose among results already worked out.
     val result by produceState<Result<Map<String, List<MassRow>>>?>(null, mine, moves, threats, options) {
         value = null
-        if (mine == null || options == null) return@produceState
+        if (mine == null || options == null || moves.isEmpty()) return@produceState
         value = safely {
             withContext(Dispatchers.Default) {
                 val run = MassCalcs.create()
-                if (moves.isEmpty()) mapOf("" to run.run(data, mine, threats, options) { ensureActive() })
-                else moves.associateWith { m -> run.run(data, mine.copy(moves = List(MOVES_PER_SLOT) { if (it == 0) m else null }), threats, options) { ensureActive() } }
+                moves.associateWith { m -> run.run(data, mine.copy(moves = List(MOVES_PER_SLOT) { if (it == 0) m else null }), threats, options) { ensureActive() } }
             }
         }
     }
+    val rows = remember(result, moves, enabled) { result?.getOrNull()?.let { mergeMoveRows(it, moves, enabled) } }
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -147,7 +175,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     ) {
         item {
           Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-            Text("How your Pokémon does against today's top ${TOPS[top]}.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (usage?.live == true) "How your Pokémon does against today's top ${TOPS[top]}." else "How your Pokémon does against the top ${TOPS[top]} (Smogon).", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SectionCard("Your Pokémon") {
                 if (set == null) SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
                 else {
@@ -161,15 +189,15 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                     skippedMovesLine(data, set.slot)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            // Never inside a card: the source line sits under it.
-            usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
+            // Never inside a card: the one source line sits under it, for the set in use.
+            set?.let { SetSourceLine(data, it, if (it.team != null) usage else setUsage) }
           }
         }
         item { SegmentedControl(listOf("My hits", "Their hits"), if (theirs) 1 else 0, { theirs = it == 1 }) }
-        val rows = result?.getOrNull()?.let { mergeMoveRows(it, moves.ifEmpty { listOf("") }, enabled.ifEmpty { setOf("") }) }
         when {
             doubles == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Rhythm.block)) }
             usage == null -> item { HonestyNote("No usage data yet. Vs the meta needs the monthly usage file; it downloads when the app checks for meta updates.") }
+            set != null && moves.isEmpty() -> item { HonestyNote("This set has no damaging moves, so there is nothing to compare.") }
             result?.isFailure == true -> item { HonestyNote(PREP_ERROR) }
             rows == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Rhythm.block)) }
             rows.isEmpty() -> item { HonestyNote("Nothing to show: this Pokémon or the threats aren't in the current game data.") }
@@ -207,6 +235,18 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     )
 }
 
+/** The one source line under the set: the usage credit (live), "Smogon · Nov 2026", or the plain build's own words; none for a calc set with its own moves. */
+@Composable
+private fun SetSourceLine(data: GameData, set: PrepSet, usage: BestUsage?) {
+    when {
+        set.plain -> Text(plainBuildLine(data.speciesById[set.side.speciesId]?.let(::displayName) ?: set.side.speciesId), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        !set.fromUsage && set.team == null -> {}
+        usage?.format == null -> {}
+        usage.live -> BestSourceLine(usage)
+        else -> Text(smogonSetLine(usage), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** Every saved team member that can attack, as the picker's "From your teams" list. */
 private fun teamPicks(data: GameData, teams: List<Team>): List<TeamPick> = teams.flatMap { t ->
     t.slots.indices.mapNotNull { i ->
@@ -214,6 +254,13 @@ private fun teamPicks(data: GameData, teams: List<Team>): List<TeamPick> = teams
         prepSetFromTeam(data, t, i)?.let { TeamPick("t:${t.id}:$i", species, "${t.name.ifBlank { "Untitled team" }}, slot ${i + 1}") }
     }
 }
+
+internal const val SETTLE_MS = 4000L
+
+internal fun plainBuildLine(name: String): String = "Plain build (no usage data for $name)"
+
+/** "Smogon · Nov 2026". */
+internal fun smogonSetLine(b: BestUsage): String = "${b.label ?: "Smogon"} · ${monthText(b.format?.month.orEmpty())}"
 
 /** The set Vs the meta works on: the [picked] Pokémon, else the one the screen was opened with (the calc's attacker takes its live moves). */
 internal fun vsMetaSet(data: GameData, start: PrepStart?, picked: String?, usage: BestUsage?, teams: List<Team>): PrepSet? {

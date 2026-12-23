@@ -9,7 +9,6 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.topSet
-import app.pokihelp.feature.calc.metaSourceText
 import app.pokihelp.feature.teams.defaultBuild
 import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.core.data.meta.UsageFormat
@@ -45,7 +44,11 @@ import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 
 /** The set a prep tool works on: as the calc sees it ([side]) and as a team slot ([slot]); [team]/[index] when it came from a team. */
-data class PrepSet(val side: Side, val slot: TeamSlot, val source: String, val team: Team? = null, val index: Int? = null)
+data class PrepSet(
+    val side: Side, val slot: TeamSlot, val source: String, val team: Team? = null, val index: Int? = null,
+    val plain: Boolean = false, // the app's own typical build: no usage data for this Pokémon
+    val fromUsage: Boolean = false, // its moves or whole set were read from usage data (live, else Smogon)
+)
 
 /** Supported damaging moves of [slot]'s battle form, in slot order. */
 fun slotMoves(data: GameData, slot: TeamSlot): List<String> {
@@ -119,7 +122,8 @@ fun prepSetFromCalc(data: GameData, inputs: CalcInputs, format: UsageFormat? = n
     val base = sideToSlot(data, side)
     val more = side.setMoves.ifEmpty { usageMon(format, side.speciesId)?.let { topSet(it, data) }?.moves?.filterNotNull().orEmpty() }
     val moves = (listOfNotNull(side.moveId) + more).distinct().take(MOVES_PER_SLOT)
-    return PrepSet(side, base.copy(moves = List(MOVES_PER_SLOT) { moves.getOrNull(it) }), "From the calc")
+    val fromUsage = side.setMoves.isEmpty() && usageMon(format, side.speciesId) != null
+    return PrepSet(side, base.copy(moves = List(MOVES_PER_SLOT) { moves.getOrNull(it) }), "From your calc", fromUsage = fromUsage)
 }
 
 /**
@@ -131,7 +135,7 @@ fun prepSetFromSpecies(data: GameData, speciesId: String, best: BestUsage?): Pre
     val top = usageMon(best?.format, speciesId)?.let { topSet(it, data) }
     val slot = top ?: defaultBuild(data, species)
     val side = slotSide(data, slot) ?: return null
-    return PrepSet(side, slot, if (top != null && best != null) metaSourceText(best) else "Plain build")
+    return if (top != null) PrepSet(side, slot, "Most used set", fromUsage = true) else PrepSet(side, slot, "Typical build", plain = true)
 }
 
 /** One threat's rows, one per damaging move of the set (in move order): the one whose move is enabled and hits hardest (highest max %, ties to the earlier move); null when no enabled move hits. */
