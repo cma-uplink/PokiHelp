@@ -179,7 +179,28 @@ class PickerSortsTest {
         }
     }
 
-    private fun fitSlot(brain:app.pokihelp.core.domain.brain.TeamBrain, slots: List<TeamSlot>, at: Int, id: String) =
+    @Test fun equalPointsAreOrderedByUsageAndVariety() { // 0.18.0 B4: the old terms still decide among rows that show the same points
+        fun row(id: String, gain: Double, rank: Double, need: String) = FitRow(data.speciesById.getValue(id), gain, rank, listOf(Reason(need, "", 1.0)))
+        fun order(vararg rows: FitRow) = fitOrder(rows.toList()).map { it.species.id }
+        // Usage: both show +10, the better-played one (higher rank) first, whatever the id order.
+        assertEquals(listOf("incineroar", "garchomp"), order(row("garchomp", 10.0, 10.0, "fakeout:1"), row("incineroar", 10.0, 12.0, "fakeout:1")))
+        // Variety: a third speed control row at +10 pays 8 and drops under the Fake Out row that also shows +10.
+        assertEquals(listOf("pelipper", "whimsicott", "incineroar", "talonflame"), order(
+            row("pelipper", 10.0, 20.0, "speed:none"), row("whimsicott", 10.0, 19.0, "speed:none"), row("talonflame", 10.0, 18.0, "speed:none"),
+            row("incineroar", 10.0, 15.0, "fakeout:1"),
+        ))
+        // Rank less the variety cost comes before forms: the first form pays for a third speed row, so the other form leads.
+        assertEquals(listOf("pelipper", "whimsicott", "sinistchamasterpiece", "sinistcha"), order(
+            row("pelipper", 12.0, 12.0, "speed:none"), row("whimsicott", 11.0, 11.0, "speed:none"),
+            row("sinistcha", 10.0, 14.0, "speed:none"), row("sinistchamasterpiece", 10.0, 13.0, "threat:garchomp"),
+        ))
+        // Points always come first: +10.4 with no usage beats +10.2 played everywhere.
+        assertEquals(listOf("pelipper", "incineroar"), order(row("incineroar", 10.2, 15.0, "fakeout:1"), row("pelipper", 10.4, 10.4, "speed:none")))
+        // Rows that show the same points read as equal: 10.04 and 10.0 both show "+10".
+        assertEquals(listOf("incineroar", "pelipper"), order(row("pelipper", 10.04, 10.04, "speed:none"), row("incineroar", 10.0, 14.0, "fakeout:1")))
+    }
+
+    private fun fitSlot(brain: app.pokihelp.core.domain.brain.TeamBrain, slots: List<TeamSlot>, at: Int, id: String) =
         brain.fillGaps(slots.mapIndexed { i, s -> if (i == at) TeamSlot() else s }, limit = Int.MAX_VALUE).let { it.owned + it.notOwned }.first { it.candidate.speciesId == id }.candidate.slot
 
     @Test fun mostUsedCountsAMegaWithItsPokemon() {

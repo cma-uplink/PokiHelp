@@ -1,7 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import app.pokihelp.feature.calc.FitText
-import app.pokihelp.feature.pro.PREVIEW_USAGE_FORMAT
+import app.pokihelp.feature.pro.previewUsageFormat
 import app.pokihelp.feature.pro.shortSource
 import app.pokihelp.feature.pro.usageSourceText
 import androidx.compose.foundation.layout.Column
@@ -72,7 +72,7 @@ private fun ColumnScope.SetNatureBody(current: Nature, recommended: List<Nature>
 @Composable
 private fun NaturePickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     Surface {
-        val usage = SlotUsage(emptyList(), emptyList(), emptyList(), listOf(Nature.CAREFUL to 0.4), emptyList(), live = false, source = shortSource(usageSourceText("Smogon", PREVIEW_USAGE_FORMAT)), pairingGuessed = false)
+        val usage = SlotUsage(emptyList(), emptyList(), emptyList(), listOf(Nature.CAREFUL to 0.4), emptyList(), live = false, source = shortSource(usageSourceText("Smogon", previewUsageFormat)), pairingGuessed = false)
         Column(Modifier.height(520.dp)) {
             SetNatureBody(Nature.JOLLY, listOf(Nature.CAREFUL, Nature.IMPISH), usage, { listOf(StatDelta(app.pokihelp.core.domain.Stat.ATK, 100, 110)) }, {})
         }

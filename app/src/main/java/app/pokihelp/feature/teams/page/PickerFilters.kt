@@ -44,11 +44,12 @@ internal fun bestFitShown(fitsOrder: Boolean, ready: Boolean, shownIsReady: Bool
 /** How many filters are on: My Pokémon, the types, and the filters typed into the search. */
 internal fun pickerFilterCount(mine: Boolean, types: Int, queryFilters: Int): Int = (if (mine) 1 else 0) + types + queryFilters
 
-/** The order, My Pokémon and the type, move and ability filters in one sheet. [onClear] is null while no filter is on. */
+/** The order, My Pokémon and the type, move and ability filters in one sheet. [onClear] is null while no filter is on. [rankOnly]: live ranks. */
 @Composable
 internal fun PickerFiltersSheet(
     order: PickSort, onOrder: (PickSort) -> Unit, mine: Boolean, onMine: (Boolean) -> Unit, typesLabel: String, onTypes: () -> Unit,
     moveLabel: String, onMove: () -> Unit, abilityLabel: String, onAbility: () -> Unit, onClear: (() -> Unit)?, onDismiss: () -> Unit,
+    rankOnly: Boolean = false,
 ) = PixelBottomSheet(onDismiss, title = "Filters") {
     val c = MaterialTheme.colorScheme
     Column(
@@ -66,7 +67,7 @@ internal fun PickerFiltersSheet(
                     if (o == order) PixelIcon(PixelIcons.check, null, tint = c.onSurface) else PixelIcon(if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, null, tint = c.onSurfaceVariant)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(o.label, style = MaterialTheme.pokiType.cardTitle)
-                        Text(o.detail, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                        Text(o.detailFor(rankOnly), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                     }
                 }
             }

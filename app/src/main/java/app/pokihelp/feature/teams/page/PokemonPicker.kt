@@ -175,6 +175,7 @@ internal fun PokemonPicker(
     LaunchedEffect(fitsReady, list.canScrollBackward) { if (fitsReady != null && !list.canScrollBackward) fitsShown = fitsReady }
 
     val used = remember(sources) { usedNumbers(sources.usageFormat) }
+    val rankOnly = sources.usageFormat?.rankOnly == true // live ranks: no shares, so "Most used" says rank
     val teams = sources.teams?.takeIf { sources.doubles && it.regulation == data.regulation }
     val beside = remember(slots, index) { slots.filterIndexed { i, _ -> i != index }.mapNotNull { it.speciesId } }
     val withThese = worked(teams, beside, work = teams?.let { t -> { withTheseOrder(t, data.regulation, beside) } })
@@ -222,7 +223,7 @@ internal fun PokemonPicker(
                 }
             }
             // Only the Order row goes while the list is scrolled; the source line stays, so the numbers always name where they come from.
-            if (!list.canScrollBackward) OrderRow(order, sources.usageFormat?.rankOnly == true) { sheet = PickerSheet.ORDER }
+            if (!list.canScrollBackward) OrderRow(order, rankOnly) { sheet = PickerSheet.ORDER }
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 when (order) {
                     PickSort.FITS -> FitsStatus(fits)
@@ -269,14 +270,14 @@ internal fun PokemonPicker(
     val add: (String) -> Unit = { query = addFilter(query, it, data); sheet = null }
     when (sheet) {
         PickerSheet.ORDER -> ActionSheet("Order", PickSort.entries.map { o ->
-            choiceAction(o.label, o == order, if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, o.detail) { order = o; scope.launch { list.scrollToItem(0) } }
+            choiceAction(o.label, o == order, if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, o.detailFor(rankOnly)) { order = o; scope.launch { list.scrollToItem(0) } }
         }) { if (sheet == PickerSheet.ORDER) sheet = null }
         PickerSheet.FILTERS -> PickerFiltersSheet(
             order, { order = it; scope.launch { list.scrollToItem(0) } }, mine, { mine = it },
             typeNames.joinToString(", ") { it.replaceFirstChar(Char::uppercase) }.ifEmpty { "Any" }, { sheet = PickerSheet.TYPE },
             moveOn.takeIf { it.isNotEmpty() }?.let { filterChipLabel(FilterGroup.MOVE, parsed.filters) } ?: "Any", { sheet = PickerSheet.MOVE },
             abilityOn.takeIf { it.isNotEmpty() }?.let { filterChipLabel(FilterGroup.ABILITY, parsed.filters) } ?: "Any", { sheet = PickerSheet.ABILITY },
-            clearFilters.takeIf { filterCount > 0 }, { sheet = null },
+            clearFilters.takeIf { filterCount > 0 }, { sheet = null }, rankOnly = rankOnly,
         )
         PickerSheet.INFO -> PixelBottomSheet({ sheet = null }, title = "How points work") {
             Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) { FitsInfo(fits) }

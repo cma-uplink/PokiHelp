@@ -34,10 +34,15 @@ import kotlin.math.sqrt
 /** The picker's orders (team page spec 5). The last three are facts about what others play, never advice. */
 enum class PickSort(val label: String, val detail: String) {
     FITS("Fits my team", "What your team still needs"),
-    USED("Most used", "Share of ladder teams"),
+    USED("Most used", "Share of ladder teams"), // the Smogon file's shares; live ranks say so ([detailFor])
     WITH_THESE("Most used with these", "Tournament teams that share Pokémon with yours"),
     WIN_RATE("Win rate", "Tournament teams that hold it"),
 }
+
+/** [PickSort.detail], except "Most used" on live ranks ([rankOnly]): those have no shares, only places. */
+fun PickSort.detailFor(rankOnly: Boolean): String = if (this == PickSort.USED && rankOnly) LIVE_USED_DETAIL else detail
+
+const val LIVE_USED_DETAIL = "Rank on the live ladder"
 
 /** What one row shows in an order: the [value] column and up to two [notes] under the types. */
 data class PickNumber(val value: String, val notes: List<Reason> = emptyList())
@@ -67,10 +72,10 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
  * when the other five already have two slow Pokémon (the grade lets the setter itself be the second, and a fast team gains
  * nothing from it).
  * The order follows the points shown ([shownPoints]), so a row never sits above one that shows more (0.18.0). Only rows that
- * show the same points are ordered by more: first forms before other forms of the same Pokémon, then being played (a
- * Pokémon that fills a need gets up to half its points again from its ladder [usage] share, 8 × the square root of the share)
- * and variety (after two rows whose main reason is the same need, each further one ranks 8 points lower per row already shown
- * for it). [limit] works out only that many of My Pokémon and of the others, the likely best ones: about a tenth of the time.
+ * show the same points are ordered by more ([fitOrder]): being played (a Pokémon that fills a need gets up to half its points
+ * again from its ladder [usage] share, 8 × the square root of the share) and variety (after two rows whose main reason is the
+ * same need, each further one ranks 8 points lower per row already shown for it), then first forms before other forms of the
+ * same Pokémon. [limit] works out only that many of My Pokémon and of the others, the likely best ones: about a tenth of the time.
  * CPU work: call it off the main thread.
  */
 fun fitNumbers(
@@ -101,36 +106,45 @@ fun fitNumbers(
         val reasons = (head.take(if (sharedWeak > 0) 1 else 2) + listOfNotNull(costOf(m, others))).take(2) // a third weakness always says so
         val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(usage[m.species.id] ?: 0.0)) else 0.0
         FitRow(m.species, gain, gain + proven, reasons)
-    }.sortedWith(compareBy({ -it.rank }, { it.species.id }))
+    }
+    return fitOrder(rows).associate { r -> r.species.id to PickNumber(gainText(r.gain), r.reasons) }
+}
+
+/**
+ * [rows] in the order "Fits my team" shows them: by the points they show ([shownPoints]); among rows that show the same, by
+ * rank (points plus the proven bonus) less the variety cost ([varied]), then first forms before other forms, then by id.
+ */
+internal fun fitOrder(rows: List<FitRow>): List<FitRow> {
+    val byRank = rows.sortedWith(compareBy({ -it.rank }, { it.species.id }))
     val seen = HashSet<Int>()
-    rows.forEach { it.firstForm = seen.add(it.species.num) } // the best-ranked form of each dex number
-    return varied(rows).associate { r -> r.species.id to PickNumber(gainText(r.gain), r.reasons) }
+    val firstForms = byRank.filterTo(HashSet()) { seen.add(it.species.num) } // the best-ranked form of each dex number
+    return varied(byRank, firstForms)
 }
 
 /** The points a row shows ([gainText]) as a number, so rows that read the same are equal: "+7.5" is 7.5, "−1" is −1. */
 internal fun shownPoints(gain: Double): Double = gainText(gain).replace('−', '-').removePrefix("+").toDouble()
 
-private class FitRow(val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>) {
+/** One "Fits my team" row: the [gain] it shows, the [rank] that breaks ties (gain plus the proven bonus) and its [reasons]. */
+internal class FitRow(val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>) {
     /** The need its main reason fills: "speed" for any speed control, "weak:Ground", "fakeout"... */
     val need: String = reasons.first().key.split(':').let { p -> if (p[0] in SUBJECT_NEEDS) "${p[0]}:${p.getOrElse(1) { "" }}" else p[0] }
     val shown = shownPoints(gain)
-    var firstForm = true
 }
 
 /** Reasons whose subject is part of the need: another weakness or another threat is another need. */
 private val SUBJECT_NEEDS = setOf("weak", "threat", "field", "gap")
 
 /**
- * [rows] picked one at a time by the points they show; among rows that show the same, first forms first, then by rank less
- * the variety cost: a need already shown twice costs 8 points per earlier pick that showed it.
+ * [rows] picked one at a time by the points they show; among rows that show the same, by rank less the variety cost (a need
+ * already shown twice costs 8 points per earlier pick that showed it), then [firstForms] before other forms.
  */
-private fun varied(rows: List<FitRow>): List<FitRow> {
+private fun varied(rows: List<FitRow>, firstForms: Set<FitRow>): List<FitRow> {
     val left = rows.toMutableList()
     val shown = HashMap<String, Int>()
     val out = ArrayList<FitRow>(rows.size)
     fun cost(r: FitRow) = (shown[r.need] ?: 0).let { n -> if (n >= 2) 8.0 * (n - 1) else 0.0 }
     while (left.isNotEmpty()) {
-        val next = left.minWith(compareBy({ -it.shown }, { if (it.firstForm) 0 else 1 }, { -(it.rank - cost(it)) }, { it.species.id }))
+        val next = left.minWith(compareBy({ -it.shown }, { -(it.rank - cost(it)) }, { if (it in firstForms) 0 else 1 }, { it.species.id }))
         left.remove(next)
         out += next
         shown.merge(next.need, 1, Int::plus)
