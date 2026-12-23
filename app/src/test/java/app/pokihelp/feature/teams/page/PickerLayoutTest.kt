@@ -1,0 +1,41 @@
+package app.pokihelp.feature.teams.page
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** Phase 10 Task 9: the picker's columns, Filters button and pinned Best fit, and every piece the old picker held. */
+class PickerLayoutTest {
+    private fun code(name: String) = File("src/main/java/app/pokihelp/feature/teams/page/$name").readLines()
+        .filterNot { val t = it.trim(); t.startsWith("import ") || t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") }
+        .joinToString("\n")
+    private val picker = code("PokemonPicker.kt")
+    private val filters = code("PickerFilters.kt")
+
+    @Test fun eachOrderNamesItsColumn() =
+        assertEquals(listOf("Points it adds", "Share", "Teams", "Win rate"), listOf(PickSort.FITS, PickSort.USED, PickSort.WITH_THESE, PickSort.WIN_RATE).map(::pickerValueHead))
+
+    @Test fun bestFitOnlyWhenANewOrderWaits() {
+        assertTrue(bestFitShown(fitsOrder = true, ready = true, shownIsReady = false, scrolled = true))
+        assertFalse(bestFitShown(true, true, false, scrolled = false)); assertFalse(bestFitShown(true, true, shownIsReady = true, scrolled = true))
+        assertFalse(bestFitShown(true, ready = false, shownIsReady = false, scrolled = true)); assertFalse(bestFitShown(fitsOrder = false, ready = true, shownIsReady = false, scrolled = true))
+    }
+
+    @Test fun theFiltersButtonCountsWhatIsOn() { assertEquals(0, pickerFilterCount(false, 0, 0)); assertEquals(4, pickerFilterCount(true, 2, 1)) }
+
+    @Test fun thePickerKeepsEveryPart() {
+        for (piece in listOf("Choose Pokémon", "How points work", "Filters", "My Pokémon", "Learns a move", "Has an ability", "TypePickerSheet(", "SearchFilterChips(",
+            "Show all", "missingNote(", "SourceNote(", "TEAM_LIST_SOURCE_NOTE", "Few teams", "SampleTag(", "There are no usage numbers for", "Counting tournament teams.",
+            "Working out who fits your team.", "\$UNAVAILABLE Sorted by number.", "Points it adds to your team", "Species Clause",
+            "You haven't marked any Pokémon in My Pokémon yet.", "Check the spelling, or show all to clear the filters.", "too few teams or matches for a win rate",
+            "Best fit", "Sort by best fit", "ReasonLine(")) assertTrue("PokemonPicker lost $piece", piece in (picker + filters))
+        assertFalse("AddFilterChip(" in picker)
+    }
+
+    @Test fun theBestFitBarSizesItsButtonByWeightOnly() {
+        assertTrue("BottomActionBar(" in picker)
+        assertFalse("IntrinsicSize" in picker + filters)
+    }
+}
