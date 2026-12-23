@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -438,12 +440,14 @@ fun CounterContent(
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         HelpInTopBar(COUNTERS_HELP)
-        SectionCard("Threat") {
-            if (t == null || build == null) {
-                Text("Pick the Pokémon you worry about. It gets its most used real set, and you can change any part.", style = MaterialTheme.pokiType.body)
-                PixelButton("Pick threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth(), spokenText = "Pick a threat")
-                return@SectionCard
-            }
+        if (t == null || build == null) {
+            // The start: one clear step. Gold "Pick threat" is the screen's one main action.
+            EmptyState(
+                BittoPose.Thinking, "Pick the Pokémon you worry about", "It gets its most used real set, and you can change any part.",
+                action = { PixelButton("Pick threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth(), spokenText = "Pick a threat") },
+            )
+            Spacer(Modifier.height(8.dp))
+        } else SectionCard("Threat") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SpriteSlot(t.spriteId, t.types.first(), Sprites.hero, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -479,11 +483,12 @@ fun CounterContent(
             SourceLine(state.sourceLabel, state.sourceText, state.sourceUrl)
         }
         if (state.teams.isEmpty()) {
-            EmptyState(BittoPose.NoTeams, "No teams yet", "Build a quick team here to test it now, or make a full team in Teams.") {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelButton("Quick team", { sheet = CounterSheet.QUICK }, icon = PixelIcons.plus, spokenText = "Build a quick team")
-                    PixelButton("New team", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Create a team")
-                }
+            // No mascot here: the start state above already shows the screen's one.
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("No teams yet", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle, textAlign = TextAlign.Center)
+                Text("Build a quick team here to test it now, or make a full team in Teams.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                PixelButton("Quick team", { sheet = CounterSheet.QUICK }, icon = PixelIcons.plus, spokenText = "Build a quick team")
+                PixelButton("New team", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Create a team")
             }
         } else {
             TeamPickerRow(state.teams, state.team?.id, actions::onTeam)
