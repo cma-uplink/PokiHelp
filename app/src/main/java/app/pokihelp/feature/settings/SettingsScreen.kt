@@ -421,5 +421,5 @@ private fun SettingsPreview(
 fun settingsFreshRemoves(d: SettingsDamage): String? = when (d) {
     SettingsDamage.NONE -> null
     SettingsDamage.SAVED_CALCS -> "your saved calcs"
-    SettingsDamage.WHOLE_FILE -> "your saved calcs, favorites, settings, Showdown name, recent calcs, recent Pokémon and recent searches"
+    SettingsDamage.WHOLE_FILE -> "your saved calcs, favorites, settings, recent calcs, recent Pokémon and recent searches"
 }

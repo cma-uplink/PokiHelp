@@ -132,7 +132,6 @@ class Preferences(
     val proMode: Flow<Boolean> = data.map { it[proModeKey] ?: false }.distinctUntilChanged()
     suspend fun setProMode(v: Boolean) = edit { it[proModeKey] = v }
 
-
     /** The team page's open tab per team, as "id=TAB" lines, newest first. */
     suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')
     suspend fun setTeamTab(teamId: String, tab: String) = edit { p ->
@@ -245,7 +244,7 @@ class Preferences(
     )
     private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
 
-    /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */
+    /** Null when the file can't be read. Only settings the user changed. */
     suspend fun backup(): SettingsBackup? = try {
         val p = store.data.first()
         SettingsBackup((textSettings.keys + switchSettings).mapNotNull { k -> p[k]?.let { k.name to it.toString() } }.toMap(), p[favoritesKey].orEmpty(), p[savedCalcsKey], p[shinyKey].orEmpty())
