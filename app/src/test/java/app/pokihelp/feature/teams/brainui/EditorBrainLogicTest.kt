@@ -26,6 +26,7 @@ import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.teamOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -231,4 +232,17 @@ class EditorBrainLogicTest {
     @Test fun gradeLinesNameTheThreatSource() {
         assertEquals("Graded against Limitless top 8, 2–21 Dec.", gradedAgainst(BrainThreats(emptyList(), "Limitless top 8", "Limitless top 8, 2–21 Dec", false)))
         assertEquals("Threats, Smogon top 12", brainThreatsLabel(BrainThreats(emptyList(), "Smogon top 12", "Smogon · Reg M-D · Nov 2026", false))) }
+
+    @Test fun theGradeTitleSplitsScoreAndLetter() {
+        assertEquals("68 of 100" to "Grade B", gradeTitle(gradeView(TeamScore(68.4, emptyList(), Grade.B, 6))))
+        val partial = gradeView(TeamScore(40.0, emptyList(), null, 4))
+        assertEquals(partial.headline to null, gradeTitle(partial))
+    }
+
+    @Test fun theTeamsRowOpensOnlyForGradedTeams() {
+        assertTrue(teamsRowOpens(BrainThreats(emptyList(), "Limitless top 8", "Limitless top 8, 2–21 Dec", false, fromTeams = true), 12))
+        assertFalse(teamsRowOpens(BrainThreats(emptyList(), "Battle Data top 12", "Battle Data · Doubles · updated 22 Dec 2026", false), 12))
+        assertFalse(teamsRowOpens(null, 12))
+        assertFalse(teamsRowOpens(BrainThreats(emptyList(), "Sample", "Sample teams, not real usage", true, fromTeams = true), 0))
+    }
 }

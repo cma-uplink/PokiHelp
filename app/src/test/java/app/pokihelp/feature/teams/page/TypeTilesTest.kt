@@ -6,15 +6,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class TypeTilesTest {
-    /** What a tile needs: padding, gap, border, an 18dp symbol and eight label letters (13sp, capped at 1.15 times). */
-    private fun need(fontScale: Float) = 6f * 2 + 4 + 2 + 18 + 13 * minOf(fontScale, 1.15f) * 8 * (7f / 11 + 0.01f)
+    @Test fun defenseCellsTwoARowOnPhones() {
+        assertEquals(2, defenseColumns(411f - 32, 180f, 6f))
+        assertEquals(1, defenseColumns(360f - 32, 200f, 6f)) // 1.3x at 360 dp: one cell a row
+        assertEquals(4, defenseColumns(800f, 180f, 6f))
+    }
 
-    @Test fun threeTilesARowOnPhonesTwoWhenSmallWithLargeText() {
-        assertEquals(3, tileColumns(411f - 32, need(1f), 8f))
-        assertEquals(3, tileColumns(360f - 32, need(1f), 8f))
-        assertEquals(2, tileColumns(320f - 24, need(1.3f), 8f))
-        assertEquals(6, tileColumns(800f, need(1f), 8f))
-        assertEquals(1, tileColumns(150f, need(1.3f), 8f))
+    @Test fun stepsAreAlwaysSix() {
+        val dragon = offensePart(pageInput(listOf(TeamSlot("garchomp"), handTeam[2]))).types.single { it.type == "Dragon" }
+        assertEquals(listOf(Step.Hit, Step.Guess, Step.None, Step.None, Step.None, Step.None), hitSteps(dragon))
     }
 
     @Test fun movesOpenAtTheOneThatIsWrong() {
