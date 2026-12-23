@@ -42,7 +42,8 @@ class StubTeamBrain(override val context: BrainContext) : TeamBrain {
     override fun score(slots: List<TeamSlot>): TeamScore {
         val weakSpots = teamDefense(data.typeChart, teamDefenders(data, slots)).count { it.weakSpot }
         val parts = Part.entries.mapNotNull { p ->
-            val max = if (p == Part.THREATS && context.metaTeams.isEmpty()) 0.0 else partMax(p, doubles)
+            // The brain's own threats decide it: Singles has live threats and no meta teams.
+            val max = if (p == Part.THREATS && context.threatSource().slots.isEmpty()) 0.0 else partMax(p, doubles)
             if (max == 0.0) null
             else PartScore(p, if (p == Part.TYPE_BALANCE) maxOf(0.0, max - 3.0 * weakSpots) else max / 2, max, listOf(info(p.name)))
         }
@@ -122,7 +123,7 @@ class StubTeamBrain(override val context: BrainContext) : TeamBrain {
         return ItemAdvice(free.take(limit), all.firstOrNull { it.takenBySlot != null && it.value > (free.firstOrNull()?.value ?: 0.0) })
     }
 
-    override fun buildFor(slots: List<TeamSlot>, slot: Int): BuildAdvice {
+    override fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int>): BuildAdvice {
         val s = slots[slot]
         return BuildAdvice(
             moves = s.moves.filterNotNull().map { MoveSuggestion(it, 50.0, listOf(info("move"))) }, changes = emptyList(),

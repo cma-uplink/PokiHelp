@@ -94,6 +94,38 @@ class PickerSortsTest {
         assertNull(costOf(pelipper, listOf(garchomp, basculegion)))
     }
 
+    @Test fun aThirdWeakMemberCostsAndA4xOneCostsMore() {
+        fun mon(id: String, ability: String?, vararg moves: String) = memberFacts(data, TeamSlot(id, ability, moves = moves.toList()))!!
+        val garchomp = mon("garchomp", "roughskin", "earthquake") // 4× Ice
+        val rillaboom = mon("rillaboom", "grassysurge", "woodhammer") // 2× Ice
+        val incineroar = mon("incineroar", "intimidate", "fakeout") // resists Ice
+        val whimsicott = mon("whimsicott", "prankster", "tailwind") // 2× Ice
+        val dragonite = mon("dragonite", "multiscale", "outrage") // 4× Ice
+        val iceWeakTwice = listOf(garchomp, rillaboom, incineroar)
+        // Not shared yet: the second weak member is the grade's business alone.
+        assertEquals(0.0, sharedWeakCost(whimsicott, listOf(garchomp, incineroar)), 0.0)
+        assertEquals(0.0, sharedWeakCost(incineroar, iceWeakTwice), 0.0)
+        // The third costs, a 4× one twice as much: with all else equal it ranks lower.
+        assertEquals(THIRD_WEAK_COST, sharedWeakCost(whimsicott, iceWeakTwice), 0.0)
+        assertEquals(2 * THIRD_WEAK_COST, sharedWeakCost(dragonite, iceWeakTwice), 0.0)
+        assertTrue(sharedWeakCost(dragonite, iceWeakTwice) > sharedWeakCost(whimsicott, iceWeakTwice))
+        // In the picker every candidate that pays it says why, in words without its own name.
+        val brain = BrainFactory.create(BrainContext(data, true, listOf(OwnedEntry("incineroar")), emptyList()))
+        val team = teamOf(TeamSlot("garchomp", "roughskin", moves = listOf("earthquake")), TeamSlot("rillaboom", "grassysurge", moves = listOf("woodhammer"))).slots
+        val others = team.mapNotNull { memberFacts(data, it) }
+        val fill = brain.fillGaps(team, limit = Int.MAX_VALUE).let { it.owned + it.notOwned }.associateBy { it.candidate.speciesId }
+        val fits = fitNumbers(brain, team, 2) {}
+        var paid = 0
+        fits.forEach { (id, n) ->
+            val m = memberFacts(data, fill.getValue(id).candidate.slot)!!
+            val pays = sharedWeakCost(m, others) > 0
+            if (pays) paid++
+            assertEquals(id, pays, n.notes.any { it.key.startsWith("cost:") })
+            assertFalse(n.notes.any { data.speciesById.getValue(id).name in it.text })
+        }
+        assertTrue(paid > 0)
+    }
+
     /**
      * A real tournament team without its sixth (Floette-Eternal): Incineroar, Rillaboom, Garchomp-Mega-Z, Basculegion and Sneasler,
      * fast, with only Incineroar slow and Garchomp and Rillaboom weak to Ice. The top ten must bring what it lacks with at most one third Ice weakness, none in the top three, without Trick Room against its own speed, and without two forms of one Pokémon.

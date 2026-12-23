@@ -16,6 +16,12 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import app.pokihelp.core.designsystem.components.BottomActionBar
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,10 +77,10 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.pro.prep.MassCalcs
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.share.shareTeamCard
@@ -118,7 +124,10 @@ private fun buildDoc(context: Context, store: SpriteStore, data: GameData, input
     val fonts = SheetFonts(context)
     val pages = sheetPages(content, fonts.measure)
     check()
-    val sprites = loadSheetSprites(store, content.members.map { it.spriteId })
+    val sprites = loadSheetSprites(
+        store, content.members.map { it.spriteId },
+        inputs.team.slots.filter { it.shiny }.mapNotNull { s -> s.speciesId?.let(data.speciesById::get)?.spriteId }.toSet(),
+    )
     try {
         check()
         return SheetDoc(inputs, content.teamName, pages, fonts, sprites, renderSheetBitmap(pages[0], fonts, sprites))
@@ -146,6 +155,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
     var doc by remember { mutableStateOf<SheetDoc?>(null) }
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var barHeight by remember { mutableIntStateOf(0) } // the pinned bar's measured height, so the page never hides under it
     val snackbar = remember { SnackbarHostState() }
     val team = teams?.teams?.firstOrNull { it.id == teamId }?.let { pending[teamId] ?: it }
     val doubles = format == BattleFormat.DOUBLES
@@ -213,18 +223,19 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
                 EmptyState(BittoPose.NoTeams, "No Pokémon yet", "Add a Pokémon to this team, then make its sheet.", Modifier.fillMaxWidth().padding(screenPadding()))
             else -> Column(
                 Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
+                    .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = with(LocalDensity.current) { barHeight.toDp() } + Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap),
             ) {
                 SheetOptions(full, { full = it }, cheat, { cheat = it }, player, { player = it.take(PLAYER_MAX_CHARS) }, isSampleUsage(usage), hasThreats = usage?.format != null)
                 Preview(doc, failed, team, data, cheat)
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelButton("Save PDF", { doc?.let { d -> pick { pdfLauncher.launch(sheetFileName(d.teamName, "pdf")) } } }, Modifier.weight(1f), enabled = ready, icon = PixelIcons.download)
-                    PixelButton("Image", { imageMenu = true }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, enabled = ready, icon = ShareIcons.image, spokenText = "Image of page 1")
-                }
             }
         }
-        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+        val barDp = if (inputs != null) with(LocalDensity.current) { barHeight.toDp() } else 0.dp // no bar, no offset
+        if (inputs != null) BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }) {
+            PixelButton("Save PDF", { doc?.let { d -> pick { pdfLauncher.launch(sheetFileName(d.teamName, "pdf")) } } }, Modifier.weight(1f), enabled = ready, icon = PixelIcons.download)
+            PixelButton("Image", { imageMenu = true }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, enabled = ready, icon = ShareIcons.image, spokenText = "Image of page 1")
+        }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = barDp))
     }
 
     if (imageMenu) ActionSheet("Image of page 1", listOf(
@@ -259,7 +270,7 @@ private fun Body(text: String) = Text(text, style = MaterialTheme.pokiType.body,
 @Composable
 private fun SheetOptions(
     full: Boolean, onFull: (Boolean) -> Unit, cheat: Boolean, onCheat: (Boolean) -> Unit, player: String, onPlayer: (String) -> Unit, sample: Boolean, hasThreats: Boolean,
-) = SectionCard("Sheet") {
+) = Column(verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap)) {
     SegmentedControl(listOf("Open sheet", "Full sheet"), if (full) 1 else 0, { onFull(it == 1) })
     Body(if (full) "Adds nature and Stat Points to each Pokémon." else "Species, item, ability and moves: what an open team sheet shows.")
     SwitchRow("Add cheat sheet page", "Speed tiers and key calcs against the most used Pokémon.", cheat, onChange = onCheat)
@@ -286,7 +297,8 @@ private fun Preview(doc: SheetDoc?, failed: Boolean, team: Team, data: GameData,
             // Downscaled to the screen smoothly so small print stays readable; the saved files are drawn exactly.
             Image(
                 doc.preview.asImageBitmap(), "Preview of page 1, the team sheet for ${doc.teamName}: $names",
-                page.border(1.dp, c.outline), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
+                // The paper stays white in dark too: it shows what comes out of the printer.
+                page.background(Color.White).border(1.dp, c.outline), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
             )
         }
         else -> SkeletonBlock(page)

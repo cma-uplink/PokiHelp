@@ -317,6 +317,13 @@ class CalcLogicTest {
         assertEquals("Incineroar first · 80 vs 154 · Trick Room", buildState(defaultInputs(data).copy(trickRoom = true), data).speedLine)
     }
 
+    @Test fun sentencesUseTheDisplayName() {
+        val d = defaultInputs(data)
+        val s = buildState(d.copy(defender = d.defender.copy(speciesId = "charizardmegay")), data)
+        assertTrue(s.sentence, "Mega Charizard Y" in s.sentence && "Charizard-Mega-Y" !in s.sentence)
+        assertTrue(s.speedLine, "Charizard-Mega-Y" !in s.speedLine)
+    }
+
     @Test fun compareShowsThePinnedAttackerAndTheLiveOneAgainstTheSameDefender() {
         val d = defaultInputs(data)
         val alone = buildState(d, data)

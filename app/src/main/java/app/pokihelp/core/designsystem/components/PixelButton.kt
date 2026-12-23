@@ -2,6 +2,8 @@ package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +13,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
+import app.pokihelp.core.designsystem.rememberPixelPressed
+import app.pokihelp.core.designsystem.slabInsets
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -37,12 +46,17 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.WardekoIcons
 
 enum class PixelButtonStyle { Primary, Secondary }
+
+/** Regular is 48dp; Compact (card headers, wardeko.css .btn.sm) is 40dp with tighter padding. Both are minimums. */
+enum class PixelButtonSize { Regular, Compact }
 
 /** Fill, label ink and edge of a button. Disabled is a quiet neutral tile, never a faded gold. */
 data class ButtonColors(val fill: Color, val ink: Color, val border: Color)
@@ -63,8 +77,8 @@ internal fun BoxScope.SelectedEdge(shape: PixelCornerShape) {
     Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer, shape = shape))
 }
 
-/** Visible button height; the target stays 48dp. */
-private val BUTTON_TILE = 36.dp
+/** The leading icon: a registry (16-px-grid) icon draws at [AppIconSize.button]; a one-colour utility glyph stays [Dense.glyph]. */
+internal fun buttonIconSize(icon: ImageVector): Dp = if (WardekoIcons.all.any { it === icon }) AppIconSize.button else Dense.glyph
 
 /**
  * Index of the first label (longest first) whose one-line width fits [roomPx]; the last (shortest) when none does,
@@ -73,7 +87,7 @@ private val BUTTON_TILE = 36.dp
 internal fun pickButtonLabel(widthsPx: List<Int>, roomPx: Int): Int = firstFitting(widthsPx, roomPx).let { if (it >= 0) it else widthsPx.lastIndex }
 
 /**
- * Primary = gold primaryContainer, secondary = raisedFill; c4, 2dp slab (Low), 36dp tile in a 48dp target.
+ * Primary = gold primaryContainer, secondary = raisedFill; c4, 2dp slab (Low), at least 48dp tall (40dp [PixelButtonSize.Compact]; Pro mode 36dp).
  * [shorter] are fallback wordings, longest first: the first label (of [text] then [shorter]) that fits on one line is
  * shown, so a word never breaks; TalkBack always hears [spokenText] ([text] unless given, e.g. "Change Garchomp" for a
  * "Change" button). Without a fit the label wraps at spaces. Disabled is a neutral tile (see [buttonColors]); with
@@ -92,9 +106,15 @@ fun PixelButton(
     shorter: List<String> = emptyList(),
     spokenText: String = text,
     disabledReason: String? = null,
+    size: PixelButtonSize = PixelButtonSize.Regular,
 ) {
     val colors = buttonColors(style, enabled, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
-    val padH = narrowPad(10.dp, 8.dp)
+    val compact = size == PixelButtonSize.Compact
+    val dense = LocalDenseTokens.current
+    val padH = if (compact) narrowPad(10.dp, 8.dp) else narrowPad(14.dp, 10.dp)
+    val gap = if (compact) 6.dp else 8.dp
+    val tile = if (compact) minOf(dense.buttonTile, Dense.buttonCompact) else dense.buttonTile
+    val iconSize = icon?.let { buttonIconSize(it) } ?: Dense.glyph
     val reason = disabledReason?.takeIf { !enabled }
     val spoken = buttonSpokenLabel(spokenText, enabled, disabledReason)
     // The tile stays "enabled" for drawing (no 45% fade); the click is withheld and the semantics say disabled.
@@ -102,14 +122,14 @@ fun PixelButton(
     fun Tile(m: Modifier) = PixelSurface(
         m.then(if (enabled) Modifier else Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() }),
         shape = PixelShapes.c4, color = colors.fill, contentColor = colors.ink, border = colors.border,
-        shadow = if (enabled) 2.dp else 0.dp, onClick = if (enabled) onClick else null, pressed = pressed && enabled, tileHeight = BUTTON_TILE,
+        shadow = if (enabled) 2.dp else 0.dp, onClick = if (enabled) onClick else null, pressed = pressed && enabled, tileHeight = tile,
     ) {
         @Composable
         fun Label(label: String) = Row(
             Modifier.align(Alignment.Center).padding(horizontal = padH, vertical = Spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null) PixelIcon(icon, null)
+            if (icon != null) PixelIcon(icon, null, size = iconSize)
             PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = maxLines, spokenText = spoken)
         }
         if (shorter.isEmpty()) Label(text)
@@ -122,7 +142,7 @@ fun PixelButton(
             val widths = remember(labels, labelStyle, measurer) { labels.map { measurer.measure(it, labelStyle.forLabel(it), softWrap = false, maxLines = 1).size.width } }
             BoxWithConstraints(Modifier.align(Alignment.Center)) {
                 // Room for the words: tile width less the side padding and the icon with its gap.
-                val chromePx = with(density) { (padH * 2 + if (icon != null) Dense.glyph + 8.dp else 0.dp).roundToPx() }
+                val chromePx = with(density) { (padH * 2 + if (icon != null) iconSize + gap else 0.dp).roundToPx() }
                 val room = if (constraints.hasBoundedWidth) constraints.maxWidth - chromePx else Int.MAX_VALUE
                 Label(labels[pickButtonLabel(widths, room)])
             }
@@ -136,7 +156,7 @@ fun PixelButton(
     }
 }
 
-/** 36dp c4 tile inside a 48dp target, 24dp glyph, 2dp slab depth (Low). Selected = gold (and the night glow); the default tile is neutral. */
+/** 48dp (Pro 36dp) c4 tile, 24dp glyph, 2dp slab depth (Low). Selected = gold with the 2dp ink edge; the default tile is neutral. */
 @Composable
 fun PixelIconButton(
     icon: ImageVector,
@@ -147,14 +167,32 @@ fun PixelIconButton(
     enabled: Boolean = true,
     pressed: Boolean = false,
     container: Color = MaterialTheme.pokiColors.tileFill,
+    boxed: Boolean = true,
 ) {
+    if (!boxed) { // the design's "Icon, bar": no tile, the glyph centred in the 48dp target
+        val bar = MaterialTheme.colorScheme
+        val interaction = remember { MutableInteractionSource() }
+        val down = pressed || rememberPixelPressed(interaction)
+        // Selected: the gold fill and 2dp ink edge of the boxed tile. Pressed: the glyph drops by the slab edge, as boxed content does.
+        Box(
+            modifier.size(48.dp).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { this.contentDescription = contentDescription; this.selected = selected }
+                .then(if (selected) Modifier.background(bar.primaryContainer, PixelShapes.c4) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) SelectedEdge(PixelShapes.c4)
+            val ink = if (!enabled) bar.onSurfaceVariant else if (selected) bar.onPrimaryContainer else LocalContentColor.current
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { PixelIcon(icon, null, size = Dense.glyphButton, tint = ink) }
+        }
+        return
+    }
     val c = MaterialTheme.colorScheme
     PixelSurface(
         modifier.semantics { this.contentDescription = contentDescription; this.selected = selected },
         shape = PixelShapes.c4, color = if (selected) c.primaryContainer else container,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed,
-        tileHeight = Dense.iconTile, tileWidth = Dense.iconTile, glow = selected,
+        tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
         if (selected) SelectedEdge(PixelShapes.c4)
         Box(Modifier.align(Alignment.Center)) { PixelIcon(icon, null, size = Dense.glyphButton) }
@@ -168,6 +206,7 @@ internal fun PixelButtonSamples() = Column(Modifier.padding(16.dp), verticalArra
         PixelButton("Pressed", {}, pressed = true)
         PixelButton("Disabled", {}, enabled = false)
         PixelButton("Secondary", {}, style = PixelButtonStyle.Secondary)
+        PixelButton("Compact", {}, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact)
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PixelIconButton(PixelIcons.star, "Add to favorites", {})

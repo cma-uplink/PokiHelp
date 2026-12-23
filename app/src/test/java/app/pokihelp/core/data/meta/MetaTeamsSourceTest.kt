@@ -1,5 +1,9 @@
 package app.pokihelp.core.data.meta
 
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.MetaFixtures.mon
+import app.pokihelp.core.data.meta.MetaFixtures.format
+import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.MetaFixtures.team
 import app.pokihelp.core.data.meta.MetaFixtures.tournament
 import app.pokihelp.core.data.meta.MetaFixtures.tournamentFile
@@ -69,4 +73,30 @@ class MetaTeamsSourceTest {
     @Test fun ordinals() {
         assertEquals(listOf("1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"), listOf(1, 2, 3, 4, 11, 12, 13, 21, 22).map(::ordinal))
     }
+
+    private val sampleVgc = MetaSample("Sample", "Reg M-D", listOf(MetaTeam("Sun", listOf(TeamSlot("incineroar")))))
+
+    @Test fun singlesThreatsNeverComeFromVgcTeams() { val data = RealData.data
+        val vgc = tournamentFile(tournaments = listOf(tournament("big", 128, teams = listOf(team(1, "incineroar", "rillaboom")))))
+        val s = brainThreats(false, BestUsage(format(mon("garchomp", 1, 0.3), mon("gholdengo", 2, 0.2)), "Smogon"), vgc, sampleVgc, data)
+        assertEquals(listOf("garchomp", "gholdengo"), s.slots.map { it.speciesId })
+        assertEquals("Smogon top 12", s.short); assertEquals("Smogon · Reg M-D · Nov 2026", s.line); assertFalse(s.isSample)
+        val none = brainThreats(false, BestUsage(null, null), vgc, sampleVgc, data)
+        assertEquals(emptyList<TeamSlot>(), none.slots); assertEquals("No Singles usage", none.short)
+        for (t in listOf(s, none)) assertTrue(t.slots.none { it.speciesId in setOf("incineroar", "rillaboom") }) }
+
+    @Test fun doublesThreatsAreLiveElseTournamentElseSample() { val data = RealData.data
+        val live = brainThreats(true, BestUsage(format(mon("garchomp", 1, 0.0)), BATTLE_DATA_NAME, "2026-12-22", BATTLE_DATA_SITE), null, sampleVgc, data)
+        assertEquals("Battle Data top 12", live.short); assertEquals("Battle Data · Doubles · updated 22 Dec 2026", live.line); assertEquals("2026-12-22", live.liveUpdated)
+        val tour = brainThreats(true, BestUsage(null, "Smogon"), tournamentFile(tournaments = listOf(
+            tournament("a", 64, "2026-12-02", listOf(team(1, "incineroar"))), tournament("b", 32, "2026-12-21", listOf(team(1, "rillaboom"))))), sampleVgc, data)
+        assertEquals("Limitless top 8", tour.short); assertEquals("Limitless top 8, 2–21 Dec", tour.line); assertTrue(tour.fromTeams)
+        val sample = brainThreats(true, BestUsage(null, "Smogon"), null, sampleVgc, data)
+        assertEquals("Sample", sample.short); assertTrue(sample.isSample) }
+
+    @Test fun tournamentRangeText() {
+        assertEquals("2–21 Dec", tournamentRange(listOf("2026-12-21", "2026-12-02"))); assertEquals("28 Nov–21 Dec", tournamentRange(listOf("2026-11-28", "2026-12-21")))
+        assertEquals("21 Dec", tournamentRange(listOf("2026-12-21"))); assertEquals("28 Dec 2026–3 Jan 2027", tournamentRange(listOf("2026-12-28", "2027-01-03"))) }
+
+    @Test fun brainThreatCountMatchesTheBrain() = assertEquals(app.pokihelp.core.domain.brain.SCORED_THREATS, BRAIN_THREATS)
 }

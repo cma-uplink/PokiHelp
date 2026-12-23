@@ -46,8 +46,8 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.ui.LocalAppContainer
 import kotlin.math.roundToInt
@@ -109,7 +109,7 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
         state.diff.slots.forEach { slot ->
             PixelCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    data?.speciesById?.get(slot.speciesId)?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, contentDescription = null) }
+                    data?.speciesById?.get(slot.speciesId)?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, shiny = slot.shiny, contentDescription = null) }
                     Text(breakAfterHyphen(slot.name), Modifier.weight(1f).realName(slot.name), style = MaterialTheme.pokiType.cardTitle)
                 }
                 slot.changes.forEach { ChangeLine(it) }
@@ -136,7 +136,7 @@ private fun ChangeLine(change: Change) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        StatusTag(change.kind.word, icon, StatusTone.NEUTRAL)
+        StatusBadge(change.kind.word, icon, StatusTone.NEUTRAL)
         Text(text, style = MaterialTheme.pokiType.body)
     }
 }

@@ -17,7 +17,9 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.data.meta.movers
 import app.pokihelp.core.data.meta.ordinal
+import app.pokihelp.core.data.meta.LiveSourceLines
 import app.pokihelp.core.data.meta.sourceLabel
+import app.pokihelp.core.data.meta.liveSourceLines
 import app.pokihelp.core.data.meta.usableMetaTeam
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.displayName
@@ -112,29 +114,9 @@ fun usageSourceShorts(label: String, f: UsageFormat): List<String> = listOf(shor
 /** Live ladder data's header, always in full (their API rules ask for this credit, so it has no short form); [updated] "2026-12-22". */
 fun liveHeaderText(updated: String): String = sourceLabel(live = true, updated = dateText(updated))
 
-/** What a usage row shows; every row of a list uses the same one, so the columns line up and the rows are one height. */
-enum class UsageRowStyle {
-    /** Name over the share bar; percent over the trend word at the right. */
-    FULL,
-    /** Small or large-font screens: the bar is a thin line, and the trend is its arrow and signed points, so names keep their room. */
-    COMPACT,
-    /** Very large fonts: the percent and trend go under the name, which takes the whole line. */
-    STACKED,
-}
-
-/**
- * The style for rows [contentDp] wide. 84 = the sprite, gaps and trend glyph; the rest scales with the font (Inter 600 and
- * JetBrains Mono 14sp): two rank digits 17, then "Down 0.6" 67 and the longest name on one line 125 for FULL, or "+5.8" 34 and
- * the longest unbreakable piece ("Basculegion-F") 102 for COMPACT (UsageRowFitTest measures them).
- */
-fun usageRowStyle(contentDp: Float, fontScale: Float): UsageRowStyle = when {
-    contentDp >= 84 + 209 * fontScale -> UsageRowStyle.FULL
-    contentDp >= 84 + 153 * fontScale -> UsageRowStyle.COMPACT
-    else -> UsageRowStyle.STACKED
-}
-
-/** A FULL row has room for a sparkline too (48dp and its gap). */
-fun usageRowSpark(contentDp: Float, fontScale: Float): Boolean = contentDp >= 84 + 209 * fontScale + 56
+/** [liveHeaderText] as the credit and the "Doubles · updated 22 Dec 2026" line (no regulation, Q16). */
+fun liveHeaderLines(updated: String, doubles: Boolean): LiveSourceLines =
+    liveSourceLines(liveHeaderText(updated), if (doubles) "Doubles" else "Singles")!!
 
 /** "2026-12-14" -> "14 Dec 2026"; also takes an ISO time ("2026-12-15T09:45:36Z"). Anything else as it is. */
 fun dateText(date: String): String {

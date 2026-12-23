@@ -1,0 +1,21 @@
+package app.pokihelp.core.designsystem
+
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Gate finding: in dark mode the night teal "100%" on a selected (gold) picker row was nearly invisible. */
+class ValueOnGoldTest {
+    @Test fun goldTakesTheDayTeal() {
+        val gold = PokiDarkColors.primaryContainer
+        assertTrue(contrast(PokiLightExtended.value, gold) >= 3.0) // large text (numberMid 18 sp): AA is 3:1; it is about 4.5:1
+        assertTrue(contrast(PokiDarkExtended.value, gold) < 1.5) // why the night teal can't sit on gold
+    }
+
+    @Test fun selectedPickerRowsUseIt() {
+        fun src(f: String) = File("src/main/java/app/pokihelp/feature/teams/page/$f").readText()
+        assertTrue("valueInk(onGold = slot.ability == a.id)" in src("AbilityCards.kt"))
+        assertTrue("valueInk(onGold = item.id == current)" in src("ItemPicker.kt"))
+        assertTrue("valueInk(onGold = selected)" in src("NaturePicker.kt"))
+    }
+}

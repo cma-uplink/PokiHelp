@@ -4,7 +4,9 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.data.sample.metaThreats
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
@@ -16,13 +18,23 @@ const val LEAD_DOUBLES = 2
 const val PICK_SINGLES = 3
 const val LEAD_SINGLES = 1
 
-/** Everything a brain is built from. [metaTeams] are SAMPLE teams; they decide the threats, never a usage weight. */
+/**
+ * Everything a brain is built from. [metaTeams] are the meta teams (tournament or sample); they decide the Meta check, never a
+ * usage weight. [threats]: the format's threats with their source; null means the sample teams ([threatSource]). [usageFor]: what
+ * players run on one species (Battle Data, else Smogon), the brain's one usage input; null means no usage for that species.
+ */
 data class BrainContext(
     val data: GameData,
     val doubles: Boolean,
     val owned: List<OwnedEntry>,
     val metaTeams: List<MetaTeam>,
+    val threats: BrainThreats? = null,
+    val usageFor: (speciesId: String) -> SlotUsage? = NoUsage,
 )
+
+/** The threats the brain uses and their source: [BrainContext.threats], else the species of the meta teams, labelled Sample. */
+fun BrainContext.threatSource(): BrainThreats =
+    threats ?: BrainThreats(metaThreats(metaTeams), "Sample", "Sample teams, not real usage", isSample = true, fromTeams = true)
 
 enum class Tone { GOOD, WARN, BAD, INFO }
 
@@ -83,14 +95,32 @@ data class BestTeam(
     val evaluated: Int,          // teams scored, for the progress line
 )
 
-/** [takenBySlot]: another slot holds this item (Item Clause); such items are never in `suggested`. */
-data class ItemSuggestion(val itemId: String, val value: Double, val reasons: List<Reason>, val takenBySlot: Int? = null)
+/**
+ * [takenBySlot]: another slot holds this item (Item Clause); such items are never in `suggested`. [usage]: its share of sets when
+ * it came from usage; null means the app's pick.
+ */
+data class ItemSuggestion(val itemId: String, val value: Double, val reasons: List<Reason>, val takenBySlot: Int? = null, val usage: Double? = null)
 
 /** Up to `limit` free items, best first; [betterButTaken]: a higher-valued item another slot holds, or null. */
 data class ItemAdvice(val suggested: List<ItemSuggestion>, val betterButTaken: ItemSuggestion?)
 
-/** [replaceIndex]: the move slot (0..3) to overwrite, or null when there is a free slot or it is already on the slot. */
-data class MoveSuggestion(val moveId: String, val value: Double, val reasons: List<Reason>, val replaceIndex: Int? = null)
+/** What a piece of a move's score is: same-type attack, ability boost, usage share, coverage, or a job (the status table). */
+enum class ScoreKind { STAB, ABILITY, USAGE, COVERAGE, ROLE }
+
+/** The points one piece added to a move's score, with a short label ("STAB", "Mega Launcher ×1.5", "On 62% of sets"). */
+data class ScorePart(val kind: ScoreKind, val points: Double, val label: String)
+
+/**
+ * [replaceIndex]: the move slot (0..3) to overwrite, or null when there is a free slot or it is already on the slot. [gain]: what
+ * a swap of a filled place gains ([BuildAdvisor.swapGain]); null for a fill. [parts]: the pieces of its score.
+ */
+data class MoveSuggestion(
+    val moveId: String, val value: Double, val reasons: List<Reason>, val replaceIndex: Int? = null,
+    val gain: Double? = null, val parts: List<ScorePart> = emptyList(),
+)
+
+/** The 3 best moves for move place [place] other than [current] and the moves in the other places, best gain first. */
+data class PlaceOptions(val place: Int, val current: String?, val options: List<MoveSuggestion>)
 
 data class SpeedTarget(val threatId: String, val threatSpeed: Int, val mySpeed: Int, val spNeeded: Int)
 
@@ -102,6 +132,10 @@ data class BuildAdvice(
     val sp: Stats, val spReasons: List<Reason>,
     val speedTarget: SpeedTarget?,
     val items: ItemAdvice,
+    val sources: List<String> = emptyList(), // where the numbers behind the advice come from, e.g. "Threats: Smogon · Reg M-C · Nov 2026"
+    val options: List<PlaceOptions> = emptyList(), // top 3 per move place 0..3
+    val fullProposal: Boolean = false, // the set had at most 1 move: the whole proposal went in around the kept places
+    val usage: SlotUsage? = null, // the usage the advice read (null on the fixed scorer): the footer names it even before the popular set loads
 )
 
 enum class CheckKind(val label: String) {
@@ -128,8 +162,8 @@ data class MemberExposure(val slot: Int, val speciesId: String, val multiplier: 
 
 data class ThreatHit(val slot: Int, val minPercent: Double, val maxPercent: Double, val ko: KoResult?, val kind: VerdictKind, val text: String)
 
-/** A sample threat that carries a move of the type, and what that move does to each member weak to it. */
-data class ThreatUse(val threat: TeamSlot, val metaTeamName: String, val moveId: String, val hits: List<ThreatHit>)
+/** A threat that carries a move of the type, and what that move does to each member weak to it. [from]: where the threat comes from (a team name, or the source's short name). */
+data class ThreatUse(val threat: TeamSlot, val metaTeamName: String, val moveId: String, val hits: List<ThreatHit>, val from: String = metaTeamName)
 
 data class Swap(val outSlot: Int, val incoming: Suggestion)
 
@@ -172,7 +206,12 @@ interface TeamBrain {
     fun fillGaps(slots: List<TeamSlot>, role: Role? = null, limit: Int = 5, checkCancel: () -> Unit = {}): GapFill
     fun bestSix(options: BestSixOptions = BestSixOptions(), checkCancel: () -> Unit = {}, onProgress: (Float) -> Unit = {}): BestTeam
     fun itemsFor(slots: List<TeamSlot>, slot: Int, limit: Int = 3): ItemAdvice
-    fun buildFor(slots: List<TeamSlot>, slot: Int): BuildAdvice
+    /** [keep]: move places (0-3) the user locked; tips never change them. */
+    fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int> = emptySet()): BuildAdvice
+    /** "Rebuild from scratch": the whole proposal (fixed scorer, no usage) placed around [keep], with no gain filter and no cap. */
+    fun rebuildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int> = emptySet()): BuildAdvice = buildFor(slots, slot, keep)
+    /** What players run on [slot]'s Pokémon (its battle form's row first) next to its set; null with no usage. */
+    fun popularFor(slots: List<TeamSlot>, slot: Int): PopularSet? = null
     fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit = {}): WeaknessDetail
     /** [opponents]: up to 6 slots; a slot with no moves gets the sample build when the species is in a meta team, else a proposed build. */
     fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit = {}): BringPlan

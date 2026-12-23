@@ -5,6 +5,7 @@ import app.pokihelp.core.data.Item
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.feature.calc.megaStones
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -94,4 +95,19 @@ class PickerLogicTest {
         val mega = RealData.data.species.first { it.megaItem != null }
         assertEquals(mega.types, types[mega.megaItem])
     }
+
+    private val data = RealData.data
+
+    @Test fun golurkIsOfferedOnlyItsOwnStone() {
+        val own = ownStones(data, data.speciesById.getValue("golurk"))
+        val ids = itemsForSlot(data.items, megaStones(data), own, held = null).map { it.id }
+        assertTrue("golurkite" in ids); assertFalse("garchompite" in ids); assertTrue("leftovers" in ids)
+        assertEquals(data.items.count { it.id !in megaStones(data) } + 1, ids.size)
+    }
+
+    @Test fun garchompIsOfferedBothOwnStones() =
+        assertEquals(setOf("garchompite", "garchompitez"), ownStones(data, data.speciesById.getValue("garchomp")))
+
+    @Test fun aHeldForeignStoneStaysInTheList() =
+        assertTrue("golurkite" in itemsForSlot(data.items, megaStones(data), emptySet(), "golurkite").map { it.id })
 }

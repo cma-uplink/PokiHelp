@@ -1,10 +1,14 @@
 package app.pokihelp.feature.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -26,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 
 sealed interface LegalBlock {
@@ -69,38 +74,37 @@ fun LegalScreen(page: LegalPage, modifier: Modifier = Modifier) {
     LegalContent(blocks, modifier)
 }
 
+/** The top bar already says Terms or Privacy, so the page's own "#" title is not drawn again. */
+internal fun shownLegalBlocks(blocks: List<LegalBlock>): List<LegalBlock> = blocks.filterNot { it is LegalBlock.Heading && it.level == 1 }
+
+/** The "Effective <date>" line is drawn quietly, under the title. */
+internal fun isEffectiveLine(text: String): Boolean = text.startsWith("Effective ")
+
 @Composable
 fun LegalContent(blocks: List<LegalBlock>, modifier: Modifier = Modifier) {
+    val t = MaterialTheme.pokiType
     LazyColumn(
-        modifier, contentPadding = PaddingValues(horizontal = screenPadding(), vertical = Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        items(blocks) { b ->
+        items(shownLegalBlocks(blocks)) { b ->
             when (b) {
                 is LegalBlock.Heading -> Text(
-                    b.text, Modifier.semantics { heading() }.padding(top = if (b.level > 1) Spacing.sm else 0.dp),
-                    style = if (b.level == 1) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                    b.text, Modifier.semantics { heading() }.padding(top = 12.dp),
+                    style = t.textHeading,
                 )
-                is LegalBlock.Paragraph -> LegalText(b.text)
-                is LegalBlock.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text("•", style = MaterialTheme.typography.bodyMedium)
-                    LegalText(b.text)
+                is LegalBlock.Paragraph ->
+                    if (isEffectiveLine(b.text)) Text(b.text, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else LegalText(b.text)
+                is LegalBlock.Bullet -> Row(Modifier.padding(start = 18.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    // A drawn square (frames 130/131): the pixel font has no "▪", and PixelFontTest checks every literal.
+                    Box(Modifier.height(with(LocalDensity.current) { t.textBody.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(5.dp).background(MaterialTheme.colorScheme.onSurface))
+                    }
+                    LegalText(b.text, Modifier.weight(1f))
                 }
             }
         }
-    }
-}
-
-/** A Settings → About row that opens a legal page; the whole row is the 48dp touch target. */
-@Composable
-fun LegalRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = screenPadding(), vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -108,9 +112,10 @@ private val LINK = Regex("https://\\S+")
 
 /** Body text; a web address in it is underlined and the whole line opens it in the browser, as other external links do. */
 @Composable
-private fun LegalText(text: String) {
+private fun LegalText(text: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.pokiType.textBody
     val link = LINK.find(text)
-    if (link == null) { Text(text, style = MaterialTheme.typography.bodyMedium); return }
+    if (link == null) { Text(text, modifier, style = style); return }
     val uri = LocalUriHandler.current
     val shown = buildAnnotatedString {
         append(text.substring(0, link.range.first))
@@ -118,7 +123,7 @@ private fun LegalText(text: String) {
         append(text.substring(link.range.last + 1))
     }
     Text(
-        shown, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${link.value}") { runCatching { uri.openUri(link.value) } },
-        style = MaterialTheme.typography.bodyMedium,
+        shown, modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${link.value}") { runCatching { uri.openUri(link.value) } },
+        style = style,
     )
 }

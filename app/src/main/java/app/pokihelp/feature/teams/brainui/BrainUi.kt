@@ -29,8 +29,8 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 
 /**
  * One reason, kept light (density pass): a 12dp tone icon (decorative: the text says it) and muted 14sp body text that wraps
@@ -82,11 +82,11 @@ fun ActionRow(
 val WIDE_ACTION_ROW = 330.dp
 
 @Composable
-fun NotOwnedTag(modifier: Modifier = Modifier) = StatusTag("Not owned", PixelIcons.info, StatusTone.NEUTRAL, modifier)
+fun NotOwnedTag(modifier: Modifier = Modifier) = StatusBadge("Not owned", PixelIcons.info, StatusTone.NEUTRAL, modifier)
 
 @Composable
 /** [label]: what the numbers beside it come from; by default the brain's meta teams ("Sample" or "Tournament"). */
-fun SampleTag(modifier: Modifier = Modifier, label: String = LocalMetaSource.current.label) = StatusTag(label, PixelIcons.info, StatusTone.NEUTRAL, modifier)
+fun SampleTag(modifier: Modifier = Modifier, label: String = LocalMetaSource.current.label) = StatusBadge(label, PixelIcons.info, StatusTone.NEUTRAL, modifier)
 
 @Composable
 private fun BrainUiSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

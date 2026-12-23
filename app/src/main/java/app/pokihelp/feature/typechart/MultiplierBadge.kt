@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.multiplierSpoken
 import app.pokihelp.core.designsystem.pixelSurface
@@ -28,13 +27,13 @@ fun multiplierColors(m: Double): Pair<Color, Color> {
     return step.fill to step.ink
 }
 
-/** A raised badge with the multiplier in the hand-drawn pixel numerals ("×4", "×½"); TalkBack reads "4 times", "half". */
+/** A flat c2 badge with the multiplier in the hand-drawn pixel numerals ("×4", "×½"); TalkBack reads "4 times", "half". */
 @Composable
 fun MultiplierBadge(m: Double, modifier: Modifier = Modifier, small: Boolean = false) {
     val (bg, fg) = multiplierColors(m)
     Box(
         modifier.widthIn(min = if (small) 36.dp else 44.dp).heightIn(min = if (small) 24.dp else 28.dp)
-            .pixelSurface(PixelShapes.c4, fill = bg, shadowOffset = 2.dp, depth = SlabDepth.Low)
+            .pixelSurface(PixelShapes.c2, fill = bg)
             .padding(horizontal = 6.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {

@@ -11,6 +11,7 @@ import app.pokihelp.core.domain.brain.BrainFixtures.sun
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,12 +81,10 @@ class TeamScorerTest {
         assertEquals(4.0, part(unused, Part.FIELD).points, 1e-9)
     }
 
-    @Test fun aSecondMegaStoneIsPenalised() {
+    @Test fun aSecondMegaStoneCostsNothing() {
         val s = b.score(six(mon("charizard", "heatwave", item = "charizarditey"), mon("tyranitar", "rockslide", item = "tyranitarite")))
-        val mega = part(s, Part.MEGA)
-        assertEquals(-4.0, mega.points, 0.0)
-        assertEquals(0.0, mega.max, 0.0)
-        assertEquals("Only one Pokémon can Mega Evolve per battle: Tyranitarite on Tyranitar is wasted", mega.reasons.single().text)
+        assertTrue(s.parts.none { it.part == Part.MEGA })
+        assertTrue(s.parts.flatMap { it.reasons }.none { "Mega Evolve" in it.text })
         assertTrue(b.score(six(mon("charizard", "heatwave", item = "charizarditey"))).parts.none { it.part == Part.MEGA })
     }
 
@@ -170,5 +169,28 @@ class TeamScorerTest {
         val d = diffReasons(before, after, 10)
         assertTrue(d.any { it.text == "No Fake Out → fixed" && it.points == 5.0 })
         assertTrue(d.any { it.text == "No Intimidate → fixed" })
+    }
+
+    @Test fun trickRoomTeamsReadReversedCellsForSlowMembers() {
+        val b = brain()
+        val setter = b.member(mon("hatterene", "trickroom", "dazzlinggleam", "psychic", "protect"))!!
+        val torkoal = b.member(mon("torkoal", "eruption", "heatwave", ability = "drought"))!!
+        val chomp = b.member(mon("garchomp", "earthquake"))!!
+        assertSame(torkoal.cellsTr, torkoal.cellsIn(true)); assertSame(torkoal.cells, torkoal.cellsIn(false)); assertSame(chomp.cells, chomp.cellsIn(true))
+        val ms = listOf(setter, torkoal, chomp)
+        val part = b.scorer.score(ms).parts.first { it.part == Part.THREATS }
+        val expected = part.max * b.threats.indices.sumOf { k -> answerLevel(ms.sumOf { it.cellsIn(true)[k] }) } / b.threats.size
+        assertEquals(expected, part.points, 1e-9)
+        // Pin the behaviour: the reversed cells differ for a slow member, and only in its favour (Torkoal is the slowest of the three).
+        assertTrue(b.threats.indices.any { torkoal.cellsTr[it] != torkoal.cells[it] })
+        assertTrue(b.threats.indices.all { torkoal.cellsTr[it] >= torkoal.cells[it] })
+        assertTrue(b.threats.indices.any { torkoal.cellsTr[it] == 1.0 && torkoal.cells[it] < 1.0 })
+        // No setter on the team: the normal cells are read, whatever the slow member's reversed cells say.
+        val noSetter = listOf(torkoal, chomp)
+        val plain = b.scorer.score(noSetter).parts.first { it.part == Part.THREATS }
+        val plainExpected = plain.max * b.threats.indices.sumOf { k -> answerLevel(noSetter.sumOf { it.cells[k] }) } / b.threats.size
+        assertEquals(plainExpected, plain.points, 1e-9)
+        val reversed = plain.max * b.threats.indices.sumOf { k -> answerLevel(torkoal.cellsTr[k] + chomp.cells[k]) } / b.threats.size
+        assertTrue(plain.points != reversed)
     }
 }

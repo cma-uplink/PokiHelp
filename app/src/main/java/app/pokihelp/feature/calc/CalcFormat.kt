@@ -33,12 +33,13 @@ fun hpLeftText(r: MoveDamage): String {
 }
 
 // Density pass: the headline reads as a figure in a pro tool, not a poster (was 44 / 32 / 28 / 22).
-const val PERCENT_BIG = 32
-const val PERCENT_SMALL = 18
-/** Headline size on Compact phones: one step under [PERCENT_BIG]. */
-const val PERCENT_COMPACT = 26
+// Type scale pass (2026-12-22): one more step down (was 32 / 18 / 28 / 22).
+const val PERCENT_BIG = 28
+const val PERCENT_SMALL = 16
+/** Headline size on Compact phones: the design's numberHero, one step under [PERCENT_BIG]. */
+const val PERCENT_COMPACT = 24
 /** Headline size on narrow windows (under 360dp): one more step down. */
-const val PERCENT_NARROW = 22
+const val PERCENT_NARROW = 20
 
-/** [big] (32sp, or 26sp on Compact) when the big text fits the available width (px), else 18sp. */
+/** [big] (28sp, or 24sp on Compact) when the big text fits the available width (px), else 16sp. */
 fun pickPercentSize(bigWidthPx: Int, availablePx: Int, big: Int = PERCENT_BIG): Int = if (bigWidthPx <= availablePx) big else PERCENT_SMALL

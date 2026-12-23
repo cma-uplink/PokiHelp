@@ -1,8 +1,13 @@
 package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.PixelLines
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.depthForShadow
+import app.pokihelp.core.designsystem.disabledLook
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.labelsFitPixel
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scaledBy
@@ -42,7 +47,7 @@ import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.selectFeedback
 
 private val TRACK_BORDER = PixelLines.outline
-private val TRACK_PADDING = 2.dp
+private val TRACK_PADDING = 3.dp
 private val SEGMENT_SLACK = 8.dp // breathing room around a label inside its segment
 
 /**
@@ -68,9 +73,8 @@ internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
 }
 
 /** Label sizes the segments step down through (sp at font 1.0) before they stack. */
-private val SEGMENT_LABEL_STEPS = listOf(14, 13, 12)
-/** Visible track height; the row (and each segment's target) is 48dp. */
-private val TRACK_VISUAL = 36.dp
+private val SEGMENT_LABEL_STEPS = listOf(13, 12, 11)
+/** The row (and each segment's target) is 48dp; the visible track is [LocalDenseTokens] segmentTrack (Pro 36dp). */
 private val TARGET = 48.dp
 
 /** Index of the first label size (biggest first) whose labels fit side by side, or -1 when even the smallest does not. */
@@ -78,9 +82,10 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
     widthsPerStyle.indexOfFirst { segmentsFitSideBySide(availablePx, it, extraPerSegmentPx, trackPaddingPx) }
 
 /**
- * Compact segmented control: a 40dp flat track (1dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
- * target. The selected block has a 2dp ink edge, so selection is never colour alone. Labels step 14 -> 13 -> 12sp
- * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
+ * Segmented control: a 48dp (Pro 36dp) c6 track (1dp outline, raisedFill, 3dp inner padding, no slab) in a 48dp-tall row, so each
+ * segment is a full 48dp target. The selected block is a raised gold c4 slab with a 2dp ink edge, so selection is never colour alone.
+ * Disabled is the quiet tile, never faded. Labels (the pixel tag) step 13 -> 12 -> 11sp
+ * to stay side by side; only when even 11sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
 fun SegmentedControl(
@@ -93,16 +98,19 @@ fun SegmentedControl(
     contentDescriptions: List<String>? = null,
     /** False keeps segments side by side at any width (labels may ellipsize; the full label stays in each segment's semantics). For fixed-height bars. */
     allowStack: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val c = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.pokiType.label
+    val base = MaterialTheme.pokiType.tag
     val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     val fire = rememberFeedback()
     val density = LocalDensity.current
+    // One face for every segment: the body face for all when one label needs it.
+    val groupPixel = remember(options) { labelsFitPixel(options) }
     // Per style, each label as drawn.
     val widthsPerStyle = remember(options, styles, measurer) {
-        styles.map { st -> options.map { o -> measurer.measure(o, st.forLabel(o), maxLines = 1).size.width.toFloat() } }
+        styles.map { st -> options.map { o -> measurer.measure(o, st.forLabel(o, groupPixel), maxLines = 1).size.width.toFloat() } }
     }
     BoxWithConstraints(modifier) {
         val extra = with(density) { SEGMENT_SLACK.toPx() }
@@ -111,29 +119,35 @@ fun SegmentedControl(
         val fitIndex = segmentStyleIndex(avail, widthsPerStyle, extra, track).let { if (it < 0 && !allowStack) styles.lastIndex else it }
         val sideBySide = fitIndex >= 0
         val labelStyle = styles[if (sideBySide) fitIndex else 0]
+        val quiet = if (enabled) null else disabledLook(c)
         val trackChrome = Modifier.pixelSurface(
-            shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, borderColor = c.outline, shadowColor = Color.Transparent,
-            shadowOffset = 0.dp, bevel = false, bevelHi = Color.Transparent, bevelLo = Color.Transparent,
-        )
+            shape = PixelShapes.c6, fill = quiet?.fill ?: MaterialTheme.pokiColors.raisedFill, borderColor = quiet?.border ?: c.outline, )
         @Composable
         fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
-            Box(m.selectable(on, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
-                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = selectedContentColor, shape = PixelShapes.c2))
+            Box(m.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
+                if (on) Box(
+                    Modifier.matchParentSize().padding(vertical = inset).pixelSurface(
+                        shape = PixelShapes.c4, fill = quiet?.fill ?: selectedContainerColor, borderColor = quiet?.border ?: c.outline,
+                        enabled = enabled, depth = depthForShadow(2.dp), ramp = slabRampFor(selectedContainerColor),
+                    ),
+                ) { SelectedEdge(PixelShapes.c4) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val fg = if (on) selectedContentColor else c.onSurfaceVariant
+                    val fg = quiet?.content ?: if (on) selectedContentColor else c.onSurfaceVariant
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
-                    PixelText(label, style = labelStyle.forLabel(label), color = fg, spokenText = contentDescriptions?.get(i) ?: label)
+                    PixelText(label, style = labelStyle.forLabel(label, groupPixel), color = fg, spokenText = contentDescriptions?.get(i) ?: label)
                 }
             }
         }
         val fill = if (constraints.hasBoundedWidth) Modifier.fillMaxWidth() else Modifier
         if (sideBySide) {
-            val visualInset = (TARGET - TRACK_VISUAL) / 2
-            Box(fill.height(TARGET).selectableGroup()) {
+            val visualInset = ((TARGET - LocalDenseTokens.current.segmentTrack) / 2).coerceAtLeast(0.dp)
+            // A minimum, not fixed (Q22); the min is passed down so the segments still fill 48dp.
+            Box(fill.heightIn(min = TARGET).selectableGroup(), propagateMinConstraints = true) {
                 Box(Modifier.matchParentSize().padding(vertical = visualInset).then(trackChrome))
                 Row(fill.fillMaxHeight().padding(horizontal = TRACK_BORDER + TRACK_PADDING)) {
-                    options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight(), visualInset + TRACK_BORDER + TRACK_PADDING) }
+                    // fillMaxHeight is a no-op in a scrolling page (unbounded height), so each segment also takes the 48dp minimum itself.
+                    options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight().heightIn(min = TARGET), visualInset + TRACK_BORDER + TRACK_PADDING) }
                 }
             }
         } else {

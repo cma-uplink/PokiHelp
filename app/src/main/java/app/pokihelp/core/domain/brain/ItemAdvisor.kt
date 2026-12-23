@@ -7,6 +7,10 @@ import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.megaTeamForm
 
+/** A usage item is worth 20 plus 10 per share of sets: above every rule item (0-10, a Mega Stone up to about 12), most used first. */
+const val USAGE_ITEM_BASE = 20.0
+const val USAGE_ITEM_SHARE_WEIGHT = 10.0
+
 /**
  * Item values (spec 5.7): each evaluator gives 0-10 and a reason for a member in its team. Items missing from the data, in
  * `notInChampionsItems` or not listed here are never suggested. [memberOf] builds (cached) member facts for a slot.
@@ -17,6 +21,7 @@ class ItemAdvisor(
     private val threats: List<Member>,
     private val scorer: TeamScorer,
     private val memberOf: (TeamSlot) -> Member?,
+    private val threatTag: String = "Sample",
 ) {
     private fun name(id: String) = data.itemsById[id]?.name ?: id
 
@@ -27,9 +32,23 @@ class ItemAdvisor(
 
     /**
      * Every suggestible item for [bare] (its build without an item) among [others], unsorted. [otherMega]: another slot
-     * holds a Mega Stone.
+     * holds a Mega Stone. [usage]: what players run on it; each of its items in the data and in Champions ranks above every
+     * rule item, with its share, and keeps the rule's reasons after its own.
      */
-    fun values(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean): List<ItemSuggestion> {
+    fun values(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean, usage: SlotUsage? = null): List<ItemSuggestion> {
+        val rules = ruleValues(bare, others, needs, otherMega)
+        if (usage == null) return rules
+        val ruleReasons = rules.groupBy({ it.itemId }, { it.reasons })
+        val used = usage.items.filter { (item, _) -> item.id in data.itemsById && item.id !in data.notInChampionsItems }.distinctBy { it.first.id }.map { (item, share) ->
+            val own = Reason("usage:item", "On ${Math.round(share * 100)}% of sets", 0.0, Tone.GOOD)
+            ItemSuggestion(item.id, USAGE_ITEM_BASE + USAGE_ITEM_SHARE_WEIGHT * share, listOf(own) + ruleReasons[item.id].orEmpty().flatten(), usage = share)
+        }
+        val usedIds = used.mapTo(HashSet()) { it.itemId }
+        return used + rules.filter { it.itemId !in usedIds }
+    }
+
+    /** The rule-based items (spec 5.7), each 0-10 with its reasons. */
+    private fun ruleValues(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean): List<ItemSuggestion> {
         val out = ArrayList<ItemSuggestion>()
         fun add(id: String, value: Double, vararg texts: String) {
             if (value <= 0 || id !in data.itemsById || id in data.notInChampionsItems) return
@@ -39,7 +58,8 @@ class ItemAdvisor(
         val team = others + m
         val attacks = m.coverage.count { it.id != FAKE_OUT }
         val attacker = attacks >= 2
-        val trMember = m.slow && (needs.trSetter || Role.TRICK_ROOM in m.roles || needs.slowOthers + 1 >= 2)
+        // A Trick Room member needs a setter: itself or a teammate. Slow teammates alone set nothing.
+        val trMember = m.slow && (needs.trSetter || Role.TRICK_ROOM in m.roles)
 
         val before = scorer.typePenalty(team)
         for (mega in megaForms(m)) {
@@ -56,7 +76,7 @@ class ItemAdvisor(
             val outsped = threats.filter { it.speed >= own && it.speed < own * 3 / 2 }.sortedByDescending { it.speed }
             val scarfed = effectiveSpeed(own, SpeedMods(scarf = true))
             var v = minOf(7.0, 2.0 + outsped.size)
-            val texts = mutableListOf("Scarf: $scarfed Speed" + if (outsped.isEmpty()) "." else ", outspeeds ${outsped.take(2).joinToString(" and ") { it.name }} (Sample).")
+            val texts = mutableListOf("Scarf: $scarfed Speed" + if (outsped.isEmpty()) "." else ", outspeeds ${outsped.take(2).joinToString(" and ") { it.name }} ($threatTag).")
             if (m.status.isNotEmpty()) { v /= 2; texts += "Locks it into one move: ${m.status.first().name} would be wasted" }
             add("choicescarf", v, *texts.toTypedArray())
         }
@@ -67,7 +87,7 @@ class ItemAdvisor(
                 *(if (four) emptyArray() else arrayOf("Locks it into one move: its other moves would be wasted")))
             add("lifeorb", 5.0, "+30% damage, keeps Protect; costs 10% HP per hit")
             val se = threats.count { t -> m.coverage.any { mv -> app.pokihelp.core.domain.multiplier(data.typeChart, mv.type, t.types) > 1.0 } }
-            add("expertbelt", minOf(5.0, 3.0 + 0.5 * se), "+20% on super-effective hits: $se sample threats")
+            add("expertbelt", minOf(5.0, 3.0 + 0.5 * se), "+20% on super-effective hits: $se threats ($threatTag)")
         }
         if (m.frail) {
             val enabler = when {
@@ -106,7 +126,7 @@ class ItemAdvisor(
             val carriers = threats.count { th -> th.damaging.any { it.type == type } }
             val v = minOf(6.0, 2.0 + (if (net > 0) 2.0 else 0.0) + (if (x >= 4) 1.0 else 0.0) + (if (carriers >= 2) 1.0 else 0.0))
             val weakCount = team.count { it.takes[t] > 1.0 }
-            add(berry, v, "${name(berry)}: halves one $type hit" + if (net > 0) "; your team has $weakCount $type weaknesses." else ".")
+            add(berry, v, "${name(berry)}: halves one $type hit" + if (net > 0) "; your team has ${typeWeaknesses(weakCount, type)}." else ".")
         }
         if (m.takesFrom("Normal") > 0) add(RESIST_BERRY.getValue("Normal"), 1.0, "Halves one Normal hit")
         if (m.bulky && attacker && m.takes.count { it > 1.0 } >= 2) add("weaknesspolicy", 3.0, "Bulky enough to take a super-effective hit and hit back harder")
@@ -175,3 +195,6 @@ class ItemAdvisor(
         return out to notes
     }
 }
+
+/** "1 Rock weakness", "3 Rock weaknesses". */
+internal fun typeWeaknesses(count: Int, type: String): String = "$count $type " + if (count == 1) "weakness" else "weaknesses"

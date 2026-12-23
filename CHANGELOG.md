@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.0
+- The redesign is finished: Home and Search, the Dex and Pokémon pages, the Damage Calc, team pages, the Teams list, Meta, the Battle tracker, Settings and every tool now share one clean pixel design. Text is a step smaller and easier to read: your phone's font for buttons, labels and longer text, and Wardeko's pixel font only on small tags like type badges. A name too long for its space shrinks to fit on one line instead of wrapping, and works at large text sizes and on narrow phones.
+- The bottom bar is light parchment in light mode, and the tabs you are not on keep their colours instead of turning grey.
+- Better set tips on the team page: each Pokémon's tips start from the set players really use (live Battle Data for that Pokémon, or Smogon when it has none, never mixed in one card), with the share of each move, item, ability, nature and spread and a short reason why players pick each move. In Doubles you also see how often top tournament teams ran each move.
+- Tips now count the Pokémon's ability (pulse moves with Mega Launcher, for example) and its stronger attacking stat, keep role moves like Trick Room, Tailwind, Fake Out or Follow Me, and suggest at most two swaps to your set, each with what it gains. Lock a move with Keep so tips leave it alone; "Rebuild from scratch" still builds a whole set.
+- Mega Stones: holding one switches the editor and the team cards to the Mega form, with its sprite, types, stats and locked ability, and removing it switches back. The item list offers only that Pokémon's own stones.
+- Shiny: mark a team member shiny in the editor and its shiny sprite shows on your team, the share card and the calc. It is kept in backups and in Showdown text ("Shiny: Yes"). My Pokémon and the Dex remember shiny too. Opponents and meta lists always show normal sprites.
+- New pickers in the member editor: moves with sorting, filters and marks for STAB, ability boosts and how often each is used, plus a search that also reads descriptions; abilities as cards with usage and what they do; items with this Pokémon's most used first, by category; natures in recommended order with their real stat change. A move already on the Pokémon can't be picked twice.
+- Damage Calc: under a reverse answer, "Other ways" tries one change at a time, a different item (Choice Band, Life Orb, Assault Vest...), ability or a setup move, and lists the ones that get the KO or let your Pokémon survive, with a Use button. "Not possible" no longer hides an item that would do it.
+- Threats in Singles now come from Singles usage instead of Doubles tournament teams.
+
 ## 0.15.0
 - Bitto is now called Wardeko, with a new lantern icon. Same app: your teams, settings and backups stay, and old backups and shared team codes still open.
 - A fresh look: every screen uses the new pixel style, with Wardeko's own pixel font for headings and your phone's font for longer text (it switches to a plainer font when you make text larger). Dark mode raises tiles above the page so cards stand out.

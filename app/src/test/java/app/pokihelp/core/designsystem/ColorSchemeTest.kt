@@ -35,7 +35,18 @@ class ColorSchemeTest {
         assertEquals(Color(0x24FFFFFF), PokiDarkExtended.bevelHi)
         assertEquals(Color(0x59000000), PokiDarkExtended.bevelLo)
         assertEquals(Color(0xFF1C6E31), PokiLightExtended.success)
-        assertEquals(Color(0xFFFFD447), PokiDarkExtended.warning)
+        assertEquals(Color(0xFFFFB870), PokiDarkExtended.warning)
+    }
+
+    @Test fun valueAndTrackMatchTheDesign() {
+        assertEquals(Color(0xFF00617F), PokiLightExtended.value); assertEquals(Color(0xFFD8CAA9), PokiLightExtended.track)
+        assertEquals(Color(0xFF6EDAFF), PokiDarkExtended.value); assertEquals(Color(0xFF3B4178), PokiDarkExtended.track)
+        for (e in listOf(PokiLightExtended, PokiDarkExtended)) {
+            assertTrue(contrast(e.value, e.track) >= 3.0)
+            assertTrue(contrast(e.value, e.cardFill) >= 3.0)
+        }
+        assertEquals(Color(0xFF4A5190), PokiDarkColors.outlineVariant)
+        assertEquals(Color(0xFFFFD2A1), PokiLightExtended.warningContainer); assertEquals(Color(0xFF5E3810), PokiDarkExtended.warningContainer)
     }
 
     @Test fun everyTypeHasARim() {

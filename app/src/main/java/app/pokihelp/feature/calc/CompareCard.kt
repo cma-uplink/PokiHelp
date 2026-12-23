@@ -53,7 +53,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpSheet
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -70,9 +70,9 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.Status
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.ItemTile
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.share.ShareIcons
 
 /**
@@ -130,13 +130,13 @@ private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean
         Row(m, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
             Text(word, style = body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
             SpriteSlot(defender.spriteId, defender.types.first(), HEADER_SPRITE_DP.dp, contentDescription = null)
-            WholeWords(defender.name, body, Modifier.weight(1f, fill = false))
+            WholeWords(displayName(defender), body, Modifier.weight(1f, fill = false))
         }
     }
-    val beside = full && headerFitsBeside((px("Compare", title) + px("· vs", body) + px(defender.name, body)) / density.density, width.value)
+    val beside = full && headerFitsBeside((px("Compare", title) + px("· vs", body) + px(displayName(defender), body)) / density.density, width.value)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).clearAndSetSemantics { heading(); contentDescription = "Compare, against ${defender.name}" },
+            Modifier.weight(1f).clearAndSetSemantics { heading(); contentDescription = "Compare, against ${displayName(defender)}" },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Compare", style = title, softWrap = false)
@@ -310,7 +310,7 @@ private fun DiffTable(rows: List<DiffRow>, wide: Boolean) {
             }
         }
         (if (all || !folds) rows else rows.take(COMPARE_ROWS_SHOWN)).forEach { r ->
-            DashedDivider()
+            PixelDivider()
             Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = diffSpoken(r) }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (!wide) Text(r.label, style = body, color = muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = gap, verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {

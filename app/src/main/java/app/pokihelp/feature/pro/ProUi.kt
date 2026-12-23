@@ -33,12 +33,13 @@ import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.DataSourceLine
 import app.pokihelp.core.designsystem.components.DeltaText
+import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.domain.pro.Risk
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.SampleTag
 import java.text.NumberFormat
 import java.util.Locale
@@ -47,10 +48,10 @@ import kotlin.math.roundToLong
 /** "49.4%" with one decimal; under 0.1% reads "<0.1%". [p] is a share, 0..1. */
 fun percentText(p: Double): String = if (p < 0.001) "<0.1%" else String.format(Locale.ROOT, "%.1f%%", p * 100)
 
-/** "Up 3.1", "Down 1.2" or "New"; [delta] in share points (0.031 = 3.1), or ladder places when [places] ("Up 4"). */
+/** "Up 3.1", "Down 1.2" or "New"; [delta] in share points (0.031 = 3.1), or ladder places when [places] ("▲ 4"). */
 fun trendText(kind: Mover, delta: Double, places: Boolean = false): String = when (kind) {
-    Mover.RISING -> "Up ${if (places) placesText(delta) else points(delta)}"
-    Mover.FALLING -> "Down ${if (places) placesText(delta) else points(delta)}"
+    Mover.RISING -> if (places) "▲ ${placesText(delta)}" else "Up ${points(delta)}"
+    Mover.FALLING -> if (places) "▼ ${placesText(delta)}" else "Down ${points(delta)}"
     Mover.NEW -> "New"
 }
 
@@ -101,20 +102,21 @@ fun sourceNote(source: String): String? {
 @Composable
 fun SourceLine(
     label: String, source: String, url: String?, modifier: Modifier = Modifier, dataRegulation: String? = null, selectedRegulation: String? = null,
+    format: String? = LocalFormatName.current,
 ) {
     if (label == SAMPLE_LABEL) { // spec 8.0: the tag instead of the source
         SampleTag(modifier, label = SAMPLE_LABEL) // sample usage, even when the meta teams are real
         return
     }
-    DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed = shortSource(source), details = listOfNotNull(sourceNote(source)), label = label)
+    DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed = shortSource(source), details = listOfNotNull(sourceNote(source)), label = label, format = format)
 }
 
 /** A turn idea's risk as icon + word: Low (check, good), Medium (minus, warn), High (warn, bad). */
 @Composable
 fun RiskTag(risk: Risk, modifier: Modifier = Modifier) = when (risk) {
-    Risk.LOW -> StatusTag(risk.label, PixelIcons.check, StatusTone.GOOD, modifier)
-    Risk.MEDIUM -> StatusTag(risk.label, PixelIcons.minus, StatusTone.WARN, modifier)
-    Risk.HIGH -> StatusTag(risk.label, PixelIcons.warn, StatusTone.BAD, modifier)
+    Risk.LOW -> StatusBadge(risk.label, PixelIcons.check, StatusTone.GOOD, modifier)
+    Risk.MEDIUM -> StatusBadge(risk.label, PixelIcons.minus, StatusTone.WARN, modifier)
+    Risk.HIGH -> StatusBadge(risk.label, PixelIcons.warn, StatusTone.BAD, modifier)
 }
 
 /** What a tool can't do, in plain words: info glyph and body text, always visible (never collapsed). */

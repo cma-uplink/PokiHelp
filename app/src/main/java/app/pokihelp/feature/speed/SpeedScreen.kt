@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -46,6 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import app.pokihelp.core.designsystem.components.SelectedEdge
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.geometry.Size
@@ -163,7 +167,8 @@ private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d
     // Rows show the 16dp type symbols (F9 dense rows), 4dp apart; full chips took the room the 0 SP column needs at 1.0.
     val pair = roster.maxOfOrNull { s -> s.types.size * symbolDp + 4f * (s.types.size - 1) } ?: 0f
     TableWidths(
-        rank = w("000", t.numberDense) + 1f,
+        // Wide enough for the pinned rows' "You" / "Foe" tag as well as a three-digit rank.
+        rank = maxOf(w("000", t.numberDense), w("You", t.label), w("Foe", t.label)) + 1f,
         col = maxOf(w("0000", t.numberDense), w("32 SP", t.caption)) + 1f,
         you = Dense.glyph.value + 2f + w("+" + "8".repeat(youChars - 1), t.numberDense) + 1f,
         // A typical long name ("Mega Garchomp", 13 letters) on one line; longer ones end in a middle "…".
@@ -199,65 +204,77 @@ fun SpeedContent(
     val symbolDp = typeIconSide(ChipSize.Symbol.symbol).value
     val widths = remember(chars, type, density, state.roster, symbolDp) { measureWidths(measurer, type, name, density, chars, state.roster, symbolDp) }
     val pinned = state.pinned != null
+    // The bottom bar's measured height: the list leaves room for it (and nothing when there is no bar).
+    var barPx by remember { mutableIntStateOf(0) }
+    val barShown = tierBarActions(i.teamMode, pinned, state.teams.isNotEmpty()).isNotEmpty()
+    val barDp = if (barShown) with(density) { barPx.toDp() } else 0.dp
+    val side = Modifier.padding(horizontal = pad)
     BoxWithConstraints(modifier.fillMaxSize()) {
         // The You column only takes room while something is pinned; pinning may drop a column once (owner: fine).
         val spec = tableSpec((maxWidth - pad * 2).value, labels.size, widths.rank, widths.col, if (pinned) widths.you else 0f, widths.nameMin, sprite.value)
         val table = Table(spec, widths, labels, pinned)
         HelpInTopBar(SPEED_HELP)
+        // Rows span the screen (their lines too); the controls take the side padding themselves.
         LazyColumn(
             Modifier.fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(start = pad, end = pad, bottom = Spacing.lg),
+            contentPadding = PaddingValues(bottom = barDp + Spacing.lg),
         ) {
-            // Controls: three short lines at most, so the table starts in the top third.
             item {
-                Column(Modifier.padding(top = Spacing.sm, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // The stat tabs stay in My team too (review: stuck on Speed); another stat leaves My team, which is Speed only.
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        StatPicker(
-                            StatKind.entries.map { it.label }, StatKind.entries.map { "Rank by ${it.spoken}" }, i.kind.ordinal,
-                            { actions.onKind(StatKind.entries[it]) }, Modifier.weight(1f),
-                        )
-                    }
-                    // A team is at most six rows, so it needs no search.
-                    if (!i.teamMode) SearchAndTypes(i.query, i.types, actions::onQuery) { typePicker = true }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        if (spe) ModifiersButton(modifierSummary(i), Modifier.weight(1f)) { modsOpen = true } else Spacer(Modifier.weight(1f))
-                        PixelFilterChip("My team", i.teamMode, { actions.onTeamMode(!i.teamMode) })
+                    StatPicker(
+                        StatKind.entries.map { it.label }, StatKind.entries.map { "Rank by ${it.spoken}" }, i.kind.ordinal,
+                        { actions.onKind(StatKind.entries[it]) },
+                    )
+                    Column(side.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        // A team is at most six rows, so it needs no search.
+                        if (!i.teamMode) PixelSearchBar(i.query, actions::onQuery, "Search Pokémon", Modifier.fillMaxWidth())
+                        val filters = tierFilters(i.kind, i.teamMode)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+                            filters.forEach { f ->
+                                when (f) {
+                                    TierFilter.TYPES -> TypeFilterButton(i.types, { typePicker = true })
+                                    TierFilter.MODIFIERS -> ModifiersButton(modifierSummary(i), if (filters.size > 1) Modifier.weight(1f) else Modifier) { modsOpen = true }
+                                    TierFilter.MY_TEAM -> PixelFilterChip("My team", i.teamMode, { actions.onTeamMode(!i.teamMode) })
+                                }
+                            }
+                        }
                     }
                 }
             }
             if (i.teamMode) {
                 // No team: the toggles would do nothing, so only the way to make one shows.
                 if (state.teams.isEmpty()) item {
-                    EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.") {
-                        PixelButton("New team", onOpenTeams, icon = PixelIcons.plus, spokenText = "Create a team")
+                    Box(side) {
+                        EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.") {
+                            PixelButton("New team", onOpenTeams, icon = PixelIcons.plus, spokenText = "Create a team")
+                        }
                     }
                 } else {
                     // Selection comes from the resolved team, so a deleted team never stays highlighted.
-                    item { TeamPickerRow(state.teams, state.team?.id, actions::onTeam, Modifier.padding(bottom = Spacing.sm)) }
-                    stickyHeader {
-                        Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp)) {
-                            PinnedHeader(state, table, onAdjust = { adjust = true }, onPick = { picker = true }, emptyLabel = "Pick opponent", emptySpoken = "Pick the opponent")
-                        }
+                    item { TeamPickerRow(state.teams, state.team?.id, actions::onTeam, side.padding(top = Spacing.sm, bottom = Spacing.sm)) }
+                    // My team: the foe row sticks only while one is pinned.
+                    if (pinned) stickyHeader {
+                        Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) { PinnedHeader(state, table) }
                     }
                     if (state.teamRows.isEmpty()) item {
-                        Text("This team has no Pokémon yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("This team has no Pokémon yet.", side, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     // No keys: a team may hold the same species twice.
-                    itemsIndexed(state.teamRows) { idx, r -> TeamSpeedRowView(r, idx, openId) }
+                    items(state.teamRows) { r -> TeamSpeedRowView(r, openId) }
                 }
             } else {
                 stickyHeader {
-                    // Opaque, so rows never show through; the pinned row, then the column header.
+                    // Opaque, so rows never show through; the column header, then the pinned You row under it.
                     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 4.dp)) {
-                        PinnedHeader(state, table, onAdjust = { adjust = true }, onPick = { picker = true })
                         // Trick Room forces turn order (slowest first), so the sort toggle then reads "Slowest first" and is off.
                         val forced = spe && i.trickRoom
                         ColumnHeader(table) { SortToggle(i.lowestFirst || forced, forced) { actions.onLowestFirst(!i.lowestFirst) } }
+                        PinnedHeader(state, table)
                     }
                 }
                 if (state.entries.isEmpty()) item {
-                    EmptyState(BittoPose.NoResults, "No Pokémon match", "Try a different name or clear a type filter.")
+                    Box(side) { EmptyState(BittoPose.NoResults, "No Pokémon match", "Try a different name or clear a type filter.") }
                 }
                 var rank = 0
                 val ranks = state.entries.map { if (it is SpeedEntry.Tier) ++rank else 0 }
@@ -269,6 +286,10 @@ fun SpeedContent(
                 }
             }
         }
+        TiersBottomBar(
+            state, onPick = { picker = true }, onAdjust = { adjust = true }, onUnpin = { actions.onPin(null) },
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barPx = it.height },
+        )
     }
     if (adjust && state.pinned != null) AdjustSheet(state, actions, onPick = { adjust = false; picker = true }, onDismiss = { adjust = false })
     // Saveable flags can come back after process death: only reopen a sheet that still has something to show.
@@ -289,6 +310,7 @@ internal val SPEED_HELP = HelpTopic(
     lines = listOf(
         "Every Pokémon's stat at level 50: with 0 SP, with 32 SP, and Max (32 SP and a +10% nature). On narrow screens only Max shows; TalkBack reads all three.",
         "Tap a Pokémon to open its page. Hold it to compare it as You.",
+        "Compare Pokémon at the bottom picks one to compare; once one is pinned, the bar has Change, Adjust and Unpin.",
         "My team puts your team in Speed order against an opponent you pick (Foe). It is Speed only: pick another stat to leave it.",
         "The You column is yours minus that Pokémon (its Max). The arrow points up when yours is higher or faster and down when lower or slower.",
         "Green means yours moves first (or has more); red means it moves after (or has less). In Trick Room the slower Pokémon moves first, so a down arrow turns green and an up arrow red.",
@@ -317,36 +339,23 @@ private val StatKind.spoken get() = when (this) {
 private fun GroupLabel(text: String) =
     Text(text, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-/** Search and the type filter side by side when the search keeps room for its hint; stacked at large text on narrow phones. */
-@Composable
-private fun SearchAndTypes(query: String, types: Set<String>, onQuery: (String) -> Unit, onTypes: () -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val half = maxWidth * 0.45f
-    if (maxWidth.value / LocalDensity.current.fontScale >= 320f) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelSearchBar(query, onQuery, "Search Pokémon", Modifier.weight(1f))
-            TypeFilterButton(types, onTypes, Modifier.widthIn(max = half))
-        }
-    } else Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        PixelSearchBar(query, onQuery, "Search Pokémon")
-        TypeFilterButton(types, onTypes)
-    }
-}
-
 /** "Modifiers: Rain · Scarf · +1 ⌄" in one compact control; the chips live in [ModifiersSheet]. */
 @Composable
 private fun ModifiersButton(summary: String, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val on = summary != "None"
     PixelSurface(
-        modifier.semantics { contentDescription = "Modifiers: $summary. Change" }, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = Dense.chipTile,
+        modifier.semantics { contentDescription = "Modifiers: $summary. Change" }, shape = PixelShapes.c4, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
+        // Gold only while a modifier is on (selection), with the ink edge so it is not colour alone.
+        if (on) SelectedEdge(PixelShapes.c4)
         Row(
             Modifier.align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Modifiers:", style = MaterialTheme.pokiType.label, maxLines = 1)
-            Text(summary, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label.forLabel(summary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Modifiers", style = MaterialTheme.pokiType.label, maxLines = 1)
+            Text(summary, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             PixelIcon(PixelIcons.chevronDown, null)
         }
     }
@@ -456,7 +465,7 @@ private fun RowShell(
     Row(
         modifier.fillMaxWidth()
             .then(if (edge != null) Modifier.drawBehind { drawRect(edge, size = Size(3.dp.toPx(), size.height)) } else Modifier)
-            .padding(horizontal = T_PAD.dp),
+            .padding(horizontal = screenPadding() + T_PAD.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (table.spec.showRank) {
@@ -474,12 +483,10 @@ private fun RowShell(
 /** The sticky header row: column names right-aligned over their columns, a hairline under it; the sort toggle over the names. */
 @Composable
 private fun ColumnHeader(table: Table, lead: @Composable () -> Unit) {
-    val line = MaterialTheme.colorScheme.outlineVariant
+    val line = MaterialTheme.colorScheme.outline
     RowShell(
         table,
-        Modifier.heightIn(min = 48.dp).drawBehind {
-            drawRect(line, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx()))
-        },
+        Modifier.heightIn(min = 40.dp).rowLine(line), // the sort toggle keeps its own 48dp target
         edge = null, rank = { Caption("#", Modifier.clearAndSetSemantics {}) }, sprite = {}, name = { lead() },
         cells = {
             // The captions are read with each row's values, so TalkBack skips them here.
@@ -508,11 +515,10 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
     val order = e.vsPinned
     val diff = e.diff?.takeIf { order != null }
     val spoken = tierSpoken(e, boosted) + (if (order != null && diff != null) " " + diffSpoken(diff, order, r.kind, e.tie) else "")
-    val zebra = if (rank % 2 == 0) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent
     val valueColor = if (boosted) MaterialTheme.colorScheme.primary else Color.Unspecified
     RowShell(
         table,
-        Modifier.heightIn(min = LocalDenseTokens.current.spriteRowMin).background(zebra)
+        Modifier.heightIn(min = LocalDenseTokens.current.spriteRowMin).rowLine(MaterialTheme.colorScheme.outlineVariant)
             .combinedClickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}", onLongClickLabel = "Compare as You", onLongClick = { onPin(s.id) }, onClick = { onOpen(s.id) })
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         edge = null,
@@ -555,7 +561,7 @@ private fun BoostMark() = Text(
 @Composable
 private fun Value(v: Int, widthDp: Float, bold: Boolean, color: Color = Color.Unspecified) = Text(
     v.toString(), Modifier.width(widthDp.dp), style = MaterialTheme.pokiType.numberDense, color = color, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
-    fontWeight = if (bold) FontWeight.SemiBold else null,
+    fontWeight = if (bold) FontWeight.Bold else null,
 )
 
 /** What TalkBack reads for a row: name, types, every benchmark (hidden columns too) and, when modified, the unmodified value. */
@@ -603,21 +609,14 @@ private fun DiffCell(diff: Int, order: Order) {
 }
 
 /**
- * The sticky "You" row, styled as a table row with an accent edge: "You" in the rank slot, sprite, name over the meta line, the
- * value in the Max column and the Adjust icon button in the You column. Empty: a compact button to pick one.
+ * The sticky "You" row, styled as a table row with an accent edge: "You" in the rank slot, sprite, name over the meta line and the
+ * value in the Max column. It shows only while something is pinned; Compare, Change, Adjust and Unpin are in the bottom bar.
  */
 @Composable
-private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit, onPick: () -> Unit, emptyLabel: String = "Compare Pokémon", emptySpoken: String = "Compare a Pokémon") {
+private fun PinnedHeader(state: SpeedUiState, table: Table) {
     val pin = state.inputs.pin
     val sp = state.pinned
-    if (pin == null || sp == null) {
-        WithHint(
-            { PixelButton(emptyLabel, onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = emptySpoken) },
-            { Text("or hold a row", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) },
-            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-        )
-        return
-    }
+    if (pin == null || sp == null) return
     val c = MaterialTheme.colorScheme
     val summary = pinSummary(displayName(sp), state.inputs.kind, pin, state.pinnedValue, state.pinRush)
     val second = state.metaLine ?: pinConfigParts(state.inputs.kind, pin, state.pinRush).joinToString(" · ")
@@ -643,9 +642,7 @@ private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit
             if (before > 0) Spacer(Modifier.width((before * (table.w.col + T_COL_GAP)).dp))
             Value(state.pinnedValue, table.w.col, bold = true)
             Spacer(Modifier.width(T_COL_GAP.dp))
-            Box(Modifier.width(table.w.you.dp), contentAlignment = Alignment.CenterEnd) {
-                PixelIconButton(PixelIcons.settings, "Adjust ${displayName(sp)}", onAdjust)
-            }
+            Spacer(Modifier.width(table.w.you.dp)) // the You cell stays empty
         },
     )
 }
@@ -673,12 +670,11 @@ private fun PinnedMarker(e: SpeedEntry.Pinned, table: Table) {
 }
 
 @Composable
-private fun TeamSpeedRowView(r: TeamSpeedRow, index: Int, onOpen: (String) -> Unit) {
+private fun TeamSpeedRowView(r: TeamSpeedRow, onOpen: (String) -> Unit) {
     val s = r.species
-    val zebra = if (index % 2 == 1) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent
     Row(
-        Modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).background(zebra).clickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}") { onOpen(s.id) }
-            .semantics(mergeDescendants = true) { contentDescription = teamRowSpoken(r) }.padding(horizontal = T_PAD.dp),
+        Modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).rowLine(MaterialTheme.colorScheme.outlineVariant).clickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}") { onOpen(s.id) }
+            .semantics(mergeDescendants = true) { contentDescription = teamRowSpoken(r) }.padding(horizontal = screenPadding() + T_PAD.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SpriteSlot(s.spriteId, s.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)

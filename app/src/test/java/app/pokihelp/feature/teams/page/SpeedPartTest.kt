@@ -128,4 +128,14 @@ class SpeedPartTest {
         val top = speedPart(AnalysisInput(data, emptySet(), teamOf(garchomp).slots, true, null, Foes.Top(listOf("pelipper"))))
         assertEquals(TurnOne.NONE, top.turnOne) // a top list is not who leads
     }
+
+    @Test fun speedRowWhoSaysYoursOrFoe() {
+        val p = speedPart(AnalysisInput(data, emptySet(), teamOf(garchomp).slots, true, null, Foes.Top(listOf("sneasler"))))
+        val rows = speedOrder(p.lines, SpeedSwitches(), p.turnOne)
+        val mine = rows.first { it.line.slot != null }
+        val foe = rows.first { it.line.species.id == "sneasler" }
+        assertTrue(speedRowWho(mine).startsWith("Yours"))
+        assertTrue(speedRowWho(foe).startsWith("Foe"))
+        assertEquals("Foe", speedRowWho(mine.copy(line = mine.line.copy(slot = null), details = emptyList())))
+    }
 }

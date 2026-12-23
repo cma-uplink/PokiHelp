@@ -1,5 +1,8 @@
 package app.pokihelp.core.domain.brain
 
+import org.junit.Assert.assertFalse
+import java.io.File
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Stats
@@ -161,6 +164,11 @@ class TeamBrainTest {
         assertTrue(held.fixes.berries.isEmpty())
     }
 
+    @Test fun berryReasonsCountWeaknessesInTheRightNumber() {
+        assertEquals("1 Rock weakness", typeWeaknesses(1, "Rock"))
+        assertEquals("3 Rock weaknesses", typeWeaknesses(3, "Rock"))
+    }
+
     @Test fun weaknessAbilityFixAndChosenTypeAlwaysListed() {
         val w = b.weakness(six(mon("snorlax", "bodyslam", ability = "immunity"), mon("garchomp", "earthquake")), "Fire")
         assertTrue("Fire" in w.teamWeakTypes)
@@ -301,11 +309,23 @@ class TeamBrainTest {
     @Test fun theBrainHasNoUsageInput() {
         // BrainContext is all a brain sees: the sample's usage numbers (ladderUsage, brought, winRate) cannot reach it.
         val fields = BrainContext::class.java.declaredFields.map { it.name.lowercase() }
-        assertTrue(fields.none { "usage" in it || "winrate" in it || "brought" in it })
+        assertTrue(fields.none { "winrate" in it || "brought" in it || "ladderusage" in it })
+        assertEquals(listOf("usagefor"), fields.filter { "usage" in it }) // the one usage input: SlotUsage from Battle Data or Smogon, never the sample's numbers
         val a = BrainFixtures.fresh()
         val c = BrainFixtures.fresh()
         assertEquals(a.score(sun), c.score(sun))
         assertEquals(a.checklist(sun), c.checklist(sun))
         assertEquals(a.strongPicks(5), c.strongPicks(5))
     }
+
+    @Test fun brainThreatsAndLabelsComeFromTheContext() {
+        val t = BrainThreats(listOf(mon("garchomp", "earthquake", "dragonclaw")), "Smogon top 12", "Smogon · Reg M-D · Nov 2026", false)
+        val b = DefaultTeamBrain(BrainContext(data, false, emptyList(), BrainFixtures.meta, threats = t))
+        assertEquals(listOf("garchomp"), b.threats.map { it.id })
+        val a = b.buildFor(six(mon("weavile", "iceshard")), 0)
+        assertEquals(listOf("Threats: Smogon · Reg M-D · Nov 2026"), a.sources)
+        assertTrue((a.moves.flatMap { it.reasons } + a.natureReasons + a.spReasons).none { "(Sample)" in it.text || "sample threat" in it.text }) }
+
+    @Test fun noHardCodedSampleInBrainText() { fun src(f: String) = File("src/main/java/app/pokihelp/core/domain/brain/$f").readText()
+        for (f in listOf("BuildAdvisor.kt", "ItemAdvisor.kt", "Checklist.kt", "DefaultTeamBrain.kt")) { assertFalse(f, "(Sample)" in src(f)); assertFalse(f, "sample threat" in src(f)) } }
 }

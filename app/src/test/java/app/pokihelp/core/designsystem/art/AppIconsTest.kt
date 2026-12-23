@@ -2,21 +2,23 @@ package app.pokihelp.core.designsystem.art
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.feature.pro.ProTool
-import app.pokihelp.feature.pro.icon
+import app.pokihelp.feature.pro.meaning
 import app.pokihelp.ui.Routes
 import app.pokihelp.ui.titleIconFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Collections
 import java.util.IdentityHashMap
 
 /** Spec F5: one icon per meaning, and every tool its own icon. */
 class AppIconsTest {
-    @Test fun everyMeaningHasAnIcon() = assertEquals(IconMeaning.entries.toSet(), AppIcons.all.keys)
+    @Test fun everyMeaningHasAnIcon() = IconMeaning.entries.forEach {
+        assertNotNull(it.name, AppIcons.get(it, false)); assertNotNull(it.name, AppIcons.get(it, true))
+    }
 
     /** Keys grouped by the very same icon object (identity, not equality), keeping only the groups that share one. */
     private fun <K> sharing(pairs: List<Pair<K, ImageVector>>): List<List<K>> {
@@ -26,28 +28,37 @@ class AppIconsTest {
     }
 
     @Test fun oneIconPerMeaning() =
-        assertEquals("meanings sharing one icon", emptyList<List<IconMeaning>>(), sharing(AppIcons.all.toList()))
+        assertEquals("meanings sharing one icon", emptyList<List<IconMeaning>>(), sharing(IconMeaning.entries.map { it to AppIcons.get(it, false) }))
+
+    @Test fun oneDarkIconPerMeaning() =
+        assertEquals("meanings sharing one icon", emptyList<List<IconMeaning>>(), sharing(IconMeaning.entries.map { it to AppIcons.get(it, true) }))
 
     @Test fun everyToolHasItsOwnIcon() {
-        assertEquals("tools sharing one icon", emptyList<List<ProTool>>(), sharing(ProTool.entries.map { it to it.icon }))
-        val icons = Collections.newSetFromMap(IdentityHashMap<ImageVector, Boolean>()).apply { ProTool.entries.forEach { add(it.icon) } }
-        assertEquals(ProTool.entries.size, icons.size)
+        assertEquals("tools sharing one icon", emptyList<List<ProTool>>(), sharing(ProTool.entries.map { it to AppIcons.get(it.meaning, false) }))
+        assertEquals(ProTool.entries.size, ProTool.entries.map { it.meaning }.toSet().size)
     }
 
-    /** Registry voxels drawn in a button or a sheet row keep their colours: PixelIcon tints only one-colour glyphs. */
-    @Test fun voxelsKeepTheirColoursAsGlyphs() = VoxelIcons.all.forEach { (n, v) -> assertTrue(n, PixelIcons.isColoured(v)) }
+    /** The new icons are coloured art: a registry icon in a button or a sheet row keeps its colours (PixelIcon tints only one-colour glyphs). */
+    @Test fun newIconsKeepTheirColoursAsGlyphs() = WardekoIcons.all.forEach { assertTrue(it.name, PixelIcons.isColoured(it)) }
 
     @Test fun toolsDontBorrowTabIcons() {
-        val tabs = listOf(VoxelIcons.home, VoxelIcons.dex, VoxelIcons.calc, VoxelIcons.teams, VoxelIcons.meta)
+        val tabs = listOf(IconMeaning.Home, IconMeaning.Dex, IconMeaning.Calc, IconMeaning.Teams, IconMeaning.Meta)
         // The damage calc is the Calc tab itself, so it keeps the tab's icon.
-        assertSame(VoxelIcons.calc, ProTool.CALC.icon)
-        (ProTool.entries - ProTool.CALC).forEach { t -> assertFalse("${t.name} borrows a tab icon", tabs.any { it === t.icon }) }
+        assertEquals(IconMeaning.Calc, ProTool.CALC.meaning)
+        (ProTool.entries - ProTool.CALC).forEach { t -> assertFalse("${t.name} borrows a tab icon", t.meaning in tabs) }
     }
 
-    /** Spec F5: voxel at 28dp for destinations and tools. */
-    @Test fun everyToolIsAVoxel() = ProTool.entries.forEach { t -> assertTrue(t.name, VoxelIcons.all.values.any { it === t.icon }) }
+    @Test fun everyToolHasADrawnGrid() = ProTool.entries.forEach { t -> assertNotNull(t.name, gridFor(t.meaning)) }
 
-    @Test fun lookupReadsTheRegistry() = IconMeaning.entries.forEach { assertSame(it.name, AppIcons.all.getValue(it), AppIcons[it]) }
+    @Test fun lightAndDarkAreTheirOwnArt() = IconMeaning.entries.filter { gridFor(it) != null }.forEach { m ->
+        assertNotSame(m.name, AppIcons.get(m, false), AppIcons.get(m, true))
+        assertTrue(AppIcons.get(m, false).name.endsWith("-light")); assertTrue(AppIcons.get(m, true).name.endsWith("-dark"))
+    }
+
+    @Test fun actionsStayOneColourGlyphs() {
+        assertEquals(PixelIcons.plus, AppIcons.get(IconMeaning.Add, true)); assertEquals(PixelIcons.refresh, AppIcons.get(IconMeaning.Update, false))
+        assertEquals(PixelIcons.restore, AppIcons.get(IconMeaning.Restore, true))
+    }
 
     /** Spec F5: a detail page's title shows no icon. */
     @Test fun detailScreensHaveNoTitleIcon() = listOf(Routes.ABILITY, Routes.ITEM, Routes.MOVE).forEach { assertNull(it, titleIconFor(it)) }
@@ -60,10 +71,10 @@ class AppIconsTest {
             Routes.TRACKER to ProTool.TRACKER, Routes.REPLAY to ProTool.REPLAY, Routes.OPTIMIZER to ProTool.OPTIMIZER,
             Routes.MASS_CALC to ProTool.MASS_CALC, Routes.KO_ODDS to ProTool.KO_ODDS, Routes.TEAM_SHEET to ProTool.TEAM_SHEET,
             Routes.MATCHES to ProTool.MATCH_LOG, Routes.SEASONS to ProTool.SEASONS, Routes.DRILLS to ProTool.DRILLS,
-        ).forEach { (route, tool) -> assertSame(route, tool.icon, titleIconFor(route)) }
+        ).forEach { (route, tool) -> assertEquals(route, tool.meaning, titleIconFor(route)) }
         mapOf(
             Routes.SETTINGS to IconMeaning.Settings, Routes.PRO to IconMeaning.AllTools, Routes.MATCH_STATS to IconMeaning.MatchStats,
             Routes.REGULATION to IconMeaning.Regulation,
-        ).forEach { (route, m) -> assertSame(route, AppIcons[m], titleIconFor(route)) }
+        ).forEach { (route, m) -> assertEquals(route, m, titleIconFor(route)) }
     }
 }

@@ -34,16 +34,19 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.QueryFilter
@@ -92,8 +95,28 @@ fun rememberRecentSearches(): RecentSearchesState {
     )
 }
 
+/** The example searches, each a known filter: the search page shows them as buttons and [SEARCH_HINT] as one line. */
+val SEARCH_TIPS = listOf("type:fire", "speed>100", "move:protect", "ability:intimidate")
+
 /** One-line syntax hint, shown with recent searches and in the filter sheet. */
-const val SEARCH_HINT = "Try: type:fire speed>100 move:protect ability:intimidate"
+val SEARCH_HINT = "Try: " + SEARCH_TIPS.joinToString(" ")
+
+/** The tips as buttons: a tap searches for it. Each is a raised tile at least [LocalDenseTokens]' chip height, 48dp to hit. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SearchTipChips(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    val t = MaterialTheme.pokiType
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        SEARCH_TIPS.forEach { tip ->
+            PixelSurface(
+                Modifier.asButton("Search for $tip") { onPick(tip) }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
+                contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = { onPick(tip) }, tileHeight = LocalDenseTokens.current.chipTile,
+            ) {
+                Text(tip, Modifier.align(Alignment.Center).padding(horizontal = 10.dp, vertical = 4.dp), style = t.numberDense)
+            }
+        }
+    }
+}
 
 /** Filters found in the query as chips; tapping one removes its text. Unknown values get a warning icon and word. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -101,12 +124,14 @@ const val SEARCH_HINT = "Try: type:fire speed>100 move:protect ability:intimidat
 fun SearchFilterChips(filters: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, modifier: Modifier = Modifier) {
     if (filters.isEmpty()) return
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        filters.forEach { f ->
-            val unknown = f is QueryFilter.Unknown
-            PixelFilterChip(
-                f.label, false, { onRemove(f) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f) },
-                leading = { PixelIcon(if (unknown) PixelIcons.warn else PixelIcons.cross, null) },
-            )
+        LabelGroup(filters.map { it.label }) {
+            filters.forEach { f ->
+                val unknown = f is QueryFilter.Unknown
+                PixelFilterChip(
+                    f.label, false, { onRemove(f) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f) },
+                    leading = { PixelIcon(if (unknown) PixelIcons.warn else PixelIcons.cross, null) },
+                )
+            }
         }
     }
 }
@@ -136,18 +161,18 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
                 PixelIcon(PixelIcons.clock, null)
                 Text(q, Modifier.weight(1f), style = t.bodyLarge)
             }
-            DashedDivider()
+            PixelDivider()
         }
     }
 }
 
-/** The Dex's "?" sheet: how the chip bar and the typed filters work. */
+/** The Dex's "?" sheet: how Sort, Filters and the typed filters work. */
 val DEX_HELP = HelpTopic(
     "Dex filters",
     listOf(
-        "Type, Stat, Move and Ability each open a small picker. Owned keeps only the Pokémon you marked, Favourites the ones you starred.",
-        "Every filter you add shows as a chip under the search box. Tap a chip to remove it.",
-        "You can also type filters straight into the search box.",
+        "Sort changes the order: number, name, base stat total or Speed.",
+        "Filters adds a type, a stat, a move or an ability, or shows only your Pokémon or favourites. What is on shows as chips under the search box; tap a chip to remove it.",
+        "You can type filters too, like spe>100 or move:trick room.",
     ),
     "Speed at least 100, then Ability Intimidate: fast Pokémon that can have Intimidate. Typed: spe>=100 ability:intimidate",
 )
@@ -182,7 +207,7 @@ private fun OnNow(on: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, onClea
             Text(f.label, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
             PixelIconButton(PixelIcons.cross, "Remove filter: ${f.label}", { onRemove(f) })
         }
-        DashedDivider()
+        PixelDivider()
     }
     if (on.size > 1) PixelButton("Remove all", onClear, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
 }
@@ -234,7 +259,7 @@ private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: Str
     BasicTextField(
         value, onValueChange,
         modifier.heightIn(min = Dense.searchHeight).semantics { contentDescription = label }
-            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
         textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface, textAlign = TextAlign.Center), singleLine = true,
         cursorBrush = SolidColor(c.onSurface), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
@@ -305,7 +330,7 @@ fun NameFilterSheet(
                 PixelIcon(PixelIcons.plus, null)
                 Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
             }
-            DashedDivider()
+            PixelDivider()
         }
     }
 

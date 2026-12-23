@@ -5,12 +5,13 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.brain.Fix
 import app.pokihelp.core.domain.brain.MemberExposure
 import app.pokihelp.core.domain.brain.ThreatHit
 import app.pokihelp.core.domain.brain.WeaknessDetail
 import app.pokihelp.feature.calc.formatRange
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.slotWithMove
 import java.util.Locale
@@ -95,7 +96,7 @@ fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
             val sp = s.speciesId?.let(data.speciesById::get)?.takeIf { fix.moveId in it.learnset } ?: return null
             val move = data.movesById[fix.moveId]?.takeIf { it.id !in s.moves } ?: return null
             val index = fix.replaceIndex ?: s.moves.indexOfFirst { it == null }.takeIf { it >= 0 } ?: return null
-            if (index !in 0 until MOVES_PER_SLOT) return null
+            if (index !in 0 until MOVES_PER_SLOT || index in s.keep) return null // a kept place since the fix was made: stale
             Applied(with(fix.slot, slotWithMove(s, index, move.id)), "Taught ${move.name} to ${displayName(sp)}")
         }
         is Fix.SetAbility -> {
@@ -108,12 +109,15 @@ fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
     }
 }
 
+/** The tag on the Threats card: "Sample" only when the threats truly are sample (or unknown), else the real source's short name. */
+fun threatsTagLabel(t: BrainThreats?): String = if (t == null || t.isSample) "Sample" else t.short
+
 /** What the weakness screen shows. */
 sealed interface WeaknessUi {
     data object Loading : WeaknessUi
     data class Problem(val title: String, val body: String) : WeaknessUi
     /** [hasMeta]: false when no sample teams could be read; the threats card then says so. */
-    data class Ready(val team: Team, val detail: WeaknessDetail, val chips: List<String>, val hasMeta: Boolean) : WeaknessUi
+    data class Ready(val team: Team, val detail: WeaknessDetail, val chips: List<String>, val hasMeta: Boolean, val threats: BrainThreats? = null) : WeaknessUi
 }
 
 /** Spec 7.3 edge cases, in order; null means "analyse [type] for [team]". */

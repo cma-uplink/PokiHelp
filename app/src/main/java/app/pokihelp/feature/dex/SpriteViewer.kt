@@ -41,6 +41,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -104,12 +105,12 @@ private fun SpriteViewerContent(data: GameData, species: Species, openShiny: Boo
                 SpriteSlot(form.spriteId, form.types.first(), tile, shiny = shiny, contentDescription = if (shiny) "$name, shiny" else name, uncropped = true)
                 SegmentedControl(listOf("Normal", "Shiny"), if (shiny) 1 else 0, { shiny = it == 1 }, Modifier.fillMaxWidth())
                 if (forms.size > 1) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    forms.forEach { f ->
+                    LabelGroup(forms.map { f -> viewerFormLabel(f) + if (f.isUpcoming) " · Upcoming" else "" }) { forms.forEach { f ->
                         PixelFilterChip(
                             viewerFormLabel(f) + if (f.isUpcoming) " · Upcoming" else "", f.id == form.id, { formId = f.id },
                             leading = if (f.isUpcoming) ({ PixelIcon(PixelIcons.clock, null) }) else null,
                         )
-                    }
+                    } }
                 }
             }
         }

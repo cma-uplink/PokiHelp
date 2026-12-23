@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams
 
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.Role
@@ -21,6 +22,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.feature.calc.FitText
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -50,7 +55,6 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -59,7 +63,6 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.teams.share.ShareIcons
@@ -68,6 +71,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 
 /** The app's stepped text box: [label] is what TalkBack hears, [placeholder] shows while empty. */
 @Composable
@@ -81,7 +86,7 @@ internal fun PixelTextBox(
     BasicTextField(
         value, onValueChange,
         modifier.fillMaxWidth().heightIn(min = if (singleLine) Dense.searchHeight else 96.dp).semantics { contentDescription = label }
-            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
         textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface), keyboardOptions = keyboardOptions,
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
@@ -120,13 +125,29 @@ internal fun shareShowdownText(context: Context, team: Team, data: GameData, onM
 }
 
 /** A folder's heading in My teams: name and team count, then (named folders only) one options button. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) {
+internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) =
     // The options button's 48dp target carries 6dp of air of its own.
-    SectionHeader(folder ?: "No folder", Modifier.padding(top = if (folder == null) Rhythm.section else Rhythm.section - 6.dp)) {
-        Text(if (count == 1) "1 team" else "$count teams", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (folder != null) PixelIconButton(ShareIcons.more, "Options for folder $folder", { onOptions(folder) })
+    TeamsGroupHeader(
+        folder ?: "No folder", count, folder?.let { { onOptions(it) } }, folder?.let { "Options for folder $it" },
+        Modifier.padding(top = if (folder == null) Rhythm.section else Rhythm.section - 6.dp),
+    )
+
+/**
+ * A group heading in My teams (frame 30, M14): the title in Inter on one line (it shrinks, then ends in "…"), the team count,
+ * and an unboxed options button whose 48dp target reaches into the screen padding. Min 40dp, 36dp for "No folder".
+ */
+@Composable
+internal fun TeamsGroupHeader(title: String, count: Int?, onOptions: (() -> Unit)?, optionsLabel: String?, modifier: Modifier = Modifier) {
+    val t = MaterialTheme.pokiType
+    Row(
+        modifier.fillMaxWidth().heightIn(min = if (count != null && onOptions == null) 36.dp else 40.dp)
+            .padding(bottom = if (onOptions != null) 4.dp else Rhythm.header),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        FitText(title, t.body, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.SemiBold)
+        if (count != null) Text(if (count == 1) "1 team" else "$count teams", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        if (onOptions != null) PixelIconButton(ShareIcons.more, optionsLabel ?: "Options for $title", onOptions, Modifier.offset(x = 12.dp), boxed = false)
     }
 }
 
@@ -139,8 +160,10 @@ internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Move $teamName", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                PixelFilterChip("No folder", current == null, { onMove("") })
-                folders.forEach { f -> PixelFilterChip(f, current == f, { onMove(f) }) }
+                LabelGroup(listOf("No folder") + folders) {
+                    PixelFilterChip("No folder", current == null, { onMove("") })
+                    folders.forEach { f -> PixelFilterChip(f, current == f, { onMove(f) }) }
+                }
             }
             PixelText("New folder")
             PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "New folder name", "Folder name")
@@ -218,7 +241,7 @@ internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)
     onBackup?.let {
         SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites and settings to a file.", it)
     },
-    onRestore?.let { SheetAction("Restore", AppIcons[IconMeaning.Restore], "Bring them back from a backup file. What you saved on this phone stays.", it) },
+    onRestore?.let { SheetAction("Restore", IconMeaning.Restore, "Bring them back from a backup file. What you saved on this phone stays.", it) },
 )
 
 /** Under "Teams couldn't be read": everything else can still be backed up and restored, and the teams can start over. */
@@ -242,7 +265,7 @@ internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspe
     PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Start fresh: $what")
     if (failed) Text("That didn't work. Nothing was changed.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.error)
     if (asking) ActionSheet("Start fresh: $what?", listOf(
-        SheetAction("Yes, start fresh", PixelIcons.cross, "This removes $removes from the app. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.") {
+        SheetAction("Yes, start fresh", PixelIcons.cross, "This removes $removes from the app. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.", null, destructive = true) {
             scope.launch { failed = !onStartFresh() }
         },
         SheetAction("No, leave it", PixelIcons.check, "Nothing changes.") {},

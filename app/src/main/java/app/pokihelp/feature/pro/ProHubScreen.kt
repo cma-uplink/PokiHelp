@@ -1,11 +1,13 @@
 package app.pokihelp.feature.pro
 
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalProMode
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,14 +36,14 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.drills.DRILLS_READY
@@ -50,8 +51,15 @@ import app.pokihelp.feature.export.SHEET_READY
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.ranked.RANKED_READY
 import app.pokihelp.feature.replay.REPLAY_READY
-import app.pokihelp.feature.teams.ActionSheet
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.pixelBorder
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
@@ -116,56 +124,111 @@ val ProTool.meaning: IconMeaning get() = when (this) {
     ProTool.DRILLS -> IconMeaning.Train
 }
 
-/** The tool's icon, from the registry: the same picture in All tools, Home, search and the tool's own title. */
-val ProTool.icon: ImageVector get() = AppIcons[meaning]
-
 /** All tools, route PRO. [onOpen] gets a route (a tab route such as Teams is the shell's to switch to). */
 @Composable
 fun ProHubScreen(data: GameData, onOpen: (String) -> Unit) {
     val container = LocalAppContainer.current
     val teams by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
-    ProHubContent(proHubSections(), teams?.teams.orEmpty(), onOpen)
+    ProHubContent(proHubSections(), teams?.teams.orEmpty(), onOpen, data = data)
 }
 
 @Composable
-fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, data: GameData? = null) {
     var pickTeam by rememberSaveable { mutableStateOf(false) }
     val pro = LocalProMode.current // Pro mode keeps the hub tighter
     val dense = LocalDenseTokens.current
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.sm, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.md else Rhythm.section),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = 4.dp, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.md else 8.dp),
     ) {
         sections.forEach { s ->
             Column(verticalArrangement = Arrangement.spacedBy(if (pro) dense.headerGap else 0.dp)) {
                 SectionHeader(s.title)
                 PixelCard {
-                    s.tools.forEach { tool ->
-                        ProToolRow(tool.icon, tool.title, tool.line) { tool.route?.let(onOpen) ?: run { pickTeam = true } }
+                    s.tools.forEachIndexed { i, tool ->
+                        if (i > 0) PixelDivider()
+                        ProToolRow(tool.meaning, tool.title, tool.line) { tool.route?.let(onOpen) ?: run { pickTeam = true } }
                     }
                 }
             }
         }
     }
     if (pickTeam) {
-        val actions = teams.map { t -> SheetAction(breakAfterHyphen(t.name), PixelIcons.teams) { onOpen(Routes.teamSheet(t.id)) } }
-            .ifEmpty { listOf(SheetAction("Make a team first", PixelIcons.plus, "Team sheets print a saved team.") { onOpen(Routes.TEAMS) }) }
-        ActionSheet("Team sheet for", actions) { pickTeam = false }
+        PixelBottomSheet(onDismissRequest = { pickTeam = false }, title = "Team sheet for") {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                if (teams.isEmpty()) {
+                    TeamSheetEmptyRow { pickTeam = false; onOpen(Routes.TEAMS) }
+                } else teams.forEachIndexed { i, t ->
+                    if (i > 0) PixelDivider()
+                    TeamSheetRow(t, data) { pickTeam = false; onOpen(Routes.teamSheet(t.id)) }
+                }
+            }
+        }
     }
 }
 
-/** A whole-row 48dp button: glyph, title, one line (wraps by words), chevron. Shared with the team editor's Pro tools card. */
+/** What TalkBack reads for a "Team sheet for" row: the team and who is on it. */
+internal fun teamSheetRowSpoken(name: String, members: List<String>): String =
+    "$name: ${if (members.isEmpty()) "no Pokémon yet" else members.joinToString(", ")}"
+
+/** One team: its name, then its six slots as sprites (a plus tile where a slot is empty; decorative, no semantics of its own). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ProToolRow(icon: ImageVector, title: String, line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun TeamSheetRow(team: Team, data: GameData?, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val species = team.slots.map { s -> s.speciesId?.let { data?.speciesById?.get(it) } }
+    val names = team.slots.mapNotNull { s -> s.speciesId?.let { id -> data?.speciesById?.get(id)?.name ?: id } }
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = teamSheetRowSpoken(team.name, names) }.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OneLineText(team.name, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            team.slots.forEachIndexed { i, s ->
+                val sp = species[i]
+                if (s.speciesId == null) {
+                    Box(Modifier.size(Sprites.inline).background(c.background, PixelShapes.c4).pixelBorder(color = c.outlineVariant, shape = PixelShapes.c4), contentAlignment = Alignment.Center) {
+                        PixelIcon(PixelIcons.plus, null, tint = c.onSurfaceVariant)
+                    }
+                } else Box(Modifier.background(c.surfaceContainerHigh, PixelShapes.c2)) {
+                    SpriteSlot(sp?.spriteId ?: s.speciesId, sp?.types?.firstOrNull() ?: "normal", Sprites.inline, shiny = s.shiny, contentDescription = null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TeamSheetEmptyRow(onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.rowMin).clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelIcon(PixelIcons.plus, null, tint = c.onSurface)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Make a team first", style = MaterialTheme.pokiType.cardTitle)
+            Text("Team sheets print a saved team.", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+        }
+    }
+}
+
+/** A whole-row 56dp button: 32dp glyph, title, one line (wraps by words), chevron. Shared with the team editor's Pro tools card. */
+@Composable
+internal fun ProToolRow(icon: IconMeaning, title: String, line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelImage(icon, Dense.glyphButton, null)
+        // A 32dp column keeps titles aligned in Pro mode, where the glyph is the smaller tile size.
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            AppIcon(icon, null, size = if (LocalProMode.current) AppIconSize.tile else AppIconSize.header)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.pokiType.cardTitle)
+            Text(title, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
             Text(line, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
         }
         PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)

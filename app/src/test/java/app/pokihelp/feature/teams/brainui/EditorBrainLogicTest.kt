@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
@@ -21,10 +22,11 @@ import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.teamOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -161,11 +163,20 @@ class EditorBrainLogicTest {
     }
 
     @Test fun useAllKeepsMovesInPlaceAndFillsTheRest() {
-        assertEquals(listOf("earthquake", "rockslide", "dragonclaw", "protect"), movesWith(listOf("earthquake", "swordsdance", "dragonclaw", null), listOf("earthquake", "rockslide", "protect", "dragonclaw")))
         assertEquals(1, moveTarget(TeamSlot(moves = listOf("a", null, null, null)), "b", null))
         assertEquals(0, moveTarget(TeamSlot(moves = listOf("a", "c", "d", "e")), "b", 0))
         assertNull(moveTarget(TeamSlot(moves = listOf("a", "c", "d", "e")), "b", null))
     }
+
+    @Test fun lockedMoveIsNeverChangedByUseAll() {
+        val cur = listOf("trickroom", "imprison", "protect", "expandingforce")
+        val ch = listOf(MoveSuggestion("psychic", 70.0, emptyList(), 3), MoveSuggestion("helpinghand", 40.0, emptyList(), 0))
+        assertEquals(listOf("trickroom", "imprison", "protect", "psychic"), useAll(cur, ch, keep = setOf(0)))
+        assertEquals(listOf("helpinghand", "imprison", "protect", "psychic"), useAll(cur, ch))
+        assertEquals(cur, useAll(cur, ch, keep = setOf(0, 1, 2, 3))) }
+    @Test fun useAllNeverDuplicatesAMove() {
+        assertEquals(listOf("psychic", "psychic", null, null), useAll(listOf("psychic", "psychic", null, null), listOf(MoveSuggestion("psychic", 1.0, emptyList(), 2))))
+        assertEquals(listOf("a", "b", null, null), useAll(listOf("a", null, null, null), listOf(MoveSuggestion("b", 1.0, emptyList(), 1), MoveSuggestion("c", 1.0, emptyList(), 1)))) }
 
     @Test fun suggestedItemsHideTakenItemsAndOtherSpeciesStonesAndSayWhoHoldsTheBetterOne() {
         val slots = teamOf(mon("garchomp", "earthquake", item = "choicescarf"), mon("charizard", "heatwave")).slots
@@ -216,5 +227,22 @@ class EditorBrainLogicTest {
         assertEquals("Graded against 12 tournament teams.", gradedAgainst(false, 12))
         val redirect = listOf(PartScore(Part.REDIRECTION, 0.0, 3.0, listOf(Reason("redirect:none", "No redirection", -3.0, Tone.BAD))))
         assertEquals(null, weakestWhy(TeamScore(70.0, redirect, null, 6)))
+    }
+
+    @Test fun gradeLinesNameTheThreatSource() {
+        assertEquals("Graded against Limitless top 8, 2–21 Dec.", gradedAgainst(BrainThreats(emptyList(), "Limitless top 8", "Limitless top 8, 2–21 Dec", false)))
+        assertEquals("Threats, Smogon top 12", brainThreatsLabel(BrainThreats(emptyList(), "Smogon top 12", "Smogon · Reg M-D · Nov 2026", false))) }
+
+    @Test fun theGradeTitleSplitsScoreAndLetter() {
+        assertEquals("68 of 100" to "Grade B", gradeTitle(gradeView(TeamScore(68.4, emptyList(), Grade.B, 6))))
+        val partial = gradeView(TeamScore(40.0, emptyList(), null, 4))
+        assertEquals(partial.headline to null, gradeTitle(partial))
+    }
+
+    @Test fun theTeamsRowOpensOnlyForGradedTeams() {
+        assertTrue(teamsRowOpens(BrainThreats(emptyList(), "Limitless top 8", "Limitless top 8, 2–21 Dec", false, fromTeams = true), 12))
+        assertFalse(teamsRowOpens(BrainThreats(emptyList(), "Battle Data top 12", "Battle Data · Doubles · updated 22 Dec 2026", false), 12))
+        assertFalse(teamsRowOpens(null, 12))
+        assertFalse(teamsRowOpens(BrainThreats(emptyList(), "Sample", "Sample teams, not real usage", true, fromTeams = true), 0))
     }
 }

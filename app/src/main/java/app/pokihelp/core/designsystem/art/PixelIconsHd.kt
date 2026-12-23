@@ -204,6 +204,16 @@ internal object PixelIconsHd {
         })
     }
 
+    /** A box open at the top right with an arrow leaving it: the link out of the app (the credit line). */
+    val externalLink by lazy {
+        u3("externalLink", shape(26, 26) { x, y ->
+            val box = (x == 0 && y in 0..25) || (y == 25 && x in 0..22) || (y == 0 && x in 0..9) || (x == 22 && y in 15..25)
+            val arrow = x + y == 25 && x >= 12
+            val head = (y == 0 && x in 16..25) || (x == 25 && y in 0..9)
+            box || arrow || head
+        })
+    }
+
     /** Magnifier: a 3px lens ring and a 5px handle to the bottom right. */
     val search by lazy {
         val lens = ring(21, 10.4, 7.4)
@@ -378,7 +388,7 @@ internal object PixelIconsHd {
         mapOf(
             "starFilled" to starFilled, "calc" to calc, "compare" to compare, "swap" to swap, "refresh" to refresh, "restore" to restore,
             "copy" to copy, "cross" to cross, "plus" to plus, "minus" to minus, "info" to info,
-            "home" to home, "dex" to dex, "teams" to teams, "meta" to meta, "search" to search, "settings" to settings,
+            "home" to home, "dex" to dex, "teams" to teams, "meta" to meta, "search" to search, "externalLink" to externalLink, "settings" to settings,
             "back" to back, "chevronDown" to chevronDown, "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown,
             "star" to star, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "warn" to warn, "sparkle" to sparkle, "bolt" to bolt, "flame" to flame, "shield" to shield,

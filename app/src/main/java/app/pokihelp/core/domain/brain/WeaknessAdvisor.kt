@@ -42,13 +42,15 @@ class WeaknessAdvisor(private val brain: DefaultTeamBrain) {
             val tm = memberFacts(data, threat) ?: return@mapNotNull null
             val move = tm.damaging.filter { it.type == type }.minWithOrNull(compareBy({ -it.power }, { it.id })) ?: return@mapNotNull null
             val team = brain.context.metaTeams.firstOrNull { mt -> mt.slots.any { it.speciesId == threat.speciesId } }?.name ?: ""
+            val src = brain.threatSource
+            val from = if (src.fromTeams && team.isNotEmpty()) (if (src.isSample) "$team sample team" else team) else src.short
             val hits = weak.map { (i, m) ->
                 val damage = damageOf(data, CalcInputs(tm.side(data, move.id).copy(intimidate = false), m.side(data, null), Field(doubles = brain.doubles)))
                 val ko = koOf(damage, sitrus = slots[i].item == "sitrusberry")
                 val immune = damage.effectiveness == 0.0
                 ThreatHit(i, damage.minPercent, damage.maxPercent, ko, verdictOf(ko, immune).kind, shortVerdict(ko, immune))
             }
-            ThreatUse(threat, team, move.id, hits)
+            ThreatUse(threat, team, move.id, hits, from)
         }.sortedWith(compareBy({ u -> -(u.hits.maxOfOrNull { it.maxPercent } ?: 0.0) }, { it.threat.speciesId }))
 
     private fun fixes(
@@ -81,7 +83,10 @@ class WeaknessAdvisor(private val brain: DefaultTeamBrain) {
                 .map { mv -> Triple(mv, threatTypes.count { brain.mult(mv.type, it) > 1.0 }, brain.builds.damageUtility(mv, emptyList(), m.form, m.ability, needs, false).value) }
                 .filter { it.second > 0 }.minWithOrNull(compareBy({ -it.second }, { -it.third }, { it.first.id }))
                 ?.let { (mv, n, _) ->
-                    val where = brain.builds.replaceIndices(m.slot, listOf(mv.id), emptySet(), needs)
+                    val where = brain.builds.replaceIndices(m.slot, listOf(mv.id), emptySet(), needs, locked = m.slot.keep)
+                    // No place for it (no free place and every move a role move or kept): drop the fix, never offer it with nowhere to go.
+                    // A free place always comes back from replaceIndices, so no answer means none is left.
+                    if (where[mv.id] == null) return@let null
                     Triple(n, i, Fix.AddMove(i, mv.id, where[mv.id], Reason("fix:move:${mv.id}:${m.id}", "${m.name} learns ${mv.name}: hits $n $type threat${if (n == 1) "" else "s"} super-effectively", 0.0, Tone.GOOD)))
                 }
         }.sortedWith(compareBy({ -it.first }, { it.second })).take(3).map { it.third }

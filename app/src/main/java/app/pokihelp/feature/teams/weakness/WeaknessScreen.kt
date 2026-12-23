@@ -3,7 +3,6 @@ package app.pokihelp.feature.teams.weakness
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +73,7 @@ import app.pokihelp.core.domain.brain.MemberExposure
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.ThreatUse
-import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.feature.teams.brainui.NotOwnedTag
 import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.WIDE_ACTION_ROW
@@ -131,12 +130,12 @@ internal fun WeaknessContent(
     ) {
         TypeChips(s.chips, type, onType)
         SectionCard("Your team") {
-            s.detail.members.forEach { m -> MemberRow(data, m, onOpenPokemon) }
+            s.detail.members.forEach { m -> MemberRow(data, m, s.team.slots.any { it.speciesId == m.speciesId && it.shiny }, onOpenPokemon) }
         }
-        SectionCard("Threats", trailing = { SampleTag() }) {
+        SectionCard("Threats", trailing = { SampleTag(label = threatsTagLabel(s.threats)) }) {
             when {
-                !s.hasMeta -> Body("No sample teams to check.")
-                s.detail.threats.isEmpty() -> Body("No sample threat carries a $type move.")
+                !s.hasMeta -> Body(if (s.threats?.isSample == false) "No threat usage to check yet." else "No sample teams to check.")
+                s.detail.threats.isEmpty() -> Body("No threat carries a $type move.")
                 else -> s.detail.threats.forEach { ThreatBlock(data, s, it, onOpenPokemon) }
             }
         }
@@ -165,7 +164,7 @@ private fun GameData.name(speciesId: String?) = speciesId?.let { displayName(thi
 /** Sprite, name and a tappable row that opens the Pokémon; [content] sits beside the name and drops under it when short of room. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: (() -> Unit)?, modifier: Modifier = Modifier, sub: String? = null, content: @Composable () -> Unit = {}) =
+private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: (() -> Unit)?, modifier: Modifier = Modifier, sub: String? = null, shiny: Boolean = false, content: @Composable () -> Unit = {}) =
     Row(
         modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
             .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open Pokémon", onClick = onOpen) else Modifier)
@@ -175,7 +174,7 @@ private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: 
             },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        SpriteSlot(species?.spriteId, species?.types?.first() ?: "Normal", Dense.listSprite, contentDescription = null)
+        SpriteSlot(species?.spriteId, species?.types?.first() ?: "Normal", Dense.listSprite, shiny = shiny, contentDescription = null)
         Column(Modifier.weight(1f)) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -189,7 +188,7 @@ private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: 
     }
 
 @Composable
-private fun MemberRow(data: GameData, m: MemberExposure, onOpenPokemon: (String) -> Unit) {
+private fun MemberRow(data: GameData, m: MemberExposure, shiny: Boolean, onOpenPokemon: (String) -> Unit) {
     val name = data.name(m.speciesId)
     val icon = when {
         m.multiplier == 0.0 -> PixelIcons.shield
@@ -197,8 +196,8 @@ private fun MemberRow(data: GameData, m: MemberExposure, onOpenPokemon: (String)
         m.multiplier == 1.0 -> PixelIcons.minus
         else -> PixelIcons.warn
     }
-    SpeciesRow(data.speciesById[m.speciesId], name, exposureSpoken(name, m), { onOpenPokemon(m.speciesId) }) {
-        StatusTag(exposureWords(m), icon, exposureTone(m.multiplier))
+    SpeciesRow(data.speciesById[m.speciesId], name, exposureSpoken(name, m), { onOpenPokemon(m.speciesId) }, shiny = shiny) {
+        StatusBadge(exposureWords(m), icon, exposureTone(m.multiplier))
     }
 }
 
@@ -209,7 +208,7 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
     val move = data.movesById[use.moveId]?.name ?: use.moveId
     val title = "${threat?.let(::displayName) ?: use.threat.speciesId.orEmpty()} · $move"
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val from = if (LocalMetaSource.current.isSample) "${use.metaTeamName} sample team" else use.metaTeamName
+        val from = use.from
         SpeciesRow(threat, title, "$title, from $from", threat?.let { { onOpenPokemon(it.id) } }, sub = from)
         if (use.hits.isEmpty()) Body("Nobody on your team is weak to it.")
         // A tight table: member · short KO badge · damage range (density pass; the full verdict is spoken). On a narrow

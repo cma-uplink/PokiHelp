@@ -38,6 +38,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.MoveRow
@@ -106,7 +107,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
         if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
+                SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, shiny = state.build.slot.shiny, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(displayName(species)), style = t.cardTitle)
                     TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
@@ -116,7 +117,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
             Text("Shown as \"${buildName(state.build, state.index)}\". Up to $BUILD_LABEL_MAX characters.", style = t.body, color = muted)
             PixelText("Ability", style = MaterialTheme.pokiType.body, color = muted) // form label: Inter (F3)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                abilities.forEach { a -> PixelFilterChip(a.name, slot.ability == a.id, { vm.onAbility(a.id) }) }
+                LabelGroup(abilities.map { it.name }) { abilities.forEach { a -> PixelFilterChip(a.name, slot.ability == a.id, { vm.onAbility(a.id) }) } }
             }
             ItemField(slot.item, slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", slot.item?.let(megaTypes::get), { sheet = BuildSheet.ITEM })
             NatureField(slot.nature, { sheet = BuildSheet.NATURE })

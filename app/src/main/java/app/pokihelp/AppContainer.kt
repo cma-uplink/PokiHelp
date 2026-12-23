@@ -17,6 +17,7 @@ import app.pokihelp.core.data.meta.refreshOnForeground
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
+import app.pokihelp.core.domain.brain.UsageInputs
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.core.data.Preferences
@@ -41,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -125,7 +127,11 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO) { app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
     }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
-    val brainHub = BrainHub(collection.state, preferences.format, meta.brainMetaTeams(samples))
+    val brainHub = BrainHub(
+        collection.state, preferences.format, meta.brainMetaTeams(samples),
+        threats = { data, doubles -> meta.brainThreats(data, doubles, samples) },
+        usage = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) },
+    )
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
     private val updateChecker = AppUpdateChecker(

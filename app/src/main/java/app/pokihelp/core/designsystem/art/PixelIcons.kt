@@ -92,6 +92,12 @@ object PixelIcons {
         b("search", "..#####.....", ".#.....#....", "#.......#...", "#.......#...", "#.......#...", "#.......#...",
             ".#.....#....", "..#####.##..", "........###.", ".........###", "..........##")
     }
+    /** Three dots in a row: "more options" (the header's More and every row menu). */
+    val more: ImageVector by lazy { PixelArt.icon("more", bold(shape(12, 2) { x, _ -> x % 5 < 2 })) }
+    val externalLink by lazy {
+        b("externalLink", "......######", "..........##", "#####....#.#", "#.......#..#", "#......#...#", "#.....#....#",
+            "#....#......", "#........#..", "#........#..", "#........#..", "#........#..", "##########..")
+    }
     val settings by lazy {
         i("settings", "..##........", "############", "..##........", "............", "........##..",
             "############", "........##..", "............", "....##......", "############", "....##......")
@@ -239,8 +245,8 @@ object PixelIcons {
         listOf(starFilled, calc, compare, swap, refresh, restore, copy, cross, plus, minus, info, check, warn, warnDouble, shield, shieldDouble, immune)
     }
 
-    /** The coloured glyphs and every voxel: a registry voxel in a button or sheet row keeps its colours instead of a flat tint. */
-    internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon } || VoxelIcons.all.values.any { it === icon }
+    /** The coloured glyphs and every Wardeko icon: a registry icon in a button or sheet row keeps its colours instead of a flat tint. */
+    internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon } || WardekoIcons.all.any { it === icon }
 
     /** Shaded greys: [PixelIcon] multiplies these by the tint (keeping their light and shade) instead of filling them flat. */
     internal val shaded: List<ImageVector> by lazy { listOf(arrowUp, arrowDown) }
@@ -250,7 +256,7 @@ object PixelIcons {
     /** Every icon by its contract name (camelCase). */
     val all: Map<String, ImageVector> by lazy {
         mapOf(
-            "home" to home, "dex" to dex, "calc" to calc, "teams" to teams, "meta" to meta, "search" to search,
+            "home" to home, "dex" to dex, "calc" to calc, "teams" to teams, "meta" to meta, "search" to search, "externalLink" to externalLink,
             "settings" to settings, "back" to back, "starFilled" to starFilled, "star" to star, "compare" to compare,
             "swap" to swap, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "cross" to cross, "info" to info, "gift" to gift, "bolt" to bolt, "chevronDown" to chevronDown,

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
@@ -106,11 +108,11 @@ private fun TypeTile(type: String, on: Boolean, enabled: Boolean, modifier: Modi
     val tc = LocalPokiTypeColors.current[type]
     PixelSurface(
         modifier, shape = PixelShapes.c2, color = tc.chip, contentColor = tc.onChip, shadow = 2.dp, onClick = onClick,
-        enabled = enabled, role = Role.Checkbox, tileHeight = Dense.chipTile, toggleState = ToggleableState(on), glow = on,
+        enabled = enabled, role = Role.Checkbox, tileHeight = LocalDenseTokens.current.chipTile, toggleState = ToggleableState(on),
         feedback = Feedback.Select,
     ) {
         Box(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(6.dp, 4.dp), vertical = 4.dp)) {
-            SymbolAndName(type, Dense.glyph) { Text(type, style = MaterialTheme.pokiType.label, color = tc.onChip, softWrap = false) }
+            SymbolAndName(type, Dense.glyph) { Text(type, style = MaterialTheme.pokiType.label, color = if (enabled) tc.onChip else LocalContentColor.current, softWrap = false) }
         }
         if (on) CheckBadge()
     }
@@ -133,7 +135,7 @@ fun TypeFilterButton(selected: Set<String>, onClick: () -> Unit, modifier: Modif
     val on = selected.isNotEmpty()
     PixelSurface(
         modifier, shape = PixelShapes.c2, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = Dense.chipTile,
+        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
         if (on) SelectedEdge(PixelShapes.c2)
         Row(

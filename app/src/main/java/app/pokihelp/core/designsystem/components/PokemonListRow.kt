@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import app.pokihelp.core.designsystem.PixelShapes
@@ -20,6 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.PokiTypography
 import androidx.compose.ui.text.TextMeasurer
@@ -61,7 +63,7 @@ internal fun symbolsRoomPx(count: Int, iconPx: Int, gapPx: Int, nameGapPx: Int):
 private val ROW_GAP = 10.dp
 
 /** The one list row's two heights: 48dp with a 32dp sprite, or 56dp with a 40dp sprite where the picture matters more. */
-enum class RowSize(val height: Dp, val sprite: Dp) { Row(48.dp, Sprites.inline), Sprite(56.dp, Sprites.row) }
+enum class RowSize(val height: Dp, val sprite: Dp) { Row(48.dp, Sprites.inline), Sprite(56.dp, Sprites.row), Dex(48.dp, Sprites.row) }
 
 /**
  * The one list row, in two columns: the sprite tile; the muted dex number, Inter 600 name and the types' symbols after it; and
@@ -72,20 +74,24 @@ enum class RowSize(val height: Dp, val sprite: Dp) { Row(48.dp, Sprites.inline),
 fun PokemonListRow(
     number: Int, name: String, types: List<String>, spriteId: String?, modifier: Modifier = Modifier,
     trailingValue: String? = null, trailingLabel: String? = null, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier,
-    owned: Boolean = false, // My Pokémon: the gold check badge, and ", owned" in the spoken row
+    owned: Boolean = false, // My Pokémon: the green check badge, and ", owned" in the spoken row
     note: (@Composable () -> Unit)? = null, // a line under the types, spoken with the row ("Not in Champions yet")
     trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word ("Hidden")
     size: RowSize = RowSize.Row,
+    shiny: Boolean = false, // own Pokémon only: the shiny sprite, and ", shiny" after the name in the spoken row
+    numberColumn: Boolean = false, // Dex list: the number in its own right-aligned cell, name and symbols on one line
 ) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val styles = remember(t) { rowStyles(t) }
     // The name gives up this much for the symbols after it.
+    val numberCell = rememberDexNumberCellWidth()
     val symbolsPx = with(density) { symbolsRoomPx(types.size, typeIconSide(ChipSize.Symbol.symbol).roundToPx(), SYMBOL_GAP.roundToPx(), NAME_GAP.roundToPx()) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val stacked = valueStacks(maxWidth.value, density.fontScale)
-        val (style, symbolsBelow) = remember(name, number, trailingValue, trailingLabel, t, density, measurer, constraints.maxWidth, symbolsPx, size, trailingIcon == null) {
+        val stacked = !numberColumn && valueStacks(maxWidth.value, density.fontScale)
+        val (style, symbolsBelow) = remember(name, number, trailingValue, trailingLabel, t, density, measurer, constraints.maxWidth, symbolsPx, size, trailingIcon == null, numberColumn) {
+            if (numberColumn) return@remember 1 to false // one line with an ellipsis: nothing to measure
             val m = rowMeasure(name, number, trailingValue, trailingLabel, t, density, measurer, if (trailingIcon == null) 0.dp else TRAILING_ICON, stacked)
             val below = symbolsBelow(m, constraints.maxWidth, density, size.sprite, symbolsPx)
             rowStyleIndex(m, constraints.maxWidth, density, size.sprite, if (below) 0 else symbolsPx) to below
@@ -95,16 +101,25 @@ fun PokemonListRow(
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
             contentAlignment = Alignment.CenterStart,
         ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (numberColumn) NAME_GAP else ROW_GAP)) {
             Box {
-                SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, contentDescription = null)
-                if (owned) OwnedBadge(Modifier.align(Alignment.BottomEnd).offset(5.dp, 5.dp))
+                SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, shiny = shiny, contentDescription = null)
+                if (owned) OwnedBadge(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (numberColumn) {
+                Text(number.toString().padStart(4, '0'), Modifier.width(numberCell), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.weight(1f, fill = false).realName(if (shiny) "$name, shiny" else name), style = styles[1], maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
+                    }
+                    note?.invoke()
+                }
+            } else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
                     Text(number.toString(), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
-                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = styles[style], textAlign = TextAlign.Start)
+                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(if (shiny) "$name, shiny" else name), style = styles[style], textAlign = TextAlign.Start)
                     if (!symbolsBelow) Row(horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
                 }
                 // No room beside the name for its longest word: the symbols sit under it instead.
@@ -119,15 +134,13 @@ fun PokemonListRow(
     }
 }
 
-/** 14dp gold square, ink outline, stepped corners, 10dp ink check, tucked into the sprite's corner so it hides
- * little of the Pokémon (spec 6.3). The row speaks "owned". */
+/** 14dp green square (Q67: gold is for selection), ink outline, stepped corners, 10dp check, tucked into the sprite's top-end
+ * corner so it hides little of the Pokémon (spec 6.3). The row speaks "owned". */
 @Composable
 private fun OwnedBadge(modifier: Modifier) = Box(
-    modifier.size(14.dp).background(OWNED_GOLD, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
+    modifier.size(14.dp).background(MaterialTheme.pokiColors.success, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
     contentAlignment = Alignment.Center,
-) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = VoxelIcons.INK) }
-
-private val OWNED_GOLD = Color(0xFFFFC83D)
+) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = MaterialTheme.pokiColors.onSuccess) }
 
 /** "600 BST" on one baseline, or the label (or the glyph) and the value on two right-aligned lines when [stacked]. */
 @Composable
@@ -145,6 +158,20 @@ private fun TrailingValue(value: String, label: String?, icon: ImageVector?, sta
         if (icon != null) PixelIcon(icon, null, size = TRAILING_ICON)
         number(Modifier.alignByBaseline())
         if (label != null) Text(label, Modifier.alignByBaseline(), style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+    }
+}
+
+/** The Dex row's number cell: 34dp, or wider when four digits of the number style need more at this text size. */
+internal fun dexNumberCellWidth(fourDigitsPx: Int, density: Density): Dp = with(density) { maxOf(34.dp, fourDigitsPx.toDp()) }
+
+/** One width for the Dex rows' number cells and the "No." head, measured from the widest number ("0000"). */
+@Composable
+fun rememberDexNumberCellWidth(): Dp {
+    val t = MaterialTheme.pokiType
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(t, measurer, density) {
+        dexNumberCellWidth(measurer.measure("0000", t.numberDense.copy(fontWeight = FontWeight.Normal), softWrap = false, maxLines = 1).size.width, density)
     }
 }
 
@@ -209,11 +236,11 @@ internal fun rowStyleIndex(m: RowMeasure, rowPx: Int, density: Density, sprite: 
 @Composable
 internal fun PokemonRowSamples() = Column(Modifier.padding(16.dp)) {
     PokemonListRow(445, "Garchomp", listOf("Dragon", "Ground"), null, trailingValue = "600", trailingLabel = "BST", onClick = {})
-    DashedDivider()
+    PixelDivider()
     PokemonListRow(980, "Tatsugiri-Stretchy-Mega", listOf("Dragon", "Water"), null, trailingValue = "575", trailingLabel = "BST", onClick = {})
-    DashedDivider()
+    PixelDivider()
     PokemonListRow(727, "Incineroar", listOf("Fire", "Dark"), null, onClick = {}, owned = true)
-    DashedDivider()
+    PixelDivider()
 }
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun RowNarrowLargeText() = PokiHelpTheme(darkTheme = false) { Surface { PokemonRowSamples() } }

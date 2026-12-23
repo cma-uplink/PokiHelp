@@ -130,9 +130,7 @@ fun SpriteSlot(
         modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }
             .pixelSurface(
                 shape = if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4, fill = containerColor ?: spriteFrameFill(primaryType, dark),
-                borderColor = MaterialTheme.colorScheme.outline, shadowColor = MaterialTheme.pokiColors.shadow, shadowOffset = 2.dp,
-                bevel = false, bevelHi = MaterialTheme.pokiColors.bevelHi, bevelLo = MaterialTheme.pokiColors.bevelLo,
-                depth = SlabDepth.Low, ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, t.rim, MaterialTheme.colorScheme.outline),
+                borderColor = MaterialTheme.colorScheme.outline, depth = SlabDepth.Raised, ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, MaterialTheme.colorScheme.outline),
             ).clip(if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4),
         contentAlignment = Alignment.BottomCenter,
     ) {

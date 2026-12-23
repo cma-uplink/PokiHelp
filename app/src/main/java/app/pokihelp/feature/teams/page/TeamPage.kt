@@ -3,6 +3,10 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.domain.displayName
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +21,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,11 +34,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -45,11 +55,11 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.feature.calc.CalcInputs
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.MoveToFolderSheet
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.RenameSheet
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamFolderState
@@ -113,33 +123,50 @@ fun TeamPage(
     var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
     var slot by rememberSaveable { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
-    val cardsEnd = remember { mutableIntStateOf(Int.MAX_VALUE) }
-    val tabsHeight = remember { mutableIntStateOf(0) }
-    val shrunk by remember { derivedStateOf { cardsEnd.intValue != Int.MAX_VALUE && stripShown(scroll.value, cardsEnd.intValue, tabsHeight.intValue) } }
-    // Another tab starts at its top, with the tabs in view; a page that isn't scrolled that far stays put.
-    LaunchedEffect(tab) { if (scroll.value > cardsEnd.intValue) scroll.scrollTo(cardsEnd.intValue) }
+    val reduced = rememberReducedMotion()
+    val density = LocalDensity.current
+    var compact by remember { mutableStateOf(false) }
+    var titleCut by remember { mutableStateOf(false) }
+    // The header's two heights, measured as each is shown, so the shrink knows how much room it gives back.
+    var fullHeight by remember { mutableIntStateOf(0) }
+    var compactHeight by remember { mutableIntStateOf(0) }
+    val startPx = with(density) { 24.dp.roundToPx() }
+    val estimatePx = with(density) { COMPACT_HEADER_ESTIMATE.roundToPx() }
+    LaunchedEffect(scroll, startPx, estimatePx) {
+        snapshotFlow { compactHeader(scroll.value, scroll.maxValue, compact, startPx, savedHeight(fullHeight, compactHeight, estimatePx)) }
+            .collect { compact = it }
+    }
+    // Another tab starts at its top, header and all.
+    LaunchedEffect(tab) { scroll.scrollTo(0) }
+    var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // above the fade, so another tab's visit keeps them
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
 
     Column(modifier.fillMaxSize()) {
-        TeamBar(state.team.name, nav.onBack) {
+        TeamBar(state.team.name, nav.onBack, { titleCut = it }) {
             UndoButton(canUndo, actions::onUndo)
-            PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp))
+            PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp), boxed = false)
         }
+        // The bar's title ends in an ellipsis when long; the whole name goes right under it, as plain text (the bar already speaks it).
+        fullNameLine(state.team.name, titleCut)?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.pokiType.cardTitle) }
         // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
         if (saveFailed) NoteRow("Couldn't save. Retrying… Keep ${AppIdentity.APP_NAME} open, or your latest changes may be lost.", Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm))
-        Box(Modifier.weight(1f)) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl)) {
-                TeamCards(
-                    state.slots, state.rules, state.megaTypes, { edit(it, null) }, actions::onSwap,
-                    Modifier.onSizeChanged { cardsEnd.intValue = it.height }.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = Rhythm.block),
-                )
-                TeamTabs(tab, onTab, Modifier.onSizeChanged { tabsHeight.intValue = it.height })
-                Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed)
+        // The pinned header: the six, then the tabs; it shrinks when the page scrolls and grows back at the top.
+        Column(
+            Modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else tween(Motion.glideMs))
+                .onSizeChanged { if (compact) compactHeight = it.height else fullHeight = it.height },
+        ) {
+            TeamStrip(state.slots, state.rules, state.megaTypes, compact, { edit(it, null) }, actions::onSwap)
+            TeamTabs(tab, onTab)
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = Spacing.xl)) {
+            CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
+                Crossfade(tab, animationSpec = if (reduced) snap() else tween(PokiMotion.tabFadeMs), label = "tab") { open ->
+                    Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+                        OpenTab(open, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches) { speedSwitches = it }
+                    }
                 }
             }
-            if (shrunk) TeamStrip(state.slots, state.rules, { edit(it, null) })
         }
     }
 
@@ -157,7 +184,7 @@ fun TeamPage(
                 actions.onClearSlot(at)
                 onRemoved("Removed ${removed.species?.let(::displayName)}") { actions.onPutBack(at, removed.slot) }
             },
-            onDismiss = close, field = field, canUndo = canUndo,
+            onDismiss = close, field = field, canUndo = canUndo, doubles = picker.doubles,
         )
         // Picking goes on to the new Pokémon's own sheet, where its build starts.
         PageSheet.PICK -> if (data != null) PokemonPicker(
@@ -193,10 +220,13 @@ fun TeamPage(
 
 private fun teamTitle(name: String) = name.trim().ifEmpty { "Untitled team" }
 
+/** The whole name, shown under the bar only when the bar had to cut it. */
+internal fun fullNameLine(name: String, titleCut: Boolean): String? = if (titleCut) teamTitle(name) else null
+
 /** Back, the team's name and [actions]; also the bar of the page's loading and error states. */
 @Composable
-internal fun TeamBar(name: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) = PixelTopAppBar(
-    teamTitle(name), navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) }, actions = actions,
+internal fun TeamBar(name: String, onBack: () -> Unit, onTitleCut: (Boolean) -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}) = PixelTopAppBar(
+    teamTitle(name), navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp), boxed = false) }, onTitleCut = onTitleCut, actions = actions,
 )
 
 /**
@@ -207,15 +237,18 @@ internal fun TeamBar(name: String, onBack: () -> Unit, actions: @Composable RowS
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
+    speedSwitches: SpeedSwitches, onSpeedSwitches: (SpeedSwitches) -> Unit,
 ) {
-    var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // here, so another tab's visit keeps them
     val updating = analysis != null && tab in analysis.pending
-    if (analysis != null && data != null) when (tab) {
-        TeamTab.THREATS -> analysis.threats?.foes
-        TeamTab.SPEED -> analysis.speed?.foes
-        TeamTab.DAMAGE -> analysis.damage?.foes
-        else -> null
-    }?.let { FoesControl(data, it, analysis.input.brain?.context?.metaTeams.orEmpty(), choices) } // the foes the rows below are about
+    // The foes the rows are about: each tab places this control where it belongs.
+    val against: @Composable () -> Unit = {
+        if (analysis != null && data != null) when (tab) {
+            TeamTab.THREATS -> analysis.threats?.foes
+            TeamTab.SPEED -> analysis.speed?.foes
+            TeamTab.DAMAGE -> analysis.damage?.foes
+            else -> null
+        }?.let { FoesControl(data, it, analysis.input.brain?.context?.metaTeams.orEmpty(), choices) }
+    }
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
         analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
@@ -230,9 +263,9 @@ private fun OpenTab(
                     if (brain == null || data == null) null else { open, onClose -> Fixes(CheckKind.COVERAGE.takeIf { open }, brain, data, state, actions, nav, onClose) },
                 )
             }
-            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
-            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, { speedSwitches = it }) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage)
+            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating, against) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
+            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, onSpeedSwitches, against) { onEdit(it, null) }
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, against)
         }
     }
 }

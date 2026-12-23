@@ -2,6 +2,7 @@ package app.pokihelp.feature.tracker
 
 import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.designsystem.confidenceOf
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.ConfidenceDots
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
@@ -38,7 +39,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -178,7 +179,7 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
                 st.opp?.get(w.index)?.belief?.moves.orEmpty().sortedWith(compareBy({ !it.revealed }, { -it.p })).filter { it.revealed || it.p >= 0.05 }.forEach { g ->
                     ChoiceRow(moveName(data, g.moveId), if (g.revealed) "seen" else pct(g.p), confidence = if (g.revealed) null else confidenceOf(g.p)) { pickMove(w, g.moveId) }
                 }
-                DashedDivider()
+                PixelDivider()
                 val sp = data.speciesById[s.oppPreview[w.index]]
                 val all = remember(sp) { sp?.learnset.orEmpty().mapNotNull(data.movesById::get).sortedBy { it.name }.map { it.id to it.name } }
                 SearchList("Search all its moves", all) { pickMove(w, it) }
@@ -222,7 +223,7 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
         st.opp?.get(w.index)?.itemShares.orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), pct(it.p), { ItemIcon(data, it.value) }, confidenceOf(it.p)) { pick(it.value) } }
         ChoiceRow("No item", null) { pick(null) }
         ChoiceRow("Gone, but I didn't see which", null) { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }
-        DashedDivider()
+        PixelDivider()
         val all = remember(data) { data.items.sortedBy { it.name }.map { it.id to it.name } }
         SearchList("Search all items", all) { pick(it) }
     }
@@ -299,25 +300,29 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
     fun group(title: String, keys: List<FieldKey>) {
         SubHeading(title)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            keys.forEach { k -> val on = k in read.field; PixelFilterChip(k.label, on, { log(LoggedEvent.Field(k.key, if (on) null else ON)) }, leading = fieldIcon(k)?.let { { FieldIcon(it) } }) }
+            LabelGroup(keys.map { it.label }) {
+                keys.forEach { k -> val on = k in read.field; PixelFilterChip(k.label, on, { log(LoggedEvent.Field(k.key, if (on) null else ON)) }, leading = fieldIcon(k)?.let { { FieldIcon(it) } }) }
+            }
         }
     }
     group("Speed", listOf(FieldKey.MY_TAILWIND, FieldKey.THEIR_TAILWIND, FieldKey.TRICK_ROOM))
     SubHeading("Weather")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         val now = read.field[FieldKey.WEATHER]?.value
-        Weather.entries.forEach { w ->
-            val label = if (w == Weather.NONE) "None" else fieldName(FieldKey.WEATHER, w.name)
+        val labels = Weather.entries.map { w -> if (w == Weather.NONE) "None" else fieldName(FieldKey.WEATHER, w.name) }
+        LabelGroup(labels) { Weather.entries.forEachIndexed { i, w ->
+            val label = labels[i]
             PixelFilterChip(label, (now ?: Weather.NONE.name) == w.name, { log(LoggedEvent.Field(FieldKey.WEATHER.key, w.name.takeIf { w != Weather.NONE })) }, leading = FieldIcons.of(w)?.let { { FieldIcon(it) } })
-        }
+        } }
     }
     SubHeading("Terrain")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         val now = read.field[FieldKey.TERRAIN]?.value
-        Terrain.entries.forEach { t ->
-            val label = if (t == Terrain.NONE) "None" else fieldName(FieldKey.TERRAIN, t.name)
+        val labels = Terrain.entries.map { t -> if (t == Terrain.NONE) "None" else fieldName(FieldKey.TERRAIN, t.name) }
+        LabelGroup(labels) { Terrain.entries.forEachIndexed { i, t ->
+            val label = labels[i]
             PixelFilterChip(label, (now ?: Terrain.NONE.name) == t.name, { log(LoggedEvent.Field(FieldKey.TERRAIN.key, t.name.takeIf { t != Terrain.NONE })) }, leading = FieldIcons.of(t)?.let { { FieldIcon(it) } })
-        }
+        } }
     }
     group("Screens (you)", listOf(FieldKey.MY_REFLECT, FieldKey.MY_LIGHT_SCREEN, FieldKey.MY_VEIL))
     group("Screens (them)", listOf(FieldKey.THEIR_REFLECT, FieldKey.THEIR_LIGHT_SCREEN, FieldKey.THEIR_VEIL))

@@ -16,7 +16,7 @@ import app.pokihelp.core.domain.brain.PICK_DOUBLES
 import app.pokihelp.core.domain.brain.PICK_SINGLES
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 
 fun pickCount(doubles: Boolean) = if (doubles) PICK_DOUBLES else PICK_SINGLES
 fun leadCount(doubles: Boolean) = if (doubles) LEAD_DOUBLES else LEAD_SINGLES
@@ -117,6 +117,13 @@ fun bringLine(data: GameData, plan: BringPlan, mine: List<TeamSlot>): String =
 
 /** Bad first, then Even, then Good (spec 9.3); the engine's order is kept within a verdict. */
 fun sortedMatchups(list: List<MetaMatchup>): List<MetaMatchup> = list.sortedByDescending { it.verdict.ordinal }
+
+/** The meta-check hero leans to the bigger side: Bad when more bad than good, Good when more good, else neutral (null). */
+fun metaCheckTone(good: Int, bad: Int): StatusTone? = when {
+    bad > good -> StatusTone.BAD
+    good > bad -> StatusTone.GOOD
+    else -> null
+}
 
 /** "2 good, 3 even, 1 bad". */
 fun metaSummary(list: List<MetaMatchup>): String {

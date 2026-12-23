@@ -4,8 +4,8 @@ import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.share.ShareIcons
-import app.pokihelp.feature.teams.SheetAction
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +55,6 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -64,13 +63,17 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.appIconVector
+import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.ui.LocalAppContainer
 import java.time.ZoneId
 
@@ -103,10 +106,16 @@ fun HistoryScreen(data: GameData, teamId: String, onCompare: (a: String, b: Stri
 
 /** Version time labels for this device: its zone and its 12/24 h setting. */
 @Composable
-internal fun rememberTimeLabel(): (Long) -> String {
+internal fun rememberTimeLabel(now: Long = remember { System.currentTimeMillis() }, zone: ZoneId = ZoneId.systemDefault()): (Long) -> String {
     val is24h = DateFormat.is24HourFormat(LocalContext.current)
-    val now = remember { System.currentTimeMillis() }
-    return remember(is24h, now) { { at -> timeLabel(at, now, ZoneId.systemDefault(), is24h) } }
+    return remember(is24h, now, zone) { { at -> timeLabel(at, now, zone, is24h) } }
+}
+
+/** The clock part of a version's time for this device, in its 12/24 h setting; the day is the card's heading. */
+@Composable
+internal fun rememberClockLabel(zone: ZoneId = ZoneId.systemDefault()): (Long) -> String {
+    val is24h = DateFormat.is24HourFormat(LocalContext.current)
+    return remember(is24h, zone) { { at -> clockLabel(at, zone, is24h) } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -116,11 +125,16 @@ fun HistoryContent(
     onRestore: (TeamVersion, String) -> Unit,
     onName: (TeamVersion, String) -> Unit,
     onCompare: (a: String, b: String) -> Unit,
-    label: (Long) -> String = rememberTimeLabel(),
+    now: Long = remember { System.currentTimeMillis() },
+    zone: ZoneId = ZoneId.systemDefault(),
+    // The same now and zone as the day headings, so overriding one cannot split them.
+    label: (Long) -> String = rememberTimeLabel(now, zone),
+    clock: (Long) -> String = rememberClockLabel(zone),
 ) {
     var picking by rememberSaveable { mutableStateOf<String?>(null) } // the first version chosen for Compare
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
     val first = state.versions.firstOrNull { it.id == picking }
+    val days = remember(state.versions, now, zone) { versionDays(state.versions, now, zone) }
     Column(Modifier.fillMaxSize()) {
     // The compare banner stays above the list: picking a version far down must still show "Compare with now" and Cancel.
     if (first != null) PixelCard(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block)) {
@@ -139,18 +153,27 @@ fun HistoryContent(
         if (state.versions.isEmpty()) item {
             EmptyState(BittoPose.Searching, "No versions yet", "Changes are saved here a few seconds after you stop editing.")
         }
-        items(state.versions, key = { it.id }) { v ->
-            VersionRow(
-                v, label(v.at), state.changes[v.id].orEmpty(), isOldest = v === state.versions.last(), picking = first,
-                onRestore = { onRestore(v, label(v.at)) },
-                onCompare = { picking = v.id },
-                onPick = {
-                    val (a, b) = listOf(first!!, v).sortedBy { it.at }
-                    onCompare(a.id, b.id)
-                    picking = null
-                },
-                onName = { naming = v.id },
-            )
+        items(days, key = { (day, vs) -> "$day-${vs.first().id}" }) { (day, vs) ->
+            // One card per day: the heading, then that day's versions with a rule between them.
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(day, Modifier.heightIn(min = 32.dp).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
+                PixelCard {
+                    vs.forEachIndexed { i, v ->
+                        if (i > 0) PixelDivider()
+                        VersionRow(
+                            v, label(v.at), clock(v.at), state.changes[v.id].orEmpty(), isOldest = v === state.versions.last(), picking = first,
+                            onRestore = { onRestore(v, label(v.at)) },
+                            onCompare = { picking = v.id },
+                            onPick = {
+                                val (a, b) = listOf(first!!, v).sortedBy { it.at }
+                                onCompare(a.id, b.id)
+                                picking = null
+                            },
+                            onName = { naming = v.id },
+                        )
+                    }
+                }
+            }
         }
     }
     }
@@ -159,43 +182,38 @@ fun HistoryContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VersionRow(
-    v: TeamVersion, time: String, changes: List<String>, isOldest: Boolean, picking: TeamVersion?,
+    v: TeamVersion, time: String, clock: String, changes: List<String>, isOldest: Boolean, picking: TeamVersion?,
     onRestore: () -> Unit, onCompare: () -> Unit, onPick: () -> Unit, onName: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
-    PixelCard {
-        // One options button per version (Restore, Compare, Name) keeps each entry to its time and change line.
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                FlowRow(
-                    Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(time, style = MaterialTheme.pokiType.cardTitle)
-                    if (v.label != null) StatusTag(v.label, PixelIcons.starFilled, StatusTone.NEUTRAL)
-                    else StatusTag(kindWord(v.kind), PixelIcons.clock, StatusTone.NEUTRAL)
-                }
-                when {
-                    changes.isNotEmpty() -> {
-                        Text(changes.first(), Modifier.semantics { contentDescription = spokenArrows(changes.first()) }, style = MaterialTheme.pokiType.body)
-                        if (changes.size > 1) Text(
-                            "+ ${changes.size - 1} more ${if (changes.size == 2) "change" else "changes"}",
-                            style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant,
-                        )
-                    }
-                    isOldest -> Text("The oldest saved version", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-                }
-            }
-            if (picking != null) PixelButton("Pick", onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, spokenText = "Compare with the version from $time")
-            else PixelIconButton(ShareIcons.more, "Options for the version from $time", { menu = true })
+    val tag = v.label ?: kindWord(v.kind)
+    val title = versionTitle(changes, isOldest, v.kind)
+    val glyph = when {
+        v.label != null -> PixelIcons.starFilled
+        v.kind == "restore" || v.kind == "before-restore" -> appIconVector(IconMeaning.Restore)
+        else -> PixelIcons.clock
+    }
+    // One options button per version (Restore, Compare, Name) keeps each entry to its change and its time.
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelIcon(glyph, null, size = 20.dp, tint = c.onSurfaceVariant)
+        Column(
+            Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = spokenArrows("$time, $tag, $title") },
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(title, Modifier.semantics { contentDescription = spokenArrows(title) }, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+            Text(versionLine(clock, tag, changes.size - 1), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
         }
+        if (picking != null) PixelButton("Pick", onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, spokenText = "Compare with the version from $time")
+        else PixelIconButton(ShareIcons.more, "Actions for $time", { menu = true })
     }
     if (menu) ActionSheet(time, listOf(
-        SheetAction("Restore", AppIcons[IconMeaning.Restore], "Make this the current team. The current team is kept in History.", onRestore),
+        SheetAction("Restore", IconMeaning.Restore, "Make this the current team. The current team is kept in History.", onRestore),
         SheetAction("Compare", PixelIcons.compare, "See what changed between this and another version.", onCompare),
         SheetAction(if (v.label == null) "Name" else "Rename", PixelIcons.star, "Give this version a name so it is easy to find.", onName),
     )) { menu = false }
@@ -203,7 +221,7 @@ private fun VersionRow(
 
 @Composable
 private fun InfoLine(text: String) = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    StatusTag("Note", PixelIcons.info, StatusTone.WARN)
+    StatusBadge("Note", PixelIcons.info, StatusTone.WARN)
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }
 
@@ -219,7 +237,7 @@ private fun NameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -
             BasicTextField(
                 name, { name = it.take(VERSION_LABEL_MAX) },
                 Modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).semantics { contentDescription = "Version name" }
-                    .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
+                    .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
                 textStyle = MaterialTheme.pokiType.body.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
                 decorationBox = { inner ->
                     Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {

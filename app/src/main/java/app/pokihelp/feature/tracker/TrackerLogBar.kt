@@ -1,12 +1,18 @@
 package app.pokihelp.feature.tracker
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -21,22 +27,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.MaxContentWidth
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIconsHd
 import app.pokihelp.core.designsystem.art.TrackerIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.scaledBy
 
 /** Which log sheet is open. */
@@ -54,7 +61,7 @@ internal fun iconOf(a: LogAction?): ImageVector = when (a) {
     null -> PixelIconsHd.plus
 }
 
-/** The log bar (spec 8.4), above the gesture inset: one row of equal tiles with whole words; what doesn't fit is behind "More" ([logBarFit]). */
+/** The log bar (spec 8.4), above the gesture inset: one row of equal flat tiles with whole words beside a gold Next button; what doesn't fit is behind "More" ([logBarFit]). */
 @Composable
 internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
     var sheet by rememberSaveable(st.session.id) { mutableStateOf<LogSheet?>(null) }
@@ -76,21 +83,25 @@ internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
     val styles = remember(label) { LOG_LABEL_SP.map { label.scaledBy(it / LabelSp) } }
     val measurer = rememberTextMeasurer()
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow), horizontalAlignment = Alignment.CenterHorizontally) {
-        DashedDivider()
-        BoxWithConstraints(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().padding(horizontal = narrowPad(LOG_PAD, LOG_PAD_NARROW), vertical = LOG_PAD_V)) {
+        PixelDivider()
+        BoxWithConstraints(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().navigationBarsPadding().padding(start = narrowPad(LOG_PAD, LOG_PAD_NARROW), end = narrowPad(LOG_PAD, LOG_PAD_NARROW), top = LOG_PAD_V, bottom = LOG_PAD_BOTTOM)) {
             val density = LocalDensity.current
+            fun widthOf(text: String, i: Int) = with(density) { measurer.measure(text, styles[i], softWrap = false, maxLines = 1).size.width.toDp().value }
+            val nextDp = remember(styles, measurer, density) { nextButtonDp(widthOf("Next", 0)) }
             val fit = remember(maxWidth, styles, measurer, density) {
                 with(density) {
-                    logBarFit(maxWidth.toPx(), LOG_GAP.toPx(), 48.dp.toPx(), LOG_TILE_INSET.toPx(), styles.size) { text, i -> measurer.measure(text, styles[i], softWrap = false, maxLines = 1).size.width.toFloat() }
+                    logBarFit(maxWidth.toPx(), LOG_GAP.toPx(), 48.dp.toPx(), LOG_TILE_INSET.toPx(), styles.size, nextDp.dp.toPx()) { text, i -> measurer.measure(text, styles[i], softWrap = false, maxLines = 1).size.width.toFloat() }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LOG_GAP)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(LOG_GAP)) {
                 fit.order.forEach { a ->
                     LogTile(
-                        iconOf(a), a?.let(fit::label) ?: MORE, a?.label ?: "$MORE: ${fit.more.joinToString(", ") { it.label }}", styles[fit.style],
-                        a != LogAction.UNDO || st.session.canUndo, Modifier.weight(1f),
+                        iconOf(a), a?.let(fit::label) ?: MORE,
+                        if (a == LogAction.UNDO && !st.session.canUndo) "Undo, nothing to undo" else a?.label ?: "$MORE: ${fit.more.joinToString(", ") { it.label }}",
+                        styles[fit.style], a != LogAction.UNDO || st.session.canUndo, Modifier.weight(1f).fillMaxHeight(),
                     ) { more = fit.more; act(a) }
                 }
+                PixelButton("Next", vm::onNextTurn, Modifier.widthIn(min = nextDp.dp).heightIn(min = LOG_TILE_HEIGHT).fillMaxHeight(), icon = iconOf(LogAction.NEXT), spokenText = "Next turn")
             }
         }
     }
@@ -109,13 +120,15 @@ internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
 @Composable
 private fun LogTile(icon: ImageVector, label: String, spoken: String, style: TextStyle, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    PixelSurface(
-        modifier.heightIn(min = LOG_TILE_HEIGHT), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled,
+    // Flat on purpose: the gold Next is the one raised thing on the bar.
+    Box(
+        modifier.heightIn(min = LOG_TILE_HEIGHT).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
+        contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.align(Alignment.Center).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            PixelIcon(icon, null, size = 24.dp, tint = Color.Unspecified) // whole-number scale nearest to 24dp
-            PixelText(label, style = style, color = if (enabled) c.onSurface else c.onSurfaceVariant, spokenText = spoken)
+        Column(Modifier.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PixelIcon(icon, null, size = 24.dp, tint = if (enabled) Color.Unspecified else c.onSurfaceVariant.copy(alpha = 0.6f)) // whole-number scale nearest to 24dp
+            PixelText(label, style = style, color = if (enabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.6f), spokenText = spoken)
         }
     }
 }

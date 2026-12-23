@@ -44,7 +44,13 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.BottomActionBar
+import app.pokihelp.core.designsystem.components.SectionCard
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -78,13 +84,25 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     val ownedOnly by vm.ownedOnly.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
+    var barHeight by remember { mutableIntStateOf(0) } // the pinned bar's measured height, so the page never hides under it
+    val phase = when (state) {
+        is BestSixState.Idle -> BestSixPhase.IDLE
+        is BestSixState.Running -> BestSixPhase.RUNNING
+        is BestSixState.Done -> BestSixPhase.DONE
+        is BestSixState.Failed -> BestSixPhase.FAILED
+    }
+    val bar = bestSixBar(phase)
+    // No bar while running, so nothing to pad for.
+    val barPad = if (bar.isEmpty()) 0.dp else with(LocalDensity.current) { barHeight.toDp() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
+                .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = barPad + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            Text("Builds the strongest team from the Pokémon you have, and says why.", style = MaterialTheme.pokiType.body)
+            // With nothing owned the "No Pokémon yet" state below is the one empty state.
+            if ((phase == BestSixPhase.IDLE || phase == BestSixPhase.FAILED) && owned != 0) EmptyState(BittoPose.Idle, "Build the strongest team you can", BEST_SIX_INTRO)
+            else Text(BEST_SIX_INTRO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
             val count = owned
             when {
@@ -103,12 +121,17 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                     PixelButton("Cancel", vm::cancel, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
                 }
                 else -> {
-                    // Owned-only with nothing owned still builds: the whole team comes from all Pokémon, tagged Not owned.
-                    PixelButton(if (s is BestSixState.Done) "Build again" else "Build team", vm::build, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, spokenText = if (s is BestSixState.Done) "Build again" else "Build my team")
                     if (s is BestSixState.Failed) BrainUnavailable()
-                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, onSave = { vm.save(onOpenTeam) }, onPick = { picking = it })
+                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, onPick = { picking = it })
                 }
             }
+        }
+        // Owned-only with nothing owned still builds: the whole team comes from all Pokémon, tagged Not owned.
+        if (bar.isNotEmpty()) BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }) {
+            if (phase == BestSixPhase.DONE) {
+                PixelButton("Save team", { vm.save(onOpenTeam) }, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Save"), spokenText = "Save as new team")
+                PixelButton("Build again", vm::build, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = "Build again")
+            } else PixelButton("Build team", vm::build, Modifier.weight(1f), icon = PixelIcons.sparkle, spokenText = "Build my team")
         }
     }
     val done = (state as? BestSixState.Done)?.team
@@ -121,8 +144,20 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
 
 private enum class PickMode { WITHOUT, KEEP }
 
+private const val BEST_SIX_INTRO = "Builds the strongest team from the Pokémon you have, and says why."
+
+/** Where Best 6 is, from the view model's state. */
+internal enum class BestSixPhase { IDLE, RUNNING, DONE, FAILED }
+
+/** The pinned bar's buttons: one gold action per phase, none while running. */
+internal fun bestSixBar(phase: BestSixPhase): List<String> = when (phase) {
+    BestSixPhase.IDLE, BestSixPhase.FAILED -> listOf("Build team")
+    BestSixPhase.RUNNING -> emptyList()
+    BestSixPhase.DONE -> listOf("Save team", "Build again")
+}
+
 @Composable
-private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = PixelCard {
+private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = SectionCard(null) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -137,7 +172,7 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = PixelC
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, onSave: () -> Unit, onPick: (PickMode) -> Unit) {
+private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, onPick: (PickMode) -> Unit) {
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
         if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
@@ -155,7 +190,6 @@ private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, onSave: 
     } else members.forEach { MemberCard(it, team, data) }
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        PixelButton("Save team", onSave, icon = PixelIcons.plus, shorter = listOf("Save"), spokenText = "Save as new team")
         PixelButton("Try without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"), spokenText = "Try again without…")
         PixelButton("Keep…", { onPick(PickMode.KEEP) }, style = PixelButtonStyle.Secondary, spokenText = "Keep and rebuild")
     }
@@ -174,7 +208,7 @@ private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifie
     val t = MaterialTheme.pokiType
     PixelCard(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
+            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, shiny = slot.shiny, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
@@ -205,9 +239,11 @@ private fun MemberPickSheet(mode: PickMode, team: BestTeam, data: GameData, onDi
                 style = MaterialTheme.pokiType.body,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                ids.forEach { id ->
-                    val on = id in chosen
-                    PixelFilterChip(displayName(data, id), on, { chosen = if (on) chosen - id else chosen + id })
+                LabelGroup(ids.map { displayName(data, it) }) {
+                    ids.forEach { id ->
+                        val on = id in chosen
+                        PixelFilterChip(displayName(data, id), on, { chosen = if (on) chosen - id else chosen + id })
+                    }
                 }
             }
             PixelButton("Build again", { onBuild(chosen.toSet()) }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty(), icon = PixelIcons.sparkle)

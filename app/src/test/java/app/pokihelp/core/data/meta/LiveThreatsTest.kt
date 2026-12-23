@@ -2,6 +2,8 @@ package app.pokihelp.core.data.meta
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Fetcher
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.MetaFixtures.format
@@ -55,6 +57,9 @@ class LiveThreatsTest {
     private val fetcher = Fetcher { url ->
         fetched += url
         val id = url.substringAfterLast('/')
+        // The failing answer waits until the 4 permits are all out (itself and 3 others), so those 3 sets always arrive and the back-off
+        // written by this failure cannot race ahead of them.
+        if ("/battle/Doubles/" in url && id in failing) withTimeoutOrNull(5_000) { while (battleRequests() < 4) yield() }
         when {
             !online -> null
             url.endsWith("/rankings?format=Doubles") -> rankings

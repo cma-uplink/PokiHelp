@@ -8,6 +8,7 @@ import app.pokihelp.core.domain.Nature
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ShowdownTextTest {
@@ -204,5 +205,14 @@ class ShowdownTextTest {
         val one = parseShowdownTeam(only.name, data) // nothing to choose
         assertEquals(only.abilities.slot0, one.slots.single().ability)
         assertEquals(emptyList<String>(), one.notes)
+    }
+
+    @Test fun shinyRoundTripsThroughShowdownText() {
+        val slot = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", "dragonclaw", "protect", "rockslide"), shiny = true)
+        val text = formatShowdownSet(slot, data)
+        assertTrue("Level: 50\nShiny: Yes\nEVs: " in text)
+        assertEquals(slot, parseShowdownSet(text, data).slot)
+        assertFalse("Shiny" in formatShowdownSet(slot.copy(shiny = false), data))
+        assertFalse(parseShowdownSet(text.replace("Shiny: Yes", "Shiny: No"), data).slot!!.shiny)
     }
 }

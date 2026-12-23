@@ -25,18 +25,31 @@ object Dense {
     /** Two-line rows with a sprite. */
     val rowTall = 72.dp
     val listSprite = 40.dp
-    /** Visible filter-chip tile; minimumInteractiveComponentSize keeps the target at 48dp. */
-    val chipTile = 28.dp
-    /** Visible icon-button tile; the target stays 48dp. */
-    val iconTile = 36.dp
+    /** Filter-chip height, a minimum (wardeko.css .chip); Pro mode uses 28 (see ProDense). */
+    val chipTile = 40.dp
+    /** Icon-button tile, a minimum; Pro 36. */
+    val iconTile = 48.dp
+    /** Button height, a minimum; Pro 36. */
+    val buttonTile = 48.dp
+    /** Compact button (.btn.sm, card headers), a minimum. */
+    val buttonCompact = 40.dp
+    /** Segmented track height, a minimum; Pro 36. */
+    val segmentTrack = 48.dp
     val glyph = 16.dp
     val glyphButton = 24.dp
-    val voxel = 28.dp
     /** Two whole steps of Bitto's 96-pixel art on a 420dpi phone. */
     val emptyArt = 74.dp
     val emptyArtTight = 48.dp
     val searchHeight = 48.dp
     val topBar = 56.dp
+}
+
+/** The redesign's icon sizes on a 16-px grid (c-tools "Sizes"): page header 2x, menu row 1.75x, tile 1.5x, button 1.25x. */
+object AppIconSize {
+    val header = 32.dp
+    val menu = 28.dp
+    val tile = 24.dp
+    val button = 20.dp
 }
 
 /** The three sprite sizes: beside text, in a list row, as a card's hero. */
@@ -51,7 +64,8 @@ object Motion {
     const val standardMs = 300
     val emphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     const val emphasizedMs = 400
-    const val countUpMs = 600
+    /** Number, bar and roll band glide. */
+    const val glideMs = 200
 
     fun <T> spriteSpring() = spring<T>(dampingRatio = 0.85f, stiffness = 400f)
     fun <T> chipSpring() = spring<T>(dampingRatio = 0.6f, stiffness = 1500f)

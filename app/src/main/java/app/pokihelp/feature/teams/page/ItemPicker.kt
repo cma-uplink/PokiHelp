@@ -1,0 +1,99 @@
+package app.pokihelp.feature.teams.page
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Surface
+import androidx.compose.ui.tooling.preview.Preview
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.feature.teams.previewTeamData
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.Item
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.brain.SlotUsage
+import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.teams.NotInChampionsNote
+import app.pokihelp.feature.teams.PickRow
+import app.pokihelp.feature.teams.valueInk
+
+/**
+ * The team editor's item picker (spec 29): this Pokémon's top items first with their shares and source, then groups (Choice, Berries,
+ * Boosts, Stones, Defensive, Utility), then what Champions lacks. Search reads names, then descriptions. [held] names the teammate
+ * that already holds an item (Item Clause): the row still picks. [items] is the slot's own list, so only its own Mega Stones show.
+ */
+@Composable
+internal fun SetItemSheet(
+    items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, usage: SlotUsage?, held: (String) -> String?,
+    notInChampions: Set<String>, stones: Set<String>, onPick: (String?) -> Unit, onDismiss: () -> Unit, suggested: @Composable ColumnScope.() -> Unit = {},
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val sections = remember(items, query, usage, stones, notInChampions) {
+        if (query.isBlank()) itemSectionsFor(items, usage?.items.orEmpty(), stones, notInChampions).map { it.first as String? to it.second }
+        else listOf<Pair<String?, List<Item>>>(null to searchItems(items, query))
+    }
+    val share = remember(usage) { usage?.items.orEmpty().associate { it.first.id to it.second } }
+    SetPickerSheet(
+        "Choose item", PickerControls(query, { query = it }, "Search ${items.size} items"), sections, { it.id }, noMatchText("item", false), onDismiss,
+        clear = if (current != null) "No item" to { onPick(null) } else null,
+        top = suggested,
+        note = { header -> if (header == TOP_ITEMS && usage != null) UsageSourceLine(usage.live, usage.source, Modifier.padding(bottom = 8.dp)) },
+    ) { item ->
+        val available = item.id !in notInChampions
+        val mate = held(item.id)
+        val t = MaterialTheme.pokiType
+        PickRow(
+            item.id == current, { onPick(item.id) }, enabled = available, minHeight = 72.dp,
+            leading = { ItemTile(item.id, megaTypes[item.id], Modifier.alpha(if (available) 1f else 0.4f)) },
+            trailing = share[item.id]?.takeIf { available }?.let { s -> { Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onGold = item.id == current)) } },
+        ) { muted ->
+            Text(item.name, style = t.body, fontWeight = FontWeight.SemiBold, color = if (available) Color.Unspecified else muted)
+            if (!available) NotInChampionsNote(muted)
+            // The whole description wraps: it is how the player tells items apart.
+            if (item.desc.isNotEmpty()) Text(item.desc, style = t.body, color = muted)
+            if (mate != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                PixelIcon(PixelIcons.warn, null, Modifier.padding(top = 4.dp), size = Dense.glyph, tint = MaterialTheme.pokiColors.warning)
+                Text("Held by $mate · Item Clause", style = t.body)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
+    Surface {
+        val items = previewTeamData.items
+        val sections = listOf<Pair<String?, List<Item>>>(TOP_ITEMS to items)
+        Column(Modifier.height(520.dp)) {
+            PickerSheetBody(PickerControls("", {}, "Search ${items.size} items"), sections, { it.id }, "No item matches") { item ->
+                PickRow(item.id == "lifeorb", {}, minHeight = 72.dp, leading = { ItemTile(item.id, null) }, trailing = { Text("63%", style = MaterialTheme.pokiType.numberMid, color = MaterialTheme.pokiColors.value) }) { muted ->
+                    Text(item.name, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+                    Text("Held by Incineroar · Item Clause", style = MaterialTheme.pokiType.body, color = muted)
+                }
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun ItemPickerSmall() = ItemPickerPreview(false)
+@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun ItemPickerSmallDark() = ItemPickerPreview(true)

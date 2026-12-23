@@ -67,7 +67,11 @@ class ContrastTest {
     }
 
     @Test fun slabSideStaysOffThePage() {
-        val r = contrast(PokiDarkExtended.slabStep2, PokiDarkColors.background)
-        assertTrue("slabStep2 on page is $r", r >= 1.4)
+        for ((n, c, x) in themes) {
+            val page = contrast(x.slabStep, c.background)
+            assertTrue("$n slabStep on page is $page", page >= 1.4)
+            val card = contrast(x.slabStep, x.raisedFill)
+            assertTrue("$n slabStep on raisedFill is $card", card >= 1.3)
+        }
     }
 }

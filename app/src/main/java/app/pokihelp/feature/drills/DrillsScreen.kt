@@ -2,7 +2,7 @@ package app.pokihelp.feature.drills
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.designsystem.Rhythm
@@ -65,7 +65,7 @@ import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
@@ -83,8 +83,8 @@ import app.pokihelp.core.domain.drills.isFullTeam
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.feature.teams.ActionSheet
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -93,8 +93,8 @@ import app.pokihelp.core.domain.drills.DRILL_POOL
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.meta.bestSourceText
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -238,16 +238,10 @@ fun DrillsScreen(data: GameData, mode: String?) {
     )
 }
 
-/** "Daily quiz" with its streak at the end of the heading, then the question. */
+/** The daily quiz card: "Daily quiz" with its streak at the end of the heading, then the question and its answers. */
 @Composable
-private fun DailyQuiz(quiz: QuizQuestion, record: QuizRecord?, day: Long, answer: Double?, onAnswer: (Double) -> Unit) = Column {
-    val streak = record?.streakOn(day) ?: 0
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        SectionHeader("Daily quiz", Modifier.weight(1f))
-        if (streak > 0) Text("$streak-day streak", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    QuizCard(quiz, answer, onAnswer)
-}
+private fun DailyQuiz(quiz: QuizQuestion, record: QuizRecord?, day: Long, answer: Double?, onAnswer: (Double) -> Unit) =
+    QuizCard(quiz, answer, onAnswer, streak = record?.streakOn(day) ?: 0)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -270,11 +264,8 @@ fun DrillsContent(
             if (!playing) quiz()
             Column {
                 if (!playing) SectionHeader("Drills", Modifier.padding(top = Rhythm.section - Rhythm.block))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // the chips' 48dp targets bring their own air
-                    modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
-                }
+                SegmentedControl(modes.map { it.label }, modes.indexOf(current).coerceAtLeast(0), { onMode(modes[it]) }, Modifier.fillMaxWidth(), allowStack = true)
             }
-            DataLabel(current, drillLabelSource(run, best), tournaments, data.regulation)
             val top = scores.best[current] // the best score, not the usage
             val drills = run?.drills
             when {
@@ -287,6 +278,8 @@ fun DrillsContent(
                 run.at >= drills.size -> EndCard(scoreOf(drills, run.picks), drills.size, top) { onStart(false) }
                 else -> QuestionCard(data, drills[run.at], run.at, drills.size, run.picks.getOrNull(run.at), onPick, onNext)
             }
+            // The credit sits under the card that uses it (X13).
+            DataLabel(current, drillLabelSource(run, best), tournaments, data.regulation)
         }
     }
 }
@@ -300,7 +293,7 @@ private fun DataLabel(mode: DrillMode, source: RunSource?, tournaments: Tourname
         // SourceLine's Sample tag reads the brain's meta label; these numbers carry their own.
         if (label != SAMPLE_LABEL) SourceLine(label, source, url, dataRegulation = dataRegulation, selectedRegulation = regulation)
         else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
+            StatusBadge(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
             Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -379,7 +372,7 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
         if (pick != null) {
             // A live region, so TalkBack reads the result as soon as it appears.
             Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                if (pick == drill.answer) StatusTag("Right", PixelIcons.check, StatusTone.GOOD) else StatusTag("Not quite", PixelIcons.warn, StatusTone.BAD)
+                if (pick == drill.answer) StatusBadge(answerWord(true), PixelIcons.check, StatusTone.GOOD) else StatusBadge(answerWord(false), PixelIcons.warn, StatusTone.BAD)
                 Text(drill.explanation, style = MaterialTheme.pokiType.body)
             }
             PixelButton(if (at + 1 == size) "See score" else "Next", onNext, Modifier.fillMaxWidth())
@@ -409,7 +402,7 @@ private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
         ) {
             if (right) PixelIcon(PixelIcons.check, null, tint = ink)
             if (picked && !right) PixelIcon(PixelIcons.cross, null, tint = ink)
-            PixelText(label, style = MaterialTheme.pokiType.body, color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
+            PixelText(label, style = MaterialTheme.pokiType.body, color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, wrong: $text" else text)
         }
     }
 }

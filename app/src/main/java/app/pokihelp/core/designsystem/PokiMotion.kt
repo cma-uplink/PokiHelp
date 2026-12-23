@@ -10,20 +10,13 @@ object PokiMotion {
         if (f <= 0f) 0f else if (f >= 1f) 1f else ceil(f * n) / n
     }
 
-    const val pressInMs = 60
-    const val pressSteps = 2
+    /** Only the switch knob still uses it; Task 7 owns that. */
     const val releaseMs = 80
 
     const val bobDp = 2
     const val bobFrameMs = 600
     const val bobLoopMs = 1200
     const val skeletonFrameMs = 150
-
-    const val countUpTickMs = 30
-    const val countUpTotalMs = 450
-    const val badgeStampFrom = 1.2f
-    const val badgeStampTo = 1f
-    const val badgeStampSteps = 2
 
     const val sharedElementMs = 200
     const val sharedElementSteps = 4
@@ -35,12 +28,9 @@ object PokiMotion {
     const val barBlockMs = 30
     const val progressFrameMs = 120
 
-    const val sheetSteps = 4
-    const val sheetStepDp = 16
-    const val sheetMs = 160
-
-    const val tabWipeFrames = 3
-    const val tabWipeFrameMs = 40
+    const val tabFadeMs = 150
+    const val sheetInMs = 250
+    const val sheetOutMs = 200
 
     const val dissolveFrames = 4
     const val dissolveFrameMs = 40
@@ -48,10 +38,6 @@ object PokiMotion {
     const val blinkMs = 120
     const val blinkGapMinMs = 2500
     const val blinkGapMaxMs = 5000
-
-    const val navHopMs = 180
-    const val navHopSteps = 3
-    const val navLiftDp = 4
 
     const val reducedCrossfadeMs = 100
 }

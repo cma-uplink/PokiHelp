@@ -9,10 +9,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.brain.BuildAdvice
 import app.pokihelp.core.domain.brain.GapFill
 import app.pokihelp.core.domain.brain.ItemAdvice
+import app.pokihelp.core.domain.brain.PopularSet
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.CancellationException
@@ -30,6 +33,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
@@ -63,9 +68,21 @@ class EditorBrainViewModel(
         Load.Failed
     }
 
-    fun tips(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.buildFor(s, index) }
+    fun tips(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.buildFor(s, index, s[index].keep) }
+
+    /** "Rebuild from scratch": the whole proposal on the fixed scorer, around the kept places. */
+    fun rebuild(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.rebuildFor(s, index, s[index].keep) }
+
+    /** The brain's format: tournament sets show in Doubles only. */
+    fun doubles(): Flow<Boolean> = inputs.map { (brain, _) -> brain.context.doubles }.distinctUntilChanged()
+
+    /** Where the brain's threats come from, for the tips footer. */
+    fun threats(): Flow<BrainThreats> = inputs.map { (brain, _) -> brain.context.threatSource() }.distinctUntilChanged()
 
     fun items(index: Int): Flow<Load<ItemAdvice>> = results { b, s -> b.itemsFor(s, index) }
+
+    /** What players run on slot [index]'s Pokémon, next to its set; null with no usage for it. */
+    fun popular(index: Int): Flow<Load<PopularSet?>> = results { b, s -> b.popularFor(s, index) }
 
     fun gaps(): Flow<Load<GapFill>> = results { b, s -> b.fillGaps(s) { ensureActive() } }
 

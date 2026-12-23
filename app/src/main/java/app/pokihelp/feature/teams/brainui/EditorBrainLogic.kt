@@ -6,6 +6,9 @@ import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.tournamentRange
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BuildAdvice
@@ -16,13 +19,16 @@ import app.pokihelp.core.domain.brain.ItemAdvice
 import app.pokihelp.core.domain.brain.MoveSuggestion
 import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.PartScore
+import app.pokihelp.core.domain.brain.PopularSet
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.ScorePart
+import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.gradeCue
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.megaTeamForm
@@ -39,6 +45,7 @@ sealed interface Load<out T> {
 
 const val UNAVAILABLE = "Suggestions are unavailable right now."
 const val STALE_FIX = "That fix no longer fits the team."
+const val NO_USAGE_TEXT = "No usage data for this Pokémon yet"
 
 /** Whole numbers stay whole ("18"), others get one decimal ("7.5"). */
 fun pointsText(x: Double): String =
@@ -65,6 +72,12 @@ fun gradeView(score: TeamScore): GradeView {
     return GradeView("${score.filled}/$TEAM_SIZE", headline, headline.replace(" · ", ", "), StatusTone.NEUTRAL)
 }
 
+/** "Grade B · 68 of 100" as the hero's two lines: "68 of 100" and "Grade B"; any other headline stays whole. */
+fun gradeTitle(view: GradeView): Pair<String, String?> {
+    val (grade, score) = view.headline.split(" · ").takeIf { it.size == 2 && it[0].startsWith("Grade ") } ?: return view.headline to null
+    return score to grade
+}
+
 /** The strongest and the weakest part by share of their maximum; none for an empty team. */
 fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): List<Reason> {
     val parts = score.parts.filter { it.max > 0 }
@@ -87,12 +100,19 @@ fun weakestWhy(score: TeamScore): Reason? {
 }
 
 /** "Graded against 12 tournament teams": what the grade's threats part is judged by. */
+fun gradedAgainst(t: BrainThreats): String = "Graded against ${t.line}."
+
 fun gradedAgainst(sample: Boolean, teams: Int): String = if (sample) "Graded against sample teams." else "Graded against $teams tournament teams."
+
+/** The teams row lists each graded team only when the grade was judged by whole teams, and there are some. */
+fun teamsRowOpens(threats: BrainThreats?, teams: Int): Boolean = threats?.fromTeams == true && teams > 0
 
 /** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
 fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }
 
 /** The brain judges threats by tournament teams, the Threats tab by the most used Pokémon: the name keeps the two apart. */
+fun brainThreatsLabel(t: BrainThreats): String = "Threats, ${t.short}"
+
 fun brainThreatsLabel(sample: Boolean): String = if (sample) "Threats, sample teams" else "Threats, tournament teams"
 
 fun partLine(points: Double, max: Double): String = if (max <= 0.0) "${gainText(points)} penalty" else "${pointsText(points)} of ${pointsText(max)}"
@@ -135,9 +155,12 @@ fun fixTitle(fix: Fix, slots: List<TeamSlot>, data: GameData): String {
     }
 }
 
-/** Move slot for [moveId]: [replaceIndex] when valid, else the first free one; null when it can't go anywhere. */
+/**
+ * Move slot for [moveId]: [replaceIndex] when valid, else the first free one; null when it can't go anywhere, or when advice
+ * from before a Keep tap aims at a place the user now keeps.
+ */
 fun moveTarget(slot: TeamSlot, moveId: String, replaceIndex: Int?): Int? {
-    if (moveId in slot.moves) return null
+    if (moveId in slot.moves || replaceIndex != null && replaceIndex in slot.keep) return null
     return replaceIndex?.takeIf { it in 0 until MOVES_PER_SLOT } ?: slot.moves.indexOfFirst { it == null }.takeIf { it >= 0 }
 }
 
@@ -187,7 +210,7 @@ fun applySuggestion(index: Int, suggestion: Suggestion, slots: List<TeamSlot>, d
     val held = slots.withIndex().filter { it.index != index }.mapNotNullTo(HashSet()) { it.value.item }
     actions.onApplySlot(index, suggestion.candidate.slot.let { s -> s.copy(item = s.item?.takeUnless { it in held }) })
     val outName = data.speciesName(old.speciesId)
-    return if (outName == null) "Added ${incoming.name}" else "Swapped in ${incoming.name} for $outName"
+    return if (outName == null) "Added ${displayName(incoming)}" else "Swapped in ${displayName(incoming)} for $outName"
 }
 
 /** Only what differs from the slot now (spec 8.3). [count] drives the collapsed line. */
@@ -202,24 +225,80 @@ fun slotTips(advice: BuildAdvice, slot: TeamSlot): SlotTips = SlotTips(
     sp = advice.sp.takeIf { it != slot.sp },
 )
 
+/** The card's "Moves" heading: only when something sits under it (a move tip, a place's options) or it says the build already fits. */
+fun showMovesSection(tips: SlotTips, optionPlaces: Int): Boolean = tips.moves.isNotEmpty() || optionPlaces > 0 || tips.count == 0
+
 fun tipsHeadline(count: Int, name: String): String = when (count) {
     0 -> "$name's build already fits its job"
     1 -> "1 tip for $name's job on this team"
     else -> "$count tips for $name's job on this team"
 }
 
-/** "Use all": moves already in [best] keep their place; the other places take the rest of [best] in pick order. */
-fun movesWith(current: List<String?>, best: List<String>): List<String?> {
-    val keep = current.map { it?.takeIf { m -> m in best } }
-    val rest = ArrayDeque(best.filter { it !in keep })
-    return List(MOVES_PER_SLOT) { i -> keep.getOrNull(i) ?: rest.removeFirstOrNull() }
+/** "62%": a share of sets, whole percent. */
+fun shareText(share: Double): String = "${Math.round(share * 100)}%"
+
+/** The popular set's facts after its moves, each with its share: "Ability: Armor Tail 99%", "Item: Sitrus Berry 70%", … */
+fun popularFacts(p: PopularSet): List<String> = listOfNotNull(
+    p.ability?.let { (a, s) -> "Ability: ${a.name} ${shareText(s)}" },
+    p.item?.let { (i, s) -> "Item: ${i.name} ${shareText(s)}" },
+    p.nature?.let { (n, s) -> "Nature: ${n.displayName} ${shareText(s)}" },
+)
+
+/** "Spread: Relaxed · HP 32 · Def 32 · SpD 2 · 25%": the top spread, with its share when the source gives one (Smogon). */
+fun popularSpread(p: PopularSet): String? = p.spread?.let { (n, sp) ->
+    "Spread: ${n.displayName} · ${spreadText(sp)}" + (p.usage.spreadShares.firstOrNull()?.let { " · ${shareText(it)}" } ?: "")
+}
+
+/** "Rare on this Pokémon: Foul Play, Earthquake"; null when the set has no rare move. */
+fun rareLine(p: PopularSet): String? = p.rare.takeIf { it.isNotEmpty() }?.let { r -> "Rare on this Pokémon: ${r.joinToString(", ") { it.first.name }}" }
+
+/** "Popular, not in your set: Trick Room 98%, Helping Hand 62%"; null when the set lacks none. */
+fun missingLine(p: PopularSet): String? = p.missing.takeIf { it.isNotEmpty() }?.let { m -> "Popular, not in your set: ${m.joinToString(", ") { "${it.first.name} ${shareText(it.second)}" }}" }
+
+/** "STAB · Mega Launcher ×1.5 · On 62% of sets": the pieces that added to an option's score. */
+fun partsLine(parts: List<ScorePart>): String = parts.filter { it.points > 0 }.joinToString(" · ") { it.label }
+
+/** One footer line and whether it is a sample source (it gets a Sample tag). */
+data class SourceRow(val text: String, val sample: Boolean)
+
+/**
+ * The tips footer: plan 1's [threatLines] (`advice.sources`) first, then one usage line, then one tournament line. A live usage
+ * line names Battle Data and its day; the credit itself shows once, as the link under the lines. [threatsSample]: the threat
+ * lines come from the sample.
+ */
+fun tipsSourceRows(threatLines: List<String>, usage: SlotUsage?, tournament: TournamentSets?, threatsSample: Boolean = false): List<SourceRow> =
+    threatLines.map { SourceRow(it, threatsSample) } + listOfNotNull(
+        usage?.let { u -> SourceRow(if (u.live) "Most used: Battle Data · ${u.source.substringAfter(" · ")}" else "Most used: ${u.source}", !u.live && u.source == SAMPLE_LABEL) },
+        tournament?.let { t -> SourceRow("Tournaments: ${t.label} · ${tournamentRange(listOf(t.from, t.to))}", t.label == SAMPLE_LABEL) },
+    )
+
+fun tipsSources(threatLines: List<String>, usage: SlotUsage?, tournament: TournamentSets?): List<String> =
+    tipsSourceRows(threatLines, usage, tournament).map { it.text }
+
+/**
+ * "Use all": [changes] in order, each into its own place. A move already on the slot is never written twice, a place takes
+ * at most one change, and a place in [keep] is never written: its change goes to the first empty unkept place, or nowhere.
+ */
+fun useAll(current: List<String?>, changes: List<MoveSuggestion>, keep: Set<Int> = emptySet()): List<String?> {
+    val out = MutableList(maxOf(MOVES_PER_SLOT, current.size)) { current.getOrNull(it) }
+    val taken = HashSet<Int>()
+    for (c in changes) {
+        if (c.moveId in out) continue
+        val aimed = c.replaceIndex?.takeIf { it in out.indices }
+        if (aimed != null && aimed in taken) continue
+        val place = aimed?.takeIf { it !in keep } ?: out.indices.firstOrNull { out[it] == null && it !in keep } ?: continue
+        out[place] = c.moveId
+        taken += place
+    }
+    return out
 }
 
 /** "HP 2 · Atk 32 · Spe 32", stats with no SP left out. */
 /** "HP 2 · Atk 32 · Spe 32"; a no-break space keeps each stat with its number when the line wraps. */
 fun spreadText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short}\u00A0${sp[it]}" }.ifEmpty { "No Stat Points" }
 
-data class ItemRow(val id: String, val name: String, val reasons: List<Reason>)
+/** [usage]: the item's share of sets when it came from usage; null means the app's pick. */
+data class ItemRow(val id: String, val name: String, val reasons: List<Reason>, val usage: Double? = null)
 
 /** Mega Stone id to the team forms that can use it (Meowstic's stone serves both of its forms). */
 fun megaStoneUsers(data: GameData): Map<String, Set<String>> =
@@ -235,7 +314,7 @@ fun suggestedItemRows(advice: ItemAdvice, slots: List<TeamSlot>, index: Int, dat
     return advice.suggested.asSequence()
         .filter { it.takenBySlot == null && it.itemId !in held && it.itemId in data.itemsById && it.itemId !in data.notInChampionsItems }
         .filter { s -> stones[s.itemId]?.let { species in it } ?: true }
-        .take(3).map { ItemRow(it.itemId, data.itemName(it.itemId), it.reasons) }.toList()
+        .take(3).map { ItemRow(it.itemId, data.itemName(it.itemId), it.reasons, it.usage) }.toList()
 }
 
 /** "Choice Scarf would fit better, but Garchomp holds it (Item Clause)." */

@@ -17,8 +17,8 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.feature.teams.ActionSheet
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
@@ -65,6 +65,6 @@ fun OwnedToggleButton(species: Species, tint: Color, onMessage: (String) -> Unit
 @Composable
 internal fun RemoveSheet(name: String, builds: Int, onRemove: () -> Unit, onDismiss: () -> Unit) = ActionSheet(
     "Remove $name and its ${if (builds == 1) "build" else "$builds builds"}?",
-    listOf(SheetAction("Remove", PixelIcons.cross, "Its builds are deleted too.", onRemove), SheetAction("Keep", PixelIcons.check) {}),
+    listOf(SheetAction("Remove", PixelIcons.cross, "Its builds are deleted too.", null, destructive = true, onClick = onRemove), SheetAction("Keep", PixelIcons.check) {}),
     onDismiss,
 )

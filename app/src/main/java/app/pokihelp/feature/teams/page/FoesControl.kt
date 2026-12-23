@@ -14,24 +14,21 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
-import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.liveSpreadPaired
-import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.feature.meta.dateText
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.monthText
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.IncomingSheet
 import app.pokihelp.feature.teams.IncomingState
 import app.pokihelp.feature.teams.IncomingTeamViewModel
 import app.pokihelp.feature.teams.PickerField
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.battleSpecies
-import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.usageMon
@@ -98,9 +95,9 @@ internal fun FoesControl(data: GameData, foes: Foes, tournament: List<MetaTeam>,
             choiceAction(label, (foes as? Foes.Team)?.let { it.name == label && it.slots == slots } == true, detail = teamNames(data, slots)) { choices.onFoes(Foes.Team(label, slots)) }
         }
     }
-    PickerField("Against", foesLabel(foes), { sheet = FoeSheet.SOURCE }, Modifier.fillMaxWidth())
-    // Live ladder foes carry the credit their API rules ask for, in full and linked.
-    (foes as? Foes.Top)?.updated?.let { SourceLine(BATTLE_DATA_NAME, sourceLabel(live = true, updated = dateText(it)), BATTLE_DATA_SITE) }
+    PickerField("Against", foesShort(foes), { sheet = FoeSheet.SOURCE }, Modifier.fillMaxWidth())
+    // Live ladder foes carry the credit their API rules ask for, in full and linked (see foesSource).
+    FoesSource(foes)
     val close = { sheet = null }
     when (sheet) {
         FoeSheet.SOURCE -> ActionSheet("Check against", listOfNotNull(

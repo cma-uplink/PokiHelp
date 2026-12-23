@@ -5,7 +5,7 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.feature.teams.slotToCalcSide
+import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
@@ -45,11 +45,21 @@ class CalcViewModelTest {
 
     private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), work = Dispatchers.Unconfined)
 
+    @Test fun megaHandoffKeepsTheMegaAndTheSet() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        val golurk = TeamSlot("golurk", "ironfist", "golurkite", Nature.ADAMANT, Stats(32, 32, 0, 0, 2, 0), listOf("highhorsepower", "poltergeist", "drainpunch", "protect"), shiny = true)
+        vm.onAttackerSide(calcAttackerFromSlot(data, golurk)!!)
+        runCurrent()
+        assertEquals("golurkmega", vm.state.value!!.attacker.species.id)
+        assertEquals(4, vm.state.value!!.inputs.attacker.setMoves.size)
+    }
+
     @Test fun teamSetHandoffShowsTheEditorStatsAndAppliesOnce() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
         val slot = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
-        vm.onAttackerSide(slotToCalcSide(data, slot)!!)
+        vm.onAttackerSide(calcAttackerFromSlot(data, slot)!!)
         runCurrent()
         assertEquals(Stats(185, 200, 115, 90, 105, 154), vm.state.value!!.attacker.stats)
         assertFalse(vm.state.value!!.inputs.attacker.intimidate)
@@ -501,5 +511,39 @@ class CalcViewModelTest {
         vm.onApplyBuild(CalcSide.DEFENDER, SpPlan(Nature.BOLD, Stats(40, 0, 0, 0, 0, 0))) // over the per-stat cap: ignored
         assertEquals(Stats(10, 0, 20, 0, 0, 0), vm.state.value!!.inputs.defender.sp)
         assertEquals(32, vm.state.value!!.maxSpPerStat)
+    }
+
+    @Test fun applyWaySetsTheItemAndTheBuild() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        val inputs = vm.state.value!!.inputs
+        val base = vm.reverse(inputs, ReverseGoal.KO, 1)
+        val ways = vm.otherWays(inputs, ReverseGoal.KO, 1, base)!!
+        val band = OtherWay(WayChange.HeldItem("choiceband", "Choice Band"), SpPlan(Nature.JOLLY, Stats(2, 20, 0, 0, 0, 32)), 20, null)
+        vm.onApplyWay(ways, band)
+        val attacker = vm.state.value!!.inputs.attacker
+        assertEquals("choiceband", attacker.item)
+        assertEquals(Nature.JOLLY, attacker.nature)
+        assertEquals(Stats(2, 20, 0, 0, 0, 32), attacker.sp)
+        vm.onApplyWay(ways, band.copy(change = WayChange.HeldItem("lifeorb", "Life Orb"), plan = SpPlan(Nature.JOLLY, Stats(40, 0, 0, 0, 0, 0)))) // over the cap: ignored
+        assertEquals("choiceband", vm.state.value!!.inputs.attacker.item)
+        // A defender's setup row can't be applied: nothing changes.
+        val defending = OtherWays(CalcSide.DEFENDER, ReverseGoal.SURVIVE, Stat.DEF, emptyList(), null)
+        val before = vm.state.value!!.inputs
+        vm.onApplyWay(defending, OtherWay(WayChange.Setup("bulkup", "Bulk Up", Stat.DEF, 1), SpPlan(Nature.IMPISH, Stats(10, 0, 10, 0, 0, 0)), 20, "needs a turn"))
+        assertEquals(before, vm.state.value!!.inputs)
+    }
+
+    @Test fun abilityPickerSetsIntimidateAndTheSetterField() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onAbility(CalcSide.DEFENDER, "blaze")
+        assertFalse(vm.state.value!!.inputs.defender.intimidate)
+        vm.onAbility(CalcSide.DEFENDER, "intimidate")
+        assertTrue(vm.state.value!!.inputs.defender.intimidate)
+        val expected = withAbility(vm.state.value!!.inputs, data, CalcSide.DEFENDER, "drought")
+        vm.onAbility(CalcSide.DEFENDER, "drought")
+        assertEquals(Weather.SUN, vm.state.value!!.inputs.field.weather)
+        assertEquals(expected.defender.ability, vm.state.value!!.inputs.defender.ability)
     }
 }

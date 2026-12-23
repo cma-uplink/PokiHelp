@@ -54,7 +54,7 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.CollectionIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -66,9 +66,9 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.feature.dex.toggleType
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.ui.LocalAppContainer
 
 /** H2, route COLLECTION_ADD (spec 6.5): a tick list mirroring My Pokémon, saved with one button. */
@@ -132,7 +132,7 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     }
     when (ask) {
         "remove" -> ActionSheet(removalQuestion(removal(state?.entries.orEmpty(), t)), listOf(
-            SheetAction("Remove", PixelIcons.cross, "Their builds are deleted too.") { save() },
+            SheetAction("Remove", PixelIcons.cross, "Their builds are deleted too.", null, destructive = true) { save() },
             SheetAction("Keep editing", PixelIcons.back) {},
         )) { ask = null }
         "discard" -> ActionSheet(if (changes == 1) "Discard 1 change?" else "Discard $changes changes?", listOf(
@@ -159,5 +159,5 @@ private fun TickRow(s: Species, on: Boolean, onToggle: () -> Unit) {
         Box(Modifier.padding(start = Spacing.xs)) { PixelImage(if (on) CollectionIcons.boxChecked else CollectionIcons.box, 24.dp, null) }
         Box(Modifier.weight(1f)) { PokemonListRow(s.num, displayName(s), s.types, s.spriteId, owned = on) }
     }
-    DashedDivider()
+    PixelDivider()
 }

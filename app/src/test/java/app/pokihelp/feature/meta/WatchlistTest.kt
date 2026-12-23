@@ -16,7 +16,7 @@ import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.WeaknessDetail
 import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

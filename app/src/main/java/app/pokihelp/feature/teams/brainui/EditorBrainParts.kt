@@ -24,8 +24,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.scaledBy
+import androidx.compose.ui.text.TextStyle
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.mascot.MascotCue
@@ -41,8 +44,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.CheckStatus
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import kotlinx.coroutines.delay
 
 /** How long a fix's outcome line stays in the card. */
@@ -70,9 +73,32 @@ internal fun BrainLoading(rows: Int = 2) = Column(verticalArrangement = Arrangem
 @Composable
 internal fun BrainUnavailable() = ReasonLine(Reason("unavailable", UNAVAILABLE))
 
-/** A 48dp collapsible header: title, one wrapping summary line and a chevron; spoken as a button with its state. */
+/**
+ * The header title's style: the chrome label follows the font scale only to 1.15x while the body subtitle follows all of it, so at
+ * 1.3x the title would draw smaller than its subtitle. The title is raised to the subtitle's size, never lowered.
+ */
+internal fun headerTitleStyle(title: TextStyle, subtitle: TextStyle): TextStyle =
+    if (title.fontSize.value >= subtitle.fontSize.value) title else title.scaledBy(subtitle.fontSize.value / title.fontSize.value)
+
+/**
+ * A 48dp collapsible header: title, one wrapping summary line and a chevron; spoken as a button with its state. [inline]: one row,
+ * the title, then the summary taking the rest, then the chevron ("Conditions  Rain").
+ */
 @Composable
-internal fun ExpandHeader(title: String, summary: String?, open: Boolean, onToggle: () -> Unit) {
+internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline: Boolean = false, onToggle: () -> Unit) {
+    if (inline) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .clickable(role = Role.Button, onClick = onToggle),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, softWrap = false)
+            Text(summary.orEmpty(), Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
@@ -80,7 +106,7 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, onTogg
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            PixelText(title, style = MaterialTheme.pokiType.label.forLabel(title), maxLines = Int.MAX_VALUE)
+            PixelText(title, style = headerTitleStyle(MaterialTheme.pokiType.label.forLabel(title), MaterialTheme.pokiType.body), maxLines = Int.MAX_VALUE)
             if (summary != null) Text(summary, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
@@ -89,7 +115,7 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, onTogg
 
 /** Icon + word for a checklist status: check "Done", minus "Partly", warn "Missing" (spec 8.1). */
 @Composable
-internal fun CheckStatusTag(status: CheckStatus) = StatusTag(
+internal fun CheckStatusTag(status: CheckStatus) = StatusBadge(
     status.label,
     when (status) { CheckStatus.DONE -> PixelIcons.check; CheckStatus.PARTIAL -> PixelIcons.minus; CheckStatus.MISSING -> PixelIcons.warn },
     statusTone(status),
@@ -107,7 +133,7 @@ internal fun GradeSquare(view: GradeView) {
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
     Box(
-        Modifier.sizeIn(minWidth = 56.dp, minHeight = 56.dp).pixelSurface(shape = PixelShapes.c4, fill = bg, shadowOffset = 2.dp)
+        Modifier.sizeIn(minWidth = 56.dp, minHeight = 56.dp).pixelSurface(shape = PixelShapes.c4, fill = bg)
             .padding(horizontal = Spacing.xs).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) { Text(view.square, style = MaterialTheme.pokiType.numberDense, color = fg, maxLines = 1, softWrap = false) }

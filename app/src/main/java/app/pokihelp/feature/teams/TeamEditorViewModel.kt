@@ -64,6 +64,10 @@ data class SlotView(
     val moves: List<Move?>,
     val abilities: List<Ability> = emptyList(),
     val learnable: List<Move> = emptyList(),
+    val form: Species? = null, // what it battles as: the Mega its stone makes, else the species
+    val megaAbility: Ability? = null, // the Mega's own ability while [form] is a Mega
+    val stones: Set<String> = emptySet(), // the Mega Stones its species can use: the only ones its item list offers
+    val stoneNote: String? = null, // why the held stone does nothing, when it belongs to another Pokémon
 )
 
 data class TeamEditorUiState(
@@ -89,14 +93,19 @@ fun buildEditorState(
 ): TeamEditorUiState {
     val slots = team.slots.map { s ->
         val species = s.speciesId?.let(data.speciesById::get)
+        val form = battleSpecies(data, s)
         SlotView(
             slot = s,
             species = species,
-            stats = slotStats(data, s),
+            stats = slotStats(data, s, form),
             itemName = s.item?.let { data.itemsById[it]?.name ?: it },
             moves = s.moves.map { m -> m?.let(data.movesById::get) },
             abilities = species?.let { abilityIds(it).map { id -> data.abilitiesById[id] ?: Ability(id, id, "") } }.orEmpty(),
             learnable = species?.let { learnableMoves(data, it) }.orEmpty(),
+            form = form,
+            megaAbility = form?.takeIf { it.isMega }?.abilities?.slot0?.let { data.abilitiesById[it] ?: Ability(it, it, "") },
+            stones = species?.let { ownStones(data, it) }.orEmpty(),
+            stoneNote = unusableStoneNote(data, s),
         )
     }
     return TeamEditorUiState(
@@ -117,9 +126,13 @@ interface TeamEditorActions {
     fun onClearSlot(slot: Int) {}
     fun onAbility(slot: Int, id: String) {}
     fun onItem(slot: Int, id: String?) {}
+    /** The user's own Pokémon is shiny or not; an empty slot stays as it is. */
+    fun onShiny(slot: Int, on: Boolean) {}
     fun onNature(slot: Int, nature: Nature) {}
     fun onSp(slot: Int, stat: Stat, value: Int) {}
     fun onMove(slot: Int, index: Int, id: String?) {}
+    /** Locks move place [place] (0-3) so tips and "Use all" leave it; only a filled place can be kept. */
+    fun onKeep(slot: Int, place: Int, on: Boolean) {}
     fun onNote(text: String) {}
     /** Replaces slot [slot] whole, e.g. with an owned build or a suggestion; nothing of the old slot is kept. */
     fun onApplySlot(slot: Int, value: TeamSlot) {}
@@ -399,12 +412,24 @@ class TeamEditorViewModel(
         editSlot(slot) { it.copy(item = id) }
     }
 
+    override fun onShiny(slot: Int, on: Boolean) = editSlot(slot) { if (it.speciesId == null) it else it.copy(shiny = on) }
+
     override fun onNature(slot: Int, nature: Nature) = editSlot(slot) { it.copy(nature = nature) }
 
     override fun onSp(slot: Int, stat: Stat, value: Int) =
         editSlot(slot, "sp:$slot:${stat.name}") { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
     override fun onMove(slot: Int, index: Int, id: String?) = editSlot(slot) { s ->
-        if (id == null || species(s)?.learnset?.contains(id) == true) slotWithMove(s, index, id) else s
+        // A move fits one place only: one already in another place leaves the slot as it is (the same place, or clearing, is fine).
+        if (id != null && s.moves.withIndex().any { (i, m) -> i != index && m == id }) s
+        else if (id == null || species(s)?.learnset?.contains(id) == true) slotWithMove(s, index, id).copy(keep = keepAfterMove(s.keep, index, id)) else s
+    }
+
+    override fun onKeep(slot: Int, place: Int, on: Boolean) = editSlot(slot) { s ->
+        when {
+            !on -> s.copy(keep = s.keep - place)
+            s.moves.getOrNull(place) != null -> s.copy(keep = s.keep + place)
+            else -> s // an empty place has nothing to keep
+        }
     }
 }

@@ -64,7 +64,7 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -74,7 +74,6 @@ import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatBar
-import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.components.chipSymbolWidth
@@ -247,7 +246,7 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
     SectionCard("Base stats") {
         Column {
             diffs.forEach { d ->
-                if (d.stat == null) DashedDivider(Modifier.padding(vertical = Spacing.xs))
+                if (d.stat == null) PixelDivider(Modifier.padding(vertical = Spacing.xs))
                 val verdict = when (d.winner) {
                     CompareSide.A -> "$aName +${d.diff}"
                     CompareSide.B -> "$bName +${-d.diff}"
@@ -262,12 +261,12 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
                     Mark(d.winner == CompareSide.A)
                     Num(d.a, numW, d.winner == CompareSide.A, TextAlign.End)
                     Spacer(Modifier.width(Spacing.sm))
-                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max, color = MaterialTheme.scales.statBand(d.a / (if (d.stat == null) 6 else 1))) // grows left
+                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max) // grows left
                     Text(
                         d.stat?.short ?: "Total", Modifier.width(labelW), style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
-                    StatBar(d.b, d.b, Modifier.weight(1f), max = max, color = MaterialTheme.scales.statBand(d.b / (if (d.stat == null) 6 else 1)))
+                    StatBar(d.b, d.b, Modifier.weight(1f), max = max)
                     Spacer(Modifier.width(Spacing.sm))
                     Num(d.b, numW, d.winner == CompareSide.B, TextAlign.Start)
                     Mark(d.winner == CompareSide.B)
@@ -398,7 +397,7 @@ private fun Legend(ability: Boolean) {
 private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, bName: String) {
     val symbols = isRoomyWindow()
     // Chip width: the widest type name in the table plus the small chip's padding and border, and the symbols where there is room.
-    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Full) else 0.dp
+    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.tag) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Full) else 0.dp
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         // Breathing room so the sprites don't sit on the first row's cells.
         Row(Modifier.padding(bottom = Spacing.sm).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

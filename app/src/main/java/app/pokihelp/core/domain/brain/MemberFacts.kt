@@ -40,6 +40,9 @@ class Member(
     /** Set once by the brain that owns this member; read only after that. */
     var cells: DoubleArray = DoubleArray(0)
         internal set
+    /** [cells] with Speed order reversed (Trick Room); same hits, so it costs no extra damage maths. */
+    var cellsTr: DoubleArray = DoubleArray(0)
+        internal set
     val id: String get() = species.id
     val name: String get() = displayName(species)
     val types: List<String> get() = form.types
@@ -121,15 +124,18 @@ class Member(
         Side(form.id, slot.nature, legalSp(data, slot.sp), (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) }), moveId, intimidate = ability == INTIMIDATE)
 
     private val calcItem = (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) })
-    private val grounded0 = "Flying" !in form.types // the calc's own rule: abilities and Air Balloon are not modelled
+    private val grounded0 = "Flying" !in form.types // the calc's own rule for the type; Levitate and the rest are read from the ability below
     /** The calc's attacker (attackerBattler with no stepper boost), with or without the foe's Intimidate. */
-    val attacker: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0)
+    val attacker: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0, ability = ability)
     val attackerIntimidated: Battler = attacker.copy(boosts = intimidateBoosts(ability))
     /** The calc's defender (defenderBattler). */
-    val defender: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0)
+    val defender: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0, ability = ability)
 
     fun takesFrom(type: String): Double = takes[ALL_TYPES.indexOf(type)]
 }
+
+/** The cells to read: the reversed ones for a slow member when the team sets Trick Room, else the normal ones. */
+fun Member.cellsIn(trickRoom: Boolean): DoubleArray = if (trickRoom && slow) cellsTr else cells
 
 /** The ability a member battles with: the Mega's own, else the build's, else its only one. Null: there is a choice nobody made yet. */
 fun battleAbility(slot: TeamSlot, form: Species): String? =

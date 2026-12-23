@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -26,10 +25,8 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.components.segmentsFitSideBySide
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
@@ -37,6 +34,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.Routes
+import app.pokihelp.core.designsystem.components.AppIcon
 
 /** Gates pro mode (P11): the Settings switch, dense tokens and the switch bar. PT10 sets it to true in its last commit. */
 const val PRO_MODE_READY = true
@@ -55,10 +53,10 @@ fun proSwitchTools(trackerReady: Boolean = TRACKER_READY): List<ProSwitchTool> =
 fun proSwitchIndex(current: String, tools: List<ProSwitchTool>): Int =
     tools.indexOfFirst { it.route.substringBefore('?') == current.substringBefore('?') }
 
-private fun iconOf(route: String): ImageVector = when (route) {
-    Routes.CALC -> AppIcons[IconMeaning.Calc]
-    Routes.SPEED -> AppIcons[IconMeaning.StatTiers]
-    else -> AppIcons[IconMeaning.Tracker]
+private fun meaningOf(route: String): IconMeaning = when (route) {
+    Routes.CALC -> IconMeaning.Calc
+    Routes.SPEED -> IconMeaning.StatTiers
+    else -> IconMeaning.Tracker
 }
 
 private val TARGET = 48.dp
@@ -78,7 +76,7 @@ fun ProSwitchBar(current: String, onGo: (String) -> Unit) {
     val tools = remember { proSwitchTools() }
     val selected = proSwitchIndex(current, tools)
     val c = MaterialTheme.colorScheme
-    val style = MaterialTheme.pokiType.label
+    val style = MaterialTheme.pokiType.tag
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val widths = remember(tools, style, measurer) { tools.map { measurer.measure(it.label, style, maxLines = 1).size.width.toFloat() } }
@@ -90,9 +88,7 @@ fun ProSwitchBar(current: String, onGo: (String) -> Unit) {
         Box(Modifier.fillMaxWidth().height(TARGET).selectableGroup()) {
             Box(
                 Modifier.matchParentSize().padding(vertical = inset).pixelSurface(
-                    shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = Color.Transparent,
-                    shadowOffset = 0.dp, bevel = false, bevelHi = Color.Transparent, bevelLo = Color.Transparent,
-                ),
+                    shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, ),
             )
             Row(Modifier.fillMaxSize().padding(horizontal = PixelLines.outline + 2.dp)) {
                 tools.forEachIndexed { i, t ->
@@ -106,7 +102,7 @@ fun ProSwitchBar(current: String, onGo: (String) -> Unit) {
                                 .background(c.primaryContainer, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
-                            if (icons) VoxelIcon(iconOf(t.route), null, size = ICON)
+                            if (icons) AppIcon(meaningOf(t.route), null, size = ICON)
                             PixelText(t.label, style = style, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = t.spoken)
                         }
                     }

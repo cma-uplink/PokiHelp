@@ -2,8 +2,9 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.data.sample.metaThreats
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.multiplier
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.inWords
 import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.feature.teams.teamRoster
@@ -28,13 +29,16 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     }
     private val proposals = HashMap<String, TeamSlot>()
 
-    /** Distinct sample species, first build seen, count then first appearance (spec 4.3). */
-    internal val allThreats: List<TeamSlot> by lazy { metaThreats(context.metaTeams).filter { it.speciesId in data.speciesById } }
+    /** The format's threats and their source: usage ranks, or the distinct species of whole teams, first build seen, count then first appearance (spec 4.3). */
+    internal val threatSource: BrainThreats by lazy { context.threatSource() }
+    internal val allThreats: List<TeamSlot> by lazy { threatSource.slots.filter { it.speciesId in data.speciesById } }
     /** The first [SCORED_THREATS], as members; their duels decide the Meta threats part. */
     internal val threats: List<Member> by lazy { allThreats.take(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
     internal val scorer by lazy { TeamScorer(data, doubles, threats) }
-    internal val builds by lazy { BuildAdvisor(data, doubles, threats) }
-    internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member) }
+    internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
+    /** The fixed scorer for "Rebuild from scratch": the same threats and tag, no usage ([builds] itself when there is none). */
+    internal val fixedBuilds by lazy { if (context.usageFor === NoUsage) builds else BuildAdvisor(data, doubles, threats, threatSource.short) }
+    internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member, threatSource.short) }
     internal val roster: List<Species> by lazy { teamRoster(data).sortedBy { it.id } }
     private val rosterIds by lazy { roster.mapTo(HashSet()) { it.id } }
     internal val ownedIds: Set<String> by lazy { context.owned.mapTo(HashSet()) { it.speciesId } }
@@ -50,7 +54,9 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         if (slot.speciesId == null) return null
         synchronized(lock) { members[slot]?.let { return it } }
         val m = memberFacts(data, slot) ?: return null
-        m.cells = DoubleArray(threats.size) { duel(data, m, threats[it], doubles).value }
+        val duels = Array(threats.size) { duel(data, m, threats[it], doubles) }
+        m.cells = DoubleArray(threats.size) { duels[it].value }
+        m.cellsTr = DoubleArray(threats.size) { duels[it].trValue }
         synchronized(lock) { members.putIfAbsent(slot, m) }
         return m
     }
@@ -111,11 +117,23 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         val otherMembers = membersOf(others)
         val heldBy = slots.withIndex().filter { it.index != slot }.mapNotNull { (i, o) -> o.item?.let { it to i } }.toMap()
         val otherMega = otherMembers.any { it.isMega }
-        val values = items.values(bare, otherMembers, builds.needs(otherMembers), otherMega)
+        // The battle form's own row first (a Mega's), else its species' row: the same row as the popular set.
+        val usage = battleSpecies(data, s)?.let { context.usageFor(it.id) } ?: s.speciesId?.let { context.usageFor(it) }
+        val values = items.values(bare, otherMembers, builds.needs(otherMembers), otherMega, usage)
         return items.advice(values, heldBy, limit, s.item?.takeIf { s in ownedBuildSlots })
     }
 
-    override fun buildFor(slots: List<TeamSlot>, slot: Int): BuildAdvice = adviseBuild(slots, slot)
+    override fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int>): BuildAdvice = adviseBuild(slots, slot, keep)
+
+    override fun rebuildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int>): BuildAdvice = adviseRebuild(slots, slot, keep)
+
+    override fun popularFor(slots: List<TeamSlot>, slot: Int): PopularSet? {
+        val s = slots.getOrNull(slot) ?: return null
+        val species = s.speciesId?.let(data.speciesById::get) ?: return null
+        val form = battleSpecies(data, s) ?: return null
+        val usage = context.usageFor(form.id) ?: context.usageFor(species.id) ?: return null
+        return popularSet(s, form, usage, data, doubles, threats.map { it.types }, ::mult)
+    }
 
     override fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit): WeaknessDetail =
         WeaknessAdvisor(this).detail(slots, type, checkCancel)
@@ -139,15 +157,15 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal fun soloValue(m: Member): Double {
         val power = ((m.effectiveBst - 400) / 200.0).coerceIn(0.0, 1.0)
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).count { it in m.roles } * 0.25
-        val wins = if (threats.isEmpty()) 0.0 else m.cells.sum() / threats.size
+        val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).sum() / threats.size
         return power + roles + wins
     }
 
     /** Up to 3 plain reasons about a Pokémon on its own, for picks with no team to compare against. */
     internal fun highlights(m: Member): List<Reason> = buildList {
         if (threats.isNotEmpty()) {
-            val wins = m.cells.count { it >= 1.0 }
-            if (wins > 0) add(Reason("solo:threats", "Beats $wins of ${threats.size} sample threats", wins.toDouble(), Tone.GOOD))
+            val wins = m.cellsIn(Role.TRICK_ROOM in m.roles).count { it >= 1.0 }
+            if (wins > 0) add(Reason("solo:threats", "Beats $wins of ${threats.size} threats (${threatSource.short})", wins.toDouble(), Tone.GOOD))
         }
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).filter { it in m.roles }
         if (roles.isNotEmpty()) add(Reason("solo:roles", "Brings ${roles.joinToString(" and ") { it.label }}", 0.0, Tone.GOOD))

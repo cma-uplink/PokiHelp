@@ -2,9 +2,9 @@ package app.pokihelp.feature.battle
 
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.data.meta.theirBuildsLine
 import app.pokihelp.core.data.meta.LocalMetaSource
@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -73,8 +73,8 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.ReasonList
@@ -111,7 +111,7 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
             EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.")
             return@Column
         }
-        SectionCard("Your team") { TeamPickerRow(state.teams, state.team?.id, actions::onTeam) }
+        TeamPickerRow(state.teams, state.team?.id, actions::onTeam)
         SectionCard(
             "Their team",
             trailing = if (state.opponents.any { it.speciesId != null }) {
@@ -119,15 +119,17 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
             } else null,
         ) {
             OpponentTiles(data, state.opponents, onPick = { picking = it }, onClear = actions::onClearOpponent)
-            val source = LocalMetaSource.current
-            fun metaName(i: Int) = state.metaTeams[i].name + if (source.isSample) " · Sample" else ""
-            if (state.metaTeams.isNotEmpty()) PickerField("Meta team", state.loadedSample?.takeIf { it in state.metaTeams.indices }?.let(::metaName) ?: "Load one", { loading = true })
-            if (loading) ActionSheet("Load a meta team", state.metaTeams.indices.map { i ->
-                choiceAction(metaName(i), state.loadedSample == i) { actions.onLoadSample(i) }
-            }) { loading = false }
-            Text(theirBuildsLine(source), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        state.message?.let { ReasonLine(Reason("planner:message", it)) }
+        // The meta team and where its builds come from sit under the card, not in it (frame 115).
+        val source = LocalMetaSource.current
+        fun metaName(i: Int) = state.metaTeams[i].name + if (source.isSample) " · Sample" else ""
+        if (state.metaTeams.isNotEmpty()) PickerField("Meta team", state.loadedSample?.takeIf { it in state.metaTeams.indices }?.let(::metaName) ?: "Load one", { loading = true })
+        if (loading) ActionSheet("Load a meta team", state.metaTeams.indices.map { i ->
+            choiceAction(metaName(i), state.loadedSample == i) { actions.onLoadSample(i) }
+        }) { loading = false }
+        Text(theirBuildsLine(source), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (state.message == PICK_THEIRS) EmptyState(BittoPose.Thinking, PICK_THEIRS, body = null)
+        else state.message?.let { ReasonLine(Reason("planner:message", it)) }
         val plan = state.plan
         val team = state.team
         if (plan != null && team != null) {
@@ -159,7 +161,7 @@ private fun OpponentTiles(data: GameData, opponents: List<TeamSlot>, onPick: (In
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val oneRow = ((maxWidth - TILE_GAP * 5) / 6).coerceAtMost(TILE)
         val (perRow, tile) = if (oneRow >= TILE_MIN_ONE_ROW) 6 to oneRow else 3 to (maxWidth - TILE_GAP * 2) / 3
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(TILE_GAP), verticalArrangement = Arrangement.spacedBy(Rhythm.item), maxItemsInEachRow = perRow) {
+        FlowRow(horizontalArrangement = if (perRow == 6) Arrangement.SpaceBetween else Arrangement.spacedBy(TILE_GAP), verticalArrangement = Arrangement.spacedBy(Rhythm.item), maxItemsInEachRow = perRow) {
             opponents.forEachIndexed { i, slot -> OpponentTile(data, i, slot, tile, { onPick(i) }, { onClear(i) }) }
         }
     }
@@ -173,7 +175,7 @@ private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     PixelSurface(
-        Modifier.size(width, minOf(width, TILE))
+        Modifier.width(width).heightIn(min = TILE_MIN_ONE_ROW)
             .combinedClickable(
                 interaction, null, role = Role.Button,
                 onClickLabel = if (sp == null) "Choose" else "Change",
@@ -196,7 +198,7 @@ private fun SubHeading(text: String) = Text(text, Modifier.semantics { heading()
 private fun MemberRow(data: GameData, slot: TeamSlot, reasons: List<Reason>) {
     val sp = slot.speciesId?.let(data.speciesById::get) ?: return
     Row(Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null)
+        SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, shiny = slot.shiny, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
             ReasonList(reasons, max = 2)
@@ -245,7 +247,7 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
-                    StatusTag(tag.text, icon, tag.tone)
+                    StatusBadge(tag.text, icon, tag.tone)
                 }
             }
         }

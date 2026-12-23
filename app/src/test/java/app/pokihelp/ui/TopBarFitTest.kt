@@ -3,8 +3,8 @@ package app.pokihelp.ui
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.designsystem.AppFonts
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import app.pokihelp.core.designsystem.TitleSp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,7 +12,7 @@ import org.junit.Test
 class TopBarFitTest {
     private val tabs = listOf("Home", "Dex", "Calc", "Teams", "Meta") // Home first, as in the shell
     private fun chrome(scale: Float) = minOf(scale, ChromeMaxFontScale) // chrome text follows the font scale up to 1.15
-    private fun title(t: String, scale: Float, sp: Float = 19f) = AppFonts.roboto(t, sp, chrome(scale))
+    private fun title(t: String, scale: Float, sp: Float = TitleSp) = AppFonts.roboto(t, sp, chrome(scale))
     private fun label(t: String, scale: Float) = AppFonts.label(t, chrome(scale))
     private fun pad(width: Int) = if (width < 360) 10f else 16f
     // The same builder MainTopBar uses, so a change to its bar list shows here.
@@ -30,17 +30,15 @@ class TopBarFitTest {
         assertEquals("Doubles", fitPillText(BattleFormat.DOUBLES, "M-D") { "·" !in it })
     }
 
-    @Test fun noBarHasMoreThanTwoActionsAndTheGearIsOnlyOnHome() {
-        for (help in listOf(true, false)) {
-            assertEquals(listOf("settings"), barActions(home = true, help = help))
-            for (a in listOf(barActions(home = false, help = help))) {
-                assertTrue(a.size <= 2)
-                assertFalse("settings" in a)
-            }
+    @Test fun noBarHasMoreThanTwoActionsPlusMoreAndSettingsIsOnlyOnHome() {
+        assertEquals(listOf("search", "settings"), barActions(BarTab.Home))
+        assertEquals(listOf("search", "more"), barActions(BarTab.Teams))
+        assertEquals(listOf("help", "search"), barActions(BarTab.Calc))
+        for (t in BarTab.entries) for (help in listOf(true, false)) {
+            val a = barActions(t, help)
+            assertTrue(a.filter { it != "more" }.size <= 2)
+            assertEquals(t == BarTab.Home, "settings" in a)
         }
-        assertEquals(listOf("help", "search"), barActions(home = false))
-        assertEquals(tabs.drop(1).map { 2 }, bars(1f).drop(1).map { it.actions })
-        assertEquals(1, bars(1f)[0].actions)
     }
 
     /** One answer for every tab, and whatever it is, every tab's bar fits with the spare left. */
@@ -49,28 +47,41 @@ class TopBarFitTest {
             val (text, chevron) = pill(width, scale)
             for ((i, t) in tabs.withIndex()) {
                 // The title may step down to 16sp when room is short, so the bar is checked with that width.
-                val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(home = i == 0).size, chevron)
+                val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(BarTab.entries[i]).size, chevron)
                 assertTrue("$t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.SPARE <= width)
             }
         }
     }
 
-    /** Two-action tabs are measured with two actions, Home with one: what the bar draws is what the width model counts. */
+    /** Every tab is measured with two actions: what the bar draws is what the width model counts. */
     @Test fun theBarListCountsWhatEachTabDraws() {
-        val specs = bars(1f)
-        assertEquals(listOf(1, 2, 2, 2, 2), specs.map { it.actions })
-        for ((i, spec) in specs.withIndex()) assertEquals(barActions(home = i == 0).size, spec.actions)
+        assertEquals(listOf(2, 2, 2, 2, 2), bars(1f).map { it.actions })
+        for ((i, spec) in bars(1f).withIndex()) assertEquals(barActions(BarTab.entries[i]).size, spec.actions)
     }
 
     @Test fun aRegularPhoneKeepsTheRegulationAndChevron() {
         assertEquals("Doubles · M-D" to true, pill(411, 1f))
     }
 
+    /** The header's More (Teams only): a 48dp action counted in the width model, read aloud as the screen says. */
+    @Test fun moreInTheTopBarIsTeamsOnlyAndCounted() {
+        for (t in BarTab.entries) assertEquals(t == BarTab.Teams, "more" in barActions(t))
+        assertEquals("more", barActions(BarTab.Teams).last()) // the last action keeps its place
+        assertEquals(2, bars(1f)[BarTab.Teams.ordinal].actions) // search + More: counted like any two actions
+        val bar = app.pokihelp.core.designsystem.components.TopBarMore()
+        assertEquals(null, bar.current)
+        var opened = 0
+        val action = app.pokihelp.core.designsystem.components.MoreAction("More: Sort") { opened++ }
+        bar.current = action
+        bar.current!!.onOpen()
+        assertEquals(1, opened)
+        assertEquals("More: Sort", bar.current!!.spoken)
+    }
+
     @Test fun geometryPieces() {
         assertEquals(48f, TopBarGeometry.pill(10f))
         assertEquals(4f + 50 + 4 + 16 + 4, TopBarGeometry.pill(50f))
         assertEquals(4f + 50 + 4, TopBarGeometry.pill(50f, chevron = false))
-        assertEquals(6f, TopBarGeometry.spacer(16f)) // 16 - the search tile's 6 - M3's 4
-        assertEquals(0f, TopBarGeometry.spacer(10f, TopBarGeometry.GLYPH_INSET))
+        assertEquals(0f, TopBarGeometry.spacer(16f)) // 16 - 12 - M3's 4
     }
 }

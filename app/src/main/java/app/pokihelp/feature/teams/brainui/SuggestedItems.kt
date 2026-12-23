@@ -19,22 +19,27 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.DataSourceLine
+import app.pokihelp.core.designsystem.components.GuessTag
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.TeamEditorUiState
 
-/** H9, the top of the item sheet; the sheet shows it only while its search is empty (spec 8.4). */
+/** H9, the top of the item sheet; the sheet shows it only while its search is empty (spec 8.4). [skip]: items the sheet lists itself above. */
 @Composable
-fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: Int, onPick: (String) -> Unit) {
+fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: Int, skip: Set<String> = emptySet(), onPick: (String) -> Unit) {
     val vm = rememberEditorBrain(data, state)
     val load by remember(vm, index) { vm.items(index) }.collectAsStateWithLifecycle(Load.Loading)
+    // The same usage row the items came from: its source names the shares shown.
+    val popular by remember(vm, index) { vm.popular(index) }.collectAsStateWithLifecycle(Load.Loading)
     val stones = remember(data) { megaStoneUsers(data) }
     val l = load
-    val rows = (l as? Load.Ready)?.value?.let { suggestedItemRows(it, state.team.slots, index, data, stones) }.orEmpty()
+    val rows = (l as? Load.Ready)?.value?.let { suggestedItemRows(it, state.team.slots, index, data, stones) }.orEmpty().filter { it.id !in skip } // the picker already lists these, with their shares
     val taken = (l as? Load.Ready)?.value?.let { betterButTakenText(it, state.team.slots, data) }
     if (l is Load.Ready && rows.isEmpty() && taken == null) return
     SectionHeader("Suggested")
@@ -42,6 +47,7 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
         Load.Loading -> BrainLoading(1)
         Load.Failed -> BrainUnavailable()
         is Load.Ready -> {
+            val anyUsage = rows.any { it.usage != null }
             rows.forEach { r ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(r.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -49,13 +55,25 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
                 ) {
                     ItemTile(r.id, state.megaTypes[r.id])
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(r.name, style = MaterialTheme.pokiType.cardTitle)
-                        r.reasons.take(2).forEach { Text(it.text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Text(r.usage?.let { "${r.name} ${Math.round(it * 100)}%" } ?: r.name, style = MaterialTheme.pokiType.cardTitle)
+                        if (anyUsage && r.usage == null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                GuessTag()
+                                Text("App's pick", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        // A usage row's share is in its name; its other reasons follow.
+                        r.reasons.filter { r.usage == null || it.key != "usage:item" }.take(2).forEach { Text(it.text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
-                DashedDivider()
+                PixelDivider()
             }
             taken?.let { ReasonLine(Reason("taken", it), Modifier.padding(vertical = Spacing.sm)) }
+            val usage = (popular as? Load.Ready)?.value?.usage
+            if (anyUsage && usage != null) {
+                if (usage.live) DataSourceLine(usage.source, null, null, Modifier.padding(vertical = Spacing.sm), url = BATTLE_DATA_SITE)
+                else Text(usage.source, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

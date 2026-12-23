@@ -1,29 +1,27 @@
 package app.pokihelp.feature.search
 
-import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 import app.pokihelp.core.domain.search
-import app.pokihelp.feature.pro.icon
+import app.pokihelp.feature.pro.meaning
 import app.pokihelp.feature.pro.proHubSections
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.ui.Routes
 
 /** A screen Home's search can open. [words] are extra search terms ("speed" finds Stat tiers). */
-data class SearchTool(val name: String, val line: String, val route: String, val icon: ImageVector, val words: String = "")
+data class SearchTool(val name: String, val line: String, val route: String, val icon: IconMeaning, val words: String = "")
 
 /** Every tool screen that is live in this build: the ones outside the All tools hub, then the hub's own rows. */
 fun searchTools(): List<SearchTool> = listOf(
-    SearchTool("Teams", "Build and edit your teams", Routes.TEAMS, AppIcons[IconMeaning.Teams], "team builder"),
-    SearchTool("Meta", "Usage and tournaments", Routes.META, AppIcons[IconMeaning.Meta], "usage tournaments"),
-    SearchTool("Regulation", "Rules and the legal list", Routes.REGULATION, AppIcons[IconMeaning.Regulation], "rules"),
-    SearchTool("Settings", "Theme, format and data", Routes.SETTINGS, AppIcons[IconMeaning.Settings], "report problem bug"),
-    SearchTool("All tools", "Every tool in one list", Routes.PRO, AppIcons[IconMeaning.AllTools], "pro tools"),
-) + proHubSections().flatMap { it.tools }.mapNotNull { t -> t.route?.let { SearchTool(t.title, t.line, it, t.icon, t.words) } }
+    SearchTool("Teams", "Build and edit your teams", Routes.TEAMS, IconMeaning.Teams, "team builder"),
+    SearchTool("Meta", "Usage and tournaments", Routes.META, IconMeaning.Meta, "usage tournaments"),
+    SearchTool("Regulation", "Rules and the legal list", Routes.REGULATION, IconMeaning.Regulation, "rules"),
+    SearchTool("Settings", "Theme, format and data", Routes.SETTINGS, IconMeaning.Settings, "report problem bug"),
+    SearchTool("All tools", "Every tool in one list", Routes.PRO, IconMeaning.AllTools, "pro tools"),
+) + proHubSections().flatMap { it.tools }.mapNotNull { t -> t.route?.let { SearchTool(t.title, t.line, it, t.meaning, t.words) } }
 
 /** Tools whose name or extra words match [query], best first. */
 fun matchTools(query: String, tools: List<SearchTool>, limit: Int = 5): List<SearchTool> =

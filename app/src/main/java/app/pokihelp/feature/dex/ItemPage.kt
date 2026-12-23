@@ -1,6 +1,5 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -42,11 +41,19 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PokemonListRow
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.RowSize
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.feature.search.SearchGroupHeader
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.teams.ItemTile
@@ -113,29 +120,35 @@ fun ItemContent(
         item(key = "head") {
             Column(Modifier.padding(bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    ItemTile(item.id, megaTypes[item.id], size = Sprites.hero)
-                    Text(item.name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
+                    PixelSurface(Modifier.size(56.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, role = null) {
+                        ItemTile(item.id, megaTypes[item.id], Modifier.align(Alignment.Center), size = 44.dp)
+                    }
+                    Text(item.name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.headline)
                 }
                 if (item.id in data.notInChampionsItems) NotInChampionsTag()
-                Text(item.desc.ifBlank { "No description yet." }, style = MaterialTheme.pokiType.body)
+                Text(item.desc.ifBlank { "No description yet." }, style = MaterialTheme.pokiType.bodyLarge.copy(lineHeight = 24.sp))
             }
         }
         // Real data only; with real data and no users the section still says so.
         if (usage != null) {
             item(key = "usersHead") {
                 Column(Modifier.padding(top = Rhythm.section - Spacing.md, bottom = Spacing.xs)) {
-                    SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}")
-                    best?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
-                    if (users.isEmpty()) Text("No top users yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SearchGroupHeader("Top users", users.size.toString())
+                    if (users.isEmpty()) Text(
+                        "No top users yet.", Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically),
+                        style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             items(users, key = { it.species.id }) { u ->
                 PokemonListRow(
                     u.species.num, displayName(u.species), u.species.types, u.species.spriteId, onClick = { onOpenPokemon(u.species.id) },
-                    trailingValue = shareText(u.share), trailingLabel = "SETS",
+                    size = RowSize.Dex, numberColumn = true, trailingValue = shareText(u.share), trailingLabel = "SETS",
                 )
-                DashedDivider()
+                PixelDivider()
             }
+            // The credit sits under the list it describes.
+            if (best != null) item(key = "source") { BestSourceLine(best, selectedRegulation = data.regulation) }
         }
     }
 }

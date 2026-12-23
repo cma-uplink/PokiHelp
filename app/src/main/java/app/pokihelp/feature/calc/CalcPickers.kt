@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +32,8 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.components.chipSymbolWidth
+import app.pokihelp.core.designsystem.components.longestChipName
+import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -67,30 +69,61 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
     }
 }
 
+/** The set's moves in set order, then the rest in their usual order. Set moves the species can't list are skipped. */
+internal fun movePickerGroups(moves: List<MoveOption>, setMoves: List<String>): Pair<List<MoveOption>, List<MoveOption>> {
+    val byId = moves.associateBy { it.move.id }
+    val first = setMoves.distinct().mapNotNull(byId::get)
+    val ids = first.mapTo(HashSet()) { it.move.id }
+    return first to moves.filter { it.move.id !in ids }
+}
+
+/** Headings over the two groups, in order. Both appear only when the set has moves; "Other" matches the item picker's last group. */
+internal fun movePickerHeadings(fromSet: List<MoveOption>, rest: List<MoveOption>): List<String> =
+    if (fromSet.isEmpty()) emptyList() else if (rest.isEmpty()) listOf("This set") else listOf("This set", "Other moves")
+
+@Composable
+private fun MovePickerHeading(text: String) = Text(
+    text, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { heading() },
+    style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true) {
+internal fun MovePickerSheet(
+    moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true, setMoves: List<String> = emptyList(),
+) {
+    val (fromSet, rest) = remember(moves, setMoves) { movePickerGroups(moves, setMoves) }
     PixelBottomSheet(onDismiss) {
         Text("Choose move", Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.pokiType.title)
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
-            items(moves, key = { it.move.id }) { o ->
-                Row(
-                    Modifier.fillMaxWidth().clickable(enabled = o.supported) { onPick(o.move.id) }
-                        .alpha(if (o.supported) 1f else 0.38f).heightIn(min = 60.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val symbol = isRoomyWindow()
-                    // A fixed width keeps the names aligned.
-                    Box(Modifier.widthIn(min = 80.dp + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp)) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
-                    Column(Modifier.weight(1f)) {
-                        Text(o.move.name, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "${o.move.category} · ${moveLine(o.move, o.supported, doubles)}",
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            val headings = movePickerHeadings(fromSet, rest)
+            if (headings.isNotEmpty()) item(key = "set-heading") { MovePickerHeading(headings[0]) }
+            items(fromSet, key = { it.move.id }) { o -> MoveRow(o, onPick, doubles) }
+            if (headings.size > 1) item(key = "rest-heading") { MovePickerHeading(headings[1]) }
+            items(rest, key = { it.move.id }) { o -> MoveRow(o, onPick, doubles) }
+        }
+    }
+}
+
+/** The move picker's leading slot: 80 dp, or the longest type name's chip when large text needs more, so no type is cut. */
+internal fun moveTypeSlot(longestChip: Dp): Dp = maxOf(80.dp, longestChip)
+
+@Composable
+private fun MoveRow(o: MoveOption, onPick: (String) -> Unit, doubles: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = o.supported) { onPick(o.move.id) }
+            .alpha(if (o.supported) 1f else 0.38f).heightIn(min = 60.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val symbol = isRoomyWindow()
+        // One fixed leading slot for every row, so names start at the same x.
+        Box(Modifier.width(moveTypeSlot(longestChipName()) + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp), contentAlignment = Alignment.CenterStart) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
+        Column(Modifier.weight(1f)) {
+            FitText(o.move.name, MaterialTheme.typography.titleMedium)
+            FitText(
+                "${o.move.category} · ${moveLine(o.move, o.supported, doubles)}",
+                MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

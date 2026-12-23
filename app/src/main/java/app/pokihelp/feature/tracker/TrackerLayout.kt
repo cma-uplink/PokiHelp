@@ -2,7 +2,6 @@ package app.pokihelp.feature.tracker
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -15,29 +14,33 @@ import app.pokihelp.core.designsystem.mascot.trackerCue
 private val CARD_SLAB = 8.dp
 /** Down from one card to the next, with [Rhythm.block] of clear space. */
 internal val BLOCK_GAP = Rhythm.block + CARD_SLAB
-/** A matchup cell's two sprites and the gap between them. */
+/** A calc row's sprite column. */
 internal val PAIR_SPRITE = 32.dp
-internal val PAIR_GAP = 2.dp
 /** The small gap inside a cell or tile. */
 internal val CELL_GAP = 6.dp
-/** Between two matchup cells: the 1dp line and its room on each side. */
-internal val CELL_BETWEEN = CELL_GAP * 2 + PixelLines.outline
 /** What the KO badge adds around its text: 6dp padding each side, and with its icon also the 16dp icon and a 4dp gap. */
 internal fun koChrome(icon: Boolean) = if (icon) 32.dp else 12.dp
 internal val METER_HEIGHT = 8.dp
 internal val ITEM_ICON = 24.dp
 /** The Bring / Lead columns: a 48dp target, the same width in both preview cards so they line up. */
 internal val PICK_COLUMN = 48.dp
-internal val LOG_TILE_HEIGHT = 48.dp
-internal val LOG_GAP = 4.dp
+internal val LOG_TILE_HEIGHT = 56.dp
+internal val LOG_GAP = 2.dp
 internal val LOG_PAD = 8.dp
 internal val LOG_PAD_NARROW = 4.dp
 internal val LOG_PAD_V = 6.dp
+/** Under the bar: 12dp, plus the nav bar's inset where there is one. */
+internal val LOG_PAD_BOTTOM = 12.dp
 /** The tile's border and 2dp of air, both sides: with less, a label that just fits ("Switch" at large text) looks cut off. */
 internal val LOG_TILE_INSET = 6.dp
-internal val LOG_LABEL_SP = listOf(13f, 12f)
+internal val LOG_LABEL_SP = listOf(12f, 11f)
+/** The gold Next button's least width. */
+internal val NEXT_MIN = 96.dp
 
-/** One log tile, in the order shown. [short] is drawn when [label] doesn't fit; TalkBack always hears [label]. */
+/** Next's width for a label [labelDp] wide: a 20dp icon, a 6dp gap and 12dp padding each side. */
+internal fun nextButtonDp(labelDp: Float): Float = maxOf(NEXT_MIN.value, labelDp + 50f)
+
+/** One log action, in the order shown; Next is the gold button beside the tiles, never a tile. [short] is drawn when [label] doesn't fit; TalkBack always hears [label]. */
 enum class LogAction(val label: String, val short: String = label) {
     MOVE("Move"), SWITCH("Switch", "Swap"), ITEM("Item"), ABILITY("Ability"), FAINTED("Fainted"), NEXT("Next turn", "Next"), UNDO("Undo")
 }
@@ -45,27 +48,28 @@ enum class LogAction(val label: String, val short: String = label) {
 internal const val MORE = "More"
 
 /** Who keeps a tile when not all fit, most needed first; Ability goes behind "More" first. */
-private val KEEP = listOf(LogAction.MOVE, LogAction.SWITCH, LogAction.NEXT, LogAction.UNDO, LogAction.ITEM, LogAction.FAINTED, LogAction.ABILITY)
+private val KEEP = listOf(LogAction.MOVE, LogAction.SWITCH, LogAction.UNDO, LogAction.ITEM, LogAction.FAINTED, LogAction.ABILITY)
 
 /** [shown] tiles plus a "More" tile when [more] isn't empty. [shortened]: tiles that draw their short label. [style]: index of the label size. */
 data class LogBarFit(val shown: List<LogAction>, val shortened: Set<LogAction>, val style: Int) {
-    val more: List<LogAction> get() = LogAction.entries - shown.toSet()
+    val more: List<LogAction> get() = LogAction.entries - shown.toSet() - LogAction.NEXT
     val tiles: Int get() = shown.size + if (more.isEmpty()) 0 else 1
-    /** Tiles left to right, null = "More": before Next and Undo, which stay at the end. */
-    val order: List<LogAction?> get() = shown.filter { it < LogAction.NEXT } + (if (more.isEmpty()) emptyList() else listOf(null)) + shown.filter { it >= LogAction.NEXT }
+    /** Tiles left to right, null = "More": before Undo, which stays at the end. */
+    val order: List<LogAction?> get() = shown.filter { it != LogAction.UNDO } + (if (more.isEmpty()) emptyList() else listOf(null)) + shown.filter { it == LogAction.UNDO }
     fun label(a: LogAction) = if (a in shortened) a.short else a.label
 }
 
 /**
- * The most equal tiles that fit one row of [barPx] with every label whole on one line, each at least [minTilePx] wide: all seven,
- * else fewer plus "More". Only the labels that don't fit take their short word, so "Next" never turns "Switch" into "Swap"; of
+ * The most equal tiles that fit the room beside the Next button ([nextPx] wide) in one row of [barPx], with every label whole on one
+ * line, each at least [minTilePx] wide: all six, else fewer plus "More". Only the labels that don't fit take their short word, so "Next" never turns "Switch" into "Swap"; of
  * the sizes that fit, the one with the fewest short words wins, then the bigger one. [labelPx]: a label's width at a label
  * size. Any unit, as long as it is the same one.
  */
-internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Float, styles: Int, labelPx: (String, Int) -> Float): LogBarFit {
-    for (tiles in LogAction.entries.size downTo 3) {
-        val shown = if (tiles == LogAction.entries.size) LogAction.entries.toList() else KEEP.take(tiles - 1).sorted()
-        val tilePx = (barPx - gapPx * (tiles - 1)) / tiles
+internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Float, styles: Int, nextPx: Float, labelPx: (String, Int) -> Float): LogBarFit {
+    val room = barPx - nextPx - gapPx
+    for (tiles in KEEP.size downTo 3) {
+        val shown = if (tiles == KEEP.size) KEEP.sorted() else KEEP.take(tiles - 1).sorted()
+        val tilePx = (room - gapPx * (tiles - 1)) / tiles
         if (tilePx < minTilePx) continue
         fun fits(text: String, style: Int) = labelPx(text, style) + insetPx <= tilePx
         val best = (0 until styles).mapNotNull { style ->
@@ -75,7 +79,7 @@ internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Fl
         }.minByOrNull { it.shortened.size } // the first of equals: the bigger size
         if (best != null) return best
     }
-    return LogBarFit(KEEP.take(2).sorted(), LogAction.entries.toSet(), styles - 1)
+    return LogBarFit(KEEP.take(3).sorted(), KEEP.toSet(), styles - 1)
 }
 
 /** A best-of-1 match just saved: its [result] belongs to the fresh session [sessionId] that set up starts over with. */
@@ -126,6 +130,3 @@ internal fun rowFit(roomDp: Float, gapDp: Float, wordDp: List<Float>): RowFit {
     for (sprite in listOf(40, 32)) wordDp.forEachIndexed { i, w -> if (sprite + gapDp + w <= roomDp) return RowFit(sprite, i) }
     return RowFit(40, 0, above = true)
 }
-
-/** Width of each of the two damage columns of the matchup table in [contentDp], after the sprite pair. */
-internal fun tableColumn(contentDp: Float): Float = (contentDp - (PAIR_SPRITE * 2 + PAIR_GAP + CELL_GAP * 2).value) / 2

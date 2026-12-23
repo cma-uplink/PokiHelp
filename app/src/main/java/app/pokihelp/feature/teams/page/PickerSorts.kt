@@ -56,10 +56,11 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
 
 /**
  * Every Pokémon that can fill slot [index], the one the team needs most first, with the points it adds and up to two plain reasons:
- * what it brings, then a cost when there is room. Two corrections to the grade, so the order reads right to a Doubles player:
- * every extra shared weakness costs, also past the point where the grade's Type balance part is already at zero, and Trick Room
- * counts only when the other five already have two slow Pokémon (the grade lets the setter itself be the second, and a fast
- * team gains nothing from it).
+ * what it brings, then a cost (always, for a third shared weakness). Two corrections to the grade, so the order reads right to a
+ * Doubles player: every extra shared weakness costs, also past the point where the grade's Type balance part is already at zero
+ * (a third member weak to one type pays [THIRD_WEAK_COST] more, twice for 4×, and its notes say so), and Trick Room counts only
+ * when the other five already have two slow Pokémon (the grade lets the setter itself be the second, and a fast team gains
+ * nothing from it).
  * The order (not the number shown) then gives two more things their due. Being played: a Pokémon that fills a need gets up to
  * half its points again from its ladder [usage] share (8 × the square root of the share), so a proven one beats a rare one that
  * fills the need slightly better. Variety: after two picks whose main reason is the same need (speed control, Fake Out, the same
@@ -86,11 +87,13 @@ fun fitNumbers(
         val typeCost = (scorer.typePenalty(others + m) - scorer.typePenalty(others)) * typeMax / TYPE_POINTS
         val trickRoomOnly = scorer.speedCredit(m, slowOthers + if (m.slow) 1 else 0)?.first?.trickRoom == true && slowOthers < 2
         val speed = part(after, Part.SPEED_CONTROL) - part(before, Part.SPEED_CONTROL)
-        val gain = s.gain - (part(after, Part.TYPE_BALANCE) - part(before, Part.TYPE_BALANCE)) - typeCost - if (trickRoomOnly) speed else 0.0
+        val sharedWeak = sharedWeakCost(m, others)
+        val gain = s.gain - (part(after, Part.TYPE_BALANCE) - part(before, Part.TYPE_BALANCE)) - typeCost - sharedWeak - if (trickRoomOnly) speed else 0.0
         val brings = diffReasons(before, after, Int.MAX_VALUE).filter { it.points > 0 }.sortedByDescending { it.points }
             .mapNotNull { needMet(it, m, others, data) }
             .fold(emptyList<Reason>()) { kept, r -> if (kept.any { r.text.substringBefore(':') in it.text }) kept else kept + r } // one line per move
-        val reasons = (brings.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }.take(2) + listOfNotNull(costOf(m, others))).take(2)
+        val head = brings.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }
+        val reasons = (head.take(if (sharedWeak > 0) 1 else 2) + listOfNotNull(costOf(m, others))).take(2) // a third weakness always says so
         val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(usage[m.species.id] ?: 0.0)) else 0.0
         FitRow(m.species, gain, gain + proven, reasons)
     }.sortedWith(compareBy({ -it.rank }, { it.species.id }))
@@ -125,6 +128,21 @@ private fun varied(rows: List<FitRow>): List<FitRow> {
 /** Ladder usage share (0..1) per team Pokémon; a Mega counts with the Pokémon that holds its stone: no team has both. */
 fun usageShares(format: UsageFormat?): Map<String, Double> =
     format?.pokemon.orEmpty().groupBy { it.base ?: it.id }.mapValues { (_, forms) -> forms.sumOf { it.usage } }
+
+/**
+ * What a third weak member costs in the picker, per type, for a 2× weakness; a 4× one costs twice this. The grade's Type balance
+ * part counts a third member weak to one type as one to three of its 24 penalty points (about 1 to 2 points of gain), but a
+ * Doubles player reads three members weak to one type as a hole the opponent aims for, so the picker adds this on top.
+ */
+internal const val THIRD_WEAK_COST = 5.0
+
+/**
+ * What [m] costs for each type it would be at least the third member weak to, beside two or more of [others]: [THIRD_WEAK_COST]
+ * for a 2× weakness, twice that for 4×. [costOf] names the worst one in the candidate's notes.
+ */
+internal fun sharedWeakCost(m: Member, others: List<Member>): Double = ALL_TYPES.indices
+    .filter { t -> m.takes[t] > 1.0 && others.count { it.takes[t] > 1.0 } >= 2 }
+    .sumOf { t -> if (m.takes[t] >= 4.0) 2 * THIRD_WEAK_COST else THIRD_WEAK_COST }
 
 /** The worst weakness [m] shares with at least two of [others]: "Weak to Ice, like 2 of yours". */
 internal fun costOf(m: Member, others: List<Member>): Reason? = ALL_TYPES.indices

@@ -1,15 +1,13 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.LabelSp
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,61 +17,58 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import app.pokihelp.core.designsystem.scaledBy
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PokiMotion
-import app.pokihelp.core.designsystem.PokiNavAccents
+import app.pokihelp.core.designsystem.LabelSp
+import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.SafeBarsInsets
-import app.pokihelp.core.designsystem.art.PedestalSize
-import app.pokihelp.core.designsystem.art.PixelArt
-import app.pokihelp.core.designsystem.art.SpriteSlotArt
-import app.pokihelp.core.designsystem.art.VoxelArt
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.navBarIsLight
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.art.WardekoIcons
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.rememberReducedMotion
-import kotlin.math.round
 import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.selectFeedback
+import kotlin.math.round
 
 /** Bar content height; the navigation-bar inset is added below it. */
 private val BAR_HEIGHT = 64.dp
-/** Border + gold trim + dark trim, 2dp each, on the edge that faces the content. */
-private val TRIM = 6.dp
-private val BAR_BOTTOM = 2.dp
-private val ICON_TARGET = 32.dp
-private const val ART_PX = 24
+/** From the top: 2dp gold trim, 1dp dark trim. */
+private val TRIM_GOLD = 2.dp
+private val TRIM_DARK = 1.dp
+/** The lighter upper half of the bar runs down to here. */
+private val TOP_HALF = 32.dp
+/** Keys start this far below the bar's top edge. */
+private val KEY_TOP = 5.dp
+private val ICON = 32.dp
+private val BAR_W = 30.dp
+private val BAR_H = 4.dp
 private val MIN_TOUCH = 48.dp
 
-class PixelNavItem(val label: String, val icon: ImageVector, val accent: Color)
+class PixelNavItem(val label: String, val meaning: IconMeaning)
 
 /**
  * Bottom-bar column widths: equal when every label fits an equal share; otherwise each column gets its label width
@@ -87,49 +82,43 @@ fun navColumnWidths(rowWidth: Float, labelWidths: List<Float>, minWidth: Float):
     return if (spare < 0f) List(labelWidths.size) { equal } else base.map { it + spare / base.size }
 }
 
-/**
- * Largest whole icon scale (at most [targetScale], at least 1) whose key (hop + icon above its [gapMin] empty rows + pedestal
- * above the feet + label) fits [availablePx]. [pk] is the pedestal scale. Scale 1 is the floor even if it does not fit.
- */
-internal fun navIconScale(targetScale: Int, availablePx: Int, hopPx: Int, labelPx: Int, gapMin: Int, pk: Int): Int =
-    (targetScale downTo 1).firstOrNull { navKeyHeightPx(it, gapMin, pk, hopPx) + labelPx <= availablePx } ?: 1
+/** Height of one key in dp: icon, 3dp gap, the 4dp bar pulled up 3dp (1dp of layout), 3dp gap, then the label line. */
+internal fun navKeyHeightDp(labelLineDp: Float): Float = 32f + 3f + 1f + 3f + labelLineDp
 
-/** Height of a NavKey's icon box: hop + the icon above its [gap] empty rows + the 8-row pedestal less the 2 rows the feet sink in. */
-internal fun navKeyHeightPx(scale: Int, gap: Int, pk: Int, hop: Int): Int = hop + (ART_PX - gap) * scale + 8 * pk - 2 * pk
+enum class HorizontalEdge { Left, Right }
+
+/** The rail edge that touches the content, where the gold trim sits: right in left-to-right, left in right-to-left. */
+internal fun railTrimEdge(rtl: Boolean): HorizontalEdge = if (rtl) HorizontalEdge.Left else HorizontalEdge.Right
 
 @Composable
 private fun labelSizes(items: List<PixelNavItem>): List<IntSize> {
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.pokiType.label
+    val style = MaterialTheme.pokiType.tag
     return items.map { measurer.measure(it.label, style, maxLines = 1).size }
 }
 
 /** Bar label sizes in px, biggest first; the bar steps down until its widest word fits a slot with gaps either side. */
-private val NAV_LABEL_STEPS = listOf(14, 13, 12, 11)
+private val NAV_LABEL_STEPS = listOf(13, 12, 11)
 private val NAV_LABEL_GAP = 4.dp
 
 /** Index of the first label size whose widest word fits [slotPx] (slot already less the gaps); the smallest when none does. */
 internal fun navLabelStep(widestPx: List<Int>, slotPx: Int): Int = firstFitting(widestPx, slotPx).let { if (it >= 0) it else widestPx.lastIndex }
 
-/** Pedestal art scale: about 1dp per art pixel, whole pixels. */
-internal fun pedestalScale(density: Float) = PixelArt.integerScale(PedestalSize.Medium.width, PedestalSize.Medium.width.toFloat(), density)
-
-/** Compact voxel bottom bar: 64dp of wood (light) / indigo (dark) with gold trim; the bar colour also fills the nav-bar inset below. */
+/** Bottom bar: 64dp of parchment (light) / indigo (dark) with gold trim; the bar colour also fills the nav-bar inset below. */
 @Composable
 fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.pokiType.label
+    val base = MaterialTheme.pokiType.tag
     val styles = remember(base) { NAV_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     BoxWithConstraints(
         modifier.fillMaxWidth().drawBehind {
-            val b = round(2.dp.toPx())
+            val gold = round(TRIM_GOLD.toPx()); val dark = round(TRIM_DARK.toPx())
             drawRect(n.navBottom)
-            drawRect(n.navTop, Offset.Zero, Size(size.width, round(BAR_HEIGHT.toPx() / 2f)))
-            drawRect(n.navBorder, Offset.Zero, Size(size.width, b))
-            drawRect(n.navTrim, Offset(0f, b), Size(size.width, b))
-            drawRect(n.navTrimDark, Offset(0f, 2 * b), Size(size.width, b))
+            drawRect(n.navTop, Offset.Zero, Size(size.width, round(TOP_HALF.toPx())))
+            drawRect(n.navTrim, Offset.Zero, Size(size.width, gold))
+            drawRect(n.navTrimDark, Offset(0f, gold), Size(size.width, dark))
         }.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
     ) {
         // Same style and text as rendered; measured in remember with every input as a key.
@@ -138,115 +127,82 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
         val step = navLabelStep(sizes.map { s -> s.maxOf { it.width } }, slotPx)
         val labels = sizes[step]
         val labelStyle = styles[step]
-        // Icons take the largest whole scale that fits 32dp and the height the label leaves (large text shrinks them a step, never clips).
-        val iconScale = with(density) {
-            navIconScale(
-                PixelArt.integerScale(ART_PX, ICON_TARGET.value, density.density), (BAR_HEIGHT - TRIM - BAR_BOTTOM).roundToPx(),
-                PokiMotion.navLiftDp.dp.roundToPx(), labels.maxOf { it.height }, items.minOf { VoxelArt.bottomGap(it.icon.name) }, pedestalScale(density.density),
-            )
-        }
         val widths = with(density) { navColumnWidths(constraints.maxWidth.toFloat(), labels.map { it.width.toFloat() }, MIN_TOUCH.toPx()) }
-        Row(Modifier.fillMaxWidth().height(BAR_HEIGHT).padding(top = TRIM, bottom = BAR_BOTTOM).selectableGroup()) {
+        // IntrinsicSize.Min caps the row at its tallest key: the bottom-bar slot's max height is the whole screen, and the keys'
+        // fillMaxHeight would otherwise take all of it and leave the content no room.
+        Row(Modifier.fillMaxWidth().heightIn(min = BAR_HEIGHT).height(IntrinsicSize.Min).padding(top = KEY_TOP).selectableGroup()) {
             items.forEachIndexed { i, item ->
-                NavKey(item, i == selected, { onSelect(i) }, iconScale, Modifier.width(with(density) { widths[i].toDp() }).fillMaxHeight(), labelStyle)
+                NavKey(item, i == selected, { onSelect(i) }, Modifier.width(with(density) { widths[i].toDp() }).fillMaxHeight(), labelStyle)
             }
         }
     }
 }
 
-/** Side rail for Medium/Expanded widths: the same tabs, colours and keys, with the gold trim on its inner edge. */
+/** Side rail for Medium/Expanded widths (Q7): the same keys and colours, with the gold trim on the edge that touches the content. */
 @Composable
 fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val labels = labelSizes(items)
     val labelWidth = with(density) { labels.maxOf { it.width }.toDp() }
-    BoxWithConstraints(
+    Box(
         modifier.fillMaxHeight()
             // The rail starts below the status bar so its icons stay on the page background; it still runs under the nav bar.
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
             .drawBehind {
-                val b = round(2.dp.toPx())
-                val ltr = layoutDirection == LayoutDirection.Ltr
-                // x measured from the inner (end) edge, mirrored for RTL.
-                fun strip(fromEnd: Float, w: Float, c: Color) =
-                    drawRect(c, Offset(if (ltr) size.width - fromEnd - w else fromEnd, 0f), Size(w, size.height))
+                val gold = round(TRIM_GOLD.toPx()); val dark = round(TRIM_DARK.toPx())
+                val right = railTrimEdge(layoutDirection == LayoutDirection.Rtl) == HorizontalEdge.Right
+                // x measured from the content edge, so the gold strip is outermost and the dark one inside it.
+                fun strip(fromEdge: Float, w: Float, c: Color) = drawRect(c, Offset(if (right) size.width - fromEdge - w else fromEdge, 0f), Size(w, size.height))
                 drawRect(n.navBottom)
-                strip(0f, round(size.width / 2f), n.navTop)
-                strip(0f, b, n.navBorder)
-                strip(b, b, n.navTrim)
-                strip(2 * b, b, n.navTrimDark)
+                strip(0f, gold, n.navTrim)
+                strip(gold, dark, n.navTrimDark)
             }
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start))
-            .padding(end = TRIM)
+            .padding(end = TRIM_GOLD + TRIM_DARK)
             .width(maxOf(80.dp, labelWidth + 16.dp)),
     ) {
-        // Five keys share the height left after the 8dp column padding and gaps; a key that would not fit steps its icon down.
-        val iconScale = with(density) {
-            navIconScale(
-                PixelArt.integerScale(ART_PX, ICON_TARGET.value, density.density), ((constraints.maxHeight - 48.dp.roundToPx()) / items.size),
-                PokiMotion.navLiftDp.dp.roundToPx(), labels.maxOf { it.height }, items.minOf { VoxelArt.bottomGap(it.icon.name) }, pedestalScale(density.density),
-            )
-        }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()) // last resort: a key's 48dp minimum can still overflow
                 .padding(vertical = 8.dp).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, iconScale, Modifier.fillMaxWidth()) }
+            // The bar's face (the tag), as measured above: the rail and the bar never differ.
+            items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, Modifier.fillMaxWidth(), MaterialTheme.pokiType.tag) }
         }
     }
 }
 
 /**
- * One tab, shared by the bar and the rail: voxel icon at [iconScale] physical px per art px, standing on its pedestal,
- * word below. Selected: accent pedestal, gold word, 4dp hop (no animation under reduced motion). No ripple.
+ * One tab, shared by the bar and the rail: the 16-px icon at 32dp (lit or unlit), a 30x4dp bar, the word. Lit: gold bar
+ * and word; unlit: quiet bar and word. No pedestal, hop or fade. No ripple.
  */
 @Composable
-fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int, modifier: Modifier = Modifier, labelStyle: TextStyle = MaterialTheme.pokiType.label) {
+fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, labelStyle: TextStyle = MaterialTheme.pokiType.label) {
     val n = MaterialTheme.pokiColors
-    val density = LocalDensity.current
-    val reduced = rememberReducedMotion()
     val fire = rememberFeedback()
-    val spec = if (reduced) snap() else tween<Dp>(PokiMotion.navHopMs, easing = PokiMotion.stepEasing(PokiMotion.navHopSteps))
-    val lift by animateDpAsState(if (on) PokiMotion.navLiftDp.dp else 0.dp, spec, label = "navLift")
-    val top = if (on) item.accent else n.navPedestal
-    val pedestal = remember(top) {
-        SpriteSlotArt.pedestal(
-            PedestalSize.Medium, top = top, side = lerp(top, Color.Black, 0.45f),
-            highlight = if (on) lerp(item.accent, Color.White, 0.4f) else top,
-        )
-    }
     Column(
         modifier.heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
             selectFeedback(on)?.let(fire); onClick()
         },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
     ) {
-        with(density) {
-            val pk = pedestalScale(density.density)
-            val pedestalH = 8 * pk // the pedestal art is 8 rows
-            val sink = 2 * pk // the icon's feet stand 2 rows into the pedestal's top face
-            val iconPx = ART_PX * iconScale
-            val gap = VoxelArt.bottomGap(item.icon.name) // empty art rows under the icon
-            val gapPx = gap * iconScale
-            Box(
-                Modifier.height(navKeyHeightPx(iconScale, gap, pk, PokiMotion.navLiftDp.dp.roundToPx()).toDp()).alpha(if (on) 1f else 0.75f),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Image(rememberVectorPainter(pedestal), null, Modifier.size((PedestalSize.Medium.width * pk).toDp(), pedestalH.toDp()))
-                Image(rememberVectorPainter(item.icon), null, Modifier.offset(y = (gapPx - pedestalH + sink).toDp() - lift).size(iconPx.toDp()))
-            }
-        }
+        PixelImage(WardekoIcons.nav(item.meaning, lit = on, lightBar = n.navBarIsLight), ICON, null)
+        Spacer(Modifier.height(3.dp))
+        // 1dp of layout; the 4dp bar is pulled up 3dp so it sits right under the icon.
+        Spacer(
+            Modifier.width(BAR_W).height(1.dp).wrapContentHeight(Alignment.Top, unbounded = true).height(BAR_H).offset(y = -(BAR_H - 1.dp))
+                .background(if (on) n.navIndicator else n.navPedestal, PixelCornerShape(1.dp, 1)),
+        )
+        Spacer(Modifier.height(3.dp))
         PixelText(item.label, style = labelStyle, color = if (on) n.navLabelActive else n.navLabel)
     }
 }
 
 private val sampleItems by lazy {
     listOf(
-        PixelNavItem("Home", VoxelIcons.home, PokiNavAccents.home), PixelNavItem("Dex", VoxelIcons.dex, PokiNavAccents.dex),
-        PixelNavItem("Calc", VoxelIcons.calc, PokiNavAccents.calc), PixelNavItem("Teams", VoxelIcons.teams, PokiNavAccents.teams),
-        PixelNavItem("Meta", VoxelIcons.meta, PokiNavAccents.meta),
+        PixelNavItem("Home", IconMeaning.Home), PixelNavItem("Dex", IconMeaning.Dex), PixelNavItem("Calc", IconMeaning.Calc),
+        PixelNavItem("Teams", IconMeaning.Teams), PixelNavItem("Meta", IconMeaning.Meta),
     )
 }
 

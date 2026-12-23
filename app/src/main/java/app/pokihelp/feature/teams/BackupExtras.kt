@@ -50,6 +50,8 @@ data class BackupExtras(
     val drills: Map<String, Int> = emptyMap(),
     /** Saved versions by team id. */
     val history: Map<String, List<TeamVersion>> = emptyMap(),
+    /** Dex rows kept shiny. */
+    val shinySpecies: Set<String> = emptySet(),
 ) {
     val isEmpty: Boolean get() = this == BackupExtras()
 }
@@ -60,6 +62,7 @@ internal fun encodeExtras(e: BackupExtras): Map<String, JsonElement> = buildMap 
     if (e.seasons.isNotEmpty()) put("seasons", list(e.seasons, Season.serializer()))
     if (e.savedCalcs.isNotEmpty()) put("savedCalcs", list(e.savedCalcs, SavedCalc.serializer()))
     if (e.favorites.isNotEmpty()) put("favorites", JsonArray(e.favorites.map(::JsonPrimitive)))
+    if (e.shinySpecies.isNotEmpty()) put("shinySpecies", JsonArray(e.shinySpecies.map(::JsonPrimitive)))
     if (e.settings.isNotEmpty()) put("settings", JsonObject(e.settings.mapValues { JsonPrimitive(it.value) }))
     if (e.drills.isNotEmpty()) put("drills", JsonObject(e.drills.mapValues { JsonPrimitive(it.value) }))
     if (e.history.isNotEmpty()) put("history", JsonObject(e.history.mapValues { list(it.value, TeamVersion.serializer()) }))
@@ -86,6 +89,7 @@ internal fun decodeExtras(root: JsonObject): DecodedExtras {
         seasons = list(root["seasons"], Season.serializer()) { s -> s.takeIf { it.id.isNotBlank() && it.hasGoodDates }?.let(::normalizeSeason) }.distinctBy { it.id },
         savedCalcs = list(root["savedCalcs"], SavedCalc.serializer()) { c -> c.takeIf { it.id.isNotBlank() } }.distinctBy { it.id },
         favorites = list(root["favorites"], String.serializer()) { f -> f.takeIf { it.isNotBlank() } }.toSet(),
+        shinySpecies = list(root["shinySpecies"], String.serializer()) { f -> f.takeIf { it.isNotBlank() } }.toSet(),
         settings = map("settings") { _, v -> (v as? JsonPrimitive)?.contentOrNull },
         drills = map("drills") { k, v -> (v as? JsonPrimitive)?.intOrNull?.takeIf { isDrillScore(k, it) } },
         history = map("history") { _, v -> list(v, TeamVersion.serializer()) { t -> t.takeIf { it.id.isNotBlank() }?.let(::normalizeVersion) } }
@@ -118,7 +122,7 @@ private const val VERSIONS_MAX = HISTORY_UNNAMED_MAX + HISTORY_NAMED_MAX
  */
 private val PART_LIMITS = mapOf(
     "teams" to BACKUP_MAX_TEAMS, "owned" to 5_000, "matches" to MAX_MATCHES, "seasons" to SEASON_LIST_MAX, "savedCalcs" to 2 * MAX_SAVED_CALCS,
-    "favorites" to 5_000, "settings" to 50, "drills" to 5_000, "history" to BACKUP_MAX_TEAMS,
+    "favorites" to 5_000, "shinySpecies" to 5_000, "settings" to 50, "drills" to 5_000, "history" to BACKUP_MAX_TEAMS,
 )
 
 /** Checked before anything is decoded or filled in: 20 bytes of file can become over 1 KB of team. */
@@ -157,7 +161,7 @@ class BackupStores(
         val d = drills.all()
         if (d == null) missing += "drill scores"
         return BackupExtras(
-            m.matches, s.seasons, calcs?.entries.orEmpty(), p?.favorites.orEmpty(), p?.settings.orEmpty(), d.orEmpty(), h.versions,
+            m.matches, s.seasons, calcs?.entries.orEmpty(), p?.favorites.orEmpty(), p?.settings.orEmpty(), d.orEmpty(), h.versions, p?.shinySpecies.orEmpty(),
         ) to missing
     }
 
@@ -222,9 +226,10 @@ class BackupStores(
             }
             said(wrote && read, n, "saved calc", "saved calcs")
         }
-        if (e.favorites.isNotEmpty() || e.settings.isNotEmpty()) {
-            val n = preferences.restore(e.favorites, e.settings)
+        if (e.favorites.isNotEmpty() || e.settings.isNotEmpty() || e.shinySpecies.isNotEmpty()) {
+            val n = preferences.restore(e.favorites, e.settings, e.shinySpecies)
             said(n != null, n?.favorites ?: 0, "favorite", if (n == null) "favorites and settings" else "favorites")
+            if (n != null && n.shiny > 0) added += if (n.shiny == 1) "1 shiny mark" else "${n.shiny} shiny marks"
             if (n != null && n.settings > 0) added += "settings"
         }
         if (e.drills.isNotEmpty()) drills.restore(e.drills).let { n -> if (n == null) failed += "drill scores" else if (n > 0) added += "drill scores" }

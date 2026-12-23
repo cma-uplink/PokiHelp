@@ -43,8 +43,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.hardShadow
-import app.pokihelp.core.designsystem.pixelBevel
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
@@ -56,7 +54,6 @@ import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -191,25 +188,22 @@ private fun Tokens() {
 }
 
 @Composable
-private fun Sample(name: String, shape: PixelCornerShape, offset: Dp = 4.dp, w: Dp = 96.dp, h: Dp = 56.dp) {
+private fun Sample(name: String, shape: PixelCornerShape, w: Dp = 96.dp, h: Dp = 56.dp) {
     val s = MaterialTheme.colorScheme
-    val x = MaterialTheme.pokiColors
     Column {
         Box(
-            Modifier.padding(end = 4.dp, bottom = 4.dp).size(w, h)
-                .hardShadow(offset, x.cardShadow, shape).background(s.surfaceContainerLowest, shape)
-                .pixelBevel(x.bevelHi, x.bevelLo, shape).pixelBorder(color = s.outline, shape = shape),
+            Modifier.padding(end = 4.dp, bottom = 4.dp).size(w, h).pixelSurface(shape, s.surfaceContainerLowest),
             contentAlignment = Alignment.Center,
         ) { Label(name) }
     }
 }
 
 @Composable
-private fun PressBox(label: String, progress: Float, enabled: Boolean = true) {
+private fun PressBox(label: String, pressed: Boolean, enabled: Boolean = true) {
     val s = MaterialTheme.colorScheme
     Box(Modifier.padding(end = 6.dp, bottom = 6.dp)) {
         Box(
-            Modifier.size(104.dp, 48.dp).pixelSurface(PixelShapes.c4, s.primaryContainer, bevel = true, shadowOffset = 4.dp, pressProgress = progress, enabled = enabled),
+            Modifier.size(104.dp, 48.dp).pixelSurface(PixelShapes.c4, s.primaryContainer, pressed = pressed, enabled = enabled, depth = SlabDepth.Raised),
             contentAlignment = Alignment.Center,
         ) { Text(label, style = MaterialTheme.pokiType.label, color = s.onPrimaryContainer) }
     }
@@ -221,16 +215,15 @@ private fun Chrome() {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Sample("c2", PixelShapes.c2); Sample("c4", PixelShapes.c4); Sample("c6", PixelShapes.c6)
         Sample("c8", PixelShapes.c8); Sample("c8Top", PixelShapes.c8Top); Sample("c8Bottom", PixelShapes.c8Bottom)
-        Sample("c4 2dp", PixelShapes.c4, offset = 2.dp)
     }
     H("Press")
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PressBox("Rest", 0f); PressBox("Pressed", 1f)
+        PressBox("Rest", false); PressBox("Pressed", true)
     }
     val src = remember { MutableInteractionSource() }
     Box(Modifier.clickable(src, null) {}) { PressBox("Tap me", rememberPixelPressed(src)) }
     H("Disabled")
-    PressBox("Disabled", 0f, enabled = false)
+    PressBox("Disabled", false, enabled = false)
     Label("6dp block bar: no shared helper, skipped")
     H("Navigation: bar (compact) / rail (medium+)")
     NavigationSamples()
@@ -249,14 +242,6 @@ private fun Art() {
                 Label(n)
             }
         }
-    }
-    H("Voxel icons")
-    val voxel = listOf("home" to VoxelIcons.home, "dex" to VoxelIcons.dex, "calc" to VoxelIcons.calc, "teams" to VoxelIcons.teams, "meta" to VoxelIcons.meta)
-    listOf(Color(0xFF3A2414), Color(0xFF2E2560)).forEach { strip ->
-        Row(Modifier.fillMaxWidth().background(strip).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            voxel.forEach { (n, v) -> PixelImage(v, 48.dp, n) }
-        }
-        Spacer(Modifier.height(8.dp))
     }
     H("Wardeko")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -293,19 +278,19 @@ private fun Controls() {
 @Composable
 private fun SlabSamples() {
     val s = MaterialTheme.colorScheme
-    val card = MaterialTheme.pokiColors.slabFill
-    @Composable fun Slab(label: String, fill: Color, depth: SlabDepth, mod: Modifier = Modifier, progress: Float = 0f, ink: Color = s.onSurface) =
+    val card = MaterialTheme.pokiColors.raisedFill
+    @Composable fun Slab(label: String, fill: Color, depth: SlabDepth, mod: Modifier = Modifier, pressed: Boolean = false, ink: Color = s.onSurface) =
         Box(
-            Modifier.padding(end = 12.dp).size(120.dp, 56.dp).then(mod).pixelSurface(PixelShapes.c4, fill = fill, depth = depth, pressProgress = progress),
+            Modifier.padding(end = 12.dp).size(120.dp, 56.dp).then(mod).pixelSurface(PixelShapes.c4, fill = fill, depth = depth, pressed = pressed),
             contentAlignment = Alignment.Center,
         ) { Text(label, style = MaterialTheme.pokiType.label, color = ink) }
-    Row { Slab("None", card, SlabDepth.None); Slab("Low", card, SlabDepth.Low); Slab("High", card, SlabDepth.High) }
+    Row { Slab("None", card, SlabDepth.None); Slab("Raised", card, SlabDepth.Raised) }
     Spacer(Modifier.height(12.dp))
-    Row { Slab("Gold Low", s.primaryContainer, SlabDepth.Low, ink = s.onPrimaryContainer); Slab("Gold High", s.primaryContainer, SlabDepth.High, ink = s.onPrimaryContainer) }
+    Row { Slab("Gold", s.primaryContainer, SlabDepth.Raised, ink = s.onPrimaryContainer) }
     Spacer(Modifier.height(12.dp))
     val src = remember { MutableInteractionSource() }
     val p = rememberPixelPressed(src)
-    Slab("Press me", card, SlabDepth.High, Modifier.clickable(src, indication = null) {}, p)
+    Slab("Press me", card, SlabDepth.Raised, Modifier.clickable(src, indication = null) {}, p)
     Spacer(Modifier.height(12.dp))
 }
 
@@ -333,7 +318,7 @@ private fun Containers() {
     H("Sprite slots"); SpriteSlotSamples()
     H("Pokemon rows"); PokemonRowSamples()
     H("Move rows"); MoveRowSamples()
-    H("Dashed divider"); DashedDivider(Modifier.fillMaxWidth())
+    H("Divider"); PixelDivider(Modifier.fillMaxWidth())
     H("Team card"); TeamCardSamples()
     H("Skeleton"); SkeletonSamples()
     H("Empty state"); EmptyStateSamples()

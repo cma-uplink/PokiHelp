@@ -45,7 +45,6 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.TopThreats
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -79,55 +78,6 @@ class HomeViewModelTest {
         backgroundScope.launch { vm.page.collect { } }
         advanceTimeBy(10_000); runCurrent() // past the wait for a usage file that never comes
         return vm.page.value
-    }
-
-    @Test fun emptyQueryClearsResultsAtOnce() = runTest(dispatcher) {
-        val vm = vm()
-        vm.onQuery("char")
-        advanceTimeBy(1000); dispatcher.scheduler.runCurrent()
-        // Search itself runs on Dispatchers.Default; wait for it.
-        var tries = 0
-        while (vm.state.value.results == null && tries++ < 100) Thread.sleep(20).also { dispatcher.scheduler.runCurrent() }
-        assertNotNull(vm.state.value.results)
-        vm.onQuery("")
-        assertNull(vm.state.value.results)
-        assertEquals("", vm.state.value.query)
-    }
-
-    @Test fun toolsArriveWithTheOtherGroups() = runTest(dispatcher) {
-        val vm = vm()
-        vm.onQuery("calc")
-        assertEquals(emptyList<Any>(), vm.state.value.foundTools) // not before the debounce
-        advanceTimeBy(1000); dispatcher.scheduler.runCurrent()
-        var tries = 0
-        while (vm.state.value.results == null && tries++ < 100) Thread.sleep(20).also { dispatcher.scheduler.runCurrent() }
-        assertEquals(app.pokihelp.ui.Routes.CALC, vm.state.value.foundTools.first().route)
-        vm.onQuery("")
-        assertEquals(emptyList<Any>(), vm.state.value.foundTools)
-    }
-
-    @Test fun halfTypedFilterKeepsTheLastResults() = runTest(dispatcher) {
-        val vm = vm()
-        vm.onQuery("char")
-        advanceTimeBy(1000); dispatcher.scheduler.runCurrent()
-        var tries = 0
-        while (vm.state.value.results == null && tries++ < 100) Thread.sleep(20).also { dispatcher.scheduler.runCurrent() }
-        val before = vm.state.value.results
-        assertNotNull(before)
-        vm.onQuery("spe >")
-        advanceTimeBy(1000); dispatcher.scheduler.runCurrent()
-        repeat(10) { Thread.sleep(20); dispatcher.scheduler.runCurrent() }
-        assertEquals(before, vm.state.value.results)
-    }
-
-    @Test fun filteredCountShowsHowManyWereCut() {
-        val r = app.pokihelp.core.domain.search("type:fire", RealData.data)
-        assertEquals("Pokémon · 20 of ${r.speciesTotal}", speciesCountLabel(r))
-        assertEquals("Pokémon · 1", speciesCountLabel(app.pokihelp.core.domain.search("garchomp", RealData.data).let { it.copy(species = it.species.take(1), speciesTotal = 1) }))
-        // Only an unknown filter: no Pokémon, but the chip is still there to explain.
-        val unknown = app.pokihelp.core.domain.search("move:zzzzz", RealData.data)
-        assertEquals(true, unknown.isEmpty)
-        assertEquals(1, unknown.filters.size)
     }
 
     @Test fun nothingShowsUntilTheTeamsAreRead() = runTest(dispatcher) {
@@ -269,9 +219,4 @@ class HomeViewModelTest {
         assertEquals("Cup a · 1st", store.value.teams.first().name)
     }
 
-    @Test fun recentsKeepOrderAndDropUnknownIds() = runTest(dispatcher) {
-        val vm = vm(recent = flowOf(listOf("incineroar", "missingno", "garchomp")))
-        dispatcher.scheduler.runCurrent()
-        assertEquals(listOf("Incineroar", "Garchomp"), vm.state.value.recent.map { it.name })
-    }
 }

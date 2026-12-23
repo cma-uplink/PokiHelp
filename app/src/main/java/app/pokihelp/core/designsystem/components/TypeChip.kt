@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -80,14 +81,12 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
     val ext = MaterialTheme.pokiColors
     val outline = MaterialTheme.colorScheme.outline
     Box(
-        modifier.layoutId(CHIP_ID).height(size.height).pixelSurface(
-            shape = PixelShapes.c2, fill = c.chip, borderColor = outline, shadowColor = ext.shadow, shadowOffset = 2.dp,
-            bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = SlabDepth.Low, ramp = SlabRamp(ext.bevelHi, c.accent, c.rim, outline),
+        modifier.layoutId(CHIP_ID).heightIn(min = size.height).pixelSurface(
+            shape = PixelShapes.c2, fill = c.chip, borderColor = outline, depth = SlabDepth.Raised, ramp = SlabRamp(ext.bevelHi, c.accent, outline),
         ).padding(horizontal = chipPad()),
         contentAlignment = Alignment.Center,
     ) {
-        val label = MaterialTheme.pokiType.label
+        val label = MaterialTheme.pokiType.tag
         SymbolAndName(type, size.symbol, symbol) {
             PixelText(type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() }, style = label)
         }
@@ -179,7 +178,11 @@ internal fun groupsFitSymbols(groups: List<List<String>>, letterPx: Float, padPx
 }
 
 @Composable
-private fun chipLetter(): TextUnit = MaterialTheme.pokiType.label.fontSize * LABEL_LETTER_EM
+private fun chipLetter(): TextUnit = MaterialTheme.pokiType.tag.fontSize * LABEL_LETTER_EM
+
+/** The width of a Full chip holding the longest type name without its symbol, at the current text size. */
+@Composable
+internal fun longestChipName(): Dp = with(LocalDensity.current) { ceil(chipLetter().toPx() * LONGEST_TYPE).toDp() } + chipPad() * 2
 
 /** One answer for a card whose Full chips wrap in [width] on every row: all its [groups] of types show symbols, or none do. */
 @Composable

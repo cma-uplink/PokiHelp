@@ -43,7 +43,6 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         part(Part.SPREAD) { m, r -> spread(members, m, r) }
         part(Part.FIELD) { m, r -> field(members, m, r) }
         part(Part.POWER) { m, r -> power(members, m, r) }
-        megaPart(members, explain)?.let { parts += it }
         val total = parts.sumOf { it.points }.coerceIn(0.0, 100.0)
         return TeamScore(total, parts, gradeOf(total, n), n)
     }
@@ -120,13 +119,14 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
     private fun threatPart(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
         val t = threats.size
         var sum = 0.0
+        val tr = ms.any { Role.TRICK_ROOM in it.roles }
         for (k in threats.indices) {
-            val answers = ms.sumOf { it.cells.getOrElse(k) { 0.0 } }
+            val answers = ms.sumOf { it.cellsIn(tr).getOrElse(k) { 0.0 } }
             val s = answerLevel(answers)
             sum += s
             if (r == null) continue
             val threat = threats[k]
-            val who = ms.filter { it.cells.getOrElse(k) { 0.0 } > 0.0 }
+            val who = ms.filter { it.cellsIn(tr).getOrElse(k) { 0.0 } > 0.0 }
             when (s) {
                 0.0 -> r += Reason("threat:${threat.id}:0", "No answer to ${threat.name}", -max / t, Tone.BAD)
                 1.0 -> r += Reason("threat:${threat.id}:ok", "Handled: ${threat.name} (${who.size} answers)", 0.0, Tone.GOOD)
@@ -278,16 +278,6 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
             }
         }
         return max * withSp.average()
-    }
-
-    private fun megaPart(ms: List<Member>, explain: Boolean): PartScore? {
-        val kept = keptMega(ms) ?: return null
-        val wasted = ms.filter { it.isMega && it !== kept }
-        if (wasted.isEmpty()) return null
-        val reasons = if (!explain) emptyList() else wasted.map {
-            Reason("mega:wasted:${it.id}", "Only one Pokémon can Mega Evolve per battle: ${data.itemsById[it.slot.item]?.name ?: it.slot.item} on ${it.name} is wasted", -MEGA_PENALTY, Tone.BAD)
-        }
-        return PartScore(Part.MEGA, -MEGA_PENALTY * wasted.size, 0.0, reasons)
     }
 }
 

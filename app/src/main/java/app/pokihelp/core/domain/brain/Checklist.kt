@@ -50,10 +50,12 @@ class Checklist(private val brain: DefaultTeamBrain) {
     private fun learns(m: Member, id: String) = id in m.species.learnset && id in data.movesById
     private fun moveName(id: String) = data.movesById[id]?.name ?: id
 
-    private fun addMove(ctx: Ctx, s: Slot, moveId: String, text: String): Fix.AddMove {
+    /** A Teach fix, or null when the slot has no place for it (every place is a role move or kept): never a fix with nowhere to go. */
+    private fun addMove(ctx: Ctx, s: Slot, moveId: String, text: String): Fix.AddMove? {
         val others = ctx.ms.filter { it !== s.m }
-        val where = brain.builds.replaceIndices(s.m.slot, listOf(moveId), emptySet(), brain.builds.needs(others))
-        return Fix.AddMove(s.index, moveId, where[moveId], Reason("fix:move:$moveId:${s.m.id}", text, 0.0, Tone.GOOD))
+        val where = brain.builds.replaceIndices(s.m.slot, listOf(moveId), emptySet(), brain.builds.needs(others), locked = s.m.slot.keep)
+        val place = where[moveId] ?: return null
+        return Fix.AddMove(s.index, moveId, place, Reason("fix:move:$moveId:${s.m.id}", text, 0.0, Tone.GOOD))
     }
 
     /** The best Pokémon fix for [role]: into the first empty slot, else as a swap for the member it helps most (5.9). */
@@ -86,7 +88,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
         val order = if (trTeam) listOf("trickroom", "tailwind", "icywind", "electroweb", "thunderwave") else listOf("tailwind", "trickroom", "icywind", "electroweb", "thunderwave")
         val moves = ctx.filled.mapNotNull { s -> order.firstOrNull { learns(s.m, it) && !(it == "trickroom" && !trTeam && learns(s.m, "tailwind")) }?.let { s to it } }
             .sortedBy { order.indexOf(it.second) }.take(2)
-            .map { (s, id) -> addMove(ctx, s, id, "${s.m.name} learns ${moveName(id)}") }
+            .mapNotNull { (s, id) -> addMove(ctx, s, id, "${s.m.name} learns ${moveName(id)}") }
         val fixes = (moves + addPokemon(ctx, if (trTeam) Role.TRICK_ROOM else Role.TAILWIND)).take(3)
         return CheckItem(CheckKind.SPEED_CONTROL, CheckStatus.MISSING, "No speed control", fixes)
     }
@@ -95,7 +97,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
         val runs = ctx.filled.filter { Role.FAKE_OUT in it.m.roles }
         if (runs.isNotEmpty()) return CheckItem(CheckKind.FAKE_OUT, CheckStatus.DONE, "Fake Out: ${names(runs)}", emptyList())
         val learners = ctx.filled.filter { learns(it.m, FAKE_OUT) }
-        val moves = learners.take(2).map { addMove(ctx, it, FAKE_OUT, "${it.m.name} learns Fake Out") }
+        val moves = learners.take(2).mapNotNull { addMove(ctx, it, FAKE_OUT, "${it.m.name} learns Fake Out") }
         val fixes = (moves + addPokemon(ctx, Role.FAKE_OUT)).take(3)
         return if (learners.isNotEmpty()) CheckItem(CheckKind.FAKE_OUT, CheckStatus.PARTIAL, "${learners[0].m.name} learns Fake Out but doesn't run it", fixes)
         else CheckItem(CheckKind.FAKE_OUT, CheckStatus.MISSING, "No Fake Out", fixes)
@@ -115,7 +117,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
         val moves = ctx.filled.filter { Role.REDIRECTION in it.m.roles }
         if (moves.isNotEmpty()) return CheckItem(CheckKind.REDIRECTION, CheckStatus.DONE, "Redirection: ${names(moves)}", emptyList())
         val adds = ctx.filled.mapNotNull { s -> REDIRECT_MOVES.firstOrNull { learns(s.m, it) }?.let { s to it } }.take(2)
-            .map { (s, id) -> addMove(ctx, s, id, "${s.m.name} learns ${moveName(id)}") }
+            .mapNotNull { (s, id) -> addMove(ctx, s, id, "${s.m.name} learns ${moveName(id)}") }
         val fixes = (adds + addPokemon(ctx, Role.REDIRECTION)).take(3)
         val abilities = ctx.filled.filter { it.m.ability in REDIRECT_ABILITIES }
         return if (abilities.isNotEmpty()) CheckItem(CheckKind.REDIRECTION, CheckStatus.PARTIAL, "Only ability redirection: ${names(abilities)}", fixes)
@@ -136,7 +138,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
         if (who.size >= 2) return CheckItem(CheckKind.SPREAD, CheckStatus.DONE, "Spread moves: $list", emptyList())
         val fixes = ctx.filled.filter { it.m.spreadMoves.isEmpty() }.mapNotNull { s -> bestMove(ctx, s) { it.target in SPREAD_TARGETS }?.let { s to it } }
             .sortedWith(compareBy({ -it.second.second }, { it.first.index })).take(3)
-            .map { (s, mv) -> addMove(ctx, s, mv.first.id, "${s.m.name} learns ${mv.first.name}: hits both foes") }
+            .mapNotNull { (s, mv) -> addMove(ctx, s, mv.first.id, "${s.m.name} learns ${mv.first.name}: hits both foes") }
         return if (who.size == 1) CheckItem(CheckKind.SPREAD, CheckStatus.PARTIAL, "Only one spread move: $list", fixes)
         else CheckItem(CheckKind.SPREAD, CheckStatus.MISSING, "No spread moves", fixes)
     }
@@ -163,8 +165,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
             val type = ALL_TYPES[t]
             ctx.filled.filter { it.index !in used }.mapNotNull { s -> bestMove(ctx, s) { brain.mult(it.type, listOf(type)) > 1.0 }?.let { s to it } }
                 .minWithOrNull(compareBy({ -it.second.second }, { it.first.index }))?.let { (s, mv) ->
-                    used += s.index
-                    addMove(ctx, s, mv.first.id, "${s.m.name} learns ${mv.first.name}: hits $type super-effectively")
+                    addMove(ctx, s, mv.first.id, "${s.m.name} learns ${mv.first.name}: hits $type super-effectively")?.also { used += s.index }
                 }
         }.take(3)
         val status = if (gaps.size >= 3) CheckStatus.MISSING else CheckStatus.PARTIAL
@@ -182,9 +183,10 @@ class Checklist(private val brain: DefaultTeamBrain) {
 
     private fun threats(ctx: Ctx): CheckItem {
         val threats = brain.threats
-        val answers = threats.indices.map { k -> ctx.ms.sumOf { it.cells.getOrElse(k) { 0.0 } } }
+        val tr = ctx.ms.any { Role.TRICK_ROOM in it.roles }
+        val answers = threats.indices.map { k -> ctx.ms.sumOf { it.cellsIn(tr).getOrElse(k) { 0.0 } } }
         val open = threats.indices.filter { answerLevel(answers[it]) < 1.0 }.sortedWith(compareBy({ answers[it] }, { it }))
-        if (open.isEmpty()) return CheckItem(CheckKind.THREATS, CheckStatus.DONE, "Every sample threat has 2 or more answers", emptyList())
+        if (open.isEmpty()) return CheckItem(CheckKind.THREATS, CheckStatus.DONE, "Every threat (${brain.threatSource.short}) has 2 or more answers", emptyList())
         val fixes = open.take(3).map { Fix.OpenCounters(threats[it].id, Reason("fix:counters:${threats[it].id}", "See counters for ${threats[it].name}", 0.0, Tone.INFO)) }
         val none = open.filter { answers[it] <= 0.0 }
         return if (none.isNotEmpty()) CheckItem(CheckKind.THREATS, CheckStatus.MISSING, "No answer to ${none.take(3).joinToString(", ") { threats[it].name }}", fixes)

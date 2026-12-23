@@ -33,6 +33,7 @@ fun validateTeam(team: Team, data: GameData, rosterIds: Set<String> = teamRoster
         if (legalSp(data, slot.sp) != slot.sp) out += TeamWarning(i, "$name has more Stat Points than ${data.regulation} allows.", SheetField.STAT_POINTS)
         if (slot.item != null && slot.item !in data.itemsById) out += TeamWarning(i, "$name holds an item that is not in the game data.", SheetField.ITEM)
         if (slot.item in data.notInChampionsItems) out += TeamWarning(i, "$name holds ${data.itemsById[slot.item]?.name}, which is not in Champions yet.", SheetField.ITEM)
+        unusableStoneNote(data, slot)?.let { out += TeamWarning(i, it, SheetField.ITEM) }
         val moves = slot.moves.filterNotNull()
         if (moves.isEmpty()) out += TeamWarning(i, "$name has no moves.", SheetField.MOVES)
         moves.forEach { m ->

@@ -119,7 +119,7 @@ class MascotState internal constructor(internal val screen: MascotScreen, privat
 fun rememberMascotState(screen: MascotScreen, autoLines: Boolean = true): MascotState = remember(screen, autoLines) { MascotState(screen, autoLines) }
 
 /**
- * The mascot in a screen's corner: shows [cue]'s mood (a reaction plays three loops, then settles to Idle with the blink and bob)
+ * The mascot in a screen's corner: shows [cue]'s mood (a reaction plays two loops, then settles to Idle with the blink and bob)
  * and answers taps. Its words show in [MascotBubbleLine] with the same [state]. Renders nothing under Off or in pro mode.
  */
 @Composable
@@ -256,7 +256,7 @@ internal fun BubbleLine(state: MascotState, alignEnd: Boolean, modifier: Modifie
                 .pointerInput(state) { detectTapGestures { state.close() } },
         ) {
             Tail(alignEnd, fill, edge)
-            Box(Modifier.fillMaxWidth().pixelSurface(PixelShapes.c4, fill, shadowOffset = 0.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
+            Box(Modifier.fillMaxWidth().pixelSurface(PixelShapes.c4, fill).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
                 Text(spoken, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurface)
             }
         }

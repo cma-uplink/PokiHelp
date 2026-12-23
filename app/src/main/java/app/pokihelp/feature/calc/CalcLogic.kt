@@ -86,6 +86,8 @@ data class Side(
     // Sp. Atk, Body Press (Def) or Foul Play (the target's Atk). False = the calc stepper: the move's own attack stat.
     val atkOnly: Boolean = false,
     val intimidated: Int = 0,        // battle tracker: Intimidate drops this Pokémon took since it came in (the calc page leaves it 0)
+    val shiny: Boolean = false,      // only the user's own Pokémon from a team slot; shown on the attacker card alone
+    val setMoves: List<String> = emptyList(), // the team slot's moves, listed first in the move picker
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -214,6 +216,8 @@ fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
     intimidate = with(species.abilities) { "intimidate" in listOf(slot0, slot1, hidden) },
     ability = null,
     abilityOn = false,
+    shiny = false,
+    setMoves = emptyList(),
 )
 
 /** The species' abilities, in slot order. */
@@ -266,6 +270,16 @@ fun withSetter(inputs: CalcInputs, data: GameData, which: CalcSide): CalcInputs 
     fun set(f: Field) = f.copy(weather = WEATHER_SETTERS[ability] ?: f.weather, terrain = TERRAIN_SETTERS[ability] ?: f.terrain)
     val pinned = inputs.compareField
     return inputs.copy(field = set(inputs.field), compareField = if (which == CalcSide.DEFENDER) pinned?.copy(field = set(pinned.field)) else pinned)
+}
+
+/**
+ * [which] with ability [id], as the ability picker sets it: its condition switch off, Intimidate on only for Intimidate, and a
+ * weather or terrain setter sets the field ([withSetter]). Reverse's Other ways uses the same, so Use matches its row.
+ */
+fun withAbility(inputs: CalcInputs, data: GameData, which: CalcSide, id: String): CalcInputs {
+    fun set(s: Side) = s.copy(ability = id, abilityOn = false, intimidate = id == "intimidate")
+    val changed = if (which == CalcSide.ATTACKER) inputs.copy(attacker = set(inputs.attacker)) else inputs.copy(defender = set(inputs.defender))
+    return withSetter(changed, data, which)
 }
 
 /** "Drought sets Sun": each side's weather or terrain setter, and whether the field still shows what it set. */
@@ -364,11 +378,13 @@ fun withOneTarget(inputs: CalcInputs, on: Boolean): CalcInputs = inputs.copy(fie
 fun damageOf(
     data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker,
     intimidated: Boolean = intimidates(data, inputs.defender), // spread rows pass the main defender's Intimidate: it lowers Atk for every target
+    defenderBoosts: Map<Stat, Int> = emptyMap(), // Reverse calc's setup rows: the defender's own raised stages (the calc has no control for them)
 ): MoveDamage {
     val move = data.movesById.getValue(requireNotNull(attacker.moveId) { "the attacker always has a move" })
     val d = inputs.defender
     var defender = defenderBattler(data, d, sideSpeed(data, inputs, d, false, attacker))
     if (move.id in TARGET_ATTACK && attacker.boost != 0 && !attacker.atkOnly) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
+    if (defenderBoosts.isNotEmpty()) defender = defender.copy(boosts = defender.boosts + defenderBoosts.mapValues { it.value.coerceIn(-6, 6) })
     val atk = attackerBattler(
         data, attacker, move, intimidated, sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
     )
@@ -564,7 +580,7 @@ fun buildState(
         result = result,
         ko = ko,
         verdict = verdictOf(ko, immune),
-        sentence = koSentence(dSpecies.name, move.name, ko, immune, sitrus, blockedReason(data, result)),
+        sentence = koSentence(displayName(dSpecies), move.name, ko, immune, sitrus, blockedReason(data, result)),
         sitrus = sitrus,
         itemStrip = strip,
         items = calcItems(data),
@@ -577,7 +593,7 @@ fun buildState(
         hits = result.hits.size,
         speedLine = speedLine(
             // Tailwind is already in the attacker's Speed.
-            aSpecies.name, aSpeed, dSpecies.name, sideSpeed(data, inputs, d, false),
+            displayName(aSpecies), aSpeed, displayName(dSpecies), sideSpeed(data, inputs, d, false),
             raw.priority, false, inputs.trickRoom,
         ),
         hitsRandom = a.hits == null && result.counts.size > 1 && raw.id !in MULTI_ACCURACY,

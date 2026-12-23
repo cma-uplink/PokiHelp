@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.pokiType
 
-/** Pixel label (Departure Mono): shows [text] as written; [spokenText] is what TalkBack reads. */
+/** Label text in the label role by default (the pixel face only when [style] is the tag or [PixelChrome] is on): shows [text] as written; [spokenText] is what TalkBack reads. */
 @Composable
 fun PixelText(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.pokiType.label, color: Color = Color.Unspecified, maxLines: Int = 1, spokenText: String = text) =
     Text(text, modifier.semantics { contentDescription = spokenText }, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)

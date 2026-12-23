@@ -48,10 +48,11 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiLightColors
+import app.pokihelp.core.designsystem.PokiLightExtended
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -114,7 +115,7 @@ private fun <T> PickSheet(
             if (normalizeForSearch(query).isEmpty()) item(key = "picker:top") { Column(content = top) }
             sections.forEach { (header, list) ->
                 if (header != null) item(key = "header:$header") { SectionHeader(header, Modifier.padding(top = 16.dp)) }
-                items(list, key = key) { row(it); DashedDivider() }
+                items(list, key = key) { row(it); PixelDivider() }
             }
         }
     }
@@ -211,19 +212,21 @@ internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: (
  * [content] gets the secondary text colour that reads on the row.
  */
 @Composable
-private fun PickRow(
-    selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
+internal fun PickRow(
+    selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null, minHeight: Dp = 56.dp, role: Role = Role.Button, content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val body: @Composable () -> Unit = {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 content(if (selected) c.onPrimaryContainer else c.onSurfaceVariant)
             }
+            trailing?.invoke()
         }
     }
     // Both branches: Role.Button and the selected flag, so TalkBack reads a row the same either way.
@@ -231,11 +234,15 @@ private fun PickRow(
     if (!enabled) {
         Box(m.semantics { disabled() }) { body() }
     } else if (selected) {
-        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button, glow = true) { SelectedEdge(PixelShapes.c4); body() }
+        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = role) { SelectedEdge(PixelShapes.c4); body() }
     } else {
-        Box(m.clickable(role = Role.Button, onClick = onClick)) { body() }
+        Box(m.clickable(role = role, onClick = onClick)) { body() }
     }
 }
+
+/** A set value's teal; on a selected row's gold (both themes share it) the light theme's teal, as the night one fades there. */
+@Composable
+internal fun valueInk(onGold: Boolean): Color = if (onGold) PokiLightExtended.value else MaterialTheme.pokiColors.value
 
 /** Light in both themes, so the ink outline of dark art (Colbur Berry, Iron Ball) reads on a night sheet too. */
 private val ItemTileFill = PokiLightColors.surfaceContainerLowest
@@ -280,7 +287,7 @@ internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modif
     BasicTextField(
         value, onValueChange,
         modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).semantics { contentDescription = "Team name" }
-            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
         textStyle = MaterialTheme.pokiType.cardTitle.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
@@ -305,13 +312,17 @@ internal fun PickerField(
 @Composable
 internal fun ItemField(
     itemId: String?, name: String, megaTypes: List<String>?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-) = PickerField("Item", name, onClick, modifier, enabled, leading = itemId?.let { id -> { ItemTile(id, megaTypes, size = 28.dp) } })
+    stacked: Boolean = false,
+) = PickerFrame("Item", onClick, modifier, enabled, itemId?.let { id -> { ItemTile(id, megaTypes, size = 28.dp) } }, stacked) { colour ->
+    // Wraps at word boundaries or after a hyphen (a parenthetical stays whole); names are never cut.
+    Text(keepParensTogether(breakAfterHyphen(name)), Modifier.realName(name), style = MaterialTheme.pokiType.body, color = colour)
+}
 
 /** "Nature  Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    PickerFrame("Nature", onClick, modifier) { colour ->
+internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier, stacked: Boolean = false) =
+    PickerFrame("Nature", onClick, modifier, stacked = stacked) { colour ->
         val style = MaterialTheme.pokiType.body
         // The name and the parenthetical wrap as two whole pieces, like keepParensTogether.
         FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -331,7 +342,7 @@ internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier
 @Composable
 private fun PickerFrame(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null, value: @Composable (colour: Color) -> Unit,
+    leading: (@Composable () -> Unit)? = null, stacked: Boolean = false, value: @Composable (colour: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
@@ -340,7 +351,20 @@ private fun PickerFrame(
     ) {
         // Density pass: label left, value beside it on the same line (was label stacked over value). The label is measured
         // first at its own width, so only the value wraps, at whole words.
-        Row(
+        // Stacked: the label sits over the value, the chevron stays at the end, centred.
+        if (stacked) Row(
+            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                PixelText(label, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    leading?.invoke()
+                    Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
+                }
+            }
+            if (enabled) PixelIcon(PixelIcons.chevronDown, null)
+        } else Row(
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

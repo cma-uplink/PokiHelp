@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import app.pokihelp.core.designsystem.components.EMPTY_SLOT_NAME
+import app.pokihelp.core.designsystem.components.appIconVector
 import androidx.compose.runtime.CompositionLocalProvider
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.LocalNarrowWindow
@@ -11,7 +15,6 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 
-import app.pokihelp.core.designsystem.components.SectionHeader
 
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
@@ -56,11 +59,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.MoreAction
+import app.pokihelp.core.designsystem.components.MoreInTopBar
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -71,13 +75,15 @@ import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 
-/** What a TeamCard needs: empty slots show as silhouettes. */
+/** What a TeamCard needs: empty slots show as "+" tiles. */
 data class TeamListItem(val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null)
 
 fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams.map { t ->
     TeamListItem(t.id, t.name.ifBlank { "Untitled team" }, t.slots.map { s ->
-        s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name) } ?: TeamMember(null, "normal", "Empty slot")
+        s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name, s.shiny) } ?: TeamMember(null, "normal", EMPTY_SLOT_NAME)
     }, t.folder)
 }
 
@@ -201,29 +207,30 @@ fun TeamsContent(
     val none = items.isEmpty()
     val menu = teamsMenu(onOpenBestSix.takeIf { none }, onImport.takeUnless { none && onOpenBestSix != null }, onScan, onOpenCollection, onBackup, onRestore)
     val actions: @Composable () -> Unit = {
+        // Equal halves with one explicit minimum height: no intrinsic measuring (PixelButton holds a BoxWithConstraints).
         Row(Modifier.widthIn(max = ACTIONS_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelButton("New team", onNew, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("New"))
+            PixelButton("New team", onNew, Modifier.weight(1f).heightIn(min = 48.dp), icon = PixelIcons.plus, shorter = listOf("New"))
             onOpenBestSix?.let { best ->
-                if (none) PixelButton("Paste", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-                else PixelButton("Best 6", best, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+                if (none) PixelButton("Paste", onImport, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
+                else PixelButton("Best 6", best, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
             }
-            PixelIconButton(ShareIcons.more, "More: " + menu.joinToString { it.label }, { more = true })
         }
     }
     // Sheets are hosted here, outside the list, so an open one adds nothing to the grid.
+    MoreInTopBar(MoreAction("More: " + menu.joinToString { it.label }) { more = true }) // the header's More; the same sheet opens
     if (more) ActionSheet("More", menu) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
         ActionSheet(t.name, listOf(
             SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
             SheetAction("Duplicate", PixelIcons.copy) { onDuplicate(t.id) },
             SheetAction("Move to folder", ShareIcons.folder) { onMove(t.id) },
-            SheetAction("Delete", PixelIcons.cross, "You can undo it right after.") { onDelete(t.id) },
+            SheetAction("Delete", PixelIcons.cross, "You can undo it right after.", null, destructive = true) { onDelete(t.id) },
         )) { teamOptions = null }
     }
     folderOptions?.let { f ->
         ActionSheet("Folder $f", listOf(
             SheetAction("Rename folder", ShareIcons.rename) { onRenameFolder(f) },
-            SheetAction("Delete folder", PixelIcons.cross, "Its teams move to No folder. You can undo it right after.") { onDeleteFolder(f) },
+            SheetAction("Delete folder", PixelIcons.cross, "Its teams move to No folder. You can undo it right after.", null, destructive = true) { onDeleteFolder(f) },
         )) { folderOptions = null }
     }
     // Icon + words: some saved teams were written by another app version; they stay on disk untouched.
@@ -249,11 +256,12 @@ fun TeamsContent(
         val foldered = groups.any { it.folder != null }
         groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
             if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
-            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section))
+            else TeamsGroupHeader("My teams", null, null, null, Modifier.padding(top = Rhythm.section))
         }
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
             TeamCard(t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) }) {
-                PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id })
+                // Unboxed, its 48dp target reaching into the card padding; the title row is as tall as the button.
+                PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id }, Modifier.offset(x = 12.dp), boxed = false)
             }
         } }
     }
@@ -266,10 +274,10 @@ private val ACTIONS_MAX = 420.dp
 internal fun teamsMenu(
     onBestSix: (() -> Unit)?, onImport: (() -> Unit)?, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
 ): List<SheetAction> = listOfNotNull(
-    onBestSix?.let { SheetAction("Best 6", AppIcons[IconMeaning.BestSix], "The strongest six for you", it) },
+    onBestSix?.let { SheetAction("Best 6", IconMeaning.BestSix, "The strongest six for you", it) },
     onImport?.let { SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text", it) },
     SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
-    onOpenCollection?.let { SheetAction("My Pokémon", AppIcons[IconMeaning.Collection], "The Pokémon you own", it) },
+    onOpenCollection?.let { SheetAction("My Pokémon", IconMeaning.Collection, "The Pokémon you own", it) },
 ) + backupSheetActions(onBackup, onRestore)
 
 @Composable

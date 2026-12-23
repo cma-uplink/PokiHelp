@@ -2,6 +2,17 @@ package app.pokihelp.feature.teams.brainui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.feature.teams.page.bandFor
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -13,18 +24,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -32,7 +44,7 @@ import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.mascotHeldCue
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -59,11 +71,15 @@ import kotlinx.coroutines.withContext
 const val EDITOR_BRAIN_READY = true
 
 /**
- * The Summary tab's grade with its strongest and weakest part. [left]: choices still open, so the grade isn't final. [pending]: the
- * brain is still loading. [bigWeakness]: the Defense headline warns. [settled]: the grade and the weak spots are both this team's.
+ * The Summary tab's grade hero: the grade box with its score, the strongest and weakest part, and what the grade was judged by.
+ * [left]: choices still open, so the grade isn't final. [pending]: the brain is still loading. [bigWeakness]: the Defense headline
+ * warns. [settled]: the grade and the weak spots are both this team's. [teams]: each graded team's name and its Pokémon in words.
  */
 @Composable
-fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boolean = false, settled: Boolean = true) = PixelCard {
+fun GradeCard(
+    score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boolean = false, settled: Boolean = true, threats: BrainThreats? = null,
+    teams: List<Pair<String, String>> = emptyList(),
+) {
     // The grade and the weak spots arrive apart: the mascot reacts to them together, never to a passing mood in between.
     // Taps only: an automatic bubble would push the cards below while the user works through fixes.
     val mascot = rememberMascotState(MascotScreen.TEAM, autoLines = false) // here, not in the grade row, so it outlives the wait for settled data
@@ -72,40 +88,83 @@ fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boole
     val ready = settled && score != null
     val cue = mascotHeldCue(latest, ready, held.value)
     if (ready) SideEffect { held.value = latest } // written after the composition commits, never from a discarded one
-    val sample = score != null && usesSampleThreats(score)
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        PixelText("Team grade", Modifier.weight(1f).semantics { heading() }, maxLines = Int.MAX_VALUE)
+    val counts = score != null && usesSampleThreats(score) // the threats part counts toward the grade
+    val view = score?.let(::gradeView)
+    PixelCard(
+        kind = CardKind.Hero, band = bandFor(view?.tone ?: StatusTone.NEUTRAL),
+        contentPadding = PaddingValues(start = 18.dp, top = 12.dp, end = 12.dp, bottom = 4.dp), contentGap = 8.dp,
+    ) {
+        if (score == null || view == null) {
+            PixelText("Team grade", Modifier.semantics { heading() }, maxLines = Int.MAX_VALUE)
+            if (pending) BrainLoading() else BrainUnavailable()
+            return@PixelCard
+        }
+        val (title, subtitle) = gradeTitle(view)
+        MascotRow(cue, mascot, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            GradeSquare(view)
+            Column(Modifier.weight(1f)) {
+                Text(title, Modifier.semantics { heading(); contentDescription = view.spoken }, style = MaterialTheme.pokiType.headline)
+                subtitle?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+        ReasonList(partHighlights(score, partName(threats)) + listOfNotNull(weakestWhy(score)))
+        if (left > 0 && score.grade != null) Text(
+            "Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.",
+            style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium),
+        )
+        if (counts) {
+            PixelDivider()
+            TeamsRow(threats, teams)
+        }
+    }
+}
+
+/** What the grade was judged by: opens to list the graded teams when it was judged by whole teams. */
+@Composable
+private fun TeamsRow(threats: BrainThreats?, teams: List<Pair<String, String>>) {
+    val line = threats?.let { gradedAgainst(it) } ?: LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }
+    val sample = threats?.isSample ?: LocalMetaSource.current.isSample
+    var open by rememberSaveable { mutableStateOf(false) }
+    val opens = teamsRowOpens(threats, teams.size)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        if (opens) Box(Modifier.weight(1f)) { ExpandHeader(line, null, open, inline = true) { open = !open } }
+        else Text(line, Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (sample) SampleTag()
     }
-    if (score == null && pending) BrainLoading()
-    else if (score == null) BrainUnavailable()
-    else {
-        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)), cue, mascot)
-        if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
-        if (sample) Text(LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        ScoreDetails(score)
+    if (opens && open) Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        teams.forEach { (name, mons) ->
+            Column {
+                Text(name, style = MaterialTheme.pokiType.cardTitle)
+                Text(mons, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
 /** The brain's threats by their own name ([brainThreatsLabel]); every other part by its label. */
 @Composable
-private fun partName(): (Part) -> String = LocalMetaSource.current.isSample.let { sample -> { if (it == Part.THREATS) brainThreatsLabel(sample) else it.label } }
+private fun partName(threats: BrainThreats?): (Part) -> String = LocalMetaSource.current.isSample.let { sample ->
+    { if (it == Part.THREATS) (threats?.let(::brainThreatsLabel) ?: brainThreatsLabel(sample)) else it.label }
+}
 
 /** Collapsed by default: per part "Type balance 12 of 18", a block bar and its reasons. */
 @Composable
-private fun ScoreDetails(score: TeamScore) {
+fun ScoreDetailsCard(score: TeamScore, threats: BrainThreats?) {
     var open by rememberSaveable { mutableStateOf(false) }
-    DashedDivider()
-    ExpandHeader("Score details", null, open) { open = !open }
-    val name = partName()
-    if (open) score.parts.forEach { p ->
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(name(p.part), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-                Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.numberDense)
+    val name = partName(threats)
+    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
+        ExpandHeader("Score details", null, open, inline = true) { open = !open }
+        if (open) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            score.parts.forEach { p ->
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text(name(p.part), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+                        Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.numberDense)
+                    }
+                    if (p.max > 0) PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f)) // the Mega part is a penalty only: no bar
+                    ReasonList(p.reasons)
+                }
             }
-            if (p.max > 0) PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f)) // the Mega part is a penalty only: no bar
-            ReasonList(p.reasons)
         }
     }
 }
@@ -150,7 +209,7 @@ private fun FixSheet(
                 val fixes = visibleFixes(l.value?.fixes.orEmpty(), WEAKNESS_READY)
                 if (fixes.isEmpty()) Text("No fix found with the Pokémon and moves in this regulation.", style = MaterialTheme.pokiType.body)
                 fixes.forEach { fix ->
-                    DashedDivider()
+                    PixelDivider()
                     FixRow(fix, data, state) {
                         onDismiss()
                         when (fix) {

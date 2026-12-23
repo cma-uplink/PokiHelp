@@ -9,6 +9,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.Side
@@ -33,6 +34,9 @@ fun slotWithSpecies(slot: TeamSlot, species: Species): TeamSlot =
 fun slotWithMove(slot: TeamSlot, index: Int, moveId: String?): TeamSlot =
     slot.copy(moves = List(MOVES_PER_SLOT) { i -> if (i == index) moveId else slot.moves.getOrNull(i) })
 
+/** The Keep locks after move place [place] gets [moveId]: clearing it drops its lock; a hand-picked move keeps it. */
+fun keepAfterMove(keep: Set<Int>, place: Int, moveId: String?): Set<Int> = if (moveId == null) keep - place else keep
+
 /** Level-50 stats of [species] (default: the slot's own) with the slot's build, or null for an empty slot or a species missing from the data. */
 fun slotStats(data: GameData, slot: TeamSlot, species: Species? = slot.speciesId?.let(data.speciesById::get)): Stats? {
     species ?: return null
@@ -47,6 +51,26 @@ fun battleSpecies(data: GameData, slot: TeamSlot): Species? {
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
     return data.species.firstOrNull { it.isMega && it.megaItem == slot.item && megaTeamForm(data, it) == species.id } ?: species
 }
+
+/** The Mega Stones that are [species]' own: one for each Mega whose team form it is (Charizard has two, Garchomp two). */
+fun ownStones(data: GameData, species: Species): Set<String> =
+    data.species.filter { it.isMega && it.megaItem != null && megaTeamForm(data, it) == species.id }.mapTo(HashSet()) { it.megaItem!! }
+
+/** Why [slot]'s Mega Stone does nothing (it belongs to another Pokémon), or null when it is fine or not a stone. */
+fun unusableStoneNote(data: GameData, slot: TeamSlot): String? {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return null
+    val stone = slot.item ?: return null
+    val mega = data.species.firstOrNull { it.isMega && it.megaItem == stone } ?: return null
+    if (battleSpecies(data, slot)?.isMega == true) return null
+    val owner = data.speciesById[megaTeamForm(data, mega)] ?: return null
+    return "${displayName(species)} can't use ${data.itemsById[stone]?.name ?: stone}: it is ${displayName(owner)}'s Mega Stone."
+}
+
+const val MEGA_INFO = "Only one can Mega Evolve per battle"
+
+/** [MEGA_INFO] when two or more of [slots] battle as a Mega: legal and free, so an info line and never a problem. */
+fun megaInfo(data: GameData, slots: List<TeamSlot>): String? =
+    MEGA_INFO.takeIf { slots.count { battleSpecies(data, it)?.isMega == true } >= 2 }
 
 /**
  * The form a team holds for [mega]: the form its battleOnly names (Floette-Eternal, Meowstic-F, Tatsugiri-Droopy), else its
@@ -67,22 +91,6 @@ fun copyName(name: String, existing: List<String>): String =
     generateSequence(1) { it + 1 }.map { if (it == 1) "$name copy" else "$name copy $it" }.first { it !in existing }
 
 fun duplicateTeam(team: Team, newId: String, existing: List<String>): Team = team.copy(id = newId, name = copyName(team.name, existing))
-
-/**
- * A team slot as the calc's attacker: species, nature, SP (clamped to the rules), item and first supported move.
- * The ability carries over, but its Intimidate switch starts off (it would only bite after a Swap). Left out: a Mega Stone (the calc gives each Mega its own),
- * moves 2-4 and unsupported moves, and level (the calc is always L50). Null when the species can't attack in the calc.
- */
-fun slotToCalcSide(data: GameData, slot: TeamSlot): Side? {
-    val species = slot.speciesId?.let(data.speciesById::get)?.takeIf { it in attackerRoster(data, calcRoster(data)) } ?: return null
-    val supported = moveOptions(data, species).filter { it.supported }.map { it.move.id }.toSet()
-    return Side(
-        speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
-        item = slot.item?.takeIf { isCalcItem(data, it) },
-        ability = slot.ability?.takeIf { !species.isMega && it in data.abilitiesById },
-        moveId = slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
-    )
-}
 
 private val STANDINGS = Regex("https://play\\.limitlesstcg\\.com/tournament/\\w+/standings")
 

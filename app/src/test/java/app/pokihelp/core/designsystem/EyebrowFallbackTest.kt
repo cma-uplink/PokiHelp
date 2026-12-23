@@ -6,8 +6,10 @@ import org.junit.Test
 class EyebrowFallbackTest {
     private val e = PokiTypography.Default.eyebrow
 
-    @Test fun shortEyebrowKeepsThePixelFace() {
-        assertEquals(AppFont.Pixel, eyebrowStyleFor(1.0f, e, "MY TEAMS").fontFamily)
+    /** A short eyebrow keeps the role's own face: pixel with [PixelChrome], else the body face. */
+    @Test fun shortEyebrowKeepsTheRoleFace() {
+        assertEquals(if (PixelChrome) AppFont.Pixel else AppFont.Body, eyebrowStyleFor(1.0f, e, "MY TEAMS").fontFamily)
+        assertEquals(e, eyebrowStyleFor(1.0f, e, "MY TEAMS"))
     }
 
     @Test fun longFolderNameFallsBackToInter() {

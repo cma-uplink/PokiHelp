@@ -44,6 +44,12 @@ import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.SlabDepth
+import app.pokihelp.core.designsystem.disabledLook
+import app.pokihelp.core.designsystem.art.PixelIcons
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import app.pokihelp.core.designsystem.SlabRamp
 import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.slabRampFor
@@ -56,10 +62,9 @@ import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.rememberFeedback
 
 /**
- * The one raised pixel element every control is made of: a stepped slab side (depth from [shadow]: 0 flat, up to 2dp Low, more High),
- * fill, top highlight and 1dp stepped border. [shadowColor] and [bevel] only matter on the flat (depth None) path.
- * Clickable when [onClick] is set: no ripple; the press slides the surface down onto its slab, and [feedback] fires once per click.
- * [edge]: night-mode top-edge line (cards). [glow]: night-mode selected ring.
+ * The one raised pixel element every control is made of: fill, the 3dp slab edge inside the box (any [shadow] or a raised
+ * [depth]) and a 1dp stepped border. Clickable when [onClick] is set: no ripple; the press swaps the slab at once and
+ * [feedback] fires once per click. Disabled: a quiet tile ([disabledLook]), no slab and no fade.
  */
 @Composable
 fun PixelSurface(
@@ -69,10 +74,8 @@ fun PixelSurface(
     contentColor: Color = contentColorFor(color),
     border: Color = MaterialTheme.colorScheme.outline,
     shadow: Dp = 0.dp,
-    shadowColor: Color = MaterialTheme.pokiColors.shadow,
     depth: SlabDepth = depthForShadow(shadow),
     ramp: SlabRamp? = null,
-    bevel: Boolean = false,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     pressed: Boolean = false,
@@ -80,24 +83,19 @@ fun PixelSurface(
     tileHeight: Dp = Dp.Unspecified,
     tileWidth: Dp = Dp.Unspecified,
     toggleState: androidx.compose.ui.state.ToggleableState? = null,
-    edge: Boolean = false,
-    glow: Boolean = false,
     feedback: Feedback? = Feedback.Tap,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val live = rememberPixelPressed(interaction)
-    val press = if (pressed) 1f else if (onClick != null) live else 0f
-    val ext = MaterialTheme.pokiColors
-    val surfaceMod = ext.let {
-        Modifier.pixelSurface(
-            shape = shape, fill = color, borderColor = border, shadowColor = shadowColor, shadowOffset = shadow,
-            bevel = bevel, enabled = enabled, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo, pressProgress = press,
-            depth = depth, ramp = ramp ?: slabRampFor(color),
-            edgeColor = if (edge) ext.cardEdge else Color.Unspecified, glowColor = if (glow) ext.selectedGlow else Color.Unspecified,
-        )
-    }
-    val inner: @Composable BoxScope.() -> Unit = { CompositionLocalProvider(LocalContentColor provides contentColor) { content() } }
+    val down = pressed || (onClick != null && live)
+    val quiet = if (enabled) null else disabledLook(MaterialTheme.colorScheme)
+    val surfaceMod = Modifier.pixelSurface(
+        shape = shape, fill = quiet?.fill ?: color, borderColor = quiet?.border ?: border, pressed = down, enabled = enabled,
+        depth = depth, ramp = ramp ?: slabRampFor(color),
+    )
+    val ink = quiet?.content ?: contentColor
+    val inner: @Composable BoxScope.() -> Unit = { CompositionLocalProvider(LocalContentColor provides ink) { content() } }
     val fire = rememberFeedback()
     val click = Modifier.clickable(interaction, indication = null, enabled = enabled, role = role) { feedback?.let(fire); onClick?.invoke() }
     val tiled = tileHeight != Dp.Unspecified
@@ -117,8 +115,9 @@ fun PixelSurface(
 }
 
 /**
- * c6 card, compact padding (spec §6). Flat by default (1dp outlineVariant edge); tappable cards sit on a Low slab; a Hero card
- * is flat with a [band]-coloured 4dp leading edge. Selected item cards get a 1dp primary border and, at night, the glow.
+ * c8 card (wardeko.css c8). Flat by default (1dp outlineVariant edge); tappable cards sit on the slab with an outline edge and,
+ * with [chevron], a trailing chevron; a Hero card is flat with a [band]-coloured 5dp leading edge and content 18dp in.
+ * Selected item cards get a 1dp primary border.
  */
 @Composable
 fun PixelCard(
@@ -128,6 +127,10 @@ fun PixelCard(
     onClick: (() -> Unit)? = null,
     kind: CardKind = if (onClick != null) CardKind.Tappable else CardKind.Flat,
     band: Color = Color.Unspecified,
+    chevron: Boolean = false,
+    /** Null pads Dense.cardPad (narrow windows cardPadNarrow) on every side; a card with its own rhythm passes its padding. */
+    contentPadding: PaddingValues? = null,
+    contentGap: Dp = LocalDenseTokens.current.cardGap,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val look = cardLook(kind)
@@ -135,28 +138,40 @@ fun PixelCard(
     val fill = if (color != Color.Unspecified) color else if (kind == CardKind.Hero) c.surfaceContainer else MaterialTheme.pokiColors.cardFill
     val edge = if (selected) c.primary else if (kind == CardKind.Flat) c.outlineVariant else c.outline
     PixelSurface(
-        modifier.fillMaxWidth(), shape = PixelShapes.c6, color = fill, contentColor = c.onSurface,
-        border = edge, shadow = look.shadow, depth = look.depth, onClick = onClick, edge = true, glow = selected,
+        modifier.fillMaxWidth(), shape = PixelShapes.c8, color = fill, contentColor = c.onSurface,
+        border = edge, depth = look.depth, onClick = onClick,
     ) {
         val banded = look.bandWidth > 0.dp && band != Color.Unspecified
         val bandMod = if (banded) {
-            // Drawn from the leading edge so RTL mirrors it; the extra start padding keeps content clear of the band.
-            // Clipped to the card shape and inset by the ink border, so the band sits inside the outline, not over it.
+            // Drawn from the leading edge so RTL mirrors it. Clipped to the card shape and inset by the ink border,
+            // so the band sits inside the outline, not over it.
             Modifier.drawBehind {
                 val w = look.bandWidth.toPx()
                 val b = PixelLines.outline.toPx()
-                clipPath(PixelShapes.c6.path(size, density, inset = b)) {
+                clipPath(PixelShapes.c8.path(size, density, inset = b)) {
                     val r = bandRect(size, w, b, layoutDirection == LayoutDirection.Rtl)
                     drawRect(band, topLeft = r.topLeft, size = r.size)
                 }
             }
         } else Modifier
-        Column(
-            Modifier.fillMaxWidth().then(bandMod).padding(narrowPad(Dense.cardPad, Dense.cardPadNarrow)).then(if (banded) Modifier.padding(start = look.bandWidth) else Modifier),
-            verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap), content = content,
-        )
+        val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
+        val inset = contentPadding ?: if (banded) PaddingValues(start = HERO_CONTENT_START, top = pad, end = pad, bottom = pad) else PaddingValues(pad)
+        val gap = Arrangement.spacedBy(contentGap)
+        if (chevron && onClick != null) {
+            Row(Modifier.fillMaxWidth().then(bandMod).padding(inset), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = gap, content = content)
+                // The glyph points right; RTL flips it to point at the trailing edge.
+                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                PixelIcon(PixelIcons.chevronRight, null, Modifier.graphicsLayer { scaleX = if (rtl) -1f else 1f }, tint = c.onSurfaceVariant)
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().then(bandMod).padding(inset), verticalArrangement = gap, content = content)
+        }
     }
 }
+
+/** Where a Hero card's content starts, from the card's outer edge: past the 5dp band. */
+private val HERO_CONTENT_START = 18.dp
 /** The hero band inside a [size] card: [width] wide on the leading edge, inset by the [border] on its three outer sides. */
 internal fun bandRect(size: Size, width: Float, border: Float, rtl: Boolean): Rect =
     Rect(Offset(if (rtl) size.width - border - width else border, border), Size(width, size.height - 2 * border))

@@ -47,7 +47,18 @@ fun calcSideFromSlot(data: GameData, slot: TeamSlot, base: Side? = null): Side? 
         moveId = keep ?: slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
         ability = ability, abilityOn = false, hits = null, boost = 0,
         intimidate = (ability ?: defaultAbility(species)) == "intimidate",
+        shiny = false, setMoves = emptyList(), // pasted, Meta and Counters sets are never the user's own Pokémon
     )
+}
+
+/**
+ * [slot] as the calc's attacker from a team: [calcSideFromSlot] (a Mega Stone makes the Mega) plus the whole set and shiny. Its
+ * Intimidate switch starts off (it would only bite after a Swap). Null when the species can't attack in the calc.
+ */
+fun calcAttackerFromSlot(data: GameData, slot: TeamSlot): Side? {
+    val side = calcSideFromSlot(data, slot) ?: return null
+    if (data.speciesById.getValue(side.speciesId) !in attackerRoster(data, calcRoster(data))) return null
+    return side.copy(intimidate = false, shiny = slot.shiny, setMoves = slot.moves.filterNotNull())
 }
 
 /** B1: the most used real set for [side]'s Pokémon in [format], on top of [side]; null when the format has no entry for it. */

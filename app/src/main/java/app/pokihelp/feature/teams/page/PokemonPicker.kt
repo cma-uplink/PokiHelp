@@ -2,6 +2,27 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.BottomActionBar
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.feature.ranked.OneLineText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -47,7 +68,7 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -55,7 +76,6 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -75,15 +95,15 @@ import app.pokihelp.feature.dex.filterChipLabel
 import app.pokihelp.feature.dex.asButton
 import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.pro.monthText
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.PickerField
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.Load
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.brainui.UNAVAILABLE
-import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.components.choiceAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,7 +114,7 @@ import kotlinx.coroutines.withContext
 /** What other players bring: the ladder's [usage] and the tournaments' [teams]. Either may be missing. */
 data class PickerSources(val doubles: Boolean = true, val usage: UsageFile? = null, val teams: TeamListFile? = null)
 
-private enum class PickerSheet { ORDER, TYPE, MOVE, ABILITY }
+private enum class PickerSheet { ORDER, FILTERS, INFO, TYPE, MOVE, ABILITY }
 
 /** [work]'s answer, worked out off the main thread; a newer key cancels it. Null [work]: still waiting for what it needs. */
 @Composable
@@ -160,63 +180,79 @@ internal fun PokemonPicker(
     val rows = if (hidden > 0) found.filter { it.id in numbers } else found
 
     val reasonsShown = if (LocalNarrowWindow.current) 1 else 2 // a row stays three short lines on a small phone
+    val moveOn = parsed.filters.filter(FilterGroup.MOVE::has)
+    val abilityOn = parsed.filters.filter(FilterGroup.ABILITY::has)
+    val filterCount = pickerFilterCount(mine, typeNames.size, parsed.filters.size)
+    val clearFilters = { query = ""; typeNames = emptyList(); mine = false }
+    val bestFit = bestFitShown(order == PickSort.FITS, fitsReady != null, fitsShown === fitsReady, list.canScrollBackward)
+    val density = LocalDensity.current
+    var barPx by remember { mutableIntStateOf(0) }
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-            Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", onClear = { query = "" })
-            if (order == PickSort.FITS && fitsReady != null && fitsShown !== fitsReady && list.canScrollBackward) {
-                PixelButton("Best fit", { fitsShown = fitsReady; scope.launch { list.scrollToItem(0) } }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, spokenText = "Sort by best fit")
+        Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Choose Pokémon", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
+                PixelIconButton(PixelIcons.info, "How points work", { sheet = PickerSheet.INFO }, boxed = false)
+                PixelIconButton(PixelIcons.cross, "Close", onDismiss, boxed = false)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
+                PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" })
+                PixelButton(
+                    "Filters", { sheet = PickerSheet.FILTERS }, style = PixelButtonStyle.Secondary, icon = PixelIcons.settings,
+                    spokenText = if (filterCount == 0) "Filters" else "Filters, $filterCount on",
+                )
+            }
+            if (filterCount > 0) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    if (mine) RemovableChip("My Pokémon") { mine = false }
+                    typeNames.forEach { t -> RemovableChip(t.replaceFirstChar(Char::uppercase)) { typeNames = typeNames - t } }
+                }
+                SearchFilterChips(parsed.filters, { query = removeToken(query, it) })
+                if (found.size < pool.size) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${found.size} of ${pool.size} Pokémon", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+                    PixelButton("Show all", clearFilters, style = PixelButtonStyle.Secondary, spokenText = "Show all Pokémon, clear the filters")
+                }
+            }
+            // Only the Order row goes while the list is scrolled; the source line stays, so the numbers always name where they come from.
+            if (!list.canScrollBackward) OrderRow(order) { sheet = PickerSheet.ORDER }
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                when (order) {
+                    PickSort.FITS -> FitsStatus(fits)
+                    PickSort.USED -> UsedInfo(sources, data.regulation)
+                    else -> TournamentInfo(order, tournament!!, sources.doubles, teams, data.regulation)
+                }
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl)) {
-            item(key = "controls") {
-                Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-                    PickerField("Order", order.label, { sheet = PickerSheet.ORDER })
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        PixelFilterChip("My Pokémon", mine, { mine = !mine })
-                        AddFilterChip("Type", typeNames.isNotEmpty(), typeNames.joinToString(", ")) { sheet = PickerSheet.TYPE }
-                        AddFilterChip("Move", parsed.filters.any(FilterGroup.MOVE::has), parsed.filters.takeIf { it.any(FilterGroup.MOVE::has) }?.let { filterChipLabel(FilterGroup.MOVE, it) }.orEmpty()) { sheet = PickerSheet.MOVE }
-                        AddFilterChip("Ability", parsed.filters.any(FilterGroup.ABILITY::has), parsed.filters.takeIf { it.any(FilterGroup.ABILITY::has) }?.let { filterChipLabel(FilterGroup.ABILITY, it) }.orEmpty()) { sheet = PickerSheet.ABILITY }
-                    }
-                    SearchFilterChips(parsed.filters, { query = removeToken(query, it) })
-                    if (found.size < pool.size) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${found.size} of ${pool.size} Pokémon", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
-                        PixelButton("Show all", { query = ""; typeNames = emptyList(); mine = false }, style = PixelButtonStyle.Secondary, spokenText = "Show all Pokémon, clear the filters")
-                    }
-                    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        when (order) {
-                            PickSort.FITS -> FitsInfo(fits)
-                            PickSort.USED -> UsedInfo(sources, data.regulation)
-                            else -> TournamentInfo(order, tournament!!, sources.doubles, teams, data.regulation)
-                        }
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize(), list,
+                PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl + if (bestFit) with(density) { barPx.toDp() } else 0.dp),
+            ) {
+                items(rows, key = { it.id }) { s ->
+                    val n = numbers[s.id]
+                    PickerRow(s, n, s.id in owned, if (counted != null && n == null) missingNote(order) else null, reasonsShown) { onPick(s.id) }
+                }
+                if (found.isEmpty()) item(key = "empty") {
+                    val onTeam = remember(roster, pool, parsed) { if (parsed.text.isBlank()) null else pickRows(roster - pool.toSet(), emptyMap(), parsed, emptySet(), null).firstOrNull() }
+                    EmptyState(
+                        BittoPose.NoResults, "No Pokémon here",
+                        when {
+                            onTeam != null && slots.any { it.speciesId == onTeam.id } -> "${displayName(onTeam)} is already on your team (Species Clause)."
+                            onTeam != null -> "Your team already has a form of ${displayName(onTeam)} (Species Clause)."
+                            mine && owned.isEmpty() -> "You haven't marked any Pokémon in My Pokémon yet."
+                            else -> "Check the spelling, or show all to clear the filters."
+                        },
+                    )
+                }
+                if (hidden > 0) item(key = "unrated") {
+                    Column(Modifier.padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+                        Text("$hidden more ${if (hidden == 1) "has" else "have"} too few teams or matches for a win rate.", style = MaterialTheme.pokiType.body)
+                        PixelButton("Show all", { unrated = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Show all, also without a win rate")
                     }
                 }
             }
-            items(rows, key = { it.id }) { s ->
-                val n = numbers[s.id]
-                PokemonListRow(
-                    s.num, displayName(s), s.types, s.spriteId, trailingValue = n?.value, onClick = { onPick(s.id) }, owned = s.id in owned,
-                    note = n?.notes?.takeIf { it.isNotEmpty() }?.let { r -> { r.take(reasonsShown).forEach { ReasonLine(it, Modifier.padding(top = Spacing.xs)) } } } ?: if (counted != null && n == null) ({ Text(missingNote(order), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
-                )
-                DashedDivider()
-            }
-            if (found.isEmpty()) item(key = "empty") {
-                val onTeam = remember(roster, pool, parsed) { if (parsed.text.isBlank()) null else pickRows(roster - pool.toSet(), emptyMap(), parsed, emptySet(), null).firstOrNull() }
-                EmptyState(
-                    BittoPose.NoResults, "No Pokémon here",
-                    when {
-                        onTeam != null && slots.any { it.speciesId == onTeam.id } -> "${displayName(onTeam)} is already on your team (Species Clause)."
-                        onTeam != null -> "Your team already has a form of ${displayName(onTeam)} (Species Clause)."
-                        mine && owned.isEmpty() -> "You haven't marked any Pokémon in My Pokémon yet."
-                        else -> "Check the spelling, or show all to clear the filters."
-                    },
-                )
-            }
-            if (hidden > 0) item(key = "unrated") {
-                Column(Modifier.padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-                    Text("$hidden more ${if (hidden == 1) "has" else "have"} too few teams or matches for a win rate.", style = MaterialTheme.pokiType.body)
-                    PixelButton("Show all", { unrated = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Show all, also without a win rate")
-                }
+            // The one gold action: it waits at the bottom while the order it would apply is not the one shown.
+            if (bestFit) BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barPx = it.height }) {
+                PixelButton("Best fit", { fitsShown = fitsReady; scope.launch { list.scrollToItem(0) } }, Modifier.weight(1f), icon = PixelIcons.sparkle, spokenText = "Sort by best fit")
             }
         }
     }
@@ -226,6 +262,16 @@ internal fun PokemonPicker(
         PickerSheet.ORDER -> ActionSheet("Order", PickSort.entries.map { o ->
             choiceAction(o.label, o == order, if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, o.detail) { order = o; scope.launch { list.scrollToItem(0) } }
         }) { if (sheet == PickerSheet.ORDER) sheet = null }
+        PickerSheet.FILTERS -> PickerFiltersSheet(
+            order, { order = it; scope.launch { list.scrollToItem(0) } }, mine, { mine = it },
+            typeNames.joinToString(", ") { it.replaceFirstChar(Char::uppercase) }.ifEmpty { "Any" }, { sheet = PickerSheet.TYPE },
+            moveOn.takeIf { it.isNotEmpty() }?.let { filterChipLabel(FilterGroup.MOVE, parsed.filters) } ?: "Any", { sheet = PickerSheet.MOVE },
+            abilityOn.takeIf { it.isNotEmpty() }?.let { filterChipLabel(FilterGroup.ABILITY, parsed.filters) } ?: "Any", { sheet = PickerSheet.ABILITY },
+            clearFilters.takeIf { filterCount > 0 }, { sheet = null },
+        )
+        PickerSheet.INFO -> PixelBottomSheet({ sheet = null }, title = "How points work") {
+            Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) { FitsInfo(fits) }
+        }
         PickerSheet.TYPE -> TypePickerSheet(types, MAX_POKEMON_TYPES) { typeNames = it.toList(); sheet = null }
         PickerSheet.MOVE -> NameFilterSheet(
             "Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", add, { sheet = null },
@@ -245,12 +291,65 @@ private val PickerSources.usageFormat get() = if (doubles) usage?.doubles else u
 
 private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
 
+/** An active filter, removed by a tap: a cross and its name. */
 @Composable
-private fun AddFilterChip(label: String, on: Boolean, picked: String = "", onClick: () -> Unit) =
-    PixelFilterChip(
-        picked.ifEmpty { label }, on, onClick,
-        Modifier.asButton(if (picked.isEmpty()) "Add a ${label.lowercase()} filter" else "${if (picked.startsWith(label)) picked else "$label: $picked"}. Change or remove", onClick),
-    )
+private fun RemovableChip(label: String, onRemove: () -> Unit) =
+    PixelFilterChip(label, false, onRemove, Modifier.asButton("Remove filter: $label", onRemove), leading = { PixelIcon(PixelIcons.cross, null) })
+
+/** "Order", the current order as a 48 dp button that opens the list of orders, and what the number at the end of each row is. */
+@Composable
+private fun OrderRow(order: PickSort, onOpen: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text("Order", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Change the order", onClick = onOpen).semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OneLineText(order.label, Modifier.weight(1f, fill = false), MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
+                PixelIcon(PixelIcons.chevronDown, null)
+            }
+            OneLineText(pickerValueHead(order), style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.outline))
+    }
+}
+
+/** One picker row: sprite (with a check when owned), name and number, up to [reasonsShown] reasons or [missing], and the value at the end. */
+@Composable
+private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: String?, reasonsShown: Int, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
+    Box(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 76.dp).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
+        ) {
+            Box {
+                SpriteSlot(s.spriteId, s.types.firstOrNull() ?: "normal", Sprites.row, contentDescription = null)
+                if (owned) Box(
+                    Modifier.align(Alignment.BottomEnd).size(14.dp).background(MaterialTheme.pokiColors.success, PixelShapes.c2).pixelBorder(width = 1.dp, color = c.outline, shape = PixelShapes.c2),
+                    contentAlignment = Alignment.Center,
+                ) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = MaterialTheme.pokiColors.onSuccess) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    OneLineText(displayName(s), Modifier.weight(1f, fill = false).realName(displayName(s)), t.body.copy(fontWeight = FontWeight.SemiBold))
+                    Text(s.num.toString(), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
+                }
+                val reasons = n?.notes.orEmpty()
+                if (reasons.isNotEmpty()) reasons.take(reasonsShown).forEach { ReasonLine(it, Modifier.padding(top = Spacing.xs)) }
+                else if (missing != null) Text(missing, style = t.body, color = c.onSurfaceVariant)
+            }
+            if (n?.value != null) Text(n.value, style = t.numberMid, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
+        }
+        // Last in the merged row, so TalkBack reads "..., owned".
+        if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })
+    }
+    PixelDivider()
+}
 
 @Composable
 private fun InfoText(text: String) = Text(text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -280,6 +379,10 @@ private fun FitsInfo(fits: Load<*>) = InfoText(
     },
 )
 
+/** Under the order row only the waiting and failed lines: the ready explanation sits behind "How points work". */
+@Composable
+private fun FitsStatus(fits: Load<*>) { if (fits !is Load.Ready) FitsInfo(fits) }
+
 @Composable
 private fun UsedInfo(sources: PickerSources, regulation: String) {
     val file = sources.usage
@@ -299,7 +402,7 @@ private fun TournamentInfo(order: PickSort, load: Load<TournamentOrder?>, double
             val o = load.value
             if (o == null) { InfoText("Add a Pokémon to your team first. Then this shows who plays beside it."); return }
             InfoText(o.basis)
-            if (o.few) StatusTag("Few teams", PixelIcons.warn, StatusTone.WARN)
+            if (o.few) StatusBadge("Few teams", PixelIcons.warn, StatusTone.WARN)
             SourceNote(tournamentSource(teams), TEAM_LIST_SOURCE_NOTE)
         }
         load == Load.Failed -> InfoText("${order.label} can't be worked out right now. Sorted by number.")

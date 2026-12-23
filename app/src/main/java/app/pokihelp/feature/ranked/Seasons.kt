@@ -37,6 +37,16 @@ fun currentSeason(seasons: List<Season>, today: LocalDate): Season? =
 fun latestRating(season: Season, inSeason: List<MatchRecord>): Int? =
     (season.ratings.map { it.at to it.value } + inSeason.mapNotNull { m -> m.rating?.let { m.at to it } }).maxByOrNull { it.first }?.second
 
+/**
+ * A goal's value split for the season screen: the first word when it starts with a digit, and the rest ("1 of 20" to "1" and "of 20"); else no number
+ * ("not logged of 1,700"). The number is drawn big, the rest muted.
+ */
+fun goalValueParts(value: String): Pair<String, String> {
+    if (value.firstOrNull()?.isDigit() != true) return "" to value
+    val cut = value.indexOf(' ')
+    return if (cut < 0) value to "" else value.substring(0, cut) to value.substring(cut + 1)
+}
+
 /** [text] for the goal row, [fraction] for its bar, and what is left ("12 wins to go"), null when done. */
 data class GoalProgress(val text: String, val fraction: Float, val done: Boolean, val toGo: String?)
 

@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams
 
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.sideSpeed
@@ -8,7 +9,16 @@ import app.pokihelp.feature.teams.page.judge
 import app.pokihelp.core.designsystem.Rhythm
 import android.content.ClipData
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.stateDescription
+import app.pokihelp.core.designsystem.components.GuessTag
+import app.pokihelp.core.designsystem.components.MoveListHeader
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -42,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -74,7 +85,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.MoveRow
@@ -133,6 +144,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 
 const val DEFAULT_BUILD_NOTE = "No usage data for this Pokémon, so it gets a hard-hitting build: a nature and 32 SP for its better " +
     "attacking stat, 32 Speed SP and its four strongest moves."
@@ -434,52 +449,99 @@ fun CounterContent(
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         HelpInTopBar(COUNTERS_HELP)
-        SectionCard("Threat") {
-            if (t == null || build == null) {
-                Text("Pick the Pokémon you worry about. It gets its most used real set, and you can change any part.", style = MaterialTheme.pokiType.body)
-                PixelButton("Pick threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth(), spokenText = "Pick a threat")
-                return@SectionCard
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SpriteSlot(t.spriteId, t.types.first(), Sprites.hero, contentDescription = null)
+        if (t == null || build == null) {
+            // The start: one clear step. Gold "Pick threat" is the screen's one main action.
+            EmptyState(
+                BittoPose.Thinking, "Pick the Pokémon you worry about", "It gets its most used real set, and you can change any part.",
+                action = { PixelButton("Pick threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth(), spokenText = "Pick a threat") },
+            )
+        } else PixelCard(contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 4.dp)) {
+            var setOpen by rememberSaveable { mutableStateOf(false) } // closed by default: two lines, then the full set
+            val guessed = state.setNote == LIVE_GUESS_NOTE && state.fromUsage && !state.edited
+            val label = closedSetLabel(state.edited, state.fromUsage, state.setNote)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SpriteSlot(t.spriteId, t.types.first(), Sprites.row, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(displayName(t)), Modifier.realName(displayName(t)), style = MaterialTheme.pokiType.cardTitle)
                     TypeChipFlow { t.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                 }
                 PixelButton("Change", { sheet = CounterSheet.THREAT }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change the threat")
             }
-            BuildSource(state)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                if (state.edited) PixelButton(if (state.fromUsage) "Top set" else "Reset build", { notes = emptyList(); actions.onTopSet() }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = if (state.fromUsage) "Use top set" else "Reset build")
-                PixelButton("Showdown", { sheet = CounterSheet.SHOWDOWN }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Copy or paste a Showdown set")
+            if (!setOpen) {
+                val itemName = build.item?.let { data.itemsById[it]?.name ?: it } ?: "No item"
+                val abilityName = build.ability?.let { data.abilitiesById[it]?.name ?: it } ?: "No ability"
+                val line = closedSetLine(label, itemName, abilityName, build.nature.displayName)
+                val moves = build.moves.filterNotNull().joinToString(", ") { data.movesById[it]?.name ?: it }
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clickable(role = Role.Button, onClickLabel = "Show the set") { setOpen = true }
+                            .semantics(mergeDescendants = true) { stateDescription = "Closed" },
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+                                Text(line, style = MaterialTheme.pokiType.body)
+                                if (guessed) GuessTag()
+                            }
+                            if (moves.isNotEmpty()) Text(moves, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        PixelIcon(PixelIcons.chevronDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else {
+                FlowRow(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(Modifier.weight(1f).widthIn(min = 96.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (guessed) GuessTag()
+                    }
+                    if (state.edited) PixelButton(if (state.fromUsage) "Top set" else "Reset build", { notes = emptyList(); actions.onTopSet() }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = if (state.fromUsage) "Use top set" else "Reset build")
+                    PixelButton("Showdown", { sheet = CounterSheet.SHOWDOWN }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Copy or paste a Showdown set")
+                    PixelIconButton(PixelIcons.chevronUp, "Hide the set", { setOpen = false })
+                }
+                BuildSource(state)
+                notes.forEach { NoteRow(it) }
+                ItemField(build.item, build.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", build.item?.let(megaTypes::get), { sheet = CounterSheet.ITEM })
+                if (!state.compare) PixelButton("Compare 2 items", { actions.onCompare(true) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
+                else Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    ItemField(state.itemB, state.itemB?.let { data.itemsById[it]?.name ?: it } ?: "No item", state.itemB?.let(megaTypes::get), { sheet = CounterSheet.ITEM_B }, Modifier.weight(1f))
+                    PixelIconButton(PixelIcons.cross, "Stop comparing items", { actions.onCompare(false) })
+                }
+                ThreatAbility(data, state, build) { id -> edit { it.copy(ability = id) } }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (natureAndSpShareRow(maxWidth.value, LocalDensity.current.fontScale)) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        NatureField(build.nature, { sheet = CounterSheet.NATURE }, Modifier.weight(1f))
+                        PickerField("Stat Points", spSummary(build.sp), { sheet = CounterSheet.SP }, Modifier.weight(1f))
+                    } else Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        NatureField(build.nature, { sheet = CounterSheet.NATURE })
+                        PickerField("Stat Points", spSummary(build.sp), { sheet = CounterSheet.SP })
+                    }
+                }
+                PixelText("Moves", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                MoveListHeader()
+                build.moves.forEachIndexed { i, id ->
+                    val m = id?.let(data.movesById::get)
+                    if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; sheet = CounterSheet.MOVE })
+                    else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = CounterSheet.MOVE })
+                }
+                if (state.threatMoves == 0) NoteRow("Give it a damaging move to see what it does to your team.")
             }
-            notes.forEach { NoteRow(it) }
-            ItemField(build.item, build.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", build.item?.let(megaTypes::get), { sheet = CounterSheet.ITEM })
-            PixelFilterChip("Compare 2 items", state.compare, { actions.onCompare(!state.compare) })
-            if (state.compare) {
-                ItemField(state.itemB, state.itemB?.let { data.itemsById[it]?.name ?: it } ?: "No item", state.itemB?.let(megaTypes::get), { sheet = CounterSheet.ITEM_B })
-            }
-            ThreatAbility(data, state, build) { id -> edit { it.copy(ability = id) } }
-            NatureField(build.nature, { sheet = CounterSheet.NATURE })
-            PickerField("Stat Points", spSummary(build.sp), { sheet = CounterSheet.SP })
-            PixelText("Moves", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            build.moves.forEachIndexed { i, id ->
-                val m = id?.let(data.movesById::get)
-                if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; sheet = CounterSheet.MOVE })
-                else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = CounterSheet.MOVE })
-            }
-            if (state.threatMoves == 0) NoteRow("Give it a damaging move to see what it does to your team.")
         }
         // Never inside the card: the source of the most used set sits right under it.
         if (t != null && build != null && !state.edited && state.fromUsage && state.sourceLabel != null && state.sourceText != null) {
             SourceLine(state.sourceLabel, state.sourceText, state.sourceUrl)
         }
         if (state.teams.isEmpty()) {
-            EmptyState(BittoPose.NoTeams, "No teams yet", "Build a quick team here to test it now, or make a full team in Teams.") {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelButton("Quick team", { sheet = CounterSheet.QUICK }, icon = PixelIcons.plus, spokenText = "Build a quick team")
-                    PixelButton("New team", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Create a team")
-                }
+            // No mascot here: the start state above already shows the screen's one.
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("No teams yet", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle, textAlign = TextAlign.Center)
+                Text("Build a quick team here to test it now, or make a full team in Teams.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                PixelButton("Quick team", { sheet = CounterSheet.QUICK }, style = if (t == null) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, icon = PixelIcons.plus, spokenText = "Build a quick team")
+                PixelButton("New team", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Create a team")
             }
         } else {
             TeamPickerRow(state.teams, state.team?.id, actions::onTeam)
@@ -579,12 +641,20 @@ private fun ColumnScope.BuildSource(state: CounterUiState) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     when {
         state.edited -> Text("Your build. The verdicts below use it.", style = MaterialTheme.pokiType.body, color = muted)
-        state.fromUsage -> {
-            Text(state.setNote, style = MaterialTheme.pokiType.body, color = muted)
-        }
+        state.fromUsage -> {} // the set note is already the label above
         else -> Text(DEFAULT_BUILD_NOTE, style = MaterialTheme.pokiType.body, color = muted)
     }
 }
+
+/** What the set line leads with: "Your build" once edited, else where the set came from, else the default build. Never "Most used set" for live data. */
+internal fun closedSetLabel(edited: Boolean, fromUsage: Boolean, setNote: String?): String =
+    if (edited) "Your build" else if (fromUsage) setNote ?: MOST_USED_SET else "Default build"
+
+/** "Most used set: Charizardite Y, Drought, Modest". */
+internal fun closedSetLine(label: String, item: String, ability: String, nature: String): String = "$label: $item, $ability, $nature"
+
+/** Nature and Stat Points share a row when each gets about 150dp at the current text scale. */
+internal fun natureAndSpShareRow(widthDp: Float, fontScale: Float): Boolean = widthDp / fontScale >= 300f
 
 /** [ids] most used first, so a 0.1% pick never leads; abilities with no share follow in slot order (sortedBy is stable). */
 internal fun abilitiesByUse(ids: List<String>, shares: Map<String, Double>): List<String> = ids.sortedByDescending { shares[it] ?: -1.0 }
@@ -595,6 +665,12 @@ internal fun abilitiesByUse(ids: List<String>, shares: Map<String, Double>): Lis
 private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot, onPick: (String) -> Unit) {
     val battle = state.threat ?: return
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.heightIn(min = 52.dp), verticalArrangement = Arrangement.Center) { AbilityRow(data, state, build, battle, muted, onPick) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.AbilityRow(data: GameData, state: CounterUiState, build: TeamSlot, battle: Species, muted: androidx.compose.ui.graphics.Color, onPick: (String) -> Unit) {
     PixelText("Ability", style = MaterialTheme.pokiType.body, color = muted) // form label: Inter (F3)
     if (battle.isMega) {
         val a = battle.abilities.slot0
@@ -605,9 +681,12 @@ private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot
     }
     val species = build.speciesId?.let(data.speciesById::get) ?: return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        abilitiesByUse(abilityIds(species), state.abilityShares).forEach { id ->
+        val chips = abilitiesByUse(abilityIds(species), state.abilityShares).map { id ->
             val name = data.abilitiesById[id]?.name ?: id
-            PixelFilterChip(state.abilityShares[id]?.let { "$name ${shareText(it)}" } ?: name, build.ability == id, { onPick(id) })
+            id to (state.abilityShares[id]?.let { "$name ${shareText(it)}" } ?: name)
+        }
+        LabelGroup(chips.map { it.second }) {
+            chips.forEach { (id, label) -> PixelFilterChip(label, build.ability == id, { onPick(id) }) }
         }
     }
 }
@@ -626,7 +705,7 @@ private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String,
             Text(item.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
             Text(shareText(p), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.End)
         }
-        DashedDivider()
+        PixelDivider()
     }
 }
 
@@ -664,7 +743,10 @@ private fun SpSheet(data: GameData, sp: Stats, onChange: (Stats) -> Unit, onDism
 @Composable
 internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, itemA: String, itemB: String, onOpen: (() -> Unit)?) {
     // The label wins over the card's own unlabelled click action when the semantics merge.
-    PixelCard(Modifier.semantics(mergeDescendants = true) { if (onOpen != null) onClick(label = "Open full calc") { onOpen(); true } }, onClick = onOpen) {
+    PixelCard(
+        Modifier.semantics(mergeDescendants = true) { if (onOpen != null) onClick(label = "Open full calc") { onOpen(); true } }, onClick = onOpen,
+        contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 12.dp), contentGap = 6.dp,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SpriteSlot(r.species.spriteId, r.species.types.first(), Sprites.row, contentDescription = null)
             FlowRow(
@@ -682,7 +764,7 @@ internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, ite
             val a: @Composable (Modifier) -> Unit = { m -> Column(m, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { ItemColumn(itemA, r) } }
             val bb: @Composable (Modifier) -> Unit = { m -> Column(m, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { ItemColumn(itemB, b) } }
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) { a(Modifier.weight(1f)); bb(Modifier.weight(1f)) }
-            else Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { a(Modifier); DashedDivider(); bb(Modifier) }
+            else Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { a(Modifier); PixelDivider(); bb(Modifier) }
         }
     }
 }
@@ -717,17 +799,18 @@ private fun VerdictLine(text: String, tone: StatusTone, icon: androidx.compose.u
         StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        PixelIcon(icon, null, Modifier.padding(top = 3.dp), tint = tint)
+        // An 18dp column, 20dp tall, so the glyph sits on the first line.
+        Box(Modifier.width(18.dp).height(20.dp), contentAlignment = Alignment.Center) { PixelIcon(icon, null, tint = tint) }
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }
 }
 
 @Composable
 private fun MatchupTag(r: CounterRow) = when {
-    isDraw(r) -> StatusTag("Draw", PixelIcons.minus, StatusTone.NEUTRAL)
-    r.matchup == Matchup.WINS -> StatusTag(r.matchup.label, PixelIcons.check, StatusTone.GOOD)
-    r.matchup == Matchup.SPEED_TIE -> StatusTag(r.matchup.label, PixelIcons.compare, StatusTone.WARN)
-    else -> StatusTag(r.matchup.label, PixelIcons.cross, StatusTone.BAD)
+    isDraw(r) -> StatusBadge("Draw", PixelIcons.minus, StatusTone.NEUTRAL)
+    r.matchup == Matchup.WINS -> StatusBadge(r.matchup.label, PixelIcons.check, StatusTone.GOOD)
+    r.matchup == Matchup.SPEED_TIE -> StatusBadge(r.matchup.label, PixelIcons.compare, StatusTone.WARN)
+    else -> StatusBadge(r.matchup.label, PixelIcons.cross, StatusTone.BAD)
 }
 
 /**

@@ -21,6 +21,8 @@ enum class IconMeaning {
     Settings,
     /** The regulation: its rules and schedule. */
     Regulation,
+    /** Mark: the user's own Pokémon is shiny. */
+    Shiny,
     /** All tools, the hub that lists every tool. */
     AllTools,
     /** Stat tiers: who outspeeds whom. */
@@ -73,44 +75,15 @@ enum class IconMeaning {
     Restore,
 }
 
-/** The icon registry (spec F5): the only source of icons for screen titles, All tools, Home, sheets and search. */
+/**
+ * The icon registry (spec F5): the only source of icons for screen titles, All tools, Home, sheets and search. A meaning
+ * with a drawn grid has a light and a dark colouring; the three actions stay one-colour glyphs.
+ */
 object AppIcons {
-    val all: Map<IconMeaning, ImageVector> by lazy { IconMeaning.entries.associateWith(::draw) }
-
-    operator fun get(m: IconMeaning): ImageVector = all.getValue(m)
-
-    private fun draw(m: IconMeaning): ImageVector = when (m) {
-        IconMeaning.Home -> VoxelIcons.home
-        IconMeaning.Dex -> VoxelIcons.dex
-        IconMeaning.Calc -> VoxelIcons.calc
-        IconMeaning.Teams -> VoxelIcons.teams
-        IconMeaning.Meta -> VoxelIcons.meta
-        IconMeaning.Settings -> VoxelIcons.settings
-        IconMeaning.Regulation -> VoxelIcons.regulation
-        IconMeaning.AllTools -> VoxelIcons.tools
-        IconMeaning.StatTiers -> VoxelIcons.tiers
-        IconMeaning.TypeChart -> VoxelIcons.types
-        IconMeaning.Counters -> VoxelIcons.shield
-        IconMeaning.BestSix -> VoxelIcons.bestSix
-        IconMeaning.Collection -> VoxelIcons.collection
-        IconMeaning.Matchup -> VoxelIcons.matchup
-        IconMeaning.Tracker -> VoxelIcons.tracker
-        IconMeaning.Replay -> VoxelIcons.replay
-        IconMeaning.Optimizer -> VoxelIcons.optimizer
-        IconMeaning.VsMeta -> VoxelIcons.vsMeta
-        IconMeaning.KoOdds -> VoxelIcons.koOdds
-        IconMeaning.TeamSheet -> VoxelIcons.teamSheet
-        IconMeaning.MatchLog -> VoxelIcons.matchLog
-        IconMeaning.MatchStats -> VoxelIcons.matchStats
-        IconMeaning.Seasons -> VoxelIcons.seasons
-        IconMeaning.Train -> VoxelIcons.train
-        IconMeaning.Appearance -> VoxelIcons.theme
-        IconMeaning.GameData -> VoxelIcons.data
-        IconMeaning.App -> VoxelIcons.app
-        IconMeaning.Backup -> VoxelIcons.backup
-        IconMeaning.Credits -> VoxelIcons.credits
+    fun get(m: IconMeaning, dark: Boolean): ImageVector = when (m) {
         IconMeaning.Add -> PixelIcons.plus
         IconMeaning.Update -> PixelIcons.refresh
         IconMeaning.Restore -> PixelIcons.restore
+        else -> WardekoIcons.vector(requireNotNull(gridFor(m)), if (dark) IconColouring.Dark else IconColouring.Light)
     }
 }

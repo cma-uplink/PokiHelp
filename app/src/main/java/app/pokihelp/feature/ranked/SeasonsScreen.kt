@@ -39,6 +39,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.feature.home.seasonGoalParts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,11 +92,11 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.feature.teams.SheetAction
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -217,20 +228,40 @@ fun SeasonsContent(
         if (current == null) SectionCard("No season running") {
             Text("Start a season to set goals for it.", style = t.body)
             PixelButton("New season", { newSeason() }, Modifier.fillMaxWidth(), icon = PixelIcons.plus)
-        } else SectionCard(current.name, trailing = { PixelIconButton(ShareIcons.more, "More for ${current.name}", { more = true }) }) {
+        } else PixelCard(
+            Modifier.fillMaxWidth(), kind = CardKind.Hero, band = MaterialTheme.pokiColors.value,
+            contentPadding = PaddingValues(start = 18.dp, top = 8.dp, end = 12.dp, bottom = 12.dp), contentGap = 8.dp,
+        ) {
             val inSeason = seasonMatches(current, matches, zone)
-            Text("${daysLeftText(current, today)} · ${dateText(current.startDate, today)} to ${dateText(current.endDate, today)}", style = t.numberDense)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(current.name, Modifier.semantics { heading() }, style = t.title)
+                    Text("${daysLeftText(current, today)} · ${dateText(current.startDate, today)} to ${dateText(current.endDate, today)}", style = t.body, color = c.onSurfaceVariant)
+                }
+                PixelIconButton(ShareIcons.more, "More for ${current.name}", { more = true })
+            }
             if (current.goals.isEmpty()) Text("No goals yet. Add one to track it here.", style = t.body, color = c.onSurfaceVariant)
             current.goals.forEach { g ->
                 val p = goalProgress(g, current, inSeason)
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sheet = GoalMenu(current.id, g) }.semantics(mergeDescendants = true) {},
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sheet = GoalMenu(current.id, g) }
+                        .semantics(mergeDescendants = true) { contentDescription = p.text + if (p.done) ", Done" else "" },
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                        Text(p.text, style = t.body)
-                        if (p.done) StatusTag("Done", PixelIcons.check, StatusTone.GOOD)
+                    // The label, then its value with the number big (Q119); the whole text stays for TalkBack.
+                    val (label, rest) = seasonGoalParts(p.text)
+                    val (number, tail) = goalValueParts(rest)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Bottom) {
+                        OneLineText(label, Modifier.weight(1f), t.body.copy(fontWeight = FontWeight.SemiBold))
+                        if (rest.isNotEmpty()) Text(
+                            buildAnnotatedString {
+                                if (number.isNotEmpty()) withStyle(t.numberMid.toSpanStyle()) { append(number) }
+                                if (tail.isNotEmpty()) withStyle(t.body.toSpanStyle().copy(color = c.onSurfaceVariant)) { append(if (number.isNotEmpty()) " " else ""); append(tail) }
+                            },
+                            Modifier.weight(1.5f, fill = false), textAlign = TextAlign.End,
+                        )
                     }
+                    if (p.done) StatusBadge("Done", PixelIcons.check, StatusTone.GOOD)
                     PixelProgressBar(p.fraction, Modifier.fillMaxWidth())
                 }
             }
@@ -242,13 +273,17 @@ fun SeasonsContent(
                 SheetAction("Edit season", PixelIcons.calendar, "Its name and dates") { sheet = EditSeason(current, isNew = false) },
                 SheetAction("New season", PixelIcons.plus, "Start another one") { newSeason() },
             )) { more = false }
+        }
+        if (current != null) SectionCard(null) {
             SwitchRow("Weekly reminder", "Sundays at 18:00 with what is left to do.", current.reminder) { onReminder(current.id, it) }
             if (notifyOff) {
-                StatusTag(NOTIFICATIONS_OFF, PixelIcons.warn, StatusTone.WARN)
+                StatusBadge(NOTIFICATIONS_OFF, PixelIcons.warn, StatusTone.WARN)
                 PixelButton("Open settings", onOpenSettings, style = PixelButtonStyle.Secondary, spokenText = "Open notification settings")
             }
         }
-        PixelButton("Match log", onOpenMatches, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
+        PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), contentGap = 0.dp) {
+            ToolLinkRow(IconMeaning.MatchLog, "Match log", "Match log", onOpenMatches)
+        }
         if (others.isNotEmpty()) SectionCard("Other seasons") {
             PixelButton(
                 if (showOthers) "Hide" else "Show ${others.size}", { showOthers = !showOthers }, Modifier.fillMaxWidth(),
@@ -296,17 +331,17 @@ fun SeasonsContent(
             if (sh.goal.kind == GoalKind.RANK) SheetAction(if (sh.goal.done) "Mark not done" else "Mark done", PixelIcons.check) {
                 edit(sh.seasonId) { s -> s.copy(goals = s.goals.map { if (it.id == sh.goal.id) it.copy(done = !it.done) else it }) }
             } else null,
-            SheetAction("Delete goal", PixelIcons.cross) { sheet = DeleteGoal(sh.seasonId, sh.goal) },
+            SheetAction("Delete goal", PixelIcons.cross, null, null, destructive = true) { sheet = DeleteGoal(sh.seasonId, sh.goal) },
         )) { sheet = null }
         is DeleteGoal -> ActionSheet("Delete this goal?", listOf(
-            SheetAction("Delete", PixelIcons.cross, goalTitle(sh.goal)) { edit(sh.seasonId) { s -> s.copy(goals = s.goals.filter { it.id != sh.goal.id }) } },
+            SheetAction("Delete", PixelIcons.cross, goalTitle(sh.goal), null, destructive = true) { edit(sh.seasonId) { s -> s.copy(goals = s.goals.filter { it.id != sh.goal.id }) } },
         )) { sheet = null }
         is DeleteSeason -> ActionSheet("Delete ${sh.season.name}?", listOf(
-            SheetAction("Delete", PixelIcons.cross, "Its goals and logged ratings go too. Matches stay in the log.") { onChange { list -> list.filter { it.id != sh.season.id } } },
+            SheetAction("Delete", PixelIcons.cross, "Its goals and logged ratings go too. Matches stay in the log.", null, destructive = true) { onChange { list -> list.filter { it.id != sh.season.id } } },
         )) { sheet = null }
         is SeasonMenu -> ActionSheet(sh.season.name, listOf(
             SheetAction("Edit season", PixelIcons.calendar) { sheet = EditSeason(sh.season, isNew = false) },
-            SheetAction("Delete season", PixelIcons.cross, "Asks first. Matches stay in the log.") { sheet = DeleteSeason(sh.season) },
+            SheetAction("Delete season", PixelIcons.cross, "Asks first. Matches stay in the log.", null, destructive = true) { sheet = DeleteSeason(sh.season) },
         )) { sheet = null }
     }
 }
@@ -382,7 +417,7 @@ private fun SeasonEditSheet(initial: Season, isNew: Boolean, onSave: (name: Stri
             Text("Ends", style = MaterialTheme.pokiType.body)
             PixelButton(dateText(LocalDate.parse(end), today), { pick(end) { end = it } }, style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, spokenText = "Ends ${dateText(LocalDate.parse(end), today)}. Change")
         }
-        if (problem != null) StatusTag(problem, PixelIcons.warn, StatusTone.BAD)
+        if (problem != null) StatusBadge(problem, PixelIcons.warn, StatusTone.BAD)
         HonestyNote("Use the dates the game shows. Both days count.")
         PixelButton("Save", { onSave(name.trim().ifEmpty { initial.name }, start, end) }, Modifier.fillMaxWidth(), enabled = problem == null, icon = PixelIcons.check)
     }

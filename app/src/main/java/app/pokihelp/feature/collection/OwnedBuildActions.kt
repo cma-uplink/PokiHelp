@@ -1,6 +1,6 @@
 package app.pokihelp.feature.collection
 
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +30,7 @@ import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -81,7 +81,7 @@ private fun BuildPickSheet(data: GameData, builds: List<OwnedBuild>, onPick: (In
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(i) }.padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) { BuildSummary(data, b, i) }
-            DashedDivider()
+            PixelDivider()
         }
     }
 }
