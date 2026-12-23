@@ -4,6 +4,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamVersion
 import app.pokihelp.core.domain.Stat
 import java.time.Instant
 import java.time.ZoneId
@@ -104,6 +105,39 @@ fun timeLabel(at: Long, now: Long, zone: ZoneId, is24h: Boolean): String {
         today.minusDays(1) -> "Yesterday $clock"
         else -> DateTimeFormatter.ofPattern(if (t.year == today.year) "d MMM" else "d MMM yyyy", Locale.ENGLISH).format(t) + ", $clock"
     }
+}
+
+/** The day part of [timeLabel]: "Today", "Yesterday", "12 Dec", or "30 Dec 2025" in another year. */
+fun dayLabel(at: Long, now: Long, zone: ZoneId): String {
+    val t = Instant.ofEpochMilli(at).atZone(zone)
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    return when (t.toLocalDate()) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> DateTimeFormatter.ofPattern(if (t.year == today.year) "d MMM" else "d MMM yyyy", Locale.ENGLISH).format(t)
+    }
+}
+
+/** The clock part of [timeLabel]: "14:32", or "2:32 PM" in 12 h. */
+fun clockLabel(at: Long, zone: ZoneId, is24h: Boolean): String =
+    DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm a", Locale.ENGLISH).format(Instant.ofEpochMilli(at).atZone(zone))
+
+/** What a history row leads with: the first change, else the oldest-version line, else the kind word. */
+fun versionTitle(changes: List<String>, isOldest: Boolean, kind: String): String =
+    changes.firstOrNull() ?: if (isOldest) "The oldest saved version" else kindWord(kind)
+
+/** "6:51 PM · Edited · + 3 more changes": the clock, the tag, and how many more changes there are. */
+fun versionLine(clock: String, tag: String, moreChanges: Int): String =
+    "$clock · $tag" + if (moreChanges > 0) " · + $moreChanges more ${if (moreChanges == 1) "change" else "changes"}" else ""
+
+/** Consecutive groups of versions by their day label; the newest-first order is kept. */
+fun versionDays(versions: List<TeamVersion>, now: Long, zone: ZoneId): List<Pair<String, List<TeamVersion>>> {
+    val out = mutableListOf<Pair<String, MutableList<TeamVersion>>>()
+    for (v in versions) {
+        val day = dayLabel(v.at, now, zone)
+        if (out.lastOrNull()?.first == day) out.last().second += v else out += day to mutableListOf(v)
+    }
+    return out
 }
 
 /** The word for a version without a name. */
