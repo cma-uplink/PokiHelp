@@ -58,6 +58,9 @@ class AndroidNotifyEnv(private val context: Context, private val container: AppC
         return container.meta.liveNow(doubles)?.format?.pokemon?.associate { it.id to it.rank }
     }
 
+    override fun widgetPlaced(): Boolean = container.widgetPlaced()
+    override fun rankingsRefreshed() = app.pokihelp.widget.WidgetRefresh.request(context)
+
     override suspend fun snapshots(doubles: Boolean): List<RankSnapshot> = container.meta.rankSnapshots(doubles)
     override suspend fun weeklyRows(doubles: Boolean): List<MoverRow> = container.meta.liveMovers(doubles)?.rows.orEmpty()
 

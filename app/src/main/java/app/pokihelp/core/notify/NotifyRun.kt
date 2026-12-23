@@ -53,6 +53,12 @@ interface NotifyEnv {
     /** At most [NOTIFY_MAX_TEAMS] saved teams with six Pokémon, judged on cached data only. */
     suspend fun teamsNow(doubles: Boolean): List<TeamNow>
 
+    /** True when a Meta now widget is on a home screen: the job then fetches rankings even with every alert off. */
+    fun widgetPlaced(): Boolean = false
+
+    /** Called after a successful rankings fetch: the widget redraws. */
+    fun rankingsRefreshed() {}
+
     fun post(kind: NotifyKind, title: String, text: String, target: LaunchTarget?, id: Int)
 }
 
@@ -67,7 +73,10 @@ class NotifyRun(private val env: NotifyEnv) {
 
     suspend fun runAll() {
         val switches = runCatchingStep { env.switches() } ?: return
-        if (!switches.anyOn) return
+        if (!switches.anyOn) {
+            if (env.widgetPlaced()) step { rankings(env.doubles()) } // widget only: just keep its ranks fresh
+            return
+        }
         state = runCatchingStep { env.readState() } ?: NotifyState()
         if (switches.update) step { update() }
         if (switches.regulation) step { regulation() }
@@ -110,7 +119,7 @@ class NotifyRun(private val env: NotifyEnv) {
 
     /** Today's rankings, asked for once per run. */
     private suspend fun rankings(doubles: Boolean): Map<String, Int>? {
-        if (!rankingsAsked) { rankingsAsked = true; rankings = env.refreshRankings(doubles) }
+        if (!rankingsAsked) { rankingsAsked = true; rankings = env.refreshRankings(doubles); if (rankings != null) runCatching { env.rankingsRefreshed() } }
         return rankings
     }
 

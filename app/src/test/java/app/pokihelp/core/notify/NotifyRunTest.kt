@@ -40,6 +40,10 @@ private class FakeEnv(var now: ZonedDateTime = ZonedDateTime.of(2026, 12, 23, 10
     var updateCalls = 0
     var regulationCalls = 0
     var teamCalls = 0
+    var placed = false
+    var widgetRefreshes = 0
+    override fun widgetPlaced() = placed
+    override fun rankingsRefreshed() { widgetRefreshes++ }
 
     override fun now() = now
     override suspend fun switches() = switches
@@ -241,5 +245,30 @@ class NotifyRunTest {
         val env = FakeEnv().apply { switches = NotifySwitches(watchlist = true, teams = true); state = NotifyState(weeklySentWeek = "2026-W52"); current = ranks("a") }
         NotifyRun(env).runAll()
         assertEquals(1, env.refreshCalls)
+    }
+    @Test fun aSuccessfulRankingsFetchRefreshesTheWidgetOnce() = runTest {
+        val env = FakeEnv().apply { switches = NotifySwitches(watchlist = true, teams = true); state = NotifyState(weeklySentWeek = "2026-W52"); current = ranks("a") }
+        NotifyRun(env).runAll()
+        assertEquals(1, env.widgetRefreshes)
+    }
+
+    @Test fun aFailedOrEmptyFetchLeavesTheWidgetAlone() = runTest {
+        val env = FakeEnv().apply { switches = NotifySwitches(watchlist = true); state = NotifyState(weeklySentWeek = "2026-W52"); current = null }
+        NotifyRun(env).runAll()
+        assertEquals(0, env.widgetRefreshes)
+    }
+
+    @Test fun aPlacedWidgetKeepsRanksFreshEvenWithEveryAlertOff() = runTest {
+        val env = FakeEnv().apply { placed = true; current = ranks("a") }
+        NotifyRun(env).runAll()
+        assertEquals(1, env.refreshCalls)
+        assertEquals(1, env.widgetRefreshes)
+        assertTrue(env.posts.isEmpty())
+    }
+
+    @Test fun noWidgetAndNoAlertsStillMeansNothingAsked() = runTest {
+        val env = FakeEnv().apply { current = ranks("a") }
+        NotifyRun(env).runAll()
+        assertEquals(0, env.refreshCalls + env.widgetRefreshes)
     }
 }
