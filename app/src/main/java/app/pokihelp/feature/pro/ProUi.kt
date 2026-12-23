@@ -48,10 +48,10 @@ import kotlin.math.roundToLong
 /** "49.4%" with one decimal; under 0.1% reads "<0.1%". [p] is a share, 0..1. */
 fun percentText(p: Double): String = if (p < 0.001) "<0.1%" else String.format(Locale.ROOT, "%.1f%%", p * 100)
 
-/** "Up 3.1", "Down 1.2" or "New"; [delta] in share points (0.031 = 3.1), or ladder places when [places] ("Up 4"). */
+/** "Up 3.1", "Down 1.2" or "New"; [delta] in share points (0.031 = 3.1), or ladder places when [places] ("▲ 4"). */
 fun trendText(kind: Mover, delta: Double, places: Boolean = false): String = when (kind) {
-    Mover.RISING -> "Up ${if (places) placesText(delta) else points(delta)}"
-    Mover.FALLING -> "Down ${if (places) placesText(delta) else points(delta)}"
+    Mover.RISING -> if (places) "▲ ${placesText(delta)}" else "Up ${points(delta)}"
+    Mover.FALLING -> if (places) "▼ ${placesText(delta)}" else "Down ${points(delta)}"
     Mover.NEW -> "New"
 }
 

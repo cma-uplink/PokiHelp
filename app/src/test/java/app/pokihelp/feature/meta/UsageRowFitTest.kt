@@ -52,4 +52,21 @@ class UsageRowFitTest {
         assertEquals(shorts[1], pickSource(shorts, listOf(230, 160), 200))
         assertEquals(shorts[1], pickSource(shorts, listOf(230, 160), 100)) // ends in an ellipsis
     }
+
+    @Test fun usageRowFitPerScreen() {
+        assertEquals(UsageRowFit(UsageLayout.COLUMNS, spark = true), usageRowFit(379f, 1f))   // 411dp phone
+        assertEquals(UsageRowFit(UsageLayout.COLUMNS, spark = false), usageRowFit(328f, 1f))  // 360dp phone
+        assertEquals(UsageRowFit(UsageLayout.COLUMNS, spark = false), usageRowFit(379f, 1.3f))
+        assertEquals(UsageRowFit(UsageLayout.STACKED, spark = false), usageRowFit(328f, 1.3f))
+        assertEquals(UsageRowFit(UsageLayout.COLUMNS, spark = false), usageRowFit(379f, 1.5f))
+        assertEquals(UsageRowFit(UsageLayout.STACKED, spark = false), usageRowFit(300f, 2f))
+    }
+
+    @Test fun everyNameWordFitsTheUsageRow() {
+        val words = RealData.data.species.flatMap { nameWords(glueShortTail(displayName(it))) }.distinct()
+        for ((content, scale) in listOf(379f to 1f, 328f to 1f, 379f to 1.3f, 328f to 1.3f, 300f to 1.3f, 379f to 1.5f, 300f to 2f)) {
+            val room = usageNameRoom(content, scale)
+            for (w in words) assertTrue("$w is ${dp(w, scale)}dp of ${room}dp at $content x$scale", dp(w, scale) <= room)
+        }
+    }
 }

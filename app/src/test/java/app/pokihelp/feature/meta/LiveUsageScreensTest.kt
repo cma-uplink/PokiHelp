@@ -127,11 +127,11 @@ class LiveUsageScreensTest {
 
     @Test fun liveCreditAndDateFitASmallPhone() {
         val l = liveHeaderLines("2026-12-22", doubles = true)
-        // 360dp phone less the 16dp screen padding each side and the 24dp glyph and gap = 304dp; 411dp gives 355dp; text at 1.3x
-        assertTrue(lines(l.credit, 304f, 1.3f) <= 2)
-        assertTrue(lines(l.credit, 304f, 1f) <= 2)
-        assertEquals(1, lines(l.detail, 304f, 1.3f))
-        assertTrue(lines(l.credit, 355f, 1.3f) <= 2)
+        // 360dp: 328dp content less the 48dp info button and 8dp gap, less the 16dp glyph and its 8dp gap = 248dp; 411dp gives 299dp
+        assertTrue(lines(l.credit, 248f, 1.3f) <= 2)
+        assertTrue(lines(l.credit, 248f, 1f) <= 2)
+        assertEquals(1, lines(l.detail, 248f, 1.3f))
+        assertTrue(lines(l.credit, 299f, 1.3f) <= 2)
     }
 
     @Test fun movingTabsWithLiveRanksOnlySaysTheMonthlyNumbersAreMissing() {
