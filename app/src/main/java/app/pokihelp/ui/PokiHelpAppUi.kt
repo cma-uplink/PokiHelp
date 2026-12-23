@@ -272,7 +272,7 @@ object Routes {
     /** [b] may be "now". */
     fun teamDiff(id: String, a: String, b: String) = "teamdiff/$id/$a/$b"
 
-    // Pro tools (pro spec 4.4). Ids are URL-safe; a replay link is URL-encoded.
+    // Pro tools (pro spec 4.4). Ids are URL-safe.
     const val PRO = "pro"
     const val TOURNAMENT = "tournament/{id}"
     fun tournament(id: String) = "tournament/$id"
