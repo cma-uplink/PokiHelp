@@ -7,6 +7,10 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.Sprites
@@ -193,13 +197,16 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                         buildAnnotatedString {
                             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(breakAfterHyphen(row.threat.label)) }
                             append("  ")
-                            withStyle(MaterialTheme.pokiType.numberDense.toSpanStyle().copy(fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                            // 1.em so the rank shrinks with the name under autoSize.
+                            withStyle(MaterialTheme.pokiType.numberDense.toSpanStyle().copy(fontSize = 1.em, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)) {
                                 append(vsMetaRankText(row.threat.mon, rankOnly))
                             }
                         },
-                        Modifier.weight(1f), style = MaterialTheme.pokiType.body,
+                        // One line (gate follow-up: it wrapped at 360 dp x 1.3): shrink to the caption size, then "…".
+                        Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize, maxFontSize = MaterialTheme.pokiType.body.fontSize, stepSize = 0.5.sp),
                     )
-                    if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold)
+                    if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
                 Text(vsMetaMoveLine(move), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 BoxWithConstraints { Row(Modifier.fillMaxWidth(), horizontalArrangement = if (cell != null) Arrangement.SpaceBetween else Arrangement.End, verticalAlignment = Alignment.CenterVertically) {

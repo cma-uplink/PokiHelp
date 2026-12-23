@@ -26,4 +26,11 @@ class VsMetaTest {
             "massThreatsNote("))
             assertTrue("MassCalcScreen lost $piece", piece in src)
     }
+
+    // Gate follow-up: "#1 · 41.4%" wrapped under "Mega Salamence" at 360 dp x 1.3; the header shrinks, then ends in "…".
+    @Test fun theRowHeaderStaysOnOneLine() {
+        val header = src.substringAfter("append(vsMetaRankText(").substringBefore("formatRange(")
+        assertTrue("maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis" in header)
+        assertTrue("TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize" in header)
+    }
 }
