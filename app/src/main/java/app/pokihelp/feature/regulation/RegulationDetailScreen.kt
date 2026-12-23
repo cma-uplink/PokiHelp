@@ -1,0 +1,81 @@
+package app.pokihelp.feature.regulation
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.Regulation
+import app.pokihelp.core.data.meta.RegulationFile
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+
+/** One regulation of the history: what it added and removed, then everything legal in it. Sources are named at the foot. */
+@Composable
+fun RegulationDetailScreen(
+    reg: Regulation, file: RegulationFile, data: GameData, onOpenSpecies: (String) -> Unit, modifier: Modifier = Modifier,
+) {
+    val legalNow = data.speciesById.keys
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        Text(reg.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+        Text(regulationDates(reg.start, reg.end), style = MaterialTheme.typography.bodyLarge)
+        reg.added?.species?.takeIf { it.isNotEmpty() }?.let { NameCard("Added", it, file, data, onOpenSpecies) }
+        reg.removed?.species?.takeIf { it.isNotEmpty() }?.let { NameCard("Removed", it, file, data, onOpenSpecies) }
+        reg.added?.items?.takeIf { it.isNotEmpty() }?.let { NameCard("Items added", it, file, data, null) }
+        reg.removed?.items?.takeIf { it.isNotEmpty() }?.let { NameCard("Items removed", it, file, data, null) }
+        SectionCard("Legal Pokémon (${reg.legal.species.size})") {
+            reg.legal.species.forEach { SpeciesLine(it, file, data, it in legalNow, onOpenSpecies) }
+        }
+        Text("Source: ${file.source} · updated ${file.generatedAt.take(10)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun NameCard(title: String, ids: List<String>, file: RegulationFile, data: GameData, onOpenSpecies: ((String) -> Unit)?) =
+    SectionCard("$title (${ids.size})") {
+        ids.forEach { id ->
+            if (onOpenSpecies != null) SpeciesLine(id, file, data, id in data.speciesById, onOpenSpecies)
+            else Text(file.nameOf(id, data), Modifier.heightIn(min = Dense.rowMin).padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+
+/** Sprite and name; opens the Dex page only when the species is in the current data. A name the data no longer has is plain text. */
+@Composable
+private fun SpeciesLine(id: String, file: RegulationFile, data: GameData, known: Boolean, onOpen: (String) -> Unit) {
+    val s = data.speciesById[id]
+    val name = file.nameOf(id, data)
+    val click = if (s != null && known) Modifier.clickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpen(id) } else Modifier
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).then(click).clearAndSetSemantics {
+            contentDescription = name
+            if (s != null && known) { role = Role.Button; onClick("Open Pokémon") { onOpen(id); true } }
+        },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SpriteSlot(s?.spriteId, s?.types?.firstOrNull() ?: "Normal", Dense.listSprite, contentDescription = null)
+        Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+    }
+}
