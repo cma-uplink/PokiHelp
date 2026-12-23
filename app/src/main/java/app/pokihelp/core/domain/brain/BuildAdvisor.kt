@@ -681,8 +681,10 @@ class BuildAdvisor(
         val whole = placeScorer(slot, -1, needs) ?: return emptyList()
         fun rank(m: Move) = if (m.category == "Status") maxOf(alone(m, false).value, whole(m, false).value) else alone(m, false).value
         val candidates = learnable(species).filter { it.id !in slot.moves }
+        // Setup moves skip the cut: next to the set's own Swords Dance each ranks 0, yet in that very place it scores.
         val shortlist = if (candidates.size <= pool) candidates
         else candidates.map { it to rank(it) }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(pool).map { it.first }
+            .let { top -> top + candidates.filter { MoveKind.SETUP in MoveKinds.of(it) && it !in top } }
         return (0 until MOVES_PER_SLOT).map { place ->
             val u = placeScorer(slot, place, needs) ?: return emptyList()
             val old = placedMove(slot, place)?.let { u(it, false).value } ?: 0.0
@@ -763,9 +765,11 @@ private fun DefaultTeamBrain.swapSuggestion(c: SwapCandidate, now: TeamSlot, nee
     val score = builds.placeScorer(now, c.place, needs)!!
     val incoming = score(c.pick.move, true)
     val lead = builds.roleClash(c.old, needs)?.let { Reason("move:$id", "Replaces ${c.old.name}: $it", 0.0, Tone.GOOD) }
-    val gain = Reason("gain:$id", "+${c.gain.roundToInt()}: ${builds.gainLabel(incoming, score(c.old, true))}", c.gain, Tone.GOOD)
+    val label = builds.gainLabel(incoming, score(c.old, true))
+    val gain = Reason("gain:$id", "+${c.gain.roundToInt()}: $label", c.gain, Tone.GOOD)
     val popular = if (c.popular) Reason("usage:${c.old.id}", "${c.old.name} is on ${Math.round(shares.getValue(c.old.id) * 100)}% of sets", 0.0, Tone.INFO) else null
-    return MoveSuggestion(id, c.pick.value, listOfNotNull(lead, gain, popular) + c.pick.reasons, c.place, c.gain, incoming.parts)
+    // The gain line already names its label ("+70: On 68% of sets"), so the same reason isn't listed twice.
+    return MoveSuggestion(id, c.pick.value, listOfNotNull(lead, gain, popular) + c.pick.reasons.filter { it.text != label }, c.place, c.gain, incoming.parts)
 }
 
 /**
@@ -829,7 +833,7 @@ const val SWAP_MIN_GAIN = 10.0
 const val MAX_SWAPS = 2
 /** Options shown per move place (spec B 14). */
 const val PLACE_OPTIONS = 3
-/** Moves scored per place for the options: the 30 best, each ranked alone (Task 10's speed limit); the shown 3 are picked from them. */
+/** Moves scored per place for the options: the 30 best, each ranked alone (Task 10's speed limit), plus every setup move; the shown 3 are picked from them. */
 const val OPTION_POOL = 30
 /**
  * A move on every set gains 120 (started at 40). Under about 105, Farigiraf's real set loses Helping Hand (62% of sets, table

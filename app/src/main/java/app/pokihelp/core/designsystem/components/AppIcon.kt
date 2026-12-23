@@ -18,10 +18,16 @@ import app.pokihelp.core.designsystem.art.gridFor
 @ReadOnlyComposable
 internal fun isDarkIcons(): Boolean = LocalPokiExtendedColors.current == PokiDarkExtended
 
-/** The icon for [meaning] in the current theme's colouring, for places that take an [ImageVector] (buttons, sheet rows). */
+/**
+ * The icon for [meaning] in the current theme's colouring, for places that take an [ImageVector] (buttons, sheet rows).
+ * [onGold]: it sits on a selected tile's gold fill, which both themes share, so it keeps the light colouring's dark ink.
+ */
 @Composable
 @ReadOnlyComposable
-fun appIconVector(meaning: IconMeaning): ImageVector = AppIcons.get(meaning, isDarkIcons())
+fun appIconVector(meaning: IconMeaning, onGold: Boolean = false): ImageVector = AppIcons.get(meaning, iconColouringDark(isDarkIcons(), onGold))
+
+/** The dark colouring's pale outline vanishes on gold (seen on the dark-mode shiny toggle), so gold takes the light one. */
+internal fun iconColouringDark(darkTheme: Boolean, onGold: Boolean): Boolean = darkTheme && !onGold
 
 /**
  * The icon for [meaning] at the largest whole-number scale that fits [size] (the 16-px grid draws at 2x in 32 dp, 1x below).

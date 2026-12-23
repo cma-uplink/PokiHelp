@@ -85,11 +85,21 @@ class EditNotRebuildTest {
     }
 
     @Test fun optionsWithTheCapMatchOptionsWithout() { // the pool cut never drops one of the shown 3 (a same-type upgrade, a setup move)
+        // Red on the whole-set ranking (30d6a75c): Incineroar's Flare Blitz place lost Overheat, a same-type upgrade.
         for (b in listOf(brain(), usageBrain())) reviewTeam1.indices.forEach { i ->
             val needs = b.builds.needs(b.membersOf(reviewTeam1.filterIndexed { j, _ -> j != i }))
             fun top(pool: Int) = b.builds.placeOptions(reviewTeam1[i], needs, pool).map { p -> p.options.map { it.moveId } }
             assertEquals("slot $i", top(Int.MAX_VALUE), top(OPTION_POOL))
         }
+    }
+
+    @Test fun aSetupPlaceStillOffersAnotherSetupMove() { // next to Swords Dance every other setup move ranks 0, yet in its place it scores
+        val b = brain(doubles = false)
+        val slot = mon("talonflame", "swordsdance", "overheat", "bravebird", "upperhand")
+        val needs = b.builds.needs(emptyList())
+        fun setupAtPlace0(pool: Int) = b.builds.placeOptions(slot, needs, pool)[0].options.map { it.moveId }.filter { MoveKind.SETUP in MoveKinds.of(data.movesById.getValue(it)) }
+        assertTrue(setupAtPlace0(Int.MAX_VALUE).toString(), setupAtPlace0(Int.MAX_VALUE).isNotEmpty())
+        assertEquals(setupAtPlace0(Int.MAX_VALUE), setupAtPlace0(OPTION_POOL))
     }
 
     @Test fun aSwapShowsItsGainAndAPopularDropNamesItsShare() { // the plan's gain and popular-move tests, on a set that must swap (they can pass empty)
@@ -101,6 +111,19 @@ class EditNotRebuildTest {
         assertTrue("${c.gain}", c.gain!! >= 2 * SWAP_MIN_GAIN)
         assertTrue(c.reasons.map { it.text }.toString(), c.reasons.any { Regex("""^\+\d+: .+""").matches(it.text) })
         assertTrue(c.reasons.any { it.text == "Tailwind is on ${Math.round(share * 100)}% of sets" })
+    }
+
+    @Test fun aSwapNeverRepeatsItsGainLabel() { // seen on the phone: "+70: On 68% of sets" then "On 68% of sets" for Helping Hand
+        val team = six(mon("farigiraf", "trickroom", "lowkick", "doublehit", "protect", item = "sitrusberry", ability = "armortail"),
+            mon("clawitzer", "surf", "icebeam", "sludgebomb", "flashcannon", item = "lifeorb", ability = "megalauncher"),
+            mon("incineroar", "fakeout", "flareblitz", "partingshot", "protect", ability = "intimidate"),
+            mon("sinistcha", "matchagotcha", "ragepowder", "trickroom", "protect", ability = "hospitality"))
+        val swaps = (0..1).flatMap { usageBrain().buildFor(team, it).changes }.filter { it.gain != null }
+        assertTrue(swaps.isNotEmpty())
+        swaps.forEach { c ->
+            val label = c.reasons.first { it.text.startsWith("+") }.text.substringAfter(": ")
+            assertTrue("${c.moveId}: ${c.reasons.map { it.text }}", c.reasons.none { it.text == label })
+        }
     }
 
     @Test fun aFillOverADeadMoveSaysWhy() {
