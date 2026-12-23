@@ -20,8 +20,8 @@ class PokemonPagePlacedTest {
 
     @Test fun everyPieceOfTheOldTabsIsStillPlaced() {
         val pieces = listOf(
-            "Level 50 · Champions", "Base stat total", "Stat Points", "Natures never change HP.", "SpSlider(", "spInfo", "spCaption",
-            "\"−10%\"", "Neutral", "+10%", "megaNotes", "onOpenAbility",
+            "Level 50 · Champions", "Base stat total", "Stat Points", "SpSlider(", "spInfo", "spCaption",
+            "NatureGrid(", "natureButtonLabel(", "statMark(", "megaNotes", "onOpenAbility",
             "No usage stats yet", "No usage data yet", "isn't in the", " ladder", "usageSummary(", "TrendWord(",
             "SourceLine(", "LADDER_NOTE", "LIVE_SHARES_NOTE", "TournamentUse(", "No tournament numbers here", "UsageTrend(",
             "Other items", "Other spreads", "Teammates", "\"Ladder\"", "\"Tournament\"",

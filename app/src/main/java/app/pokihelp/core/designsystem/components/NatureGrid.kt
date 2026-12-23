@@ -45,6 +45,12 @@ fun natureButtonLabel(n: Nature?): String {
     return "Nature: ${nature.displayName} · +${plus.short} −${nature.minus!!.short}"
 }
 
+/** What TalkBack says for a grid cell: "Adamant, raises Atk, lowers SpA", or "Hardy, neutral". */
+fun natureSpoken(n: Nature): String {
+    val plus = n.plus ?: return "${n.displayName}, neutral"
+    return "${n.displayName}, raises ${plus.short}, lowers ${n.minus!!.short}"
+}
+
 /** The mark beside a stat's label: ▲ for the raised stat, ▼ for the lowered one, otherwise nothing. */
 fun statMark(stat: Stat, plus: Stat?, minus: Stat?): String = when (stat) {
     plus -> "▲"
@@ -79,14 +85,15 @@ fun NatureGrid(current: Nature, onPick: (Nature) -> Unit, modifier: Modifier = M
                     val on = n == current
                     val c = MaterialTheme.colorScheme
                     PixelSurface(
-                        Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = on },
+                        Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = on; contentDescription = natureSpoken(n) },
                         shape = PixelShapes.c4,
                         color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
                         contentColor = if (on) c.onPrimaryContainer else c.onSurface,
                         shadow = if (on) 0.dp else 2.dp,
                         onClick = { onPick(n) },
                     ) {
-                        FitText(n.displayName, t.body, Modifier.align(Alignment.Center).padding(horizontal = 2.dp), fontWeight = if (on) FontWeight.Bold else null)
+                        // The cell's description already says the name: the visible text stays out of TalkBack.
+                        FitText(n.displayName, t.body, Modifier.align(Alignment.Center).padding(horizontal = 2.dp).clearAndSetSemantics {}, fontWeight = if (on) FontWeight.Bold else null)
                     }
                 }
             }

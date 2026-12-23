@@ -1,6 +1,5 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.core.domain.Nature
 import kotlin.math.roundToInt
 
 /** 18.7 -> "On about 1 in 5 ladder teams". */
@@ -10,8 +9,8 @@ fun usageHeadline(percent: Double): String =
 /** "Atk 150 → 200": the stat at 0 SP and neutral nature, then now. */
 fun spHeader(row: StatRow): String = "${row.stat.short} ${row.zeroSp} → ${row.value}"
 
-fun spCaption(spLeft: Int, maxTotal: Int, nature: Nature?): String =
-    "$spLeft of $maxTotal SP left" + (nature?.let { " · ${it.displayName} nature" } ?: "")
+/** "34 of 66 SP left". The nature button beside it names the nature, so the caption doesn't. */
+fun spCaption(spLeft: Int, maxTotal: Int): String = "$spLeft of $maxTotal SP left"
 
 /** Handoff: the SP card's info button expands "Champions' version of EVs…". */
 fun spInfo(maxPerStat: Int, maxTotal: Int): String =

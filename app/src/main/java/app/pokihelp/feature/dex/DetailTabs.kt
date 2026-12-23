@@ -99,7 +99,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbilit
                     spokenText = "Choose nature. " + natureButtonLabel(current),
                 )
                 Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(spCaption(state.spLeft, state.maxSpTotal, state.nature), Modifier.weight(1f), style = t.body, color = ink)
+                    Text(spCaption(state.spLeft, state.maxSpTotal), Modifier.weight(1f), style = t.body, color = ink)
                     PixelIconButton(PixelIcons.info, if (info) "Hide what SP means" else "About Stat Points", { info = !info })
                 }
                 if (info) Text(spInfo(state.maxSpPerStat, state.maxSpTotal), style = t.body)

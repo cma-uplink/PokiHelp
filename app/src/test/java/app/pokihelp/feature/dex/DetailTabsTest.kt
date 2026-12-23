@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.components.NATURE_STATS
 import app.pokihelp.core.designsystem.components.natureAt
 import app.pokihelp.core.designsystem.components.natureButtonLabel
+import app.pokihelp.core.designsystem.components.natureSpoken
 import app.pokihelp.core.designsystem.components.statMark
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
@@ -30,6 +31,11 @@ class DetailTabsTest {
         assertEquals("Nature: Adamant · +Atk −SpA", natureButtonLabel(Nature.ADAMANT))
         assertEquals("Nature: Hardy · neutral", natureButtonLabel(null))
         assertEquals("Nature: Quirky · neutral", natureButtonLabel(Nature.QUIRKY))
+    }
+
+    @Test fun natureCellsSayTheirStats() {
+        assertEquals("Adamant, raises Atk, lowers SpA", natureSpoken(Nature.ADAMANT))
+        assertEquals("Hardy, neutral", natureSpoken(Nature.HARDY))
     }
 
     @Test fun statMarksShowRaisedAndLowered() {
