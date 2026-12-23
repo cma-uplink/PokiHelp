@@ -19,10 +19,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.hypot
 
 /**
- * Bitto's own Physical / Special / Status badges, painted on the coarse 16-cell grid and enlarged by a whole-number scale
- * ([TypeIcons.enlarged]), so each cell is about 2 dp at 32 dp and the shading reads at phone size. A 1-cell near-black ink
- * outline with its four corner cells clear; inside it a lit top row and left column, a dark bottom row and right column,
- * a flat fill, and the glyph in ink. Our own drawing: a burst, a ringed orb and a half-filled circle.
+ * Bitto's own Physical / Special / Status badges, drawn on the same pixel grids (16, 24, 32) and at the same whole-number
+ * scales as [TypeIcons]. Bands are t = max(1, grid / 16) cells thick (2 on the 32 grid): a near-black ink outline with a
+ * t x t notch clear at each corner; inside it t lit rows at the top and columns at the left, t dark rows at the bottom and
+ * columns at the right, a flat fill, and the glyph in ink inside the fill. Our own drawing: a burst, a ringed orb and a half-filled circle.
  */
 internal object CategoryBadgeArt {
     // Glyph shapes in a 0..100 box, sampled at pixel centres like the type symbols.
@@ -41,19 +41,19 @@ internal object CategoryBadgeArt {
         val s = MoveCategoryColors.shade(category)
         val fill = s.fill.toArgb(); val light = s.light.toArgb(); val dark = s.dark.toArgb(); val ink = MoveCategoryColors.OnTile.toArgb()
         val g = glyph(category)
-        val m = grid * 3 / 16 // margin round the glyph box
+        val t = maxOf(1, grid / 16) // band thickness in cells
+        val m = maxOf(grid * 3 / 16, 2 * t + 1) // margin round the glyph box: clear of both bands
         val box = (grid - 2 * m).toDouble()
-        val last = grid - 1
         return Array(grid) { y ->
             IntArray(grid) { x ->
-                val edgeX = x == 0 || x == last; val edgeY = y == 0 || y == last
+                val edgeX = x < t || x >= grid - t; val edgeY = y < t || y >= grid - t
                 when {
                     edgeX && edgeY -> 0
                     edgeX || edgeY -> ink
-                    y == 1 -> light
-                    y == last - 1 -> dark
-                    x == 1 -> light
-                    x == last - 1 -> dark
+                    y < 2 * t -> light
+                    y >= grid - 2 * t -> dark
+                    x < 2 * t -> light
+                    x >= grid - 2 * t -> dark
                     x >= m && y >= m && x < grid - m && y < grid - m && g((x - m + 0.5) / box * 100, (y - m + 0.5) / box * 100) -> ink
                     else -> fill
                 }
@@ -65,21 +65,16 @@ internal object CategoryBadgeArt {
 
     private fun key(category: String) = if (category == "Physical" || category == "Special") category else "Status"
 
-    /** Device pixels per cell: the biggest whole number within 15% over [targetDp] on the 16 grid, at least 1. */
-    internal fun scale(targetDp: Float, density: Float): Int = maxOf(1, (targetDp * density * 1.15f).toInt() / GRID)
-
-    internal const val GRID = 16
-
     internal fun bitmap(category: String, grid: Int, k: Int): ImageBitmap = bitmaps.getOrPut(Triple(key(category), grid, k)) {
         Bitmap.createBitmap(TypeIcons.enlarged(paint(key(category), grid), k), grid * k, grid * k, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
 }
 
-/** The badge for [category] on the 16-cell grid at a whole-number pixel scale close to [size] (see [CategoryBadgeArt.scale]), never filtered. Decorative: name the category beside or on it. */
+/** The badge for [category] at a whole-number pixel scale close to [size] (see [TypeIcons.fit]), never filtered. Decorative: name the category beside or on it. */
 @Composable
 internal fun CategoryBadge(category: String, modifier: Modifier = Modifier, size: Dp) {
     val density = LocalDensity.current.density
-    val art = remember(category, size, density) { CategoryBadgeArt.bitmap(category, CategoryBadgeArt.GRID, CategoryBadgeArt.scale(size.value, density)) }
+    val art = remember(category, size, density) { TypeIcons.fit(size.value, density).let { (grid, k) -> CategoryBadgeArt.bitmap(category, grid, k) } }
     val px = IntSize(art.width, art.height)
-    Spacer(modifier.requiredSize(with(LocalDensity.current) { art.width.toDp() }).drawBehind { drawImage(art, dstSize = px, filterQuality = FilterQuality.None) })
+    Spacer(modifier.requiredSize(typeIconSide(size)).drawBehind { drawImage(art, dstSize = px, filterQuality = FilterQuality.None) })
 }

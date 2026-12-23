@@ -40,15 +40,20 @@ class CategoryBadgeTest {
     }
 
     @Test fun gridHasOutlineBandsAndGlyph() {
-        for (grid in listOf(16)) for (c in categories) {
-            val s = MoveCategoryColors.shade(c); val a = CategoryBadgeArt.paint(c, grid); val last = grid - 1; val mid = grid / 2
-            assertEquals("$c corner", 0, a[0][0]); assertEquals(0, a[last][last])
+        for (grid in listOf(16, 24, 32)) for (c in categories) {
+            val s = MoveCategoryColors.shade(c); val a = CategoryBadgeArt.paint(c, grid); val last = grid - 1; val mid = grid / 2; val t = maxOf(1, grid / 16)
+            for (i in 0 until t) for (j in 0 until t) { assertEquals("$c corner", 0, a[i][j]); assertEquals(0, a[last - i][last - j]); assertEquals(0, a[i][last - j]) }
+            assertEquals("$c ink beside the notch", MoveCategoryColors.OnTile.toArgb(), a[0][t])
             val ink = MoveCategoryColors.OnTile.toArgb()
             assertTrue("$c ink outline differs from the dark band", ink != s.dark.toArgb())
-            assertEquals("$c outline top", ink, a[0][mid]); assertEquals(ink, a[mid][0])
-            assertEquals(ink, a[last][mid]); assertEquals(ink, a[mid][last])
-            assertEquals("$c lit top", s.light.toArgb(), a[1][mid]); assertEquals("$c lit left", s.light.toArgb(), a[mid][1])
-            assertEquals("$c dark bottom", s.dark.toArgb(), a[last - 1][mid]); assertEquals("$c dark right", s.dark.toArgb(), a[mid][last - 1])
+            for (i in 0 until t) {
+                assertEquals("$c outline top", ink, a[i][mid]); assertEquals(ink, a[mid][i])
+                assertEquals(ink, a[last - i][mid]); assertEquals(ink, a[mid][last - i])
+                assertEquals("$c lit top", s.light.toArgb(), a[t + i][mid]); assertEquals("$c lit left", s.light.toArgb(), a[mid][t + i])
+                assertEquals("$c dark bottom", s.dark.toArgb(), a[last - t - i][mid]); assertEquals("$c dark right", s.dark.toArgb(), a[mid][last - t - i])
+            }
+            for (y in 0 until grid) for (x in 0 until grid) if (a[y][x] == ink && x in t until grid - t && y in t until grid - t)
+                assertTrue("$c glyph clear of bands at $x,$y", x >= 2 * t && y >= 2 * t && x < grid - 2 * t && y < grid - 2 * t)
             assertTrue("$c glyph ink", a.any { row -> row.any { it == MoveCategoryColors.OnTile.toArgb() } })
             assertTrue("$c fill", a.any { row -> row.any { it == s.fill.toArgb() } })
         }
