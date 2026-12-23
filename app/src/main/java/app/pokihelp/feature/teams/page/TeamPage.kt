@@ -129,8 +129,9 @@ fun TeamPage(
     var fullHeight by remember { mutableIntStateOf(0) }
     var compactHeight by remember { mutableIntStateOf(0) }
     val startPx = with(density) { 24.dp.roundToPx() }
-    LaunchedEffect(scroll, startPx) {
-        snapshotFlow { compactHeader(scroll.value, scroll.maxValue, compact, startPx, if (compactHeight in 1 until fullHeight) fullHeight - compactHeight else 0) }
+    val estimatePx = with(density) { COMPACT_HEADER_ESTIMATE.roundToPx() }
+    LaunchedEffect(scroll, startPx, estimatePx) {
+        snapshotFlow { compactHeader(scroll.value, scroll.maxValue, compact, startPx, savedHeight(fullHeight, compactHeight, estimatePx)) }
             .collect { compact = it }
     }
     // Another tab starts at its top, header and all.
@@ -142,7 +143,7 @@ fun TeamPage(
     Column(modifier.fillMaxSize()) {
         TeamBar(state.team.name, nav.onBack) {
             UndoButton(canUndo, actions::onUndo)
-            PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp))
+            PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp), boxed = false)
         }
         // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
         if (saveFailed) NoteRow("Couldn't save. Retrying… Keep ${AppIdentity.APP_NAME} open, or your latest changes may be lost.", Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm))
@@ -218,7 +219,7 @@ private fun teamTitle(name: String) = name.trim().ifEmpty { "Untitled team" }
 /** Back, the team's name and [actions]; also the bar of the page's loading and error states. */
 @Composable
 internal fun TeamBar(name: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) = PixelTopAppBar(
-    teamTitle(name), navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) }, actions = actions,
+    teamTitle(name), navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp), boxed = false) }, actions = actions,
 )
 
 /**

@@ -68,10 +68,18 @@ class TeamPageLogicTest {
         assertEquals(4, dropTarget(2, -120f, 60f, rtl = true))
     }
 
-    @Test fun namesShowOnlyWhenTheLongestFits() {
-        assertTrue(stripShowsNames(widestNamePx = 57f, cellPx = 55f, gapPx = 6f))   // 411 dp
-        assertFalse(stripShowsNames(57f, 49f, 6f))                                  // 360 dp
-        assertFalse(stripShowsNames(75f, 55f, 6f))                                  // 1.3x
+    @Test fun namesShowOnlyWhenTheLongestFitsItsCell() {
+        assertTrue(stripShowsNames(widestNamePx = 55f, cellPx = 55f))
+        assertFalse(stripShowsNames(57f, 55f))  // 2 px over: no names, never cut mid-letter
+        assertFalse(stripShowsNames(60f, 55f))  // a gap's width over
+        assertFalse(stripShowsNames(75f, 55f))  // 1.3x
+    }
+
+    @Test fun theShrinkKnowsItsSavingBeforeTheCompactHeaderIsMeasured() {
+        assertEquals(60, savedHeight(fullPx = 300, compactPx = 240, estimatePx = 200))
+        assertEquals(100, savedHeight(300, 0, 200)) // unmeasured: the estimate
+        assertEquals(0, savedHeight(150, 0, 200))
+        assertFalse(compactHeader(scroll = 30, maxScroll = 110, wasCompact = false, startPx = 24, savedPx = savedHeight(300, 0, 200))) // a short page stays full
     }
 
     @Test fun swappingTwoSlotsKeepsTheRest() {
