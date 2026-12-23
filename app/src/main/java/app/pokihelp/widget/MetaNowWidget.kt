@@ -81,6 +81,8 @@ class MetaNowWidget : GlanceAppWidget() {
         return WidgetState(format, data.regulation, body)
     }
 
+    // The system's widget corner radius is a framework dimen with no public R field; looked up once per draw, API 31+ only.
+    @android.annotation.SuppressLint("DiscouragedApi")
     @Composable
     private fun Content(context: Context, state: WidgetState, sprites: Map<String, Bitmap>) {
         val meta = actionStartActivity(WidgetLinks.meta(context))
