@@ -8,6 +8,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,16 +131,19 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             result?.isFailure == true -> item { HonestyNote(PREP_ERROR) }
             rows == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Rhythm.block)) }
             rows.isEmpty() -> item { HonestyNote("Nothing to show: this Pokémon or the threats aren't in the current game data.") }
-            // Lazy again: a card per line of rows (two rows to a line on Expanded, 12 dp apart).
-            else -> items(rows.chunked(perRow), key = { r -> r.first().threat.mon.id }) { pair ->
+            else -> item(key = "vs-meta-results") {
+                // One card for every row, a divider between them; two rows to a line on Expanded, 12 dp apart.
                 PixelCard {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        pair.forEach { row ->
-                            MassRowCard(data, row, theirs, Modifier.weight(1f), rankOnly = usage?.format?.rankOnly == true) {
-                                mine?.let { massCalcInputs(data, it, row, !theirs, doubles == true, intimidate) }?.let(onOpenCalc)
+                    rows.chunked(perRow).forEachIndexed { i, pair ->
+                        if (i > 0) PixelDivider()
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            pair.forEach { row ->
+                                MassRowCard(data, row, theirs, Modifier.weight(1f), rankOnly = usage?.format?.rankOnly == true) {
+                                    mine?.let { massCalcInputs(data, it, row, !theirs, doubles == true, intimidate) }?.let(onOpenCalc)
+                                }
                             }
+                            repeat(perRow - pair.size) { Row(Modifier.weight(1f)) {} }
                         }
-                        repeat(perRow - pair.size) { Row(Modifier.weight(1f)) {} }
                     }
                 }
             }
