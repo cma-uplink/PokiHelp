@@ -7,7 +7,8 @@ import java.io.File
 
 /**
  * Google Play Protect blocked Bitto as harmful for asking to install apps. In 0.18.0 the owner chose the full in-app updater
- * knowing Play Protect may warn: exactly REQUEST_INSTALL_PACKAGES is allowed, and nothing that installs or removes other apps.
+ * knowing Play Protect may warn: exactly REQUEST_INSTALL_PACKAGES and UPDATE_PACKAGES_WITHOUT_USER_ACTION (its own updates with
+ * no prompt on API 31+) are allowed, and nothing that installs or removes other apps.
  */
 class ManifestPermissionsTest {
     private val manifests = listOf("src/main/AndroidManifest.xml", "src/debug/AndroidManifest.xml")
@@ -20,7 +21,7 @@ class ManifestPermissionsTest {
             listOf(
                 "android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
                 "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED",
-                "android.permission.REQUEST_INSTALL_PACKAGES",
+                "android.permission.REQUEST_INSTALL_PACKAGES", "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
             ),
             permissions("src/main/AndroidManifest.xml"),
         )
@@ -30,7 +31,7 @@ class ManifestPermissionsTest {
     @Test fun noPermissionToInstallOrRemoveOtherAppsAnywhere() {
         for (path in manifests) {
             val names = permissions(path).map { it.substringAfterLast('.') }
-            for (bad in listOf("INSTALL_PACKAGES", "DELETE_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION", "REQUEST_DELETE_PACKAGES")) {
+            for (bad in listOf("INSTALL_PACKAGES", "DELETE_PACKAGES", "REQUEST_DELETE_PACKAGES", "INSTALL_SELF_UPDATES", "INSTALL_PACKAGE_UPDATES")) {
                 assertFalse("$path asks for $bad", bad in names)
             }
         }

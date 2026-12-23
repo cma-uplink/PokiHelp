@@ -205,6 +205,24 @@ class ApkUpdaterTest {
         assertFalse(ready.file.exists())
     }
 
+    @Test fun aConfirmScreenKeepsTheInstallRunningUntilTheFinalStatus() {
+        // The first update (Wardeko not yet the installer of record) can still ask: the receiver opens Android's screen.
+        assertEquals(InstallStep.Confirm, installStep(android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION, null))
+        assertEquals(
+            InstallStep.Done(InstallOutcome.Success),
+            installStep(android.content.pm.PackageInstaller.STATUS_SUCCESS, null),
+        )
+        val platform = FakePlatform()
+        val u = updater(platform)
+        u.start(release())
+        u.settle()
+        assertTrue(u.install())
+        awaitCommit(platform)
+        assertEquals(UpdateRun.Installing, u.state.value) // while the confirm screen shows, nothing changes
+        u.onInstallResult(42, InstallOutcome.Success)
+        assertEquals(UpdateRun.Installed, u.state.value)
+    }
+
     @Test fun installStatusMapping() {
         assertEquals(InstallOutcome.Success, installOutcome(android.content.pm.PackageInstaller.STATUS_SUCCESS, null))
         assertEquals(InstallOutcome.Aborted, installOutcome(android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED, null))

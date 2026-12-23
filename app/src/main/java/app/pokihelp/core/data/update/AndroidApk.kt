@@ -53,7 +53,8 @@ class AndroidApkPlatform(context: Context) : ApkPlatform {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
             setSize(file.length())
-            // Asks for no prompt where Android allows it; Android still shows its confirm screen when it doesn't.
+            // No prompt on 31+ once Wardeko is the installer of record (UPDATE_PACKAGES_WITHOUT_USER_ACTION). When Android
+            // still asks, e.g. the first update, the receiver opens its confirm screen (STATUS_PENDING_USER_ACTION).
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
