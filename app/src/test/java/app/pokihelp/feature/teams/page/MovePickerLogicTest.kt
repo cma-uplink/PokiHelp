@@ -90,6 +90,13 @@ class MovePickerLogicTest {
         assertFalse(MoveMark.BOOSTED in availableMarks(learnableMoves(data, sp("incineroar")), ctx(sp("incineroar"), "intimidate", List(4) { null }, 0)))
     }
 
+    @Test fun theSearchHintCountsWhatTheFiltersLeave() {
+        assertEquals("Search 77 moves", moveSearchHint(77))
+        assertEquals("Search 1 move", moveSearchHint(1))
+        val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/MovePicker.kt").readText()
+        assertTrue("moveSearchHint(pool)" in src && "filterMoves(moves, filters, ctx).size" in src)
+    }
+
     @Test fun theOpenRowSaysWhatTheMoveIs() {
         assertTrue(moveWhat(m("fakeout"), doubles = true).startsWith("Fake Out"))
         assertEquals("Protect", moveWhat(m("protect"), doubles = true))

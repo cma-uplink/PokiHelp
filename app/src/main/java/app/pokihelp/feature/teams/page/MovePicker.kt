@@ -73,8 +73,10 @@ internal fun SetMoveSheet(moves: List<Move>, ctx: MovePickContext, hasMove: Bool
     var filtering by rememberSaveable { mutableStateOf(false) }
     val sort = MoveSort.valueOf(sortName).takeIf { it != MoveSort.USAGE || !ctx.usage?.moves.isNullOrEmpty() } ?: defaultMoveSort(ctx.usage)
     val shown = remember(moves, query, filters, sort, ctx) { sortMoves(filterMoves(searchMoves(moves, query), filters, ctx), sort, ctx.usage) }
+    // The hint counts what the filters leave, so it matches the list the search runs over.
+    val pool = remember(moves, filters, ctx) { if (filters.count == 0) moves.size else filterMoves(moves, filters, ctx).size }
     val controls = PickerControls(
-        query, { query = it }, "Search ${moves.size} moves", filters = filters.count, onFilters = { filtering = true },
+        query, { query = it }, moveSearchHint(pool), filters = filters.count, onFilters = { filtering = true },
         order = sort.label, onOrder = { choosingOrder = true }, columns = { MoveListHeader(Modifier.padding(end = 52.dp)) },
     )
     SetPickerSheet(
@@ -205,3 +207,6 @@ private fun MovePickerPreview(dark: Boolean, speciesId: String, current: List<St
 
 @Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun MovePickerSmall() = MovePickerPreview(false, "incineroar", listOf("fakeout", "earthquake", null, null))
 @Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun MovePickerSmallDark() = MovePickerPreview(true, "garchomp", listOf("earthquake", "protect", null, null))
+
+/** The move search hint for [count] moves: "Search 12 moves", "Search 1 move". */
+internal fun moveSearchHint(count: Int): String = if (count == 1) "Search 1 move" else "Search $count moves"
