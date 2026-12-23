@@ -243,6 +243,11 @@ internal fun ColumnScope.PokemonSheetContent(
         // One width for the whole list: the Keep chip sits beside every move or below every move, so the column heads line up.
         BoxWithConstraints {
             val beside = own && keepBesideMove(maxWidth, LocalDensity.current.fontScale)
+            // The numbers drop under the name for all four rows when one name would be cut beside them.
+            val stacked = moveListStacked(
+                maxWidth - if (beside) KEEP_SLOT + Spacing.sm else 0.dp, LocalDensity.current.fontScale, view.moves.mapNotNull { it?.name },
+                t.bodyLarge.fontSize.value, t.caption.fontSize.value,
+            )
             Column {
                 MoveListHeader(Modifier.padding(end = if (beside) KEEP_SLOT else 0.dp))
                 view.moves.forEachIndexed { i, m ->
@@ -255,10 +260,10 @@ internal fun ColumnScope.PokemonSheetContent(
                             PixelFilterChip("Keep", kept, { actions.onKeep(index, i, !kept) }, Modifier.semantics { contentDescription = "Keep ${m.name}: tips won't change it" }, role = Role.Checkbox)
                         }
                         if (!own || beside) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f), onClick = open)
+                            MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f), onClick = open, stacked = stacked)
                             if (own) keep()
                         } else Column {
-                            MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = open)
+                            MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = open, stacked = stacked)
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { keep() }
                         }
                     }

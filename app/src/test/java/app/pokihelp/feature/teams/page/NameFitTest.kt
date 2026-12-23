@@ -26,6 +26,20 @@ class NameFitTest {
         assertEquals(NameFit.ELLIPSIS, nameFit("Flamethrower".length, moveNameRoom(row360, stacked = false).value, 15f, 12f, scale))
     }
 
+    // Gate finding: the editor's moves card split "Flamethrow/er" at 360 dp x 1.3 (296 dp rows, Keep below, 14/11 sp).
+    @Test fun editorMovesStackWhenOneNameWouldBeCut() {
+        val names = listOf("Flamethrower", "Air Slash", "Heat Wave", "Protect")
+        assertTrue(moveListStacked(296.dp, scale, names, 14f, 11f))
+        assertFalse(moveListStacked(296.dp, 1f, names, 14f, 11f)) // it shrinks a little instead
+        assertFalse(moveListStacked(296.dp, scale, listOf("Fake Out", "Protect"), 14f, 11f)) // short names stay beside the numbers
+    }
+
+    @Test fun aMoveNameIsOneLineThatShrinksThenEnds() {
+        val src = java.io.File("src/main/java/app/pokihelp/core/designsystem/components/MoveRow.kt").readText()
+        assertTrue("maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis" in src)
+        assertTrue("TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.bodyLarge.fontSize" in src)
+    }
+
     @Test fun theCompactHeaderNameDropsTheSpriteBeforeItIsCut() {
         val row = 336f // 360dp less the sheet's padding
         val charizard = compactName("Charizard".length, row, targets = 4, startSp = 15f, floorSp = 12f, fontScale = scale)

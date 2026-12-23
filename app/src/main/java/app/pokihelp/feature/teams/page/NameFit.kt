@@ -27,6 +27,14 @@ internal fun moveRowStacked(rowWidth: Dp, fontScale: Float): Boolean = rowWidth 
 /** The name's room in a move row of [rowWidth]: beside the numbers, or (stacked) the whole row less tile, gaps and type mark. */
 internal fun moveNameRoom(rowWidth: Dp, stacked: Boolean): Dp = if (stacked) rowWidth - (32 + 12 + 8 + 16).dp else rowWidth - MOVE_ROW_FIXED
 
+/**
+ * The editor's four move rows stack together when the width rule says so or when one of [names] would end in "…" beside
+ * the numbers even at [floorSp] (a long one-word name such as "Flamethrower" at 360 dp x 1.3).
+ */
+internal fun moveListStacked(rowWidth: Dp, fontScale: Float, names: List<String>, startSp: Float, floorSp: Float): Boolean =
+    moveRowStacked(rowWidth, fontScale) ||
+        names.any { nameFit(it.length, moveNameRoom(rowWidth, stacked = false).value, startSp, floorSp, fontScale) == NameFit.ELLIPSIS }
+
 /** The compact editor header's name: whether the sprite stays, and how the name sits. */
 internal data class CompactName(val sprite: Boolean, val fit: NameFit)
 
