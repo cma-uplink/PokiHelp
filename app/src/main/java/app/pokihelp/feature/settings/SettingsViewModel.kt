@@ -6,16 +6,13 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.ThemeMode
-import app.pokihelp.core.data.UpdateResult
 import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.designsystem.mascot.MascotSetting
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
@@ -25,12 +22,14 @@ class SettingsViewModel(
     /** Offline-pictures progress (SpriteDownloader.progress). */
     val offlinePictures: StateFlow<SpriteProgress>,
     private val downloadPictures: () -> Unit,
+    private val stopDownloads: () -> Unit = {},
 ) : ViewModel() {
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** One-shot snackbar messages. */
     val messages: Flow<String> = _messages.receiveAsFlow()
-    private val _checking = MutableStateFlow(false)
-    val checking: StateFlow<Boolean> = _checking.asStateFlow()
+    private val dataChecks = DataCheckController(viewModelScope, check = { repo.checkForUpdate(force = true) })
+    /** The Check data row: always ends in Up to date, Updated or Failed (with Retry), within [DATA_CHECK_TIMEOUT_MS]. */
+    val dataCheck: StateFlow<DataCheckState> = dataChecks.state
 
     /** The switch itself shows the stored value, so a failed save also leaves it where it was. */
     private fun save(write: suspend () -> Boolean) { viewModelScope.launch { if (!write()) _messages.send("Couldn't save that setting. Try again.") } }
@@ -44,40 +43,45 @@ class SettingsViewModel(
     fun setProMode(v: Boolean) = save { prefs.setProMode(v) }
     fun setShowdownName(v: String) = save { prefs.setShowdownName(v) }
     fun downloadPicturesNow() = downloadPictures()
+    fun stopPictures() = stopDownloads()
     /** A one-off snackbar line from the screen (Report a problem with no browser). */
     fun say(message: String) { viewModelScope.launch { _messages.send(message) } }
 
-    /** Forced check from the Settings button; the outcome goes out on [messages]. */
-    fun checkData() {
-        if (_checking.value) return
-        _checking.value = true
-        viewModelScope.launch {
-            val r = repo.checkForUpdate(force = true)
-            _checking.value = false
-            _messages.send(when (r) {
-                UpdateResult.UPDATED -> "Data updated"
-                UpdateResult.UP_TO_DATE -> "Already up to date"
-                UpdateResult.SKIPPED_RECENT -> "Checked recently"
-                UpdateResult.FAILED -> "Couldn't check — try again later"
-            })
-        }
-    }
+    /** Forced check from the Settings button and its Retry; the outcome shows on the row ([dataCheck]). */
+    fun checkData() = dataChecks.check()
 }
 
 enum class OfflineIcon { Saved, Downloading, Waiting }
 
-/** The Offline pictures row: an icon plus words, never colour alone; Download now only when something is left and no pass runs. [note]: what it would add. */
-data class OfflineStatus(val icon: OfflineIcon, val text: String, val canDownload: Boolean, val note: String? = null)
+/**
+ * The Offline pictures row: an icon plus words, never colour alone. Download now only when something is left and no pass runs;
+ * Stop while one runs. [note]: what Download now would add, and that it uses mobile data when the network is metered.
+ * [progress]: the bar, its line and the time left or "Waiting for Wi-Fi", while pictures are still to come.
+ */
+data class OfflineStatus(
+    val icon: OfflineIcon, val text: String, val canDownload: Boolean, val note: String? = null,
+    val progress: PictureProgressLine? = null, val canStop: Boolean = false,
+)
 
 fun offlineStatus(p: SpriteProgress): OfflineStatus {
-    val note = if (p.extraBytes > 0 && !p.running) "Download now adds the large pictures, about ${megabytes(p.extraBytes)}." else null
+    val large = if (p.extraBytes > 0) "Download now adds the large pictures, about ${megabytes(p.extraBytes)}" else null
+    val note = when {
+        p.running -> null
+        p.metered -> large?.let { "$it, over mobile data." } ?: "Download now uses mobile data."
+        else -> large?.let { "$it." }
+    }
     return when {
         p.total == 0 -> OfflineStatus(OfflineIcon.Waiting, "Checking…", canDownload = false)
         p.saved >= p.total && p.extraBytes == 0L -> OfflineStatus(OfflineIcon.Saved, "All saved · ${megabytes(p.bytes)}", canDownload = false)
         // The pixel sprites are everything the app needs offline; a re-check of old 404s runs unseen.
-        p.saved >= p.total -> OfflineStatus(OfflineIcon.Saved, "Pixel sprites saved · ${megabytes(p.bytes)}", canDownload = !p.running, note)
-        p.running -> OfflineStatus(OfflineIcon.Downloading, "Downloading · ${p.saved} of ${p.total}", canDownload = false)
-        else -> OfflineStatus(OfflineIcon.Waiting, "${p.saved} of ${p.total} saved · ${megabytes(p.bytes)}", canDownload = true, note)
+        p.saved >= p.total -> OfflineStatus(OfflineIcon.Saved, "Pixel sprites saved · ${megabytes(p.bytes)}", canDownload = !p.running, note, canStop = p.running)
+        else -> {
+            val line = pictureProgressLine(p.saved, p.total, p.bytes, p.bytesPerSec, p.waitingForWifi)
+            OfflineStatus(
+                if (p.running) OfflineIcon.Downloading else OfflineIcon.Waiting, line.text,
+                canDownload = !p.running, note = note, progress = line, canStop = p.running,
+            )
+        }
     }
 }
 

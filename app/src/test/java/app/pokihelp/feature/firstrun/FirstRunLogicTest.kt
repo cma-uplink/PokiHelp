@@ -4,16 +4,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FirstRunLogicTest {
-    @Test fun freshInstallStartsAtFormat() = assertEquals(FirstRunStep.FORMAT, firstRunStep(false, false))
+    @Test fun freshInstallStartsAtFormat() = assertEquals(FirstRunStep.FORMAT, firstRunStep(false, false, false))
 
-    @Test fun formatAnsweredOfferPendingStartsAtOffer() = assertEquals(FirstRunStep.PICTURES, firstRunStep(true, false))
+    /** Order: format, then the view choice, then the pictures offer. */
+    @Test fun formatAnsweredAsksTheViewNext() = assertEquals(FirstRunStep.VIEW, firstRunStep(true, false, false))
 
-    @Test fun bothAnsweredIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(true, true))
+    @Test fun viewAnsweredOfferPendingStartsAtOffer() = assertEquals(FirstRunStep.PICTURES, firstRunStep(true, true, false))
+
+    @Test fun allAnsweredIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(true, true, true))
+
+    /** A user who finished first run before this step existed (no view key) is never asked again. */
+    @Test fun finishedBeforeTheViewStepExistedIsDone() = assertEquals(FirstRunStep.DONE, firstRunStep(true, false, true))
+
+    @Test fun stepOrderIsFormatViewPicturesDone() =
+        assertEquals(listOf(FirstRunStep.FORMAT, FirstRunStep.VIEW, FirstRunStep.PICTURES, FirstRunStep.DONE), FirstRunStep.entries.toList())
 
     /** Shortcuts and replay links wait under the overlay (and while the flags load); the conflated channel keeps them. */
     @Test fun externalNavWaitsForFirstRun() {
         assertEquals(false, shouldHandleExternalNav(null))
         assertEquals(false, shouldHandleExternalNav(FirstRunStep.FORMAT))
+        assertEquals(false, shouldHandleExternalNav(FirstRunStep.VIEW))
         assertEquals(false, shouldHandleExternalNav(FirstRunStep.PICTURES))
         assertEquals(true, shouldHandleExternalNav(FirstRunStep.DONE))
     }

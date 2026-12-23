@@ -1,13 +1,18 @@
 package app.pokihelp.core.data
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -29,6 +34,21 @@ class OkHttpFetcherTest {
 
     @Test(timeout = 10_000) fun aCallThatNeverEndsFailsAtTheLimit() = runTest {
         assertNull(OkHttpFetcher(hanging, callTimeout = 200.milliseconds).fetch(url))
+    }
+
+    /**
+     * Settings "Check data" gives up after 20 s: cancelling the coroutine must end the HTTP call then, not at its 60 s limit,
+     * so the data lock is free for Retry. Real time: the call runs on OkHttp's thread.
+     */
+    @Test(timeout = 10_000) fun cancellingTheCoroutineCancelsTheCall() = runBlocking {
+        val ended = CountDownLatch(1)
+        val stuck = OkHttpClient.Builder().addInterceptor { chain ->
+            while (!chain.call().isCanceled()) Thread.sleep(10)
+            ended.countDown()
+            throw java.io.IOException("canceled")
+        }.build()
+        assertNull(withTimeoutOrNull(200) { OkHttpFetcher(stuck, callTimeout = 60.seconds).fetch(url) })
+        assertTrue("the call was not cancelled", ended.await(5, TimeUnit.SECONDS))
     }
 
     @Test fun okIsTheBody() = runTest {
