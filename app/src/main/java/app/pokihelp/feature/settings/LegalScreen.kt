@@ -91,19 +91,6 @@ fun LegalContent(blocks: List<LegalBlock>, modifier: Modifier = Modifier) {
     }
 }
 
-/** A Settings → About row that opens a legal page; the whole row is the 48dp touch target. */
-@Composable
-fun LegalRow(title: String, subtitle: String, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = screenPadding(), vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 private val LINK = Regex("https://\\S+")
 
 /** Body text; a web address in it is underlined and the whole line opens it in the browser, as other external links do. */
