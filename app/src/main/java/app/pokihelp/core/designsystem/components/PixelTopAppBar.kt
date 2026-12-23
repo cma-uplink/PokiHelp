@@ -44,7 +44,7 @@ fun pickTitleStyleIndex(availablePx: Int, widthsPx: List<Int>): Int =
 /** [help] adds an unboxed "?" before the [actions]; [titleEnd] sits right after the title. M3 TopAppBar restyled: 56dp, background, no elevation, optional voxel title icon, Inter 600 title as written (19sp, stepping down to 16sp). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: IconMeaning? = null, navigationIcon: (@Composable () -> Unit)? = null, help: HelpTopic? = null, titleEnd: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: IconMeaning? = null, navigationIcon: (@Composable () -> Unit)? = null, help: HelpTopic? = null, titleEnd: (@Composable () -> Unit)? = null, onTitleCut: ((Boolean) -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     TopAppBar(
         title = {
@@ -58,6 +58,7 @@ fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: Ico
                     Text(
                         title, Modifier.semantics { heading() },
                         style = styles[pickTitleStyleIndex(constraints.maxWidth, widths)], maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { onTitleCut?.invoke(it.hasVisualOverflow) },
                     )
                 }
                 titleEnd?.invoke() // e.g. the format pill: it sits beside the title, not among the actions

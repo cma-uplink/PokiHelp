@@ -94,15 +94,10 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (t
         TypeSheet(tile.type, "${tile.type} attacks", { opened = null }) {
             Text("${defenseCounts(tile)}. ${coveredBy(tile)}", style = MaterialTheme.pokiType.body)
             tile.hits.forEach { h ->
-                val (word, icon) = when {
-                    h.multiplier > 1.0 -> "Weak" to PixelIcons.warn
-                    h.multiplier == 1.0 -> "Neutral" to PixelIcons.status
-                    h.multiplier > 0.0 -> "Resists" to PixelIcons.shield
-                    else -> "Immune" to PixelIcons.immune
-                }
-                MemberRow(h.form, h.note, "${timesText(h.multiplier)} $word", icon, exposureTone(h.multiplier), listOfNotNull(displayName(h.form), "${timesText(h.multiplier).drop(1)} times damage", word, h.note).joinToString(", "), LocalSlotShiny.current(h.slot))
+                val word = exposureWord(h.multiplier)
+                ExposureRow(h.form, h.note, h.multiplier, exposureTone(h.multiplier), listOfNotNull(displayName(h.form), "${timesText(h.multiplier).drop(1)} times damage", word, h.note).joinToString(", "), LocalSlotShiny.current(h.slot))
             }
-            PixelButton("Find fixes", { opened = null; onOpenWeakness(tile.type) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Fixes"), spokenText = "Fixes for ${tile.type}")
+            PixelButton("Find fixes", { opened = null; onOpenWeakness(tile.type) }, Modifier.fillMaxWidth().padding(top = 12.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Fixes"), spokenText = "Fixes for ${tile.type}")
         }
     }
 }
