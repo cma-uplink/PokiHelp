@@ -8,6 +8,10 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.ThreatSet
+import app.pokihelp.core.data.meta.topSet
+import app.pokihelp.feature.calc.metaSourceText
+import app.pokihelp.feature.teams.defaultBuild
+import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
@@ -106,7 +110,52 @@ fun sideToSlot(data: GameData, side: Side): TeamSlot {
 /** The calc's attacker at full HP, healthy, with no boost or ability switch: a build, not a battle moment. */
 fun freshSide(side: Side): Side = side.copy(hpPercent = 100, status = Status.NONE, burned = false, boost = 0, abilityOn = false)
 
-fun prepSetFromCalc(data: GameData, inputs: CalcInputs): PrepSet = freshSide(inputs.attacker).let { PrepSet(it, sideToSlot(data, it), "From the calc") }
+/**
+ * The calc's attacker as a prep set: its build, with its whole set's moves rather than only the calc's one (the move the calc
+ * holds comes first, then the attacker's own set moves, else the most used live set's moves from [format]).
+ */
+fun prepSetFromCalc(data: GameData, inputs: CalcInputs, format: UsageFormat? = null): PrepSet {
+    val side = freshSide(inputs.attacker)
+    val base = sideToSlot(data, side)
+    val more = side.setMoves.ifEmpty { usageMon(format, side.speciesId)?.let { topSet(it, data) }?.moves?.filterNotNull().orEmpty() }
+    val moves = (listOfNotNull(side.moveId) + more).distinct().take(MOVES_PER_SLOT)
+    return PrepSet(side, base.copy(moves = List(MOVES_PER_SLOT) { moves.getOrNull(it) }), "From the calc")
+}
+
+/**
+ * Any Pokémon as a prep set: the most used set in [best] (live Battle Data, else the Smogon file's whole set), its source named;
+ * a Pokémon with no usage entry gets the plain build. Null when the species can't attack in the calc.
+ */
+fun prepSetFromSpecies(data: GameData, speciesId: String, best: BestUsage?): PrepSet? {
+    val species = data.speciesById[speciesId] ?: return null
+    val top = usageMon(best?.format, speciesId)?.let { topSet(it, data) }
+    val slot = top ?: defaultBuild(data, species)
+    val side = slotSide(data, slot) ?: return null
+    return PrepSet(side, slot, if (top != null && best != null) metaSourceText(best) else "Plain build")
+}
+
+/** One threat's rows, one per damaging move of the set (in move order): the one whose move is enabled and hits hardest (highest max %, ties to the earlier move); null when no enabled move hits. */
+fun bestEnabledMove(rows: List<MassRow>, enabled: Set<String>): MassRow? =
+    rows.filter { r -> r.myHit?.moveId in enabled }.maxByOrNull { it.myHit!!.maxPercent }
+
+/** [enabled] with [id] flipped; the last enabled move can't be switched off. */
+fun toggleMove(enabled: Set<String>, id: String): Set<String> = when {
+    id !in enabled -> enabled + id
+    enabled.size <= 1 -> enabled
+    else -> enabled - id
+}
+
+/**
+ * The Vs the meta rows from [perMove] (the whole run once per move, each with that single move): per threat, the best enabled
+ * move's row. A threat none of the enabled moves hits keeps its first row with no hit. [moves] gives the order.
+ */
+fun mergeMoveRows(perMove: Map<String, List<MassRow>>, moves: List<String>, enabled: Set<String>): List<MassRow> {
+    val first = moves.firstNotNullOfOrNull { perMove[it] } ?: return emptyList()
+    return first.map { base ->
+        val candidates = moves.mapNotNull { m -> perMove[m]?.firstOrNull { it.threat.mon.id == base.threat.mon.id } }
+        bestEnabledMove(candidates, enabled) ?: base.copy(myHit = null)
+    }
+}
 
 /** [team] with slot [index] given [nature] and [sp]; null when that slot no longer battles as [speciesId]. */
 fun applySpread(data: GameData, team: Team, index: Int, speciesId: String, nature: Nature, sp: Stats): Team? {
