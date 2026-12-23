@@ -23,8 +23,12 @@ class VsMetaTest {
     @Test fun everythingVsTheMetaShowedIsStillPlaced() {
         for (piece in listOf("SetHeader(", "skippedMovesLine(", "BestSourceLine(", "My hits", "Their hits", "Compare with", "Top \$it", "Use their top 3 spreads",
             "Count Intimidate", "No usage data yet.", "HonestyNote(PREP_ERROR)", "Nothing to show:", "KoVerdictBadge(", "speedWord(", "Opens in the calc.",
-            "massThreatsNote("))
+            "massThreatsNote(", "onChange = { choosing = true }", "How your Pokémon does against today's top", "SpeciesPickerSheet("))
             assertTrue("MassCalcScreen lost $piece", piece in src)
+    }
+
+    @Test fun theTeamSlotNoteIsGone() {
+        assertTrue("Open from a team slot" !in src)
     }
 
     // Gate follow-up: "#1 · 41.4%" wrapped under "Mega Salamence" at 360 dp x 1.3; the header shrinks, then ends in "…".
