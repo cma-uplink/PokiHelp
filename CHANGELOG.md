@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.18.1
+- Fixed: 0.18.0 closed straight away every time you opened it. Wardeko opens normally again. If you have 0.18.0, install 0.18.1 by hand from GitHub this once.
+
 ## 0.18.0
 - Updates now happen inside the app. Tap Update now and the new version downloads right there, with a moving percentage, how many MB are done and the time left. Then tap Restart & update and Wardeko installs it and keeps your teams. The first time, Android asks once to let Wardeko install its own updates. Every download is checked before it installs: the file's fingerprint, that it is signed by the same key as your current Wardeko, and that it really is a newer version. If any check fails, nothing installs. This is the last update you need to download from GitHub by hand.
 - The update check now works on mobile data too. It reads a small file from the release instead of a service that limits how often a phone network can ask.
