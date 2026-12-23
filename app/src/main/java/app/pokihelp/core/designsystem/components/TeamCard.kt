@@ -5,7 +5,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.Dp
+import app.pokihelp.core.designsystem.SlabDepth
+import app.pokihelp.core.designsystem.art.PixelIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +32,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
@@ -37,7 +41,17 @@ import app.pokihelp.core.designsystem.rememberFeedback
 
 data class TeamMember(val spriteId: String?, val primaryType: String, val name: String, val shiny: Boolean = false)
 
-/** Card with the team name (Inter 600 15), score (Departure Mono 18) and six sprite slots. */
+/** The member name of a slot with no Pokémon; such a slot draws a "+" tile. */
+internal const val EMPTY_SLOT_NAME = "Empty slot"
+
+/** The list card's tile size in dp for a sprite row [innerDp] wide: six tiles and five 8dp gaps, at most 44. */
+internal fun teamSlotDp(innerDp: Float): Int = minOf(44, floor((innerDp - 40) / 6).toInt())
+
+/** Exactly six entries: each member, null for an empty slot (named [EMPTY_SLOT_NAME], no sprite) and for each missing one. */
+internal fun cardSlots(members: List<TeamMember>): List<TeamMember?> =
+    List(6) { i -> members.getOrNull(i)?.takeUnless { it.spriteId == null && it.name == EMPTY_SLOT_NAME } }
+
+/** Card with the team name (Inter 600 15), score (Departure Mono 18) and six tiles: a sprite or, for a free slot, a "+" (frame 30). */
 @Composable
 fun TeamCard(
     name: String, score: Int?, members: List<TeamMember>, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
@@ -49,13 +63,13 @@ fun TeamCard(
     val fire = rememberFeedback()
     Column(
         modifier.fillMaxWidth().pixelSurface(
-            shape = PixelShapes.c6, fill = MaterialTheme.pokiColors.raisedFill, depth = depthForShadow(4.dp), pressed = onClick != null && press,
+            shape = PixelShapes.c8, fill = MaterialTheme.pokiColors.raisedFill, depth = depthForShadow(4.dp), pressed = onClick != null && press,
         ).then(if (onClick != null) Modifier.clickable(interaction, null, role = Role.Button) { fire(Feedback.Tap); onClick() } else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = "$name${score?.let { ", score $it" } ?: ""}, " + members.joinToString { it.name } }
-            .padding(Dense.cardPad),
-        verticalArrangement = Arrangement.spacedBy(Dense.cardGap),
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             // At most two lines, so cards side by side stay alike; the placing ("· 1st") is kept and the name before it shortened.
             // The card speaks the full name.
             val style = MaterialTheme.pokiType.cardTitle
@@ -71,13 +85,26 @@ fun TeamCard(
             trailing?.invoke()
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Square slots: whole dp, at most 48, so six always fit (card interior is about 300dp on a 360dp phone).
-            val slot = floor((maxWidth.value - 5 * 6) / 6).dp.coerceAtMost(48.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                members.take(6).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, shiny = it.shiny, contentDescription = null) }
+            // Square whole-dp tiles, at most 44, so six always fit (the row is about 304dp on a 360dp phone).
+            val slot = teamSlotDp(maxWidth.value).dp
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                cardSlots(members).forEach { m ->
+                    if (m != null) SpriteSlot(m.spriteId, m.primaryType, slot, shiny = m.shiny, contentDescription = null)
+                    else FreeSlotTile(slot)
+                }
             }
         }
     }
+}
+
+/** A free slot: solid edge (dashes mean a guess), a small "+". Decorative: the card's tap opens the team and the card speaks its members. */
+@Composable
+private fun FreeSlotTile(size: Dp) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(size).pixelSurface(shape = PixelShapes.c4, fill = c.background, borderColor = c.outlineVariant, depth = SlabDepth.None),
+        contentAlignment = Alignment.Center,
+    ) { PixelIcon(PixelIcons.plus, null, size = 12.dp, tint = c.onSurfaceVariant) }
 }
 
 /**

@@ -1,10 +1,7 @@
 package app.pokihelp.feature.meta
 
-import app.pokihelp.core.designsystem.narrowPad
-import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.Rhythm
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -61,19 +58,14 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelTabRow
-import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
-import app.pokihelp.feature.pro.sourceNote
-import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -136,14 +128,14 @@ fun MetaScreen(
     val lists = List(META_TABS.size) { rememberLazyListState() }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            PixelTabRow(META_TABS, tab, { tab = it }, scrollable = true)
+            PixelTabRow(META_TABS, tab, { tab = it }) // fixed (M5): it squeezes before it would scroll
             val s = state
             // One width read for every row, so a list's columns line up.
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val content = minOf(maxWidth, MaxContentWidth) - screenPadding() * 2
                 val fontScale = LocalDensity.current.fontScale
-                val listRows = usageRowPlan(content.value, fontScale)
-                val cardRows = usageRowPlan((content - narrowPad(Dense.cardPad, Dense.cardPadNarrow) * 2).value, fontScale)
+                val usageFit = usageRowFit(content.value, fontScale)
+                val moverContent = (content - Dense.cardPad * 2).value // inside a Movers card (MetaBox)
                 when (metaBody(s, tab)) {
                     MetaBody.LOADING -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
                     MetaBody.TEAMS -> TeamsTab(s!!, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament) {
@@ -151,8 +143,8 @@ fun MetaScreen(
                     }
                     MetaBody.LOAD_PROBLEM -> LoadProblem(lists[tab], checking, vm::onCheck)
                     MetaBody.NO_MONTHLY -> NoMonthly(lists[tab])
-                    MetaBody.USAGE -> UsageTab(s!!, lists[0], listRows, checking, vm::onCheck, openUsage)
-                    MetaBody.MOVERS -> MoversTab(s!!, lists[1], cardRows, checking, vm::onCheck, openUsage)
+                    MetaBody.USAGE -> UsageTab(s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage)
+                    MetaBody.MOVERS -> MoversTab(s!!, lists[1], moverContent, fontScale, checking, vm::onCheck, openUsage)
                     MetaBody.WATCHLIST -> WatchlistTab(vm, s!!, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
                 }
             }
@@ -181,10 +173,6 @@ internal fun UsageHeader(
     val file = s.file ?: return
     FileMetaHeader(file.label, usageSourceShorts(file.label, f), second, usageInfo(s, notes) ?: return, checking, onCheck, Capped)
 }
-
-/** The Usage tab's header over live ladder ranks: the credit their API rules ask for, in full, linked to their site. */
-@Composable
-private fun LiveHeader(live: LiveUsage, doubles: Boolean, checking: Boolean, onCheck: () -> Unit) = LiveRanksHeader(live.updated, doubles, checking, onCheck)
 
 /** The live credit header for a tab built on live ranks built on [updated] (Usage, live Movers, a live Watchlist). */
 @Composable
@@ -223,14 +211,16 @@ private fun LoadProblem(list: LazyListState, checking: Boolean, onCheck: () -> U
     }
 }
 
+/** Frame 50: the live top 20's sets are asked for here only (Q89); header, search, then the rows touching with a line between. */
 @Composable
-private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+private fun UsageTab(s: MetaState, data: GameData, list: LazyListState, fit: UsageRowFit, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+    AskForTopSets(data, s.doubles)
     var query by rememberSaveable { mutableStateOf("") }
     val rows = s.live?.rows ?: s.rows
     val shown = remember(rows, query) { filterRows(rows, query) }
-    val top = rows.firstOrNull()?.mon?.usage ?: 0.0
     MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
-        item(key = "header") { s.live?.let { LiveHeader(it, s.doubles, checking, onCheck) } ?: UsageHeader(s, checking, onCheck) }
+        // The live credit their API rules ask for, in full, linked to their site; else the Smogon or Sample lines in the same spot.
+        item(key = "header") { s.live?.let { LiveRanksHeader(it.updated, s.doubles, checking, onCheck) } ?: UsageHeader(s, checking, onCheck) }
         item(key = "search") {
             PixelSearchBar(query, { query = it }, "Search ${rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header), onClear = { query = "" })
         }
@@ -238,59 +228,57 @@ private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, c
         itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
             Column(Capped) {
                 if (i > 0) PixelDivider()
-                UsageRowItem(r, top, rowPlan, { onOpen(r.id) })
+                MetaUsageRow(r, usageSetLine(r.mon, data), fit, { onOpen(r.id) })
             }
         }
     }
 }
 
+/** Frame 51 over Smogon's months: the top riser as the hero (never repeated below), then Rising, Falling and New. */
 @Composable
-private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
-    s.liveMovers?.let { return LiveMoversTab(it, s.doubles, list, rowPlan, checking, onCheck, onOpen) }
+private fun MoversTab(s: MetaState, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+    s.liveMovers?.let { return LiveMoversTab(it, s.doubles, list, contentDp, fontScale, checking, onCheck, onOpen) }
     val f = s.format!!
-    val top = s.rows.firstOrNull()?.mon?.usage ?: 0.0
     val m = s.movers
+    val hero = remember(m) { heroOf(m) }
+    val rest = hero?.rest ?: m
     MetaList(list) {
-        item(key = "header") { UsageHeader(s, checking, onCheck) }
-        item(key = "compare") { Body(listOfNotNull(compareMonth(f)?.let { "$it." }, compareNote(f)).joinToString(" ").ifEmpty { "Only one month of numbers so far." }, Capped) }
+        item(key = "header") { UsageHeader(s, checking, onCheck, second = compareMonth(f) ?: "Only one month of numbers so far.") }
+        compareNote(f)?.let { note -> item(key = "compare") { Body(note, Capped) } }
         if (m.isEmpty) item(key = "flat") { Body("No big changes since last month.", Capped) }
         else {
+            hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = false, { onOpen(h.row.id) }, Capped) } }
             // Rising and Falling go by the change, so a usage rank beside them read as an unsorted list; New goes by rank and keeps it.
-            moverCard("rising", "Rising", m.rising, top, rowPlan, onOpen, showRank = false)
-            moverCard("falling", "Falling", m.falling, top, rowPlan, onOpen, showRank = false)
-            moverCard("new", "New", m.new, top, rowPlan, onOpen, showRank = true)
+            moverSection("rising", "Rising", rest.rising, false, showRank = false, none = if (hero != null) null else "None this month.", contentDp, fontScale, onOpen)
+            moverSection("falling", "Falling", rest.falling, false, showRank = false, none = "None this month.", contentDp, fontScale, onOpen)
+            moverSection("new", "New", rest.new, false, showRank = true, none = "None this month.", contentDp, fontScale, onOpen)
         }
     }
 }
 
 /** Movers from live ranks alone: places moved on the ladder since a snapshot at least 7 days old, never Smogon's months. */
 @Composable
-private fun LiveMoversTab(m: LiveMoverState, doubles: Boolean, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+private fun LiveMoversTab(
+    m: LiveMoverState, doubles: Boolean, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
+) {
     val sections = m.sections
+    val hero = remember(sections) { heroOf(sections) }
+    val rest = hero?.rest ?: sections
     MetaList(list) {
         item(key = "header") { LiveRanksHeader(m.updated, doubles, checking, onCheck) }
         item(key = "compare") { Body(liveCompareText(m.since), Capped) }
         if (sections.isEmpty) item(key = "flat") { Body("No big changes on the ladder since then.", Capped) }
         else {
+            hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = true, { onOpen(h.row.id) }, Capped) } }
             // Rising and Falling go by places moved; New goes by rank and keeps it, as with Smogon's movers.
-            moverCard("rising", "Rising", sections.rising, 0.0, rowPlan, onOpen, showRank = false, none = LIVE_NONE)
-            moverCard("falling", "Falling", sections.falling, 0.0, rowPlan, onOpen, showRank = false, none = LIVE_NONE)
-            moverCard("new", "New", sections.new, 0.0, rowPlan, onOpen, showRank = true, none = LIVE_NONE)
+            moverSection("rising", "Rising", rest.rising, true, showRank = false, none = if (hero != null) null else LIVE_NONE, contentDp, fontScale, onOpen)
+            moverSection("falling", "Falling", rest.falling, true, showRank = false, none = LIVE_NONE, contentDp, fontScale, onOpen)
+            moverSection("new", "New", rest.new, true, showRank = true, none = LIVE_NONE, contentDp, fontScale, onOpen)
         }
     }
 }
 
 private const val LIVE_NONE = "None since then."
-
-private fun LazyListScope.moverCard(
-    key: String, title: String, rows: List<UsageRow>, top: Double, rowPlan: UsageRowPlan, onOpen: (String) -> Unit, showRank: Boolean,
-    none: String = "None this month.",
-) = item(key = key) {
-    SectionCard(title, Capped) {
-        if (rows.isEmpty()) Body(none)
-        rows.forEach { r -> UsageRowItem(r, top, rowPlan, { onOpen(r.id) }, showRank = showRank) }
-    }
-}
 
 @Composable
 private fun TeamsTab(
@@ -313,7 +301,7 @@ private fun TeamsTab(
         item(key = "header") { TournamentHeader(file, events.size, checking, onCheck) }
         items(events.chunked(perRow), key = { row -> row.first().id }) { row ->
             Row(Capped, horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                row.forEach { t -> EventCard(t, data, writing, { team -> onCopy(t, team) }, { onOpen(t.id) }, Modifier.weight(1f)) }
+                row.forEach { t -> MetaEventCard(t, data, writing, { team -> onCopy(t, team) }, { onOpen(t.id) }, Modifier.weight(1f)) }
                 if (row.size < perRow) Spacer(Modifier.weight(1f))
             }
         }
@@ -326,25 +314,6 @@ private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolea
     file.label, listOf("${file.label} · ${file.regulation.removePrefix("Reg ")} · $events events", "${file.label} · $events events"),
     "Updated ${dateText(file.generatedAt)}", tournamentInfo(file, events), checking, onCheck, Capped,
 )
-
-/** Spec 8.2 tournament card: name, date line, the top 4 (or all) teams with copy, "Show all 8" and "Open". */
-@Composable
-private fun EventCard(t: Tournament, data: GameData, writing: Boolean, onCopy: (app.pokihelp.core.data.meta.TourTeam) -> Unit, onOpen: () -> Unit, modifier: Modifier) {
-    var all by rememberSaveable(t.id) { mutableStateOf(false) }
-    PixelCard(modifier) {
-        Text(t.name, Modifier.realName(t.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Body(tournamentLine(t))
-        val teams = remember(t, data) { shownTeams(t, data) } // only teams that copy whole (usableMetaTeam)
-        (if (all) teams else teams.take(TOP_ROWS)).forEach { team -> TourTeamRow(t, team, data, { onCopy(team) }, copyEnabled = !writing) }
-        hiddenTeamsNote(t.teams.size - teams.size)?.let { Body(it) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
-            if (teams.size > TOP_ROWS) {
-                PixelButton(if (all) "Show top 4" else "Show all ${teams.size}", { all = !all }, style = PixelButtonStyle.Secondary, shorter = listOf(if (all) "Top 4" else "All ${teams.size}"))
-            }
-            PixelButton("Open", onOpen, spokenText = "Open ${t.name}")
-        }
-    }
-}
 
 @Composable
 internal fun Body(text: String, modifier: Modifier = Modifier) =
