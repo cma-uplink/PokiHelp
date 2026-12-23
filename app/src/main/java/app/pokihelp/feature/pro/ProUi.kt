@@ -158,7 +158,7 @@ fun PercentText(p: Double, modifier: Modifier = Modifier) =
 
 @Composable
 private fun ProUiSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    SourceLine("Smogon", "Smogon · Reg M-C · Nov 2026 · 1630+ · 1,063,949 battles", "https://www.smogon.com/stats/")
+    SourceLine("Smogon", usageSourceText("Smogon", previewUsageFormat), "https://www.smogon.com/stats/")
     SourceLine(SAMPLE_LABEL, "Sample usage built from the sample teams", null)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { Risk.entries.forEach { RiskTag(it) } }
     HonestyNote("Abilities that change damage are not counted.")
