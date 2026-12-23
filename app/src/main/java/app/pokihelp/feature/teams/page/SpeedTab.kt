@@ -1,7 +1,6 @@
 package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,13 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalNarrowWindow
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
@@ -47,7 +44,6 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
@@ -56,8 +52,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.StatChangeLine
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.ExpandHeader
 
 /**

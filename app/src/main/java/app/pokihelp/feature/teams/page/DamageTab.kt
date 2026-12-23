@@ -19,7 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.feature.calc.FitText
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,10 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -102,6 +102,13 @@ internal fun verdictTone(matchup: Matchup, draw: Boolean): StatusTone = when {
     matchup == Matchup.WINS -> StatusTone.GOOD
     matchup == Matchup.SPEED_TIE -> StatusTone.WARN
     else -> StatusTone.BAD
+}
+
+/** The size a name takes in [roomDp]: [maxSp] while it fits, else stepped down by half a step to [floorSp]; null means the floor still overflows, so it ends in "…". Never two lines. */
+internal fun nameFit(widthAtMaxDp: Float, maxSp: Float, floorSp: Float, roomDp: Float): Float? {
+    var size = maxSp
+    while (size >= floorSp) { if (widthAtMaxDp * size / maxSp <= roomDp) return size; size -= 0.5f }
+    return null
 }
 
 /** The pair, who wins and who is faster, then every attack both ways under one row of conditions. */
@@ -239,7 +246,7 @@ private fun SideTile(eyebrow: String, who: String, species: Species, shiny: Bool
             SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = shiny, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 Text(eyebrow, style = MaterialTheme.pokiType.eyebrow, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                Text(breakAfterHyphen(name), Modifier.realName(name), style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
+                FitText(name, MaterialTheme.pokiType.body, Modifier.realName(name), fontWeight = FontWeight.SemiBold) // one line: shrinks to the caption size, then "…"
             }
             PixelIcon(PixelIcons.chevronDown, null)
         }

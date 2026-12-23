@@ -18,9 +18,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.feature.calc.FitText
 import app.pokihelp.core.designsystem.PokiTypography
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.art.typeIconSide
@@ -32,9 +32,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -164,7 +164,7 @@ private fun DefenseCell(tile: DefenseTile, modifier: Modifier, onOpen: () -> Uni
             horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically,
         ) {
             TypeIcon(tile.type, size = 24.dp)
-            Text(tile.type, Modifier.weight(1f), style = cardName(t), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            FitText(tile.type, cardName(t), Modifier.weight(1f))
             Count(Stand.WEAK.icon, tile.counts.weak, c.error)
             Count(Stand.NEUTRAL.icon, tile.neutral, null)
             Count(Stand.RESISTS.icon, tile.resists, x.success)

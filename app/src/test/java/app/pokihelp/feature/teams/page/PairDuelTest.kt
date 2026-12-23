@@ -209,4 +209,13 @@ class PairDuelTest {
         assertEquals(StatusTone.BAD, verdictTone(Matchup.LOSES, false))
         assertEquals(StatusTone.NEUTRAL, verdictTone(Matchup.WINS, draw = true))
     }
+
+    /** At 360 dp x 1.3 a tile's name has about 90 dp: a long name steps down or ends in an ellipsis, never a second line. */
+    @Test fun aLongSideNameShrinksThenEllipsizesNeverWraps() {
+        val max = 14f * 1.3f
+        assertEquals(max, nameFit(80f, max, 12f * 1.3f, 90f)!!, 0.001f) // fits at full size
+        val stepped = nameFit(100f, max, 12f * 1.3f, 90f)!! // 100 dp at full size: smaller step
+        assertTrue(stepped < max && stepped >= 12f * 1.3f)
+        assertNull(nameFit(220f, max, 12f * 1.3f, 90f)) // too long even at the floor: ellipsis
+    }
 }
