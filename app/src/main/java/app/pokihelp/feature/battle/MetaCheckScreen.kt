@@ -9,6 +9,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.pokihelp.core.data.meta.metaCheckIntro
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.background
+import app.pokihelp.feature.ranked.OneLineText
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
@@ -100,13 +101,14 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
             PixelCard(
                 Modifier.fillMaxWidth(), kind = CardKind.Hero, band = band, contentPadding = PaddingValues(start = 18.dp, top = 10.dp, end = 12.dp, bottom = 12.dp), contentGap = 6.dp,
             ) {
-                state.team?.let { Text(teamLabel(it.name), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                state.team?.let { OneLineText(teamLabel(it.name), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
                 if (state.message == null) {
                     Text(state.summary, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.headline)
                     MatchupStrip(state.matchups)
                 }
                 Text(metaCheckIntro(LocalMetaSource.current), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-                if (LocalMetaSource.current.isSample) SampleTag()
+                // Always shown, as before: the chip names where the matchups come from.
+                SampleTag()
                 if (state.message != null) ReasonLine(Reason("meta:message", state.message))
             }
         }

@@ -356,6 +356,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
     var start by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<MatchRecord?>(null) } // what the draft opened as
     var askDiscard by rememberSaveable { mutableStateOf(false) }
     var fullWarning by rememberSaveable { mutableStateOf(false) }
+    var barHeight by remember { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val s = state
@@ -398,6 +399,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
                         }
                     },
                     onDelete = { write({ list -> list.filter { it.id != d.id } }, "Couldn't delete the match. Try again.") },
+                    onBarHeight = { barHeight = it },
                 )
                 if (fullWarning) ActionSheet("The log is full", listOf(
                     SheetAction("Save and remove the oldest", PixelIcons.check, FULL_DROPS_OLDEST) { save() },
@@ -408,8 +410,8 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
                 )) { askDiscard = false }
             }
         }
-        // Above the pinned Save bar (88 dp at least) once the form shows.
-        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (draft != null) 96.dp else 0.dp))
+        // Above the pinned Save bar, by its measured height.
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = with(LocalDensity.current) { barHeight.toDp() }))
     }
 }
 
@@ -418,6 +420,8 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
 fun MatchEditContent(
     data: GameData, d: MatchRecord, teams: List<Team>, existing: Boolean,
     onChange: (MatchRecord) -> Unit, onSave: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier,
+    /** The pinned bar's height in px, 0 once the form is gone, so the screen can lift its snackbar clear of Save and Delete. */
+    onBarHeight: (Int) -> Unit = {},
 ) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
@@ -449,6 +453,7 @@ fun MatchEditContent(
     }
     HelpInTopBar(EditHelp)
     var barHeight by remember { mutableIntStateOf(0) } // the pinned bar's measured height, so the form never hides under it
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onBarHeight(0) } }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
         Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -507,7 +512,7 @@ fun MatchEditContent(
         PixelTextBox(d.oppName, { onChange(d.copy(oppName = it.take(OPP_NAME_MAX))) }, "Opponent name", "Opponent name")
         PixelTextBox(d.note, { onChange(d.copy(note = it.take(MATCH_NOTE_MAX))) }, "Note", "Note: what won or lost it", Modifier.heightIn(min = 96.dp), singleLine = false)
     }
-    BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }) {
+    BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height; onBarHeight(it.height) }) {
         PixelButton("Save", onSave, Modifier.weight(1f), icon = PixelIcons.check)
         if (existing) PixelButton("Delete", { confirmDelete = true }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Delete this match")
     }

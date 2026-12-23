@@ -230,7 +230,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
                 Preview(doc, failed, team, data, cheat)
             }
         }
-        val barDp = with(LocalDensity.current) { barHeight.toDp() }
+        val barDp = if (inputs != null) with(LocalDensity.current) { barHeight.toDp() } else 0.dp // no bar, no offset
         if (inputs != null) BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }) {
             PixelButton("Save PDF", { doc?.let { d -> pick { pdfLauncher.launch(sheetFileName(d.teamName, "pdf")) } } }, Modifier.weight(1f), enabled = ready, icon = PixelIcons.download)
             PixelButton("Image", { imageMenu = true }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, enabled = ready, icon = ShareIcons.image, spokenText = "Image of page 1")

@@ -99,7 +99,8 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = barPad + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
-            if (phase == BestSixPhase.IDLE || phase == BestSixPhase.FAILED) EmptyState(BittoPose.Idle, "Build the strongest team you can", BEST_SIX_INTRO)
+            // With nothing owned the "No Pokémon yet" state below is the one empty state.
+            if ((phase == BestSixPhase.IDLE || phase == BestSixPhase.FAILED) && owned != 0) EmptyState(BittoPose.Idle, "Build the strongest team you can", BEST_SIX_INTRO)
             else Text(BEST_SIX_INTRO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
             val count = owned

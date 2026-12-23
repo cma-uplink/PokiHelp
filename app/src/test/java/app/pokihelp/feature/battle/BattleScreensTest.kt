@@ -21,12 +21,15 @@ class BattleScreensTest {
         assertNull(metaCheckTone(2, 2)); assertNull(metaCheckTone(0, 0))
     }
 
+    // The strip follows the card order, which the view model sets: the screen no longer calls sortedMatchups itself.
+    @Test fun theViewModelOrdersTheMatchups() = assertTrue("sortedMatchups(" in File("src/main/java/app/pokihelp/feature/battle/MetaCheckViewModel.kt").readText())
+
     @Test fun battleScreensKeepEveryPart() {
         for (piece in listOf("TeamPickerRow(", "Their team", "Clear their team", "Meta team", "Load one", "theirBuildsLine(", "EmptyState(BittoPose.Thinking, PICK_THEIRS",
             "No teams yet", "Bring ", "Lead with", "In the back", "Leave at home", "Matchups", "Other options", "SpeciesPickerSheet("))
             assertTrue("PlannerScreen lost $piece", piece in planner)
         // The screen reads the summary from state.summary (the view model calls metaSummary), so that is what is guarded.
-        for (piece in listOf("metaCheckIntro(", "SampleTag(", "Plan this battle against", "ReasonList(", "state.summary", "metaCheckTone("))
+        for (piece in listOf("metaCheckIntro(", "SampleTag(", "Plan this battle against", "ReasonList(", "state.summary", "metaCheckTone(", "MatchupStrip("))
             assertTrue("MetaCheckScreen lost $piece", piece in metaCheck)
     }
 }

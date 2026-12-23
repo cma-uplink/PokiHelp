@@ -252,7 +252,7 @@ fun SeasonsContent(
                     val (label, rest) = seasonGoalParts(p.text)
                     val (number, tail) = goalValueParts(rest)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Bottom) {
-                        Text(label, Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.SemiBold))
+                        OneLineText(label, Modifier.weight(1f), t.body.copy(fontWeight = FontWeight.SemiBold))
                         if (rest.isNotEmpty()) Text(
                             buildAnnotatedString {
                                 if (number.isNotEmpty()) withStyle(t.numberMid.toSpanStyle()) { append(number) }

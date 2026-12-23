@@ -12,7 +12,7 @@ class MatchEditStillPlacedTest {
     private val seasons = code("SeasonsScreen.kt")
 
     @Test fun addMatchKeepsEveryField() {
-        for (piece in listOf("Their six at team preview", "Add their Pokémon", "Brought", "Leads", "Optional. Kept on this phone and in backups you make.",
+        for (piece in listOf("Their six at team preview", "Add their Pokémon", "(up to", "Optional. Kept on this phone and in backups you make.",
             "Rating after the battle (optional)", "Opponent name", "Note: what won or lost it", "Delete this match", "The log is full", "Discard your changes to this match?",
             "BottomActionBar(")) assertTrue("MatchLogScreen lost $piece", piece in log)
         for (piece in listOf("No season running", "Log rating", "Add goal", "Weekly reminder", "Sundays at 18:00 with what is left to do.", "NOTIFICATIONS_OFF",

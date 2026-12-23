@@ -28,6 +28,6 @@ class RankedHeadersTest {
         for (piece in listOf("All formats", "headerText(", "nearCapText(", "Couldn't read the log. Nothing was changed.", "unreadable, kept as they are", "MatchTeamRow(",
             "Add match", "Season goals", "Track a battle", "TRACKER_READY", "matchTeamLine(")) assertTrue("MatchLogScreen lost $piece", piece in log)
         for (piece in listOf("HelpInTopBar(StatsHelp)", "By team", "By team version", "Worst matchups", "Their Pokémon", "My leads", "Their leads", "Small sample",
-            "Shows once you have met a Pokémon at team preview", "Versions come from the team's history.")) assertTrue("MatchStatsScreen lost $piece", piece in stats)
+            "Shows once you have met a Pokémon at team preview", "WORST_MIN_GAMES", "or more times.", "Versions come from the team's history.")) assertTrue("MatchStatsScreen lost $piece", piece in stats)
     }
 }
