@@ -212,15 +212,13 @@ internal fun PokemonPicker(
                     PixelButton("Show all", clearFilters, style = PixelButtonStyle.Secondary, spokenText = "Show all Pokémon, clear the filters")
                 }
             }
-            // Order and its source go while the list is scrolled, so the rows get the room.
-            if (!list.canScrollBackward) {
-                OrderRow(order) { sheet = PickerSheet.ORDER }
-                Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    when (order) {
-                        PickSort.FITS -> FitsStatus(fits)
-                        PickSort.USED -> UsedInfo(sources, data.regulation)
-                        else -> TournamentInfo(order, tournament!!, sources.doubles, teams, data.regulation)
-                    }
+            // Only the Order row goes while the list is scrolled; the source line stays, so the numbers always name where they come from.
+            if (!list.canScrollBackward) OrderRow(order) { sheet = PickerSheet.ORDER }
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                when (order) {
+                    PickSort.FITS -> FitsStatus(fits)
+                    PickSort.USED -> UsedInfo(sources, data.regulation)
+                    else -> TournamentInfo(order, tournament!!, sources.doubles, teams, data.regulation)
                 }
             }
         }

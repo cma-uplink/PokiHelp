@@ -38,4 +38,11 @@ class PickerLayoutTest {
         assertTrue("BottomActionBar(" in picker)
         assertFalse("IntrinsicSize" in picker + filters)
     }
+
+    @Test fun theSourceLineStaysWhileScrolledAndOnlyTheOrderRowGoes() {
+        val at = picker.indexOf("if (!list.canScrollBackward) OrderRow(")
+        assertTrue("Order row must hide on scroll", at >= 0)
+        val after = picker.substring(at + 40)
+        assertTrue(after.indexOf("FitsStatus(fits)") > 0 && !picker.substring(at).take(80).contains("{\n"))
+    }
 }

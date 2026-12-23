@@ -17,7 +17,7 @@ class TeamSheetPickerTest {
     }
 
     @Test fun thePickerKeepsItsChoices() {
-        for (piece in listOf("Team sheet for", "Make a team first", "Team sheets print a saved team.", "Routes.teamSheet(", "Routes.TEAMS", "breakAfterHyphen("))
+        for (piece in listOf("Team sheet for", "Make a team first", "Team sheets print a saved team.", "Routes.teamSheet(", "Routes.TEAMS", "OneLineText(team.name"))
             assertTrue("ProHubScreen lost $piece", piece in src)
     }
 }

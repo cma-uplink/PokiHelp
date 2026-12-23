@@ -43,7 +43,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.drills.DRILLS_READY
@@ -183,7 +183,7 @@ private fun TeamSheetRow(team: Team, data: GameData?, onClick: () -> Unit) {
             .semantics(mergeDescendants = true) { contentDescription = teamSheetRowSpoken(team.name, names) }.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(breakAfterHyphen(team.name), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+        OneLineText(team.name, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             team.slots.forEachIndexed { i, s ->
                 val sp = species[i]
