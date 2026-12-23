@@ -19,6 +19,13 @@ class DetailHeaderTest {
         assertFalse(formsBesideShiny(328f, 4 * (64f + 8f) + 8f, 96f)) // Tatsugiri's four at 360
     }
 
+    /** JVM tests cannot see layout: the legal line must stay a flow so a narrow column wraps whole items, never letters. */
+    @Test fun theLegalLineFlowsInANarrowColumn() {
+        val src = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailHeader.kt").readText()
+        val legal = src.substringAfter("private fun LegalLine(").substringBefore("@Composable")
+        assertTrue(legal.contains("FlowRow("))
+    }
+
     @Test fun headerCollapsesOnceTheHeroLeaves() {
         assertFalse(headerCollapsed(0, 0, heroHeightPx = 600, collapsedHeightPx = 200))
         assertFalse(headerCollapsed(0, 399, 600, 200))

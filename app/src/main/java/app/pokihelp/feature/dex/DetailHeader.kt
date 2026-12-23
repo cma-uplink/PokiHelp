@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -208,13 +210,17 @@ internal fun HeroHeader(
 }
 
 /** The number when the title has no room for it, then a glyph and a word (D15: no chip). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LegalLine(upcoming: Boolean, number: String?, numberStyle: TextStyle, numberColor: Color, ink: Color) =
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (number != null) Text(number, Modifier.padding(end = 4.dp), style = numberStyle, color = numberColor)
-        if (upcoming) PixelIcon(PixelIcons.clock, null, tint = ink)
-        else PixelIcon(PixelIcons.check, null, tint = MaterialTheme.pokiColors.success)
-        Text(if (upcoming) "Upcoming" else "Champions legal", Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = ink)
+    // A flow: in a narrow column (Tatsugiri at 360 dp x 1.3) the number takes its own line instead of squeezing the words letter by letter.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        if (number != null) Text(number, style = numberStyle, color = numberColor)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (upcoming) PixelIcon(PixelIcons.clock, null, tint = ink)
+            else PixelIcon(PixelIcons.check, null, tint = MaterialTheme.pokiColors.success)
+            Text(if (upcoming) "Upcoming" else "Champions legal", Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = ink)
+        }
     }
 
 /** One row over the list once the hero has left (D12): back, a small sprite, the name and number, the four actions. */
