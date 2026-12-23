@@ -25,6 +25,8 @@ class SettingsViewModel(
     /** Offline-pictures progress (SpriteDownloader.progress). */
     val offlinePictures: StateFlow<SpriteProgress>,
     private val downloadPictures: () -> Unit,
+    /** Schedules or cancels the periodic alert job to match the switches (AppContainer.syncNotifyJobs); a lambda so tests need no Context. */
+    private val syncNotifyJobs: suspend () -> Unit = {},
 ) : ViewModel() {
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** One-shot snackbar messages. */
@@ -43,6 +45,12 @@ class SettingsViewModel(
     fun setFormat(v: BattleFormat) = save { prefs.setFormat(v) }
     fun setProMode(v: Boolean) = save { prefs.setProMode(v) }
     fun setShowdownName(v: String) = save { prefs.setShowdownName(v) }
+    /** An alert switch: saved, then the job follows. Turning one on is asked for the notification permission first (the screen does that). */
+    private fun saveAlert(write: suspend () -> Boolean) { viewModelScope.launch { if (write()) syncNotifyJobs() else _messages.send("Couldn't save that setting. Try again.") } }
+    fun setNotifyUpdate(v: Boolean) = saveAlert { prefs.setNotifyUpdate(v) }
+    fun setNotifyRegulation(v: Boolean) = saveAlert { prefs.setNotifyRegulation(v) }
+    fun setNotifyWatchlist(v: Boolean) = saveAlert { prefs.setNotifyWatchlist(v) }
+    fun setNotifyTeams(v: Boolean) = saveAlert { prefs.setNotifyTeams(v) }
     fun downloadPicturesNow() = downloadPictures()
     /** A one-off snackbar line from the screen (Report a problem with no browser). */
     fun say(message: String) { viewModelScope.launch { _messages.send(message) } }

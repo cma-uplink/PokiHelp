@@ -20,7 +20,7 @@ class SettingsEverythingPlacedTest {
             "Up to date", " is available", "\"Update now\"", "onOpenUpdate", "onAppCheckAsked()", "UPDATE_HOW_TO", "Retry", "Report a problem",
             "Opens a GitHub issue in your browser with the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
             "Report bug", "No browser found. The report link is copied: paste it into a browser.", "Terms", "Plain-language terms of use",
-            "Privacy", "What the app sends, and to whom", "Alerts, backup", "Coming later", "COMING_LATER_LINES",
+            "Privacy", "What the app sends, and to whom", "Alerts", "Backup", "Coming later", "COMING_LATER_LINES",
             "Your saved calcs can't be read, so calcs can't be saved.", "Your settings can't be read, so changes can't be saved.",
             "StartFreshButton(", "creditsItems()", "MaxContentWidth",
         )) assertTrue(s, s in src)
