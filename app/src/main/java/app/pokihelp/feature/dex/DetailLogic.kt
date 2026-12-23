@@ -145,24 +145,6 @@ fun formLabel(species: Species): String = if (!species.isMega) "Base" else speci
 
 fun dexNumber(num: Int): String = String.format(Locale.ROOT, "#%04d", num)
 
-/** Sets [stat] to +10% ([mod] 1), −10% (-1) or neutral (0). HP is never changed by a nature. */
-fun withNatureMod(plus: Stat?, minus: Stat?, stat: Stat, mod: Int): Pair<Stat?, Stat?> {
-    if (stat == Stat.HP) return plus to minus
-    val p = if (plus == stat) null else plus
-    val m = if (minus == stat) null else minus
-    return when (mod) {
-        1 -> stat to m
-        -1 -> p to stat
-        else -> p to m
-    }
-}
-
-fun natureMod(plus: Stat?, minus: Stat?, stat: Stat): Int = when (stat) {
-    plus -> 1
-    minus -> -1
-    else -> 0
-}
-
 /** The real nature for a +/− pair, or null while only one side is set. */
 fun natureOf(plus: Stat?, minus: Stat?): Nature? =
     if (plus == null || minus == null) null else Nature.entries.firstOrNull { it.plus == plus && it.minus == minus }

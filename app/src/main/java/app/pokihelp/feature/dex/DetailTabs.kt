@@ -32,12 +32,17 @@ import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.NatureGrid
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpSlider
+import app.pokihelp.core.designsystem.components.natureButtonLabel
+import app.pokihelp.core.designsystem.components.statMark
 import app.pokihelp.core.designsystem.components.StatBar
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.appIconVector
@@ -48,6 +53,7 @@ import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 
 /** "Weak", "Resists" or "Immune": the word beside a multiplier badge. */
@@ -57,6 +63,7 @@ internal fun multiplierWord(m: Double): String = weaknessLabel(m).second
 @Composable
 internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbility: (String) -> Unit) {
     var info by rememberSaveable { mutableStateOf(false) }
+    var natureOpen by rememberSaveable { mutableStateOf(false) }
     val selected = state.stats.first { it.stat == state.inputs.spStat }
     val t = MaterialTheme.pokiType
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
@@ -81,18 +88,16 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbilit
                 }
                 // A compact segmented row; it splits into rows on its own when the width is short.
                 SegmentedControl(
-                    Stat.entries.map { it.short }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
+                    Stat.entries.map { it.short + statMark(it, state.inputs.plus, state.inputs.minus) }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
                     contentDescriptions = Stat.entries.map(::statName),
                 )
                 SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, Modifier.heightIn(min = 48.dp), max = state.maxSpPerStat)
-                if (state.inputs.spStat == Stat.HP) {
-                    Text("Natures never change HP.", style = t.body, color = ink)
-                } else {
-                    SegmentedControl(
-                        listOf("−10%", "Neutral", "+10%"), natureMod(state.inputs.plus, state.inputs.minus, state.inputs.spStat) + 1,
-                        { actions.onNatureMod(it - 1) }, Modifier.fillMaxWidth(),
-                    )
-                }
+                val current = state.nature ?: Nature.HARDY
+                PixelButton(
+                    natureButtonLabel(current), { natureOpen = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
+                    shorter = listOf(natureButtonLabel(current).removePrefix("Nature: "), current.displayName),
+                    spokenText = "Choose nature. " + natureButtonLabel(current),
+                )
                 Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(spCaption(state.spLeft, state.maxSpTotal, state.nature), Modifier.weight(1f), style = t.body, color = ink)
                     PixelIconButton(PixelIcons.info, if (info) "Hide what SP means" else "About Stat Points", { info = !info })
@@ -101,6 +106,12 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbilit
             }
         }
         AbilitiesTab(state.abilities, state.megaNotes, onOpenAbility)
+    }
+    if (natureOpen) PixelBottomSheet({ natureOpen = false }, title = "Nature") {
+        NatureGrid(
+            state.nature ?: Nature.HARDY, { actions.onNature(it); natureOpen = false },
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+        )
     }
 }
 
