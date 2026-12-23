@@ -160,6 +160,7 @@ import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.feature.home.HomeScreen
 import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.feature.regulation.RegulationDetailScreen
 import app.pokihelp.feature.regulation.RegulationScreen
 import app.pokihelp.feature.search.SearchScreen
 import app.pokihelp.feature.settings.LegalPage
@@ -225,6 +226,8 @@ object Routes {
     const val META = "meta"
     const val SETTINGS = "settings"
     const val REGULATION = "regulation"
+    const val REGULATION_DETAIL = "regulation/{id}"
+    fun regulationDetail(id: String) = "regulation/$id"
     const val TERMS = "terms"
     const val PRIVACY = "privacy"
     const val SPEED = "speed"
@@ -338,6 +341,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val mascotPref by prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val proMode = PRO_MODE_READY && proModePref
     val metaSource by container.meta.metaSource.collectAsStateWithLifecycle()
+    val regulationFile by container.meta.regulations.collectAsStateWithLifecycle()
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -638,7 +642,12 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { goTop(Routes.TEAMS) }, onOpenCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() } }
-                            composable(Routes.REGULATION) { Dissolving { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() } }
+                            composable(Routes.REGULATION) { entry -> Dissolving { data?.let { RegulationScreen(it.regulation, it.rules, regulationFile, onOpen = { id -> open(entry, Routes.regulationDetail(id)) }) } ?: LoadingSkeleton() } }
+                            composable(Routes.REGULATION_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
+                                val file = regulationFile
+                                val reg = file?.regulations?.firstOrNull { it.id == entry.arguments?.getString("id") }
+                                if (data != null && file != null && reg != null) RegulationDetailScreen(reg, file, data, onOpenSpecies = { id -> open(entry, Routes.pokemon(id)) }) else LoadingSkeleton()
+                            } }
                             composable(
                                 Routes.POKEMON,
                                 arguments = listOf(navArgument("id") { type = NavType.StringType }),

@@ -1,0 +1,34 @@
+package app.pokihelp.feature.regulation
+
+import app.pokihelp.core.data.meta.RegulationFile
+import java.time.LocalDate
+
+/** One line of the regulation history; [added] and [removed] are null on the first regulation (nothing to compare with). */
+data class RegRow(val id: String, val name: String, val current: Boolean, val dates: String, val legalCount: Int, val added: Int?, val removed: Int?)
+
+private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+private fun day(d: LocalDate, year: Boolean) = "${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}" + if (year) " ${d.year}" else ""
+
+/** "Since 2 Dec 2026", "9 Sep – 2 Dec 2026", "Until 17 Jun 2026"; both years show when the range crosses a year. */
+fun regulationDates(start: String?, end: String?): String {
+    val s = start?.let(LocalDate::parse)
+    val e = end?.let(LocalDate::parse)
+    return when {
+        s != null && e != null -> "${day(s, s.year != e.year)} – ${day(e, true)}"
+        s != null -> "Since ${day(s, true)}"
+        e != null -> "Until ${day(e, true)}"
+        else -> "Dates not known"
+    }
+}
+
+/** Newest first. Only the last entry with no end date is the current regulation. */
+fun regulationRows(file: RegulationFile): List<RegRow> {
+    val currentId = file.regulations.lastOrNull { it.end == null }?.id
+    return file.regulations.asReversed().map { r ->
+        RegRow(
+            r.id, r.name, r.id == currentId, regulationDates(r.start, r.end), r.legal.species.size,
+            r.added?.species?.size, r.removed?.species?.size,
+        )
+    }
+}
