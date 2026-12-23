@@ -44,6 +44,7 @@ import java.time.LocalDate
 import kotlin.time.Duration.Companion.seconds
 
 private const val MAX_ROWS = 5
+private const val SPRITE_DP = 22
 private val SMALL = DpSize(180.dp, 110.dp)
 private val LARGE = DpSize(250.dp, 180.dp)
 
@@ -55,7 +56,7 @@ class MetaNowWidget : GlanceAppWidget() {
         val state = loadState(context)
         val sprites = HashMap<String, Bitmap>()
         val store = (context.applicationContext as PokiHelpApp).container.spriteStore
-        val px = (36 * context.resources.displayMetrics.density).toInt()
+        val px = (SPRITE_DP * context.resources.displayMetrics.density).toInt()
         (state.body as? WidgetBody.Ranked)?.rows?.forEach { r -> WidgetSprites.load(store, r.spriteId, px)?.let { sprites[r.id] = it } }
         provideContent { Content(context, state, sprites) }
     }
@@ -64,10 +65,10 @@ class MetaNowWidget : GlanceAppWidget() {
         val c = (context.applicationContext as PokiHelpApp).container
         val doubles = runCatching { c.preferences.format.first() }.getOrDefault(BattleFormat.DOUBLES) == BattleFormat.DOUBLES
         val format = if (doubles) "Doubles" else "Singles"
-        val data = withTimeoutOrNull(10.seconds) { c.repository.data.filterNotNull().first() }
+        val data = withTimeoutOrNull(5.seconds) { c.repository.data.filterNotNull().first() }
             ?: return WidgetState(format, null, WidgetBody.Empty)
-        // The daily cache answers without a request when it is under a day old.
-        val live = c.meta.liveNow(doubles) ?: run { c.meta.refreshLive(doubles); c.meta.liveNow(doubles) }
+        // Never a request here: the app and the background job refresh, then call WidgetRefresh.request. This reads what is held or on disk.
+        val live = c.meta.liveNow(doubles) ?: c.meta.cachedLive(doubles)
         val rows = live?.let { widgetRows(it.format, data.speciesById::get, MAX_ROWS) }.orEmpty()
         val body = if (live == null || rows.isEmpty()) WidgetBody.Empty
         else WidgetBody.Ranked(rows, widgetUpdatedLine(live.updated, LocalDate.now()))
@@ -76,27 +77,26 @@ class MetaNowWidget : GlanceAppWidget() {
 
     @Composable
     private fun Content(context: Context, state: WidgetState, sprites: Map<String, Bitmap>) {
-        val big = LocalSize.current.height >= 150.dp
-        val meta = actionStartActivity(WidgetLinks.meta(context))
+                val meta = actionStartActivity(WidgetLinks.meta(context))
         Column(
-            GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(8.dp).clickable(meta),
+            GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_bg)).padding(3.dp).clickable(meta),
         ) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Wardeko · Meta now", style = small(WidgetColors.muted), maxLines = 1, modifier = GlanceModifier.defaultWeight())
                 Text(listOfNotNull(state.format, state.regulation).joinToString(" · "), style = small(WidgetColors.accent, bold = true), maxLines = 1)
             }
-            Spacer(GlanceModifier.height(4.dp))
+            Spacer(GlanceModifier.height(2.dp))
             when (val body = state.body) {
                 is WidgetBody.Empty -> Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) {
                     Text(context.getString(R.string.widget_empty), style = TextStyle(color = WidgetColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold))
                 }
                 is WidgetBody.Ranked -> {
                     Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                        body.rows.take(widgetRowCount(LocalSize.current.height.value)).forEach { r -> LadderRow(context, r, sprites[r.id], big) }
+                        body.rows.take(rowsThatFit(LocalSize.current.height.value, context.resources.configuration.fontScale)).forEach { r -> LadderRow(context, r, sprites[r.id]) }
                     }
                     body.updatedLine?.let { Text(it, style = small(WidgetColors.muted), maxLines = 1) }
                     Text(
-                        WIDGET_CREDIT, style = small(WidgetColors.muted), maxLines = 2,
+                        WIDGET_CREDIT, style = small(WidgetColors.muted), // never cut: no line limit; the rows give way instead
                         modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BATTLE_DATA_SITE)))),
                     )
                 }
@@ -105,23 +105,23 @@ class MetaNowWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun LadderRow(context: Context, r: WidgetRow, bitmap: Bitmap?, big: Boolean) {
+    private fun LadderRow(context: Context, r: WidgetRow, bitmap: Bitmap?) {
         val spoken = context.getString(R.string.widget_cd_row, r.rank, r.name)
         Row(
             GlanceModifier.fillMaxWidth().padding(vertical = 1.dp).clickable(actionStartActivity(WidgetLinks.pokemon(context, r.id))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("#${r.rank}", style = TextStyle(color = WidgetColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.width(26.dp))
-            val side = if (big) 32.dp else 26.dp
+            val side = SPRITE_DP.dp
             Image(
                 provider = if (bitmap != null) ImageProvider(bitmap) else ImageProvider(R.drawable.widget_sprite_missing),
                 contentDescription = spoken, modifier = GlanceModifier.size(side),
             )
             Spacer(GlanceModifier.width(6.dp))
-            Text(r.name, style = TextStyle(color = WidgetColors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            Text(r.name, style = TextStyle(color = WidgetColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1)
         }
     }
 
     private fun small(color: androidx.glance.unit.ColorProvider, bold: Boolean = false) =
-        TextStyle(color = color, fontSize = 10.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+        TextStyle(color = color, fontSize = 9.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 }

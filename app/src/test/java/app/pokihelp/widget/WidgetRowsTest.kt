@@ -7,6 +7,7 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -60,5 +61,22 @@ class WidgetRowsTest {
     @Test fun creditIsExact() {
         assertEquals("Battle data provided by Pokémon Champions Battle Data", BATTLE_DATA_CREDIT)
         assertEquals(BATTLE_DATA_CREDIT, WIDGET_CREDIT)
+    }
+
+    @Test fun rowsFitTheRealHeight() {
+        assertEquals(2, rowsThatFit(110f)) // the 3x2 minimum keeps the footer and two rows
+        assertEquals(1, rowsThatFit(110f, 1.3f)) // large text: fewer rows, footer whole
+        assertEquals(3, rowsThatFit(150f))
+        assertEquals(5, rowsThatFit(180f))
+        assertEquals(1, rowsThatFit(40f)) // never under one
+        assertEquals(5, rowsThatFit(900f))
+    }
+
+    @Test fun footerAlwaysFitsBesideRows() {
+        for (h in listOf(110f, 130f, 150f, 180f, 250f)) for (fs in listOf(1f, 1.15f, 1.3f, 1.5f)) {
+            val n = rowsThatFit(h, fs)
+            val fixed = 8f + (13f + 3 * 11.5f) * fs
+            assertTrue("h=$h fs=$fs", n == 1 || fixed + n * ROW_DP <= h + 0.01f)
+        }
     }
 }

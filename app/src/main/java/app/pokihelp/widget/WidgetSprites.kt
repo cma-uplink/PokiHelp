@@ -13,9 +13,15 @@ internal object WidgetSprites {
     suspend fun load(store: SpriteStore, spriteId: String, targetPx: Int): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
             val file = store.file(SpriteSet.Gen5, spriteId).takeIf { it.isFile } ?: return@runCatching null
-            val src = BitmapFactory.decodeFile(file.path) ?: return@runCatching null
-            val k = (targetPx / src.height.coerceAtLeast(1)).coerceAtLeast(1)
-            if (k == 1) src else Bitmap.createScaledBitmap(src, src.width * k, src.height * k, false)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(file.path, it) }
+            var sample = 1 // decode no larger than needed: halve while the result stays at least the target tall
+            while (bounds.outHeight / (sample * 2) >= targetPx) sample *= 2
+            val src = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching null
+            val h = src.height.coerceAtLeast(1)
+            when {
+                h > targetPx -> Bitmap.createScaledBitmap(src, (src.width * targetPx / h).coerceAtLeast(1), targetPx, true).also { if (it !== src) src.recycle() }
+                else -> (targetPx / h).coerceAtLeast(1).let { k -> if (k == 1) src else Bitmap.createScaledBitmap(src, src.width * k, h * k, false).also { src.recycle() } }
+            }
         }.getOrNull()
     }
 }

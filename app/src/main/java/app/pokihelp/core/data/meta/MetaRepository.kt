@@ -163,13 +163,14 @@ class MetaRepository(
      */
     suspend fun refreshLive(doubles: Boolean): Boolean {
         val source = live ?: return false
+        val before = withContext(Dispatchers.IO) { source.cachedLiveRankings(doubles) }?.builtAt
         val fresh = withContext(Dispatchers.IO) { source.liveRankings(doubles) }
         fresh?.let { snapshots?.record(doubles, it) } // today's ranks, kept on the phone for the movers
         liveRankings.getValue(doubles).update { old ->
             val sets = old?.format?.pokemon.orEmpty().associateBy { it.id }
             fresh?.let { l -> l.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> sets[m.id]?.copy(rank = m.rank) ?: m })) }
         }
-        if (fresh != null) runCatching { onLiveRefreshed() }
+        if (fresh != null && fresh.builtAt != before) runCatching { onLiveRefreshed() } // a real refresh, not a cache hit
         return fresh != null
     }
 
@@ -184,6 +185,10 @@ class MetaRepository(
         if (got.isEmpty()) return
         liveRankings.getValue(doubles).update { l -> l?.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> got[m.id]?.copy(rank = m.rank) ?: m })) }
     }
+
+    /** The ladder cached on disk for [doubles] while usable; never a request (the widget draws from it). */
+    suspend fun cachedLive(doubles: Boolean): LiveRankings? =
+        withContext(Dispatchers.IO) { live?.cachedLiveRankings(doubles) }?.takeIf { it.usableAt(now()) }
 
     /** Live rankings for [doubles] while still fit to show (built under 7 days ago), with the sets merged so far; null otherwise. */
     fun liveNow(doubles: Boolean): LiveRankings? = liveRankings.getValue(doubles).value?.takeIf { it.usableAt(now()) }

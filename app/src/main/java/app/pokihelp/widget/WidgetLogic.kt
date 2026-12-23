@@ -34,8 +34,24 @@ fun widgetUpdatedLine(updated: String?, today: LocalDate): String? {
     return if (age >= 2) "$base · $age days old" else base
 }
 
-/** Rows that fit: 3 for the 3x2 size, 5 from about 150 dp tall. */
-fun widgetRowCount(heightDp: Float): Int = if (heightDp >= 150f) 5 else 3
+private const val PAD_DP = 6f          // widget padding, top plus bottom
+private const val HEADER_DP = 13f       // header line at 10 sp, before font scale
+private const val GAP_DP = 2f
+private const val FOOTER_LINES = 3      // the date line and the credit on two lines, 9 sp
+private const val FOOTER_LINE_DP = 11.5f
+/** One ladder row: a 22 dp picture plus 1 dp above and below; a name at 12 sp stays inside it up to fontScale 1.5 only when taller. */
+const val ROW_DP = 24f
+
+/**
+ * How many ladder rows fit in [heightDp] once the footer (date and the whole credit) and the header are budgeted first;
+ * text in the footer grows with [fontScale]. Never under 1, never over 5.
+ */
+fun rowsThatFit(heightDp: Float, fontScale: Float = 1f): Int {
+    val fs = fontScale.coerceAtLeast(1f)
+    val fixed = PAD_DP + GAP_DP + (HEADER_DP + FOOTER_LINES * FOOTER_LINE_DP) * fs
+    val row = maxOf(ROW_DP, 12f * 1.25f * fs + 2f)
+    return ((heightDp - fixed) / row).toInt().coerceIn(1, 5)
+}
 
 /** What the widget draws: ranked rows with the credit, or the empty prompt. */
 sealed interface WidgetBody {
