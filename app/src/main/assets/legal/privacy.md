@@ -1,6 +1,6 @@
 # Privacy
 
-Effective 21 December 2026
+Effective 23 December 2026
 
 This is a plain-language description of what Wardeko does with your data. It is a draft, not legal advice.
 
