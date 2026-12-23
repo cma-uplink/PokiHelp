@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import app.pokihelp.core.designsystem.components.CardKind
@@ -196,7 +196,9 @@ fun KoOddsScreen(data: GameData) {
     val o = result?.getOrNull()
     val failed = built1 == null || built2 == null || result?.isFailure == true
     val notes = if (o != null && !noMove && !failed) oddsNotes(data, o, hits1 + hits2, st.crits, st.accuracy) else emptyList()
-    val pinned = koResultPinned(LocalConfiguration.current.screenHeightDp.toFloat(), LocalDensity.current.fontScale)
+    // The height left under the top bar, not the whole window.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val pinned = koResultPinned(maxHeight.value, LocalDensity.current.fontScale)
     Column(Modifier.fillMaxSize()) {
     // With room the result stays above the page while the rest scrolls; on a short window it is the page's first item.
     if (pinned) Box(Modifier.fillMaxWidth().padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block)) { KoResult(noMove, failed, o, notes) }
@@ -241,6 +243,7 @@ fun KoOddsScreen(data: GameData) {
         }
         // The rules note closes the page, in full.
         HonestyNote("Uses the calc's damage rules: the abilities and items it models count, others don't. Each hit uses the start HP for HP-based power, and items aren't knocked off or used up between turns except Sitrus Berry and Focus Sash.")
+    }
     }
     }
 

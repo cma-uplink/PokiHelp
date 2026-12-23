@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.feature.calc.FitText
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.SelectedEdge
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -504,7 +505,8 @@ private fun ThreatGrid(data: GameData, threats: List<ThreatSet>, selected: Strin
                                     if (species != null) SpriteSlot(species.spriteId, species.types.first(), 32.dp, contentDescription = null)
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text(th.label, style = tileStyle)
+                                    // A single long word stays whole: it shrinks to the floor, then ends in an ellipsis.
+                                    if (' ' in th.label) Text(th.label, style = tileStyle) else FitText(th.label, tileStyle)
                                     if (sp != null) Text(sp.toString(), style = t.numberDense, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant)
                                 }
                             }

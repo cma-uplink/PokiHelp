@@ -148,7 +148,7 @@ fun ItemContent(
                 PixelDivider()
             }
             // The credit sits under the list it describes.
-            item(key = "source") { best?.let { BestSourceLine(it, selectedRegulation = data.regulation) } }
+            if (best != null) item(key = "source") { BestSourceLine(best, selectedRegulation = data.regulation) }
         }
     }
 }

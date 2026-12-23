@@ -21,6 +21,10 @@ class QuizLayoutTest {
         assertEquals(2, quizColumns(4, compact = true)); assertEquals(2, quizColumns(6, compact = true)); assertEquals(6, quizColumns(6, compact = false))
     }
 
+    @Test fun anAnsweredTileIsNotClickable() {
+        assertTrue(answerTileClickable(null)); assertFalse(answerTileClickable(2.0)); assertFalse(answerTileClickable(0.0))
+    }
+
     @Test fun theOldWordsAreGone() {
         assertFalse("Not quite" in quiz || "Not quite" in drills); assertFalse("\"Correct\"" in quiz)
     }

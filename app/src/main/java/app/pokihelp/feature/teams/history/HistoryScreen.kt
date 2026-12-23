@@ -106,17 +106,16 @@ fun HistoryScreen(data: GameData, teamId: String, onCompare: (a: String, b: Stri
 
 /** Version time labels for this device: its zone and its 12/24 h setting. */
 @Composable
-internal fun rememberTimeLabel(): (Long) -> String {
+internal fun rememberTimeLabel(now: Long = remember { System.currentTimeMillis() }, zone: ZoneId = ZoneId.systemDefault()): (Long) -> String {
     val is24h = DateFormat.is24HourFormat(LocalContext.current)
-    val now = remember { System.currentTimeMillis() }
-    return remember(is24h, now) { { at -> timeLabel(at, now, ZoneId.systemDefault(), is24h) } }
+    return remember(is24h, now, zone) { { at -> timeLabel(at, now, zone, is24h) } }
 }
 
 /** The clock part of a version's time for this device, in its 12/24 h setting; the day is the card's heading. */
 @Composable
-internal fun rememberClockLabel(): (Long) -> String {
+internal fun rememberClockLabel(zone: ZoneId = ZoneId.systemDefault()): (Long) -> String {
     val is24h = DateFormat.is24HourFormat(LocalContext.current)
-    return remember(is24h) { { at -> clockLabel(at, ZoneId.systemDefault(), is24h) } }
+    return remember(is24h, zone) { { at -> clockLabel(at, zone, is24h) } }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -126,10 +125,11 @@ fun HistoryContent(
     onRestore: (TeamVersion, String) -> Unit,
     onName: (TeamVersion, String) -> Unit,
     onCompare: (a: String, b: String) -> Unit,
-    label: (Long) -> String = rememberTimeLabel(),
-    clock: (Long) -> String = rememberClockLabel(),
     now: Long = remember { System.currentTimeMillis() },
     zone: ZoneId = ZoneId.systemDefault(),
+    // The same now and zone as the day headings, so overriding one cannot split them.
+    label: (Long) -> String = rememberTimeLabel(now, zone),
+    clock: (Long) -> String = rememberClockLabel(zone),
 ) {
     var picking by rememberSaveable { mutableStateOf<String?>(null) } // the first version chosen for Compare
     var naming by rememberSaveable { mutableStateOf<String?>(null) }

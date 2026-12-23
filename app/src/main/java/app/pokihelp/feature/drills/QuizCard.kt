@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -53,6 +54,9 @@ const val RIGHT_WORD = "Right"
 const val WRONG_WORD = "Wrong"
 
 internal fun answerWord(right: Boolean): String = if (right) RIGHT_WORD else WRONG_WORD
+
+/** A tile answers only until the first answer; after it the tile is plain: not clickable, not announced as a button. */
+internal fun answerTileClickable(answer: Double?): Boolean = answer == null
 
 /** Answer columns: 2 on Compact windows (2 × 2 for a single type, 2 × 3 for a dual type), else one row of [count]. */
 internal fun quizColumns(count: Int, compact: Boolean): Int = if (compact) 2 else count
@@ -94,7 +98,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                     rowOptions.forEach { o ->
                         val correct = answer != null && o == quiz.answer
                         val wrong = answer == o && o != quiz.answer
-                        AnswerTile(o, correct, wrong, Modifier.weight(1f)) { if (answer == null) onAnswer(o) }
+                        AnswerTile(o, correct, wrong, Modifier.weight(1f), if (answerTileClickable(answer)) ({ onAnswer(o) }) else null)
                     }
                 }
             }
@@ -112,13 +116,13 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
 
 /** A c4 slab answer; after the answer the right one has a 2dp success edge and a tick, a wrong pick a 2dp error edge and a cross. Fills stay quiet. */
 @Composable
-private fun AnswerTile(option: Double, correct: Boolean, wrong: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun AnswerTile(option: Double, correct: Boolean, wrong: Boolean, modifier: Modifier, onClick: (() -> Unit)?) {
     val edge = if (correct) MaterialTheme.pokiColors.success else MaterialTheme.colorScheme.error
     PixelSurface(
         modifier.semantics {
             if (correct) stateDescription = "Right answer" else if (wrong) stateDescription = "Your answer, wrong"
         },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = onClick, tileHeight = 56.dp,
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = onClick, role = if (onClick != null) Role.Button else null, tileHeight = 56.dp,
     ) {
         if (correct || wrong) Box(Modifier.matchParentSize().border(2.dp, edge, PixelShapes.c4))
         Row(Modifier.align(Alignment.Center).padding(horizontal = Spacing.xs), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
