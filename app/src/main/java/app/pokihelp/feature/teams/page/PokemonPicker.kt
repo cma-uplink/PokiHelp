@@ -60,9 +60,11 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.LiveRankings
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TeamListFile
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -70,6 +72,7 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.LiveSourceBlock
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -94,7 +97,6 @@ import app.pokihelp.feature.dex.clearFilterGroup
 import app.pokihelp.feature.dex.filterChipLabel
 import app.pokihelp.feature.dex.asButton
 import app.pokihelp.feature.meta.regulationNote
-import app.pokihelp.feature.pro.monthText
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.designsystem.components.StatusBadge
@@ -111,8 +113,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What other players bring: the ladder's [usage] and the tournaments' [teams]. Either may be missing. */
-data class PickerSources(val doubles: Boolean = true, val usage: UsageFile? = null, val teams: TeamListFile? = null)
+/**
+ * What other players bring: the ladder's [usage] file, the tournaments' [teams], and [live] ladder ranks for this format while
+ * they are fit to show (MetaRepository.liveNow): those drive the "Used" order and its source note. Any may be missing.
+ */
+data class PickerSources(val doubles: Boolean = true, val usage: UsageFile? = null, val teams: TeamListFile? = null, val live: LiveRankings? = null)
+
+/** The usage the picker's orders read: live ranks when shown, else the file's format. */
+internal val PickerSources.usageFormat: UsageFormat? get() = live?.format ?: if (doubles) usage?.doubles else usage?.singles
 
 private enum class PickerSheet { ORDER, FILTERS, INFO, TYPE, MOVE, ABILITY }
 
@@ -155,7 +163,8 @@ internal fun PokemonPicker(
     val pool = remember(roster, slots) { pickable(roster, slots) }
     // The likely best ones first, which is quick, then everyone.
     // Sample numbers never weigh in: only real use counts.
-    val shares = remember(sources) { if (sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageShares(sources.usageFormat) }
+    // Live ranks weigh in by rank; a change to live sets alone leaves the shares, and so the worked-out order, as they are.
+    val shares = remember(sources) { if (sources.live == null && sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageShares(sources.usageFormat) }
     val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index, shares) {
         value = Load.Loading
         if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit, shares) { ensureActive() } }
@@ -166,6 +175,7 @@ internal fun PokemonPicker(
     LaunchedEffect(fitsReady, list.canScrollBackward) { if (fitsReady != null && !list.canScrollBackward) fitsShown = fitsReady }
 
     val used = remember(sources) { usedNumbers(sources.usageFormat) }
+    val rankOnly = sources.usageFormat?.rankOnly == true // live ranks: no shares, so "Most used" says rank
     val teams = sources.teams?.takeIf { sources.doubles && it.regulation == data.regulation }
     val beside = remember(slots, index) { slots.filterIndexed { i, _ -> i != index }.mapNotNull { it.speciesId } }
     val withThese = worked(teams, beside, work = teams?.let { t -> { withTheseOrder(t, data.regulation, beside) } })
@@ -213,7 +223,7 @@ internal fun PokemonPicker(
                 }
             }
             // Only the Order row goes while the list is scrolled; the source line stays, so the numbers always name where they come from.
-            if (!list.canScrollBackward) OrderRow(order) { sheet = PickerSheet.ORDER }
+            if (!list.canScrollBackward) OrderRow(order, rankOnly) { sheet = PickerSheet.ORDER }
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 when (order) {
                     PickSort.FITS -> FitsStatus(fits)
@@ -260,14 +270,14 @@ internal fun PokemonPicker(
     val add: (String) -> Unit = { query = addFilter(query, it, data); sheet = null }
     when (sheet) {
         PickerSheet.ORDER -> ActionSheet("Order", PickSort.entries.map { o ->
-            choiceAction(o.label, o == order, if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, o.detail) { order = o; scope.launch { list.scrollToItem(0) } }
+            choiceAction(o.label, o == order, if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, o.detailFor(rankOnly)) { order = o; scope.launch { list.scrollToItem(0) } }
         }) { if (sheet == PickerSheet.ORDER) sheet = null }
         PickerSheet.FILTERS -> PickerFiltersSheet(
             order, { order = it; scope.launch { list.scrollToItem(0) } }, mine, { mine = it },
             typeNames.joinToString(", ") { it.replaceFirstChar(Char::uppercase) }.ifEmpty { "Any" }, { sheet = PickerSheet.TYPE },
             moveOn.takeIf { it.isNotEmpty() }?.let { filterChipLabel(FilterGroup.MOVE, parsed.filters) } ?: "Any", { sheet = PickerSheet.MOVE },
             abilityOn.takeIf { it.isNotEmpty() }?.let { filterChipLabel(FilterGroup.ABILITY, parsed.filters) } ?: "Any", { sheet = PickerSheet.ABILITY },
-            clearFilters.takeIf { filterCount > 0 }, { sheet = null },
+            clearFilters.takeIf { filterCount > 0 }, { sheet = null }, rankOnly = rankOnly,
         )
         PickerSheet.INFO -> PixelBottomSheet({ sheet = null }, title = "How points work") {
             Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) { FitsInfo(fits) }
@@ -287,8 +297,6 @@ internal fun PokemonPicker(
     }
 }
 
-private val PickerSources.usageFormat get() = if (doubles) usage?.doubles else usage?.singles
-
 private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
 
 /** An active filter, removed by a tap: a cross and its name. */
@@ -298,7 +306,7 @@ private fun RemovableChip(label: String, onRemove: () -> Unit) =
 
 /** "Order", the current order as a 48 dp button that opens the list of orders, and what the number at the end of each row is. */
 @Composable
-private fun OrderRow(order: PickSort, onOpen: () -> Unit) {
+private fun OrderRow(order: PickSort, rankOnly: Boolean, onOpen: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -310,7 +318,7 @@ private fun OrderRow(order: PickSort, onOpen: () -> Unit) {
                 OneLineText(order.label, Modifier.weight(1f, fill = false), MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
                 PixelIcon(PixelIcons.chevronDown, null)
             }
-            OneLineText(pickerValueHead(order), style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant)
+            OneLineText(pickerValueHead(order, rankOnly), style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.outline))
     }
@@ -373,7 +381,7 @@ private fun SourceNote(source: String, note: String) {
 @Composable
 private fun FitsInfo(fits: Load<*>) = InfoText(
     when (fits) {
-        is Load.Ready -> "Points it adds to your team, with a typical set or your own from My Pokémon. Well-played Pokémon and different ways to fill a need come a little earlier."
+        is Load.Ready -> "Points it adds to your team, with a typical set or your own from My Pokémon. Sorted by points. On a tie, well-played Pokémon and other ways to fill a need come first."
         Load.Failed -> "$UNAVAILABLE Sorted by number."
         else -> "Working out who fits your team. Sorted by number until then."
     },
@@ -385,12 +393,13 @@ private fun FitsStatus(fits: Load<*>) { if (fits !is Load.Ready) FitsInfo(fits) 
 
 @Composable
 private fun UsedInfo(sources: PickerSources, regulation: String) {
-    val file = sources.usage
-    val format = sources.usageFormat
-    if (file == null || format == null) { InfoText("There are no usage numbers for ${if (sources.doubles) "Doubles" else "Singles"} yet."); return }
-    if (file.label == SAMPLE_LABEL) { SampleTag(label = SAMPLE_LABEL); return }
-    InfoText("Share of ${if (sources.doubles) "Doubles" else "Singles"} ladder teams. ${file.label}, ${monthText(format.month)}.")
-    regulationNote(format, regulation)?.let { InfoText(it) }
+    when (val note = pickerUsedNote(sources)) {
+        // Live ranks: the exact credit, linked to their site, and no regulation beside it (Q16).
+        is UsedNote.Live -> { InfoText(note.text); LiveSourceBlock(note.lines) }
+        is UsedNote.File -> { InfoText(note.text); regulationNote(note.format, regulation)?.let { InfoText(it) } }
+        UsedNote.Sample -> SampleTag(label = SAMPLE_LABEL)
+        is UsedNote.None -> InfoText(note.text)
+    }
 }
 
 @Composable

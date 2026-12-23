@@ -160,8 +160,8 @@ internal fun LinkSettingRow(
     }
 }
 
-/** Both features in one note (SE2): today's two disabled rows merged. */
-internal val COMING_LATER_LINES = listOf("Notifications: regulation and data alerts", "Backup & sync: keep your teams across devices")
+/** What is still to come: alerts are live now, so only backup is left. */
+internal val COMING_LATER_LINES = listOf("Backup & sync: keep your teams across devices")
 
 @Composable
 internal fun ComingLaterNote(lines: List<String> = COMING_LATER_LINES) {

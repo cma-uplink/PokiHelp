@@ -49,5 +49,17 @@ jobs:
           V="${TAG#v}"
           cp app/build/outputs/apk/release/app-release.apk "Wardeko-$V.apk"
           awk -v v="$V" '/^## /{p=($2==v); next} p' CHANGELOG.md > notes.md
-          gh release create "$TAG" "Wardeko-$V.apk" --repo "$REPO" --title "Wardeko $V" --notes-file notes.md
+          # update.json: what the app reads first (no API quota). versionCode matches app/build.gradle.kts.
+          IFS=. read -r MA MI PA <<< "$V"
+          [ "$((10#$MI))" -le 99 ] && [ "$((10#$PA))" -le 99 ] || { echo "minor and patch must be 0..99"; exit 1; }
+          CODE=$((10#$MA * 10000 + 10#$MI * 100 + 10#$PA))
+          SHA=$(sha256sum "Wardeko-$V.apk" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "Wardeko-$V.apk")
+          jq -n --arg v "$V" --argjson code "$CODE" --rawfile notes notes.md \
+            --arg url "https://github.com/$REPO/releases/download/$TAG/Wardeko-$V.apk" \
+            --argjson size "$SIZE" --arg sha "$SHA" \
+            '{versionName: $v, versionCode: $code, notes: ($notes | sub("\\s+$"; "")), apkUrl: $url, apkSize: $size, sha256: $sha}' > update.json
+          jq -e --arg v "$V" --argjson code "$CODE" \
+            '.versionName == $v and .versionCode == $code and (.notes | length > 0) and (.apkUrl | endswith(".apk")) and .apkSize > 0 and (.sha256 | test("^[0-9a-f]{64}$"))' update.json
+          gh release create "$TAG" "Wardeko-$V.apk" update.json --repo "$REPO" --title "Wardeko $V" --notes-file notes.md
           rm -f "$RUNNER_TEMP/release.p12"

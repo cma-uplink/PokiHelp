@@ -24,12 +24,18 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Offline-pictures status. [saved] of [total] counts forms, normal and shiny (see [SpriteShelf.progress]); [bytes] is the saved
  * files' size; [extraBytes] is about what the HOME renders not saved yet would add, which only Download now fetches.
+ * [bytesPerSec]: the running pass's speed, 0 when unknown or stopped. [waitingForWifi]: the automatic pass has work left but
+ * waits because the network is metered. [metered]: the network was metered when this was shown (Download now uses mobile data).
  */
-data class SpriteProgress(val saved: Int = 0, val total: Int = 0, val bytes: Long = 0, val running: Boolean = false, val extraBytes: Long = 0)
+data class SpriteProgress(
+    val saved: Int = 0, val total: Int = 0, val bytes: Long = 0, val running: Boolean = false, val extraBytes: Long = 0,
+    val bytesPerSec: Long = 0, val waitingForWifi: Boolean = false, val metered: Boolean = false,
+)
 
 enum class NetworkKind { None, Metered, Unmetered }
 
@@ -63,8 +69,22 @@ internal const val KNOWN_ID = "pikachu"
 internal const val FIRST_RETRY_MS = 30_000L
 internal const val MAX_RETRY_MS = 30 * 60_000L
 
-/** How a pass ended. [Stopped]: the network, the failure cap or an error cut it short, so it isn't finished. */
-internal enum class PassEnd { Complete, SomeFailed, Stopped }
+/**
+ * The wait after a pass that stopped early but saved at least [QUICK_RETRY_MIN_SAVED] pictures: the server answers, so a short
+ * drop on a phone network ends soon. A pass that saved fewer (a server letting one request through now and then) waits as
+ * usual, so the quick retries never send more failures than pictures.
+ */
+internal const val QUICK_RETRY_MS = 5_000L
+internal const val QUICK_RETRY_MIN_SAVED = MAX_FAILURES_IN_A_ROW
+
+/** The speed shows once a pass has run this long, so the first picture or two don't swing the time left. */
+internal const val SPEED_AFTER_MS = 1_000L
+
+/**
+ * How a pass ended. [Stopped]: the network, the failure cap or an error cut it short, so it isn't finished. [WaitingForWifi]:
+ * the automatic pass has work left on a metered network; only a network change (or the app opening again) starts it.
+ */
+internal enum class PassEnd { Complete, SomeFailed, Stopped, WaitingForWifi }
 
 /** The data's sprite ids plus the base forms the Mega stand-ins draw (some, like Darkrai, are not in the Champions data). */
 internal fun neededIds(data: GameData): List<String> =
@@ -83,25 +103,44 @@ class SpriteDownloader(
     private val fetcher: SpriteFetcher,
     private val network: NetworkCheck,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** A clock that only goes forward, in ms, for the speed. */
+    private val ticks: () -> Long = { System.nanoTime() / 1_000_000 },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val _progress = MutableStateFlow(SpriteProgress())
     val progress: StateFlow<SpriteProgress> = _progress.asStateFlow()
     private val nowTaps = MutableStateFlow(0)
     private var handledTaps = 0
+    private val stopped = MutableStateFlow(false)
+    /** Pictures the last pass saved: a pass that stopped early after saving some tries again soon. */
+    private val savedLastPass = AtomicInteger()
 
-    /** Settings "Download now": passes take everything on any network until one finishes. */
-    fun downloadNow() = nowTaps.update { it + 1 }
+    /** Settings "Download now": passes take everything on any network until one finishes. Also ends a [stop]. */
+    fun downloadNow() {
+        stopped.value = false
+        nowTaps.update { it + 1 }
+    }
+
+    /** Settings "Stop": ends the running pass, Download now's included; nothing more is fetched until Download now or the app opens again. */
+    fun stop() { stopped.value = true }
 
     /**
      * Collect for the app's lifetime. Starts when the app first comes to the foreground ([open]); then one pass per data
      * change, network change (becoming validated too) or Download-now tap. A pass that stopped early runs again when the
-     * app comes back, or after a growing delay while it stays open. An error ends the pass, never the loop.
+     * app comes back, or after a growing delay while it stays open (a short one when it saved pictures). An error ends the
+     * pass, never the loop. [stop] holds everything until Download now or the app opens again.
      */
     suspend fun runInBackground(data: Flow<GameData?>, open: StateFlow<Boolean>) {
         open.first { it }
         // distinct: capability callbacks (signal strength and the like) fire often and must not restart passes
-        combine(data.filterNotNull(), nowTaps, network.changes().distinctUntilChanged()) { d, taps, _ -> d to taps }.collectLatest { (d, taps) ->
+        combine(data.filterNotNull(), nowTaps, network.changes().distinctUntilChanged(), stopped) { d, taps, _, stop -> Triple(d, taps, stop) }.collectLatest { (d, taps, stop) ->
+            if (stop) {
+                handledTaps = taps // Stop ends Download now too
+                open.first { !it }
+                open.first { it }
+                stopped.value = false // reopened: this restarts the loop
+                return@collectLatest
+            }
             var wait = FIRST_RETRY_MS
             while (true) {
                 if (network.current().kind != NetworkKind.None) Sprites.retries.update { it + 1 }
@@ -115,11 +154,16 @@ class SpriteDownloader(
                 }
                 // Only a pass that ran to its end uses the tap up: a network change or a stop leaves it manual.
                 if (manual && end != PassEnd.Stopped) handledTaps = taps
-                if (end == PassEnd.Complete) {
+                if (end == PassEnd.Complete || end == PassEnd.WaitingForWifi) {
+                    // Waiting for Wi-Fi: no retries on a timer; the network change that brings Wi-Fi restarts this loop.
                     open.first { !it }
                     open.first { it } // reopened: 404s may be due by now
                     wait = FIRST_RETRY_MS
-                } else if (cameBack(open, wait)) wait = FIRST_RETRY_MS else wait = minOf(wait * 2, MAX_RETRY_MS)
+                } else {
+                    // A pass that saved pictures met a short drop, not a dead server: try again soon, and the wait starts over.
+                    val quick = savedLastPass.get() >= QUICK_RETRY_MIN_SAVED
+                    wait = if (cameBack(open, if (quick) QUICK_RETRY_MS else wait) || quick) FIRST_RETRY_MS else minOf(wait * 2, MAX_RETRY_MS)
+                }
             }
         }
     }
@@ -137,11 +181,25 @@ class SpriteDownloader(
     internal suspend fun pass(data: GameData, manual: Boolean): PassEnd = passLock.withLock { passLocked(data, manual) }
 
     private suspend fun passLocked(data: GameData, manual: Boolean): PassEnd = withContext(io) {
+        savedLastPass.set(0)
         store.deleteParts()
         val shelf = store.shelf(neededIds(data), data.dataVersion, now())
-        fun show(running: Boolean) { _progress.value = shelf.progress(full = manual, running = running) }
+        val savedBytes = AtomicLong()
+        val startedAt = AtomicLong(-1) // the first show(true), before any worker starts
+        fun show(running: Boolean) {
+            val metered = network.current().kind == NetworkKind.Metered
+            if (running) startedAt.compareAndSet(-1, ticks())
+            val ran = if (running) ticks() - startedAt.get() else 0L
+            val speed = if (ran >= SPEED_AFTER_MS) savedBytes.get() * 1000 / ran else 0L
+            _progress.value = shelf.progress(full = manual, running = running).copy(bytesPerSec = speed, metered = metered)
+        }
         show(false)
         if (shelf.done(manual)) return@withContext PassEnd.Complete
+        if (!manual && network.current().kind == NetworkKind.Metered) {
+            // The automatic pass is Wi-Fi only: say so, and leave mobile data to Download now.
+            _progress.update { it.copy(waitingForWifi = true) }
+            return@withContext PassEnd.WaitingForWifi
+        }
         val failuresInARow = AtomicInteger()
         fun goOn() = failuresInARow.get() < MAX_FAILURES_IN_A_ROW && allowed(manual)
         val showdown = KnownFile()
@@ -160,6 +218,8 @@ class SpriteDownloader(
                                 val r = fetcher.fetch(set.url(id))
                                 if (r is SpriteFetch.Body && store.save(set, id, r.bytes)) {
                                     shelf.onSaved(set, id, r.bytes.size)
+                                    savedBytes.addAndGet(r.bytes.size.toLong())
+                                    savedLastPass.incrementAndGet()
                                     failuresInARow.set(0)
                                 } else if (r is SpriteFetch.NotFound && showdown.answers()) {
                                     // Says nothing about the connection, so it leaves the failure count alone.

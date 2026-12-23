@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.18.0
+- Updates now happen inside the app. Tap Update now and the new version downloads right there, with a moving percentage, how many MB are done and the time left. Then tap Restart & update and Wardeko installs it and keeps your teams. The first time, Android asks once to let Wardeko install its own updates. Every download is checked before it installs: the file's fingerprint, that it is signed by the same key as your current Wardeko, and that it really is a newer version. If any check fails, nothing installs. This is the last update you need to download from GitHub by hand.
+- The update check now works on mobile data too. It reads a small file from the release instead of a service that limits how often a phone network can ask.
+- A new update window, with Wardeko and the list of what's new. It also offers Later and Skip this version, and a link to the release page if something goes wrong.
+- Alerts, all off until you turn them on in Settings, Alerts: a new version, a new regulation starting, big ladder moves of your favourites and team Pokémon (plus a Monday summary), and a new top threat that a saved team has no answer to. Wardeko checks about every 12 hours, using the same public files the app already downloads. Each alert names where its data comes from and when.
+- A Meta now home-screen widget: today's top Pokémon for your format, with the date and the data source. Tap a Pokémon to open it, or anywhere else to open Meta.
+- Saving pictures for offline use shows a progress bar, the percentage, how many are done, the MB and the time left. You can stop it, download now on any network, or wait for Wi-Fi. It no longer slows to a crawl on mobile data.
+- Check data never sits on "Checking…": it gives an answer within 20 seconds.
+- The first time you open the app it asks whether you want the Default or the Pro view, with a small preview of each so you can see the difference. You can change it any time in Settings.
+- Better set tips: abilities and natures follow what players really use (for example Supreme Overlord for Kingambit in Singles, Defiant in Doubles, Bold for Farigiraf). An empty set no longer borrows moves it doesn't have, and "Fits my team" is sorted by the points shown.
+
 ## 0.17.0
 - Doubles is now the default format. The first time you open the app it asks which battles you play most (Doubles is picked already), and you can change it any time in Settings, Default format. Updating from an older version keeps your choice and skips the question.
 - Save every Pokémon picture for offline use: a new install offers to download them all at once (about 18 MB), or later on Wi-Fi only.

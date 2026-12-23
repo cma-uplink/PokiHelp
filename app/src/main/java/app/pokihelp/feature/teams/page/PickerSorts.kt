@@ -3,7 +3,10 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.LiveSourceLines
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.usageWeight
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.brain.FieldKind
@@ -22,6 +25,8 @@ import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.diffReasons
 import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.matchSpecies
+import app.pokihelp.feature.meta.liveHeaderLines
+import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.brainui.gainText
 import java.util.Locale
 import kotlin.math.sqrt
@@ -29,10 +34,15 @@ import kotlin.math.sqrt
 /** The picker's orders (team page spec 5). The last three are facts about what others play, never advice. */
 enum class PickSort(val label: String, val detail: String) {
     FITS("Fits my team", "What your team still needs"),
-    USED("Most used", "Share of ladder teams"),
+    USED("Most used", "Share of ladder teams"), // the Smogon file's shares; live ranks say so ([detailFor])
     WITH_THESE("Most used with these", "Tournament teams that share Pokémon with yours"),
     WIN_RATE("Win rate", "Tournament teams that hold it"),
 }
+
+/** [PickSort.detail], except "Most used" on live ranks ([rankOnly]): those have no shares, only places. */
+fun PickSort.detailFor(rankOnly: Boolean): String = if (this == PickSort.USED && rankOnly) LIVE_USED_DETAIL else detail
+
+const val LIVE_USED_DETAIL = "Rank on the live ladder"
 
 /** What one row shows in an order: the [value] column and up to two [notes] under the types. */
 data class PickNumber(val value: String, val notes: List<Reason> = emptyList())
@@ -61,12 +71,12 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
  * (a third member weak to one type pays [THIRD_WEAK_COST] more, twice for 4×, and its notes say so), and Trick Room counts only
  * when the other five already have two slow Pokémon (the grade lets the setter itself be the second, and a fast team gains
  * nothing from it).
- * The order (not the number shown) then gives two more things their due. Being played: a Pokémon that fills a need gets up to
- * half its points again from its ladder [usage] share (8 × the square root of the share), so a proven one beats a rare one that
- * fills the need slightly better. Variety: after two picks whose main reason is the same need (speed control, Fake Out, the same
- * weakness...), each further one ranks 8 points lower per pick already shown for it, so the top offers different ways to fix the team.
- * Other forms of a Pokémon come after the first form. [limit] works out only that many of My Pokémon and of the others, the
- * likely best ones: about a tenth of the time. CPU work: call it off the main thread.
+ * The order follows the points shown ([shownPoints]), so a row never sits above one that shows more (0.18.0). Only rows that
+ * show the same points are ordered by more ([fitOrder]): being played (a Pokémon that fills a need gets up to half its points
+ * again from its ladder [usage] share, 8 × the square root of the share) and variety (after two rows whose main reason is the
+ * same need, each further one ranks 8 points lower per row already shown for it), then first forms before other forms of the
+ * same Pokémon. [limit] works out only that many of My Pokémon and of the others, the likely best ones: about a tenth of the time.
+ * CPU work: call it off the main thread.
  */
 fun fitNumbers(
     brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = Int.MAX_VALUE, usage: Map<String, Double> = emptyMap(), checkCancel: () -> Unit,
@@ -96,28 +106,45 @@ fun fitNumbers(
         val reasons = (head.take(if (sharedWeak > 0) 1 else 2) + listOfNotNull(costOf(m, others))).take(2) // a third weakness always says so
         val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(usage[m.species.id] ?: 0.0)) else 0.0
         FitRow(m.species, gain, gain + proven, reasons)
-    }.sortedWith(compareBy({ -it.rank }, { it.species.id }))
-    val seen = HashSet<Int>()
-    val (first, more) = rows.partition { seen.add(it.species.num) }
-    return (varied(first) + more).associate { r -> r.species.id to PickNumber(gainText(r.gain), r.reasons) }
+    }
+    return fitOrder(rows).associate { r -> r.species.id to PickNumber(gainText(r.gain), r.reasons) }
 }
 
-private class FitRow(val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>) {
+/**
+ * [rows] in the order "Fits my team" shows them: by the points they show ([shownPoints]); among rows that show the same, by
+ * rank (points plus the proven bonus) less the variety cost ([varied]), then first forms before other forms, then by id.
+ */
+internal fun fitOrder(rows: List<FitRow>): List<FitRow> {
+    val byRank = rows.sortedWith(compareBy({ -it.rank }, { it.species.id }))
+    val seen = HashSet<Int>()
+    val firstForms = byRank.filterTo(HashSet()) { seen.add(it.species.num) } // the best-ranked form of each dex number
+    return varied(byRank, firstForms)
+}
+
+/** The points a row shows ([gainText]) as a number, so rows that read the same are equal: "+7.5" is 7.5, "−1" is −1. */
+internal fun shownPoints(gain: Double): Double = gainText(gain).replace('−', '-').removePrefix("+").toDouble()
+
+/** One "Fits my team" row: the [gain] it shows, the [rank] that breaks ties (gain plus the proven bonus) and its [reasons]. */
+internal class FitRow(val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>) {
     /** The need its main reason fills: "speed" for any speed control, "weak:Ground", "fakeout"... */
     val need: String = reasons.first().key.split(':').let { p -> if (p[0] in SUBJECT_NEEDS) "${p[0]}:${p.getOrElse(1) { "" }}" else p[0] }
+    val shown = shownPoints(gain)
 }
 
 /** Reasons whose subject is part of the need: another weakness or another threat is another need. */
 private val SUBJECT_NEEDS = setOf("weak", "threat", "field", "gap")
 
-/** [rows] (best first) picked one at a time; a need already shown twice costs 8 points per earlier pick that showed it. */
-private fun varied(rows: List<FitRow>): List<FitRow> {
+/**
+ * [rows] picked one at a time by the points they show; among rows that show the same, by rank less the variety cost (a need
+ * already shown twice costs 8 points per earlier pick that showed it), then [firstForms] before other forms.
+ */
+private fun varied(rows: List<FitRow>, firstForms: Set<FitRow>): List<FitRow> {
     val left = rows.toMutableList()
     val shown = HashMap<String, Int>()
     val out = ArrayList<FitRow>(rows.size)
     fun cost(r: FitRow) = (shown[r.need] ?: 0).let { n -> if (n >= 2) 8.0 * (n - 1) else 0.0 }
     while (left.isNotEmpty()) {
-        val next = left.minWith(compareBy({ -(it.rank - cost(it)) }, { it.species.id }))
+        val next = left.minWith(compareBy({ -it.shown }, { -(it.rank - cost(it)) }, { if (it in firstForms) 0 else 1 }, { it.species.id }))
         left.remove(next)
         out += next
         shown.merge(next.need, 1, Int::plus)
@@ -125,9 +152,35 @@ private fun varied(rows: List<FitRow>): List<FitRow> {
     return out
 }
 
-/** Ladder usage share (0..1) per team Pokémon; a Mega counts with the Pokémon that holds its stone: no team has both. */
+/**
+ * Ladder usage share (0..1) per team Pokémon; a Mega counts with the Pokémon that holds its stone: no team has both. Live ranks
+ * have no shares, so each counts its [usageWeight] (1 / (rank + 1)): a prior for the order, never shown.
+ */
 fun usageShares(format: UsageFormat?): Map<String, Double> =
-    format?.pokemon.orEmpty().groupBy { it.base ?: it.id }.mapValues { (_, forms) -> forms.sumOf { it.usage } }
+    format?.pokemon.orEmpty().groupBy { it.base ?: it.id }.mapValues { (_, forms) -> forms.sumOf { usageWeight(it, format) } }
+
+/** Where the picker's "Used" order comes from, for its info sheet ([pickerUsedNote]). */
+sealed interface UsedNote {
+    /** Live ladder ranks: [text], then the exact credit (linked) and "Doubles · updated 22 Dec 2026" ([lines]). */
+    data class Live(val text: String, val lines: LiveSourceLines) : UsedNote
+    /** The usage file: "Share of Doubles ladder teams. Smogon, Nov 2026." */
+    data class File(val text: String, val format: UsageFormat) : UsedNote
+    data object Sample : UsedNote
+    data class None(val text: String) : UsedNote
+}
+
+/** The "Used" order's source: live ranks when they are shown for the format, else the usage file under its own label and month. */
+fun pickerUsedNote(sources: PickerSources): UsedNote {
+    val formatName = if (sources.doubles) "Doubles" else "Singles"
+    sources.live?.let { return UsedNote.Live("Ranked by the live $formatName ladder.", liveHeaderLines(it.updated, sources.doubles)) }
+    val file = sources.usage
+    val format = sources.usageFormat
+    return when {
+        file == null || format == null -> UsedNote.None("There are no usage numbers for $formatName yet.")
+        file.label == SAMPLE_LABEL -> UsedNote.Sample
+        else -> UsedNote.File("Share of $formatName ladder teams. ${file.label}, ${monthText(format.month)}.", format)
+    }
+}
 
 /**
  * What a third weak member costs in the picker, per type, for a 2× weakness; a 4× one costs twice this. The grade's Type balance
@@ -187,8 +240,14 @@ internal fun needMet(r: Reason, m: Member, others: List<Member>, data: GameData)
     return r.copy(text = text, tone = Tone.GOOD)
 }
 
-/** Ladder usage per team Pokémon, most used first. A Mega is counted with the Pokémon that holds its stone: no team has both. */
-fun usedNumbers(format: UsageFormat?): Map<String, PickNumber> =
-    usageShares(format).entries.sortedWith(compareBy({ -it.value }, { it.key })).associate { (id, share) -> id to PickNumber(percent(share)) }
+/**
+ * Ladder usage per team Pokémon, most used first. A Mega is counted with the Pokémon that holds its stone: no team has both.
+ * Live ranks have no shares: each shows its best rank ("#3") instead.
+ */
+fun usedNumbers(format: UsageFormat?): Map<String, PickNumber> {
+    if (format?.rankOnly == true) return format.pokemon.groupBy { it.base ?: it.id }.mapValues { (_, forms) -> forms.minOf { it.rank } }
+        .entries.sortedWith(compareBy({ it.value }, { it.key })).associate { (id, rank) -> id to PickNumber("#$rank") }
+    return usageShares(format).entries.sortedWith(compareBy({ -it.value }, { it.key })).associate { (id, share) -> id to PickNumber(percent(share)) }
+}
 
 internal fun percent(share: Double): String = String.format(Locale.ROOT, "%.1f%%", share * 100)

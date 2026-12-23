@@ -25,8 +25,28 @@ class RoleBuildTest {
 
     @Test fun usageSpreadComesFirst() {
         val a = usageBrain().buildFor(six(mon("farigiraf", "trickroom", "helpinghand", "psychic", "protect", ability = "armortail")), 0)
-        assertEquals(Nature.CALM, a.nature); assertEquals(Stats(31, 0, 15, 0, 20, 0), a.sp) // Smogon Reg M-C top spread, 5%
-        assertTrue(a.spReasons.first().text.startsWith("Most used spread"))
+        // 0.18.0 B2: the most used nature (Bold, 11% summed), then its top spread; the Calm spread tops the list at 5% alone.
+        assertEquals(Nature.BOLD, a.nature); assertEquals(Stats(32, 0, 20, 0, 14, 0), a.sp)
+        assertEquals("Bold's most used spread: 3% of sets", a.spReasons.first().text)
+    }
+
+    @Test fun usageNatureIsTheMostUsedNatureNotTheTopSpread() { // 0.18.0 B2
+        val slot = mon("farigiraf", "trickroom", "helpinghand", "psychic", "protect", ability = "armortail")
+        val a = usageBrain().buildFor(six(slot), 0)
+        assertEquals(Nature.BOLD, a.nature)                 // Bold 11.3% summed vs Calm 5.05% (Smogon Reg M-C Nov 2026)
+        assertEquals(Stats(32, 0, 20, 0, 14, 0), a.sp)      // Bold's top listed spread
+        assertEquals("Most used nature: Bold, 11% of sets", a.natureReasons.first().text)
+        // Tips and the popular facts on the same card agree.
+        assertEquals(a.nature, usageBrain().builds.usageOf(slot)!!.natures.first().first)
+    }
+
+    @Test fun aLiveShapedRowTakesItsTopNature() { // 0.18.0 B2: Battle Data Doubles, 23 Dec 2026
+        val row = SlotUsage(emptyList(), emptyList(), emptyList(), listOf(Nature.BOLD to 0.289, Nature.CALM to 0.213),
+            listOf(Nature.CALM to Stats(31, 0, 15, 0, 20, 0), Nature.BOLD to Stats(29, 0, 14, 0, 23, 0)), live = true, source = "Test", pairingGuessed = false)
+        val adv = BuildAdvisor(data, true, brain().threats, usageFor = { row })
+        val slot = mon("farigiraf", "trickroom", "helpinghand", "psychic", "protect", ability = "armortail")
+        val p = adv.completeBuild(slot, slot.moves.mapNotNull { it?.let(data.movesById::get) }, adv.needs(emptyList()))
+        assertEquals(Nature.BOLD, p.slot.nature); assertEquals(Stats(29, 0, 14, 0, 23, 0), p.slot.sp)
     }
 
     @Test fun attackerSpeedAlwaysNamesATarget() = brain().roster.filter { it.baseStats.atk >= 110 || it.baseStats.spa >= 110 }.take(25).forEach { s ->

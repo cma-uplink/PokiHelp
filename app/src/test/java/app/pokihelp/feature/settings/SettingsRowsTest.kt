@@ -19,8 +19,7 @@ class SettingsRowsTest {
         assertFalse(actionBeside(304f, 110f, 1f))
         assertFalse(actionBeside(304f, 92f, 1.3f))
     }
-    @Test fun comingLaterKeepsBothFeatures() = assertEquals(
-        listOf("Notifications: regulation and data alerts", "Backup & sync: keep your teams across devices"), COMING_LATER_LINES)
+    @Test fun comingLaterKeepsOnlyBackup() = assertEquals(listOf("Backup & sync: keep your teams across devices"), COMING_LATER_LINES)
     @Test fun rowsUseTheAppTypography() =
         assertFalse("MaterialTheme.typography" in File("src/main/java/app/pokihelp/feature/settings/SettingsRows.kt").readText())
 }

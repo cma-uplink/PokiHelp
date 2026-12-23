@@ -18,6 +18,18 @@ class PreferencesFirstRunTest {
         p.markFirstRunDoneForUpgrade()
         assertEquals(true, p.formatAsked.first())
         assertEquals(true, p.picturesOffered.first())
+        assertEquals(true, p.viewAsked.first())
+        assertEquals(false, p.proMode.first()) // the upgrade skip leaves the view as it was
+    }
+
+    @Test fun viewPickWritesProModeAndTheFlag() = runBlocking {
+        val p = Preferences(tempPrefsStore())
+        assertEquals(false, p.viewAsked.first())
+        p.setViewChoice(true)
+        assertEquals(true, p.viewAsked.first())
+        assertEquals(true, p.proMode.first())
+        p.setViewChoice(false)
+        assertEquals(false, p.proMode.first())
     }
 
     @Test fun upgradeMarkChangesNothingOnceFirstRunStarted() = runBlocking {

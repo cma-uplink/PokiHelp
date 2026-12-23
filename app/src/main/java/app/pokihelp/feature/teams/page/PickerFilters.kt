@@ -30,10 +30,10 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.teams.PickerField
 
-/** The head of the picker's value column: what the number at the end of each row is, per order. */
-internal fun pickerValueHead(order: PickSort): String = when (order) {
+/** The head of the picker's value column: what the number at the end of each row is, per order. [rankOnly]: live ranks, no shares. */
+internal fun pickerValueHead(order: PickSort, rankOnly: Boolean = false): String = when (order) {
     PickSort.FITS -> "Points it adds"
-    PickSort.USED -> "Share"
+    PickSort.USED -> if (rankOnly) "Rank" else "Share"
     PickSort.WITH_THESE -> "Teams"
     PickSort.WIN_RATE -> "Win rate"
 }
@@ -44,11 +44,12 @@ internal fun bestFitShown(fitsOrder: Boolean, ready: Boolean, shownIsReady: Bool
 /** How many filters are on: My Pokémon, the types, and the filters typed into the search. */
 internal fun pickerFilterCount(mine: Boolean, types: Int, queryFilters: Int): Int = (if (mine) 1 else 0) + types + queryFilters
 
-/** The order, My Pokémon and the type, move and ability filters in one sheet. [onClear] is null while no filter is on. */
+/** The order, My Pokémon and the type, move and ability filters in one sheet. [onClear] is null while no filter is on. [rankOnly]: live ranks. */
 @Composable
 internal fun PickerFiltersSheet(
     order: PickSort, onOrder: (PickSort) -> Unit, mine: Boolean, onMine: (Boolean) -> Unit, typesLabel: String, onTypes: () -> Unit,
     moveLabel: String, onMove: () -> Unit, abilityLabel: String, onAbility: () -> Unit, onClear: (() -> Unit)?, onDismiss: () -> Unit,
+    rankOnly: Boolean = false,
 ) = PixelBottomSheet(onDismiss, title = "Filters") {
     val c = MaterialTheme.colorScheme
     Column(
@@ -66,7 +67,7 @@ internal fun PickerFiltersSheet(
                     if (o == order) PixelIcon(PixelIcons.check, null, tint = c.onSurface) else PixelIcon(if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, null, tint = c.onSurfaceVariant)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(o.label, style = MaterialTheme.pokiType.cardTitle)
-                        Text(o.detail, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                        Text(o.detailFor(rankOnly), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                     }
                 }
             }

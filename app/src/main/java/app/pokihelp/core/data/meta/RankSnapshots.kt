@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.meta
 
+import app.pokihelp.core.notify.placesMoved
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -87,13 +88,11 @@ fun liveMovers(current: LiveRankings, snapshots: List<RankSnapshot>): LiveMovers
     val today = runCatching { LocalDate.parse(current.updated) }.getOrNull() ?: return null
     val base = snapshots.filter { s -> runCatching { !LocalDate.parse(s.day).isAfter(today.minusDays(LIVE_MOVER_DAYS)) }.getOrDefault(false) }
         .maxByOrNull { it.day } ?: return null
-    // Ranks are numbered over the ids the app knew that day, so a data update that adds species would push everyone below them
-    // down. Places are compared among the species both days list instead.
-    val nowPlace = current.format.pokemon.filter { it.id in base.ranks }.sortedBy { it.rank }.mapIndexed { i, m -> m.id to i + 1 }.toMap()
-    val thenPlace = base.ranks.entries.filter { it.key in nowPlace }.sortedBy { it.value }.mapIndexed { i, e -> e.key to i + 1 }.toMap()
+    // Places are compared among the species both days list (placesMoved), so a data update that adds species moves nobody.
+    val placesById = placesMoved(current.format.pokemon.associate { it.id to it.rank }, base.ranks)
     val moved = current.format.pokemon.mapNotNull { m ->
         val old = base.ranks[m.id] ?: return@mapNotNull if (m.rank <= MOVER_TOP) MoverRow(m, Mover.NEW, 0.0, places = true) else null
-        val places = thenPlace.getValue(m.id) - nowPlace.getValue(m.id)
+        val places = placesById.getValue(m.id)
         when {
             places >= MIN_PLACES && m.rank <= MOVER_TOP -> MoverRow(m, Mover.RISING, places.toDouble(), places = true)
             places <= -MIN_PLACES && old <= MOVER_TOP -> MoverRow(m, Mover.FALLING, places.toDouble(), places = true)
