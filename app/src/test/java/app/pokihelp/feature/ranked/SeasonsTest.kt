@@ -208,4 +208,13 @@ class SeasonsTest {
         assertEquals("{oops", ds.data.first()[key])
         assertTrue(SeasonStore(FlakyStore(failReads = true)).state.first().error)
     }
+
+    @Test fun aGoalSplitsIntoLabelNumberAndRest() {
+        assertEquals("1" to "of 20", goalValueParts("1 of 20"))
+        assertEquals("58.1%" to "of 60% (needs 20 matches, 31 played)", goalValueParts("58.1% of 60% (needs 20 matches, 31 played)"))
+        assertEquals("" to "not logged of 1,700", goalValueParts("not logged of 1,700"))
+        assertEquals("1,540" to "of 1,700", goalValueParts("1,540 of 1,700"))
+        val (label, rest) = app.pokihelp.feature.home.seasonGoalParts("Wins 18 of 30")
+        assertEquals("Wins", label); assertEquals("18" to "of 30", goalValueParts(rest))
+    }
 }
