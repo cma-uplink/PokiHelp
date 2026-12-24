@@ -28,9 +28,21 @@ internal fun Cel.inkLine(r: Float, vararg p: Float, m: Mat = Mat.Navy, t: Int = 
     for (i in 0 until p.size / 2 - 1) decal(limb(p[2 * i], p[2 * i + 1], p[2 * i + 2], p[2 * i + 3], r), m, t)
 }
 
-/** The cloak: a bell of navy cloth with a gold hem, two folds and the two boots under it. */
-internal fun Cel.cloak() {
-    for (x in floatArrayOf(28f, 53f)) paint(box(x, 82f, x + 15f, 92.5f, round = 3f), Mat.Navy, bevel = 3f, lift = -.8f)
+/**
+ * The cloak: a bell of navy cloth with a gold hem, two folds and the two boots under it. [feet] steps the boots: the left boot's
+ * x, y then the right one's, in art units from where they stand. Stepping boots stay on the floor when the scout bobs up.
+ */
+internal fun Cel.cloak(feet: FloatArray? = null) {
+    if (feet == null) {
+        for (x in floatArrayOf(28f, 53f)) paint(box(x, 82f, x + 15f, 92.5f, round = 3f), Mat.Navy, bevel = 3f, lift = -.8f)
+    } else {
+        val up = rise; rise = 0f
+        for ((k, x) in floatArrayOf(28f, 53f).withIndex()) {
+            val dx = feet[2 * k]; val dy = feet[2 * k + 1]
+            paint(box(x + dx, 82f + dy, x + 15f + dx, 92.5f + dy, round = 3f), Mat.Navy, bevel = 3f, lift = -.8f)
+        }
+        rise = up
+    }
     val bell = poly(25f, 50f, 68f, 50f, 71f, 62f, 74f, 86f, 17f, 86f, 21f, 62f, round = 2.5f)
     paint(bell, Mat.Navy, bevel = 4f, grad = .5f)
     paint(bell and box(0f, 81f, 96f, 96f), Mat.Gold, bevel = 2f, metal = true, cast = 0f)

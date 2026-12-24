@@ -97,6 +97,29 @@ class ArtPreviewTest {
         }
     }
 
+    /**
+     * The update dialog's walk: the four Walking frames and the pose it ends on, the full size x2 beside the small one x4, on the
+     * light page then the dark one (with the light rim).
+     */
+    @Test fun walkSheet() {
+        val shown = (0 until BittoPose.Walking.frames).map { BittoPose.Walking to it } + (BittoPose.Celebrating to 0)
+        val cells = themes.flatMap { (name, bg, _) ->
+            shown.map { (p, f) ->
+                fun drawn(size: Int) = bittoPixels(stance(p, f), size).let { px -> if (name == "dark") px.map { r -> r.map { if (it == Bitto.INK) Bitto.RIM else it }.toIntArray() }.toTypedArray() else px }
+                val px = sideBySide(drawn(Bitto.FULL).scaled(2), drawn(Bitto.SMALL).scaled(4), gap = 8)
+                "$name ${p.name} f$f" to Array(px.size + 16) { y -> IntArray(px[0].size + 16) { x -> px.getOrNull(y - 8)?.getOrNull(x - 8)?.takeIf { it != 0 }?.let { c -> if (c ushr 24 == 255) c else blend(c, bg) } ?: bg } }
+            }
+        }
+        assertTrue(ArtPreview.sheet("walk-frames.png", cells, themes[0].second, columns = shown.size).exists())
+    }
+
+    /** [c], a see-through ink pixel, over [bg]. */
+    private fun blend(c: Int, bg: Int): Int {
+        val a = (c ushr 24) / 255f
+        fun ch(s: Int) = (((c shr s) and 0xFF) * a + ((bg shr s) and 0xFF) * (1 - a)).toInt() shl s
+        return (0xFF shl 24) or ch(16) or ch(8) or ch(0)
+    }
+
     /** The launcher foreground on its background with the 66dp safe zone in red, at 1dp per unit, x4. */
     @Test fun launcherSheet() {
         val red = 0xFFFF0000.toInt()

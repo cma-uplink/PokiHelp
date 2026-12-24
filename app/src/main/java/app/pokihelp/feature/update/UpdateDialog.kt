@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -126,6 +127,7 @@ private fun StateArea(release: AppRelease, settled: UpdateDialogState?, state: (
                 PixelButton("Later", actions.onHide, wide, style = PixelButtonStyle.Secondary)
             }
             UpdateDialogState.Ready -> {
+                ArrivedProgress()
                 Text("Downloaded and checked. Your teams stay.", style = t.body)
                 PixelButton(gold!!, actions.onInstall, wide)
                 PixelButton("Later", actions.onHide, wide, style = PixelButtonStyle.Secondary)
@@ -149,24 +151,50 @@ private fun StateArea(release: AppRelease, settled: UpdateDialogState?, state: (
 }
 
 /**
- * The bar, "67%" and "12.4 of 18.5 MB · 8s left". The only part that reads the moving numbers, so a tick redraws just this.
- * Both texts are sized once from a fixed widest sample, with tabular digits, so they neither re-shrink nor jitter per tick.
+ * The scout walking over the bar, the bar, "67%" and "12.4 of 18.5 MB · 8s left". The only part that reads the moving numbers, so a
+ * tick redraws just this. Both texts are sized once from a fixed widest sample, with tabular digits, so they neither re-shrink nor
+ * jitter per tick; the walker's track has a fixed height, so the rows never jump.
  */
 @Composable
 private fun DownloadProgress(state: () -> UpdateDialogState) {
     val d = state() as? UpdateDialogState.Downloading ?: return
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        PixelProgressBar(d.percent?.let { it / 100f }, Modifier.weight(1f))
-        // Fixed room for "100%", so the bar doesn't jump as the number grows.
-        Box(Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
-            if (d.percent != null) SampleFitText(d.percentText, PERCENT_SAMPLE, t.numberMid)
+    Column {
+        WalkerTrack { DownloadWalker(d.percent, d.line, it) }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            PixelProgressBar(d.percent?.let { it / 100f }, Modifier.weight(1f))
+            // Fixed room for "100%", so the bar doesn't jump as the number grows.
+            Box(Modifier.width(PERCENT_ROOM), contentAlignment = Alignment.CenterEnd) {
+                if (d.percent != null) SampleFitText(d.percentText, PERCENT_SAMPLE, t.numberMid)
+            }
         }
     }
     // Not a live region: it changes five times a second. The bar carries the value for TalkBack.
     SampleFitText(if (d.percent == null) "${d.percentText} ${d.line}" else d.line, PROGRESS_SAMPLE, t.body, color = muted)
 }
+
+/** Ready: the full bar with the scout at its end, holding up his lantern. */
+@Composable
+private fun ArrivedProgress() = Column {
+    WalkerTrack { ArrivedWalker(it) }
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        PixelProgressBar(1f, Modifier.weight(1f))
+        Box(Modifier.width(PERCENT_ROOM), contentAlignment = Alignment.CenterEnd) {
+            SampleFitText(PERCENT_SAMPLE, PERCENT_SAMPLE, MaterialTheme.pokiType.numberMid)
+        }
+    }
+}
+
+/** The walker's track over the bar: as wide as the bar, so 0% and 100% are its two ends. */
+@Composable
+private fun WalkerTrack(walker: @Composable (Modifier) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    walker(Modifier.weight(1f))
+    Spacer(Modifier.width(PERCENT_ROOM))
+}
+
+/** Room beside the bar for "100%". */
+private val PERCENT_ROOM = 64.dp
 
 /** The widest the percentage gets. */
 internal const val PERCENT_SAMPLE = "100%"
