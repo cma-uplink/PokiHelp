@@ -79,13 +79,16 @@ fun rollGroups(d: MoveDamage): List<RollGroup> = when {
     else -> d.hits.mapIndexed { i, h -> RollGroup("Hit ${i + 1}", h.rolls) }
 }
 
-/** The folded row that opens [CALC_FOOTNOTE]. */
+/** The title of [CALC_FOOTNOTE_LINES]' section behind the top bar's "?" on the Damage tab. */
 const val FOOTNOTE_TITLE = "What the calc doesn't count"
 
-/** What the calc still does not model, under the Damage tab. */
-const val CALC_FOOTNOTE = "Not counted yet: Speed, accuracy and evasion stages, and the defender's stat stages; ally abilities other than " +
-    "Friend Guard; moves that depend on the last turn (Stomping Tantrum, Lash Out, Assurance); Rivalry. Counter, Mirror Coat, " +
-    "Metal Burst, Comeuppance, Spit Up and Beat Up are not supported."
+/** What the calc still does not model, one help line each (the Damage tab's [CALC_FOOTNOTE_HELP]). */
+val CALC_FOOTNOTE_LINES = listOf(
+    "Not counted yet: Speed, accuracy and evasion stages, and the defender's stat stages.",
+    "Also not counted yet: ally abilities other than the ones under Field (Friend Guard, Battery, Power Spot, Steely Spirit), " +
+        "moves that depend on the last turn (Stomping Tantrum, Lash Out, Assurance), and Rivalry.",
+    "Counter, Mirror Coat, Metal Burst, Comeuppance, Spit Up and Beat Up are not supported.",
+)
 
 /** Under the rolls, with the speed line's details. */
 const val SPEED_FOOTNOTE = "Speed counts Choice Scarf, paralysis and Tailwind, not Speed stages."

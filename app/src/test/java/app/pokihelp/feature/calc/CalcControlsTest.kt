@@ -14,6 +14,7 @@ import app.pokihelp.core.domain.damage.Terrain
 
 import app.pokihelp.core.domain.damage.Weather
 
+import app.pokihelp.core.designsystem.components.mergeHelp
 import org.junit.Assert.assertEquals
 
 import org.junit.Assert.assertFalse
@@ -122,12 +123,23 @@ class CalcControlsTest {
     }
 
     @Test fun footnoteNamesWhatIsStillNotModelled() {
-        assertFalse("special rules" in CALC_FOOTNOTE.lowercase()) // the 23 special moves are supported now
+        val footnote = CALC_FOOTNOTE_LINES.joinToString(" ")
+        assertFalse("special rules" in footnote.lowercase()) // the 23 special moves are supported now
         // Abilities, items, HP, accuracy and weight are counted now; only stages and a few odd moves are left.
-        for (gone in listOf("full HP", "Intimidate", "Levitate", "Air Balloon", "weight")) assertFalse(gone, gone in CALC_FOOTNOTE)
-        assertTrue("stat stages" in CALC_FOOTNOTE)
-        assertTrue("Counter" in CALC_FOOTNOTE)
+        for (gone in listOf("full HP", "Intimidate", "Levitate", "Air Balloon", "weight")) assertFalse(gone, gone in footnote)
+        assertTrue("stat stages" in footnote)
+        assertTrue("Counter" in footnote)
         assertTrue("Choice Scarf" in SPEED_FOOTNOTE && "not Speed stages" in SPEED_FOOTNOTE)
+    }
+
+    @Test fun footnoteIsTheDamageTabsSecondHelpTopic() {
+        assertEquals(FOOTNOTE_TITLE, CALC_FOOTNOTE_HELP.title)
+        assertEquals(CALC_FOOTNOTE_LINES, CALC_FOOTNOTE_HELP.lines)
+        assertTrue(CALC_FOOTNOTE_HELP.example.isNotBlank())
+        // Merged under the top bar's "?" after the tool's own topic (order 0): its title heads its lines, at the end.
+        val merged = mergeHelp(listOf(helpFor(CalcTool.DAMAGE), CALC_FOOTNOTE_HELP))!!
+        assertEquals(DAMAGE_HELP.title, merged.title)
+        assertEquals(listOf(FOOTNOTE_TITLE) + CALC_FOOTNOTE_LINES, merged.lines.takeLast(CALC_FOOTNOTE_LINES.size + 1))
     }
 
     @Test fun toolsAndReverseChoicesReadPlainly() {

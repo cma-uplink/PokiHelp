@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import android.content.ActivityNotFoundException
@@ -78,7 +77,7 @@ val DAMAGE_HELP = HelpTopic(
     "Damage calc",
     listOf(
         "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP. Scroll and a short version stays pinned; tap it to see it in full.",
-        "Attacker and Defender switch the panel under them; tap the chosen one again to change the Pokémon. \"Meta set\" fills the most common real build. The Showdown button pastes a set in or copies one out.",
+        "Attacker and Defender switch the panel under them; tap the chosen one again to change the Pokémon. \"Meta set\", when the data has one, fills the most common real build. The Showdown button pastes a set in or copies one out.",
         "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line. Stat tiers, Counters and the prep tools are under Pro tools.",
     ),
     "Garchomp's Earthquake into Incineroar: the top card shows the damage range, the KO odds and who moves first.",
@@ -114,6 +113,13 @@ val COMPARE_HELP = HelpTopic(
     "Pin Garchomp with Life Orb, then give it Choice Band: the banner says which one hits harder, and the table shows the two items.",
 )
 
+/** The Damage tab's second topic behind the top bar's "?" (after the tool's and Compare's): what the calc doesn't model. */
+val CALC_FOOTNOTE_HELP = HelpTopic(
+    FOOTNOTE_TITLE,
+    CALC_FOOTNOTE_LINES,
+    "Incineroar at +1 Defense from a stat boost: the calc still uses its plain Defense, so the real hit is smaller.",
+)
+
 fun helpFor(tool: CalcTool): HelpTopic = when (tool) {
     CalcTool.REVERSE -> REVERSE_HELP
     CalcTool.SAVED -> SAVED_HELP
@@ -122,14 +128,17 @@ fun helpFor(tool: CalcTool): HelpTopic = when (tool) {
 
 // ---- Meta set and Showdown text (B1, spec 4) ----
 
-/** Why the side's meta set button is off, or null when it works. */
+/** Why the side has no meta set (its button is hidden then; the reason is never printed), or null when the button shows. */
 fun metaSetReason(meta: MetaSets?, set: Side?, name: String): String? = when {
     meta == null -> "No usage data for this format yet"
     set == null -> "No meta set for $name in ${meta.source}"
     else -> null
 }
 
-/** "Meta set" (top real-usage build) and one Showdown button (paste in, copy out) for a side's card header. */
+/**
+ * "Meta set" (top real-usage build) and one Showdown button (paste in, copy out) beside a side's numbers. "Meta set" shows only
+ * when it can act (no greyed button and no note saying why); the Showdown button always works, so it always shows.
+ */
 @Composable
 internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions) {
     val view = if (side == CalcSide.ATTACKER) state.attacker else state.defender
@@ -141,9 +150,9 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        PixelButton(
-            "Meta set", { actions.onMetaSet(side) }, Modifier.semantics { if (reason != null) stateDescription = reason },
-            style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, enabled = reason == null,
+        if (reason == null) PixelButton(
+            "Meta set", { actions.onMetaSet(side) },
+            style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle,
             spokenText = "Fill the $who's top meta set" + (state.meta?.let { ", ${it.source}" } ?: ""),
         )
         PixelIconButton(PixelIcons.copy, "Showdown text for the $who", { menu = true }, boxed = false)
@@ -174,13 +183,13 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
     ) { menu = false }
 }
 
-/** The muted line under a side's header: why its meta set button is off, or how a live set it holds was read. */
+/** The side's live-set note (how a live set it holds was read), or null. Never why there is no meta set: the button just hides. */
+internal fun metaSetNote(meta: MetaSets?, side: CalcSide): String? = if (side == CalcSide.ATTACKER) meta?.attackerNote else meta?.defenderNote
+
+/** The muted line under a side's numbers: [metaSetNote], when there is one. */
 @Composable
 internal fun MetaSetNote(state: CalcUiState, side: CalcSide) {
-    val view = if (side == CalcSide.ATTACKER) state.attacker else state.defender
-    val set = if (side == CalcSide.ATTACKER) state.meta?.attacker else state.meta?.defender
-    val note = if (side == CalcSide.ATTACKER) state.meta?.attackerNote else state.meta?.defenderNote
-    (metaSetReason(state.meta, set, displayName(view.species)) ?: note)?.let {
+    metaSetNote(state.meta, side)?.let {
         Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -84,57 +84,54 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val max = countUp(r.maxPercent)
     // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).
     val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).band
-    Column(modifier) {
-        PixelCard(Modifier, kind = CardKind.Hero, band = band) {
-            val compact = LocalWidthClass.current == WidthClass.Compact
-            // The toggle row's own 48dp touch height supplies the bottom space.
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                // The mascot sits beside the headline, never beside the numbers, so the percentage keeps the card's full width.
-                MascotRow(calcCue(koBandOf(state.verdict.kind, state.ko?.hits), state.ko?.chance, state.attackerMovesLast), mascot) {
-                    Text(
-                        headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
-                        Modifier.weight(1f).semantics { heading() },
-                        style = MaterialTheme.pokiType.body, // a sentence with Pokémon names: Inter, not the pixel font
-                    )
-                }
-                BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
-                HpRollBar(r, state.sitrus, shownMin = min, shownMax = max)
-                // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                    KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
-                    Row(
-                        Modifier.heightIn(min = 48.dp)
-                            .pixelClickable(role = Role.Button, onClickLabel = if (showRolls) "Hide the rolls" else "Show the rolls") { showRolls = !showRolls }
-                            .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, color = c.onSurface)
-                        PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
-                    }
-                }
-                AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-                    Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        RollsList(rollGroups(r))
-                        Text(SPEED_FOOTNOTE, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-                    }
-                }
-                Text(state.sentence, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
-                state.accuracyLine?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
-                state.applied?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
-                state.setterNote?.let { Text(it, style = MaterialTheme.pokiType.body) }
-                // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
-                state.warning?.let { w ->
-                    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        PixelIcon(PixelIcons.warn, null)
-                        Text(w, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
-                    }
-                }
-                PixelDivider()
-                HeroSpeedRow(state)
+    // No credit here: the Damage tab says it once, in its footer (HeroSource at the end of the tab).
+    PixelCard(modifier, kind = CardKind.Hero, band = band) {
+        val compact = LocalWidthClass.current == WidthClass.Compact
+        // The toggle row's own 48dp touch height supplies the bottom space.
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // The mascot sits beside the headline, never beside the numbers, so the percentage keeps the card's full width.
+            MascotRow(calcCue(koBandOf(state.verdict.kind, state.ko?.hits), state.ko?.chance, state.attackerMovesLast), mascot) {
+                Text(
+                    headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.pokiType.body, // a sentence with Pokémon names: Inter, not the pixel font
+                )
             }
+            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
+            HpRollBar(r, state.sitrus, shownMin = min, shownMax = max)
+            // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
+                Row(
+                    Modifier.heightIn(min = 48.dp)
+                        .pixelClickable(role = Role.Button, onClickLabel = if (showRolls) "Hide the rolls" else "Show the rolls") { showRolls = !showRolls }
+                        .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, color = c.onSurface)
+                    PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+                }
+            }
+            AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
+                Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    RollsList(rollGroups(r))
+                    Text(SPEED_FOOTNOTE, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                }
+            }
+            Text(state.sentence, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
+            state.accuracyLine?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+            state.applied?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+            state.setterNote?.let { Text(it, style = MaterialTheme.pokiType.body) }
+            // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
+            state.warning?.let { w ->
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.warn, null)
+                    Text(w, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
+                }
+            }
+            PixelDivider()
+            HeroSpeedRow(state)
         }
-        // The credit sits under the card, not in it (Q17): live, Smogon or Sample, nothing without usage.
-    HeroSource(state, Modifier.padding(top = Spacing.xs))
     }
 }
 
