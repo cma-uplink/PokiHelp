@@ -26,6 +26,7 @@ class PokemonPagePlacedTest {
             "SourceLine(", "LADDER_NOTE", "LIVE_SHARES_NOTE", "TournamentUse(", "No tournament numbers here", "UsageTrend(",
             "Other items", "Other spreads", "Teammates", "\"Ladder\"", "\"Tournament\"",
             "SectionLabel(\"Damage taken\")", "matchupHelp(", "Neutral (×1) from the other", "ABILITY_RULE_NOTE", "Find counters", "Open counter finder",
+            "usageNotes(", "notesInSourceLine(", "TOUR_NOTE",
             "Moves not announced yet", "No moves in the data", "No moves match", "Clear a filter to see more moves.", "MoveListHeader(",
             "No description in the game data yet.", "spreadNote(", "calcSupportNote(", "Learned by", "NotInChampionsTag(",
         )
@@ -41,10 +42,10 @@ class PokemonPagePlacedTest {
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
     }
 
-    // Compact wave 2 (items 1, 2, 15): the Pokémon page's sections sit on the page, the team slot editor's look; help is behind a "?".
+    // Compact wave 2 (items 1, 2, 14, 15): the Pokémon page's sections sit on the page, the team slot editor's look; help is behind a "?".
     @Test fun thePagesSectionsAreNotCards() {
         val all = sources.joinToString("\n")
-        for (gone in listOf("megaNotes.forEach { InfoCallout", "spInfo", "spCaption", "spHeader", "Who beats", "BittoImage(")) assertFalse(gone, gone in all)
+        for (gone in listOf("EyebrowCard(", "PixelCard(", "megaNotes.forEach { InfoCallout", "HonestyNote(note)", "spInfo", "spCaption", "spHeader", "Who beats", "BittoImage(")) assertFalse(gone, gone in all)
         assertTrue("SectionLabel(\"Stat Points\")" in all && "SectionLabel(\"Ability\")" in all)
         assertEquals(2, Regex("""HelpButton\((spHelp|matchupHelp)\(""").findAll(all).count())
         assertTrue("NatureField(" in all && "bare = true" in all)

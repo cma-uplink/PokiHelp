@@ -21,6 +21,9 @@ import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.data.meta.sourceLabel
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.liveSourceLines
+import app.pokihelp.feature.meta.LADDER_NOTE
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.usageRegulationNote
 import app.pokihelp.feature.meta.dateText
@@ -81,6 +84,16 @@ data class UsageView(
     val entry: UsageEntry?, val tour: TourPresence?, val rankOnly: Boolean = false,
     val notInLiveList: Boolean = false, // live ranks are shown and do not list this Pokémon: say so under the live credit, not Smogon's file
 )
+
+/** What the Usage tab's shares mean, one sentence each; with the live list it is the live wording, and nothing about shares when none follow. */
+internal fun usageNotes(usage: UsageView): List<String> = when {
+    usage.notInLiveList -> listOfNotNull(usage.regulationNote)
+    usage.rankOnly -> listOfNotNull(LIVE_SHARES_NOTE, usage.regulationNote)
+    else -> listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.")
+}
+
+/** Whether the Usage tab's footer line can hold [usageNotes] as its details: not live data's credit block, nor the Sample tag (they have none). */
+internal fun notesInSourceLine(usage: UsageView): Boolean = usage.label != SAMPLE_LABEL && liveSourceLines(usage.source, null) == null
 
 /**
  * One-shot "open on this tab" for the next Pokémon page of an id: the Meta tab opens pages on Usage. The last request wins,
