@@ -50,6 +50,7 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.feature.teams.ItemTile
@@ -70,6 +71,7 @@ internal fun noUsageWhy(format: String): String =
  * The editor's pinned header (frames 40, 41). Full: sprite, name and types, Undo and More, then the Mega and shiny chips.
  * [compact]: one row, with the toggles as icon buttons. The toggles, Undo and More are for our own sets only ([own]).
  * [onMega] gives the stone to hold, or null to take it off; [stoneName] and [megaName] word the choices.
+ * [onOpenPage] opens the Pokémon's page from its picture (compact: the picture and the name), for foes' sets too.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,6 +79,7 @@ internal fun SheetHeader(
     view: SlotView, look: SlotLook, compact: Boolean, own: Boolean, megaTypes: Map<String, List<String>>, canUndo: Boolean,
     onUndo: () -> Unit, onMega: (String?) -> Unit, onShiny: (Boolean) -> Unit, onMore: () -> Unit,
     stoneName: (String) -> String = { it }, megaName: (String) -> String = { "Mega" }, baseName: String = look.name,
+    onOpenPage: (() -> Unit)? = null,
 ) {
     val t = MaterialTheme.pokiType
     val mega = if (own) megaToggle(view) else null
@@ -93,6 +96,8 @@ internal fun SheetHeader(
         else if (mega.stones.size == 1) "Mega Evolve, give ${stoneName(held)}" else "Mega Evolve, choose a Mega Stone"
     val shinyOn = view.slot.shiny
     val reduced = rememberReducedMotion()
+    val pageWords = "Open ${look.name}'s page"
+    val toPage = if (onOpenPage == null) Modifier else Modifier.pixelClickable(onClickLabel = pageWords, role = Role.Button, onClick = onOpenPage).semantics { contentDescription = pageWords }
     Column(Modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else tween(Motion.glideMs))) {
         if (compact) BoxWithConstraints(Modifier.fillMaxWidth()) {
           // One line: the name shrinks to the caption size, and the sprite steps aside before the name is cut with "…".
@@ -101,8 +106,11 @@ internal fun SheetHeader(
             t.cardTitle.fontSize.value, t.caption.fontSize.value, LocalDensity.current.fontScale,
           )
           Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            if (plan.sprite) SpriteSlot(look.spriteId, look.types.first(), Sprites.inline, shiny = look.shiny, contentDescription = null)
-            FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))
+            // The 32dp picture and the name are one 48dp tall target, so the gaps (and compactName's sums) stay as they were.
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).then(toPage), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+              if (plan.sprite) SpriteSlot(look.spriteId, look.types.first(), Sprites.inline, shiny = look.shiny, contentDescription = null)
+              FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))
+            }
             if (mega != null && held != null) CompactToggle(mega.on, megaWords, toggleMega) { ItemTile(held, megaTypes[held], size = 24.dp) }
             if (own) CompactToggle(shinyOn, "Shiny", { onShiny(!shinyOn) }) { PixelImage(appIconVector(IconMeaning.Shiny, onGold = shinyOn), targetDp = 24.dp, contentDescription = null) }
             if (own) UndoButton(canUndo, onUndo, tile = HEADER_TILE)
@@ -110,7 +118,7 @@ internal fun SheetHeader(
           }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, shiny = look.shiny, contentDescription = null)
+                SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, toPage, shiny = look.shiny, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FitText(look.name, t.title, Modifier.realName(look.name)) // one line: "Mega Charizard Y" left the Y alone at 360 dp x 1.3
                     TypeChipFlow { look.types.forEach { TypeChip(it, size = ChipSize.Full) } }

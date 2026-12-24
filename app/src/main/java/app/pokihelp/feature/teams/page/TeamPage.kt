@@ -87,6 +87,7 @@ class TeamPageNav(
     val onOpenHistory: () -> Unit = {},
     val onOpenCollection: () -> Unit = {},
     val onOpenTool: (route: String) -> Unit = {},
+    val onOpenPokemon: (speciesId: String) -> Unit = {}, // its Pokémon page, from the slot editor's picture (the form shown)
 )
 
 /** The bar menu's actions that need more than the team: sharing, folders and delete. */
