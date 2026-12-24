@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,18 +35,17 @@ import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TrendChart
 import app.pokihelp.core.designsystem.components.drawValueBar
 import app.pokihelp.core.designsystem.components.rememberBarFill
-import app.pokihelp.core.designsystem.eyebrowNow
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.feature.meta.LADDER_NOTE
-import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.trendPoints
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
@@ -57,19 +53,17 @@ import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
 
-/** A card whose first line is its eyebrow header, at least 32 dp tall. */
+/** A Usage section, the team slot editor's look: a divider, then the label and its [content] (no card). Call it in a column spaced by [Rhythm.block]. */
 @Composable
-internal fun EyebrowCard(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    PixelCard(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), contentGap = 0.dp) {
-        Box32 { Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        content()
+private fun UsageSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    PixelDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+        SectionLabel(title)
+        Column(content = content)
     }
+}
 
-@Composable
-private fun Box32(content: @Composable () -> Unit) =
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) { content() }
-
-/** How a row of a usage card looks: the first (top) row of a card is bigger and bold. */
+/** How a row of a usage section looks: the first (top) row of a section is bigger and bold. */
 internal data class ShareRowStyle(val minHeight: Dp, val bar: Dp, val bold: Boolean)
 
 internal fun shareRowStyle(top: Boolean): ShareRowStyle = if (top) ShareRowStyle(48.dp, 12.dp, true) else ShareRowStyle(36.dp, 8.dp, false)
@@ -89,10 +83,10 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
     var source by rememberSaveable { mutableIntStateOf(0) }
     val t = MaterialTheme.pokiType
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    // The honesty note says what the shares mean; with the live list it is the live wording.
-    val note = (if (usage.notInLiveList) listOfNotNull(usage.regulationNote) // no shares follow, so no note about them
-    else if (usage.rankOnly) listOfNotNull(LIVE_SHARES_NOTE, usage.regulationNote)
-    else listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.")).joinToString(" ")
+    // What the numbers mean: in the footer line's details (a tap opens them), or behind a "?" where that line has none (live, Sample).
+    val notes = usageNotes(usage) + listOfNotNull(TOUR_NOTE.takeIf { source == 1 && usage.tour != null })
+    val inLine = notesInSourceLine(usage)
+    val help = HelpTopic("About these numbers", notes)
     if (e == null) {
         Column(Modifier.fillMaxWidth().padding(screenPadding())) {
             EmptyState(
@@ -101,9 +95,9 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
             )
             Spacer(Modifier.height(8.dp))
             PixelDivider()
-            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                SourceLine(usage.label, usage.source, usage.url)
-                HonestyNote(note)
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                SourceLine(usage.label, usage.source, usage.url, Modifier.weight(1f), details = if (inLine) notes else emptyList())
+                if (!inLine && notes.isNotEmpty()) HelpButton(help, boxed = false)
             }
         }
         return
@@ -120,27 +114,29 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
                 e.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
             }
         }
-        // (2) Ladder or Tournament
-        SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth())
-        // (3) the source, (4) what the numbers mean
-        SourceLine(usage.label, usage.source, usage.url)
-        HonestyNote(note)
-        if (source == 1) {
-            TournamentUse(usage.tour, name)
-            return@Column
+        // (2) Ladder or Tournament; live data's notes sit behind the "?" at its end
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.weight(1f))
+            if (!inLine && notes.isNotEmpty()) HelpButton(help, boxed = false)
         }
-        // (5) the cards, in the one order the design gives; each cut to its cap
-        fun <T> List<T>.capped(card: UsageCard): List<T> = usageCap(card)?.let { take(it) } ?: this
-        usageCardOrder().forEach { card ->
-            when (card) {
-                UsageCard.ITEMS -> ShareCard("Items", e.items.capped(card), e.otherItems.takeIf { it > 0.001 }?.let { "Other items" to it })
-                UsageCard.ABILITIES -> ShareCard("Abilities", e.abilities.capped(card))
-                UsageCard.MOVES -> ShareCard("Moves", e.moves.capped(card))
-                UsageCard.TREND -> UsageTrend(e)
-                UsageCard.SPREADS -> ShareCard("Spreads", e.spreads.capped(card), e.otherSpreads.takeIf { it > 0.001 }?.let { "Other spreads" to it })
-                UsageCard.TEAMMATES -> ShareCard("Teammates", e.teammates.capped(card), sprites = true)
+        // (3) the sections, in the one order the design gives; each cut to its cap
+        if (source == 1) TournamentUse(usage.tour, name)
+        else {
+            fun <T> List<T>.capped(card: UsageCard): List<T> = usageCap(card)?.let { take(it) } ?: this
+            usageCardOrder().forEach { card ->
+                when (card) {
+                    UsageCard.ITEMS -> ShareCard("Items", e.items.capped(card), e.otherItems.takeIf { it > 0.001 }?.let { "Other items" to it })
+                    UsageCard.ABILITIES -> ShareCard("Abilities", e.abilities.capped(card))
+                    UsageCard.MOVES -> ShareCard("Moves", e.moves.capped(card))
+                    UsageCard.TREND -> UsageTrend(e)
+                    UsageCard.SPREADS -> ShareCard("Spreads", e.spreads.capped(card), e.otherSpreads.takeIf { it > 0.001 }?.let { "Other spreads" to it })
+                    UsageCard.TEAMMATES -> ShareCard("Teammates", e.teammates.capped(card), sprites = true)
+                }
             }
         }
+        // (4) the footer: where the numbers come from (the live credit in full), and what they mean when the line can hold it
+        PixelDivider()
+        SourceLine(usage.label, usage.source, usage.url, details = if (inLine) notes else emptyList())
     }
 }
 
@@ -158,7 +154,7 @@ private fun UsageTrend(e: UsageEntry) {
     val max = points.max().takeIf { it > 0 } ?: return
     val from = months.firstOrNull()?.let(::monthText).orEmpty()
     val to = months.lastOrNull()?.let(::monthText).orEmpty()
-    EyebrowCard("Usage trend") {
+    UsageSection("Usage trend") {
         TrendChart(points.map { (it / max * 0.9).toFloat() }, "Usage trend: ${percentText(points.first())} in $from, ${percentText(points.last())} in $to")
         Text(
             "$from to $to · high ${percentText(max)} · now ${percentText(points.last())}",
@@ -172,7 +168,7 @@ private fun UsageTrend(e: UsageEntry) {
 @Composable
 private fun ShareCard(title: String, lines: List<ShareLine>, other: Pair<String, Double>? = null, sprites: Boolean = false) {
     if (lines.isEmpty()) return
-    EyebrowCard(title) {
+    UsageSection(title) {
         lines.forEachIndexed { i, l -> UsageShareRow(l.label, l.p, top = i == 0, spriteId = l.spriteId.takeIf { sprites }, type = l.type) }
         other?.let { (label, p) -> UsageShareRow(label, p, top = false) }
     }
@@ -210,13 +206,15 @@ private fun TournamentUse(tour: TourPresence?, name: String) {
         EmptyState(BittoPose.Sleeping, "No tournament numbers here", "Tournament teams are Doubles only. Switch to Doubles at the top to see them.")
         return
     }
-    EyebrowCard("Top teams") {
+    UsageSection("Top teams") {
         Text(
             if (tour.teams == 0) "$name isn't on any of the ${tour.ofTeams} top teams in the latest tournaments."
             else "On ${tour.teams} of ${tour.ofTeams} top teams, in ${tour.events} ${if (tour.events == 1) "event" else "events"}.",
             style = MaterialTheme.pokiType.body,
         )
         tour.best.forEach { Text(it, style = MaterialTheme.pokiType.body) }
-        HonestyNote("From Limitless tournament results. The Meta tab's Teams list has every team.")
     }
 }
+
+/** Where the Tournament view's numbers come from: with the tab's other notes, in the footer's details or behind its "?". */
+internal const val TOUR_NOTE = "From Limitless tournament results. The Meta tab's Teams list has every team."

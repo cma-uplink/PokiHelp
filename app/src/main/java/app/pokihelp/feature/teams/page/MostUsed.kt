@@ -73,21 +73,3 @@ internal fun sharePercent(share: Double): Int = (share * 100).roundToInt()
 
 /** The chips worth a place: a share that rounds to 0% is noise ("Light Clay 0%"), but the slot's own pick always stays. */
 internal fun shownOptions(options: List<MostUsedOption>): List<MostUsedOption> = options.filter { it.on || sharePercent(it.share) > 0 }
-
-/**
- * How many chips of [widths] (px, in order) show on one line of [available] px with [gap] between them. All fit: all of them,
- * and no arrow is needed. Otherwise the most whose widths, the gaps (one after each, the last one before the arrow) and the
- * [arrow] button fit; 0 when not even the first does.
- */
-internal fun chipsThatFit(widths: List<Int>, gap: Int, available: Int, arrow: Int): Int {
-    if (widths.isEmpty()) return 0
-    if (widths.sum() + gap * (widths.size - 1) <= available) return widths.size
-    var used = arrow
-    var n = 0
-    for (w in widths) {
-        used += w + gap
-        if (used > available) break
-        n++
-    }
-    return n
-}

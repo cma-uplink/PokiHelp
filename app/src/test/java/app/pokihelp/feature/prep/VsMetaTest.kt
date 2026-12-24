@@ -48,8 +48,9 @@ class VsMetaTest {
 
     // Part A1: the guide is behind a "?" on the answer card's title row and opens in a sheet; nothing to close, nothing saved.
     @Test fun theGuideOpensFromAQuestionMark() {
-        assertTrue("HelpGlyph.question" in src)
-        assertTrue("contentDescription = \"How to read this\"" in src)
+        // The shared no-tile "?" (HelpGlyph.question in a 48 dp target), spoken "How to read this".
+        assertTrue("HelpQuestion(\"How to read this\", onClick)" in src)
+        assertTrue("HelpGlyph.question" in File("src/main/java/app/pokihelp/core/designsystem/components/HelpButton.kt").readText())
         assertTrue("title = \"How to read this\"" in src)
         for (gone in listOf("Close the guide", "setVsMetaGuideClosed", "vsMetaGuideClosed", "guideClosed"))
             assertTrue("MassCalcScreen still has $gone", gone !in src)

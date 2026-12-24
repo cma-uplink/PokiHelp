@@ -104,9 +104,7 @@ import app.pokihelp.core.designsystem.SpeedOutcome
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.art.PixelIcons
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.drawBehind
@@ -117,12 +115,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.sharedPath
-import app.pokihelp.core.designsystem.components.HelpGlyph
+import app.pokihelp.core.designsystem.components.HelpQuestion
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.bandRect
 import kotlinx.coroutines.Dispatchers
@@ -368,12 +365,9 @@ private fun VerdictCount(v: Verdict, n: Int, selected: Boolean, modifier: Modifi
     }
 }
 
-/** The answer card's "?": no tile, a 48 dp target, the help "?" glyph; spoken "How to read this". */
+/** The answer card's "?": the shared no-tile [HelpQuestion] (48 dp target, the help "?" glyph); spoken "How to read this". */
 @Composable
-private fun GuideButton(onClick: () -> Unit) = Box(
-    Modifier.size(48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open", onClick = onClick).semantics { contentDescription = "How to read this" },
-    contentAlignment = Alignment.Center,
-) { PixelIcon(HelpGlyph.question, null, size = Dense.glyphButton) }
+private fun GuideButton(onClick: () -> Unit) = HelpQuestion("How to read this", onClick)
 
 /** "How to read this" in a sheet: each sample line of a row (semibold), what it means dim under it. */
 @Composable

@@ -97,18 +97,19 @@ fun sourceNote(source: String): String? {
 /**
  * Where numbers come from (spec 8.0): a [DataSourceLine] with the short source, the details a tap opens and a "Source" link. When
  * the usage is another regulation's than [selectedRegulation], its note leads the line. Sample data ([label] "Sample") shows the
- * Sample tag instead.
+ * Sample tag instead. [details]: the screen's own notes about these numbers, after the source's; live data's credit block has no
+ * details, so a screen showing live data puts its notes elsewhere (a section's "?").
  */
 @Composable
 fun SourceLine(
     label: String, source: String, url: String?, modifier: Modifier = Modifier, dataRegulation: String? = null, selectedRegulation: String? = null,
-    format: String? = LocalFormatName.current,
+    format: String? = LocalFormatName.current, details: List<String> = emptyList(),
 ) {
     if (label == SAMPLE_LABEL) { // spec 8.0: the tag instead of the source
         SampleTag(modifier, label = SAMPLE_LABEL) // sample usage, even when the meta teams are real
         return
     }
-    DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed = shortSource(source), details = listOfNotNull(sourceNote(source)), label = label, format = format)
+    DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed = shortSource(source), details = listOfNotNull(sourceNote(source)) + details, label = label, format = format)
 }
 
 /** A turn idea's risk as icon + word: Low (check, good), Medium (minus, warn), High (warn, bad). */

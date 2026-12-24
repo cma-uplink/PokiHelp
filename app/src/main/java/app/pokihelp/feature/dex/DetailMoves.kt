@@ -40,6 +40,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.components.SectionLabel
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
@@ -127,32 +134,47 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
 private fun MoveFilterChip(label: String, onRemove: () -> Unit) =
     PixelFilterChip(label, true, onRemove, Modifier.asButton("$label filter. Remove", onRemove), leading = { PixelIcon(PixelIcons.cross, null) })
 
-/** Abilities card (D9, in Stats): each ability opens its sheet; all are equal choices, none is marked. */
+/**
+ * The Ability section (D9, in Stats), the team slot editor's look: a divider, the label, each Mega's fixed ability as one line
+ * ([megaAbilityLines]: shrinks to caption size, then "…"), then the abilities as rows with dividers between them. Each row
+ * opens its sheet; all are equal choices, none is marked.
+ */
 @Composable
-internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpen: (String) -> Unit) {
+internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<MegaNote>, onOpen: (String) -> Unit) {
     val t = MaterialTheme.pokiType
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // No abilities in the data: no empty card.
-        if (rows.isNotEmpty()) EyebrowCard("Abilities") {
-            rows.forEachIndexed { i, r ->
-                if (i > 0) PixelDivider()
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .pixelClickable(role = Role.Button, onClickLabel = "Open ability") { onOpen(r.id) }
-                        .semantics(mergeDescendants = true) { contentDescription = "${r.name}. Open" }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(r.name, style = t.body.copy(fontWeight = FontWeight.SemiBold))
-                        if (r.desc.isNotBlank()) Text(r.desc, style = t.body, color = ink)
+    // No abilities in the data and no Mega: no empty section.
+    if (rows.isEmpty() && megaNotes.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        PixelDivider()
+        Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+            SectionLabel("Ability")
+            megaAbilityLines(megaNotes).forEach { (line, lead) ->
+                Text(
+                    buildAnnotatedString { append(line); addStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold), lead, line.length) },
+                    style = t.body, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.body.fontSize, stepSize = 0.5.sp),
+                )
+            }
+            Column { // the rows sit tight: each is a 48 dp target with its own air
+                rows.forEachIndexed { i, r ->
+                    if (i > 0) PixelDivider()
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .pixelClickable(role = Role.Button, onClickLabel = "Open ability") { onOpen(r.id) }
+                            .semantics(mergeDescendants = true) { contentDescription = "${r.name}. Open" }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(r.name, style = t.body.copy(fontWeight = FontWeight.SemiBold))
+                            if (r.desc.isNotBlank()) Text(r.desc, style = t.body, color = ink)
+                        }
+                        PixelIcon(PixelIcons.chevronRight, null, tint = ink)
                     }
-                    PixelIcon(PixelIcons.chevronRight, null, tint = ink)
                 }
             }
         }
-        megaNotes.forEach { InfoCallout(it) }
     }
 }
 
