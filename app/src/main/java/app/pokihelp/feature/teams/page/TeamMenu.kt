@@ -29,7 +29,7 @@ internal fun teamMenu(canRedo: Boolean, note: String, folder: String?, onPick: (
         drawn("Tools", IconMeaning.AllTools, "Battle plan, Meta check, Team sheet, Track a battle", TeamMenuPick.TOOLS, opensList = true),
         row("Move to folder", ShareIcons.folder, folder ?: "No folder", TeamMenuPick.FOLDER, opensList = true),
         if (SHEET_READY) drawn("Print", IconMeaning.TeamSheet, "The team sheet or a cheat sheet", TeamMenuPick.PRINT) else null,
-        row("Delete", PixelIcons.cross, "You can undo it right after", TeamMenuPick.DELETE, destructive = true),
+        row("Delete", PixelIcons.cross, "You can undo it right after.", TeamMenuPick.DELETE, destructive = true),
     )
 }
 
@@ -45,5 +45,5 @@ internal fun toolsMenu(teamId: String, onPlan: () -> Unit, onMetaCheck: () -> Un
 internal fun slotMenu(teamId: String, slot: Int, onOpen: (String) -> Unit, onRemove: () -> Unit): List<SheetAction> = listOfNotNull(
     if (PREP_READY) SheetAction("Optimize SP", IconMeaning.Optimizer, "Stat Points that meet your goals") { onOpen(Routes.optimizer(teamId, slot)) } else null,
     if (PREP_READY) SheetAction("Vs the meta", IconMeaning.VsMeta, "This Pokémon against the top threats") { onOpen(Routes.massCalc(teamId, slot)) } else null,
-    SheetAction("Remove", PixelIcons.cross, "You can undo it right after", null, destructive = true, onClick = onRemove),
+    SheetAction("Remove", PixelIcons.cross, "You can undo it right after.", null, destructive = true, onClick = onRemove),
 )

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -110,7 +111,7 @@ private fun <T> PickSheet(
             if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint)
             clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
         }
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
             // Suggestions above the list, hidden while searching (spec 8.4).
             if (normalizeForSearch(query).isEmpty()) item(key = "picker:top") { Column(content = top) }
             sections.forEach { (header, list) ->

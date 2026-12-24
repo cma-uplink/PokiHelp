@@ -28,6 +28,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -92,12 +96,15 @@ const val OFFLINE_BODY = "Meta data needs a connection. Reconnect, then tap Try 
 const val CHECKING_TITLE = "Checking for meta data…"
 const val CHECKING_BODY = "This can take a few seconds."
 const val TRY_AGAIN = "Try again"
+/** Item 35: one word per action. Asking for new data is "Check data" (as in Settings); after a failure it is [TRY_AGAIN]. */
+const val CHECK_DATA = "Check data"
 
 /** P1, the Meta tab (spec 8.2): Usage | Movers | Teams | Watchlist, following the top bar's format. */
 @Composable
 fun MetaScreen(
     data: GameData, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onOpenTeam: (String) -> Unit,
     onOpenCounters: (threat: String, team: String) -> Unit,
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Meta tab tapped again
 ) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
@@ -136,7 +143,10 @@ fun MetaScreen(
     val writing by vm.writing.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(0) }
+    // Item 33: kept here, next to the tab, so the Usage search survives a visit to another tab.
+    var usageQuery by rememberSaveable { mutableStateOf("") }
     val lists = List(META_TABS.size) { rememberLazyListState() }
+    ScrollToTopOn(scrollToTop, lists[tab])
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             PixelTabRow(META_TABS, tab, { tab = it }) // fixed (M5): it squeezes before it would scroll
@@ -154,7 +164,7 @@ fun MetaScreen(
                     }
                     MetaBody.LOAD_PROBLEM -> LoadProblem(lists[tab], checking, vm::onCheck)
                     MetaBody.NO_MONTHLY -> NoMonthly(lists[tab])
-                    MetaBody.USAGE -> UsageTab(s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage)
+                    MetaBody.USAGE -> UsageTab(s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage, usageQuery) { usageQuery = it }
                     MetaBody.MOVERS -> MoversTab(s!!, lists[1], moverContent, fontScale, checking, vm::onCheck, openUsage)
                     MetaBody.WATCHLIST -> WatchlistTab(vm, s!!, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
                 }
@@ -167,7 +177,7 @@ fun MetaScreen(
 /** A lazy list whose items are capped at [MaxContentWidth] and centred, with the screen padding (spec 8.0); blocks sit [gap] apart. */
 @Composable
 internal fun MetaList(state: LazyListState, gap: Dp = Rhythm.block, content: LazyListScope.() -> Unit) = LazyColumn(
-    Modifier.fillMaxSize(), state = state, horizontalAlignment = Alignment.CenterHorizontally,
+    Modifier.fillMaxSize().hideKeyboardOnDrag(), state = state, horizontalAlignment = Alignment.CenterHorizontally,
     contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.xs, bottom = Spacing.xl * 3), // room for a snackbar
     verticalArrangement = Arrangement.spacedBy(gap), content = content,
 )
@@ -247,16 +257,18 @@ internal fun MetaLoadProblem(checking: Boolean, onCheck: () -> Unit, modifier: M
 
 /** Frame 50: the live top 20's sets are asked for here only (Q89); header, search, then the rows touching with a line between. */
 @Composable
-private fun UsageTab(s: MetaState, data: GameData, list: LazyListState, fit: UsageRowFit, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+private fun UsageTab(
+    s: MetaState, data: GameData, list: LazyListState, fit: UsageRowFit, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
+    query: String, onQuery: (String) -> Unit,
+) {
     AskForTopSets(data, s.doubles)
-    var query by rememberSaveable { mutableStateOf("") }
     val rows = s.live?.rows ?: s.rows
     val shown = remember(rows, query) { filterRows(rows, query) }
     MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
         // The live credit their API rules ask for, in full, linked to their site; else the Smogon or Sample lines in the same spot.
         item(key = "header") { s.live?.let { LiveRanksHeader(it.updated, s.doubles, checking, onCheck) } ?: UsageHeader(s, checking, onCheck) }
         item(key = "search") {
-            PixelSearchBar(query, { query = it }, "Search ${rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header), onClear = { query = "" })
+            PixelSearchBar(query, onQuery, "Search ${rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header))
         }
         if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped) }
         itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->

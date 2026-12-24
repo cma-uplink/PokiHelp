@@ -94,6 +94,10 @@ import app.pokihelp.core.domain.removeToken
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.rememberUpdatedState
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -113,6 +117,7 @@ fun DexScreen(
     // Team brain hooks for SP1 (spec 6.3): the empty Owned list's "Open My Pokémon" and the "By matchup" chip.
     onOpenCollection: () -> Unit = {}, onOpenMatchFinder: () -> Unit = {},
     onOpenAbility: (String) -> Unit = {}, onOpenItem: (String) -> Unit = {},
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Dex tab tapped again
 ) {
     // Item 34: the search, filters and tab come back after Android ends the app in the background.
     val vm: DexViewModel = viewModel(factory = viewModelFactory { initializer { DexViewModel(createSavedStateHandle()) } })
@@ -133,7 +138,7 @@ fun DexScreen(
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
         onOpenAbility = onOpenAbility, onOpenItem = onOpenItem, favourites = favourites, onFavouritesOnly = vm::onFavouritesOnly,
-        shinySpecies = shinySpecies, results = results,
+        shinySpecies = shinySpecies, results = results, scrollToTop = scrollToTop,
     )
 }
 
@@ -165,6 +170,7 @@ fun DexContent(
     onKind: (MoveKind) -> Unit = {},
     doubles: Boolean = true, // the Kind sheet lists the spread kinds only in Doubles
     results: DexResults? = null, // DexViewModel's list, worked out off the main thread; null (previews, the first frame) works it out here
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: back to the top, or into the search box when already there
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
@@ -179,25 +185,32 @@ fun DexContent(
     val rows = if (pending) DexRows() else shown.rows
     val filters = parsed.filters
     var focused by remember { mutableStateOf(false) }
-    val grid = rememberLazyGridState()
+    // Item 28: each tab keeps its own place. For the frame or two a new tab's list is pending, a spare state shows the blank
+    // list, so the tab's saved place isn't clamped to the empty grid and lost.
+    val grids = DexTab.entries.map { rememberLazyGridState() }
+    val spare = remember { LazyGridState() }
+    val grid = if (pending) spare else grids[f.tab.ordinal]
+    val shownGrid by rememberUpdatedState(grid)
     // Derived, so a scroll recomposes only when the heads flip, not on every pixel.
     val headsPinned by remember(grid) { derivedStateOf { dexHeadsPinned(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, headsIndex = 1) } }
     // The Search app shortcut focuses the box and raises the keyboard. The box may sit in the list's lazy header, which is
     // composed a frame or more later (or scrolled away on a warm start), so go to the top and retry until it takes focus.
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(focusRequests) {
-        focusRequests.collect {
-            // Only a laid-out grid: scrolling one that isn't shown (empty state on tablets) would wait, then grab focus much later.
-            if (grid.layoutInfo.totalItemsCount > 0) runCatching { grid.scrollToItem(0) }
-            for (frame in 0 until 10) {
-                if (focused) break
-                runCatching { focus.requestFocus() }
-                withFrameNanos {}
-            }
-            if (focused) keyboard?.show()
+    suspend fun focusSearch() {
+        val g = shownGrid
+        // Only a laid-out grid: scrolling one that isn't shown (empty state on tablets) would wait, then grab focus much later.
+        if (g.layoutInfo.totalItemsCount > 0) runCatching { g.scrollToItem(0) }
+        for (frame in 0 until 10) {
+            if (focused) break
+            runCatching { focus.requestFocus() }
+            withFrameNanos {}
         }
+        if (focused) keyboard?.show()
     }
+    LaunchedEffect(focusRequests) { focusRequests.collect { focusSearch() } }
+    // Item 24: the Dex tab tapped again goes back to the top; tapped at the top, it opens the search box.
+    ScrollToTopOn(scrollToTop, grid, onAtTop = { focusSearch() })
     var sheet by rememberSaveable { mutableStateOf<FilterKind?>(null) }
     @OptIn(ExperimentalLayoutApi::class) val imeOpen = WindowInsets.isImeVisible
     val focusManager = LocalFocusManager.current
@@ -239,7 +252,7 @@ fun DexContent(
         }
         Box(Modifier.fillMaxWidth().weight(1f).swipeTabs(DexTab.entries.size, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) })) {
             LazyVerticalGrid(
-                GridCells.Fixed(columns), Modifier.fillMaxSize(), state = grid,
+                GridCells.Fixed(columns), Modifier.fillMaxSize().hideKeyboardOnDrag(), state = grid,
                 contentPadding = PaddingValues(horizontal = pad, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 // The controls scroll away with the list on every window size.

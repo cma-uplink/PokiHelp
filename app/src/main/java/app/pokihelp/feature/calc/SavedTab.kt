@@ -58,7 +58,7 @@ internal fun SavedTab(
         }
         PixelCard {
             CardHeader("Recent") {
-                if (history.isNotEmpty()) PixelButton("Clear recent", onClearHistory, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact)
+                if (history.isNotEmpty()) PixelButton("Clear", onClearHistory, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Clear recent calcs")
             }
             if (history.isEmpty()) Hint("Calcs you finish on the Damage tab appear here.")
             history.forEachIndexed { i, row ->

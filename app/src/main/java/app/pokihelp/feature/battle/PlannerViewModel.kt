@@ -57,6 +57,7 @@ interface PlannerActions {
     fun onOpponent(index: Int, speciesId: String) {}
     fun onClearOpponent(index: Int) {}
     fun onClearAll() {}
+    fun onRestoreOpponents(before: List<TeamSlot>) {}
     fun onLoadSample(index: Int) {}
 }
 
@@ -113,6 +114,7 @@ class PlannerViewModel(
 
     override fun onClearOpponent(index: Int) { opponents.value = opponents.value.toMutableList().also { it[index] = TeamSlot() } }
     override fun onClearAll() { opponents.value = EMPTY_SIX }
+    override fun onRestoreOpponents(before: List<TeamSlot>) { opponents.value = restoredOpponents(opponents.value, before) }
 
     override fun onLoadSample(index: Int) {
         viewModelScope.launch { samplePreset(brains.first().context.metaTeams, index)?.let { opponents.value = it } }

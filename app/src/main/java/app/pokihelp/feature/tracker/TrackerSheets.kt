@@ -51,6 +51,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.normalizeForSearch
+import app.pokihelp.core.domain.rankByName
 import app.pokihelp.core.domain.pro.abilityShares
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.pro.HonestyNote
@@ -119,13 +120,22 @@ private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> 
     }
 }
 
+/**
+ * Item 36: what a tracker search lists for [query]: the shared ranking the Dex and pickers use (exact, prefix, part of the
+ * name, then small typos, accents ignored), at most [limit]; nothing until something is typed.
+ */
+internal fun trackerMatches(names: List<Pair<String, String>>, query: String, limit: Int = 30): List<Pair<String, String>> {
+    val q = normalizeForSearch(query)
+    return if (q.isEmpty()) emptyList() else rankByName(names, q, limit) { it.second }
+}
+
 /** A search over [names] (id to name); shows matches only once something is typed. */
 @Composable
 private fun SearchList(placeholder: String, names: List<Pair<String, String>>, onPick: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     PixelSearchBar(query, { query = it }, placeholder, onClear = { query = "" })
-    val q = normalizeForSearch(query)
-    if (q.isNotEmpty()) names.filter { normalizeForSearch(it.second).contains(q) }.take(30).forEach { (id, n) -> ChoiceRow(n, null) { onPick(id) } }
+    val shown = remember(names, query) { trackerMatches(names, query) }
+    shown.forEach { (id, n) -> ChoiceRow(n, null) { onPick(id) } }
 }
 
 /**

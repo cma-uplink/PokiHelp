@@ -31,6 +31,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.WidthClass
 import androidx.compose.material3.SnackbarDuration
@@ -93,8 +98,11 @@ fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams
 fun TeamsScreen(
     data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String) -> Unit, modifier: Modifier = Modifier,
     onOpenCollection: () -> Unit = {}, onOpenBestSix: () -> Unit = {},
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Teams tab tapped again
 ) {
     val container = LocalAppContainer.current
+    val grid = rememberLazyGridState()
+    ScrollToTopOn(scrollToTop, grid)
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
         factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores) } },
@@ -162,6 +170,7 @@ fun TeamsScreen(
         onRestore = backup.restore,
         onOpenCollection = onOpenCollection.takeIf { COLLECTION_READY },
         onOpenBestSix = onOpenBestSix.takeIf { EDITOR_BRAIN_READY },
+        grid = grid,
     )
     moving?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         MoveToFolderSheet(team.name.ifBlank { "team" }, team.folder, folderNames(list), { vm.moveToFolder(team.id, it); moving = null }, { moving = null })
@@ -200,6 +209,7 @@ fun TeamsContent(
     onScan: () -> Unit = {},
     onOpenCollection: (() -> Unit)? = null,
     onOpenBestSix: (() -> Unit)? = null,
+    grid: LazyGridState = rememberLazyGridState(),
 ) {
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
@@ -248,7 +258,7 @@ fun TeamsContent(
     }
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     LazyVerticalGrid(
-        GridCells.Fixed(perRow), modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()),
+        GridCells.Fixed(perRow), modifier.fillMaxSize(), state = grid, contentPadding = PaddingValues(screenPadding()),
         horizontalArrangement = Arrangement.spacedBy(Rhythm.block), // each item brings its own space above it
     ) {
         if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(bottom = Rhythm.block)) { unreadableNote() } }
@@ -261,7 +271,11 @@ fun TeamsContent(
             else TeamsGroupHeader("My teams", null, null, null, Modifier.padding(top = Rhythm.section))
         }
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
-            TeamCard(t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) }) {
+            // Item 38: a long press opens the same options as the "…" button (TalkBack lists it as an action).
+            TeamCard(
+                t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) },
+                onLongClick = { teamOptions = t.id }, onLongClickLabel = "Options",
+            ) {
                 // Unboxed, its 48dp target reaching into the card padding; the title row is as tall as the button.
                 PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id }, Modifier.offset(x = 12.dp), boxed = false)
             }

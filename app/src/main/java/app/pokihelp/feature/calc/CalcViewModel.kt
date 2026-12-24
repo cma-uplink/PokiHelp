@@ -85,6 +85,8 @@ interface CalcActions {
     fun onClearHistory() {}
     fun onMetaSet(side: CalcSide) {}
     fun onPasteSet(side: CalcSide, text: String) {}
+    /** A saved team member picked under "From your teams" (item 30): [set] as built by calcTeamPicks. */
+    fun onTeamSet(side: CalcSide, set: Side) {}
     fun onPartner(role: Partner, id: String?) {}
     fun onMessage(text: String) {}
     /** The calc as one shareable line; null in previews. */
@@ -247,6 +249,11 @@ class CalcViewModel(
     /** A whole build from Teams; ignored unless the species can attack in the calc. */
     fun onAttackerSide(side: Side) {
         if (data.speciesById[side.speciesId] in attackers) editSide(CalcSide.ATTACKER) { side }
+    }
+
+    override fun onTeamSet(side: CalcSide, set: Side) {
+        if (side == CalcSide.ATTACKER) return onAttackerSide(set)
+        if (data.speciesById[set.speciesId] in roster) editSide(CalcSide.DEFENDER) { set }
     }
 
     // The checks below read the inputs, not the result card: that may still be the last attacker's while a build works.
@@ -448,9 +455,33 @@ class CalcViewModel(
     suspend fun restoreSaved(entry: SavedCalc, index: Int): Boolean =
         editSaved { list -> list.copy(entries = list.entries.toMutableList().apply { add(index.coerceIn(0, size), entry) }) }
 
-    override fun onClearHistory() {
+    override fun onClearHistory() = clearHistory {}
+
+    /** Empties the recent list and hands [onCleared] what was in it, for Undo (item 31); nothing to hand when it was empty already. */
+    fun clearHistory(onCleared: (SavedCalcList) -> Unit) {
         viewModelScope.launch {
-            try { updateCalcHistory { encodeSavedCalcs(SavedCalcList()) } } catch (e: IOException) { _messages.trySend(SAVE_CALC_FAILED) }
+            var cleared = SavedCalcList()
+            try {
+                updateCalcHistory { raw -> cleared = decodeSavedCalcs(raw) ?: SavedCalcList(); encodeSavedCalcs(SavedCalcList()) }
+            } catch (e: IOException) { _messages.trySend(SAVE_CALC_FAILED); return@launch }
+            if (cleared.entries.isNotEmpty()) onCleared(cleared)
         }
     }
+
+    /** Undo of [clearHistory]; false when it couldn't be saved. Calcs made since stay on top (see [restoreHistory]). */
+    suspend fun undoClearHistory(cleared: SavedCalcList): Boolean = try {
+        updateCalcHistory { raw -> encodeSavedCalcs(restoreHistory(decodeSavedCalcs(raw) ?: SavedCalcList(), cleared)) }
+        true
+    } catch (e: IOException) { false }
+
+    /** "Clear all" on the field, returning the calc as it was for Undo (item 31); null when the field was clear already. */
+    fun clearFieldForUndo(): CalcInputs? {
+        val before = _state.value?.inputs ?: return null
+        if (clearField(before) == before) return null
+        edit(::clearField)
+        return before
+    }
+
+    /** Undo of [clearFieldForUndo]: the field, Tailwind and Trick Room come back; the Pokémon picked since stay. */
+    fun undoClearField(before: CalcInputs) = edit { restoreField(it, before) }
 }

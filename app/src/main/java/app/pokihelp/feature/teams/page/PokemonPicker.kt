@@ -41,6 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -197,6 +199,9 @@ internal fun PokemonPicker(
     val bestFit = bestFitShown(order == PickSort.FITS, fitsReady != null, fitsShown === fitsReady, list.canScrollBackward)
     val density = LocalDensity.current
     var barPx by remember { mutableIntStateOf(0) }
+    // Item 29: a long list, so it opens ready to type (the owner accepted that the keyboard covers part of the list).
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +210,7 @@ internal fun PokemonPicker(
                 PixelIconButton(PixelIcons.cross, "Close", onDismiss, boxed = false)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-                PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" })
+                PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" }, focusRequester = searchFocus)
                 PixelButton(
                     "Filters", { sheet = PickerSheet.FILTERS }, style = PixelButtonStyle.Secondary, icon = PixelIcons.settings,
                     spokenText = if (filterCount == 0) "Filters" else "Filters, $filterCount on",
@@ -234,7 +239,7 @@ internal fun PokemonPicker(
         }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.fillMaxSize(), list,
+                Modifier.fillMaxSize().hideKeyboardOnDrag(), list,
                 PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl + if (bestFit) with(density) { barPx.toDp() } else 0.dp),
             ) {
                 items(rows, key = { it.id }) { s ->

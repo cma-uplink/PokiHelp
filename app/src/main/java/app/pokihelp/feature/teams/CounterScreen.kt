@@ -144,6 +144,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import app.pokihelp.core.designsystem.components.StatusBadge
@@ -337,7 +341,13 @@ interface CounterActions {
     fun onItemB(id: String?) {}              // null: "No item"
     fun onQuickAdd(id: String) {}
     fun onQuickClear() {}
+    /** Clears the quick team and returns what it held, for Undo (item 31). */
+    fun onQuickClearForUndo(): List<String> { onQuickClear(); return emptyList() }
+    fun onQuickRestore(ids: List<String>) {}
 }
+
+/** Undo of the quick team's "Clear": its Pokémon come back first, any added since stay after them, six at most. */
+fun restoredQuick(now: List<String>, cleared: List<String>): List<String> = (cleared + now).distinct().take(TEAM_SIZE)
 
 /** shortcut: the quick team lives for the process (it survives leaving Counters, not process death); persist it if users ask. */
 private val quickTeam = MutableStateFlow(emptyList<String>())
@@ -398,6 +408,13 @@ class CounterViewModel(
         quickTeam.value = emptyList()
         choice.update { it.copy(team = if (it.team == QUICK_TEAM_ID) null else it.team) }
     }
+    override fun onQuickClearForUndo(): List<String> = quickTeam.value.also { onQuickClear() }
+    // Back on the quick team too, unless another team was picked since the clear.
+    override fun onQuickRestore(ids: List<String>) {
+        if (ids.isEmpty()) return
+        quickTeam.update { restoredQuick(it, ids) }
+        choice.update { if (it.team == null) it.copy(team = QUICK_TEAM_ID) else it }
+    }
 }
 
 /**
@@ -426,8 +443,19 @@ fun CounterScreen(
     LaunchedEffect(vm) { vm.askSets() } // only while Counter is shown
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
-    if (s == null) SkeletonPage(modifier.padding(screenPadding()))
-    else CounterContent(data, s, vm, modifier, onOpenTeams = onOpenTeams, onOpenCalc = onOpenCalc, onMessage = onMessage)
+    // Item 31: the quick team's "Clear" offers Undo, on a snackbar this screen hosts (the shell's takes text only).
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        if (s == null) SkeletonPage(modifier.padding(screenPadding()))
+        else CounterContent(data, s, vm, modifier, onOpenTeams = onOpenTeams, onOpenCalc = onOpenCalc, onMessage = onMessage, onQuickCleared = { ids ->
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                if (snackbar.showSnackbar("Quick team cleared", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.onQuickRestore(ids)
+            }
+        })
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
 }
 
 private enum class CounterSheet { THREAT, ITEM, ITEM_B, NATURE, SP, MOVE, QUICK, SHOWDOWN }
@@ -437,6 +465,7 @@ private enum class CounterSheet { THREAT, ITEM, ITEM_B, NATURE, SP, MOVE, QUICK,
 fun CounterContent(
     data: GameData, state: CounterUiState, actions: CounterActions, modifier: Modifier = Modifier, pickerOpen: Boolean = false,
     onOpenTeams: () -> Unit = {}, onOpenCalc: (CalcInputs) -> Unit = {}, onMessage: (String) -> Unit = {},
+    onQuickCleared: (List<String>) -> Unit = {}, // after the quick team's "Clear": what it held, for Undo
 ) {
     var openChoice by remember { mutableStateOf<Pair<CalcInputs?, CalcInputs?>?>(null) } // Compare on: open item A's or item B's calc
     var sheet by rememberSaveable { mutableStateOf(if (pickerOpen) CounterSheet.THREAT else null) }
@@ -551,7 +580,7 @@ fun CounterContent(
                 Text("Each Pokémon in the quick team uses its most used real set.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     if (state.quickCount < TEAM_SIZE) PixelButton("Add Pokémon", { sheet = CounterSheet.QUICK }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
-                    PixelButton("Clear", actions::onQuickClear, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Clear the quick team")
+                    PixelButton("Clear", { actions.onQuickClearForUndo().takeIf { it.isNotEmpty() }?.let(onQuickCleared) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Clear the quick team")
                 }
             }
             if (t != null && state.rows.isEmpty()) Text("This team has no Pokémon yet.", style = MaterialTheme.pokiType.body)

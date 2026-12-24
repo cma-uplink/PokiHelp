@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -137,8 +138,17 @@ fun TeamPage(
         snapshotFlow { compactHeader(scroll.value, scroll.maxValue, compact, startPx, savedHeight(fullHeight, compactHeight, estimatePx)) }
             .collect { compact = it }
     }
-    // Another tab starts at its top, header and all.
-    LaunchedEffect(tab) { scroll.scrollTo(0) }
+    // Item 37: each tab comes back where it was left (a tab not visited yet starts at its top, header and all). The place is
+    // kept per tab as the page scrolls; on a switch the new tab's place is restored once it has been laid out.
+    val tabScroll = rememberSaveable { IntArray(TeamTab.entries.size) }
+    LaunchedEffect(tab) {
+        val target = tabScroll[tab.ordinal]
+        if (scroll.value != target) {
+            withFrameNanos {} // the new tab's content is measured first, so a far place isn't cut short
+            scroll.scrollTo(target)
+        }
+        snapshotFlow { scroll.value }.collect { tabScroll[tab.ordinal] = it }
+    }
     var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // above the fade, so another tab's visit keeps them
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }

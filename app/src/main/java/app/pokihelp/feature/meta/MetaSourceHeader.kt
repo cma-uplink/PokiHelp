@@ -111,7 +111,7 @@ internal fun FileMetaHeader(
     if (open) SourceInfoSheet(info, checking, onCheck) { open = false }
 }
 
-/** Everything the old one-line header opened (full source, notes, date, Check now, Source), now in a sheet. */
+/** Everything the old one-line header opened (full source, notes, date, Check data, Source), now in a sheet. */
 @Composable
 internal fun SourceInfoSheet(info: SourceInfo, checking: Boolean, onCheck: () -> Unit, onDismiss: () -> Unit) {
     val uri = LocalUriHandler.current
@@ -125,7 +125,7 @@ internal fun SourceInfoSheet(info: SourceInfo, checking: Boolean, onCheck: () ->
             info.updated?.let { Text("Updated $it", style = body, color = muted) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelButton(
-                    if (checking) "Checking" else "Check now", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, enabled = !checking,
+                    if (checking) "Checking" else CHECK_DATA, onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, enabled = !checking,
                     spokenText = if (checking) "Checking for new meta data" else "Check for new meta data",
                 )
                 if (link != null) PixelButton("Source", { runCatching { uri.openUri(link) }.getOrNull() }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: ${info.label}")
