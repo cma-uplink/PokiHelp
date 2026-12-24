@@ -414,7 +414,8 @@ fun PokiHelpAppUi(
     val step by produceState<FirstRunStep?>(null, prefs, firstInstallTime, lastUpdateTime) {
         // An update over an older install skips the first-run screens. Written before the flags are read, so the step waits for it.
         if (isUpgrade(firstInstallTime, lastUpdateTime)) prefs.markFirstRunDoneForUpgrade()
-        prefs.dropRetiredKeys() // the 0.18 Showdown name has no setting left to clear it
+        // The 0.18 Showdown name has no setting left to clear it. Its own job: a write must not hold the splash on every launch.
+        launch { prefs.dropRetiredKeys() }
         combine(prefs.formatAsked, prefs.viewAsked, prefs.picturesOffered, ::firstRunStep).collect { value = it }
     }
     val nav = rememberNavController()
