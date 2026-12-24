@@ -3,6 +3,7 @@ package app.pokihelp.core.data
 import app.pokihelp.tempPrefsStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import org.junit.Assert.assertEquals
@@ -47,12 +48,14 @@ class PreferencesFirstRunTest {
         p.dropRetiredKeys() // nothing left: no write, no failure
     }
 
-    // 0.21 Part 1 F: Vs the meta's guide shows until it is closed once, then never again.
-    @Test fun theVsMetaGuideStaysClosed() = runBlocking {
+    // 0.22 wave 1, Part A1: Vs the meta's guide is behind a "?" now, so the 0.21 "closed" flag is left over; it is removed once.
+    @Test fun aLeftoverVsMetaGuideFlagIsRemoved() = runBlocking {
         val store = tempPrefsStore()
-        assertEquals(false, Preferences(store).vsMetaGuideClosed.first())
-        Preferences(store).setVsMetaGuideClosed()
-        assertEquals(true, Preferences(store).vsMetaGuideClosed.first())
+        store.edit { it[booleanPreferencesKey("vs_meta_guide_closed")] = true; it[stringPreferencesKey("theme_mode")] = "DARK" }
+        Preferences(store).dropRetiredKeys()
+        val now = store.data.first()
+        assertNull(now[booleanPreferencesKey("vs_meta_guide_closed")])
+        assertEquals("DARK", now[stringPreferencesKey("theme_mode")])
     }
 
     @Test fun upgradeMarkChangesNothingOnceFirstRunStarted() = runBlocking {

@@ -6,6 +6,7 @@ import app.pokihelp.core.domain.pro.prep.SpeedCompare
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.speed.Order
+import kotlin.math.floor
 
 /** Who comes out ahead in one Vs the meta row (0.21 spec, Part 1 A). */
 enum class Verdict { WIN, EVEN, LOSE }
@@ -89,6 +90,35 @@ internal fun koWords(cell: CalcCell, maxHits: Int = MAX_HITS): String {
     return if (ko.chance >= 1.0) "KO in ${hitsText(ko.hits)}" else "${percentText(ko.chance.coerceAtMost(0.999))} to KO in ${hitsText(ko.hits)}"
 }
 
+/**
+ * A row's short hit words, on the move line beside the range: "1 hit" / "2 hits" when guaranteed, "75.0% for 1 hit" with a
+ * chance (percent as percentText, never reading 100%, as [koWords]), "5+ hits" when nothing KOs within the [maxHits] the calc
+ * counts. TalkBack keeps the full [koWords] sentence.
+ */
+internal fun koShort(cell: CalcCell, maxHits: Int = MAX_HITS): String {
+    val ko = cell.ko ?: return "$maxHits+ hits"
+    return if (ko.chance >= 1.0) hitsText(ko.hits) else "${percentText(ko.chance.coerceAtMost(0.999))} for ${hitsText(ko.hits)}"
+}
+
+/** A row's damage range in whole numbers, each end rounded half up, with formatRange's en dash: "53–62%". The calc keeps tenths. */
+internal fun rowRange(minPercent: Double, maxPercent: Double): String = "${halfUp(minPercent)}–${halfUp(maxPercent)}%"
+
+private fun halfUp(p: Double): Long = floor(p + 0.5).toLong()
+
+/**
+ * The folded settings row of the answer card: "Top 10 · 1 spread · Intimidate · 4 moves". Three spreads read "3 spreads", no
+ * Intimidate "No Intimidate", moves left out "3 of 4 moves", a single move "1 move" (no damaging move at all, "No moves").
+ */
+internal fun testAgainstSummary(top: Int, spreads: Int, intimidate: Boolean, enabledMoves: Int, totalMoves: Int): String {
+    val spreadWords = if (spreads == 1) "1 spread" else "$spreads spreads"
+    val moveWords = when {
+        totalMoves <= 0 -> "No moves"
+        enabledMoves >= totalMoves -> if (totalMoves == 1) "1 move" else "$totalMoves moves"
+        else -> "$enabledMoves of $totalMoves moves"
+    }
+    return "Top $top · $spreadWords · ${if (intimidate) "Intimidate" else "No Intimidate"} · $moveWords"
+}
+
 /** Who moves first, faster Speed first: "You move first · 153 vs 113", "They move first · 172 vs 153", "Speed tie · 153". */
 internal fun speedWords(s: SpeedCompare): String = when (s.order) {
     Order.FIRST -> "You move first · ${s.mine} vs ${s.theirs}"
@@ -109,11 +139,12 @@ internal const val VS_META_NOTE_SHORT = "Each threat uses its most common set."
 internal fun spokenSide(who: String, move: String?, cell: CalcCell?, range: String?, noHit: String, ofWhom: String): String =
     if (cell == null || move == null || range == null) "$who: $noHit." else "$who: $move, $range of $ofWhom HP, ${koWords(cell)}."
 
-/** "How to read this": a sample row's lines, each with what it means. */
+/** "How to read this" (the sheet behind the answer card's "?"): a sample row's lines as the rows show them, each with what it means. */
 internal val VS_META_GUIDE: List<Pair<String, String>> = listOf(
-    "Win · Even · Loss" to "Who KOs first. Fewer hits wins; with equal hits, whoever moves first wins.",
-    "You  Giga Impact  45.2–53.1%" to "Your best move, then its damage in % of their HP.",
-    "KO in 2 hits" to "How many of those hits it takes to KO them.",
-    "Them  Earthquake  30.1–35.6%" to "Their best move into you, then its damage in % of your HP.",
+    "Win · Even · Loss" to "Who KOs first. Fewer hits wins; with equal hits, whoever moves first wins. The card's edge shows it in colour.",
+    "You  Giga Impact  45–53% · 2 hits" to "Your best move, its damage in % of their HP, then how many of those hits it takes to KO them.",
+    "Them  Earthquake  30–36% · 3 hits" to "Their best move into you, its damage in % of your HP, then the hits it takes to KO you.",
+    "75.0% for 1 hit" to "When the KO isn't sure: the chance that many hits KO.",
+    "$MAX_HITS+ hits" to "No KO within $MAX_HITS hits.",
     "You move first · 153 vs 113" to "Who moves first, then both Speed stats, faster first.",
 )

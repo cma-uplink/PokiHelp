@@ -47,7 +47,7 @@ data class UpdatePromptPrefs(val lastPrompt: Long?, val skippedCode: Int?, val l
 data class SettingsAdded(val favorites: Int, val settings: Int, val shiny: Int = 0)
 
 /** Settings keys no screen reads any more: [Preferences.dropRetiredKeys] removes them. */
-internal val RETIRED_KEYS = listOf(stringPreferencesKey("showdown_name"))
+internal val RETIRED_KEYS = listOf(stringPreferencesKey("showdown_name"), booleanPreferencesKey("vs_meta_guide_closed"))
 
 class Preferences(
     private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default,
@@ -80,7 +80,6 @@ class Preferences(
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
     private val viewAskedKey = booleanPreferencesKey("view_asked")
-    private val vsMetaGuideClosedKey = booleanPreferencesKey("vs_meta_guide_closed")
     private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
     private val updateSkippedKey = intPreferencesKey("update_skipped")
     private val updateLaterCodeKey = intPreferencesKey("update_later_code")
@@ -171,10 +170,6 @@ class Preferences(
     suspend fun setFormatAsked() = edit { it[formatAskedKey] = true }
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
 
-    /** Vs the meta's "How to read this" card was closed: it never shows again. Per phone, not backed up. */
-    val vsMetaGuideClosed: Flow<Boolean> = data.map { it[vsMetaGuideClosedKey] ?: false }.distinctUntilChanged()
-    suspend fun setVsMetaGuideClosed() = edit { it[vsMetaGuideClosedKey] = true }
-
     /** The update dialog's answers: when "Later" was last chosen (epoch ms) and the version code "Skip this version" chose. */
     val updatePrompt: Flow<UpdatePromptPrefs> = data.map { UpdatePromptPrefs(it[updateLastPromptKey], it[updateSkippedKey], it[updateLaterCodeKey]) }.distinctUntilChanged()
     suspend fun setUpdateLater(now: Long, versionCode: Int) = edit { it[updateLastPromptKey] = now; it[updateLaterCodeKey] = versionCode }
@@ -212,7 +207,8 @@ class Preferences(
     }
 
     /**
-     * Removes keys no screen reads any more: "showdown_name" (the Showdown name for the removed replay review). Reads first and writes
+     * Removes keys no screen reads any more: "showdown_name" (the Showdown name for the removed replay review) and
+     * "vs_meta_guide_closed" (0.21's closed Vs the meta guide; 0.22 puts the guide behind a "?"). Reads first and writes
      * only when one is there, so the usual launch writes nothing. backup() lists its keys, so these never reached a backup anyway.
      */
     suspend fun dropRetiredKeys() {
