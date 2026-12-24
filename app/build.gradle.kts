@@ -6,7 +6,7 @@ plugins {
 }
 
 // Bump this to publish an update; the release tag must be "v" + this value.
-val appVersionName = "0.20.1"
+val appVersionName = "0.21.0"
 // Debug-only update test hook: -PupdateTestBase=http://127.0.0.1:8765/ (the emulator reaches it through adb reverse).
 val updateTestBase: String = providers.gradleProperty("updateTestBase").orNull.orEmpty()
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
