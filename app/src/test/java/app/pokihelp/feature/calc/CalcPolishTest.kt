@@ -72,6 +72,11 @@ class CalcPolishTest {
         assertNull(buildState(d, data).meta)
         assertEquals("No usage data for this format yet", metaSetReason(null, null, "Garchomp"))
         assertEquals("No meta set for Ditto in Sample", metaSetReason(MetaSets("Sample", null, null), null, "Ditto"))
+        // The note under a side is only a live set's own, never why there is no meta set: the button just hides then.
+        assertNull(metaSetNote(MetaSets("Sample", null, null), CalcSide.ATTACKER))
+        assertNull(metaSetNote(null, CalcSide.DEFENDER))
+        assertEquals("read b", metaSetNote(MetaSets("Live", null, null, "read a", "read b"), CalcSide.DEFENDER))
+        assertEquals("read a", metaSetNote(MetaSets("Live", null, null, "read a", "read b"), CalcSide.ATTACKER))
     }
 
     @Test fun showdownTextRoundTrips() {

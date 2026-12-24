@@ -2,7 +2,6 @@ package app.pokihelp.feature.calc
 
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.ResultKind
-import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollable
@@ -19,9 +18,6 @@ import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.domain.displayName
 import kotlin.math.roundToInt
-import androidx.compose.animation.AnimatedVisibility
-import app.pokihelp.core.designsystem.pokiExpandEnter
-import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 
@@ -45,13 +41,13 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -247,18 +243,22 @@ fun CalcContent(
                 CalcTool.REVERSE -> ReverseTab(state, actions, card, onOpenOptimizer)
                 CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
                 else -> {
-                    // The hero card carries its own credit line (HeroSource) under it.
+                    // What the calc doesn't count sits behind the top bar's "?", after the tool's and Compare's topics.
+                    HelpInTopBar(CALC_FOOTNOTE_HELP, order = 2)
+                    // The hero card carries no credit: the tab says it once, in its footer (HeroSource at the end). The hero's
+                    // bottom edge is the card's own, so the verdict pins as soon as the card has left the top.
                     val hero = card.onPlaced { heroBottom = it.positionInParent().y.roundToInt() + it.size.height }
                     if (pro) {
                         ProResultCard(state, card)
                         ProStatsTable(state, card)
-                        HeroSource(state, card)
                     } else ResultCard(state, hero)
+                    // Compare, when on, stays a card under the hero, so the switch heads the side panel straight under it.
+                    CompareCard(state, actions, card)
                     SideSwitch(
                         state, side, onSelectSide, onChangePokemon, actions::onSwap,
                         card.onPlaced { switchTop = it.positionInParent().y.roundToInt() },
                     )
-                    CompareCard(state, actions, card)
+                    // The side panel and the sections under it sit on the page: no cards, a divider and a label per section.
                     SidePanel(state, actions, side, onPickMove = { picker = Picker.MOVE }, modifier = card)
                     val swapsCaption = itemSwapsCaption(side, displayName(state.attacker.species), state.move.name)
                     if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item, swapsCaption) { actions.onItem(CalcSide.ATTACKER, it) }
@@ -272,7 +272,8 @@ fun CalcContent(
                     )
                     FieldPanel(state.inputs, actions, card, initiallyOpen = fieldOpen)
                     CalcActionRow(state, actions, saved, card)
-                    CalcFootnote(card)
+                    // The one credit, at the end of the tab: live (linked, dated), Smogon or Sample; nothing without usage.
+                    HeroSource(state, card)
                 }
             }
         }
@@ -305,18 +306,6 @@ fun CalcContent(
         Picker.FOE2 -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.FOE2, it); picker = null }, { picker = null })
         Picker.ALLY -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.ALLY, it); picker = null }, { picker = null })
         null -> {}
-    }
-}
-
-/** The long "not modelled" note, folded into one row that opens on tap. */
-@Composable
-private fun CalcFootnote(modifier: Modifier = Modifier) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth()) {
-        ExpandRow(FOOTNOTE_TITLE, open, { open = !open }, "what the calc doesn't count")
-        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-            Text(CALC_FOOTNOTE, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 

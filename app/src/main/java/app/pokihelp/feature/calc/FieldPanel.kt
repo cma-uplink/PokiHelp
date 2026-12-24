@@ -10,6 +10,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.eyebrowNow
+import app.pokihelp.core.designsystem.components.OneRowChips
+import app.pokihelp.core.designsystem.components.SectionLabel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -37,34 +44,44 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
 
+/**
+ * The Field section ([CalcSection]): its label row is the 48dp toggle, with the summary and the chevron in the label's trailing.
+ * Shut, the presets show on one line ([OneRowChips]); the "+N" arrow opens the section, whose grouped rows hold every choice.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modifier = Modifier, initiallyOpen: Boolean = false) {
     val field = inputs.field
     var open by rememberSaveable { mutableStateOf(initiallyOpen) }
-    SectionCard(title = null, modifier) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Collapse field" else "Expand field") { open = !open }
-                .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            // "Field  Doubles · Sun" on one line when it fits; the summary drops below as a whole when it does not.
-            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
-                Text(fieldSummary(field, inputs.tailwind, inputs.trickRoom), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val caps = "FIELD" // as SectionLabel draws it
+    val labelStyle = MaterialTheme.pokiType.eyebrowNow(caps)
+    CalcSection({
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // "FIELD" keeps its word; the summary takes the rest of the line, shrinks to the caption size, then ends in "…".
+            val room = trailingRoomDp(maxWidth.value, measurer.widthDp(caps, labelStyle, density) + 2f, Spacing.sm.value)
+            SectionLabel(
+                "Field",
+                Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Collapse field" else "Expand field") { open = !open }
+                    .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+            ) {
+                Row(Modifier.widthIn(max = room.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    FitText(fieldSummary(field, inputs.tailwind, inputs.trickRoom), MaterialTheme.pokiType.body, Modifier.weight(1f, fill = false), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+                }
             }
-            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
-        // Presets show while the card is collapsed (spec 3); open, the grouped rows below hold the same choices, so they'd repeat.
-        // They wrap instead of scrolling sideways; terrains and "Clear all" are in the open card.
-        if (!open) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-            LabelGroup(COLLAPSED_PRESETS.map { it.label }) {
+    }, modifier) {
+        // Presets show while the section is shut (spec 3); open, the grouped rows below hold the same choices, so they'd repeat.
+        // One line, as many as fit, then "+N", which opens the section; terrains and "Clear all" are in the open section.
+        if (!open) LabelGroup(COLLAPSED_PRESETS.map { it.label }) {
+            OneRowChips(COLLAPSED_PRESETS.size, { hidden -> "Open Field: $hidden more presets" }, { open = true }) {
                 COLLAPSED_PRESETS.forEach { p -> PixelFilterChip(p.label, presetOn(inputs, p), { actions.onPreset(p) }, leading = { FieldIcon(p.icon) }) }
             }
         }
