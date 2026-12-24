@@ -60,6 +60,9 @@ Fewer taps
 37. Team editor remembers scroll per tab.
 38. Long-press a team card opens its options sheet.
 
+Share card (added 2026-12-24 after the owner showed another site's team card: "have our own style and feel as well")
+39. Redesign "Share as image" in Wardeko's own style, not a copy: follows the app theme; header with the lantern mark, team name and format line; 2 × 3 grid of type-tinted stepped panels (sprite, name + type badges, item icon + item, ability, nature ▲/▼ in the stat-block colours, SP line, 4 move pills in move-type colours with type glyph and sword/hat/scroll category badge); footer "Made with Wardeko" + a QR of the team code ("Scan in Wardeko to copy this team").
+
 ## Approaches
 - Ship as one release (0.20.0) built in parallel worktrees grouped by file area, merged in waves with a full gate per wave — chosen: fastest, keeps conflicts small.
 - One release per group — rejected: six releases in a day means six update pop-ups for players.
