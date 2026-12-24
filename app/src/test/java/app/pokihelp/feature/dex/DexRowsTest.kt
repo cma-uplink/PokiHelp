@@ -16,6 +16,11 @@ class DexRowsTest {
         for (s in DexSort.entries - DexSort.SPEED) assertEquals("BST", dexValueHead(s))
     }
 
+    @Test fun rowsStillSpeakTheirValueLabel() {
+        assertEquals("BST 525", dexValueSpoken(DexSort.BST, "525"))
+        assertEquals("Speed 102", dexValueSpoken(DexSort.SPEED, "102"))
+    }
+
     @Test fun headsPinOnceTheirRowLeavesTheTop() {
         assertFalse(dexHeadsPinned(0, 0, headsIndex = 1)) // controls on top
         assertFalse(dexHeadsPinned(0, 300, headsIndex = 1)) // controls half gone, heads still in the list
