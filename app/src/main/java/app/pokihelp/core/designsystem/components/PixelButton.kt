@@ -186,7 +186,7 @@ fun PixelIconButton(
         // Selected: the gold fill and 2dp ink edge of the boxed tile. Pressed: the glyph drops by the slab edge, as boxed content does.
         Box(
             modifier.size(48.dp).clickable(interaction, indication = null, enabled = enabled, role = Role.Button) { feedback?.let(fire); onClick() }
-                .semantics { this.contentDescription = contentDescription; this.selected = selected }
+                .semantics { this.contentDescription = contentDescription; if (selected) this.selected = true }
                 .then(if (selected) Modifier.background(bar.primaryContainer, PixelShapes.c4) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
@@ -198,7 +198,8 @@ fun PixelIconButton(
     }
     val c = MaterialTheme.colorScheme
     PixelSurface(
-        modifier.semantics { this.contentDescription = contentDescription; this.selected = selected },
+        // Selected only when it is: an always-set false reads as "not checked" on Back, Close and Clear.
+        modifier.semantics { this.contentDescription = contentDescription; if (selected) this.selected = true },
         shape = PixelShapes.c4, color = if (selected) c.primaryContainer else container,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, feedback = feedback,

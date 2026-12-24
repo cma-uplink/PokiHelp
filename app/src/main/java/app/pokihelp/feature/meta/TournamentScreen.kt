@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Sprites
@@ -114,7 +115,7 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            val r = snackbar.showSnackbar(m.text, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
+            val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let(onOpenTeam)
         }
     }

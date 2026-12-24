@@ -94,7 +94,7 @@ internal fun TourTeamLine(
         }
         // The 48dp target reaches into the card padding; the line only gives it 36dp.
         Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
-            PixelIconButton(PixelIcons.copy, copySpoken(t, team), onCopy, Modifier.requiredSize(48.dp), enabled = copyEnabled, boxed = false)
+            PixelIconButton(PixelIcons.copy, copySpoken(t, team), onCopy, Modifier.requiredSize(48.dp), enabled = copyEnabled, boxed = false, feedback = null) // the result bar blips
         }
     }
 }

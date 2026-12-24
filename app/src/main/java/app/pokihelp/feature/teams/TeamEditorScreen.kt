@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -151,7 +153,7 @@ fun TeamEditorScreen(
                     onRemoved = { message, undo ->
                         scope.launch {
                             undoBar.currentSnackbarData?.dismiss()
-                            if (undoBar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()?.let { undoBar.showSnackbar(it) }
+                            if (undoBar.showResult(message, ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()?.let { undoBar.showSnackbar(it) }
                         }
                     },
                 )

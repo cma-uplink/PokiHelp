@@ -44,6 +44,17 @@ class FeatureConsistencyScanTest {
         assertTrue("use pixelClickable (Tap feedback): $left", left.isEmpty())
     }
 
+    @Test fun pixelClickableIsNodeBased() {
+        val src = File(main, "core/designsystem/PixelPress.kt").readText()
+        assertTrue("no composed {} re-materialised on every recomposition", "composed(" !in src)
+        assertTrue("TapFeedbackElement(tap)" in src)
+    }
+
+    @Test fun barGlyphsOnlyClaimSelectedWhenTheyAre() {
+        val src = File(main, "core/designsystem/components/PixelButton.kt").readText()
+        assertTrue("an always-set false reads as not checked", "this.selected = selected" !in src)
+    }
+
     @Test fun theThemeProvidesThePixelPress() {
         val theme = File(main, "core/designsystem/Theme.kt").readText()
         assertTrue("LocalIndication provides PixelIndication" in theme)
@@ -57,6 +68,7 @@ class FeatureConsistencyScanTest {
 
     @Test fun theSnackbarHostFiresTheResult() {
         val src = File(main, "core/designsystem/components/PixelSnackbar.kt").readText()
-        assertTrue("resultFeedback(it.visuals.message)?.let(fire)" in src)
+        assertTrue("snackbarFeedback(bar.visuals)?.let(fire)" in src)
+        assertTrue("each bar blips once", "takeIf(::firstShowing)" in src)
     }
 }

@@ -560,7 +560,7 @@ fun WinnerCard(
             Row(Modifier.weight(1f).clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 teamSpecies(team, data).take(TEAM_SIZE).forEach { (s, _) -> SpriteSlot(s.spriteId, s.types.first(), sprite, contentDescription = null) }
             }
-            PixelIconButton(PixelIcons.copy, copySpoken(t, team), { onCopy(t, team) }, enabled = !copying, boxed = false)
+            PixelIconButton(PixelIcons.copy, copySpoken(t, team), { onCopy(t, team) }, enabled = !copying, boxed = false, feedback = null) // the result bar blips
         }
     }
 }
