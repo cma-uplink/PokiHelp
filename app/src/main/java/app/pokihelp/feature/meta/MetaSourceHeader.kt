@@ -32,11 +32,11 @@ import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.safeLink
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.HelpQuestion
 import app.pokihelp.core.designsystem.components.LiveSourceBlock
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pokiType
@@ -68,7 +68,7 @@ internal fun LiveMetaHeader(lines: LiveSourceLines, info: SourceInfo, checking: 
     Column(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LiveSourceBlock(lines, Modifier.weight(1f))
-            PixelIconButton(PixelIcons.info, "About this data", { open = true }, boxed = false)
+            HelpQuestion("About this data", { open = true })
         }
         // The credit cannot be replaced while a check runs, so the check says so under it.
         if (checking) Text(
@@ -106,7 +106,7 @@ internal fun FileMetaHeader(
                 color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        PixelIconButton(PixelIcons.info, "About this data", { open = true }, boxed = false)
+        HelpQuestion("About this data", { open = true })
     }
     if (open) SourceInfoSheet(info, checking, onCheck) { open = false }
 }

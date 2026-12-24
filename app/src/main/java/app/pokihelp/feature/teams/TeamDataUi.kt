@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.text.style.TextDecoration
@@ -24,8 +25,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.text.font.FontWeight
-import app.pokihelp.feature.calc.FitText
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -134,18 +133,16 @@ internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Un
     )
 
 /**
- * A group heading in My teams (frame 30, M14): the title in Inter on one line (it shrinks, then ends in "…"), the team count,
- * and an unboxed options button whose 48dp target reaches into the screen padding. Min 40dp, 36dp for "No folder".
+ * A group heading in My teams (item 21): a [SectionLabel] (the eyebrow in caps, one line, ending in "…") whose trailing holds the
+ * team count and an unboxed options button whose 48dp target reaches into the screen padding. Min 40dp, 36dp for "No folder".
  */
 @Composable
 internal fun TeamsGroupHeader(title: String, count: Int?, onOptions: (() -> Unit)?, optionsLabel: String?, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
-    Row(
-        modifier.fillMaxWidth().heightIn(min = if (count != null && onOptions == null) 36.dp else 40.dp)
-            .padding(bottom = if (onOptions != null) 4.dp else Rhythm.header),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    SectionLabel(
+        title,
+        modifier.heightIn(min = if (count != null && onOptions == null) 36.dp else 40.dp).padding(bottom = if (onOptions != null) 4.dp else Rhythm.header),
     ) {
-        FitText(title, t.body, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.SemiBold)
         if (count != null) Text(if (count == 1) "1 team" else "$count teams", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
         if (onOptions != null) PixelIconButton(ShareIcons.more, optionsLabel ?: "Options for $title", onOptions, Modifier.offset(x = 12.dp), boxed = false)
     }

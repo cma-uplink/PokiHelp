@@ -1,6 +1,7 @@
 package app.pokihelp.feature.tracker
 
 import app.pokihelp.core.designsystem.confidenceOf
+import app.pokihelp.core.designsystem.components.HelpQuestion
 import app.pokihelp.core.designsystem.components.ConfidenceDots
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -23,7 +24,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelProgressBar
@@ -72,7 +72,7 @@ internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: I
         // The titled sheet pads only its header; the body lines up under the title, like ActionSheet.
         Text(ADVISOR_NOTE, Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.md), style = MaterialTheme.pokiType.body)
     }
-    SectionCard("Turn ideas", trailing = { PixelIconButton(PixelIcons.info, "How turn ideas work", { how = true }) }) {
+    SectionCard("Turn ideas", trailing = { HelpQuestion("How turn ideas work", { how = true }) }) {
         Text(ADVISOR_SHORT, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PixelButton(
             if (open) "Hide ideas" else "Show ideas", { onOpen(!open) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,

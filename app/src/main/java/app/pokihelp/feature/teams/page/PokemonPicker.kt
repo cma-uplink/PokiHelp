@@ -16,6 +16,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.HelpQuestion
 import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -206,7 +207,7 @@ internal fun PokemonPicker(
         Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Choose Pokémon", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
-                PixelIconButton(PixelIcons.info, "How points work", { sheet = PickerSheet.INFO }, boxed = false)
+                HelpQuestion("How points work", { sheet = PickerSheet.INFO })
                 PixelIconButton(PixelIcons.cross, "Close", onDismiss, boxed = false)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
