@@ -16,6 +16,8 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
@@ -31,14 +33,17 @@ import kotlinx.coroutines.withTimeoutOrNull
 import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
 import app.pokihelp.core.domain.pro.prep.Goal
 import app.pokihelp.core.domain.pro.prep.KoOdds
+import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.MassRow
 import app.pokihelp.core.domain.pro.prep.OddsHit
+import app.pokihelp.core.domain.pro.prep.applyTo
 import app.pokihelp.core.domain.pro.prep.chanceText
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.calc.defaultMoveId
+import app.pokihelp.feature.calc.dropBoosts
 import app.pokihelp.feature.calc.enumLabel
 import app.pokihelp.feature.calc.liveSpreadGuessed
 import app.pokihelp.feature.calc.moveOptions
@@ -231,16 +236,31 @@ enum class Preset(val label: String, val nature: Nature, val sp: Stats) {
     NONE("No SP", Nature.HARDY, Stats.ZERO),
 }
 
-/** The calc matchup behind a Vs the meta row: my move into the threat's most common spread, or its move into me. */
-fun massCalcInputs(data: GameData, mine: TeamSlot, row: MassRow, mineAttacks: Boolean, doubles: Boolean, countIntimidate: Boolean): CalcInputs? {
+/**
+ * The calc matchup behind a Vs the meta row: my move into the threat's most common spread, or its move into me, with [options]'
+ * Intimidate and drops. Each side's drops become its stepper stage for its own row move ([dropsOnStepper]), so the calc page
+ * shows them and its numbers match the row; the other side's ride along for the calc's swap.
+ */
+fun massCalcInputs(data: GameData, mine: TeamSlot, row: MassRow, mineAttacks: Boolean, options: MassOptions): CalcInputs? {
     val mySpecies = battleSpecies(data, mine) ?: return null
     val theirSpecies = battleSpecies(data, row.threat.slot) ?: return null
-    val me = memberSide(data, mine, mySpecies).let { if (countIntimidate) it else it.copy(intimidate = false) }
-    val them = memberSide(data, DefaultMassCalc.threatSpreads(data, row.threat, 1).first().first, theirSpecies)
-        .let { if (countIntimidate) it else it.copy(intimidate = false) }
+    val me = options.applyTo(memberSide(data, mine, mySpecies), mine = true)
+    val them = options.applyTo(memberSide(data, DefaultMassCalc.threatSpreads(data, row.threat, 1).first().first, theirSpecies), mine = false)
     val cell = (if (mineAttacks) row.myHit else row.theirHit) ?: return null
-    val field = broughtField(data, me, them, doubles)
-    return if (mineAttacks) CalcInputs(me.copy(moveId = cell.moveId), them, field) else CalcInputs(them.copy(moveId = cell.moveId), me, field)
+    val field = broughtField(data, me, them, options.doubles)
+    val myCalc = dropsOnStepper(data, me, row.myHit?.moveId)
+    val theirCalc = dropsOnStepper(data, them, row.theirHit?.moveId)
+    return if (mineAttacks) CalcInputs(myCalc.copy(moveId = cell.moveId), theirCalc, field) else CalcInputs(theirCalc.copy(moveId = cell.moveId), myCalc, field)
+}
+
+/**
+ * [side] for the calc page: its drops ([dropBoosts]) as the stepper stage of [moveId]'s attack stat, and none left hidden. No move,
+ * Foul Play (the stepper is the target's Attack there) or Body Press (Defense): the drops don't change it, so the stage is 0.
+ */
+internal fun dropsOnStepper(data: GameData, side: Side, moveId: String?): Side {
+    val move = moveId?.let(data.movesById::get)
+    val stage = if (move == null || move.id in TARGET_ATTACK) 0 else dropBoosts(data, side)[offenseStat(move)] ?: 0
+    return side.copy(boost = (side.boost + stage).coerceIn(-6, 6), atkOnly = false, intimidated = 0, snarled = 0)
 }
 
 /** A Doubles spread move among [hits]: only then does KO odds offer "hits one target" (Singles never cuts spread damage). */

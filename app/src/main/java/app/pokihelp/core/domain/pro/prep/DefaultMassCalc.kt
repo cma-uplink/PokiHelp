@@ -37,7 +37,7 @@ object DefaultMassCalc : MassCalc {
     override fun run(data: GameData, mine: TeamSlot, threats: List<ThreatSet>, options: MassOptions, checkCancel: () -> Unit): List<MassRow> {
         val mySpecies = battleSpecies(data, mine) ?: return emptyList()
         val myStats = slotStats(data, mine, mySpecies) ?: return emptyList()
-        val me = memberSide(data, mine, mySpecies).let { if (options.countIntimidate) it else it.copy(intimidate = false) }
+        val me = options.applyTo(memberSide(data, mine, mySpecies), mine = true)
         val myMoves = supported(data, mine, mine.moves.filterNotNull())
         val mySpeed = effectiveSpeed(myStats.spe, SpeedMods(scarf = mine.item == "choicescarf"))
         return threats.mapNotNull { threat ->
@@ -45,7 +45,7 @@ object DefaultMassCalc : MassCalc {
             val species = battleSpecies(data, threat.slot) ?: return@mapNotNull null
             val spreads = threatSpreads(data, threat, options.spreads)
             val sides = spreads.map { (slot, w) ->
-                memberSide(data, slot, species).let { if (options.countIntimidate) it else it.copy(intimidate = false) } to w
+                options.applyTo(memberSide(data, slot, species), mine = false) to w
             }
             // Their moves: the damaging ones among the 6 most used; the threat's own set when none of those hit.
             val listed = threat.mon.moves.sortedByDescending { it.p }.take(THREAT_MOVES).map { it.id }

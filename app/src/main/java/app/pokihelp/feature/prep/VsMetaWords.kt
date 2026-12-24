@@ -106,18 +106,28 @@ internal fun rowRange(minPercent: Double, maxPercent: Double): String = "${halfU
 private fun halfUp(p: Double): Long = floor(p + 0.5).toLong()
 
 /**
- * The folded settings row of the answer card: "Top 10 · 1 spread · Intimidate · 4 moves". Three spreads read "3 spreads", no
- * Intimidate "No Intimidate", moves left out "3 of 4 moves", a single move "1 move" (no damaging move at all, "No moves").
+ * The folded settings row of the answer card: "Top 10 · 1 spread · 4 attacks". Three spreads read "3 spreads", attacks left out
+ * "3 of 4 attacks", a single one "1 attack" (no damaging move at all, "No attacks"). Each stat drop that is on is added in order:
+ * " · Your Atk −1", " · Their Atk −1", " · Your SpA −1", " · Their SpA −1"; none on is the plain matchup and adds nothing.
  */
-internal fun testAgainstSummary(top: Int, spreads: Int, intimidate: Boolean, enabledMoves: Int, totalMoves: Int): String {
+internal fun testAgainstSummary(
+    top: Int, spreads: Int, enabledMoves: Int, totalMoves: Int,
+    myAtkDrop: Boolean = false, theirAtkDrop: Boolean = false, mySpaDrop: Boolean = false, theirSpaDrop: Boolean = false,
+): String {
     val spreadWords = if (spreads == 1) "1 spread" else "$spreads spreads"
     val moveWords = when {
-        totalMoves <= 0 -> "No moves"
-        enabledMoves >= totalMoves -> if (totalMoves == 1) "1 move" else "$totalMoves moves"
-        else -> "$enabledMoves of $totalMoves moves"
+        totalMoves <= 0 -> "No attacks"
+        enabledMoves >= totalMoves -> if (totalMoves == 1) "1 attack" else "$totalMoves attacks"
+        else -> "$enabledMoves of $totalMoves attacks"
     }
-    return "Top $top · $spreadWords · ${if (intimidate) "Intimidate" else "No Intimidate"} · $moveWords"
+    val drops = listOf(myAtkDrop to "Your Atk −1", theirAtkDrop to "Their Atk −1", mySpaDrop to "Your SpA −1", theirSpaDrop to "Their SpA −1")
+        .filter { it.first }.joinToString("") { " · ${it.second}" }
+    return "Top $top · $spreadWords · $moveWords$drops"
 }
+
+/** [summary] for TalkBack: "Test against: Top 10, 1 spread, 4 attacks, Your Attack minus 1" (Atk, SpA and "−" in full words). */
+internal fun testAgainstSpoken(summary: String): String = "Test against: " +
+    summary.replace(" · ", ", ").replace("SpA −", "Special Attack minus ").replace("Atk −", "Attack minus ")
 
 /** Who moves first, faster Speed first: "You move first · 153 vs 113", "They move first · 172 vs 153", "Speed tie · 153". */
 internal fun speedWords(s: SpeedCompare): String = when (s.order) {

@@ -29,6 +29,8 @@ import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.finalSpeed
 import app.pokihelp.core.domain.damage.intimidateBoosts
+import app.pokihelp.core.domain.damage.StatDrop
+import app.pokihelp.core.domain.damage.statDropBoosts
 import app.pokihelp.core.domain.damage.weatherFor
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.damage.koResultOf
@@ -85,9 +87,10 @@ data class Side(
     // The battle tracker's stage is Attack only (Intimidate): [boost] then changes only moves that attack with Atk, never
     // Sp. Atk, Body Press (Def) or Foul Play (the target's Atk). False = the calc stepper: the move's own attack stat.
     val atkOnly: Boolean = false,
-    val intimidated: Int = 0,        // battle tracker: Intimidate drops this Pokémon took since it came in (the calc page leaves it 0)
+    val intimidated: Int = 0,        // battle tracker and Vs the meta: Intimidate drops this Pokémon took since it came in (the calc page leaves it 0)
     val shiny: Boolean = false,      // only the user's own Pokémon from a team slot; shown on the attacker card alone
     val setMoves: List<String> = emptyList(), // the team slot's moves, listed first in the move picker
+    val snarled: Int = 0,            // Vs the meta: Snarl drops this Pokémon took (Sp. Atk −1 each, as its ability takes it); the calc page leaves it 0
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -328,7 +331,7 @@ private fun battlerOf(data: GameData, side: Side, speed: Int? = null): Battler {
 
 /**
  * The stepper boosts the move's attack stat; the defender's Intimidate adds its stages on top, as the attacker's ability takes
- * them (Atk -1; see [intimidateBoosts]). Body Press and Foul Play ignore it.
+ * them (Atk -1; see [intimidateBoosts]), and so do the drops [side] already took ([dropBoosts]). Body Press and Foul Play ignore it.
  */
 fun attackerBattler(
     data: GameData, side: Side, move: Move, opponentIntimidate: Boolean, speed: Int? = null, movesLast: Boolean = false,
@@ -337,9 +340,7 @@ fun attackerBattler(
     // The stepper is the stage of the stat the move attacks with (Def for Body Press); Foul Play's is the target's (see damageOf).
     if (side.boost != 0 && move.id !in TARGET_ATTACK && (!side.atkOnly || offenseStat(move) == Stat.ATK)) boosts[offenseStat(move)] = side.boost
     // The tracker's drops already taken count like the defender's Intimidate, each through the attacker's ability.
-    repeat((if (opponentIntimidate) 1 else 0) + side.intimidated.coerceAtLeast(0)) {
-        intimidateBoosts(abilityOf(side, data.speciesById.getValue(side.speciesId))).forEach { (stat, n) -> boosts.merge(stat, n, Int::plus) }
-    }
+    dropBoosts(data, side, if (opponentIntimidate) 1 else 0).forEach { (stat, n) -> boosts.merge(stat, n, Int::plus) }
     return battlerOf(data, side, speed).copy(
         boosts = boosts.mapValues { it.value.coerceIn(-6, 6) }, abilityOn = side.abilityOn, alliesFainted = side.fainted,
         timesHit = side.timesHit, otherRaises = side.otherRaises, movesLast = movesLast,
@@ -347,6 +348,18 @@ fun attackerBattler(
 }
 
 fun defenderBattler(data: GameData, side: Side, speed: Int? = null): Battler = battlerOf(data, side, speed)
+
+/**
+ * The stages [side]'s drops leave on it, each through its ability ([statDropBoosts]): [Side.intimidated] plus [moreIntimidate]
+ * Intimidate drops, and [Side.snarled] Snarl drops. Not yet clamped to -6..6.
+ */
+fun dropBoosts(data: GameData, side: Side, moreIntimidate: Int = 0): Map<Stat, Int> {
+    val ability = abilityOf(side, data.speciesById.getValue(side.speciesId))
+    val out = HashMap<Stat, Int>()
+    repeat(moreIntimidate + side.intimidated.coerceAtLeast(0)) { statDropBoosts(StatDrop.INTIMIDATE, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
+    repeat(side.snarled.coerceAtLeast(0)) { statDropBoosts(StatDrop.SNARL, ability).forEach { (stat, n) -> out.merge(stat, n, Int::plus) } }
+    return out
+}
 
 /** The Applied line's Intimidate entry for an attacker with [ability] using [move]: "Intimidate Atk −1", "Defiant Atk +1 (Intimidate)". */
 fun intimidateEffect(ability: String, move: Move): Effect = when (ability) {
