@@ -37,14 +37,21 @@ internal fun StatBlock(rows: List<StatRow>, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.width(STAT_NAME_WIDTH))
-            OneLineText("Base", Modifier.width(STAT_NUMBER_WIDTH), style = t.caption, color = ink, textAlign = TextAlign.End)
-            OneLineText("Level 50 · Champions", Modifier.weight(1f), style = t.caption, color = ink)
-            OneLineText("Lv 50", Modifier.width(STAT_NUMBER_WIDTH), style = t.caption, color = ink, textAlign = TextAlign.End)
+            val (base, bar, level) = STAT_BLOCK_HEAD
+            OneLineText(base, Modifier.width(STAT_NUMBER_WIDTH), style = t.caption, color = ink, textAlign = TextAlign.End)
+            OneLineText(bar, Modifier.weight(1f), style = t.caption, color = ink)
+            OneLineText(level, Modifier.width(STAT_NUMBER_WIDTH), style = t.caption, color = ink, textAlign = TextAlign.End)
         }
         rows.forEach { StatLine(it) }
         StatLegend(statLegendKinds(rows))
     }
 }
+
+/** The block's column heads: the base, the bar (Champions' stats), the level-50 value. "Level 50" is said once, by the last. */
+internal val STAT_BLOCK_HEAD = listOf("Base", "Champions", "Lv 50")
+
+/** The Pokémon page's Total row aloud: it shows only "Total" and the number, so "Base stat total" is said here. */
+internal fun totalSpoken(bst: Int): String = "Base stat total $bst"
 
 internal fun statName(s: Stat) = when (s) {
     Stat.HP -> "HP"; Stat.ATK -> "Attack"; Stat.DEF -> "Defense"

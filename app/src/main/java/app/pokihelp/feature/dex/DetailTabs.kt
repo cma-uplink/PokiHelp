@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,20 +27,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.BittoImage
-import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.NatureGrid
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpSlider
-import app.pokihelp.core.designsystem.components.natureButtonLabel
 import app.pokihelp.core.designsystem.components.statMark
 import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.designsystem.components.StatBar
@@ -56,58 +53,48 @@ import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.groupsShowSymbols
 import app.pokihelp.core.designsystem.components.multiplierSpoken
 import app.pokihelp.core.designsystem.components.weaknessLabel
-import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scales
-import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 
 /** "Weak", "Resists" or "Immune": the word beside a multiplier badge. */
 internal fun multiplierWord(m: Double): String = weaknessLabel(m).second
 
-/** Stats tab: level-50 values with bars, base column, BST, the SP card, and the abilities (D9) under them. */
+/**
+ * Stats tab: level-50 values with bars, base column and the total, then the team slot editor's sections, each under a divider:
+ * Stat Points (the SP spent and a "?" in the label, the stat picker, the slider, the nature field) and the abilities (D9).
+ */
 @Composable
 internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbility: (String) -> Unit) {
-    var info by rememberSaveable { mutableStateOf(false) }
     var natureOpen by rememberSaveable { mutableStateOf(false) }
-    val selected = state.stats.first { it.stat == state.inputs.spStat }
     val t = MaterialTheme.pokiType
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         StatBlock(state.stats)
         Column {
             PixelDivider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 35.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 35.dp).clearAndSetSemantics { contentDescription = totalSpoken(state.bst) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 OneLineText("Total", Modifier.width(STAT_NAME_WIDTH), style = t.body.copy(fontWeight = FontWeight.SemiBold))
                 OneLineText("${state.bst}", Modifier.width(STAT_NUMBER_WIDTH), style = t.numberDense.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.End)
-                OneLineText("Base stat total", Modifier.weight(1f), style = t.caption, color = ink)
             }
         }
-        PixelCard(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp), contentGap = 0.dp) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Stat Points", Modifier.weight(1f), style = t.eyebrowNow, color = ink)
-                    Text(spHeader(selected), style = t.numberDense)
-                }
-                // A compact segmented row; it splits into rows on its own when the width is short.
-                SegmentedControl(
-                    Stat.entries.map { it.short + statMark(it, state.inputs.plus, state.inputs.minus) }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
-                    contentDescriptions = Stat.entries.map(::statName),
-                )
-                SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, Modifier.heightIn(min = 48.dp), max = state.maxSpPerStat)
-                val current = state.inputs.picked ?: state.nature ?: Nature.HARDY
-                PixelButton(
-                    natureButtonLabel(current), { natureOpen = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
-                    shorter = listOf(natureButtonLabel(current).removePrefix("Nature: "), current.displayName),
-                    spokenText = "Choose nature. " + natureButtonLabel(current),
-                )
-                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(spCaption(state.spLeft, state.maxSpTotal), Modifier.weight(1f), style = t.body, color = ink)
-                    PixelIconButton(PixelIcons.info, if (info) "Hide what SP means" else "About Stat Points", { info = !info })
-                }
-                if (info) Text(spInfo(state.maxSpPerStat, state.maxSpTotal), style = t.body)
+        PixelDivider()
+        // The editor's Stat Points section: the stat block above already shows each stat's SP part and its new value.
+        Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+            SectionLabel("Stat Points") {
+                Text(spSpent(state.maxSpTotal - state.spLeft, state.maxSpTotal), style = t.numberDense)
+                HelpButton(spHelp(state.maxSpPerStat, state.maxSpTotal), boxed = false)
             }
+            // A compact segmented row; it splits into rows on its own when the width is short.
+            SegmentedControl(
+                Stat.entries.map { it.short + statMark(it, state.inputs.plus, state.inputs.minus) }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
+                contentDescriptions = Stat.entries.map(::statName),
+            )
+            SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, Modifier.heightIn(min = 48.dp), max = state.maxSpPerStat)
+            NatureField(state.inputs.picked ?: state.nature ?: Nature.HARDY, { natureOpen = true }, bare = true)
         }
         AbilitiesTab(state.abilities, state.megaNotes, onOpenAbility)
     }
@@ -119,39 +106,30 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbilit
     }
 }
 
-/** Spec 6.2 matchups; abilities count only when every ability the species can have does it ([ABILITY_RULE_NOTE]). */
+/**
+ * Spec 6.2 matchups, as page sections: "Damage taken" with a "?" ([matchupHelp]: the neutral count and [ABILITY_RULE_NOTE]:
+ * abilities count only when every ability the species can have does it), the rows, then the counter finder's button.
+ */
 @Composable
 internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String, onOpenCounters: () -> Unit) {
-    val t = MaterialTheme.pokiType
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
     // Measured outside the rows: every group shows symbols or none does (the chips get what the badge and word leave).
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
         val symbols = groupsShowSymbols(groups.map { it.second }, maxWidth - MATCHUP_CHIPS_INSET)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PixelCard(contentPadding = PaddingValues(horizontal = 12.dp), contentGap = 0.dp) {
-                Text("Damage taken by $name", Modifier.fillMaxWidth().heightIn(min = 36.dp), style = t.cardTitle)
-                groups.forEach { (m, types) -> MatchupRow(m, types, symbols) }
-                val neutral = ALL_TYPES.size - groups.sumOf { it.second.size }
-                Text("Neutral (×1) from the other $neutral types. $ABILITY_RULE_NOTE", Modifier.padding(vertical = 8.dp), style = t.body, color = ink)
+        Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+            Column {
+                SectionLabel("Damage taken") { HelpButton(matchupHelp(groups, name), boxed = false) }
+                groups.forEach { (m, types) -> MatchupRow(m, types, symbols) } // each row ends in its own divider
             }
-            PixelCard(contentPadding = PaddingValues(12.dp), contentGap = 0.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BittoImage(BittoPose.Thinking, 56.dp)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Who beats $name?", style = t.cardTitle)
-                            Text("The counter finder runs $name against your team, counting abilities, items and Speed.", style = t.body, color = ink)
-                        }
-                    }
-                    PixelButton("Find counters", onOpenCounters, Modifier.fillMaxWidth(), icon = appIconVector(IconMeaning.Counters), spokenText = "Open counter finder")
-                }
-            }
+            PixelButton(
+                "Find counters", onOpenCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
+                icon = appIconVector(IconMeaning.Counters), spokenText = "Open counter finder",
+            )
         }
     }
 }
 
-/** What the badge, the word and the gaps take from a matchup row's width: 24 dp card padding, badge 40, word 52, two 12 dp gaps. */
-private val MATCHUP_CHIPS_INSET = 140.dp
+/** What the badge, the word and the gaps take from a matchup row's width: badge 40, word 52, two 12 dp gaps (the rows sit on the page, no card padding). */
+private val MATCHUP_CHIPS_INSET = 116.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -4,6 +4,7 @@ import app.pokihelp.core.designsystem.components.BarSegment
 import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.designsystem.components.statBarSegments
 import app.pokihelp.core.data.Abilities
+import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -33,6 +34,8 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.core.domain.weaknessGroups
+import app.pokihelp.feature.teams.page.MEGA_ABILITY_LEAD
+import app.pokihelp.feature.teams.page.megaAbilityLabel
 import java.util.Locale
 
 enum class DetailTab(val label: String) {
@@ -128,7 +131,7 @@ data class DetailUiState(
     val shownMoves: List<Move>,
     val moveTypes: List<String>,
     val abilities: List<AbilityRow>,
-    val megaNotes: List<String>,
+    val megaNotes: List<MegaNote>,
     val usage: UsageView?,
     val canOpenInCalc: Boolean,
     val favorite: Boolean,
@@ -204,12 +207,24 @@ fun abilityHolders(data: GameData, abilityId: String): List<Pair<Species, Abilit
 fun moveLearners(data: GameData, moveId: String): List<Species> =
     data.species.filter { it.battleOnly == null && moveId in it.learnset }
 
-/** v1 abilities mock: "Mega Garchomp has Sand Force. Switch to Mega above to see it." */
-fun megaNotes(data: GameData, group: List<Species>, species: Species): List<String> =
+/** A Mega form of the page's Pokémon: its [form] name ("Mega Garchomp") and its fixed [ability]. */
+data class MegaNote(val form: String, val ability: Ability)
+
+/** The group's Mega forms and their fixed abilities, for a base form's page (none on a Mega's own page). An ability missing from the data keeps its id as its name, as in the team editor. */
+fun megaNotes(data: GameData, group: List<Species>, species: Species): List<MegaNote> =
     if (species.isMega) emptyList() else group.filter { it.isMega }.map { m ->
-        val ability = data.abilitiesById[m.abilities.slot0]?.name ?: m.abilities.slot0
-        "${displayName(m)} has $ability. Switch to ${formLabel(m)} above to see it."
+        val id = m.abilities.slot0
+        MegaNote(displayName(m), data.abilitiesById[id] ?: Ability(id, id, ""))
     }
+
+/**
+ * The Abilities section's Mega lines, each with the length of its plain lead (the rest, the ability's name, is set in SemiBold).
+ * One Mega: the team editor's own line ([megaAbilityLabel], "After Mega Evolving: Sand Force"). Several: each names its form
+ * ("Mega Garchomp Z: Levitate"), so two lines never read alike.
+ */
+fun megaAbilityLines(notes: List<MegaNote>): List<Pair<String, Int>> =
+    if (notes.size == 1) listOf(megaAbilityLabel(notes[0].ability) to MEGA_ABILITY_LEAD.length)
+    else notes.map { "${it.form}: ".let { lead -> lead + it.ability.name to lead.length } }
 
 /** "Adamant:2/32/0/0/0/32" -> "Adamant · 2 HP / 32 Atk / 32 Spe"; zero stats left out; anything malformed as it is. */
 fun spreadText(spread: String): String {

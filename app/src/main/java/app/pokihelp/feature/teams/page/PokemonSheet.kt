@@ -82,6 +82,7 @@ import app.pokihelp.core.designsystem.components.statMark
 import app.pokihelp.feature.dex.StatBlock
 import app.pokihelp.feature.dex.statName
 import app.pokihelp.feature.dex.statRows
+import app.pokihelp.feature.dex.spSpent
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.ownedBuildActions
@@ -313,7 +314,7 @@ internal fun ColumnScope.PokemonSheetContent(
     }
     // The Pokémon page's stat block (base, Stat Points, nature up and down in colour), then one slider for the stat picked above it.
     PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
-        SectionLabel("Stat Points") { Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.numberDense) }
+        SectionLabel("Stat Points") { Text(spSpent(slot.sp.total, state.rules.maxSpTotal), style = t.numberDense) }
         StatBlock(statRows(view.form ?: species, slot.sp, slot.nature.plus, slot.nature.minus, state.rules.maxSpPerStat))
         var spStat by rememberSaveable(index) { mutableStateOf(Stat.HP) }
         SegmentedControl(
