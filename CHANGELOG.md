@@ -4,7 +4,7 @@
 - The update pop-up now shows the first time you open Wardeko after a new version comes out. You no longer need to open Settings and tap Check app.
 - Tapping Later on an update no longer hides the next new version: each new version shows its pop-up once.
 - While an update downloads, Wardeko the scout walks along the progress bar, and lifts his lantern when it is done.
-- New move type badges: a sword for Physical, a wizard's hat for Special and a potion for Status.
+- New move type badges: a sword for Physical, a wizard's hat for Special and a scroll for Status.
 
 ## 0.19.1
 - The stats in the team editor now look like the Pokémon page: Base on the left, the Level 50 value on the right, and coloured bars for Stat Points and nature with ▲ or ▼ and a key. Pick a stat, then set its Stat Points with the slider below. Stat Points sliders are green everywhere now, the same green as on the bars.

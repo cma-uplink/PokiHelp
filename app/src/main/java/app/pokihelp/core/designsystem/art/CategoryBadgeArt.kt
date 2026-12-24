@@ -27,7 +27,7 @@ import kotlin.math.sqrt
  * scales as [TypeIcons]. Bands are t = max(1, grid / 16) cells thick (2 on the 32 grid): a near-black ink outline with a
  * t x t notch clear at each corner; inside it t lit rows at the top and columns at the left, t dark rows at the bottom and
  * columns at the right, a flat fill, and the glyph in ink inside the fill. Our own drawing, from the scout's adventure kit: a sword
- * (Physical), a wizard's hat (Special) and a potion flask (Status). Nothing here follows the games' own category marks.
+ * (Physical), a wizard's hat (Special) and a spell scroll (Status). Nothing here follows the games' own category marks.
  */
 internal object CategoryBadgeArt {
     // Glyph shapes in a 0..100 box, sampled at pixel centres like the type symbols.
@@ -57,18 +57,16 @@ internal object CategoryBadgeArt {
         brim || cone
     }
 
-    /** A potion flask: cork, neck, round glass, and the liquid filling its lower half with one bubble in it. */
-    internal val potion: Shape = { x, y ->
-        val r = hypot(x - 50, y - 66)
-        (x in 30.0..70.0 && y in 2.0..14.0) ||
-            (x in 38.0..62.0 && y in 14.0..36.0 && (x <= 48 || x >= 52 || y <= 18)) ||
-            (r <= 34 && (r >= 24 || (y >= 62 && hypot(x - 40, y - 74) > 6)))
+    /** A spell scroll: the two rolled ends, the sheet's top and bottom edges, and two lines of writing. (Not a flask: Poison's type mark is one.) */
+    internal val scroll: Shape = { x, y ->
+        (abs(x - 16) <= 9 && y in 14.0..86.0) || (abs(x - 84) <= 9 && y in 14.0..86.0) ||
+            (x in 16.0..84.0 && (y in 22.0..30.0 || y in 70.0..78.0 || (y in 40.0..47.0 && x in 32.0..70.0) || (y in 54.0..61.0 && x in 32.0..60.0)))
     }
 
     private fun glyph(category: String): Shape = when (category) {
         "Physical" -> sword
         "Special" -> hat
-        else -> potion
+        else -> scroll
     }
 
     /** [category]'s badge painted on the [grid] (16, 24 or 32), as ARGB rows; 0 is clear. */

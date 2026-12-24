@@ -65,7 +65,7 @@ class CategoryBadgeTest {
         }
     }
 
-    /** Owner, 0.19.2: a sword, a wizard's hat and a potion. The three must not read alike at any size. */
+    /** Owner, 0.19.2: a sword, a wizard's hat and a scroll. The three must not read alike at any size. */
     @Test fun theThreeGlyphsDifferAtEverySize() {
         for (grid in listOf(16, 24, 32)) {
             val ink = MoveCategoryColors.OnTile.toArgb()
