@@ -1,5 +1,6 @@
 package app.pokihelp.feature.promode
 
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,7 +57,7 @@ import app.pokihelp.feature.calc.ItemOption
 import app.pokihelp.feature.calc.HeroSpeedRow
 import app.pokihelp.feature.calc.PickedRowFrame
 import app.pokihelp.feature.calc.RollsList
-import app.pokihelp.feature.calc.countUp
+import app.pokihelp.core.designsystem.countUp
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.calc.headline
 import app.pokihelp.feature.calc.rollGroups
@@ -111,15 +111,15 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
                 Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
             }
-            HpRollBar(r, state.sitrus)
+            HpRollBar(r, state.sitrus, shownMin = min, shownMax = max)
             RollsList(rollGroups(r))
-            state.accuracyLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            state.applied?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            state.setterNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            state.accuracyLine?.let { Text(it, style = MaterialTheme.pokiType.body) }
+            state.applied?.let { Text(it, style = MaterialTheme.pokiType.body) }
+            state.setterNote?.let { Text(it, style = MaterialTheme.pokiType.body) }
             state.warning?.let { w ->
                 Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PixelIcon(PixelIcons.warn, null)
-                    Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(w, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
                 }
             }
             HeroSpeedRow(state)
@@ -156,7 +156,7 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
                     Stat.entries.forEach { s -> Cell(s.short, header) }
                 }
                 rows.forEach { (name, stats, used) ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    PixelDivider()
                     Column(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(vertical = 2.dp).clearAndSetSemantics { contentDescription = statsSpoken(name, stats) }) {
                         if (!oneLine) Text(name, style = t.body)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -189,15 +189,15 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, caption:
         }
         Column(Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { i, o ->
-                if (i > 0) HorizontalDivider(color = c.outlineVariant)
+                if (i > 0) PixelDivider()
                 val on = o.id == selected
                 PickedRowFrame(on, { onSelect(o.id) }, Modifier.padding(vertical = 2.dp)) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = Spacing.sm), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
                         // The check marks the held item (never colour alone); an empty slot keeps the names aligned.
                         if (on) PixelIcon(PixelIcons.check, null, tint = c.primary) else Spacer(Modifier.size(16.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(o.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-                            Text(o.verdict, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                            Text(o.name, style = MaterialTheme.pokiType.body, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                            Text(o.verdict, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                         }
                         Text(formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, softWrap = false)
                     }

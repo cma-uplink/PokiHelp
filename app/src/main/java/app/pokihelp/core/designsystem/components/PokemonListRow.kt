@@ -1,7 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.pixelBorder
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,13 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.typeIconSide
 import app.pokihelp.core.designsystem.Dense
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -46,21 +45,20 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.PokiTypography
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Density
 
 /** Between the type symbols after a name. */
 private val SYMBOL_GAP = 4.dp
 
 /** Between the number, the name and the symbols after it. */
-private val NAME_GAP = 8.dp
+internal val NAME_GAP = 8.dp
 
 /** What [count] type symbols take beside the name: each [iconPx] wide, [gapPx] apart, and [nameGapPx] after the name. 0 for none. */
 internal fun symbolsRoomPx(count: Int, iconPx: Int, gapPx: Int, nameGapPx: Int): Int =
     if (count == 0) 0 else nameGapPx + count * iconPx + (count - 1) * gapPx
 
 /** Gap between the sprite, the text column and the value. */
-private val ROW_GAP = 10.dp
+internal val ROW_GAP = 10.dp
 
 /** The one list row's two heights: 48dp with a 32dp sprite, or 56dp with a 40dp sprite where the picture matters more. */
 enum class RowSize(val height: Dp, val sprite: Dp) { Row(48.dp, Sprites.inline), Sprite(56.dp, Sprites.row), Dex(48.dp, Sprites.row) }
@@ -82,56 +80,81 @@ fun PokemonListRow(
     numberColumn: Boolean = false, // Dex list: the number in its own right-aligned cell, name and symbols on one line
 ) {
     val t = MaterialTheme.pokiType
-    val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val metrics = rowMetrics()
     val styles = remember(t) { rowStyles(t) }
     // The name gives up this much for the symbols after it.
-    val numberCell = rememberDexNumberCellWidth()
     val symbolsPx = with(density) { symbolsRoomPx(types.size, typeIconSide(ChipSize.Symbol.symbol).roundToPx(), SYMBOL_GAP.roundToPx(), NAME_GAP.roundToPx()) }
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val stacked = !numberColumn && valueStacks(maxWidth.value, density.fontScale)
-        val (style, symbolsBelow) = remember(name, number, trailingValue, trailingLabel, t, density, measurer, constraints.maxWidth, symbolsPx, size, trailingIcon == null, numberColumn) {
-            if (numberColumn) return@remember 1 to false // one line with an ellipsis: nothing to measure
-            val m = rowMeasure(name, number, trailingValue, trailingLabel, t, density, measurer, if (trailingIcon == null) 0.dp else TRAILING_ICON, stacked)
-            val below = symbolsBelow(m, constraints.maxWidth, density, size.sprite, symbolsPx)
-            rowStyleIndex(m, constraints.maxWidth, density, size.sprite, if (below) 0 else symbolsPx) to below
+    val symbols: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } } }
+    val sprite: @Composable () -> Unit = {
+        Box {
+            SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, shiny = shiny, contentDescription = null)
+            if (owned) OwnedBadge(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp))
         }
+    }
+    // A plain Box, not BoxWithConstraints: no subcomposition per row. What the width decides is decided in [FitRowLayout]'s measure.
+    Box(modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
             contentAlignment = Alignment.CenterStart,
         ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (numberColumn) NAME_GAP else ROW_GAP)) {
-            Box {
-                SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, shiny = shiny, contentDescription = null)
-                if (owned) OwnedBadge(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp))
-            }
-            if (numberColumn) {
+        if (numberColumn) {
+            // One line with an ellipsis: nothing depends on the width, so the plain rows do.
+            val numberCell = rememberDexNumberCellWidth()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NAME_GAP)) {
+                sprite()
                 Text(number.toString().padStart(4, '0'), Modifier.width(numberCell), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, Modifier.weight(1f, fill = false).realName(if (shiny) "$name, shiny" else name), style = styles[1], maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
+                        symbols()
                     }
                     note?.invoke()
                 }
-            } else Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
-                    Text(number.toString(), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
-                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(if (shiny) "$name, shiny" else name), style = styles[style], textAlign = TextAlign.Start)
-                    if (!symbolsBelow) Row(horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
-                }
-                // No room beside the name for its longest word: the symbols sit under it instead.
-                if (symbolsBelow) Row(horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
-                note?.invoke()
+                if (trailingValue != null) TrailingValue(trailingValue, trailingLabel, trailingIcon, stacked = false)
             }
-            if (trailingValue != null) TrailingValue(trailingValue, trailingLabel, trailingIcon, stacked)
+        } else {
+            val fit = remember(name, number, trailingValue, trailingLabel, t, density, metrics, symbolsPx, size, trailingIcon == null) {
+                RowFitCache { rowPx ->
+                    val stacked = valueStacks(rowPx / density.density, density.fontScale)
+                    val m = rowMeasure(name, number, trailingValue, trailingLabel, t, density, metrics, if (trailingIcon == null) 0.dp else TRAILING_ICON, stacked)
+                    val below = symbolsBelow(m, rowPx, density, size.sprite, symbolsPx)
+                    RowFit(stacked, rowStyleIndex(m, rowPx, density, size.sprite, if (below) 0 else symbolsPx), below)
+                }
+            }
+            val shown = remember(name) { breakAfterHyphen(name) }
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            FitRowLayout(
+                fit,
+                sprite = sprite,
+                number = { Text(number.toString(), style = t.numberDense, color = muted) },
+                // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
+                // Both sizes are composed and only the chosen one is measured; the name is spoken once, from [nameSpoken].
+                names = { styles.forEach { Text(shown, Modifier.clearAndSetSemantics {}, style = it, textAlign = TextAlign.Start) } },
+                nameSpoken = { Box(Modifier.realName(if (shiny) "$name, shiny" else name)) },
+                symbols = symbols,
+                note = { note?.invoke() },
+                icon = { if (trailingValue != null && trailingIcon != null) PixelIcon(trailingIcon, null, size = TRAILING_ICON) },
+                value = { if (trailingValue != null) Text(trailingValue, style = t.numberDense, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) },
+                label = { if (trailingValue != null && trailingLabel != null) Text(trailingLabel, style = t.label, color = muted, maxLines = 1, softWrap = false) },
+            )
         }
         // Last in the merged row, so TalkBack reads "..., owned".
         if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })
         }
     }
+}
+
+/** What a row's width decides: the label under the value, the name style (index into [rowStyles]), the symbols under the name. */
+internal data class RowFit(val stacked: Boolean, val style: Int, val symbolsBelow: Boolean)
+
+/** [decide] once per row width: a relayout at the same width (a press, a scroll) reuses the answer. */
+internal class RowFitCache(private val decide: (rowPx: Int) -> RowFit) {
+    private var lastPx = -1
+    private var last: RowFit? = null
+
+    fun at(rowPx: Int): RowFit = last?.takeIf { lastPx == rowPx } ?: decide(rowPx).also { lastPx = rowPx; last = it }
 }
 
 /** 14dp green square (Q67: gold is for selection), ink outline, stepped corners, 10dp check, tucked into the sprite's top-end
@@ -168,15 +191,14 @@ internal fun dexNumberCellWidth(fourDigitsPx: Int, density: Density): Dp = with(
 @Composable
 fun rememberDexNumberCellWidth(): Dp {
     val t = MaterialTheme.pokiType
-    val measurer = rememberTextMeasurer()
+    val metrics = rowMetrics()
     val density = LocalDensity.current
-    return remember(t, measurer, density) {
-        dexNumberCellWidth(measurer.measure("0000", t.numberDense.copy(fontWeight = FontWeight.Normal), softWrap = false, maxLines = 1).size.width, density)
-    }
+    // The shared metrics measure "0000" once for the whole list; each row only looks it up.
+    return remember(t, metrics, density) { dexNumberCellWidth(metrics.width("0000", t.numberDense.copy(fontWeight = FontWeight.Normal), density), density) }
 }
 
-private val TRAILING_ICON = 16.dp
-private val TRAILING_GAP = 4.dp
+internal val TRAILING_ICON = 16.dp
+internal val TRAILING_GAP = 4.dp
 
 /** Under this many dp per unit of font scale, a value beside its label leaves too little room for the name and two type chips. */
 private const val STACK_VALUE_DP = 260f
@@ -192,11 +214,11 @@ internal class RowMeasure(val full: List<Int>, val widest: List<Int>, val number
 
 internal fun rowStyles(t: PokiTypography) = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold))
 
-private fun rowMeasure(
+internal fun rowMeasure(
     name: String, number: Int, trailingValue: String?, trailingLabel: String?,
-    t: PokiTypography, density: Density, measurer: TextMeasurer, icon: Dp, stacked: Boolean,
+    t: PokiTypography, density: Density, metrics: RowMetrics, icon: Dp, stacked: Boolean,
 ): RowMeasure {
-    fun width(s: String, st: TextStyle) = measurer.measure(s, st, softWrap = false, maxLines = 1).size.width
+    fun width(s: String, st: TextStyle) = metrics.width(s, st, density)
     val styles = rowStyles(t)
     return RowMeasure(
         styles.map { width(name, it) }, styles.map { st -> nameWords(name).maxOf { width(it, st) } }, width(number.toString(), t.numberDense),

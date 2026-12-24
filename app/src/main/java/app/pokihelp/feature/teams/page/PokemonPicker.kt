@@ -1,7 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -41,6 +41,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -197,6 +199,9 @@ internal fun PokemonPicker(
     val bestFit = bestFitShown(order == PickSort.FITS, fitsReady != null, fitsShown === fitsReady, list.canScrollBackward)
     val density = LocalDensity.current
     var barPx by remember { mutableIntStateOf(0) }
+    // Item 29: a long list, so it opens ready to type (the owner accepted that the keyboard covers part of the list).
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -205,7 +210,7 @@ internal fun PokemonPicker(
                 PixelIconButton(PixelIcons.cross, "Close", onDismiss, boxed = false)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-                PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" })
+                PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" }, focusRequester = searchFocus)
                 PixelButton(
                     "Filters", { sheet = PickerSheet.FILTERS }, style = PixelButtonStyle.Secondary, icon = PixelIcons.settings,
                     spokenText = if (filterCount == 0) "Filters" else "Filters, $filterCount on",
@@ -234,7 +239,7 @@ internal fun PokemonPicker(
         }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.fillMaxSize(), list,
+                Modifier.fillMaxSize().hideKeyboardOnDrag(), list,
                 PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl + if (bestFit) with(density) { barPx.toDp() } else 0.dp),
             ) {
                 items(rows, key = { it.id }) { s ->
@@ -312,7 +317,7 @@ private fun OrderRow(order: PickSort, rankOnly: Boolean, onOpen: () -> Unit) {
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text("Order", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
             Row(
-                Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Change the order", onClick = onOpen).semantics(mergeDescendants = true) {},
+                Modifier.weight(1f).heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Change the order", onClick = onOpen).semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
             ) {
                 OneLineText(order.label, Modifier.weight(1f, fill = false), MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
@@ -331,7 +336,7 @@ private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: Strin
     val t = MaterialTheme.pokiType
     Box(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 76.dp).pixelClickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
         ) {
             Box {
@@ -368,7 +373,7 @@ private fun SourceNote(source: String, note: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open },
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(PixelIcons.info, null, tint = muted)

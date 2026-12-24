@@ -1,7 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -119,7 +119,7 @@ internal fun headlineIcon(tab: TeamTab): IconMeaning = when (tab) {
 
 @Composable
 private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClickLabel = "Open ${h.tab.label}", onClick = onOpen).padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().heightIn(min = 60.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${h.tab.label}", onClick = onOpen).padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     AppIcon(headlineIcon(h.tab), null, size = AppIconSize.header)
@@ -209,7 +209,7 @@ private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState
     if (todo.isEmpty()) Text("Six legal Pokémon, every choice made.", style = MaterialTheme.pokiType.body)
     todo.filter { it.broken }.forEach { t ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open slot ${t.slot + 1}") { onEdit(t.slot, t.field) },
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open slot ${t.slot + 1}") { onEdit(t.slot, t.field) },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             NoteRow(t.label, Modifier.weight(1f))
@@ -234,7 +234,7 @@ private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState
 @Composable
 private fun TodoRow(t: Todo, name: String?, onOpen: () -> Unit) = Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .clickable(role = Role.Button, onClickLabel = if (name == null) "Pick a Pokémon" else "Choose for $name", onClick = onOpen)
+        .pixelClickable(role = Role.Button, onClickLabel = if (name == null) "Pick a Pokémon" else "Choose for $name", onClick = onOpen)
         .padding(start = if (name == null) 0.dp else 32.dp + Spacing.sm), // under the Pokémon's name
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {

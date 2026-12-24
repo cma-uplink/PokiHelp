@@ -1,6 +1,6 @@
 package app.pokihelp.feature.meta
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -80,7 +80,7 @@ internal fun TourTeamLine(
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
-            Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Open ${t.name}", role = Role.Button, onClick = onOpen)
+            Modifier.weight(1f).heightIn(min = 48.dp).pixelClickable(onClickLabel = "Open ${t.name}", role = Role.Button, onClick = onOpen)
                 .clearAndSetSemantics { contentDescription = spoken },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -94,7 +94,7 @@ internal fun TourTeamLine(
         }
         // The 48dp target reaches into the card padding; the line only gives it 36dp.
         Box(Modifier.width(36.dp), contentAlignment = Alignment.Center) {
-            PixelIconButton(PixelIcons.copy, copySpoken(t, team), onCopy, Modifier.requiredSize(48.dp), enabled = copyEnabled, boxed = false)
+            PixelIconButton(PixelIcons.copy, copySpoken(t, team), onCopy, Modifier.requiredSize(48.dp), enabled = copyEnabled, boxed = false, feedback = null) // the result bar blips
         }
     }
 }

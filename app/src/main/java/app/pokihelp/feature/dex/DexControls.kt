@@ -45,6 +45,9 @@ internal fun dexControlsFit(availableDp: Float, sortDp: Float, filtersDp: Float,
 internal enum class DexControl { SORT, FILTERS }
 
 /** Which buttons sit beside the search field on each tab (Q64). */
+/** "Search Pokémon", "Search moves": the tab name lower-cased, except Pokémon, which is a name and keeps its capital (item 35). */
+internal fun dexSearchHint(tab: DexTab): String = "Search " + if (tab == DexTab.POKEMON) tab.label else tab.label.lowercase()
+
 internal fun dexControls(tab: DexTab): List<DexControl> = when (tab) {
     DexTab.POKEMON -> listOf(DexControl.SORT, DexControl.FILTERS)
     DexTab.MOVES -> listOf(DexControl.FILTERS)
@@ -103,7 +106,7 @@ internal fun DexControlRow(
     DisposableEffect(Unit) { onDispose { onFocusChange(false) } }
     val search: @Composable (Modifier) -> Unit = { m ->
         PixelSearchBar(
-            f.query, onQuery, "Search ${f.tab.label.lowercase()}", m, onSearch = { onSearchUsed(f.query) },
+            f.query, onQuery, dexSearchHint(f.tab), m, onSearch = { onSearchUsed(f.query) },
             focusRequester = focus, onFocusChange = onFocusChange,
         )
     }

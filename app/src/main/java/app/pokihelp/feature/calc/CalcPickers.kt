@@ -1,7 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Team
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -43,7 +48,25 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 
 /** A saved team member offered first in the picker: [key] says which one, [label] where it is ("Sand, slot 1"). */
-internal data class TeamPick(val key: String, val species: Species, val label: String)
+data class TeamPick(val key: String, val species: Species, val label: String)
+
+/**
+ * Item 30: the Calc picker's "From your teams": every saved team member the calc can put on that side ([roster] is the side's
+ * list), each with the side it loads: the whole set (and shiny) as the attacker, as "Open in calc" does; the build as the defender.
+ */
+internal fun calcTeamPicks(data: GameData, teams: List<Team>, attacker: Boolean, roster: List<Species>): List<Pair<TeamPick, Side>> {
+    val allowed = roster.mapTo(HashSet()) { it.id }
+    return teams.flatMap { t ->
+        t.slots.indices.mapNotNull { i ->
+            val slot = t.slots[i]
+            if (slot.speciesId == null) return@mapNotNull null
+            val side = (if (attacker) calcAttackerFromSlot(data, slot) else calcSideFromSlot(data, slot))?.takeIf { it.speciesId in allowed }
+                ?: return@mapNotNull null
+            val species = data.speciesById[side.speciesId] ?: return@mapNotNull null
+            TeamPick("t:${t.id}:$i", species, "${t.name.ifBlank { "Untitled team" }}, slot ${i + 1}") to side
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,13 +76,16 @@ internal fun SpeciesPickerSheet(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(roster, query) { filterRoster(roster, query) }
+    // Item 29: a long list, so it opens ready to type (the owner accepted that the keyboard covers part of the list).
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // Full height from the start so the results stay visible above the keyboard; the pixel sheet handles the keyboard inset.
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" })
+            PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" }, focusRequester = focus)
         }
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             if (fromTeams.isNotEmpty() && query.isBlank()) {
                 item(key = "from-teams") { MovePickerHeading("From your teams") }
                 items(fromTeams, key = { "team:" + it.key }) { t ->
@@ -127,7 +153,7 @@ internal fun moveTypeSlot(longestChip: Dp): Dp = maxOf(80.dp, longestChip)
 @Composable
 private fun MoveRow(o: MoveOption, onPick: (String) -> Unit, doubles: Boolean) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = o.supported) { onPick(o.move.id) }
+        Modifier.fillMaxWidth().pixelClickable(enabled = o.supported) { onPick(o.move.id) }
             .alpha(if (o.supported) 1f else 0.38f).heightIn(min = 60.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -135,10 +161,10 @@ private fun MoveRow(o: MoveOption, onPick: (String) -> Unit, doubles: Boolean) {
         // One fixed leading slot for every row, so names start at the same x.
         Box(Modifier.width(moveTypeSlot(longestChipName()) + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp), contentAlignment = Alignment.CenterStart) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
         Column(Modifier.weight(1f)) {
-            FitText(o.move.name, MaterialTheme.typography.titleMedium)
+            FitText(o.move.name, MaterialTheme.pokiType.cardTitle)
             FitText(
                 "${o.move.category} · ${moveLine(o.move, o.supported, doubles)}",
-                MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

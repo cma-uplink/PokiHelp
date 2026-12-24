@@ -1,9 +1,14 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.components.SkeletonCard
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.rememberItemMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +79,9 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Suggestion
@@ -110,14 +117,14 @@ fun CollectionScreen(data: GameData, onOpenPokemon: (String) -> Unit, onAdd: () 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            val r = snackbar.showSnackbar(m.text, actionLabel = if (m.undo != null) "Undo" else null, duration = SnackbarDuration.Short)
+            val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.undo != null) "Undo" else null, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) m.undo?.invoke()
         }
     }
     Box(Modifier.fillMaxSize()) {
         val s = state
         when {
-            s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
+            s == null -> SkeletonRows(Modifier.padding(screenPadding()))
             s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.") { StartFreshButton("My Pokémon", "My Pokémon and their saved builds", container.collection::startFresh) }
             else -> CollectionContent(data, s.entries, progress, picks, vm, onOpenPokemon, onAdd, onOpenBuild)
         }
@@ -141,7 +148,9 @@ private fun CollectionContent(
     val rows = remember(shown, query) { filterByName(shown, query) { it.first.name } }
     Column(Modifier.fillMaxSize()) {
         PixelTabRow(TABS, tab, { tab = it })
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).swipeTabs(TABS.size, tab, { tab = it }), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xl)) {
+        val tabMotion = rememberTabMotion(tab)
+        val itemMotion = rememberItemMotion() // item 13: a removed or restored Pokémon steps out of or into the list
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).swipeTabs(TABS.size, tab, { tab = it }, motion = tabMotion).tabContent(tabMotion).hideKeyboardOnDrag(), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xl)) {
             if (tab == 0) {
                 item(key = "head") {
                     Column(Modifier.padding(bottom = Rhythm.header), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
@@ -161,7 +170,7 @@ private fun CollectionContent(
                 } else if (rows.isEmpty()) item(key = "none") {
                     EmptyState(BittoPose.NoResults, "Nothing found", "Check the spelling.")
                 }
-                items(rows, key = { it.second.speciesId }) { (s, e) ->
+                items(rows, key = { it.second.speciesId }) { (s, e) -> Column(Modifier.animateItem(itemMotion.fadeIn, itemMotion.placement, itemMotion.fadeOut)) {
                     // Everything in this list is owned, so the owned tick is left off.
                     PokemonListRow(
                         s.num, displayName(s), s.types, s.spriteId, onClick = { open = s.id }, owned = false,
@@ -169,7 +178,7 @@ private fun CollectionContent(
                         size = RowSize.Dex, numberColumn = true, shiny = e.shiny,
                     )
                     PixelDivider()
-                }
+                } }
             } else progressItems(data, progress, picks, vm, onOpenPokemon)
         }
     }
@@ -261,7 +270,7 @@ internal fun ColumnScope.BuildSummary(data: GameData, b: OwnedBuild, index: Int)
 /** The Progress tab's cards, top to bottom (spec 6.4). */
 @OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, picks: List<Suggestion>?, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
-    if (p == null) { item(key = "loading") { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }; return }
+    if (p == null) { item(key = "loading") { SkeletonCard(lines = 3) }; return }
     val gap = Modifier.padding(bottom = Rhythm.block)
     item(key = "collection") {
         SectionCard("Collection", gap) {

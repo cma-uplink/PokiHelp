@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import coil3.request.allowHardware
@@ -281,10 +282,18 @@ private fun SpriteLayers(
     onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit, loadingContent: @Composable () -> Unit,
 ) {
     var loaded by remember(model) { mutableStateOf(false) }
+    // The loaded picture's own painter: the shadow draws it again instead of asking for the image a second time.
+    var picture by remember(model) { mutableStateOf<Painter?>(null) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        if (loaded && castShadow) AsyncImage(
-            model = model, contentDescription = null,
-            modifier = modifier.graphicsLayer { scaleY = 0.25f; translationX = dxPx; transformOrigin = TransformOrigin(0.5f, 1f) },
+        val shadowModifier = modifier.graphicsLayer { scaleY = 0.25f; translationX = dxPx; transformOrigin = TransformOrigin(0.5f, 1f) }
+        val p = picture
+        // A bitmap painter takes the tint per draw. Anything else (a drawable) would be re-tinted by both draws in turn, so it
+        // keeps its own request as before.
+        if (loaded && castShadow && p is BitmapPainter) Image(
+            p, null, shadowModifier, alignment = Alignment.BottomCenter, contentScale = contentScale,
+            colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
+        ) else if (loaded && castShadow) AsyncImage(
+            model = model, contentDescription = null, modifier = shadowModifier,
             contentScale = contentScale, alignment = Alignment.BottomCenter, filterQuality = filterQuality,
             colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
         ) else if (!loaded) loadingContent()
@@ -292,7 +301,7 @@ private fun SpriteLayers(
             model = model, contentDescription = null, modifier = modifier, contentScale = contentScale,
             alignment = Alignment.BottomCenter, filterQuality = filterQuality,
             onState = {
-                if (it is AsyncImagePainter.State.Success) { loaded = true; onLoaded() }
+                if (it is AsyncImagePainter.State.Success) { picture = it.painter; loaded = true; onLoaded() }
                 if (it is AsyncImagePainter.State.Error) onError(it)
             },
         )

@@ -31,6 +31,13 @@ fun sixSlots(slots: List<TeamSlot>): List<TeamSlot> = (slots + List(TEAM_SIZE) {
 
 val EMPTY_SIX: List<TeamSlot> = sixSlots(emptyList())
 
+/**
+ * Undo of the planner's "Clear" (item 31): [before]'s Pokémon come back in their slots. A slot filled since the clear keeps its
+ * new Pokémon, so the latest pick wins.
+ */
+fun restoredOpponents(now: List<TeamSlot>, before: List<TeamSlot>): List<TeamSlot> =
+    sixSlots(now).mapIndexed { i, slot -> if (slot.speciesId != null) slot else before.getOrNull(i) ?: slot }
+
 fun nameOf(data: GameData, slot: TeamSlot): String = slot.speciesId?.let { displayName(data, it) } ?: ""
 
 /** What the picker offers for their slot [index]: [roster] minus species sharing a num with another of their slots (Species Clause). */

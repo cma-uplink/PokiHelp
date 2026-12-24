@@ -1,6 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -95,7 +95,7 @@ fun MoreInTopBar(action: MoreAction) {
 internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box(
-        modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Open help") { open = true }.semantics { contentDescription = "Help: ${topic.title}" },
+        modifier.size(48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open help") { open = true }.semantics { contentDescription = "Help: ${topic.title}" },
         contentAlignment = Alignment.Center,
     ) { PixelIcon(HelpGlyph.question, null, size = Dense.glyphButton) }
     if (open) HelpSheet(topic) { open = false }

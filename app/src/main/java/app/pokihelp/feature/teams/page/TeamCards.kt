@@ -1,8 +1,13 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +23,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,10 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -51,7 +58,11 @@ import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -61,6 +72,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.SlotView
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val STRIP_GAP = 6.dp
 private val STRIP_SIDE = 16.dp
@@ -81,6 +94,21 @@ internal fun dropTarget(index: Int, dx: Float, cellW: Float, rtl: Boolean = fals
 /** Names show only when the longest of the six fits its own cell, so none is ever cut. */
 internal fun stripShowsNames(widestNamePx: Float, cellPx: Float): Boolean = widestNamePx <= cellPx
 
+/**
+ * How many cells slot [slot] is drawn away from its place while the member from [from] is held over [over]: the one under the
+ * finger slides into the held one's place, showing the swap the drop will make; the rest stay put.
+ */
+internal fun swapPreviewShift(slot: Int, from: Int, over: Int): Int = if (slot == over && over != from) from - over else 0
+
+/** Where a dropped member settles, px from its own place: the middle of the [to] cell ([cellW] = cell and gap). */
+internal fun settleOffset(from: Int, to: Int, cellW: Float, rtl: Boolean): Float = (to - from) * cellW * (if (rtl) -1 else 1)
+
+/** A held member is drawn this much bigger, lifted off the row. */
+internal const val LIFT_SCALE = 1.12f
+
+/** The swap a drop asked for, kept on screen until the team comes back with it (slot species [before] the swap). */
+private data class PendingSwap(val from: Int, val to: Int, val before: List<String?>)
+
 fun Team.withSlotsSwapped(a: Int, b: Int): Team =
     copy(slots = slots.mapIndexed { i, s -> when (i) { a -> slots[b]; b -> slots[a]; else -> s } })
 
@@ -96,9 +124,23 @@ internal fun TeamStrip(
     val c = MaterialTheme.colorScheme
     var dragged by remember { mutableStateOf<Int?>(null) }
     var by by remember { mutableFloatStateOf(0f) }
+    // Item 14: the slot the held member is over (the others show the swap live), and a dropped swap until the team has it.
+    var over by remember { mutableIntStateOf(-1) }
+    var pending by remember { mutableStateOf<PendingSwap?>(null) }
+    var settling by remember { mutableStateOf(false) }
     val swap by rememberUpdatedState(onSwap)
-    val haptics = LocalHapticFeedback.current
+    val fire by rememberUpdatedState(rememberFeedback()) // follows the Haptics and Sounds settings
+    val reduced = rememberReducedMotion()
+    val scope = rememberCoroutineScope()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val ids = slots.map { it.species?.id }
+    val currentIds by rememberUpdatedState(ids)
+    // The drop's swap shows until the new order arrives (or a second at most), so the row never flashes back to the old order.
+    val held = pending?.takeIf { it.before == ids }
+    if (pending != null && held == null) SideEffect { pending = null }
+    LaunchedEffect(pending) { if (pending != null) { delay(1000); pending = null } }
+    val step: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(PokiMotion.tabFadeMs, easing = PokiMotion.stepEasing(3))
+    val settleSpec by rememberUpdatedState(step) // read by the drag handler, which outlives a reduced-motion change
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val nameStyle = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.W500, letterSpacing = (-0.03).em)
@@ -119,21 +161,53 @@ internal fun TeamStrip(
                 val species = v.species
                 val unfinished = isUnfinished(v, rules)
                 val words = cardWords(i, species?.let(::displayName), v.itemName.takeIf { v.slot.item != null }, unfinished)
+                // The slot under the held member steps into its place while the finger is over it (stepped; snaps under reduced motion).
+                val preview by animateFloatAsState(
+                    dragged?.let { d -> swapPreviewShift(i, d, over) * (cellPx + gapPx) * (if (rtl) -1 else 1) } ?: 0f, step, label = "swapPreview",
+                )
                 Column(
                     Modifier.weight(1f).heightIn(min = 48.dp).zIndex(if (dragged == i) 1f else 0f)
-                        .graphicsLayer { if (dragged == i) translationX = by }
+                        .graphicsLayer {
+                            translationX = when {
+                                dragged == i -> by
+                                held != null && i == held.from -> settleOffset(held.from, held.to, cellPx + gapPx, rtl)
+                                held != null && i == held.to -> settleOffset(held.to, held.from, cellPx + gapPx, rtl)
+                                dragged != null -> preview
+                                else -> 0f
+                            }
+                            // Lifted while held and while it settles: bigger, on top of the row.
+                            val lift = if (dragged == i) LIFT_SCALE else 1f
+                            scaleX = lift; scaleY = lift
+                        }
                         .pointerInput(i, species?.id, rtl) {
                             if (species == null) return@pointerInput
                             val cell = size.width + gapPx
+                            // Ends a drag: the member settles on [to] in steps, then the swap is asked for and held on screen until it lands.
+                            val drop = { to: Int ->
+                                settling = true
+                                scope.launch {
+                                    animate(by, settleOffset(i, to, cell, rtl), animationSpec = settleSpec) { v, _ -> by = v }
+                                    if (to != i) {
+                                        pending = PendingSwap(i, to, currentIds)
+                                        swap(i, to)
+                                        fire(Feedback.Success)
+                                    }
+                                    dragged = null; over = -1; settling = false
+                                }
+                            }
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { dragged = i; by = 0f; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                onDragCancel = { dragged = null },
-                                onDragEnd = {
-                                    val to = dropTarget(i, by, cell, rtl)
-                                    dragged = null
-                                    if (to != i) swap(i, to)
+                                onDragStart = {
+                                    if (!settling) { dragged = i; by = 0f; over = i; fire(Feedback.Select) }
                                 },
-                            ) { change, amount -> change.consume(); by += amount.x }
+                                onDragCancel = { if (dragged == i) drop(i) },
+                                onDragEnd = { if (dragged == i) drop(dropTarget(i, by, cell, rtl)) },
+                            ) { change, amount ->
+                                change.consume()
+                                if (dragged != i) return@detectDragGesturesAfterLongPress
+                                by += amount.x
+                                val now = dropTarget(i, by, cell, rtl)
+                                if (now != over) { over = now; fire(Feedback.Step) } // one tick per slot crossed
+                            }
                         }
                         .clearAndSetSemantics {
                             contentDescription = words
@@ -142,7 +216,7 @@ internal fun TeamStrip(
                             if (species != null) customActions = (0 until TEAM_SIZE).filter { it != i }
                                 .map { to -> CustomAccessibilityAction("Move to slot ${to + 1}") { swap(i, to); true } }
                         }
-                        .clickable { onOpen(i) },
+                        .pixelClickable { onOpen(i) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(Modifier.size(sprite), contentAlignment = Alignment.Center) {

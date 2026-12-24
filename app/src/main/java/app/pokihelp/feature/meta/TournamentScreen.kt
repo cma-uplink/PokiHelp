@@ -1,5 +1,7 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
@@ -7,7 +9,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import app.pokihelp.core.designsystem.Rhythm
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,7 +115,7 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            val r = snackbar.showSnackbar(m.text, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
+            val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let(onOpenTeam)
         }
     }
@@ -191,7 +192,7 @@ private fun TeamCard(
         }
         // A full-width toggle row rather than a third button.
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sets = !sets }
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button) { sets = !sets }
                 .semantics(mergeDescendants = true) { stateDescription = if (sets) "Shown" else "Hidden" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
@@ -218,7 +219,7 @@ private fun TeamCard(
 /** A 40dp sprite with its item's art at the corner; one 48dp button that opens the Pokémon page. */
 @Composable
 private fun SpriteWithItem(sp: Species, item: String?, megaTypes: Map<String, List<String>>, onClick: () -> Unit) {
-    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${displayName(sp)}", onClick = onClick).padding(end = 8.dp, bottom = 6.dp)
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${displayName(sp)}", onClick = onClick).padding(end = 8.dp, bottom = 6.dp)
         .semantics(mergeDescendants = true) { contentDescription = displayName(sp) }) {
         SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, contentDescription = null)
         if (item != null) ItemTile(item, megaTypes[item], Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp), size = 20.dp)

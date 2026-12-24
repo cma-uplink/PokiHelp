@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
@@ -16,7 +17,6 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -60,7 +60,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
@@ -87,18 +90,23 @@ import app.pokihelp.core.data.ownedKey
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
 import app.pokihelp.ui.LocalAppContainer
-import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.rememberUpdatedState
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import app.pokihelp.core.designsystem.components.TypePickerSheet
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.megaTypesByItem
@@ -111,9 +119,12 @@ fun DexScreen(
     // Team brain hooks for SP1 (spec 6.3): the empty Owned list's "Open My Pokémon" and the "By matchup" chip.
     onOpenCollection: () -> Unit = {}, onOpenMatchFinder: () -> Unit = {},
     onOpenAbility: (String) -> Unit = {}, onOpenItem: (String) -> Unit = {},
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Dex tab tapped again
 ) {
-    val vm: DexViewModel = viewModel()
+    // Item 34: the search, filters and tab come back after Android ends the app in the background.
+    val vm: DexViewModel = viewModel(factory = viewModelFactory { initializer { DexViewModel(createSavedStateHandle()) } })
     val f by vm.filters.collectAsStateWithLifecycle()
+    val results by vm.results.collectAsStateWithLifecycle()
     // Home's "Open in Dex" hands its query over here.
     LaunchedEffect(searchRequests) { searchRequests.collect(vm::openSearch) }
     val recents = rememberRecentSearches()
@@ -122,13 +133,14 @@ fun DexScreen(
     val favourites by container.preferences.favoriteSpecies.collectAsStateWithLifecycle(emptySet())
     val shinySpecies by container.preferences.shinySpecies.collectAsStateWithLifecycle(emptySet())
     val doubles by remember(container) { container.preferences.format.map { it == BattleFormat.DOUBLES }.distinctUntilChanged() }.collectAsStateWithLifecycle(true)
+    LaunchedEffect(vm, data, owned, favourites) { vm.setSources(data, owned, favourites) }
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
         onKind = vm::onKind, doubles = doubles,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
         onOpenAbility = onOpenAbility, onOpenItem = onOpenItem, favourites = favourites, onFavouritesOnly = vm::onFavouritesOnly,
-        shinySpecies = shinySpecies,
+        shinySpecies = shinySpecies, results = results, scrollToTop = scrollToTop,
     )
 }
 
@@ -159,34 +171,48 @@ fun DexContent(
     shinySpecies: Set<String> = emptySet(), // Dex rows the user keeps shiny: the row sprite shows it
     onKind: (MoveKind) -> Unit = {},
     doubles: Boolean = true, // the Kind sheet lists the spread kinds only in Doubles
+    results: DexResults? = null, // DexViewModel's list, worked out off the main thread; null (previews, the first frame) works it out here
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: back to the top, or into the search box when already there
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
     if (pokemonTab) HelpInTopBar(DEX_HELP)
-    // Parsed once per keystroke; only the Pokémon tab understands filters.
-    val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
-    val rows = remember(data, f, parsed, owned, favourites) { dexRows(data, f, parsed, owned, favourites) }
+    // Parsed once per keystroke; only the Pokémon tab understands filters. Item 9: DexViewModel does it off the main thread, after
+    // a short pause while typing; until its first answer (or without one) it is worked out here. A list for another tab is not
+    // shown: for the frame or two until the new tab's list lands, the list is blank rather than the old tab's rows.
+    val local = if (results == null) remember(data, f, owned, favourites) { dexResults(data, f, owned, favourites) } else null
+    val shown = results ?: local!!
+    val pending = shown.filters.tab != f.tab
+    val parsed = if (pending) ParsedQuery(f.query, emptyList()) else shown.parsed
+    val rows = if (pending) DexRows() else shown.rows
     val filters = parsed.filters
     var focused by remember { mutableStateOf(false) }
-    val grid = rememberLazyGridState()
+    // Item 28: each tab keeps its own place. For the frame or two a new tab's list is pending, a spare state shows the blank
+    // list, so the tab's saved place isn't clamped to the empty grid and lost.
+    val grids = DexTab.entries.map { rememberLazyGridState() }
+    val spare = remember { LazyGridState() }
+    val grid = if (pending) spare else grids[f.tab.ordinal]
+    val shownGrid by rememberUpdatedState(grid)
     // Derived, so a scroll recomposes only when the heads flip, not on every pixel.
     val headsPinned by remember(grid) { derivedStateOf { dexHeadsPinned(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, headsIndex = 1) } }
     // The Search app shortcut focuses the box and raises the keyboard. The box may sit in the list's lazy header, which is
     // composed a frame or more later (or scrolled away on a warm start), so go to the top and retry until it takes focus.
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(focusRequests) {
-        focusRequests.collect {
-            // Only a laid-out grid: scrolling one that isn't shown (empty state on tablets) would wait, then grab focus much later.
-            if (grid.layoutInfo.totalItemsCount > 0) runCatching { grid.scrollToItem(0) }
-            for (frame in 0 until 10) {
-                if (focused) break
-                runCatching { focus.requestFocus() }
-                withFrameNanos {}
-            }
-            if (focused) keyboard?.show()
+    suspend fun focusSearch() {
+        val g = shownGrid
+        // Only a laid-out grid: scrolling one that isn't shown (empty state on tablets) would wait, then grab focus much later.
+        if (g.layoutInfo.totalItemsCount > 0) runCatching { g.scrollToItem(0) }
+        for (frame in 0 until 10) {
+            if (focused) break
+            runCatching { focus.requestFocus() }
+            withFrameNanos {}
         }
+        if (focused) keyboard?.show()
     }
+    LaunchedEffect(focusRequests) { focusRequests.collect { focusSearch() } }
+    // Item 24: the Dex tab tapped again goes back to the top; tapped at the top, it opens the search box.
+    ScrollToTopOn(scrollToTop, grid, onAtTop = { focusSearch() })
     var sheet by rememberSaveable { mutableStateOf<FilterKind?>(null) }
     @OptIn(ExperimentalLayoutApi::class) val imeOpen = WindowInsets.isImeVisible
     val focusManager = LocalFocusManager.current
@@ -226,13 +252,14 @@ fun DexContent(
                 action = if (f.active) ({ PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
             )
         }
-        Box(Modifier.fillMaxWidth().weight(1f).swipeTabs(DexTab.entries.size, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) })) {
+        val tabMotion = rememberTabMotion(f.tab.ordinal)
+        Box(Modifier.fillMaxWidth().weight(1f).swipeTabs(DexTab.entries.size, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) }, motion = tabMotion).tabContent(tabMotion)) {
             LazyVerticalGrid(
-                GridCells.Fixed(columns), Modifier.fillMaxSize(), state = grid,
+                GridCells.Fixed(columns), Modifier.fillMaxSize().hideKeyboardOnDrag(), state = grid,
                 contentPadding = PaddingValues(horizontal = pad, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 // The controls scroll away with the list on every window size.
-                item(key = "controls", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "controls", span = { GridItemSpan(maxLineSpan) }, contentType = "controls") {
                     Column {
                         DexControlRow(
                             f, filterCount, onQuery, onSearchUsed, focus, { focused = it },
@@ -257,22 +284,22 @@ fun DexContent(
                         ) { PixelIcon(PixelIcons.check, null); Text("Has all selected types", style = MaterialTheme.pokiType.body) }
                     }
                 }
-                if (showHeads) item(key = "heads", span = { GridItemSpan(maxLineSpan) }) { heads() }
-                if (rows.isEmpty) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { empty() }
-                items(species, key = { it.id }) { s ->
+                if (showHeads) item(key = "heads", span = { GridItemSpan(maxLineSpan) }, contentType = "heads") { heads() }
+                if (rows.isEmpty && !pending) item(key = "empty", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") { empty() }
+                items(species, key = { it.id }, contentType = { "pokemon" }) { s ->
                     DexPokemonRow(
                         s, (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(), if (f.sort == DexSort.SPEED) "SPE" else "BST",
                         owned = ownedKey(s) in owned, onClick = { openFromList(s.id) }, shiny = s.id in shinySpecies,
                     )
                 }
-                items(moves, key = { it.id }) { m ->
+                items(moves, key = { it.id }, contentType = { "move" }) { m ->
                     Column {
                         MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveId = m.id })
                         PixelDivider()
                     }
                 }
-                items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc), { onOpenAbility(a.id) }, minHeight = 48.dp, notInChampions = !a.champions) }
-                items(items, key = { it.id }) { i ->
+                items(abilities, key = { it.id }, contentType = { "ability" }) { a -> TextRow(a.name, shortDesc(a.desc), { onOpenAbility(a.id) }, minHeight = 48.dp, notInChampions = !a.champions) }
+                items(items, key = { it.id }, contentType = { "item" }) { i ->
                     TextRow(i.name, shortDesc(i.desc), { onOpenItem(i.id) }, minHeight = 72.dp, notInChampions = i.id in data.notInChampionsItems) {
                         ItemTile(i.id, megaTypes[i.id], size = LocalDenseTokens.current.chipTile)
                     }
@@ -364,7 +391,7 @@ private fun TextRow(
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = minHeight)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {

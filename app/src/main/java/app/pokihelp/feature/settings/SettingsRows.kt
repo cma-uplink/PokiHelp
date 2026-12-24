@@ -1,6 +1,6 @@
 package app.pokihelp.feature.settings
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -146,7 +146,7 @@ internal fun LinkSettingRow(
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
-        modifier.fillMaxWidth().heightIn(min = minHeight).clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick),
+        modifier.fillMaxWidth().heightIn(min = minHeight).pixelClickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

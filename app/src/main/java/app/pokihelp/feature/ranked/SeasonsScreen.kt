@@ -1,5 +1,9 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
@@ -21,7 +25,6 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,7 +90,6 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.calc.SwitchRow
@@ -143,7 +145,7 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
     val s = state
     fun change(f: (List<Season>) -> List<Season>) = scope.launch {
         val ok = withContext(NonCancellable) { store.update(f).also { if (it) SeasonReminders.syncStored(app) } } // alarm follows the save
-        if (!ok) snackbar.showSnackbar("Couldn't save. Try again.")
+        if (!ok) snackbar.showResult("Couldn't save. Try again.", ResultKind.Failure)
     }
     // The first visit ever gets this month's season; a stored flag stops it coming back after the user deletes it.
     LaunchedEffect(Unit) { store.seedOnce { defaultSeason(LocalDate.now(), UUID.randomUUID().toString()) } }
@@ -157,7 +159,7 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when {
-            s == null || matchState == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            s == null || matchState == null -> SkeletonPage(Modifier.padding(screenPadding()), sprite = false)
             s.error -> EmptyState(BittoPose.Error, "Couldn't read your seasons", "Nothing was changed. Try again later.", Modifier.padding(screenPadding())) { StartFreshButton("seasons", "your seasons, their goals and logged ratings", store::startFresh) }
             else -> SeasonsContent(
                 s.seasons, matchState?.matches.orEmpty(), today, ZoneId.systemDefault(),
@@ -244,7 +246,7 @@ fun SeasonsContent(
             current.goals.forEach { g ->
                 val p = goalProgress(g, current, inSeason)
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sheet = GoalMenu(current.id, g) }
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button) { sheet = GoalMenu(current.id, g) }
                         .semantics(mergeDescendants = true) { contentDescription = p.text + if (p.done) ", Done" else "" },
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
@@ -294,7 +296,7 @@ fun SeasonsContent(
                 val inSeason = seasonMatches(o, matches, zone)
                 val done = o.goals.count { goalProgress(it, o, inSeason).done }
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sheet = SeasonMenu(o) }.semantics(mergeDescendants = true) {},
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button) { sheet = SeasonMenu(o) }.semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
                     Text(o.name, style = t.body)

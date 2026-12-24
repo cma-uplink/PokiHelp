@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.domain.displayName
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -36,7 +37,8 @@ import java.util.UUID
 const val COLLECTION_SAVE_FAILED = "Couldn't save My Pokémon. Try again."
 
 /** A snackbar line; [undo] adds an Undo action. */
-data class CollectionMessage(val text: String, val undo: (() -> Unit)? = null)
+/** [kind] carries the outcome for the result blip; null leaves it to the wording (PixelSnackbarHost). */
+data class CollectionMessage(val text: String, val kind: ResultKind? = null, val undo: (() -> Unit)? = null)
 
 /** Writes My Pokémon and reports failures; shared by the screens and the small hooks (toggle, editor actions). */
 class CollectionWriter(private val store: CollectionStore, private val clock: () -> Long = System::currentTimeMillis) {
@@ -83,20 +85,20 @@ class CollectionViewModel(
     val messages: Flow<CollectionMessage> = _messages.receiveAsFlow()
 
     private fun write(onSaved: () -> Unit = {}, change: (List<OwnedEntry>) -> List<OwnedEntry>) {
-        viewModelScope.launch { if (writer.write(change)) onSaved() else _messages.trySend(CollectionMessage(COLLECTION_SAVE_FAILED)) }
+        viewModelScope.launch { if (writer.write(change)) onSaved() else _messages.trySend(CollectionMessage(COLLECTION_SAVE_FAILED, ResultKind.Failure)) }
     }
 
     private fun name(id: String) = displayName(data, id)
 
-    fun add(key: String) = write({ _messages.trySend(CollectionMessage("Added ${name(key)} to My Pokémon")) }) { addOwned(it, key, writer.now) }
+    fun add(key: String) = write({ _messages.trySend(CollectionMessage("Added ${name(key)} to My Pokémon", ResultKind.Success)) }) { addOwned(it, key, writer.now) }
 
-    fun remove(key: String) = write({ _messages.trySend(CollectionMessage("Removed ${name(key)} from My Pokémon")) }) { removeOwned(it, key) }
+    fun remove(key: String) = write({ _messages.trySend(CollectionMessage("Removed ${name(key)} from My Pokémon", ResultKind.Neutral)) }) { removeOwned(it, key) }
 
     fun setShiny(key: String, on: Boolean) = write { setOwnedShiny(it, key, on) }
 
     fun deleteBuild(key: String, build: OwnedBuild) {
         var index = -1
-        write({ _messages.trySend(CollectionMessage("Deleted ${buildName(build, index)}") { write { restoreBuild(it, key, build, index) } }) }) { list ->
+        write({ _messages.trySend(CollectionMessage("Deleted ${buildName(build, index)}", ResultKind.Neutral) { write { restoreBuild(it, key, build, index) } }) }) { list ->
             index = list.firstOrNull { it.speciesId == key }?.builds?.indexOfFirst { it.id == build.id } ?: -1
             deleteBuild(list, key, build.id)
         }
@@ -107,12 +109,12 @@ class CollectionViewModel(
             val teams = allTeams.first()
             var r: OwnedAdded? = null
             if (writer.write { addFromTeams(it, teams, data, writer.now, newId).also { a -> r = a }.entries }) r?.let { _messages.trySend(CollectionMessage(addFromTeamsMessage(it))) }
-            else _messages.trySend(CollectionMessage(COLLECTION_SAVE_FAILED))
+            else _messages.trySend(CollectionMessage(COLLECTION_SAVE_FAILED, ResultKind.Failure))
         }
     }
 
     /** "Mark all as owned" for the Pokémon in teams that aren't marked. */
-    fun markAll(keys: List<String>) = write({ _messages.trySend(CollectionMessage("${addedWords(keys.size, 0)} to My Pokémon.")) }) { list ->
+    fun markAll(keys: List<String>) = write({ _messages.trySend(CollectionMessage("${addedWords(keys.size, 0)} to My Pokémon.", ResultKind.Success)) }) { list ->
         keys.fold(list) { acc, k -> addOwned(acc, k, writer.now) }
     }
 }

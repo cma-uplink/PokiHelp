@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -8,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -95,7 +96,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Order", style = t.body, color = c.onSurfaceVariant)
                     Row(
-                        Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = controls.onOrder).semantics { contentDescription = "Order by $order" },
+                        Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = controls.onOrder).semantics { contentDescription = "Order by $order" },
                         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(order, style = t.body, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
@@ -108,7 +109,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
         clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
     }
     // No fillMaxHeight: the sheet's own content decides how tall it is.
-    LazyColumn(Modifier.fillMaxWidth(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         item(key = "picker:line") { Box1dp(c.outline) }
         if (normalizeForSearch(controls.query).isEmpty()) item(key = "picker:top") { Column(content = top) }
         sections.forEach { (header, rows) ->

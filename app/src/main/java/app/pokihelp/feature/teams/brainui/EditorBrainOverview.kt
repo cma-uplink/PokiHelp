@@ -89,7 +89,7 @@ fun GradeCard(
     val cue = mascotHeldCue(latest, ready, held.value)
     if (ready) SideEffect { held.value = latest } // written after the composition commits, never from a discarded one
     val counts = score != null && usesSampleThreats(score) // the threats part counts toward the grade
-    val view = score?.let(::gradeView)
+    val view = countingGrade(score?.let(::gradeView)) // the score counts up (item 12)
     PixelCard(
         kind = CardKind.Hero, band = bandFor(view?.tone ?: StatusTone.NEUTRAL),
         contentPadding = PaddingValues(start = 18.dp, top = 12.dp, end = 12.dp, bottom = 4.dp), contentGap = 8.dp,

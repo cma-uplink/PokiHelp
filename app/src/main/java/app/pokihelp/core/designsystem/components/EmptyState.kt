@@ -41,6 +41,16 @@ import app.pokihelp.core.designsystem.pokiType
 fun EmptyState(pose: BittoPose, title: String, body: String?, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
     EmptyStateLayout(modifier, { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
 
+/**
+ * Bitto for a load that failed (spec item 21): Searching while a retry is running, Offline when the phone has no network,
+ * Error when it has one and the load still failed.
+ */
+fun loadProblemPose(online: Boolean, checking: Boolean): BittoPose = when {
+    checking -> BittoPose.Searching
+    !online -> BittoPose.Offline
+    else -> BittoPose.Error
+}
+
 /** Spec §5: a stepped 2dp bob (a whole-pixel translation, so the layout never moves) and a blink at random gaps. Still under reduced motion. */
 @Composable
 private fun BittoArt(pose: BittoPose) {

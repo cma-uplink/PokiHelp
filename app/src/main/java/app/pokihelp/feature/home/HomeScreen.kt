@@ -1,5 +1,8 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,6 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -55,7 +63,6 @@ import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.homeCue
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.dex.DetailTab
@@ -81,7 +88,10 @@ import kotlinx.coroutines.launch
 
 /** Collects the view model. [onOpen] takes a route, a tab's included; [onOpenUpdate] opens the app's update dialog. */
 @Composable
-fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> Unit, onOpenUpdate: () -> Unit, modifier: Modifier = Modifier,
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Home tab tapped again
+) {
     val container = LocalAppContainer.current
     val appContext = LocalContext.current.applicationContext
     val vm: HomeViewModel = viewModel(
@@ -113,19 +123,21 @@ fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> 
     val mascot = rememberHomeMascot()
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            val r = snackbar.showSnackbar(m.text, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
+            val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let { onOpen(Routes.team(it)) }
         }
     }
+    val list = rememberLazyListState()
+    ScrollToTopOn(scrollToTop, list)
     HomeContent(
-        data, state, page, onOpen, modifier,
+        data, state, page, onOpen, modifier, list = list,
         writing = writing, onDismissUpdate = vm::onDismissUpdate, onOpenUpdate = onOpenUpdate,
         onNewTeam = { vm.onNewTeam { onOpen(Routes.team(it)) } },
         // The app-wide preview for a shared team takes it from here.
         onPaste = {
             scope.launch {
                 val text = clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(appContext)?.toString()
-                if (text.isNullOrBlank()) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste") else container.incoming.value = text
+                if (text.isNullOrBlank()) snackbar.showResult("Copy a Showdown team first, then tap Paste", ResultKind.Failure) else container.incoming.value = text
             }
         },
         onCopy = vm::onCopy,
@@ -168,18 +180,19 @@ fun HomeContent(
     onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
     mascot: MascotCue? = null, // the top line's mascot; null leaves it out (previews)
     onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
+    list: LazyListState = rememberLazyListState(),
 ) {
     val pad = screenPadding()
     val h = Modifier.padding(horizontal = pad)
     // Kept here, not in the line's item, so scrolling back never replays a reaction.
     val mascotState = rememberMascotState(MascotScreen.HOME)
     LazyColumn(
-        modifier.fillMaxSize(), contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
+        modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         if (mascot != null) item(key = "mascot") { MascotLine(mascot, mascotState, h, onSpotShown = onMascotShown) }
         if (state.update.shownRelease() != null) item(key = "update") { UpdateCard(state.update, onDismissUpdate, onOpenUpdate, h) }
-        if (page == null) item(key = "loading") { SkeletonBlock(h.fillMaxWidth().height(264.dp)) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy)
+        if (page == null) item(key = "loading") { SkeletonCard(h, lines = 6) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy)
     }
 }
 

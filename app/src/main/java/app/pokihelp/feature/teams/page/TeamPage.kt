@@ -1,9 +1,9 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.domain.displayName
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +42,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -50,7 +50,6 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.CheckKind
@@ -60,7 +59,9 @@ import app.pokihelp.feature.teams.MoveToFolderSheet
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.RenameSheet
 import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamFolderState
@@ -137,8 +138,17 @@ fun TeamPage(
         snapshotFlow { compactHeader(scroll.value, scroll.maxValue, compact, startPx, savedHeight(fullHeight, compactHeight, estimatePx)) }
             .collect { compact = it }
     }
-    // Another tab starts at its top, header and all.
-    LaunchedEffect(tab) { scroll.scrollTo(0) }
+    // Item 37: each tab comes back where it was left (a tab not visited yet starts at its top, header and all). The place is
+    // kept per tab as the page scrolls; on a switch the new tab's place is restored once it has been laid out.
+    val tabScroll = rememberSaveable { IntArray(TeamTab.entries.size) }
+    LaunchedEffect(tab) {
+        val target = tabScroll[tab.ordinal]
+        if (scroll.value != target) {
+            withFrameNanos {} // the new tab's content is measured first, so a far place isn't cut short
+            scroll.scrollTo(target)
+        }
+        snapshotFlow { scroll.value }.collect { tabScroll[tab.ordinal] = it }
+    }
     var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // above the fade, so another tab's visit keeps them
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
@@ -160,15 +170,18 @@ fun TeamPage(
             TeamStrip(state.slots, state.rules, state.megaTypes, compact, { edit(it, null) }, actions::onSwap)
             TeamTabs(tab, onTab)
         }
+        val tabMotion = rememberTabMotion(tab.ordinal)
         Column(
-            Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) })
+            Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) }, motion = tabMotion)
                 .verticalScroll(scroll).padding(bottom = Spacing.xl),
         ) {
             CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
-                Crossfade(tab, animationSpec = if (reduced) snap() else tween(PokiMotion.tabFadeMs), label = "tab") { open ->
-                    Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                        OpenTab(open, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches) { speedSwitches = it }
-                    }
+                // The shared tab-content wrapper (item 11) replaced the cross-fade: the new tab steps in from the side it was swiped from.
+                Column(
+                    Modifier.tabContent(tabMotion).padding(horizontal = screenPadding()).padding(top = Rhythm.block),
+                    verticalArrangement = Arrangement.spacedBy(Rhythm.block),
+                ) {
+                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches) { speedSwitches = it }
                 }
             }
         }
@@ -256,7 +269,7 @@ private fun OpenTab(
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
         analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
-            repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
+            repeat(2) { SkeletonCard(lines = 3) }
         else -> when (tab) {
             TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
             TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, nav.onOpenWeakness)

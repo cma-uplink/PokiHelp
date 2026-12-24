@@ -1,7 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -180,7 +180,7 @@ private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
     val words = speedRowSpoken(r)
     Row(
         Modifier.fillMaxWidth()
-            .then(if (slot != null) Modifier.clickable { onEdit(slot) } else Modifier)
+            .then(if (slot != null) Modifier.pixelClickable { onEdit(slot) } else Modifier)
             .clearAndSetSemantics {
                 contentDescription = words
                 if (slot != null) { role = Role.Button; onClick("Edit ${displayName(species)}") { onEdit(slot); true } }

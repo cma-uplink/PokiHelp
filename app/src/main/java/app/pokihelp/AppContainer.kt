@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import android.content.Context
 import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.DataRepository
+import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.NoTeamHistory
 import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.TeamEditBus
@@ -86,16 +87,25 @@ class AppContainer(context: Context) {
         runCatching { NotifyJobs.sync(appContext, (preferences.anyNotifyOn() && Notifier.canNotify(appContext)) || widgetPlaced()) }
     }
 
-    val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    // Built on first use, not at app start: an OkHttpClient sets up TLS, which the first frame never needs. Fetchers made
+    // with [lazyFetcher] build theirs at their first request, so nothing here creates a client while the app starts.
+    val http: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private fun lazyFetcher(make: () -> Fetcher): Fetcher {
+        val fetcher by lazy(make)
+        return Fetcher { url -> fetcher.fetch(url) }
+    }
 
     val repository = DataRepository(
-        bundled = { context.assets.open("champions.json").bufferedReader().use { it.readText() } },
+        bundled = { context.assets.open("champions.json") },
         dir = File(context.filesDir, "data"),
         // About 600 KB: 90 s for the whole download still allows a slow connection, and a stalled server ends as FAILED.
-        fetcher = OkHttpFetcher(http, callTimeout = 90.seconds),
+        fetcher = lazyFetcher { OkHttpFetcher(http, callTimeout = 90.seconds) },
         url = BuildConfig.DATA_URL,
     )
 
@@ -104,18 +114,24 @@ class AppContainer(context: Context) {
     val teams = TeamsStore(context.teamsDataStore, teamsFile)
     val samples = SampleRepository { name -> context.assets.open("sample/$name").bufferedReader().use { it.readText() } }
     val spriteStore = SpriteStore(File(context.noBackupFilesDir, "sprites")) // out of Auto Backup: up to 17 MB of its 25 MB quota
-    val sprites = SpriteDownloader(spriteStore, OkHttpSpriteFetcher(http), AndroidNetworkCheck(context))
+    private val spriteFetcher by lazy { OkHttpSpriteFetcher(http) }
+    val sprites = SpriteDownloader(spriteStore, { url -> spriteFetcher.fetch(url) }, AndroidNetworkCheck(context))
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Whether an activity is on screen; PokiHelpApp keeps it. */
     val appOpen = MutableStateFlow(false)
 
+    /** The saved theme and format, kept current off the main thread; null until first read. MainActivity's first frame waits for it. */
+    val look = MutableStateFlow<StartupLook?>(null)
+
     init {
         // Pictures are extras: whatever goes wrong with them is logged, never a crash.
         val quiet = CoroutineExceptionHandler { _, e -> Log.w("Sprites", "Offline pictures stopped until the next start", e) }
         // Known gen5 404s from earlier runs, so slots go straight to their fallback.
         appScope.launch(Dispatchers.IO + quiet) { spriteStore.seedGen5Missing() }
+        // Saved-picture ids into memory before the first sprite asks, so Coil's main-thread lookups never touch the disk.
+        appScope.launch(Dispatchers.IO + quiet) { spriteStore.warm() }
         // The pixel sprites download by themselves (owner ruling), from when the app first opens: a receiver waking the process fetches nothing.
         appScope.launch(quiet) { sprites.runInBackground(repository.data, appOpen) }
     }
@@ -129,11 +145,11 @@ class AppContainer(context: Context) {
         bundled = { n -> context.assets.open("meta/$n").bufferedReader().use { it.readText() } },
         dir = File(context.filesDir, "meta"),
         // A whole-call limit and a 2 MB cap (spec: usage <= 600 KB): a slow or huge body can't hang or fill memory.
-        fetcher = OkHttpFetcher(http, maxBytes = 2_000_000, callTimeout = 60.seconds),
+        fetcher = lazyFetcher { OkHttpFetcher(http, maxBytes = 2_000_000, callTimeout = 60.seconds) },
         baseUrl = BuildConfig.DATA_URL.substringBeforeLast('/'),
         // Live ladder usage, fetched by the phone only. Out of Auto Backup, so no copy of their data leaves the device.
         live = BattleDataSource(
-            fetcher = OkHttpFetcher(http, maxBytes = 1_000_000, callTimeout = 30.seconds), // rankings are about 30 KB
+            fetcher = lazyFetcher { OkHttpFetcher(http, maxBytes = 1_000_000, callTimeout = 30.seconds) }, // rankings are about 30 KB
             store = File(context.noBackupFilesDir, "battle-data"),
             clock = System::currentTimeMillis,
             gameData = { withTimeoutOrNull(60.seconds) { repository.data.filterNotNull().first() } },
@@ -147,7 +163,10 @@ class AppContainer(context: Context) {
     /** What a backup holds beside teams and My Pokémon. */
     val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory)
     init {
+        appScope.launch(Dispatchers.IO) { combine(preferences.themeMode, preferences.format, ::StartupLook).collect { look.value = it } }
         appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
+        // The Pokémon page's remembered tab, read once now so even the first page of a run opens on it (Preferences.detailTabNow).
+        appScope.launch(Dispatchers.IO) { runCatching { preferences.detailTab.first() } }
         // Live rankings for the selected format only, each time the app comes on screen and when the toggle changes (a day apart at most).
         val liveQuiet = CoroutineExceptionHandler { _, e -> Log.w("Meta", "Live ladder data stopped until the next start", e) }
         appScope.launch(Dispatchers.IO + liveQuiet) {
@@ -160,23 +179,33 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO) { syncNotifyJobs() }
     }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
-    val brainHub = BrainHub(
-        collection.state, preferences.format, meta.brainMetaTeams(samples),
-        threats = { data, doubles -> meta.brainThreats(data, doubles, samples) },
-        usage = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) },
-    )
+    // Lazy: built by the first screen that asks, not during the app start.
+    val brainHub by lazy {
+        BrainHub(
+            collection.state, preferences.format, meta.brainMetaTeams(samples),
+            threats = { data, doubles -> meta.brainThreats(data, doubles, samples) },
+            usage = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) },
+        )
+    }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
-    private val updateChecker = AppUpdateChecker(
-        fetcher = OkHttpFetcher(http, callTimeout = 60.seconds), url = BuildConfig.RELEASES_URL, // a small JSON, not the APK
-        currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
-        // Debug builds with -PupdateTestBase read the local update.json instead.
-        updateJsonUrl = updateTestBase?.let { it + "update.json" } ?: BuildConfig.UPDATE_JSON_URL,
-    )
-    val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope, cachedRelease = updateChecker::cachedNewer)
+    // The updaters are lazy too: the first screen or receiver that needs one builds it.
+    private val updateChecker by lazy {
+        AppUpdateChecker(
+            fetcher = lazyFetcher { OkHttpFetcher(http, callTimeout = 60.seconds) }, url = BuildConfig.RELEASES_URL, // a small JSON, not the APK
+            currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
+            // Debug builds with -PupdateTestBase read the local update.json instead.
+            updateJsonUrl = updateTestBase?.let { it + "update.json" } ?: BuildConfig.UPDATE_JSON_URL,
+        )
+    }
+    val updates by lazy {
+        UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope, cachedRelease = updateChecker::cachedNewer)
+    }
     /** The in-app updater (spec 2). It clears cacheDir/updates of earlier runs before its first download. */
-    val apkUpdater = ApkUpdater(
-        client = http, dir = File(context.cacheDir, "updates"), currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
-        platform = AndroidApkPlatform(context), scope = appScope,
-    )
+    val apkUpdater by lazy {
+        ApkUpdater(
+            client = http, dir = File(context.cacheDir, "updates"), currentVersionCode = BuildConfig.VERSION_CODE.toLong(),
+            platform = AndroidApkPlatform(context), scope = appScope,
+        )
+    }
 }

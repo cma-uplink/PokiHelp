@@ -18,6 +18,8 @@ import app.pokihelp.feature.teams.formatShowdownSet
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.HitRange
+import app.pokihelp.core.domain.damage.MULTI_HIT
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -45,7 +47,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -84,6 +85,8 @@ interface CalcActions {
     fun onClearHistory() {}
     fun onMetaSet(side: CalcSide) {}
     fun onPasteSet(side: CalcSide, text: String) {}
+    /** A saved team member picked under "From your teams" (item 30): [set] as built by calcTeamPicks. */
+    fun onTeamSet(side: CalcSide, set: Side) {}
     fun onPartner(role: Partner, id: String?) {}
     fun onMessage(text: String) {}
     /** The calc as one shareable line; null in previews. */
@@ -154,8 +157,11 @@ class CalcViewModel(
     private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
     private val screenOpen = MutableStateFlow(true) // its screen makes it, so it starts open
     private val openScreens = java.util.concurrent.atomic.AtomicInteger(0) // the Calc tab and a pushed Calc can both be started for a moment
-    private val roster = calcRoster(data)
-    private val attackers = attackerRoster(data, roster)
+    // Worked out once per game data (Rosters): the attacker list finds a default move for every legal species.
+    private val roster = Rosters.of(data).calc
+    private val attackers = Rosters.of(data).attackers
+    // Each edit's damage calcs (six or more) run on [work]; a newer edit replaces one still working (spec item 8).
+    private val builds = LatestWins<CalcUiState>(viewModelScope, work)
     private val _state = MutableStateFlow<CalcUiState?>(null)
 
     /** Null until the saved format is read, so a Singles user never sees a Doubles result first. */
@@ -177,14 +183,18 @@ class CalcViewModel(
             format.collect { f ->
                 val doubles = f == BattleFormat.DOUBLES
                 if (setsAsked.add(doubles)) launch { onceWhileOpen(screenOpen) { loadSets(doubles) } }
-                _state.update { s ->
-                    val i = s?.inputs ?: restored ?: defaultInputs(data)
-                    build(i.copy(field = i.field.copy(doubles = doubles)))
+                val s = _state.value
+                if (s == null) {
+                    val i = restored ?: defaultInputs(data)
+                    rebuild(withLegalStatuses(i.copy(field = i.field.copy(doubles = doubles)), data))
+                } else {
+                    edit { i -> i.copy(field = i.field.copy(doubles = doubles)) }
                 }
             }
         }
         // Real usage arrives after the bundled file loads: rebuild, so the meta set and speed line appear.
-        usage.catch { emit(null) }.onEach { u -> best = u; _state.update { s -> s?.let { build(it.inputs) } } }.launchIn(viewModelScope)
+        // From the inputs last sent to a build, so usage that lands while the first build works (no state yet) is not missed.
+        usage.catch { emit(null) }.onEach { u -> best = u; latestInputs?.let(::rebuild) }.launchIn(viewModelScope)
         // The opening state (restored or default) is not an edit, so it is skipped; Home then shows "Start a damage calc".
         _state.filterNotNull().map { it.inputs }.distinctUntilChanged().drop(1).debounce(SAVE_DEBOUNCE_MS)
             .onEach { i ->
@@ -205,8 +215,21 @@ class CalcViewModel(
         screenOpen.value = n > 0
     }
 
-    private fun build(inputs: CalcInputs) = buildState(withLegalStatuses(inputs, data), data, roster, attackers, best)
-    private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { s -> s?.let { build(change(it.inputs)) } }
+    /** Works out the screen for [inputs] (already through withLegalStatuses) on [work]; only the newest request lands. */
+    private var latestInputs: CalcInputs? = null // the inputs shown, or about to be: what the next build must start from
+    private fun rebuild(inputs: CalcInputs) {
+        latestInputs = inputs
+        val usage = best // read here, on the main thread, where it changes
+        builds.run({ buildState(inputs, data, roster, attackers, usage) }, { _state.value = it })
+    }
+
+    /** The new inputs show at once (the slider thumb, the chip); the result card follows when [rebuild] lands. */
+    private fun edit(change: (CalcInputs) -> CalcInputs) {
+        val s = _state.value ?: return
+        val next = withLegalStatuses(change(s.inputs), data)
+        _state.value = s.copy(inputs = next)
+        rebuild(next)
+    }
     private fun editSide(side: CalcSide, change: (Side) -> Side) = edit {
         if (side == CalcSide.ATTACKER) it.copy(attacker = change(it.attacker)) else it.copy(defender = change(it.defender))
     }
@@ -228,13 +251,20 @@ class CalcViewModel(
         if (data.speciesById[side.speciesId] in attackers) editSide(CalcSide.ATTACKER) { side }
     }
 
+    override fun onTeamSet(side: CalcSide, set: Side) {
+        if (side == CalcSide.ATTACKER) return onAttackerSide(set)
+        if (data.speciesById[set.speciesId] in roster) editSide(CalcSide.DEFENDER) { set }
+    }
+
+    // The checks below read the inputs, not the result card: that may still be the last attacker's while a build works.
     override fun onMove(id: String) {
-        if (_state.value?.moves?.none { it.move.id == id && it.supported } != false) return
+        val attacker = _state.value?.inputs?.attacker ?: return
+        if (moveOptions(data, data.speciesById.getValue(attacker.speciesId)).none { it.move.id == id && it.supported }) return
         editSide(CalcSide.ATTACKER) { it.copy(moveId = id, hits = null) }
     }
 
     override fun onHits(delta: Int) {
-        val range = _state.value?.hitRange ?: return
+        val range = hitRange() ?: return
         editSide(CalcSide.ATTACKER) { it.copy(hits = ((it.hits ?: range.default) + delta).coerceIn(range.min, range.max)) }
     }
 
@@ -267,12 +297,18 @@ class CalcViewModel(
 
     /** B1: the side's top real-usage set; the message names the source. */
     override fun onMetaSet(side: CalcSide) {
-        val s = _state.value ?: return
-        val set = (if (side == CalcSide.ATTACKER) s.meta?.attacker else s.meta?.defender) ?: return
+        val i = _state.value?.inputs ?: return
+        // Worked out for the side as it is now, as buildState does: the card's own set may still be the last Pokémon's.
+        val b = best?.of(i.field.doubles) ?: return
+        val format = b.format ?: return
+        val set = metaSet(data, format, if (side == CalcSide.ATTACKER) i.attacker else i.defender) ?: return
         editSide(side) { set }
         edit { withSetter(it, data, side) }
-        _messages.trySend("Meta set filled · ${s.meta?.source}")
+        _messages.trySend("Meta set filled · ${metaSourceText(b)}")
     }
+
+    /** The attacker's 2–5 hit range from its move now (null for other moves), as buildState works it out. */
+    private fun hitRange(): HitRange? = _state.value?.inputs?.attacker?.moveId?.let { MULTI_HIT[it] }
 
     /** One Showdown set into a side; what was dropped is said. An attacker needs a move the calc supports. */
     override fun onPasteSet(side: CalcSide, text: String) {
@@ -316,7 +352,7 @@ class CalcViewModel(
 
     /** A fixed hit count for a 2–5 hit move, or null for Showdown's odds. */
     override fun onHitsSet(hits: Int?) {
-        val range = _state.value?.hitRange ?: return
+        val range = hitRange() ?: return
         if (hits != null && hits !in range.min..range.max) return
         editSide(CalcSide.ATTACKER) { it.copy(hits = hits) }
     }
@@ -419,9 +455,33 @@ class CalcViewModel(
     suspend fun restoreSaved(entry: SavedCalc, index: Int): Boolean =
         editSaved { list -> list.copy(entries = list.entries.toMutableList().apply { add(index.coerceIn(0, size), entry) }) }
 
-    override fun onClearHistory() {
+    override fun onClearHistory() = clearHistory {}
+
+    /** Empties the recent list and hands [onCleared] what was in it, for Undo (item 31); nothing to hand when it was empty already. */
+    fun clearHistory(onCleared: (SavedCalcList) -> Unit) {
         viewModelScope.launch {
-            try { updateCalcHistory { encodeSavedCalcs(SavedCalcList()) } } catch (e: IOException) { _messages.trySend(SAVE_CALC_FAILED) }
+            var cleared = SavedCalcList()
+            try {
+                updateCalcHistory { raw -> cleared = decodeSavedCalcs(raw) ?: SavedCalcList(); encodeSavedCalcs(SavedCalcList()) }
+            } catch (e: IOException) { _messages.trySend(SAVE_CALC_FAILED); return@launch }
+            if (cleared.entries.isNotEmpty()) onCleared(cleared)
         }
     }
+
+    /** Undo of [clearHistory]; false when it couldn't be saved. Calcs made since stay on top (see [restoreHistory]). */
+    suspend fun undoClearHistory(cleared: SavedCalcList): Boolean = try {
+        updateCalcHistory { raw -> encodeSavedCalcs(restoreHistory(decodeSavedCalcs(raw) ?: SavedCalcList(), cleared)) }
+        true
+    } catch (e: IOException) { false }
+
+    /** "Clear all" on the field, returning the calc as it was for Undo (item 31); null when the field was clear already. */
+    fun clearFieldForUndo(): CalcInputs? {
+        val before = _state.value?.inputs ?: return null
+        if (clearField(before) == before) return null
+        edit(::clearField)
+        return before
+    }
+
+    /** Undo of [clearFieldForUndo]: the field, Tailwind and Trick Room come back; the Pokémon picked since stay. */
+    fun undoClearField(before: CalcInputs) = edit { restoreField(it, before) }
 }

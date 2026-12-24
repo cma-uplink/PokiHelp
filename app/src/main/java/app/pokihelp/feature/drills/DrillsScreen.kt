@@ -1,5 +1,6 @@
 package app.pokihelp.feature.drills
 
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.choiceAction
@@ -68,7 +69,6 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiColors
@@ -186,7 +186,7 @@ fun DrillsScreen(data: GameData, mode: String?) {
     val scope = rememberCoroutineScope()
     // Live sets once the top 40 (the drill pool) are held, else the Smogon file; opening Train asks for them.
     val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, DRILL_POOL, fetch = true)
-    if (format == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return } // no Doubles flash for Singles users
+    if (format == null) { SkeletonCard(Modifier.padding(screenPadding()), lines = 4); return } // no Doubles flash for Singles users
     val doubles = format == BattleFormat.DOUBLES
     val modes = drillModes(doubles)
     val current = picked.takeIf { it in modes } ?: modes.first()
@@ -269,7 +269,7 @@ fun DrillsContent(
             val top = scores.best[current] // the best score, not the usage
             val drills = run?.drills
             when {
-                building -> SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
+                building -> SkeletonCard(lines = 4)
                 run == null || drills == null -> StartCard(current, top, scores.today[current], teams, leadTeam, onTeam, onStart)
                 drills.isEmpty() -> {
                     HonestyNote(if (current == DrillMode.LEAD) "Lead drills need tournament teams of six." else "Not enough usage data for this drill yet.")
@@ -410,7 +410,7 @@ private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
 @Composable
 private fun EndCard(score: Int, size: Int, best: Int?, onAgain: () -> Unit) {
     SectionCard("Done") {
-        Text(scoreText(score, size), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Text(scoreText(score, size), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
         best?.let { Text("Best: ${scoreText(maxOf(it, score), size)}", style = MaterialTheme.pokiType.numberDense) }
         PixelButton("Again", onAgain, Modifier.fillMaxWidth(), icon = PixelIcons.refresh)
     }

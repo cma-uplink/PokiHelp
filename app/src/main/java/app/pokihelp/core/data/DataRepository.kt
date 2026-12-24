@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
@@ -21,30 +22,54 @@ fun interface Fetcher {
 enum class UpdateResult { UPDATED, UP_TO_DATE, SKIPPED_RECENT, FAILED }
 
 class DataRepository(
-    private val bundled: () -> String,
+    /** Opens the bundled champions.json; [load] closes it. */
+    private val bundled: () -> InputStream,
     private val dir: File,
     private val fetcher: Fetcher,
     private val url: String,
     private val now: () -> Long = System::currentTimeMillis,
     private val minLegal: Int = 300,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** The full parse [load] uses (closes the stream); tests count calls through it. */
+    private val parse: (InputStream) -> GameData = ::parseGameData,
 ) {
     private val file = File(dir, "champions.json")
     private val lastCheckFile = File(dir, "last_check.txt")
     private val checkLock = Mutex() // launch check and the Settings button must not interleave file writes
+    private val loadLock = Any() // the app start, the view model, the widget and the alert job may all ask at once
     private val _data = MutableStateFlow<GameData?>(null)
     val data: StateFlow<GameData?> = _data.asStateFlow()
 
     private fun parseValid(text: String): GameData? = runCatching { parseGameData(text) }.getOrNull()
         ?.takeIf { GameDataValidator.problems(it, minLegal).isEmpty() }
 
-    /** Picks the newest valid copy (downloaded vs bundled). The bundled copy is trusted. */
-    fun load(): GameData {
-        val bundledData = parseGameData(bundled())
-        val downloaded = if (file.exists()) parseValid(file.readText()) else null
-        val chosen = if (downloaded != null && downloaded.dataVersion > bundledData.dataVersion) downloaded else bundledData
-        _data.value = chosen
-        return chosen
+    private fun valid(data: GameData): GameData? = data.takeIf { GameDataValidator.problems(it, minLegal).isEmpty() }
+
+    /**
+     * Picks the newest valid copy (downloaded vs bundled). The bundled copy is trusted. Done once: later calls (and calls that
+     * wait while the first one runs) get the copy already chosen, or the newer one a check has published since.
+     */
+    fun load(): GameData = synchronized(loadLock) {
+        _data.value ?: pick().also { _data.value = it }
+    }
+
+    /**
+     * Each copy's dataVersion is read first (a quick pass, no parse) and only the copy that wins is parsed, so a launch parses
+     * champions.json once. A version the quick read cannot find never decides: that copy is fully parsed, as before.
+     */
+    private fun pick(): GameData {
+        var bundledData: GameData? = null
+        fun bundledCopy(): GameData = bundledData ?: parse(bundled()).also { bundledData = it }
+        val bundledVersion = runCatching { peekTopLevelLong(bundled(), "dataVersion") }.getOrNull() ?: bundledCopy().dataVersion
+        if (file.exists()) {
+            val downloadedVersion = runCatching { peekTopLevelLong(file.inputStream(), "dataVersion") }.getOrNull()
+            // Only a download that may be newer is parsed and checked; a broken one falls back to the bundled copy.
+            if (downloadedVersion == null || downloadedVersion > bundledVersion) {
+                val downloaded = runCatching { parse(file.inputStream()) }.getOrNull()?.let(::valid)
+                if (downloaded != null && downloaded.dataVersion > bundledVersion) return downloaded
+            }
+        }
+        return bundledCopy()
     }
 
     /** Never throws (other than cancellation): any I/O or fetcher error yields FAILED and leaves current data untouched. */

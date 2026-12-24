@@ -113,7 +113,7 @@ class SpeedPolishTest {
         try {
             val usageFlow = MutableStateFlow<UsageFile?>(null)
             val formatFlow = MutableStateFlow(BattleFormat.DOUBLES)
-            val vm = SpeedViewModel(data, usage = usageFlow.map { it.asBestPair() }, format = formatFlow)
+            val vm = SpeedViewModel(data, usage = usageFlow.map { it.asBestPair() }, format = formatFlow, work = kotlinx.coroutines.Dispatchers.Unconfined)
             vm.onTypes(setOf("Dragon", "Ground"))
             assertEquals(setOf("Dragon", "Ground"), vm.state.value.inputs.types)
             vm.onWeather(Weather.RAIN)
@@ -165,17 +165,17 @@ class SpeedPolishTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
             val handle = SavedStateHandle()
-            val vm = SpeedViewModel(data, saved = handle)
+            val vm = SpeedViewModel(data, saved = handle, work = kotlinx.coroutines.Dispatchers.Unconfined)
             vm.onPin("garchomp")
             vm.onPinMods(SpeedMods(scarf = true, stage = -1))
             vm.onWeather(Weather.RAIN)
             vm.onTypes(setOf("Dragon"))
             vm.onTailwind(true)
-            val restored = SpeedViewModel(data, saved = SavedStateHandle(mapOf<String, Any?>("speed-inputs" to handle.get<String>("speed-inputs"))))
+            val restored = SpeedViewModel(data, saved = SavedStateHandle(mapOf<String, Any?>("speed-inputs" to handle.get<String>("speed-inputs"))), work = kotlinx.coroutines.Dispatchers.Unconfined)
             assertEquals(vm.state.value.inputs, restored.state.value.inputs)
             assertEquals(vm.state.value.pinnedValue, restored.state.value.pinnedValue)
             // Unreadable saved data starts fresh instead of crashing.
-            assertEquals(SpeedInputs(), SpeedViewModel(data, saved = SavedStateHandle(mapOf<String, Any?>("speed-inputs" to "{bad"))).state.value.inputs)
+            assertEquals(SpeedInputs(), SpeedViewModel(data, saved = SavedStateHandle(mapOf<String, Any?>("speed-inputs" to "{bad")), work = kotlinx.coroutines.Dispatchers.Unconfined).state.value.inputs)
         } finally {
             releaseMain()
         }
@@ -218,7 +218,7 @@ class SpeedPolishTest {
         assertEquals("Speed stage plus 2", stageSpoken(2))
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
-            val vm = SpeedViewModel(data)
+            val vm = SpeedViewModel(data, work = kotlinx.coroutines.Dispatchers.Unconfined)
             vm.onPin("garchomp")
             vm.onPinMods(SpeedMods(scarf = true))
             vm.onTeamMode(true)

@@ -72,6 +72,15 @@ fun gradeView(score: TeamScore): GradeView {
     return GradeView("${score.filled}/$TEAM_SIZE", headline, headline.replace(" · ", ", "), StatusTone.NEUTRAL)
 }
 
+private val SCORE_IN_HEADLINE = Regex("""· (\d+) (of 100|so far)""")
+
+/** The score out of 100 in a grade's headline ("Grade B · 68 of 100", "… · 41 so far"); null when it shows none. */
+fun gradeScore(view: GradeView): Int? = SCORE_IN_HEADLINE.find(view.headline)?.groupValues?.get(1)?.toIntOrNull()
+
+/** The headline with [shown] in place of its score, while the score counts up (item 12); the spoken text keeps the real one. */
+fun gradeHeadlineAt(view: GradeView, shown: Int): String =
+    SCORE_IN_HEADLINE.replace(view.headline) { m -> "· $shown ${m.groupValues[2]}" }
+
 /** "Grade B · 68 of 100" as the hero's two lines: "68 of 100" and "Grade B"; any other headline stays whole. */
 fun gradeTitle(view: GradeView): Pair<String, String?> {
     val (grade, score) = view.headline.split(" · ").takeIf { it.size == 2 && it[0].startsWith("Grade ") } ?: return view.headline to null

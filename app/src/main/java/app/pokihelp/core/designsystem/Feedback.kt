@@ -64,3 +64,43 @@ fun selectFeedback(alreadySelected: Boolean): Feedback? = if (alreadySelected) n
 
 /** ToggleOn or ToggleOff for the state a switch is moving to. */
 fun toggleFeedback(nowOn: Boolean): Feedback = if (nowOn) Feedback.ToggleOn else Feedback.ToggleOff
+
+/**
+ * What a result message reports, carried with it (components.ResultVisuals, the view models' message types) so its blip
+ * never depends on how it is worded. Neutral is an explicit "no blip".
+ */
+enum class ResultKind(val feedback: Feedback?) { Success(Feedback.Success), Failure(Feedback.Reject), Neutral(null) }
+
+/** First words of a result message that mean the action failed or could not run. */
+private val REJECT_START = listOf("Couldn't", "Could not", "No app ", "No browser", "This phone has no", "Copy a Showdown team first")
+
+/** Words that say the action failed or could not run, anywhere in the first sentence. */
+private val FAILURE_WORDS =
+    Regex("""(?i)\b(couldn['’]t|could not|can['’]t|cannot|failed|too much|too many|too big|no room|no longer|nothing was|(is|are) full)\b""")
+
+/** Words a Success message never has: a message hedged like this is a failure, a partial result or neutral news. */
+private val NEVER_SUCCESS =
+    Regex("""(?i)\b(nothing|not|no|none|never|full|too|fail\w*|error|unable|missing|cannot|already)\b|n['’]t\b""")
+
+/** First words of a result message that mean the action worked. */
+private val SUCCESS_START = listOf("Copied", "Saved to ", "Added ", "Restored ", "Imported", "Used your ")
+
+/** "Calc saved", "Team copied as Showdown text", "Backup saved.": something was saved or copied (not "Saved calc deleted"). */
+private val NOUN_THEN_DONE = Regex("""^[A-Z][\w ]* (saved|copied)\b""")
+
+/**
+ * The fallback outcome blip for a snackbar's [message] when it carries no [ResultKind] (spec item 17). Reject when the first
+ * sentence says the action failed or can't run; Success only when it says something was saved, copied, added or restored and
+ * nothing in the whole message hedges it ([NEVER_SUCCESS]), so a failure can never play Success; otherwise null (neutral news,
+ * or a mixed result such as "Restored 2 teams. 1 couldn't be read.").
+ */
+fun resultFeedback(message: String): Feedback? {
+    val text = message.trim()
+    val first = text.substringBefore(". ")
+    return when {
+        REJECT_START.any { first.startsWith(it) } || FAILURE_WORDS.containsMatchIn(first) -> Feedback.Reject
+        NEVER_SUCCESS.containsMatchIn(text) -> null
+        SUCCESS_START.any { first.startsWith(it) } || NOUN_THEN_DONE.containsMatchIn(first) -> Feedback.Success
+        else -> null
+    }
+}

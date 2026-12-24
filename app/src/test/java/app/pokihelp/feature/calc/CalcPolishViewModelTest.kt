@@ -35,7 +35,7 @@ class CalcPolishViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = releaseMain()
 
-    private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), usage = flowOf(usage.asBestPair()))
+    private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), usage = flowOf(usage.asBestPair()), work = kotlinx.coroutines.Dispatchers.Unconfined)
 
     @Test fun blockedStatusIsIgnoredAndDroppedOnChange() = runTest(dispatcher) {
         val vm = vm()

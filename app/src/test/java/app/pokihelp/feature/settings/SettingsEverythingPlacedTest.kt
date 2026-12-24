@@ -17,7 +17,7 @@ class SettingsEverythingPlacedTest {
             "Pro mode", "Denser screens with more numbers. Text and buttons keep their size.",
             "Data version", "Check data", "Checking\u2026", "Check for data update",
             "About", " by 14bit", "aboutLine(", "Updates are only available in release builds", "Check app", "Check for app update",
-            "Up to date", " is available", "\"Update now\"", "onOpenUpdate", "onAppCheckAsked()", "UPDATE_HOW_TO", "Retry", "Report a problem",
+            "Up to date", " is available", "\"Update now\"", "onOpenUpdate", "onAppCheckAsked()", "UPDATE_HOW_TO", "Try again", "Report a problem",
             "Opens a GitHub issue in your browser with the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
             "Report bug", "No browser found. The report link is copied: paste it into a browser.", "Terms", "Plain-language terms of use",
             "Privacy", "What the app sends, and to whom", "Alerts", "Backup", "Coming later", "COMING_LATER_LINES",

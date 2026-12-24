@@ -1,6 +1,6 @@
 package app.pokihelp.feature.teams.page
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,7 +61,7 @@ internal fun PickerFiltersSheet(
             PickSort.entries.forEachIndexed { i, o ->
                 if (i > 0) PixelDivider()
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { selected = o == order }.clickable(role = Role.RadioButton) { onOrder(o) }.padding(horizontal = 8.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { selected = o == order }.pixelClickable(role = Role.RadioButton) { onOrder(o) }.padding(horizontal = 8.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (o == order) PixelIcon(PixelIcons.check, null, tint = c.onSurface) else PixelIcon(if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, null, tint = c.onSurfaceVariant)

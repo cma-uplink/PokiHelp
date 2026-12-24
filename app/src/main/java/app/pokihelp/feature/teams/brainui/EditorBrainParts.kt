@@ -1,6 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +40,7 @@ import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.countUp
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.CheckStatus
 import app.pokihelp.core.domain.brain.Reason
@@ -90,7 +91,7 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
-                .clickable(role = Role.Button, onClick = onToggle),
+                .pixelClickable(role = Role.Button, onClick = onToggle),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, softWrap = false)
@@ -102,7 +103,7 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
-            .clickable(role = Role.Button, onClick = onToggle),
+            .pixelClickable(role = Role.Button, onClick = onToggle),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -142,13 +143,22 @@ internal fun GradeSquare(view: GradeView) {
 /** Grade square beside the headline and up to two highlight lines; one spoken sentence for the pair. [mascot]: the host keeps a mascot spot at the row's end, showing [cue] once it is not null. */
 @Composable
 internal fun GradeBlock(view: GradeView, highlights: List<Reason>, cue: MascotCue? = null, mascot: MascotState? = null) {
+    val counted = countingGrade(view) ?: view
     val block: @Composable RowScope.() -> Unit = {
         GradeSquare(view)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(view.headline, Modifier.semantics { contentDescription = view.spoken }, style = MaterialTheme.pokiType.cardTitle)
+            Text(counted.headline, Modifier.semantics { contentDescription = view.spoken }, style = MaterialTheme.pokiType.cardTitle)
             ReasonList(highlights)
         }
     }
     if (mascot == null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top, content = block)
     else MascotRow(cue, mascot, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top, content = block)
+}
+
+/** [view] with its score counting up from 0 on first show and gliding to a new score (item 12); the spoken text stays exact. */
+@Composable
+fun countingGrade(view: GradeView?): GradeView? {
+    val score = view?.let(::gradeScore)
+    val shown = countUp(score ?: 0)
+    return if (view == null || score == null || shown == score) view else view.copy(headline = gradeHeadlineAt(view, shown))
 }

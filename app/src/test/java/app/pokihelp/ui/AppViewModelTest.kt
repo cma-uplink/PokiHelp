@@ -36,7 +36,7 @@ class AppViewModelTest {
 
     private fun vm(fake: UpdateResult? = null): AppViewModel {
         repo = DataRepository(
-            bundled = { json(100) }, dir = tmp.newFolder("data"),
+            bundled = { json(100).byteInputStream() }, dir = tmp.newFolder("data"),
             fetcher = { served }, url = "https://example.test/champions.json",
             now = { 1_000_000_000L }, minLegal = 1, io = Dispatchers.Unconfined,
         )

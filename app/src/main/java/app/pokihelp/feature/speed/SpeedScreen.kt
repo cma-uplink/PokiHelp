@@ -1,5 +1,6 @@
 package app.pokihelp.feature.speed
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.art.FieldIcon
@@ -9,7 +10,6 @@ import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.domain.damage.Status
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import app.pokihelp.core.designsystem.occurrenceKeys
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -260,8 +261,9 @@ fun SpeedContent(
                     if (state.teamRows.isEmpty()) item {
                         Text("This team has no Pokémon yet.", side, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    // No keys: a team may hold the same species twice.
-                    items(state.teamRows) { r -> TeamSpeedRowView(r, openId) }
+                    // A team may hold the same species twice: the second copy's key is "id#2".
+                    val teamKeys = occurrenceKeys(state.teamRows.map { it.species.id }, "team:")
+                    itemsIndexed(state.teamRows, key = { i, _ -> teamKeys[i] }) { _, r -> TeamSpeedRowView(r, openId) }
                 }
             } else {
                 stickyHeader {
@@ -420,7 +422,7 @@ private fun SortToggle(lowest: Boolean, forced: Boolean, onToggle: () -> Unit) {
     // Arrow plus the short word "Rank", which always fits; the full order is in the description.
     Row(
         Modifier.heightIn(min = 48.dp)
-            .clickable(enabled = !forced, role = Role.Button, onClickLabel = if (lowest) "Show highest first" else "Show lowest first", onClick = onToggle)
+            .pixelClickable(enabled = !forced, role = Role.Button, onClickLabel = if (lowest) "Show highest first" else "Show lowest first", onClick = onToggle)
             .semantics { contentDescription = "Sorted $order" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
@@ -673,7 +675,7 @@ private fun PinnedMarker(e: SpeedEntry.Pinned, table: Table) {
 private fun TeamSpeedRowView(r: TeamSpeedRow, onOpen: (String) -> Unit) {
     val s = r.species
     Row(
-        Modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).rowLine(MaterialTheme.colorScheme.outlineVariant).clickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}") { onOpen(s.id) }
+        Modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).rowLine(MaterialTheme.colorScheme.outlineVariant).pixelClickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}") { onOpen(s.id) }
             .semantics(mergeDescendants = true) { contentDescription = teamRowSpoken(r) }.padding(horizontal = screenPadding() + T_PAD.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

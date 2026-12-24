@@ -1,10 +1,10 @@
 package app.pokihelp.feature.settings
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
 import app.pokihelp.core.data.meta.BATTLE_DATA_LINK_LABEL
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,7 +58,7 @@ private fun Credits(modifier: Modifier) {
             Text(disclaimer(AppIdentity.APP_NAME), style = MaterialTheme.pokiType.body)
             Column(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Open the issues page") { runCatching { uri.openUri(ISSUES_URL) } },
+                    .pixelClickable(role = Role.Button, onClickLabel = "Open the issues page") { runCatching { uri.openUri(ISSUES_URL) } },
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
@@ -105,7 +105,7 @@ private fun Credits(modifier: Modifier) {
 private fun CreditLink(credit: String, url: String, clickLabel: String) {
     val uri = LocalUriHandler.current
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = clickLabel) { runCatching { uri.openUri(url) } },
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = clickLabel) { runCatching { uri.openUri(url) } },
         verticalArrangement = Arrangement.Center,
     ) {
         Text(credit, style = MaterialTheme.pokiType.body)

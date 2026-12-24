@@ -1,9 +1,10 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Rhythm
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -61,7 +62,6 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -106,7 +106,7 @@ fun WeaknessScreen(data: GameData, teamId: String, type: String, onOpenMatchFind
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     Box(Modifier.fillMaxSize()) {
         when (val s = state) {
-            WeaknessUi.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            WeaknessUi.Loading -> SkeletonPage(Modifier.padding(screenPadding()))
             is WeaknessUi.Problem -> EmptyState(BittoPose.Error, s.title, s.body, Modifier.fillMaxWidth().padding(screenPadding()))
             is WeaknessUi.Ready -> WeaknessContent(
                 data, s, vm::onType, vm::apply,
@@ -167,7 +167,7 @@ private fun GameData.name(speciesId: String?) = speciesId?.let { displayName(thi
 private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: (() -> Unit)?, modifier: Modifier = Modifier, sub: String? = null, shiny: Boolean = false, content: @Composable () -> Unit = {}) =
     Row(
         modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
-            .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open Pokémon", onClick = onOpen) else Modifier)
+            .then(if (onOpen != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon", onClick = onOpen) else Modifier)
             .clearAndSetSemantics {
                 contentDescription = spoken
                 if (onOpen != null) { role = Role.Button; onClick("Open Pokémon") { onOpen(); true } }

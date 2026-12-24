@@ -1,7 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -122,7 +122,7 @@ private fun LogTile(icon: ImageVector, label: String, spoken: String, style: Tex
     val c = MaterialTheme.colorScheme
     // Flat on purpose: the gold Next is the one raised thing on the bar.
     Box(
-        modifier.heightIn(min = LOG_TILE_HEIGHT).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        modifier.heightIn(min = LOG_TILE_HEIGHT).pixelClickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {

@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -21,10 +22,14 @@ class DataRepositoryTest {
     private fun json(version: Long) = GameJson.encodeToString(GameData.serializer(), TestData.data().copy(dataVersion = version))
     private val bundledV1 = json(100)
 
+    /** The data version of every copy load() fully parsed, in order. */
+    private val parsed = mutableListOf<Long>()
+
     private fun repo() = DataRepository(
-        bundled = { bundledV1 }, dir = dir,
+        bundled = { bundledV1.byteInputStream() }, dir = dir,
         fetcher = { fetchCount++; served }, url = "https://example.test/champions.json",
         now = { clock }, minLegal = 1,
+        parse = { input -> parseGameData(input).also { parsed += it.dataVersion } },
     )
 
     @Before fun setUp() { dir = tmp.newFolder("data") }
@@ -123,7 +128,7 @@ class DataRepositoryTest {
 
     @Test fun fetcherExceptionFailsAndKeepsCurrent() = runTest {
         val r = DataRepository(
-            bundled = { bundledV1 }, dir = dir,
+            bundled = { bundledV1.byteInputStream() }, dir = dir,
             fetcher = { throw RuntimeException("boom") }, url = "https://example.test/champions.json",
             now = { clock }, minLegal = 1,
         )
@@ -146,7 +151,7 @@ class DataRepositoryTest {
     @Test fun concurrentChecksDoNotCollide() = runTest {
         val gate = java.util.concurrent.CountDownLatch(2)
         val r = DataRepository(
-            bundled = { bundledV1 }, dir = dir,
+            bundled = { bundledV1.byteInputStream() }, dir = dir,
             // Both callers meet here if the repository lets them overlap; with a lock the wait just times out.
             fetcher = { gate.countDown(); gate.await(300, java.util.concurrent.TimeUnit.MILLISECONDS); json(200) },
             url = "https://example.test/champions.json", now = { clock }, minLegal = 1,
@@ -154,5 +159,62 @@ class DataRepositoryTest {
         r.load()
         val results = listOf(async { r.checkForUpdate(force = true) }, async { r.checkForUpdate(force = true) }).awaitAll()
         assertEquals(listOf(UpdateResult.UPDATED, UpdateResult.UP_TO_DATE), results.sortedBy { it.ordinal })
+    }
+
+    // 0.20 speed item 2: each copy's dataVersion is read first, and only the copy that wins is fully parsed.
+
+    @Test fun bundledWinningParsesOnlyTheBundledCopy() {
+        File(dir, "champions.json").writeText(json(50))
+        assertEquals(100L, repo().load().dataVersion)
+        assertEquals(listOf(100L), parsed)
+    }
+
+    @Test fun sameVersionDownloadParsesOnlyTheBundledCopy() {
+        File(dir, "champions.json").writeText(json(100))
+        assertEquals(100L, repo().load().dataVersion)
+        assertEquals(listOf(100L), parsed)
+    }
+
+    @Test fun newerDownloadWinningParsesOnlyTheDownload() {
+        File(dir, "champions.json").writeText(json(200))
+        assertEquals(200L, repo().load().dataVersion)
+        assertEquals(listOf(200L), parsed)
+    }
+
+    @Test fun nothingDownloadedParsesTheBundledCopyOnce() {
+        assertEquals(100L, repo().load().dataVersion)
+        assertEquals(listOf(100L), parsed)
+    }
+
+    @Test fun newerButInvalidDownloadFallsBackToBundled() {
+        // It claims a newer version but fails the checks (unknown schema): the bundled copy is still used.
+        File(dir, "champions.json").writeText(GameJson.encodeToString(GameData.serializer(), TestData.data().copy(dataVersion = 300, schemaVersion = 9)))
+        assertEquals(100L, repo().load().dataVersion)
+        assertEquals(listOf(300L, 100L), parsed)
+    }
+
+    @Test fun downloadCutOffAfterItsVersionFallsBackToBundled() {
+        // The version can be read but the rest is missing: the full parse decides, and fails.
+        val full = json(200)
+        File(dir, "champions.json").writeText(full.substring(0, full.indexOf("\"species\"")))
+        assertEquals(100L, repo().load().dataVersion)
+    }
+
+    @Test fun loadIsDoneOncePerRepository() {
+        File(dir, "champions.json").writeText(json(200))
+        val r = repo()
+        val first = r.load()
+        assertSame(first, r.load())
+        assertEquals(listOf(200L), parsed)
+    }
+
+    @Test fun bundledCopyWithNoReadableVersionStillLoads() {
+        // A bundled file the quick read cannot answer for (an escaped key) is parsed in full, as before.
+        val r = DataRepository(
+            bundled = { bundledV1.replace("\"dataVersion\":100", "\"data\\u0056ersion\":100").byteInputStream() }, dir = dir,
+            fetcher = { null }, url = "https://example.test/champions.json", now = { clock }, minLegal = 1,
+        )
+        File(dir, "champions.json").writeText(json(200))
+        assertEquals(200L, r.load().dataVersion)
     }
 }

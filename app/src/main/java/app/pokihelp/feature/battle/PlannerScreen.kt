@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.choiceAction
@@ -33,6 +34,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,7 +71,6 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -95,12 +102,28 @@ fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?) {
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
-    if (s == null) SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)) else PlannerContent(data, s, vm, vm.roster)
+    // Item 31: "Clear" offers Undo; this route has no snackbar of its own in the shell, so it hosts one.
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        if (s == null) SkeletonPage(Modifier.padding(screenPadding())) else PlannerContent(data, s, vm, vm.roster, onCleared = { before ->
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                if (snackbar.showSnackbar("Their team cleared", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                    vm.onRestoreOpponents(before)
+                }
+            }
+        })
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerActions, roster: List<Species>, modifier: Modifier = Modifier) {
+fun PlannerContent(
+    data: GameData, state: PlannerUiState, actions: PlannerActions, roster: List<Species>, modifier: Modifier = Modifier,
+    onCleared: (before: List<TeamSlot>) -> Unit = {}, // after "Clear": what their team was, for Undo
+) {
     var picking by rememberSaveable { mutableIntStateOf(-1) }
     var loading by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -115,7 +138,7 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
         SectionCard(
             "Their team",
             trailing = if (state.opponents.any { it.speciesId != null }) {
-                { PixelButton("Clear", actions::onClearAll, style = PixelButtonStyle.Secondary, spokenText = "Clear their team") }
+                { PixelButton("Clear", { val before = state.opponents; actions.onClearAll(); onCleared(before) }, style = PixelButtonStyle.Secondary, spokenText = "Clear their team") }
             } else null,
         ) {
             OpponentTiles(data, state.opponents, onPick = { picking = it }, onClear = actions::onClearOpponent)
@@ -200,7 +223,7 @@ private fun MemberRow(data: GameData, slot: TeamSlot, reasons: List<Reason>) {
     Row(Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, shiny = slot.shiny, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
+            Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.pokiType.cardTitle)
             ReasonList(reasons, max = 2)
         }
     }
@@ -246,7 +269,7 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
                     Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
+                    Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.pokiType.cardTitle)
                     StatusBadge(tag.text, icon, tag.tone)
                 }
             }

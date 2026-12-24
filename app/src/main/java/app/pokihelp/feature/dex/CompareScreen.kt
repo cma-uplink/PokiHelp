@@ -1,11 +1,11 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.widthIn
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -177,7 +177,7 @@ private fun Header(a: Species, aName: String, b: Species, bName: String, onSwap:
 private val NAME_PIECES = Regex("(?<=-)|\\s+")
 
 @Composable
-private fun nameStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+private fun nameStyle(): TextStyle = MaterialTheme.pokiType.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
 
 /** Sprite and Change, then the name and small type chips; B's side is mirrored to the right edge. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -234,7 +234,7 @@ private fun widest(texts: List<String>, style: TextStyle): Dp {
 
 @Composable
 private fun Note(text: String) =
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 // ---- Base stats: a mirrored (butterfly) table ----
 
@@ -283,7 +283,7 @@ private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species
     val labelStyle = MaterialTheme.pokiType.label
     val numW = widest(listOf("000"), MaterialTheme.pokiType.numberDense) + 1.dp
     SectionCard("Speed, Lv 50") {
-        Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium)
+        Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.pokiType.body)
         val spoken = speed.lines.joinToString(" ") { "${speedLabel(it.label)}: $aName ${it.a}, $bName ${it.b}, ${speedLineVerdict(it, aName, bName)}." }
         // Gap between the two rows so the sprites don't touch.
         Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -328,16 +328,16 @@ private fun Abilities(data: GameData, s: Species, name: String, modifier: Modifi
             // Two lines of description keep the section short; tapping opens the Dex ability sheet with the full text.
             Column(
                 Modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
-                    .clickable(onClickLabel = "Show full text") { open = r.id }.semantics(mergeDescendants = true) {},
+                    .pixelClickable(onClickLabel = "Show full text") { open = r.id }.semantics(mergeDescendants = true) {},
             ) {
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(r.name) }
                     },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.pokiType.body,
                 )
                 if (r.desc.isNotEmpty()) Text(
-                    r.desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    r.desc, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -385,10 +385,10 @@ private fun Legend(ability: Boolean) {
             val t = tone(m)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Box(Modifier.size(20.dp).background(t.fill, PixelShapes.c2), contentAlignment = Alignment.Center) { PixelIcon(t.icon, null, tint = t.ink) }
-                Text(word, style = MaterialTheme.typography.bodyMedium)
+                Text(word, style = MaterialTheme.pokiType.body)
             }
         }
-        if (ability) Text("* Ability", style = MaterialTheme.typography.bodyMedium)
+        if (ability) Text("* Ability", style = MaterialTheme.pokiType.body)
     }
 }
 

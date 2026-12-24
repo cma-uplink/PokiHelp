@@ -1,11 +1,12 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.components.SkeletonRows
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.ConfidenceDots
 import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.designsystem.confidenceOf
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -297,7 +298,7 @@ private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style:
     val item = itemOf(data, st, r)
     val t = MaterialTheme.pokiType
     @Composable fun Name() = Text(breakAfterHyphen(displayName(sp)), style = style)
-    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.CenterStart) {
         Column(Modifier.clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }) {
             if (fit.above) Name()
             Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
@@ -440,7 +441,7 @@ internal fun FactRow(label: String, value: String, icon: (@Composable () -> Unit
  */
 @Composable
 internal fun GuessTable(data: GameData, opp: OppRead?, facts: SeenFacts, now: Boolean, gone: Boolean = false) {
-    if (opp == null) { SkeletonBlock(Modifier.fillMaxWidth().height(160.dp)); return }
+    if (opp == null) { SkeletonRows(count = 4, sprite = false); return }
     val b = opp.belief
     val check: @Composable () -> Unit = { PixelIcon(PixelIcons.check, null) }
     fun sure(i: Int, p: Double) = if (i == 0) confidenceOf(p) else null // only the top guess says how sure it is

@@ -1,7 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -99,6 +99,13 @@ internal fun formsBesideShiny(roomDp: Float, segmentNeedDp: Float, shinyDp: Floa
 internal fun headerCollapsed(firstVisibleIndex: Int, firstVisibleOffsetPx: Int, heroHeightPx: Int, collapsedHeightPx: Int): Boolean =
     firstVisibleIndex > 0 || firstVisibleOffsetPx >= heroHeightPx - collapsedHeightPx
 
+/**
+ * Item 27: how far into the hero (item 0) the list sits so a new tab starts right under the pinned header: the hero's bottom
+ * meets the collapsed bar's, so the list's own tab row hides behind the pinned one and the tab's first row shows below it.
+ * This is exactly where [headerCollapsed] starts to hold, so the header stays collapsed.
+ */
+internal fun tabTopScroll(heroHeightPx: Int, collapsedHeightPx: Int): Int = (heroHeightPx - collapsedHeightPx).coerceAtLeast(0)
+
 /** The header tint follows the opened species, not the form picked (html 107: a Mega X keeps Charizard's tint). */
 @Composable
 internal fun headerTint(state: DetailUiState): TypeColor = LocalPokiTypeColors.current[state.group.first().types.first()]
@@ -182,7 +189,7 @@ internal fun HeroHeader(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.clickable(role = Role.Button, onClick = onViewer)) {
+                        Box(Modifier.pixelClickable(role = Role.Button, onClick = onViewer)) {
                             SpriteSlot(
                                 s.spriteId, s.types.first(), HERO_SPRITE, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
                                 shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
@@ -277,7 +284,7 @@ private fun HeaderActions(
     if (COLLECTION_READY) OwnedToggleButton(state.species, ink, onMessage) // H4
     PixelIconButton(
         if (state.favorite) PixelIcons.starFilled else PixelIcons.star, if (state.favorite) "Unfavourite" else "Favourite",
-        { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, boxed = false,
+        { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, boxed = false, feedback = null,
     )
     PixelIconButton(PixelIcons.compare, "Compare", onCompare, boxed = false)
     // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.

@@ -1,10 +1,10 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -159,7 +159,7 @@ private fun OffenseRow(tile: OffenseTile, onOpen: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = offenseWords(tile); role = Role.Button; onClick("Show the team") { onOpen(); true } }
-            .clickable(role = Role.Button, onClick = onOpen),
+            .pixelClickable(role = Role.Button, onClick = onOpen),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(104.dp)) { TypeChip(tile.type) }

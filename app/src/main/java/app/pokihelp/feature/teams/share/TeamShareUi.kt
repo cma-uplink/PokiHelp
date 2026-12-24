@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -34,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -57,6 +59,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.qr.QrCode
 import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.ui.LocalAppContainer
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.moduleinstall.ModuleInstall
@@ -67,6 +70,9 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
 
 private enum class ShareSheet { IMAGE, QR }
@@ -104,10 +110,16 @@ private fun CardPreviewSheet(team: Team, data: GameData, onMessage: (String) -> 
     val scope = rememberCoroutineScope()
     var card by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(team, data) {
+    // The card follows the app's theme, and its sub-line shows the battle format, the regulation and today's date.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(null)
+    val subLine = format?.let { cardSubLine(it, data.regulation, LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))) }
+    LaunchedEffect(team, data, dark, subLine) {
+        if (subLine == null) return@LaunchedEffect // the format setting hasn't loaded yet: one render, not two
         failed = false
         // renderTeamCard turns out-of-memory into IllegalStateException, so every failure lands here.
-        card = try { renderTeamCard(context, team, data) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true; null }
+        card = try { renderTeamCard(context, team, data, dark, subLine) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true; null }
+        card?.let { b -> try { writeDebugCard(context, b) } catch (e: java.io.IOException) { /* a debug aid only: never fails the sheet */ } }
     }
     PixelBottomSheet(onDismiss) {
         // A weight inside the scrolling column measured the picture at zero height, so it is capped by the sheet's own height
@@ -125,7 +137,7 @@ private fun CardPreviewSheet(team: Team, data: GameData, onMessage: (String) -> 
                         bmp.asImageBitmap(), "Team picture of ${teamTitle(team)}: $names",
                         Modifier.fillMaxWidth().heightIn(max = cardMax), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
                     )
-                    else -> SkeletonBlock(Modifier.align(Alignment.CenterHorizontally).heightIn(max = cardMax).aspectRatio(0.65f))
+                    else -> SkeletonBlock(Modifier.align(Alignment.CenterHorizontally).heightIn(max = cardMax).aspectRatio(0.58f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelButton("Share", {

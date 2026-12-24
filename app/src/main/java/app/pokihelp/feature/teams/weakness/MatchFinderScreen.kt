@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.DataSourceLine
 import app.pokihelp.core.domain.brain.SlotUsage
@@ -7,7 +9,6 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.feature.teams.slotUsageOf
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.Role
@@ -73,7 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PokemonListRow
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.components.toggleType
 import app.pokihelp.core.designsystem.forLabel
@@ -221,8 +221,7 @@ fun MatchFinderScreen(data: GameData, types: List<String>, mode: String?, teamId
     state?.let { MatchFinderContent(it, vm, data, onOpenPokemon) } ?: Column(
         Modifier.fillMaxSize().padding(horizontal = screenPadding(), vertical = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SkeletonBlock(Modifier.fillMaxWidth().height(120.dp))
-        repeat(4) { SkeletonBlock(Modifier.fillMaxWidth().height(Dense.spriteRowMin)) }
+        SkeletonPage(rows = 4)
     }
 }
 
@@ -273,7 +272,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, data: Game
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (c.advanced) "Hide the type sentence" else "Pick types yourself") { vm.onAdvanced(!c.advanced) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (c.advanced) "Hide the type sentence" else "Pick types yourself") { vm.onAdvanced(!c.advanced) },
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(if (c.advanced) "Hide type picker" else "Pick types instead", style = t.body, color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)

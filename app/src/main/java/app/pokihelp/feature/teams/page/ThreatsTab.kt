@@ -1,7 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -130,7 +130,7 @@ private fun needsWords(needs: String) = "Only in $needs."
 private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
     val t = MaterialTheme.pokiType
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open damage") { onOpen() }.padding(vertical = 8.dp)
+        Modifier.fillMaxWidth().pixelClickable(role = Role.Button, onClickLabel = "Open damage") { onOpen() }.padding(vertical = 8.dp)
             .clearAndSetSemantics { contentDescription = threatSpoken(r) },
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {

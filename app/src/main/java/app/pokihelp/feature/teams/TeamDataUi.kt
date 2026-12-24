@@ -1,12 +1,12 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalUriHandler
 import app.pokihelp.core.designsystem.Rhythm
@@ -106,7 +106,7 @@ internal fun TeamNoteCard(note: String, onNote: (String) -> Unit) = PixelCard {
     // Clearing the whole note clears its link too; any other edit keeps it.
     PixelTextBox(text, { onNote(noteWithLink(it, link.takeIf { _ -> it.isNotEmpty() })) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
     if (link != null) Box(
-        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button) { runCatching { uri.openUri(link) } }
+        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(role = Role.Button) { runCatching { uri.openUri(link) } }
             .semantics(mergeDescendants = true) { contentDescription = "Open the tournament standings" },
         contentAlignment = Alignment.CenterStart,
     ) { Text("Standings", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline) }

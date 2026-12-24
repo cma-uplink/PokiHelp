@@ -2,15 +2,24 @@ package app.pokihelp
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.lifecycleScope
 import app.pokihelp.feature.teams.incomingText
 import app.pokihelp.ui.LaunchTarget
 import app.pokihelp.ui.PokiHelpAppUi
 import app.pokihelp.ui.Shortcut
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     // Launcher shortcuts; conflated so one that arrives before the UI collects still runs once.
@@ -46,6 +55,33 @@ class MainActivity : ComponentActivity() {
         val lastUpdate = info?.lastUpdateTime ?: 0L
         val shortcutFlow = shortcuts.receiveAsFlow()
         val targetFlow = targets.receiveAsFlow()
-        setContent { PokiHelpAppUi(container, shortcutFlow, firstInstall, lastUpdate, targetFlow) }
+        // No theme flash: the first frame paints with the saved theme and format, so nothing composes until they are read
+        // (usually already, the app start reads them off the main thread). The splash stays up meanwhile, see holdSplash.
+        val look = mutableStateOf(container.look.value)
+        if (look.value == null) lifecycleScope.launch {
+            look.value = withTimeoutOrNull(SPLASH_HOLD_CAP_MS) { container.look.filterNotNull().first() } ?: StartupLook.DEFAULT
+        }
+        var firstRunKnown = false
+        holdSplash(lookKnown = { look.value != null }, firstRunKnown = { firstRunKnown })
+        setContent {
+            look.value?.let { PokiHelpAppUi(container, shortcutFlow, firstInstall, lastUpdate, targetFlow, it, onFirstRunKnown = { firstRunKnown = true }) }
+        }
+    }
+
+    /**
+     * Holds the first draw, and with it the system splash (Android 12+) or the splash window background (8-11), until the saved
+     * look and the first-run answer are known, so the app never shows a light first frame or a loading skeleton before the
+     * welcome or Home. Capped at [SPLASH_HOLD_CAP_MS]. A cancelled draw is retried at the next frame, so this is asked again.
+     */
+    private fun holdSplash(lookKnown: () -> Boolean, firstRunKnown: () -> Boolean) {
+        val content = findViewById<View>(android.R.id.content)
+        val holdUntil = SystemClock.uptimeMillis() + SPLASH_HOLD_CAP_MS
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val go = splashMayEnd(lookKnown(), firstRunKnown(), SystemClock.uptimeMillis(), holdUntil)
+                if (go) content.viewTreeObserver.removeOnPreDrawListener(this)
+                return go
+            }
+        })
     }
 }

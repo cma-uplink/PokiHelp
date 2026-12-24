@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import androidx.compose.material3.Surface
@@ -51,6 +51,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.ui.platform.LocalDensity
@@ -65,7 +66,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.calc.SpeciesPickerSheet
@@ -103,9 +106,12 @@ fun DetailScreen(
                 }
                 DetailViewModel(
                     data, speciesId, meta, container.preferences.favoriteSpecies, container.preferences::setFavorite,
-                    container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId) ?: DetailTab.STATS,
+                    container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId),
                     liveDetails = container.meta::liveDetails,
                     shinySpecies = container.preferences.shinySpecies, setShiny = container.preferences::setShinySpecies,
+                    // Item 26: opens on the tab last picked unless one was asked for; item 34: the open tab survives process death.
+                    saved = createSavedStateHandle(), rememberedTab = detailTabOf(container.preferences.detailTabNow()),
+                    lastTab = container.preferences.detailTab.map(::detailTabOf), saveLastTab = { container.preferences.setDetailTab(it.name) },
                 )
             }
         },
@@ -134,7 +140,7 @@ fun DetailScreen(
 @Composable
 internal fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))) {
-        IconButton(onBack, shape = PixelShapes.c4) { PixelIcon(PixelIcons.back, "Back", size = Dense.glyphButton) }
+        PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
         EmptyState(BittoPose.NoResults, "Pokémon not found", "It isn't in the current game data.")
     }
 }
@@ -167,31 +173,48 @@ fun DetailContent(
         }
     }
     val reduced = rememberReducedMotion()
+    // Item 27: a tab changed (tap or swipe) while the header is collapsed opens at its own top, just under the pinned tabs,
+    // not wherever the last tab was scrolled to. Judged when the tab is picked; the scroll waits for the new tab to compose.
+    var jumpToTabTop by remember { mutableStateOf(false) }
+    val selectTab: (DetailTab) -> Unit = { t ->
+        if (t != state.inputs.tab && collapsed) jumpToTabTop = true
+        actions.onTab(t)
+    }
+    LaunchedEffect(state.inputs.tab) {
+        if (jumpToTabTop) {
+            jumpToTabTop = false
+            listState.scrollToItem(0, tabTopScroll(heroPx, if (barPx > 0) barPx else barEstimate))
+        }
+    }
+    // Item 11: the tab's content is items of the one list, so each of them takes the tab-content wrapper; the hero and the tabs
+    // above stay still while the swipe nudge and the step-in move only the tab (layout untouched, so the Moves list stays lazy).
+    val tabMotion = rememberTabMotion(state.inputs.tab.ordinal)
+    val tabItem = Modifier.tabContent(tabMotion)
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
     Box(modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { actions.onTab(DetailTab.entries[it]) }),
+            .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { selectTab(DetailTab.entries[it]) }, motion = tabMotion),
         state = listState,
     ) {
-        item { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
+        item(contentType = "hero") { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
-        item { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } } }
+        item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
-            DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
-            DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
-            DetailTab.MOVES -> movesTab(state, actions) { moveSheet = it }
+            DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
+            DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading) } }
+            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
+            DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
         }
-        item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
+        item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
     // D12: once the hero has left the top, one header row and the tabs fade in over the list (they snap under reduced motion).
     val fade: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(Motion.glideMs)
     AnimatedVisibility(collapsed, enter = fadeIn(fade), exit = fadeOut(fade)) {
         Column(Modifier.fillMaxWidth()) {
             CollapsedHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { barPx = it.height })
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } }
         }
     }
     // Solid status-bar scrim in the hero tint: scrolled content never draws under the clock, and at the top it matches the hero.
@@ -205,8 +228,8 @@ fun DetailContent(
 
 /** Left/right safe-area padding plus the MaxContentWidth cap, centred; the item's own background is not padded or capped. */
 @Composable
-internal fun SideInsets(content: @Composable () -> Unit) =
-    Box(Modifier.fillMaxWidth().windowInsetsPadding(detailSideInsets()), contentAlignment = Alignment.TopCenter) {
+internal fun SideInsets(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    Box(modifier.fillMaxWidth().windowInsetsPadding(detailSideInsets()), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) { content() }
     }
 

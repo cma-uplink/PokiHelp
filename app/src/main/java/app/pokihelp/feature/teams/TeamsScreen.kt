@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.ui.Alignment
@@ -12,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.rememberItemMotion
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 
@@ -29,6 +32,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.WidthClass
 import androidx.compose.material3.SnackbarDuration
@@ -91,8 +99,11 @@ fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams
 fun TeamsScreen(
     data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String) -> Unit, modifier: Modifier = Modifier,
     onOpenCollection: () -> Unit = {}, onOpenBestSix: () -> Unit = {},
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Teams tab tapped again
 ) {
     val container = LocalAppContainer.current
+    val grid = rememberLazyGridState()
+    ScrollToTopOn(scrollToTop, grid)
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
         factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores) } },
@@ -108,17 +119,17 @@ fun TeamsScreen(
     var renamingFolder by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // One Undo at a time: a new snackbar replaces the old one instead of queueing behind its 10 seconds.
-    fun showUndo(message: String, removed: RemovedTeam) {
+    fun showUndo(message: String, removed: RemovedTeam, kind: ResultKind = ResultKind.Neutral) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val r = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+            val r = snackbar.showResult(message, kind, actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (r == SnackbarResult.ActionPerformed) {
-                vm.restore(removed) { showUndo("Couldn't restore ${removed.team.name.ifBlank { "the team" }}", removed) }
+                vm.restore(removed) { showUndo("Couldn't restore ${removed.team.name.ifBlank { "the team" }}", removed, ResultKind.Failure) }
             }
         }
     }
     val restoring by vm.restoring.collectAsStateWithLifecycle()
-    if (restoring) LaunchedEffect(Unit) { delay(400); snackbar.showSnackbar("Restoring…", duration = SnackbarDuration.Indefinite) } // goes when it ends
+    if (restoring) LaunchedEffect(Unit) { delay(400); snackbar.showResult("Restoring…", ResultKind.Neutral, duration = SnackbarDuration.Indefinite) } // goes when it ends
     val s = state ?: return
     val backup = rememberTeamBackup(vm)
     if (s.error) {
@@ -135,7 +146,7 @@ fun TeamsScreen(
         onNew = { vm.create(onOpenTeam) },
         onImport = {
             scope.launch {
-                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste team")
+                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showResult("Copy a Showdown team first, then tap Paste team", ResultKind.Failure)
             }
         },
         // A scan lands in the app-wide incoming flow: the same preview as a shared team (IncomingTeamHost).
@@ -151,7 +162,7 @@ fun TeamsScreen(
             vm.deleteFolder(f) { ids ->
                 scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showSnackbar("Deleted folder $f. Its teams are in No folder.", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    val r = snackbar.showResult("Deleted folder $f. Its teams are in No folder.", ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long)
                     if (r == SnackbarResult.ActionPerformed) vm.undoDeleteFolder(f, ids)
                 }
             }
@@ -160,6 +171,7 @@ fun TeamsScreen(
         onRestore = backup.restore,
         onOpenCollection = onOpenCollection.takeIf { COLLECTION_READY },
         onOpenBestSix = onOpenBestSix.takeIf { EDITOR_BRAIN_READY },
+        grid = grid,
     )
     moving?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         MoveToFolderSheet(team.name.ifBlank { "team" }, team.folder, folderNames(list), { vm.moveToFolder(team.id, it); moving = null }, { moving = null })
@@ -198,6 +210,7 @@ fun TeamsContent(
     onScan: () -> Unit = {},
     onOpenCollection: (() -> Unit)? = null,
     onOpenBestSix: (() -> Unit)? = null,
+    grid: LazyGridState = rememberLazyGridState(),
 ) {
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
@@ -245,8 +258,10 @@ fun TeamsContent(
         return
     }
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
+    // Item 13: a deleted, restored or moved team (and its folder heading) steps into its new place instead of jumping.
+    val motion = rememberItemMotion()
     LazyVerticalGrid(
-        GridCells.Fixed(perRow), modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()),
+        GridCells.Fixed(perRow), modifier.fillMaxSize(), state = grid, contentPadding = PaddingValues(screenPadding()),
         horizontalArrangement = Arrangement.spacedBy(Rhythm.block), // each item brings its own space above it
     ) {
         if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(bottom = Rhythm.block)) { unreadableNote() } }
@@ -254,12 +269,16 @@ fun TeamsContent(
         // Once a folder exists its heading names each group, so "My teams" never stands over nothing.
         val groups = groupByFolder(items) { it.folder }
         val foldered = groups.any { it.folder != null }
-        groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
+        groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") { Box(Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut)) {
             if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
             else TeamsGroupHeader("My teams", null, null, null, Modifier.padding(top = Rhythm.section))
-        }
+        } }
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
-            TeamCard(t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) }) {
+            // Item 38: a long press opens the same options as the "…" button (TalkBack lists it as an action).
+            TeamCard(
+                t.name, null, t.members, Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut).padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) },
+                onLongClick = { teamOptions = t.id }, onLongClickLabel = "Options",
+            ) {
                 // Unboxed, its 48dp target reaching into the card padding; the title row is as tall as the button.
                 PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id }, Modifier.offset(x = 12.dp), boxed = false)
             }

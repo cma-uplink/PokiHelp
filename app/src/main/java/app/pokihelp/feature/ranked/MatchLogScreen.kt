@@ -1,16 +1,20 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.rememberItemMotion
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.TeamChoiceRow
 import androidx.compose.ui.text.style.TextOverflow
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +93,6 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
@@ -180,6 +183,13 @@ fun parseRating(text: String): Int? = text.filter(Char::isDigit).take(RATING_DIG
 enum class CapOutcome { FITS, DROPS_OLDEST, TOO_OLD }
 
 /** What saving [rec] does to a full log, worked out as MatchLogStore.update does it: newest first, room = cap less unreadable. */
+/**
+ * Undo of deleting a match (item 32): [rec] goes back at [index] in the stored list (clamped), unless a match with its id is there
+ * already (Undo tapped twice, or saved again since), so it never shows twice.
+ */
+fun restoredMatches(list: List<MatchRecord>, rec: MatchRecord, index: Int): List<MatchRecord> =
+    if (list.any { it.id == rec.id }) list else list.toMutableList().apply { add(index.coerceIn(0, size), rec) }
+
 fun capOutcome(readable: List<MatchRecord>, unreadable: Int, rec: MatchRecord, cap: Int = MAX_MATCHES): CapOutcome {
     val changed = (readable.filter { it.id != rec.id } + rec).sortedByDescending { it.at }
     val dropped = changed.drop((cap - unreadable).coerceAtLeast(0))
@@ -218,7 +228,7 @@ fun MatchLogScreen(
     var allFormats by rememberSaveable { mutableStateOf(false) }
     val s = state
     val f = format
-    if (s == null || f == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return }
+    if (s == null || f == null) { SkeletonPage(Modifier.padding(screenPadding()), sprite = false); return }
     val saved = remember(teamsState) { teamsState?.teams.orEmpty().associate { it.id to it.name } }
     MatchLogContent(
         data, s, f, team, allFormats, rememberTimeLabel(), saved,
@@ -243,6 +253,7 @@ fun MatchLogContent(
     val header = remember(shown) { headerText(winLoss(shown)) }
     val total = state.matches.size + state.unreadable
     HelpInTopBar(LogHelp)
+    val itemMotion = rememberItemMotion() // item 13: a deleted match steps out, and back in on Undo
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
@@ -278,7 +289,9 @@ fun MatchLogContent(
             if (shown.isEmpty() && !state.error) item(key = "empty") {
                 EmptyState(BittoPose.Happy, NO_MATCHES_TITLE, NO_MATCHES_BODY)
             }
-            items(shown, key = { it.id }) { m -> MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
+            items(shown, key = { it.id }) { m ->
+                Box(Modifier.animateItem(itemMotion.fadeIn, itemMotion.placement, itemMotion.fadeOut)) { MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
+            }
         }
     }
 }
@@ -346,9 +359,12 @@ private val DraftSaver = listSaver<MatchRecord?, String>(
     restore = { l -> l.firstOrNull()?.let { runCatching { GameJson.decodeFromString(MatchRecord.serializer(), it) }.getOrNull() } },
 )
 
-/** P8, route MATCH_EDIT; [id] is "new" to add a match. */
+/**
+ * P8, route MATCH_EDIT; [id] is "new" to add a match. Delete goes at once (item 32): [onDeleted] gets the stored match and its
+ * place, and the shell offers Undo on its snackbar, which outlives this screen.
+ */
 @Composable
-fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
+fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit, onDeleted: (MatchRecord, Int) -> Unit = { _, _ -> }) {
     val container = LocalAppContainer.current
     val state by remember(container) { container.matches.state }.collectAsStateWithLifecycle(null)
     val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
@@ -374,17 +390,17 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val d = draft
         when {
-            s == null || f == null || teamsState == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            s == null || f == null || teamsState == null -> SkeletonPage(Modifier.padding(screenPadding()), sprite = false)
             s.error -> EmptyState(BittoPose.Error, "Couldn't read your matches", "Nothing was changed. Go back to the match log to start fresh.", Modifier.padding(screenPadding()))
             id != "new" && original == null && d == null ->
                 EmptyState(BittoPose.Error, "Match not found", "It may have been deleted.", Modifier.padding(screenPadding()))
-            d == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            d == null -> SkeletonPage(Modifier.padding(screenPadding()), sprite = false)
             else -> {
                 val teams = teamsState?.teams.orEmpty()
-                fun write(change: (List<MatchRecord>) -> List<MatchRecord>, failed: String) = scope.launch {
+                fun write(change: (List<MatchRecord>) -> List<MatchRecord>, failed: String, written: () -> Unit = {}) = scope.launch {
                     // The write finishes even if the screen goes away mid-save.
                     val ok = withContext(NonCancellable) { container.matches.update(change) }
-                    if (ok) onDone() else snackbar.showSnackbar(failed)
+                    if (ok) { written(); onDone() } else snackbar.showResult(failed, ResultKind.Failure)
                 }
                 fun save() {
                     val rec = withTeam(d, original, teams.firstOrNull { it.id == d.teamId })
@@ -396,10 +412,18 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
                         when (capOutcome(s.matches, s.unreadable, d)) {
                             CapOutcome.FITS -> save()
                             CapOutcome.DROPS_OLDEST -> fullWarning = true
-                            CapOutcome.TOO_OLD -> scope.launch { snackbar.showSnackbar(FULL_TOO_OLD, duration = SnackbarDuration.Long) }
+                            CapOutcome.TOO_OLD -> scope.launch { snackbar.showResult(FULL_TOO_OLD, ResultKind.Failure, duration = SnackbarDuration.Long) }
                         }
                     },
-                    onDelete = { write({ list -> list.filter { it.id != d.id } }, "Couldn't delete the match. Try again.") },
+                    onDelete = {
+                        // The stored match, not the draft's unsaved edits, is what Undo puts back, at the place it had.
+                        var removed: Pair<MatchRecord, Int>? = null
+                        write({ list ->
+                            val at = list.indexOfFirst { it.id == d.id }
+                            if (at >= 0) removed = list[at] to at
+                            list.filter { it.id != d.id }
+                        }, "Couldn't delete the match. Try again.") { removed?.let { (rec, at) -> onDeleted(rec, at) } }
+                    },
                     onBarHeight = { barHeight = it },
                 )
                 if (fullWarning) ActionSheet("The log is full", listOf(
@@ -431,7 +455,6 @@ fun MatchEditContent(
     val zone = ZoneId.systemDefault()
     var picking by rememberSaveable { mutableStateOf(-1) } // their slot being picked
     var slotMenu by rememberSaveable { mutableStateOf(-1) }
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val local = LocalDateTime.ofInstant(Instant.ofEpochMilli(d.at), zone)
     fun setTime(l: LocalDateTime) = onChange(d.copy(at = l.atZone(zone).toInstant().toEpochMilli()))
     val team = teams.firstOrNull { it.id == d.teamId }
@@ -496,7 +519,7 @@ fun MatchEditContent(
                 val enabled = id != null || i == d.oppPreview.size
                 Box(
                     Modifier.width(52.dp).heightIn(min = 52.dp).semantics { contentDescription = if (id == null) "Add their Pokémon ${i + 1}" else "${sp?.let(::displayName) ?: id}, change or remove" }
-                        .clickable(enabled = enabled, role = Role.Button) { if (id == null) picking = i else slotMenu = i },
+                        .pixelClickable(enabled = enabled, role = Role.Button) { if (id == null) picking = i else slotMenu = i },
                     contentAlignment = Alignment.Center,
                 ) { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", Sprites.row, contentDescription = null) }
             }
@@ -515,7 +538,7 @@ fun MatchEditContent(
     }
     BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height; onBarHeight(it.height) }) {
         PixelButton("Save", onSave, Modifier.weight(1f), icon = PixelIcons.check)
-        if (existing) PixelButton("Delete", { confirmDelete = true }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Delete this match")
+        if (existing) PixelButton("Delete", onDelete, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Delete this match")
     }
     }
     if (picking >= 0) {
@@ -539,9 +562,6 @@ fun MatchEditContent(
             },
         )) { slotMenu = -1 }
     }
-    if (confirmDelete) ActionSheet("Delete this match?", listOf(
-        SheetAction("Delete", PixelIcons.cross, "This can't be undone.", null, destructive = true, onClick = onDelete),
-    )) { confirmDelete = false }
 }
 
 private val previewMatches = listOf(

@@ -46,6 +46,6 @@ class PokemonPagePlacedTest {
     /** The collapsed overlay draws its own tab row over the list's: the list's hides from TalkBack meanwhile. */
     @Test fun talkBackFindsOneTabRowWhileCollapsed() {
         val screen = File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText()
-        assertTrue(Regex("""item \{ Box\(if \(collapsed\) Modifier\.clearAndSetSemantics \{\} else Modifier\) \{ SideInsets \{ DetailTabRow\(""").containsMatchIn(screen))
+        assertTrue(Regex("""item(\(contentType = "tabs"\))? \{ Box\(if \(collapsed\) Modifier\.clearAndSetSemantics \{\} else Modifier\) \{ SideInsets \{ DetailTabRow\(""").containsMatchIn(screen))
     }
 }

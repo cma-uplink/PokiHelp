@@ -1,5 +1,8 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollable
@@ -46,6 +49,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +81,9 @@ import app.pokihelp.feature.promode.ProStatsTable
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.channels.ReceiveChannel
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 
 @Composable
 fun CalcScreen(
@@ -87,6 +95,7 @@ fun CalcScreen(
     onProGo: (String) -> Unit = {},               // the pro switch bar's route
     // The app's owner (PokiHelpAppUi passes the activity's), so the Calc tab and a pushed Calc share one calc; null: this entry's own.
     vmOwner: ViewModelStoreOwner? = null,
+    scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Calc tab tapped again
 ) {
     val container = LocalAppContainer.current
     val owner = vmOwner ?: checkNotNull(LocalViewModelStoreOwner.current) { "CalcScreen needs a ViewModelStoreOwner" }
@@ -122,19 +131,43 @@ fun CalcScreen(
     LaunchedEffect(vm) { vm.messages.collect(onMessage) }
     val saved by vm.saved.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
+    val teams by remember(container) { container.teams.teams.map { it.teams } }.collectAsStateWithLifecycle(emptyList())
+    val teamPicks = remember(teams, data) {
+        val r = Rosters.of(data)
+        mapOf(CalcSide.ATTACKER to calcTeamPicks(data, teams, true, r.attackers), CalcSide.DEFENDER to calcTeamPicks(data, teams, false, r.calc))
+    }
+    // Item 31: "Clear" on the recent list and "Clear all" on the field offer Undo instead of a silent wipe. The snackbar runs
+    // in the app's scope, like the saved-calc Undo, so it still works after leaving Calc.
+    val undoable = remember(vm, snackbar, appScope) {
+        object : CalcActions by vm {
+            override fun onClearHistory() = vm.clearHistory { cleared ->
+                appScope.launch {
+                    val r = snackbar.showSnackbar("Recent calcs cleared", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    if (r == SnackbarResult.ActionPerformed && !vm.undoClearHistory(cleared)) snackbar.showSnackbar(SAVE_CALC_FAILED)
+                }
+            }
+            override fun onClearField() {
+                val before = vm.clearFieldForUndo() ?: return
+                appScope.launch {
+                    if (snackbar.showSnackbar("Field cleared", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.undoClearField(before)
+                }
+            }
+        }
+    }
     Column(modifier.fillMaxSize()) {
       if (PRO_MODE_READY) ProSwitchBar(Routes.CALC, onProGo) // P11
       state?.let {
         CalcContent(
             // Pro mode: Tiers opens the way the switch bar does, so Calc and Tiers stay separate tools with their own state.
-            it, vm, Modifier.weight(1f), onSpeedTiers = if (LocalProMode.current) ({ onProGo(Routes.SPEED) }) else onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
+            it, undoable, Modifier.weight(1f), onSpeedTiers = if (LocalProMode.current) ({ onProGo(Routes.SPEED) }) else onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
             onOpenTool = onOpenTool, prepReady = PREP_READY,
             onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
+            teamPicks = teamPicks, scrollToTop = scrollToTop,
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
                     appScope.launch {
-                        val r = snackbar.showSnackbar("Saved calc deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
-                        if (r == SnackbarResult.ActionPerformed && !vm.restoreSaved(entry, index)) snackbar.showSnackbar(SAVE_CALC_FAILED)
+                        val r = snackbar.showResult("Saved calc deleted", ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long)
+                        if (r == SnackbarResult.ActionPerformed && !vm.restoreSaved(entry, index)) snackbar.showResult(SAVE_CALC_FAILED, ResultKind.Failure)
                     }
                 }
             },
@@ -174,13 +207,18 @@ fun CalcContent(
     onOpenTool: (String) -> Unit = {},           // a pro tool's route
     prepReady: Boolean = PREP_READY,             // the prep tools (Optimize SP, Vs the meta, KO odds) show in the Pro tools sheet
     onOpenOptimizer: (() -> Unit)? = null,       // Reverse calc's "Open Spread optimizer"; null hides it
+    teamPicks: Map<CalcSide, List<Pair<TeamPick, Side>>> = emptyMap(), // the Pokémon pickers' "From your teams" (item 30)
+    scrollToTop: Flow<Unit> = emptyFlow(),       // item 24: the Calc tab tapped again
 ) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
     var side by rememberSaveable { mutableStateOf(initialSide) }
-    val card = Modifier.padding(horizontal = screenPadding())
+    val tabMotion = rememberTabMotion(tool.ordinal)
+    // Every tool's blocks take this, so the open tool steps in under the fixed tools row (the tab-content wrapper, item 11).
+    val card = Modifier.tabContent(tabMotion).padding(horizontal = screenPadding())
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    ScrollToTopOn(scrollToTop, scroll)
     val pro = LocalProMode.current // spec 8.10: result as one row with the rolls, a stats table, the item strip as a table
     val reduced = rememberReducedMotion()
     // A new tool starts at its top, not wherever the last one was scrolled to.
@@ -201,7 +239,7 @@ fun CalcContent(
     val onChangePokemon: (CalcSide) -> Unit = { picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }
     Box(modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().swipeTabs(CalcTool.entries.size, tool.ordinal, { open(CalcTool.entries[it]) }).verticalScroll(scroll).padding(bottom = Spacing.xl),
+            Modifier.fillMaxSize().swipeTabs(CalcTool.entries.size, tool.ordinal, { open(CalcTool.entries[it]) }, motion = tabMotion).verticalScroll(scroll).padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             ToolsRow(tool, ::open, { proOpen = true }, prepReady)
@@ -254,8 +292,15 @@ fun CalcContent(
     }
     if (proOpen) ProToolsSheet(prepReady, { target -> proOpen = false; routeProTool(target, onSpeedTiers, onCounters, onOpenTool) }) { proOpen = false }
     when (picker) {
-        Picker.ATTACKER -> SpeciesPickerSheet(state.attackerRoster, { actions.onSpecies(CalcSide.ATTACKER, it); picker = null }, { picker = null })
-        Picker.DEFENDER -> SpeciesPickerSheet(state.roster, { actions.onSpecies(CalcSide.DEFENDER, it); picker = null }, { picker = null })
+        Picker.ATTACKER, Picker.DEFENDER -> {
+            val side = if (picker == Picker.ATTACKER) CalcSide.ATTACKER else CalcSide.DEFENDER
+            val roster = if (side == CalcSide.ATTACKER) state.attackerRoster else state.roster
+            val picks = teamPicks[side].orEmpty()
+            SpeciesPickerSheet(
+                roster, { actions.onSpecies(side, it); picker = null }, { picker = null },
+                fromTeams = picks.map { it.first }, onPickTeam = { t -> picks.firstOrNull { it.first.key == t.key }?.let { actions.onTeamSet(side, it.second) }; picker = null },
+            )
+        }
         Picker.MOVE -> MovePickerSheet(state.moves, { actions.onMove(it); picker = null }, { picker = null }, doubles = state.inputs.field.doubles, setMoves = state.inputs.attacker.setMoves)
         Picker.FOE2 -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.FOE2, it); picker = null }, { picker = null })
         Picker.ALLY -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.ALLY, it); picker = null }, { picker = null })
@@ -270,7 +315,7 @@ private fun CalcFootnote(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         ExpandRow(FOOTNOTE_TITLE, open, { open = !open }, "what the calc doesn't count")
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-            Text(CALC_FOOTNOTE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(CALC_FOOTNOTE, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

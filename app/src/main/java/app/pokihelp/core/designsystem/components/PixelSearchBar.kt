@@ -1,6 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,15 +43,18 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * 48dp (grows with large text) field on raisedFill, c6, 1dp outline border and 2dp slab depth, 2× search icon, Inter 16 text.
  * [focusRequester] lets a caller focus it; [onClear] adds a 48dp clear button while there is a query; [onFocusChange] reports focus.
+ * Item 23: every bar gets the clear button by default (it empties the query); pass null to leave it out.
+ * Item 25: the keyboard's Search key closes the keyboard, then runs [onSearch].
  */
 @Composable
 fun PixelSearchBar(
     query: String, onQueryChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onSearch: () -> Unit = {},
-    focusRequester: FocusRequester? = null, onClear: (() -> Unit)? = null, onFocusChange: ((Boolean) -> Unit)? = null,
+    focusRequester: FocusRequester? = null, onClear: (() -> Unit)? = { onQueryChange("") }, onFocusChange: ((Boolean) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     val focus = focusRequester ?: remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val text = MaterialTheme.pokiType.bodyLarge.copy(color = c.onSurface)
     Row(
         modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }.pixelSurface(
@@ -63,11 +68,12 @@ fun PixelSearchBar(
             BasicTextField(
                 query, onQueryChange, Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocusChange?.invoke(it.isFocused) },
                 textStyle = text, singleLine = true, cursorBrush = SolidColor(c.onSurface),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearch() }),
             )
         }
-        if (onClear != null && query.isNotEmpty()) IconButton(onClear, shape = PixelShapes.c4) {
-            PixelIcon(PixelIcons.cross, "Clear search", size = Dense.glyphButton, tint = c.onSurface)
+        // The bar glyph (square press, Tap feedback) instead of Material's round IconButton.
+        if (onClear != null && query.isNotEmpty()) CompositionLocalProvider(LocalContentColor provides c.onSurface) {
+            PixelIconButton(PixelIcons.cross, "Clear search", onClear, boxed = false)
         }
     }
 }

@@ -1,9 +1,10 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -221,7 +222,7 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
                         HonestyNote(BROKEN_LOG)
                         PixelButton("End battle", vm::onDiscard, Modifier.fillMaxWidth(), spokenText = "End this battle without saving")
                     }
-                    load == null || st == null -> SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
+                    load == null || st == null -> SkeletonPage()
                     resume -> ResumeCard(data, s!!, vm::onResume, vm::onDiscard)
                     else -> {
                         if (load?.unreadable == true && s!!.stage == TrackerStage.SETUP) HonestyNote("A saved battle couldn't be read. Starting a new one replaces it.")
@@ -367,7 +368,7 @@ private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: D
     val sp = speciesId?.let(data.speciesById::get)
     // The slab is 40dp; the target around it is the whole tile.
     Box(
-        Modifier.size(size).clickable(role = Role.Button, onClick = onPick)
+        Modifier.size(size).pixelClickable(role = Role.Button, onClick = onPick)
             .semantics(mergeDescendants = true) { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
         contentAlignment = Alignment.Center,
     ) {
@@ -465,7 +466,7 @@ private val PICK_TILE = 32.dp
 private fun TheirRow(data: GameData, sp: Species, opp: OppRead?, facts: SeenFacts, leads: Boolean, onRead: () -> Unit, onLead: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).heightIn(min = maxOf(48.dp, LocalDenseTokens.current.spriteRowMin)).clickable(onClickLabel = "Show every guess", role = Role.Button, onClick = onRead),
+            Modifier.weight(1f).heightIn(min = maxOf(48.dp, LocalDenseTokens.current.spriteRowMin)).pixelClickable(onClickLabel = "Show every guess", role = Role.Button, onClick = onRead),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)

@@ -9,6 +9,8 @@ import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +21,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import app.pokihelp.feature.calc.LatestWins
+import app.pokihelp.feature.calc.Rosters
 import app.pokihelp.feature.calc.onceWhileOpen
 
 interface SpeedActions {
@@ -44,8 +48,12 @@ class SpeedViewModel(
     private val saved: SavedStateHandle = SavedStateHandle(),
     /** MetaRepository.loadLiveSets for the top 50, asked once per format while the tool is open ([onScreen]). */
     private val loadSets: suspend (doubles: Boolean) -> Unit = {},
+    /** Where the list is worked out after an edit; tests pass Dispatchers.Unconfined so it happens in the call. */
+    work: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), SpeedActions {
-    private val roster = speedRoster(data)
+    private val roster = Rosters.of(data).calc // speedRoster is the calc roster: worked out once per game data
+    // The whole roster's tiers are rebuilt on [work]; a newer edit replaces one still working (spec item 8).
+    private val builds = LatestWins<SpeedUiState>(viewModelScope, work)
     // Pin, chips, filters and search survive process death; a bad or old saved value just starts fresh.
     private val inputs = MutableStateFlow(saved.get<String>(KEY)?.let { runCatching { Json.decodeFromString<SpeedInputs>(it) }.getOrNull() } ?: SpeedInputs())
     private var searchJob: Job? = null
@@ -74,12 +82,22 @@ class SpeedViewModel(
     /** The Speed screen is shown (true) or left (false): the live-set load waits only while it is shown. */
     fun onScreen(open: Boolean) { screenOpen.value = open }
 
-    private fun rebuild() { _state.value = buildSpeedState(data, inputs.value, roster, teamList, best, doubles) }
+    private fun rebuild() {
+        // Read here, on the main thread, where they change.
+        val i = inputs.value
+        val teams = teamList
+        val usage = best
+        val d = doubles
+        // Lands with the inputs as they are now: a key typed while this worked must stay in the field (the next build catches up).
+        builds.run({ buildSpeedState(data, i, roster, teams, usage, d) }, { _state.value = it.copy(inputs = inputs.value) })
+    }
 
+    /** The chips, the SP slider and the pin show the new inputs at once; the list behind them follows when [rebuild] lands. */
     private fun edit(f: (SpeedInputs) -> SpeedInputs) {
         searchJob?.cancel()
         inputs.update(f)
         saved[KEY] = Json.encodeToString(SpeedInputs.serializer(), inputs.value)
+        _state.update { it.copy(inputs = inputs.value) }
         rebuild()
     }
     private fun editPin(f: (PinConfig) -> PinConfig) = edit { i -> i.copy(pin = i.pin?.let(f)) }

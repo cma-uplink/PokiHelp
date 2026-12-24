@@ -1,10 +1,11 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import android.text.format.DateFormat
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,7 +102,7 @@ fun MatchStatsScreen(data: GameData, teamId: String?, onOpenPokemon: (String) ->
         .collectAsStateWithLifecycle(null)
     val s = state
     val f = format
-    if (s == null || f == null || teamsState == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return }
+    if (s == null || f == null || teamsState == null) { SkeletonPage(Modifier.padding(screenPadding())); return }
     val is24h = DateFormat.is24HourFormat(LocalContext.current)
     val current = teamsState?.teams?.firstOrNull { it.id == team }?.let { teamHash(it.slots) }
     val saved = remember(teamsState) { teamsState?.teams.orEmpty().associate { it.id to it.name } }
@@ -193,7 +194,7 @@ private fun StatLine(
     val games = if (r.wl.games == 1) "1 game" else "${r.wl.games} games"
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {

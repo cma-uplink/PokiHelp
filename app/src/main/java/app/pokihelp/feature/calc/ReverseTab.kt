@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.domain.displayName
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
@@ -40,7 +41,6 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.KoBand
 import app.pokihelp.core.designsystem.scales
 import androidx.compose.foundation.layout.widthIn
@@ -113,7 +113,7 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         // The answer first (frame 24), then the two choices that ask it.
         val r = result
-        if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
+        if (r == null) SkeletonCard(lines = 3) else ReverseAnswer(r, state, actions)
         // The card keeps its place while the sweep runs, so the controls below don't move under the thumb.
         val ways = others
         val reduced = rememberReducedMotion()

@@ -31,8 +31,13 @@ fun StatBar(base: Int, value: Int, modifier: Modifier = Modifier, max: Int = 255
     val gain = MaterialTheme.pokiColors.success
     val v = MaterialTheme.pokiColors.value
     val t = MaterialTheme.pokiColors.track
+    // Item 12: the bar fills block by block to [value]; the base part keeps its share of whatever is shown.
+    val end = value.toFloat() / max
+    val shown = rememberBarFill(end)
     Canvas(modifier.fillMaxWidth().height(12.dp)) {
-        drawValueBar(minOf(base, value).toFloat() / max, value.toFloat() / max, v, gain, t, c.outline)
+        val s = shown()
+        val k = if (end > 0f) s / end else 0f
+        drawValueBar(minOf(base, value).toFloat() / max * k, s, v, gain, t, c.outline)
     }
 }
 
@@ -67,15 +72,19 @@ fun statBarSegments(zero: Int, withSp: Int, now: Int, max: Int = 255): List<BarS
 fun StatBar(segments: List<BarSegment>, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val p = MaterialTheme.pokiColors
+    // Item 12: the whole bar fills block by block to its end, and on a change stretches from the old end to the new one.
+    val end = segments.maxOfOrNull { it.to } ?: 0f
+    val shown = rememberBarFill(end)
     Canvas(modifier.fillMaxWidth().height(12.dp)) {
+        val k = if (end > 0f) shown() / end else 0f
         val b = PixelLines.outline.toPx().let { round(it).coerceAtLeast(1f) }
         drawRect(c.outline)
         val w = size.width - 2 * b; val h = size.height - 2 * b
         drawRect(p.track, Offset(b, b), Size(w, h))
-        segments.forEach { s ->
-            val x0 = b + round(w * s.from)
+        if (k > 0f) segments.forEach { s ->
+            val x0 = b + minOf(w, round(w * s.from * k))
             // A stretch narrower than 1 px is drawn 1 px wide, so it can overdraw the next one by 1 px (only for a tiny SP).
-            val x1 = b + minOf(w, maxOf(round(w * s.to), x0 - b + 1f))
+            val x1 = b + minOf(w, maxOf(round(w * s.to * k), x0 - b + 1f))
             if (x1 <= x0) return@forEach
             val color = when (s.kind) {
                 BarSegmentKind.BASE -> p.value

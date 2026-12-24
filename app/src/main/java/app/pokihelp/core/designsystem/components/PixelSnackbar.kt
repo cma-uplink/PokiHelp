@@ -1,5 +1,12 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.resultFeedback
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.ResultKind
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarVisuals
+import java.util.WeakHashMap
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -84,12 +91,51 @@ fun PixelSnackbar(data: SnackbarData, modifier: Modifier = Modifier) =
     PixelSnackbar(data.visuals.message, modifier, actionLabel = data.visuals.actionLabel, onAction = data::performAction)
 
 /**
+ * A result bar that says what happened ([kind]), so [PixelSnackbarHost] plays the right blip whatever the wording. Duration
+ * defaults as M3's showSnackbar does: Short, or Indefinite with an action.
+ */
+class ResultVisuals(
+    override val message: String,
+    val kind: ResultKind,
+    override val actionLabel: String? = null,
+    override val duration: SnackbarDuration = if (actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Indefinite,
+) : SnackbarVisuals {
+    override val withDismissAction: Boolean get() = false
+}
+
+/** showSnackbar for a result: with a [kind] the bar carries it; null (not known here) leaves the blip to the wording. */
+suspend fun SnackbarHostState.showResult(
+    message: String,
+    kind: ResultKind?,
+    actionLabel: String? = null,
+    duration: SnackbarDuration = if (actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Indefinite,
+): SnackbarResult =
+    if (kind == null) showSnackbar(message, actionLabel, duration = duration) else showSnackbar(ResultVisuals(message, kind, actionLabel, duration))
+
+/** The blip for a bar: its own [ResultKind] when it carries one, else [resultFeedback] on its words. */
+fun snackbarFeedback(visuals: SnackbarVisuals): Feedback? = if (visuals is ResultVisuals) visuals.kind.feedback else resultFeedback(visuals.message)
+
+/**
+ * Bars that have already blipped. Weak, so a dismissed bar is forgotten; kept outside the host, so a screen's host that leaves
+ * and comes back while the same bar is up (tab away and back) doesn't blip it twice. Main thread only (composition).
+ */
+private val blipped = WeakHashMap<SnackbarData, Unit>()
+
+/** True the first time [bar] is seen, false after (see [blipped]). */
+internal fun firstShowing(bar: SnackbarData): Boolean = blipped.put(bar, Unit) == null
+
+/**
  * The app's snackbar host: M3's SnackbarHost with [PixelSnackbar]. M3 always fades and scales each bar in and out and
  * offers no way to change that, so under reduced motion this host shows the bar itself with the 100ms cross-fade,
  * keeping M3's timing (4 s, 10 s or until dismissed, lengthened by the accessibility settings) and its announcement.
  */
 @Composable
 fun PixelSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    // Every result message passes through here, including the view models' ones, so the Success/Reject blip is fired once per
+    // bar as it shows (its ResultKind, or failing that its wording; neutral news stays silent), through rememberFeedback like any tap.
+    val fire = rememberFeedback()
+    val showing = state.currentSnackbarData
+    LaunchedEffect(showing) { showing?.takeIf(::firstShowing)?.let { bar -> snackbarFeedback(bar.visuals)?.let(fire) } }
     if (!rememberReducedMotion()) {
         SnackbarHost(state, modifier) { PixelSnackbar(it) }
         return

@@ -121,7 +121,7 @@ private fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: M
 @Composable
 private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean, width: Dp) {
     HelpInTopBar(COMPARE_HELP, order = 1) // merged into the screen's one "?" in the top bar
-    val title = MaterialTheme.typography.titleMedium
+    val title = MaterialTheme.pokiType.cardTitle
     val body = MaterialTheme.pokiType.body
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -187,7 +187,7 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
     val itemPx = with(LocalDensity.current) { (width - ITEM_TILE - ITEM_GAP).roundToPx() }
     @Composable fun lines(style: TextStyle, available: Int, text: (CompareColumn) -> String): Int =
         listOf(v.a, v.b).maxOf { measurer.measure(breakAfterHyphen(text(it)), style, constraints = Constraints(maxWidth = available)).lineCount }
-    val name = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+    val name = MaterialTheme.pokiType.bodyLarge.copy(fontWeight = FontWeight.Medium)
     val body = MaterialTheme.pokiType.body
     val nameLines = lines(name, px) { displayName(it.species) }
     val moveLines = lines(body, px) { it.move.name }
@@ -261,7 +261,7 @@ private fun VerdictBanner(verdict: CompareVerdict) {
         ) {
             PixelIcon(if (verdict.winner == CompareWinner.SAME) PixelIcons.info else PixelIcons.trophy, null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(verdict.text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(verdict.text, style = MaterialTheme.pokiType.bodyLarge, fontWeight = FontWeight.Medium)
                 verdict.notes.forEach { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
             }
         }
