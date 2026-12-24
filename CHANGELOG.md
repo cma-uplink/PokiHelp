@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0
+- Vs the meta starts from the plain matchup. "Count Intimidate" is replaced by four clear switches, all off at first: Your Attack −1 (Intimidate), Their Attack −1 (Intimidate), Your Sp. Atk −1 (Snarl) and Their Sp. Atk −1 (Snarl). Abilities like Defiant or Clear Body still react, and the calc opened from a row uses the same drops.
+- Vs the meta says "attacks" instead of "moves" (for example "3 attacks") and explains that status moves like Protect aren't tested.
+- The Pokémon page has the team editor's calmer look: sections with small headings instead of boxes, help behind a ?, the Mega ability as one line ("After Mega Evolving: ..."), a plain Find counters button, and the data source at the end of the Usage tab.
+- The stat block no longer says "Level 50" twice, and the Total row no longer repeats "total".
+- Meta › Teams: tap an event's name to open it. The gold Open button on every card is gone, and the extra teams fold behind a "+N" arrow.
+- The Dex list no longer prints "BST" on every row; the column heading already says it.
+
 ## 0.22.0
 - Vs the meta: "How to read this" no longer sits open on the screen. Tap the ? next to the title to open it.
 - Each threat is now its own card with a coloured edge (green for a win, grey for even, red for a loss), so the rows no longer run together.
