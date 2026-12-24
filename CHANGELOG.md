@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.20.1
+- Sheets close when you drag them down about a quarter of the way, even with the keyboard up. Before, a sheet with the keyboard open sprang back unless you dragged it nearly to the bottom of the screen.
+
 ## 0.20.0
 - Share as image has a new look in Wardeko's own style. The card follows your light or dark theme and shows the team name and format, each Pokémon on a panel tinted by its type with its item, ability, nature, Stat Points and four moves, and a QR code a friend can scan in Wardeko (Teams, then Scan QR) to copy the team.
 - Wardeko starts up with your own theme straight away: no white flash before dark mode, and your saved battle format from the first screen. The game data and meta data are read once per launch, and the app does less work while it starts.
