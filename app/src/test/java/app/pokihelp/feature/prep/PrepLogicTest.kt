@@ -16,6 +16,7 @@ import app.pokihelp.core.domain.pro.prep.KoOdds
 import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.OddsHit
 import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.defaultInputs
 import app.pokihelp.feature.calc.withOneTarget
 import app.pokihelp.feature.speed.SpeedMods
@@ -65,16 +66,41 @@ class PrepLogicTest {
         )
         val threats = threatSets(MetaFixtures.format(inc), data, 1)
         val mine = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
-        val row = DefaultMassCalc.run(data, mine, threats, MassOptions(doubles = true)).single()
-        val mineIn = massCalcInputs(data, mine, row, mineAttacks = true, doubles = true, countIntimidate = true)!!
+        val options = MassOptions(doubles = true)
+        val row = DefaultMassCalc.run(data, mine, threats, options).single()
+        val mineIn = massCalcInputs(data, mine, row, mineAttacks = true, options)!!
         assertEquals("garchomp", mineIn.attacker.speciesId)
         assertEquals("earthquake", mineIn.attacker.moveId)
         assertEquals(Nature.IMPISH, mineIn.defender.nature)
-        assertEquals(true, mineIn.defender.intimidate)
-        val theirsIn = massCalcInputs(data, mine, row, mineAttacks = false, doubles = true, countIntimidate = false)!!
+        assertEquals(false, mineIn.defender.intimidate) // the plain matchup, as the row
+        assertEquals(row.myHit!!.maxPercent, damageOf(data, mineIn).maxPercent, 1e-9)
+        val theirsIn = massCalcInputs(data, mine, row, mineAttacks = false, options)!!
         assertEquals("incineroar", theirsIn.attacker.speciesId)
         assertEquals(row.theirHit!!.moveId, theirsIn.attacker.moveId)
         assertEquals(false, theirsIn.attacker.intimidate)
+    }
+
+    // 0.23: the drops reach the calc as each side's stepper stage on its move's attack stat, so the page shows them and matches the row.
+    @Test fun theOpenedCalcCarriesTheDropsOnTheStepper() {
+        val inc = MetaFixtures.mon(
+            "incineroar", 1, 0.4, abilities = listOf(Share("intimidate", 1.0)),
+            moves = listOf(Share("flareblitz", 0.9)), spreads = listOf(SpreadShare("Adamant:32/32/0/0/2/0", 1.0)),
+        )
+        val threats = threatSets(MetaFixtures.format(inc), data, 1)
+        val mine = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
+        val options = MassOptions(doubles = true, theirAtkDrop = true, mySpaDrop = true)
+        val row = DefaultMassCalc.run(data, mine, threats, options).single()
+        val theirsIn = massCalcInputs(data, mine, row, mineAttacks = false, options)!!
+        assertEquals(-1, theirsIn.attacker.boost) // Flare Blitz, Atk -1
+        assertEquals(0, theirsIn.attacker.intimidated)
+        assertEquals(0, theirsIn.defender.boost) // your Sp. Atk drop: Earthquake is physical
+        val d = damageOf(data, theirsIn)
+        assertEquals(row.theirHit!!.minPercent, d.minPercent, 1e-9)
+        assertEquals(row.theirHit!!.maxPercent, d.maxPercent, 1e-9)
+        val mineIn = massCalcInputs(data, mine, row, mineAttacks = true, options)!!
+        assertEquals(0, mineIn.attacker.boost)
+        assertEquals(-1, mineIn.defender.boost) // their drop rides along for the calc's swap
+        assertEquals(row.myHit!!.maxPercent, damageOf(data, mineIn).maxPercent, 1e-9)
     }
 
     @Test fun oddsNotesSayWhatCritsAndMissesChange() {

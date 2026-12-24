@@ -16,13 +16,13 @@ import app.pokihelp.feature.teams.bestHit
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 
-/** PT0 stand-in (spec 5.8): [bestHit] both ways with each threat's top set, one spread; Intimidate as the slot's ability. */
+/** PT0 stand-in (spec 5.8): [bestHit] both ways with each threat's top set, one spread; Intimidate and drops as [MassOptions.applyTo]. */
 object StubMassCalc : MassCalc {
     override fun run(data: GameData, mine: TeamSlot, threats: List<ThreatSet>, options: MassOptions, checkCancel: () -> Unit): List<MassRow> {
-        val me = Member.of(data, mine, options) ?: return emptyList()
+        val me = Member.of(data, mine, options, mine = true) ?: return emptyList()
         return threats.mapNotNull { threat ->
             checkCancel()
-            val them = Member.of(data, threat.slot, options) ?: return@mapNotNull null
+            val them = Member.of(data, threat.slot, options, mine = false) ?: return@mapNotNull null
             MassRow(
                 threat,
                 myHit = bestHit(data, me.side, me.moves, them.side, options.doubles)?.cell(),
@@ -35,11 +35,11 @@ object StubMassCalc : MassCalc {
     /** A slot as the calc sees it: its battle form, supported damaging moves and Speed (Scarf counted). */
     private class Member(val side: Side, val moves: List<String>, val speed: Int) {
         companion object {
-            fun of(data: GameData, slot: TeamSlot, options: MassOptions): Member? {
+            fun of(data: GameData, slot: TeamSlot, options: MassOptions, mine: Boolean): Member? {
                 val species = battleSpecies(data, slot) ?: return null
                 val stats = slotStats(data, slot, species) ?: return null
                 val supported = moveOptions(data, species).filter { it.supported }.mapTo(HashSet()) { it.move.id }
-                val side = memberSide(data, slot, species).let { if (options.countIntimidate) it else it.copy(intimidate = false) }
+                val side = options.applyTo(memberSide(data, slot, species), mine)
                 return Member(side, slot.moves.filterNotNull().filter { it in supported }.distinct(), effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf")))
             }
         }

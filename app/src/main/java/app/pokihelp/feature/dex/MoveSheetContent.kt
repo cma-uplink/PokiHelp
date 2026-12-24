@@ -116,7 +116,7 @@ internal fun MoveSheetContent(
             }
         }
         items(learners, key = { it.id }) { s ->
-            DexPokemonRow(s, valueText = null, valueLabel = null, owned = false, onClick = onOpen?.let { open -> { open(s.id) } }, shiny = s.id in shinyIds)
+            DexPokemonRow(s, valueText = null, valueSpoken = null, owned = false, onClick = onOpen?.let { open -> { open(s.id) } }, shiny = s.id in shinyIds)
         }
     }
 }

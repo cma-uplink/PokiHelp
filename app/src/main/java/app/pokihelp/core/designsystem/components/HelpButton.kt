@@ -37,16 +37,17 @@ import app.pokihelp.core.designsystem.pokiType
 import kotlin.math.hypot
 
 /**
- * What a "?" button explains: a [title], about three plain [lines], and one worked [example]. Each track defines its topics
- * next to its screen, e.g. `HelpTopic("Compare", listOf("Pin a calc as A.", "Change anything: that is B.", "Rows show what differs."), "Life Orb → Choice Band: +9% damage.")`.
+ * What a "?" button explains: a [title], about three plain [lines], and one worked [example] (blank: none, for a section's note
+ * that has nothing to work through). Each track defines its topics next to its screen, e.g.
+ * `HelpTopic("Compare", listOf("Pin a calc as A.", "Change anything: that is B.", "Rows show what differs."), "Life Orb → Choice Band: +9% damage.")`.
  */
-data class HelpTopic(val title: String, val lines: List<String>, val example: String)
+data class HelpTopic(val title: String, val lines: List<String>, val example: String = "")
 
 /** Several topics on one screen become one: each topic's title, then its lines, in the order given; null when there are none. */
 fun mergeHelp(topics: List<HelpTopic>): HelpTopic? = when (topics.size) {
     0 -> null
     1 -> topics[0]
-    else -> HelpTopic(topics[0].title, topics.flatMap { listOf(it.title) + it.lines }, topics.joinToString("\n") { it.example })
+    else -> HelpTopic(topics[0].title, topics.flatMap { listOf(it.title) + it.lines }, topics.map { it.example }.filter { it.isNotBlank() }.joinToString("\n"))
 }
 
 /** What a screen's "?" in the top bar explains. The app shell provides it; screens add their topics with [HelpInTopBar]. */
@@ -92,23 +93,29 @@ fun MoreInTopBar(action: MoreAction) {
 
 /** The top bar's "?": no tile, a 48dp target; opens the same sheet as [HelpButton]. */
 @Composable
-internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box(
-        modifier.size(48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open help") { open = true }.semantics { contentDescription = "Help: ${topic.title}" },
-        contentAlignment = Alignment.Center,
-    ) { PixelIcon(HelpGlyph.question, null, size = Dense.glyphButton) }
-    if (open) HelpSheet(topic) { open = false }
-}
+internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) = HelpButton(topic, modifier, boxed = false)
 
 /**
- * A 48dp [PixelIconButton] with an HD "?" glyph, read as "Help: <title>", that opens a small [PixelBottomSheet] with the
- * [topic]'s title, lines and example. Gallery only: screens put help in the top bar ([HelpInTopBar]), never on a card (F6).
+ * The "?" with no tile: the HD glyph in a 48dp target, read as [spoken]. For a "?" that opens a sheet of its own (Vs the meta's
+ * "How to read this"); a plain [HelpTopic] uses [HelpButton] with `boxed = false`.
  */
 @Composable
-internal fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier) {
+fun HelpQuestion(spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
+    modifier.size(48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open help", onClick = onClick).semantics { contentDescription = spoken },
+    contentAlignment = Alignment.Center,
+) { PixelIcon(HelpGlyph.question, null, size = Dense.glyphButton) }
+
+/**
+ * A 48dp "?" with the HD glyph, read as "Help: <title>", that opens a small [PixelBottomSheet] with the [topic]'s title, lines
+ * and example. [boxed] (the gallery's form) draws it as a [PixelIconButton] tile. Where it may go (F6, as of the compact look):
+ * a screen's help sits in the top bar ([HelpInTopBar]), and a page section's label may hold a "?" in its trailing
+ * ([SectionLabel], `boxed = false`: no tile) for help about that section only. Never a tile on a card.
+ */
+@Composable
+fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier, boxed: Boolean = true) {
     var open by rememberSaveable { mutableStateOf(false) }
-    PixelIconButton(HelpGlyph.question, "Help: ${topic.title}", { open = true }, modifier)
+    if (boxed) PixelIconButton(HelpGlyph.question, "Help: ${topic.title}", { open = true }, modifier)
+    else HelpQuestion("Help: ${topic.title}", { open = true }, modifier)
     if (open) HelpSheet(topic) { open = false }
 }
 
@@ -123,9 +130,11 @@ internal fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) = PixelBottomShe
     ) {
         Text(topic.title, Modifier.semantics { heading() }, style = t.title)
         topic.lines.forEach { Text(it, style = t.body) }
-        PixelDivider()
-        Text("Example", style = t.label, color = c.onSurfaceVariant)
-        Text(topic.example, style = t.body)
+        if (topic.example.isNotBlank()) {
+            PixelDivider()
+            Text("Example", style = t.label, color = c.onSurfaceVariant)
+            Text(topic.example, style = t.body)
+        }
     }
 }
 

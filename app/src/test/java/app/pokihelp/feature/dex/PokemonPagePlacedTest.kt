@@ -20,12 +20,13 @@ class PokemonPagePlacedTest {
 
     @Test fun everyPieceOfTheOldTabsIsStillPlaced() {
         val pieces = listOf(
-            "Level 50 · Champions", "Base stat total", "Stat Points", "SpSlider(", "spInfo", "spCaption",
-            "NatureGrid(", "natureButtonLabel(", "statMark(", "megaNotes", "onOpenAbility",
+            "STAT_BLOCK_HEAD", "totalSpoken(", "Stat Points", "SpSlider(", "spHelp(", "spSpent(",
+            "NatureGrid(", "NatureField(", "statMark(", "megaAbilityLines(", "onOpenAbility",
             "No usage stats yet", "No usage data yet", "isn't in the", " ladder", "usageSummary(", "TrendWord(",
             "SourceLine(", "LADDER_NOTE", "LIVE_SHARES_NOTE", "TournamentUse(", "No tournament numbers here", "UsageTrend(",
             "Other items", "Other spreads", "Teammates", "\"Ladder\"", "\"Tournament\"",
-            "Damage taken by", "Neutral (×1) from the other", "ABILITY_RULE_NOTE", "Who beats", "Find counters", "Open counter finder",
+            "SectionLabel(\"Damage taken\")", "matchupHelp(", "Neutral (×1) from the other", "ABILITY_RULE_NOTE", "Find counters", "Open counter finder",
+            "usageNotes(", "notesInSourceLine(", "TOUR_NOTE",
             "Moves not announced yet", "No moves in the data", "No moves match", "Clear a filter to see more moves.", "MoveListHeader(",
             "No description in the game data yet.", "spreadNote(", "calcSupportNote(", "Learned by", "NotInChampionsTag(",
         )
@@ -39,6 +40,16 @@ class PokemonPagePlacedTest {
             "onCompare", "onOpenInCalc", "windowInsetsTopHeight(WindowInsets.safeDrawing)",
         ) + (if (shinyMerged) listOf("IconMeaning.Shiny") else emptyList())
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
+    }
+
+    // Compact wave 2 (items 1, 2, 14, 15): the Pokémon page's sections sit on the page, the team slot editor's look; help is behind a "?".
+    @Test fun thePagesSectionsAreNotCards() {
+        val all = sources.joinToString("\n")
+        for (gone in listOf("EyebrowCard(", "PixelCard(", "megaNotes.forEach { InfoCallout", "HonestyNote(note)", "spInfo", "spCaption", "spHeader", "Who beats", "BittoImage(")) assertFalse(gone, gone in all)
+        assertTrue("SectionLabel(\"Stat Points\")" in all && "SectionLabel(\"Ability\")" in all)
+        assertEquals(2, Regex("""HelpButton\((spHelp|matchupHelp)\(""").findAll(all).count())
+        assertTrue("NatureField(" in all && "bare = true" in all)
+        assertTrue("InfoCallout(it)" in File("src/main/java/app/pokihelp/feature/dex/MoveSheetContent.kt").readText()) // its one remaining place
     }
 
     @Test fun theHeaderIsAFlatTint() = assertFalse(sources.any { "heroBands(" in it })

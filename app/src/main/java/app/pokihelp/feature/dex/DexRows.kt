@@ -36,8 +36,11 @@ import app.pokihelp.core.domain.displayName
 /** Which list the column heads sit over. */
 enum class DexHead { POKEMON, MOVES }
 
-/** The value column's head: "Spe" when sorted by speed, else "BST" (the row's own label stays SPE/BST for TalkBack). */
+/** The value column's head: "Spe" when sorted by speed, else "BST" (the rows print only the number; TalkBack still reads the label, see [dexValueSpoken]). */
 internal fun dexValueHead(sort: DexSort): String = if (sort == DexSort.SPEED) "Spe" else "BST"
+
+/** What TalkBack reads for a row's value now that the row no longer prints the label: "Speed 102" or "BST 525". */
+internal fun dexValueSpoken(sort: DexSort, value: String): String = (if (sort == DexSort.SPEED) "Speed " else "BST ") + value
 
 /** True once the heads' own list item has left the top (or is scrolled under it), so the overlay copy shows. */
 internal fun dexHeadsPinned(firstVisibleIndex: Int, firstVisibleOffsetPx: Int, headsIndex: Int): Boolean =
@@ -66,12 +69,12 @@ internal fun DexColumnHeads(kind: DexHead, valueHead: String, modifier: Modifier
 /** One Dex Pokémon row: number column, 40 dp sprite, name and symbols, value, then a hairline. */
 @Composable
 internal fun DexPokemonRow(
-    s: Species, valueText: String?, valueLabel: String?, owned: Boolean, onClick: (() -> Unit)?,
+    s: Species, valueText: String?, valueSpoken: String?, owned: Boolean, onClick: (() -> Unit)?,
     modifier: Modifier = Modifier, spriteModifier: Modifier = Modifier, shiny: Boolean = false, note: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier) {
         PokemonListRow(
-            s.num, displayName(s), s.types, s.spriteId, trailingValue = valueText, trailingLabel = valueLabel, onClick = onClick,
+            s.num, displayName(s), s.types, s.spriteId, trailingValue = valueText, trailingSpoken = valueSpoken, onClick = onClick,
             spriteModifier = spriteModifier, owned = owned, note = note, size = RowSize.Dex, shiny = shiny, numberColumn = true,
         )
         PixelDivider()
@@ -87,7 +90,7 @@ private fun DexRowSamples(sort: DexSort) = Column(Modifier.padding(16.dp)) {
             name.lowercase(), num, name, listOf("Dragon", "Ground"), Stats(108, 130, 95, 80, 85, 102), Abilities("sandveil"), name.lowercase(),
             status = "legal", learnset = emptyList(), spriteId = name.lowercase(),
         )
-        DexPokemonRow(sp, "600", "BST", i == 1, {})
+        DexPokemonRow(sp, "600", "BST 600", i == 1, {})
     }
 }
 

@@ -19,7 +19,7 @@ class ChromeCaseTest {
         "$ds/PixelButton.kt" to 0, "$ds/SegmentedControl.kt" to 0, "$ds/PixelSnackbar.kt" to 0, "$ds/EmptyState.kt" to 0,
         "$ds/CalcResultCard.kt" to 0, "$ds/WeaknessGroup.kt" to 0,
         "$ds/PokemonListRow.kt" to 0,
-        "$ds/SectionHeader.kt" to 1, "$ds/SectionCard.kt" to 1, // eyebrows
+        "$ds/SectionHeader.kt" to 1, "$ds/SectionCard.kt" to 1, "$ds/SectionLabel.kt" to 1, // eyebrows
         "$ds/TypeChip.kt" to 1, "$ds/KoVerdictBadge.kt" to 1, "$ds/ThreatMatrixCell.kt" to 1, // short codes
         "feature/home/HomeCards.kt" to 0, "feature/dex/DexScreen.kt" to 0, "feature/dex/DetailTabs.kt" to 0,
         "feature/teams/TeamSheets.kt" to 0, "ui/PokiHelpAppUi.kt" to 0,

@@ -232,10 +232,11 @@ val TERRAIN_SETTERS = mapOf(
     "psychicsurge" to Terrain.PSYCHIC, "mistysurge" to Terrain.MISTY,
 )
 
+/** Abilities that stop any stat drop a foe causes (Showdown). Mirror Armor sends the drop back to the foe. */
+private val DROP_BLOCKERS = setOf("clearbody", "whitesmoke", "fullmetalbody", "mirrorarmor")
+
 /** Abilities that stop the foe's Intimidate (Showdown, Gen 8+). Mirror Armor sends the drop back to the Intimidate user. */
-private val INTIMIDATE_BLOCKERS = setOf(
-    "clearbody", "whitesmoke", "fullmetalbody", "hypercutter", "innerfocus", "oblivious", "owntempo", "scrappy", "mirrorarmor",
-)
+private val INTIMIDATE_BLOCKERS = DROP_BLOCKERS + setOf("hypercutter", "innerfocus", "oblivious", "owntempo", "scrappy")
 
 /**
  * Showdown: the stage changes the foe's Intimidate leaves on a Pokémon with [ability]. Guard Dog turns it into Atk +1,
@@ -247,6 +248,26 @@ fun intimidateBoosts(ability: String?): Map<Stat, Int> = when (ability) {
     "simple" -> mapOf(Stat.ATK to -2)
     "competitive" -> mapOf(Stat.ATK to -1, Stat.SPA to 2)
     else -> mapOf(Stat.ATK to -1)
+}
+
+/** A stat drop a foe forces on a Pokémon: Intimidate (Attack −1 as it comes in) or Snarl (Sp. Atk −1). */
+enum class StatDrop { INTIMIDATE, SNARL }
+
+/**
+ * Showdown: the stage changes a foe's [drop] leaves on a Pokémon with [ability]. Intimidate is [intimidateBoosts]. Snarl is
+ * stopped by Clear Body, White Smoke, Full Metal Body and Mirror Armor; Contrary turns it into SpA +1, Simple doubles it, Defiant
+ * answers the drop with Atk +2 and Competitive with SpA +2. The Intimidate-only blockers and Guard Dog don't touch it.
+ */
+fun statDropBoosts(drop: StatDrop, ability: String?): Map<Stat, Int> = when (drop) {
+    StatDrop.INTIMIDATE -> intimidateBoosts(ability)
+    StatDrop.SNARL -> when (ability) {
+        in DROP_BLOCKERS -> emptyMap()
+        "contrary" -> mapOf(Stat.SPA to 1)
+        "simple" -> mapOf(Stat.SPA to -2)
+        "defiant" -> mapOf(Stat.SPA to -1, Stat.ATK to 2)
+        "competitive" -> mapOf(Stat.SPA to 1)
+        else -> mapOf(Stat.SPA to -1)
+    }
 }
 
 /** Chlorophyll, Swift Swim, Sand Rush and Slush Rush double Speed in their weather. */
