@@ -3,7 +3,6 @@ package app.pokihelp.feature.teams.page
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,8 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.pokiColors
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PixelShapes
@@ -104,8 +104,8 @@ internal fun SheetHeader(
             if (plan.sprite) SpriteSlot(look.spriteId, look.types.first(), Sprites.inline, shiny = look.shiny, contentDescription = null)
             FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))
             if (mega != null && held != null) CompactToggle(mega.on, megaWords, toggleMega) { ItemTile(held, megaTypes[held], size = 24.dp) }
-            if (own) PixelIconButton(appIconVector(IconMeaning.Shiny, onGold = shinyOn), "Shiny", { onShiny(!shinyOn) }, selected = shinyOn, boxed = false)
-            if (own) UndoButton(canUndo, onUndo)
+            if (own) CompactToggle(shinyOn, "Shiny", { onShiny(!shinyOn) }) { PixelImage(appIconVector(IconMeaning.Shiny, onGold = shinyOn), targetDp = 24.dp, contentDescription = null) }
+            if (own) UndoButton(canUndo, onUndo, tile = HEADER_TILE)
             if (own) PixelIconButton(PixelIcons.more, "More for $baseName", onMore, boxed = false)
           }
         } else {
@@ -130,17 +130,22 @@ internal fun SheetHeader(
     if (asking && mega != null) ActionSheet("Which Mega?", mega.stones.map { stone -> SheetAction(megaName(stone), PixelIcons.sparkle) { onMega(stone) } }, { asking = false })
 }
 
-/** The compact header's Mega toggle: a 48dp target; on it takes the gold fill and ink edge a selected icon button has. */
+/**
+ * The compact header's Mega and Shiny toggles: a [HEADER_TILE] tile like Undo beside them, in a 48dp target. On, the tile takes
+ * the gold fill and ink edge of a selected icon button; off, it is the plain tile. (Full 48dp blocks looked far too heavy.)
+ */
 @Composable
 private fun CompactToggle(selected: Boolean, words: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(48.dp).toggleable(selected, role = Role.Checkbox, onValueChange = { onClick() })
-            .semantics { contentDescription = words }
-            .then(if (selected) Modifier.background(c.primaryContainer, PixelShapes.c4) else Modifier),
-        contentAlignment = Alignment.Center,
+    PixelSurface(
+        Modifier.semantics { contentDescription = words },
+        shape = PixelShapes.c4, color = if (selected) c.primaryContainer else MaterialTheme.pokiColors.tileFill, contentColor = c.onSurface,
+        shadow = 2.dp, onClick = onClick, role = Role.Checkbox, tileHeight = HEADER_TILE, tileWidth = HEADER_TILE, toggleState = ToggleableState(selected),
     ) {
         if (selected) SelectedEdge(PixelShapes.c4)
-        content()
+        Box(Modifier.align(Alignment.Center)) { content() }
     }
 }
+
+/** The compact header's button tiles (Mega, Shiny, Undo): smaller than the 48dp default; each tap target stays 48dp. */
+private val HEADER_TILE = 36.dp

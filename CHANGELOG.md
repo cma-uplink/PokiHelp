@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.1
+- The stats in the team editor now look like the Pokémon page: Base on the left, the Level 50 value on the right, and coloured bars for Stat Points and nature with ▲ or ▼ and a key. Pick a stat, then set its Stat Points with the slider below. Stat Points sliders are green everywhere now, the same green as on the bars.
+- The Mega and Shiny buttons at the top of the team editor are smaller, the same size as Undo.
+- A tab opened from another screen (for example Open in calc) now has a back arrow at the top that returns you to where you were.
+
 ## 0.19.0
 - Vs the meta is easier to use. Tap Change to pick any Pokémon or one from your teams. It starts from today's most-used set, and you can turn each move on or off. Each threat shows the best of your moves that are on.
 - Find by matchup now starts with "Which Pokémon gives you trouble?". Pick one, or tap one of today's top threats, and the app fills in the types it attacks with. Your own Pokémon come first. Picking types by hand is still there under "Pick types instead".

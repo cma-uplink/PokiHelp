@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.inset
@@ -82,7 +83,7 @@ internal fun sliderKeyValue(key: Key, value: Int, max: Int, rtl: Boolean): Int? 
  */
 @Composable
 // [height] below 48dp (the calc's compact rows): Compose's touch-target expansion still gives the pointer input 48dp.
-internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier, height: Dp = 48.dp) {
+internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier, height: Dp = 48.dp, fill: Color = Color.Unspecified) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -124,7 +125,7 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
         val b = round(PixelLines.outline.toPx()).coerceAtLeast(1f)
         val ring = round(PixelLines.focus.toPx()).coerceAtLeast(1f)
         val f = spFraction(value, max)
-        val v = ext.value
+        val v = if (fill != Color.Unspecified) fill else ext.value // Stat Points sliders pass the green their bar part uses
         val t = ext.track
         val tick = ext.cardFill
         inset(0f, trackTop, 0f, size.height - trackTop - trackH) {

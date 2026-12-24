@@ -44,7 +44,7 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.designsystem.forLabel
+import androidx.compose.foundation.layout.heightIn
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
@@ -71,6 +71,11 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.statMark
+import app.pokihelp.feature.dex.StatBlock
+import app.pokihelp.feature.dex.statName
+import app.pokihelp.feature.dex.statRows
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.ownedBuildActions
@@ -288,21 +293,19 @@ internal fun ColumnScope.PokemonSheetContent(
             }
         }, Role.Checkbox)
     }
+    // The Pokémon page's stat block (base, Stat Points, nature up and down in colour), then one slider for the stat picked above it.
     PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        StatBlock(statRows(view.form ?: species, slot.sp, slot.nature.plus, slot.nature.minus, state.rules.maxSpPerStat))
+        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             PixelText("Stat Points")
             Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.numberDense)
         }
-        // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
-        Column {
-            Stat.entries.forEach { stat -> SpSlider(stat.short, slot.sp[stat], { actions.onSp(index, stat, it) }, max = state.rules.maxSpPerStat, height = 40.dp) }
-        }
-    }
-    view.stats?.let { stats ->
-        PixelCard {
-            PixelText("Level ${state.rules.level}", style = MaterialTheme.pokiType.label.forLabel("Level ${state.rules.level}"))
-            StatGrid(stats, slot.nature)
-        }
+        var spStat by rememberSaveable(index) { mutableStateOf(Stat.HP) }
+        SegmentedControl(
+            Stat.entries.map { it.short + statMark(it, slot.nature.plus, slot.nature.minus) }, spStat.ordinal, { spStat = Stat.entries[it] }, Modifier.fillMaxWidth(),
+            contentDescriptions = Stat.entries.map(::statName),
+        )
+        SpSlider("SP", slot.sp[spStat], { actions.onSp(index, spStat, it) }, Modifier.heightIn(min = 48.dp), max = state.rules.maxSpPerStat)
     }
     if (EDITOR_BRAIN_READY && data != null) SlotTipsCard(data, state, index, actions)
     }

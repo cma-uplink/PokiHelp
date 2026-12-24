@@ -532,6 +532,8 @@ fun PokiHelpAppUi(
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 topBar = {
+                    // Through the back dispatcher, so a screen's BackHandler (e.g. a discard prompt) sees the arrow too.
+                    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                     if (tab != null) MainTopBar(
                         title = tab.title, format = format, regulation = data?.regulation?.removePrefix("Reg "),
                         onSearch = { nav.navigate(Routes.SEARCH) { launchSingleTop = true } },
@@ -540,6 +542,10 @@ fun PokiHelpAppUi(
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                         foldTitles = tabs.map { it.title }, help = topBarHelp.current, more = topBarMore.current,
+                        // A tab a handoff pushed on top (Open in calc...) shows a back arrow to the screen it came from.
+                        onBack = if (isPushedTabCopy(route, nav.previousBackStackEntry?.destination?.route, tabRoutes)) {
+                            { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
+                        } else null,
                     ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
@@ -576,8 +582,6 @@ fun PokiHelpAppUi(
                             Routes.MOVE -> "Move"
                             else -> "Regulation"
                         }
-                        // Through the back dispatcher, so a screen's BackHandler (e.g. a discard prompt) sees the arrow too.
-                        val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
                         SubTopBar(subTitle, titleIconFor(route), topBarHelp.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
@@ -964,9 +968,12 @@ internal fun barActions(tab: BarTab, help: Boolean = true): List<String> = when 
     else -> listOfNotNull("help".takeIf { help }, "search")
 }
 
-/** The bars of all top-level tabs (Home first), with the actions each can show; [MainTopBar] and its test both build the list here. */
-internal fun topBarSpecs(tabTitles: List<String>, titleDp: (String) -> Float): List<TopBarSpec> =
-    tabTitles.mapIndexed { i, t -> TopBarSpec(titleDp(t), barActions(BarTab.entries[i]).size) }
+/**
+ * The bars of all top-level tabs (Home first), with the actions each can show; [MainTopBar] and its test both build the list here.
+ * [backOn] is the tab drawn as a pushed copy (a handoff put it on top): its back arrow is one more 48dp target.
+ */
+internal fun topBarSpecs(tabTitles: List<String>, backOn: BarTab? = null, titleDp: (String) -> Float): List<TopBarSpec> =
+    tabTitles.mapIndexed { i, t -> TopBarSpec(titleDp(t), barActions(BarTab.entries[i]).size + (if (BarTab.entries[i] == backOn) 1 else 0)) }
 
 /** The pill's text and whether it keeps its chevron, chosen once from the tightest bar so every tab reads alike. */
 internal fun pillFor(format: BattleFormat, regulation: String?, pad: Float, availableDp: Float, bars: List<TopBarSpec>, labelDp: (String) -> Float): Pair<String, Boolean> {
@@ -996,6 +1003,7 @@ private fun MainTopBar(
     foldTitles: List<String>, // every tab's title, Home first: the pill is chosen from the tightest bar
     help: HelpTopic? = null,
     more: MoreAction? = null,
+    onBack: (() -> Unit)? = null, // set on a pushed tab copy: draws the back arrow, counted as one more 48dp target
 ) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.pokiType
@@ -1006,11 +1014,14 @@ private fun MainTopBar(
     val pad = screenPadding()
     BoxWithConstraints {
         // One answer for all tabs, from the tightest bar: the narrow window shortens the pill, then drops its chevron.
-        val bars = topBarSpecs(foldTitles) { textWidth(it, type.title).value }
+        val bars = topBarSpecs(foldTitles, barTab.takeIf { onBack != null }) { textWidth(it, type.title).value }
         val (pillText, chevron) = pillFor(format, regulation, pad.value, maxWidth.value, bars) { textWidth(it, type.label).value }
         val drawn = barActions(barTab, help = help != null) // what this bar draws: the one list the width model counts
         PixelTopAppBar(
             title = title, help = help.takeIf { "help" in drawn },
+            navigationIcon = onBack?.let { back ->
+                { PixelIconButton(PixelIcons.back, "Back", back, Modifier.padding(start = (pad - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) }
+            },
             titleEnd = {
                 PixelSurface(
                     Modifier.semantics(mergeDescendants = true) {

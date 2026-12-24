@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelShapes
@@ -30,19 +31,21 @@ const val HISTORY_READY = true
 
 /** The team page bar's Undo. */
 @Composable
-internal fun UndoButton(canUndo: Boolean, onUndo: () -> Unit) = ArtButton(HistoryIcons.undo, "Undo", canUndo, onUndo)
+/** [tile] is the drawn tile; the tap target stays 48dp. The editor header passes a smaller tile so its row of buttons stays light. */
+internal fun UndoButton(canUndo: Boolean, onUndo: () -> Unit, tile: Dp = Dp.Unspecified) = ArtButton(HistoryIcons.undo, "Undo", canUndo, onUndo, tile)
 
 /**
  * [app.pokihelp.core.designsystem.components.PixelIconButton]'s tile for art that keeps its own colours (PixelIcon would
  * tint it flat): 36dp tile in a 48dp target, 24dp glyph at a whole-number scale, 38% alpha and "unavailable" when off.
  */
 @Composable
-private fun ArtButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+private fun ArtButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit, tile: Dp = Dp.Unspecified) {
+    val tileSide = if (tile != Dp.Unspecified) tile else LocalDenseTokens.current.iconTile
     val c = MaterialTheme.colorScheme
     PixelSurface(
         Modifier.semantics { contentDescription = if (enabled) label else "$label, unavailable" },
         shape = PixelShapes.c4, color = MaterialTheme.pokiColors.tileFill, contentColor = c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled, tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, tileHeight = tileSide, tileWidth = tileSide,
     ) {
         val density = LocalDensity.current
         val artPx = icon.viewportWidth.toInt()
@@ -53,5 +56,5 @@ private fun ArtButton(icon: ImageVector, label: String, enabled: Boolean, onClic
     }
 }
 
-@Preview(showBackground = true) @Composable private fun UndoLight() = PokiHelpTheme(darkTheme = false) { Surface { UndoButton(true) {} } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun UndoDark() = PokiHelpTheme(darkTheme = true) { Surface { UndoButton(false) {} } }
+@Preview(showBackground = true) @Composable private fun UndoLight() = PokiHelpTheme(darkTheme = false) { Surface { UndoButton(true, {}) } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun UndoDark() = PokiHelpTheme(darkTheme = true) { Surface { UndoButton(false, {}) } }
