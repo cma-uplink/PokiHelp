@@ -20,8 +20,11 @@ internal class Stance(
     val behind: Cel.() -> Unit = {}, val front: Cel.() -> Unit = {},
 )
 
-/** One step of a loop: the lantern swings [sway] units, its flame burns at [flame], the tassel drops [bob] units and the scout hops [hop]. */
-internal class Beat(val sway: Float = 0f, val flame: Float = 1f, val bob: Float = 0f, val hop: Float = 0f)
+/**
+ * One step of a loop: the lantern swings [sway] units, its flame burns at [flame], the tassel drops [bob] units and the scout hops
+ * [hop]. [feet] steps the boots (see [cloak]); null leaves them standing.
+ */
+internal class Beat(val sway: Float = 0f, val flame: Float = 1f, val bob: Float = 0f, val hop: Float = 0f, val feet: FloatArray? = null)
 
 private val LAMP_HANG = Lamp(84f, 73.5f, Hold.Hang)
 private val LAMP_UP = Lamp(84f, 31.5f, Hold.Lift)
@@ -36,6 +39,17 @@ private val SWAY = listOf(Beat(), Beat(2f, .85f, 2f), Beat(0f, 1.15f, -1.5f), Be
 
 /** A short loop for lanterns held up or set down: the flame flickers and the tassel bounces. */
 private val FLICKER = listOf(Beat(), Beat(0f, .8f, 2.5f), Beat(0f, 1.2f, -1f))
+
+/**
+ * A walk to the right: boots together with the lantern swung back, the left boot stepping up and forward as the body bobs up, boots
+ * together with the lantern swung forward, then the right boot's step.
+ */
+private val WALK = listOf(
+    Beat(-2.5f, 1f, 0f, 0f, floatArrayOf(-2f, 0f, 2f, 0f)),
+    Beat(0f, 1.15f, 3f, 2f, floatArrayOf(1f, -5f, 0f, 0f)),
+    Beat(2.5f, .9f, -1f, 0f, floatArrayOf(-2f, 0f, 2f, 0f)),
+    Beat(0f, 1.15f, 3f, 2f, floatArrayOf(0f, 0f, 3f, -5f)),
+)
 
 /** A hop: up, up a little more with the tassel trailing, then down. */
 private val HOP = listOf(Beat(), Beat(0f, 1.15f, 6f, 4f), Beat(1.5f, 1.25f, 9f, 6f), Beat(-1.5f, .9f, 2f, 2f))
@@ -132,6 +146,8 @@ internal fun stance(pose: BittoPose, frame: Int = 0): Stance {
                 twinkle(72f, 10f, r); twinkle(93f, 44f + f, if (f == 1) 2.5f else 3f)
             },
         )
+        // Eyes on the way ahead, the lantern lighting it and the tassel streaming back.
+        BittoPose.Walking -> Stance(FacePose.Look, Mat.Lamp, Lamp(84f, 60f, Hold.Hang), 20f, 11f, 7f, 14f, beat = WALK[f])
     }
 }
 
@@ -144,7 +160,7 @@ internal fun Cel.bitto(s: Stance, shut: Boolean = false) {
     floorShadow(47f, 92.5f, 28f - b.hop, 3f)
     s.behind(this)
     rise = b.hop
-    cloak()
+    cloak(b.feet)
     s.left?.let { (x, y) -> sleeve(30f, 57f, x, y) }
     hood(s.bendX, s.bendY, s.tipX, s.tipY + b.bob)
     face(s.face, shut, s.mouth)
