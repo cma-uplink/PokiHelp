@@ -24,7 +24,7 @@ enum class BittoPose(val blinks: Boolean = false, val frames: Int) {
     Idle(blinks = true, frames = 4), Happy(frames = 3), Thinking(blinks = true, frames = 2), Sleeping(frames = 2), Error(frames = 2),
     Celebrating(frames = 4), Searching(blinks = true, frames = 4), NoResults(frames = 3), Offline(frames = 2), NoTeams(frames = 2),
     Wave(frames = 4), Surprised(frames = 2), Proud(frames = 3), Worried(frames = 2), Cheering(frames = 4), Confused(frames = 3), Yawn(frames = 3),
-    Determined(frames = 3),
+    Determined(frames = 3), Walking(frames = 4),
 }
 
 /**

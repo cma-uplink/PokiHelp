@@ -122,6 +122,7 @@ class BittoTest {
             BittoPose.Sleeping to Mat.GemGrey, BittoPose.Offline to Mat.GemGrey,
             BittoPose.Wave to Mat.GemGold, BittoPose.Proud to Mat.GemGold, BittoPose.Confused to Mat.GemGold, BittoPose.Determined to Mat.GemGold,
             BittoPose.Surprised to Mat.Lamp, BittoPose.Cheering to Mat.Lamp, BittoPose.Worried to Mat.Blush, BittoPose.Yawn to Mat.GemGrey,
+            BittoPose.Walking to Mat.Lamp,
         )
         assertEquals(BittoPose.entries.toSet(), moods.keys)
         for (f in frames) {

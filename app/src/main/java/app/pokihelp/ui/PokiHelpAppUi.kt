@@ -395,7 +395,7 @@ fun PokiHelpAppUi(
     }
     // The activity's owner (outside the NavHost): Calc's view model lives here, so the Calc tab and a Calc pushed by a handoff share it.
     val appVmOwner = checkNotNull(LocalViewModelStoreOwner.current) { "PokiHelpAppUi needs a ViewModelStoreOwner" }
-    val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = false) }) } })
+    val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = true) } /* every launch asks update.json (one small file), so a new release shows at once */) } })
     val settingsVm: SettingsViewModel = viewModel(
         factory = viewModelFactory {
             initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow, container.sprites::stop, container::syncNotifyJobs, container::resetAlertState) }
