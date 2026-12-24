@@ -41,7 +41,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,7 +53,6 @@ import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.meta.BestUsage
 import android.util.Log
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberUpdatedState
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.pro.monthText
@@ -73,13 +71,11 @@ import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.ScaleStep
-import app.pokihelp.core.designsystem.components.CardHeader
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelProgressBar
@@ -106,7 +102,29 @@ import app.pokihelp.feature.speed.Order
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.SpeedOutcome
 import app.pokihelp.core.designsystem.scales
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.art.PixelIcons
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.PixelLines
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.sharedPath
+import app.pokihelp.core.designsystem.components.HelpGlyph
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.bandRect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -114,9 +132,10 @@ import kotlinx.coroutines.withContext
 private val TOPS = listOf(10, 20, 30)
 
 /**
- * P4, route MASS_CALC: one Pokémon against the most used threats, both ways in every row (spec 8.6; 0.21 Part 1). Top to bottom:
- * the answer (who, and the Wins / Even / Losses counts), what it is tested against, the guide until closed, the order and the
- * threats' source line, the rows, then the set note. Flag: [PREP_READY].
+ * P4, route MASS_CALC: one Pokémon against the most used threats, both ways in every row (spec 8.6; 0.21 Part 1; 0.22 wave 1
+ * Part A). Top to bottom: the answer card (who, the Wins / Even / Losses counts, and one row saying what it is tested against,
+ * which opens those settings in a sheet; its title's "?" opens "How to read this"), the order and the threats' source line, one
+ * card per threat, then the set note. Flag: [PREP_READY].
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -147,10 +166,8 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     var onlyName by rememberSaveable { mutableStateOf<String?>(null) } // a Verdict name while a summary count is tapped
     val only = onlyName?.let { n -> Verdict.entries.firstOrNull { it.name == n } }
     var noteOpen by rememberSaveable { mutableStateOf(false) }
-    // The guide shows until closed once: null while the setting is read, so it never flashes for someone who closed it.
-    val guideClosed by container.preferences.vsMetaGuideClosed.collectAsStateWithLifecycle(null)
-    var guideClosedNow by rememberSaveable { mutableStateOf(false) } // hides it at once, even if the write fails
-    val scope = rememberCoroutineScope()
+    var guideOpen by rememberSaveable { mutableStateOf(false) } // "How to read this", from the answer card's "?"
+    var settingsOpen by rememberSaveable { mutableStateOf(false) } // the "Test against" sheet, from the answer card's settings row
     // Who is shown: the picked Pokémon ("t:<team>:<slot>" or "s:<species>"), else where the screen was opened from.
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -199,11 +216,11 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
         contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        // A. The answer first: who, against how many, and how many it wins, ties and loses.
+        // A. The answer first: who, against how many, how many it wins, ties and loses, and (E, folded) what it is tested against.
         item {
           Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             val name = set?.let { s -> data.speciesById[s.side.speciesId]?.let(::displayName) ?: s.side.speciesId }
-            SectionCard(name?.let { vsTopTitle(it, TOPS[top]) }) {
+            SectionCard(name?.let { vsTopTitle(it, TOPS[top]) }, trailing = name?.let { { GuideButton { guideOpen = true } } }) {
                 if (set == null) SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
                 else {
                     SetHeader(data, set.side, set.source, onChange = { choosing = true })
@@ -216,40 +233,13 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                             }
                         }
                     } else if (counting) SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
+                    PixelDivider()
+                    TestAgainstRow(testAgainstSummary(TOPS[top], spreads, intimidate, enabled.size, moves.size)) { settingsOpen = true }
                 }
             }
             // Never inside a card. Only when the set's source differs from the threats' (their line is just above the list).
             set?.let { if (setLineNeeded(it, setUsage, usage)) SetSourceLine(data, it, setUsage) }
           }
-        }
-        // E. What it is tested against, before the results.
-        item {
-            SectionCard("Test against") {
-                SegmentedControl(TOPS.map { "Top $it" }, top, { top = it })
-                SwitchRow("Their top 3 spreads", "Average their 3 most used spreads instead of only the top one.", spreads == 3) { spreads = if (it) 3 else 1 }
-                SwitchRow("Count Intimidate", "Intimidate lowers the Attack of whoever faces it.", intimidate) { intimidate = it }
-                if (set != null) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text("Moves to test", style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
-                    if (moves.isEmpty()) Text("No damaging moves in this set.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else {
-                        // The last enabled move can't be left out, so one move needs no hint.
-                        if (moves.size > 1) Text("Tap a move to leave it out.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        // One face for the whole row: the pixel face only when every move name fits it, else Inter for all.
-                        LabelGroup(moves.map { data.movesById[it]?.name ?: it }) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48 dp target spaces the rows
-                                moves.forEach { id ->
-                                    PixelFilterChip(data.movesById[id]?.name ?: id, id in enabled, { off = (moves.toSet() - toggleMove(enabled, id)).joinToString(",") })
-                                }
-                            }
-                        }
-                    }
-                    skippedMovesLine(data, set.slot)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-            }
-        }
-        // F. How to read a row, until it is closed once.
-        if (hasRows && guideClosed == false && !guideClosedNow) item(key = "vs-meta-guide") {
-            VsMetaGuide(onClose = { guideClosedNow = true; scope.launch { container.preferences.setVsMetaGuideClosed() } })
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -271,11 +261,10 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             rows.isEmpty() -> item { HonestyNote("Nothing to show: this Pokémon or the threats aren't in the current game data.") }
             shown.isEmpty() -> item { HonestyNote(noneOfVerdict(only ?: Verdict.EVEN)) }
             else -> item(key = "vs-meta-results") {
-                // One card for every row, a divider between them; two rows to a line on Expanded, 12 dp apart.
-                PixelCard {
-                    shown.chunked(perRow).forEachIndexed { i, pair ->
-                        if (i > 0) PixelDivider()
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Each threat its own card, Rhythm.block apart; two to a line on Expanded.
+                Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+                    shown.chunked(perRow).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                             pair.forEach { row ->
                                 MassRowCard(data, row, oneMove, Modifier.weight(1f), rankOnly = usage.format?.rankOnly == true) {
                                     // Your attack; the calc's swap shows theirs. A row your moves can't hit opens theirs instead.
@@ -301,6 +290,29 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             }
         }
     }
+    if (guideOpen) VsMetaGuideSheet { guideOpen = false }
+    if (settingsOpen) TestAgainstSheet(onDismiss = { settingsOpen = false }) {
+        SegmentedControl(TOPS.map { "Top $it" }, top, { top = it })
+        SwitchRow("Their top 3 spreads", "Average their 3 most used spreads instead of only the top one.", spreads == 3) { spreads = if (it) 3 else 1 }
+        SwitchRow("Count Intimidate", "Intimidate lowers the Attack of whoever faces it.", intimidate) { intimidate = it }
+        if (set != null) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text("Moves to test", style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+            if (moves.isEmpty()) Text("No damaging moves in this set.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else {
+                // The last enabled move can't be left out, so one move needs no hint.
+                if (moves.size > 1) Text("Tap a move to leave it out.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // One face for the whole row: the pixel face only when every move name fits it, else Inter for all.
+                LabelGroup(moves.map { data.movesById[it]?.name ?: it }) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48 dp target spaces the rows
+                        moves.forEach { id ->
+                            PixelFilterChip(data.movesById[id]?.name ?: id, id in enabled, { off = (moves.toSet() - toggleMove(enabled, id)).joinToString(",") })
+                        }
+                    }
+                }
+            }
+            skippedMovesLine(data, set.slot)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
     if (choosing) SpeciesPickerSheet(
         remember(data) { attackerRoster(data, calcRoster(data)) }, { id -> picked = "s:$id"; choosing = false }, { choosing = false },
         fromTeams = remember(teams, data) { teamPicks(data, teams) }, onPickTeam = { picked = it.key; choosing = false },
@@ -316,6 +328,17 @@ private fun verdictStep(v: Verdict): ScaleStep = MaterialTheme.scales.speed.getV
         Verdict.LOSE -> SpeedOutcome.SLOWER
     },
 )
+
+/**
+ * A threat card's edge: the theme's success green, error red, or a quiet outline for even. Mid tones on purpose: the speed
+ * scale's pastel fill read faint on the card and its ink read near black (device check, 0.22.0).
+ */
+@Composable
+private fun verdictEdgeColor(v: Verdict): Color = when (v) {
+    Verdict.WIN -> MaterialTheme.pokiColors.success
+    Verdict.EVEN -> MaterialTheme.colorScheme.outlineVariant
+    Verdict.LOSE -> MaterialTheme.colorScheme.error
+}
 
 private fun verdictIcon(v: Verdict) = when (v) {
     Verdict.WIN -> PixelIcons.check
@@ -345,11 +368,20 @@ private fun VerdictCount(v: Verdict, n: Int, selected: Boolean, modifier: Modifi
     }
 }
 
-/** "How to read this": a sample row's lines, each with what it means. Its X closes it for good. */
+/** The answer card's "?": no tile, a 48 dp target, the help "?" glyph; spoken "How to read this". */
 @Composable
-private fun VsMetaGuide(onClose: () -> Unit) {
-    PixelCard {
-        CardHeader("How to read this") { PixelIconButton(PixelIcons.cross, "Close the guide", onClose, boxed = false) }
+private fun GuideButton(onClick: () -> Unit) = Box(
+    Modifier.size(48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open", onClick = onClick).semantics { contentDescription = "How to read this" },
+    contentAlignment = Alignment.Center,
+) { PixelIcon(HelpGlyph.question, null, size = Dense.glyphButton) }
+
+/** "How to read this" in a sheet: each sample line of a row (semibold), what it means dim under it. */
+@Composable
+private fun VsMetaGuideSheet(onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = "How to read this") {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
         VS_META_GUIDE.forEach { (sample, meaning) ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 OneLine(sample, fontWeight = FontWeight.SemiBold)
@@ -357,6 +389,35 @@ private fun VsMetaGuide(onClose: () -> Unit) {
             }
         }
     }
+}
+
+/**
+ * The answer card's folded settings: the settings icon, what the list is tested against in one line ([testAgainstSummary]) and a
+ * chevron, 48 dp tall. Tapping opens [TestAgainstSheet].
+ */
+@Composable
+private fun TestAgainstRow(summary: String, onClick: () -> Unit) {
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Change", onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "Test against: " + summary.replace(" · ", ", ") },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelIcon(PixelIcons.settings, null, tint = dim)
+        OneLine(summary, Modifier.weight(1f))
+        // The glyph points right; RTL flips it to point at the trailing edge.
+        PixelIcon(PixelIcons.chevronRight, null, Modifier.graphicsLayer { scaleX = if (rtl) -1f else 1f }, tint = dim)
+    }
+}
+
+/** "Test against" in a sheet: the same controls the card had; each change updates the list behind it at once. */
+@Composable
+private fun TestAgainstSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = PixelBottomSheet(onDismiss, title = "Test against") {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap), content = content,
+    )
 }
 
 /** The text rule: one line, shrinking to the caption size, then "…". */
@@ -424,13 +485,15 @@ private fun moveText(data: GameData, cell: CalcCell?): String? =
     cell?.let { (data.movesById[it.moveId]?.name ?: it.moveId) + it.catch?.let { c -> ", $c" }.orEmpty() }
 
 /**
- * One threat, both ways: sprite, name, usage and the verdict tag; then the "You" line (your best enabled move, its range and KO
- * words), the "Them" line (its best move into you), and who moves first. Tap opens the calc.
+ * One threat, both ways, as its own tappable card (opens the calc) with a thin leading edge in the verdict's tone: sprite, name,
+ * usage and the verdict tag; then the "You" line (your best enabled move, its whole-number range and short hit words), the
+ * "Them" line (its best move into you), and who moves first. TalkBack reads the full ranges and KO sentences.
  */
 @Composable
 private fun MassRowCard(data: GameData, row: MassRow, oneMove: String?, modifier: Modifier, rankOnly: Boolean = false, onClick: () -> Unit) {
     val species = data.speciesById[row.threat.slot.speciesId]
     val verdict = matchupVerdict(row)
+    val step = verdictStep(verdict)
     val myMove = moveText(data, row.myHit)
     val theirMove = moveText(data, row.theirHit)
     val myRange = row.myHit?.let { formatRange(it.minPercent, it.maxPercent) }
@@ -444,52 +507,121 @@ private fun MassRowCard(data: GameData, row: MassRow, oneMove: String?, modifier
         append(speedWords(row.speed).replace(" · ", ", "))
         append(". Opens in the calc.")
     }
-    Column(
-        modifier.heightIn(min = 72.dp).pixelClickable(role = Role.Button, onClickLabel = "Open in the calc", onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = spoken }.padding(vertical = 8.dp),
+    val pad = Spacing.md
+    PixelCard(
+        modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+        onClick = onClick, contentPadding = PaddingValues(0.dp), contentGap = 0.dp,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-            species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, contentDescription = null) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(breakAfterHyphen(row.threat.label)) }
-                            append("  ")
-                            // 1.em so the rank shrinks with the name under autoSize.
-                            withStyle(MaterialTheme.pokiType.numberDense.toSpanStyle().copy(fontSize = 1.em, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                                append(vsMetaRankText(row.threat.mon, rankOnly))
-                            }
-                        },
-                        // One line (gate follow-up: it wrapped at 360 dp x 1.3): shrink to the caption size, then "…".
-                        Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize, maxFontSize = MaterialTheme.pokiType.body.fontSize, stepSize = 0.5.sp),
-                    )
-                    StatusBadge(verdictTag(verdict), verdictIcon(verdict), verdictStep(verdict))
-                }
-                SideLine("You", myMove ?: myNoHit, myRange, row.myHit?.let { koWords(it) })
-                SideLine("Them", theirMove ?: THEIR_NO_HIT, theirRange, row.theirHit?.let { koWords(it) })
-                SpeedLine(row.speed)
+        Column(
+            Modifier.fillMaxWidth().verdictEdge(verdictEdgeColor(verdict)).padding(start = VERDICT_EDGE + pad, top = Spacing.sm, end = pad, bottom = Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, contentDescription = null) }
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(breakAfterHyphen(row.threat.label)) }
+                        append("  ")
+                        // 1.em so the rank shrinks with the name under autoSize.
+                        withStyle(MaterialTheme.pokiType.numberDense.toSpanStyle().copy(fontSize = 1.em, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                            append(vsMetaRankText(row.threat.mon, rankOnly))
+                        }
+                    },
+                    // One line (gate follow-up: it wrapped at 360 dp x 1.3): shrink to the caption size, then "…".
+                    Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize, maxFontSize = MaterialTheme.pokiType.body.fontSize, stepSize = 0.5.sp),
+                )
+                StatusBadge(verdictTag(verdict), verdictIcon(verdict), step)
+            }
+            SideLine("You", myMove ?: myNoHit, row.myHit?.let { "${rowRange(it.minPercent, it.maxPercent)} · ${koShort(it)}" })
+            SideLine("Them", theirMove ?: THEIR_NO_HIT, row.theirHit?.let { "${rowRange(it.minPercent, it.maxPercent)} · ${koShort(it)}" })
+            SpeedLine(row.speed)
+        }
+    }
+}
+
+/** How wide a threat card's verdict edge is. */
+private val VERDICT_EDGE = 4.dp
+
+/**
+ * The verdict's tone as a [VERDICT_EDGE] line down the leading side of a card's face, the card's full height: drawn inside the
+ * 1 dp outline and clipped to the card's stepped corners (RTL mirrors it). Not the Hero band: a tappable card keeps its slab.
+ */
+private fun Modifier.verdictEdge(color: Color): Modifier = drawBehind {
+    val b = PixelLines.outline.toPx()
+    clipPath(PixelShapes.c8.sharedPath(size, density, inset = b)) {
+        val r = bandRect(size, VERDICT_EDGE.toPx(), b, layoutDirection == LayoutDirection.Rtl)
+        drawRect(color, topLeft = r.topLeft, size = r.size)
+    }
+}
+
+/** "You" or "Them" in a narrow column, then the move with "53–62% · 2 hits" on its right ([MoveAndHits]). */
+@Composable
+private fun SideLine(who: String, move: String, right: String?) {
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
+        Text(who, Modifier.widthIn(min = 40.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = dim, maxLines = 1, softWrap = false)
+        MoveAndHits(move, if (right == null) dim else Color.Unspecified, right, Modifier.weight(1f))
+    }
+}
+
+/**
+ * The move, and the damage and hits on the right of the same line; when both don't fit at full size ([hitsDrop]), the right
+ * side drops under the move, trailing-aligned, so the move never squeezes. One face (body) for the whole line; the range is
+ * semibold, the hit words dim. Measured in layout with a [rememberTextMeasurer], no subcomposition.
+ */
+@Composable
+private fun MoveAndHits(move: String, moveColor: Color, right: String?, modifier: Modifier) {
+    val style = MaterialTheme.pokiType.body
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    val rightText = right?.let { r ->
+        buildAnnotatedString {
+            val cut = r.indexOf(" · ").let { if (it < 0) r.length else it }
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(r.substring(0, cut)) }
+            withStyle(SpanStyle(color = dim)) { append(r.substring(cut)) }
+        }
+    }
+    val measurer = rememberTextMeasurer()
+    Layout(
+        content = {
+            OneLine(move, color = moveColor)
+            if (rightText != null) Text(
+                rightText, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+            )
+        },
+        modifier,
+    ) { measurables, constraints ->
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
+        val loose = Constraints(maxWidth = width)
+        if (rightText == null || measurables.size < 2) {
+            val m = measurables[0].measure(loose)
+            return@Layout layout(width, m.height) { m.placeRelative(0, 0) }
+        }
+        val gap = Spacing.sm.roundToPx()
+        val moveWidth = measurer.measure(move, style, maxLines = 1, softWrap = false).size.width
+        val rightWidth = measurer.measure(rightText, style, maxLines = 1, softWrap = false).size.width
+        if (!hitsDrop(width, moveWidth, rightWidth, gap)) {
+            val r = measurables[1].measure(loose)
+            val m = measurables[0].measure(Constraints(maxWidth = (width - r.width - gap).coerceAtLeast(0)))
+            val h = maxOf(m.height, r.height)
+            layout(width, h) {
+                m.placeRelative(0, (h - m.height) / 2)
+                r.placeRelative(width - r.width, (h - r.height) / 2)
+            }
+        } else {
+            val m = measurables[0].measure(loose)
+            val r = measurables[1].measure(loose)
+            layout(width, m.height + r.height) {
+                m.placeRelative(0, 0)
+                r.placeRelative(width - r.width, m.height)
             }
         }
     }
 }
 
-/** "You" or "Them" in a narrow column, then the move and its range on one line and the KO words under the move. */
-@Composable
-private fun SideLine(who: String, move: String, range: String?, ko: String?) {
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-        Text(who, Modifier.widthIn(min = 40.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = dim, maxLines = 1, softWrap = false)
-        Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                OneLine(move, Modifier.weight(1f), color = if (range == null) dim else Color.Unspecified)
-                if (range != null) Text(range, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-            }
-            ko?.let { OneLine(it, color = dim) }
-        }
-    }
-}
+/** Whether a row's damage and hits drop under the move: the move at full size, the gap and the right side don't fit in [available]. */
+internal fun hitsDrop(available: Int, moveWidth: Int, rightWidth: Int, gap: Int): Boolean = moveWidth + gap + rightWidth > available
 
 /** Who moves first, with both Speeds, beside the speed scale's mark. */
 @Composable

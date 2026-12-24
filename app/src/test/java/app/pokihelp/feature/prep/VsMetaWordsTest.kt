@@ -99,11 +99,52 @@ class VsMetaWordsTest {
         assertTrue("% of their HP" in guide && "% of your HP" in guide)
     }
 
+    // Part A3: the guide's samples read like the new rows (whole-number ranges, short hit words on the same line).
+    @Test fun theGuideSamplesMatchTheRows() {
+        val samples = VS_META_GUIDE.map { it.first }
+        assertTrue("You  Giga Impact  ${rowRange(45.2, 53.1)} · ${koShort(cell(2))}" in samples)
+        assertTrue("Them  Earthquake  ${rowRange(30.1, 35.6)} · ${koShort(cell(3))}" in samples)
+        assertTrue(koShort(cell(1, 0.75)) in samples)
+        assertTrue(koShort(cell(null)) in samples)
+        assertTrue(samples.none { "KO in" in it }) // the long words are TalkBack's now
+    }
+
     @Test fun summaryWords() {
         assertEquals("Pidgeot vs the top 10", vsTopTitle("Pidgeot", 10))
         assertEquals(listOf("Win", "Wins", "Even", "Loss", "Losses"),
             listOf(verdictCountLabel(Verdict.WIN, 1), verdictCountLabel(Verdict.WIN, 3), verdictCountLabel(Verdict.EVEN, 1), verdictCountLabel(Verdict.LOSE, 1), verdictCountLabel(Verdict.LOSE, 0)))
         assertEquals("Losses only", verdictFilterLabel(Verdict.LOSE))
         assertEquals("No wins against these threats.", noneOfVerdict(Verdict.WIN))
+    }
+
+    // 0.22 wave 1, Part A2: the folded settings row says what the list is tested against in one line.
+    @Test fun testAgainstSummaryWords() {
+        assertEquals("Top 10 · 1 spread · Intimidate · 4 moves", testAgainstSummary(10, 1, true, 4, 4))
+        assertEquals("Top 20 · 3 spreads · Intimidate · 4 moves", testAgainstSummary(20, 3, true, 4, 4))
+        assertEquals("Top 30 · 1 spread · No Intimidate · 4 moves", testAgainstSummary(30, 1, false, 4, 4))
+        assertEquals("Top 10 · 1 spread · Intimidate · 3 of 4 moves", testAgainstSummary(10, 1, true, 3, 4))
+        assertEquals("Top 10 · 1 spread · Intimidate · 1 of 4 moves", testAgainstSummary(10, 1, true, 1, 4))
+        assertEquals("Top 10 · 1 spread · Intimidate · 1 move", testAgainstSummary(10, 1, true, 1, 1))
+        assertEquals("Top 10 · 3 spreads · No Intimidate · 2 moves", testAgainstSummary(10, 3, false, 2, 2))
+        assertEquals("Top 10 · 1 spread · Intimidate · No moves", testAgainstSummary(10, 1, true, 0, 0))
+    }
+
+    // Part A3: ranges in rows are whole numbers, each end rounded half up, with formatRange's en dash.
+    @Test fun rowRangeIsWholeNumbers() {
+        assertEquals("53–62%", rowRange(52.5, 62.3))
+        assertEquals("53–63%", rowRange(52.5, 62.5))
+        assertEquals("45–53%", rowRange(45.2, 53.1))
+        assertEquals("0–1%", rowRange(0.0, 0.6))
+        assertEquals("96–114%", rowRange(96.4, 113.5))
+        assertEquals("100–100%", rowRange(99.5, 100.0))
+    }
+
+    @Test fun koShortWords() {
+        assertEquals("1 hit", koShort(cell(1)))
+        assertEquals("2 hits", koShort(cell(2)))
+        assertEquals("75.0% for 1 hit", koShort(cell(1, 0.75)))
+        assertEquals("12.5% for 3 hits", koShort(cell(3, 0.125)))
+        assertEquals("99.9% for 2 hits", koShort(cell(2, 0.9999)))
+        assertEquals("5+ hits", koShort(cell(null)))
     }
 }
