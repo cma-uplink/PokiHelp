@@ -49,6 +49,16 @@ private fun ByteArray.startsWith(sig: ByteArray) = size >= sig.size && copyOf(si
 
 /** Saved Pokémon pictures under [dir] (`noBackupFilesDir/sprites`, which the system never clears and Auto Backup skips): `<set>/<id>.<ext>` plus `<set>/missing.txt`. */
 class SpriteStore(private val dir: File) {
+    /**
+     * Saved ids per set: read from disk once per set (the app start [warm]s them off the main thread), then kept in step by
+     * [save]. Coil maps every sprite request on the main thread, so [localFile] answers from here instead of a file check.
+     */
+    private val savedCache = ConcurrentHashMap<SpriteSet, MutableSet<String>>()
+    private fun savedSet(set: SpriteSet): MutableSet<String> = savedCache.computeIfAbsent(set) { concurrentSet(savedIds(it)) }
+
+    /** Reads every set's saved ids; call off the main thread. */
+    fun warm() { SpriteSet.entries.forEach(::savedSet) }
+
     fun file(set: SpriteSet, id: String): File {
         require(isSafeSpriteId(id)) { "unsafe sprite id" }
         return File(dir, "${set.folder}/$id.${set.ext}")
@@ -62,7 +72,7 @@ class SpriteStore(private val dir: File) {
         if (parts.size != 2) return null
         val set = SpriteSet.entries.firstOrNull { it.folder == parts[0] } ?: return null
         val id = parts[1].removeSuffix(".${set.ext}").takeIf { it != parts[1] && isSafeSpriteId(it) } ?: return null
-        return file(set, id).takeIf { it.isFile }
+        return file(set, id).takeIf { id in savedSet(set) }
     }
     private fun folder(set: SpriteSet) = File(dir, set.folder)
     private fun missingFile(set: SpriteSet) = File(dir, "${set.folder}/missing.txt")
@@ -107,7 +117,7 @@ class SpriteStore(private val dir: File) {
         return try {
             target.parentFile?.mkdirs()
             FileOutputStream(part).use { it.write(bytes); it.fd.sync() } // on disk before the rename, so a power cut never leaves a truncated .png
-            part.renameTo(target).also { if (it) forgetMissing(set, id) else part.delete() }
+            part.renameTo(target).also { if (it) { savedSet(set) += id; forgetMissing(set, id) } else part.delete() }
         } catch (e: IOException) {
             part.delete()
             false

@@ -10,6 +10,7 @@ class AppNameTest {
     private val oldName = Regex("""pokihelp|14bit[ _-]?arena""", RegexOption.IGNORE_CASE)
     private val allowed = listOf(
         """\bapp\.pokihelp(\.\w+)+""", """package app\.pokihelp\b""", """targetPackage="app\.pokihelp"""", // package id, in code and manifests
+        """app/pokihelp/[\w/$*]*""", // class paths in the baseline profile rules (src/main/baseline-prof.txt)
         """cma-uplink/PokiHelp\b""", """"cma-uplink", "PokiHelp"""", // the repository and its URLs
         "pokihelp-teams-backup", // backup format id: old backups must still open
         """\bPokiHelp(App|AppUi|Theme)\b""", """Theme\.PokiHelp\b""", // class and theme names, never shown

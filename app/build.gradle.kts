@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.baselineprofile)
 }
 
 // Bump this to publish an update; the release tag must be "v" + this value.
@@ -73,6 +74,14 @@ android {
     }
 }
 
+// The release APK carries a baseline profile (assets/dexopt/baseline.prof) and profileinstaller compiles it on sideloaded
+// installs too. The rules come from src/main/baseline-prof.txt and, once generated on a device, src/release/generated/
+// baselineProfiles (see baselineprofile/README.md). A normal build never generates: it needs no device.
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+}
+
 // ./gradlew testDebugUnitTest -PregenIcons rewrites the generated launcher and splash drawables (IconXmlTest).
 tasks.withType<Test>().configureEach { systemProperty("regenIcons", providers.gradleProperty("regenIcons").isPresent) }
 
@@ -93,6 +102,9 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.play.services.code.scanner) // approved: QR scanning without the camera permission
     implementation(libs.glance.appwidget) // approved: the home-screen widget
+    implementation(libs.profileinstaller) // approved (0.20): installs the baseline profile on sideloaded APKs
+    implementation(libs.work.runtime) // not new: Glance's own WorkManager, declared for PokiHelpApp's on-demand setup
+    baselineProfile(project(":baselineprofile"))
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.junit)

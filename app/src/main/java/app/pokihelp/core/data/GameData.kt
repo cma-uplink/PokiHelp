@@ -4,17 +4,25 @@ import app.pokihelp.core.domain.Stat
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import java.io.InputStream
 
 val GameJson = Json { ignoreUnknownKeys = true }
 
-fun parseGameData(text: String): GameData = GameJson.decodeFromString(GameData.serializer(), text).let { d ->
-    d.copy(
-        moves = d.moves.map { it.copy(desc = withPokemonAccent(it.desc)) },
-        abilities = d.abilities.map { it.copy(desc = withPokemonAccent(it.desc)) },
-        items = d.items.map { it.copy(desc = withPokemonAccent(it.desc)) },
-    )
-}
+fun parseGameData(text: String): GameData = withAccents(GameJson.decodeFromString(GameData.serializer(), text))
+
+/** Straight from the stream, so the 600 KB file is never held as one String as well. Closes [input]. */
+@OptIn(ExperimentalSerializationApi::class)
+fun parseGameData(input: InputStream): GameData = input.use { withAccents(GameJson.decodeFromStream(GameData.serializer(), it)) }
+
+// Only entries whose text changes are copied ([withPokemonAccent] returns the same String when there is nothing to change).
+private fun withAccents(d: GameData): GameData = d.copy(
+    moves = d.moves.map { m -> withPokemonAccent(m.desc).let { if (it === m.desc) m else m.copy(desc = it) } },
+    abilities = d.abilities.map { a -> withPokemonAccent(a.desc).let { if (it === a.desc) a else a.copy(desc = it) } },
+    items = d.items.map { i -> withPokemonAccent(i.desc).let { if (it === i.desc) i else i.copy(desc = it) } },
+)
 
 private val POKEMON_WORD = Regex("\\bPokemon\\b")
 

@@ -13,8 +13,9 @@ import app.pokihelp.core.data.sprites.SpriteFileMapper
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import androidx.work.Configuration
 
-class PokiHelpApp : Application(), SingletonImageLoader.Factory {
+class PokiHelpApp : Application(), SingletonImageLoader.Factory, Configuration.Provider {
     lateinit var container: AppContainer
         private set
 
@@ -27,6 +28,9 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Game data starts loading now, off the main thread, so it is usually ready by the first frame. The view model's
+        // load() then returns this copy (or waits for it) instead of parsing again.
+        container.appScope.launch(Dispatchers.IO) { runCatching { container.repository.load() } }
         // The after-update notice compares against this, so a downgrade or reinstall never posts one.
         versionBefore = container.appScope.async { container.preferences.swapLastSeenVersion(BuildConfig.VERSION_CODE) }
         // Painted before the first list needs them, so scrolling never paints one.
@@ -41,6 +45,12 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory {
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
     }
+
+    /**
+     * WorkManager (only Glance uses it) starts on demand from here, on its first use, instead of at every app start: the
+     * manifest removes its startup initializer. Same default configuration that initializer used.
+     */
+    override fun getWorkManagerConfiguration(): Configuration = Configuration.Builder().build()
 
     /** Coil's default loader plus one mapper: saved Pokémon pictures load from disk before the network. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =

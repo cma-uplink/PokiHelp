@@ -1,0 +1,32 @@
+# Wardeko's own startup and common-screen code, compiled ahead of time on install (0.20). Hand-written by package; the
+# generator in baselineprofile/ records a precise profile into src/release/generated/baselineProfiles, merged with this one.
+# The libraries (Compose, Coil, OkHttp, kotlinx) ship their own rules.
+
+# Start: application, activity, wiring, data loading and parsing.
+HSPLapp/pokihelp/PokiHelpApp**->**(**)**
+HSPLapp/pokihelp/MainActivity**->**(**)**
+HSPLapp/pokihelp/AppContainer**->**(**)**
+HSPLapp/pokihelp/StartupLook**->**(**)**
+HSPLapp/pokihelp/AppIdentity**->**(**)**
+HSPLapp/pokihelp/core/data/**->**(**)**
+HSPLapp/pokihelp/core/domain/**->**(**)**
+
+# The app shell, the pixel design system and the first-run screens.
+HSPLapp/pokihelp/ui/**->**(**)**
+HSPLapp/pokihelp/core/designsystem/**->**(**)**
+HSPLapp/pokihelp/feature/firstrun/**->**(**)**
+
+# The screens players open most: Home, Dex and a Pokémon page, Calc, Teams, Meta.
+HSPLapp/pokihelp/feature/home/**->**(**)**
+HSPLapp/pokihelp/feature/dex/**->**(**)**
+HSPLapp/pokihelp/feature/calc/**->**(**)**
+HSPLapp/pokihelp/feature/teams/**->**(**)**
+HSPLapp/pokihelp/feature/meta/**->**(**)**
+
+# Classes loaded at start go into the primary dex's startup section.
+Lapp/pokihelp/PokiHelpApp;
+Lapp/pokihelp/MainActivity;
+Lapp/pokihelp/AppContainer;
+Lapp/pokihelp/core/data/**;
+Lapp/pokihelp/ui/**;
+Lapp/pokihelp/core/designsystem/**;
