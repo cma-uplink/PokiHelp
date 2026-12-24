@@ -11,7 +11,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -78,10 +77,23 @@ fun Modifier.pixelDissolve(scope: AnimatedVisibilityScope, enabled: Boolean): Mo
     return drawWithCache {
         val m = mask.value ?: return@drawWithCache onDrawWithContent { drawContent() }
         val cell = PokiMotion.dissolveCellDp.dp.snapPx(density)
-        val cells = Path()
-        for (row in 0 until ceil(size.height / cell).toInt()) for (col in 0 until ceil(size.width / cell).toInt()) {
-            if (m.shows(col, row, frames)) cells.addRect(Rect(col * cell, row * cell, (col + 1) * cell, (row + 1) * cell))
-        }
+        // One path per frame and size, kept across screens: every push and pop of a same-size screen reuses it.
+        val cells = dissolvePaths.get(DissolvePathKey(m, frames, size.width, size.height, cell)) { k -> dissolvePath(k) }
         onDrawWithContent { clipPath(cells) { this@onDrawWithContent.drawContent() } }
     }.graphicsLayer() // content recorded once; a new frame only redraws the clip
+}
+
+/** What one dissolve clip is built from: the frame's mask, the frame count and the screen size in whole cells. */
+internal data class DissolvePathKey(val mask: DissolveMask, val frames: Int, val w: Float, val h: Float, val cell: Float)
+
+/** Entering and exiting frames for a couple of screen sizes (rotation, split screen). */
+private val dissolvePaths = KeyedCache<DissolvePathKey, Path>(capacity = 2 * 2 * PokiMotion.dissolveFrames)
+
+/** The cells of [k]'s frame as one path, a rect per run of neighbouring shown cells in a row (the same area as a rect per cell). */
+private fun dissolvePath(k: DissolvePathKey): Path {
+    val paths = listOf(Path())
+    for (row in 0 until ceil(k.h / k.cell).toInt()) {
+        paths.addCellRow(ceil(k.w / k.cell).toInt(), k.cell, row * k.cell) { col -> if (k.mask.shows(col, row, k.frames)) 0 else -1 }
+    }
+    return paths[0]
 }

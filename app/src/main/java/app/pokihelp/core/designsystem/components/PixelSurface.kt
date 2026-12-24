@@ -2,6 +2,7 @@ package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.sharedPath
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -148,7 +149,7 @@ fun PixelCard(
             Modifier.drawBehind {
                 val w = look.bandWidth.toPx()
                 val b = PixelLines.outline.toPx()
-                clipPath(PixelShapes.c8.path(size, density, inset = b)) {
+                clipPath(PixelShapes.c8.sharedPath(size, density, inset = b)) {
                     val r = bandRect(size, w, b, layoutDirection == LayoutDirection.Rtl)
                     drawRect(band, topLeft = r.topLeft, size = r.size)
                 }

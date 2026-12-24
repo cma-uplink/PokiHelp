@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import app.pokihelp.core.designsystem.occurrenceKeys
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -260,8 +261,9 @@ fun SpeedContent(
                     if (state.teamRows.isEmpty()) item {
                         Text("This team has no Pokémon yet.", side, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    // No keys: a team may hold the same species twice.
-                    items(state.teamRows) { r -> TeamSpeedRowView(r, openId) }
+                    // A team may hold the same species twice: the second copy's key is "id#2".
+                    val teamKeys = occurrenceKeys(state.teamRows.map { it.species.id }, "team:")
+                    itemsIndexed(state.teamRows, key = { i, _ -> teamKeys[i] }) { _, r -> TeamSpeedRowView(r, openId) }
                 }
             } else {
                 stickyHeader {

@@ -73,7 +73,8 @@ fun TeamCard(
             // At most two lines, so cards side by side stay alike; the placing ("· 1st") is kept and the name before it shortened.
             // The card speaks the full name.
             val style = MaterialTheme.pokiType.cardTitle
-            val measurer = rememberTextMeasurer()
+            // The app's shared measurer (one per list, not one per card); a card outside the theme makes its own.
+            val measurer = rowMetrics().measurer ?: rememberTextMeasurer()
             BoxWithConstraints(Modifier.weight(1f)) {
                 val w = constraints.maxWidth
                 val shown = remember(name, style, w, measurer) {

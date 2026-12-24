@@ -179,16 +179,16 @@ fun DetailContent(
             .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { actions.onTab(DetailTab.entries[it]) }),
         state = listState,
     ) {
-        item { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
+        item(contentType = "hero") { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
-        item { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } } }
+        item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
-            DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
-            DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
+            DetailTab.STATS -> item(contentType = "stats") { SideInsets { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
+            DetailTab.USAGE -> item(contentType = "usage") { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
+            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
             DetailTab.MOVES -> movesTab(state, actions) { moveSheet = it }
         }
-        item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
+        item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
     // D12: once the hero has left the top, one header row and the tabs fade in over the list (they snap under reduced motion).
     val fade: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(Motion.glideMs)

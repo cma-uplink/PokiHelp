@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import app.pokihelp.core.designsystem.occurrenceKeys
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -84,9 +85,11 @@ private fun SuggestSheet(
                 } else if (g.owned.isEmpty()) item(key = "nofit") {
                     Text("None of your Pokémon can join this team.", Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body)
                 }
-                items(g.owned) { SuggestionRow(it, data) { onAdd(it) }; PixelDivider() }
+                val ownedKeys = occurrenceKeys(g.owned.map { it.candidate.speciesId }, "owned:")
+                itemsIndexed(g.owned, key = { i, _ -> ownedKeys[i] }) { _, s -> SuggestionRow(s, data) { onAdd(s) }; PixelDivider() }
                 item(key = "h:all") { SectionHeader("Best overall", Modifier.padding(top = Spacing.lg)) }
-                items(g.notOwned) { SuggestionRow(it, data) { onAdd(it) }; PixelDivider() }
+                val notOwnedKeys = occurrenceKeys(g.notOwned.map { it.candidate.speciesId }, "all:")
+                itemsIndexed(g.notOwned, key = { i, _ -> notOwnedKeys[i] }) { _, s -> SuggestionRow(s, data) { onAdd(s) }; PixelDivider() }
             }
         }
     }

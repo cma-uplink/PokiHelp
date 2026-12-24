@@ -78,10 +78,10 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
         }
         return
     }
-    item { SideInsets { MoveFilters(state, actions) } }
-    item { SideInsets { MoveListHeader(Modifier.padding(horizontal = 16.dp).heightIn(min = 24.dp)) } }
-    if (state.shownMoves.isEmpty()) item { SideInsets { EmptyState(BittoPose.NoResults, "No moves match", "Clear a filter to see more moves.") } }
-    items(state.shownMoves, key = { it.id }) { m ->
+    item(contentType = "moveFilters") { SideInsets { MoveFilters(state, actions) } }
+    item(contentType = "moveHeads") { SideInsets { MoveListHeader(Modifier.padding(horizontal = 16.dp).heightIn(min = 24.dp)) } }
+    if (state.shownMoves.isEmpty()) item(contentType = "empty") { SideInsets { EmptyState(BittoPose.NoResults, "No moves match", "Clear a filter to see more moves.") } }
+    items(state.shownMoves, key = { it.id }, contentType = { "move" }) { m ->
         SideInsets {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onOpen(m.id) })

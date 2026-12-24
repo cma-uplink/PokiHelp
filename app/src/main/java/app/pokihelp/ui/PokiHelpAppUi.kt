@@ -1011,8 +1011,12 @@ private fun MainTopBar(
     val pad = screenPadding()
     BoxWithConstraints {
         // One answer for all tabs, from the tightest bar: the narrow window shortens the pill, then drops its chevron.
-        val bars = topBarSpecs(foldTitles, barTab.takeIf { onBack != null }) { textWidth(it, type.title).value }
-        val (pillText, chevron) = pillFor(format, regulation, pad.value, maxWidth.value, bars) { textWidth(it, type.label).value }
+        // Measured once per titles, text size and width, not on every recomposition of the bar.
+        val backTab = barTab.takeIf { onBack != null }
+        val bars = remember(foldTitles, backTab, type, density, measurer) { topBarSpecs(foldTitles, backTab) { textWidth(it, type.title).value } }
+        val (pillText, chevron) = remember(format, regulation, pad, maxWidth, bars, type, density, measurer) {
+            pillFor(format, regulation, pad.value, maxWidth.value, bars) { textWidth(it, type.label).value }
+        }
         val drawn = barActions(barTab, help = help != null) // what this bar draws: the one list the width model counts
         PixelTopAppBar(
             title = title, help = help.takeIf { "help" in drawn },

@@ -13,8 +13,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -26,12 +30,9 @@ import kotlin.math.roundToInt
 internal fun Dp.snapPx(density: Float): Float =
     if (value <= 0f) 0f else max(1, (value * density).roundToInt()).toFloat()
 
+// Shared with every same-size tile (see [sharedRing]): built once, not on every draw.
 private fun DrawScope.ring(shape: PixelCornerShape, outerInset: Float, innerInset: Float): Path =
-    Path().apply {
-        fillType = PathFillType.EvenOdd
-        addPath(shape.path(size, density, outerInset))
-        addPath(shape.path(size, density, innerInset))
-    }
+    shape.sharedRing(size, density, outerInset, innerInset)
 
 private fun DrawScope.drawBorder(shape: PixelCornerShape, width: Dp, color: Color) =
     drawPath(ring(shape, 0f, width.snapPx(density)), color)
@@ -39,7 +40,7 @@ private fun DrawScope.drawBorder(shape: PixelCornerShape, width: Dp, color: Colo
 /** The slab bands, clipped to the shape inside the border. Band edges snap to whole pixels. */
 private fun DrawScope.drawSlab(shape: PixelCornerShape, ramp: SlabRamp, pressed: Boolean) {
     val b = PixelLines.outline.snapPx(density)
-    clipPath(shape.path(size, density, b)) {
+    clipPath(shape.sharedPath(size, density, b)) {
         for (band in slabBands(size.height / density, pressed)) {
             val color = when (band.role) {
                 SlabRole.Highlight -> ramp.hi
@@ -73,15 +74,37 @@ fun Modifier.pixelSurface(
     ramp: SlabRamp? = null,
 ): Modifier {
     val slab = depth == SlabDepth.Raised && ramp != null && enabled
-    return drawBehind {
-        drawPath(shape.path(size, density), fill)
-        if (slab) drawSlab(shape, ramp, pressed)
-        drawBorder(shape, PixelLines.outline, borderColor)
-    }.then(if (depth == SlabDepth.Raised && ramp != null) {
+    return then(PixelSurfaceElement(shape, fill, borderColor, if (slab) ramp else null, pressed)).then(if (depth == SlabDepth.Raised && ramp != null) {
         val inset = slabInsets(raised = true, pressed = pressed && enabled)
         // The press moves the content only; the size stays the same so nothing around it jumps.
         Modifier.padding(bottom = inset.bottom).offset { IntOffset(0, inset.shift.roundToPx()) }
     } else Modifier)
+}
+
+/**
+ * The surface's drawing as a modifier node: an equal element (same shape, colours, ramp, press) is skipped on recomposition,
+ * and the frame paths come from the shared cache, so a redraw builds no paths. Draws what the old drawBehind drew, in order.
+ */
+private data class PixelSurfaceElement(
+    val shape: PixelCornerShape, val fill: Color, val borderColor: Color, val ramp: SlabRamp?, val pressed: Boolean,
+) : ModifierNodeElement<PixelSurfaceNode>() {
+    override fun create() = PixelSurfaceNode(shape, fill, borderColor, ramp, pressed)
+    override fun update(node: PixelSurfaceNode) {
+        node.shape = shape; node.fill = fill; node.borderColor = borderColor; node.ramp = ramp; node.pressed = pressed
+        node.invalidateDraw()
+    }
+    override fun InspectorInfo.inspectableProperties() { name = "pixelSurface" }
+}
+
+private class PixelSurfaceNode(
+    var shape: PixelCornerShape, var fill: Color, var borderColor: Color, var ramp: SlabRamp?, var pressed: Boolean,
+) : Modifier.Node(), DrawModifierNode {
+    override fun ContentDrawScope.draw() {
+        drawPath(shape.sharedPath(size, density), fill)
+        ramp?.let { drawSlab(shape, it, pressed) }
+        drawBorder(shape, PixelLines.outline, borderColor)
+        drawContent()
+    }
 }
 
 /** Convenience: border from the Material roles; the ramp comes from [slabRampFor]. */

@@ -243,7 +243,7 @@ fun DexContent(
                 contentPadding = PaddingValues(horizontal = pad, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 // The controls scroll away with the list on every window size.
-                item(key = "controls", span = { GridItemSpan(maxLineSpan) }) {
+                item(key = "controls", span = { GridItemSpan(maxLineSpan) }, contentType = "controls") {
                     Column {
                         DexControlRow(
                             f, filterCount, onQuery, onSearchUsed, focus, { focused = it },
@@ -268,22 +268,22 @@ fun DexContent(
                         ) { PixelIcon(PixelIcons.check, null); Text("Has all selected types", style = MaterialTheme.pokiType.body) }
                     }
                 }
-                if (showHeads) item(key = "heads", span = { GridItemSpan(maxLineSpan) }) { heads() }
-                if (rows.isEmpty && !pending) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { empty() }
-                items(species, key = { it.id }) { s ->
+                if (showHeads) item(key = "heads", span = { GridItemSpan(maxLineSpan) }, contentType = "heads") { heads() }
+                if (rows.isEmpty && !pending) item(key = "empty", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") { empty() }
+                items(species, key = { it.id }, contentType = { "pokemon" }) { s ->
                     DexPokemonRow(
                         s, (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(), if (f.sort == DexSort.SPEED) "SPE" else "BST",
                         owned = ownedKey(s) in owned, onClick = { openFromList(s.id) }, shiny = s.id in shinySpecies,
                     )
                 }
-                items(moves, key = { it.id }) { m ->
+                items(moves, key = { it.id }, contentType = { "move" }) { m ->
                     Column {
                         MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveId = m.id })
                         PixelDivider()
                     }
                 }
-                items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc), { onOpenAbility(a.id) }, minHeight = 48.dp, notInChampions = !a.champions) }
-                items(items, key = { it.id }) { i ->
+                items(abilities, key = { it.id }, contentType = { "ability" }) { a -> TextRow(a.name, shortDesc(a.desc), { onOpenAbility(a.id) }, minHeight = 48.dp, notInChampions = !a.champions) }
+                items(items, key = { it.id }, contentType = { "item" }) { i ->
                     TextRow(i.name, shortDesc(i.desc), { onOpenItem(i.id) }, minHeight = 72.dp, notInChampions = i.id in data.notInChampionsItems) {
                         ItemTile(i.id, megaTypes[i.id], size = LocalDenseTokens.current.chipTile)
                     }
