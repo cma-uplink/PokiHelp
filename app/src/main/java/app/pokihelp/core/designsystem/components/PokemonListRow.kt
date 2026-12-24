@@ -1,7 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -97,7 +97,7 @@ fun PokemonListRow(
             rowStyleIndex(m, constraints.maxWidth, density, size.sprite, if (below) 0 else symbolsPx) to below
         }
         Box(
-            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
             contentAlignment = Alignment.CenterStart,
         ) {

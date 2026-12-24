@@ -1,6 +1,6 @@
 package app.pokihelp.feature.prep
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -310,7 +310,7 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
         append(". Opens in the calc.")
     }
     Column(
-        modifier.heightIn(min = 72.dp).clickable(role = Role.Button, onClickLabel = "Open in the calc", onClick = onClick)
+        modifier.heightIn(min = 72.dp).pixelClickable(role = Role.Button, onClickLabel = "Open in the calc", onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = spoken }.padding(vertical = 8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -35,7 +36,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import androidx.compose.material3.Surface
@@ -134,7 +134,7 @@ fun DetailScreen(
 @Composable
 internal fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))) {
-        IconButton(onBack, shape = PixelShapes.c4) { PixelIcon(PixelIcons.back, "Back", size = Dense.glyphButton) }
+        PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
         EmptyState(BittoPose.NoResults, "Pokémon not found", "It isn't in the current game data.")
     }
 }

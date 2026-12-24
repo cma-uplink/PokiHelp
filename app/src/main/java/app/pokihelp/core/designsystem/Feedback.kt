@@ -64,3 +64,26 @@ fun selectFeedback(alreadySelected: Boolean): Feedback? = if (alreadySelected) n
 
 /** ToggleOn or ToggleOff for the state a switch is moving to. */
 fun toggleFeedback(nowOn: Boolean): Feedback = if (nowOn) Feedback.ToggleOn else Feedback.ToggleOff
+
+/** First words of a result message that mean the action failed or could not run. */
+private val REJECT_START = listOf("Couldn't", "Could not", "No app ", "No browser", "This phone has no", "Copy a Showdown team first")
+
+/** First words of a result message that mean the action worked. */
+private val SUCCESS_START = listOf("Copied", "Saved to ", "Added ", "Restored ", "Imported", "Used your ")
+
+/** "Calc saved", "Team copied as Showdown text", "Backup saved, but …": something was saved or copied (not "Saved calc deleted"). */
+private val NOUN_THEN_DONE = Regex("""^[A-Z][\w ]* (saved|copied)\b""")
+
+/**
+ * The outcome blip for a snackbar's [message] (spec item 17): Success when it says something was saved, copied, added or
+ * restored; Reject when it says the action failed or can't run; null for neutral news (deleted with Undo, data updated,
+ * "nothing new"). Only the first sentence counts, so "Restored 2 teams. 1 couldn't be read." is still a Success.
+ */
+fun resultFeedback(message: String): Feedback? {
+    val first = message.trim().substringBefore(". ")
+    return when {
+        REJECT_START.any { first.startsWith(it) } || "can't " in first -> Feedback.Reject
+        SUCCESS_START.any { first.startsWith(it) } || NOUN_THEN_DONE.containsMatchIn(first) -> Feedback.Success
+        else -> null
+    }
+}

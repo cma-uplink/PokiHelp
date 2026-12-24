@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.offset
 import app.pokihelp.core.designsystem.rememberPixelPressed
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.slabInsets
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.layout.Column
@@ -158,7 +160,10 @@ fun PixelButton(
     }
 }
 
-/** 48dp (Pro 36dp) c4 tile, 24dp glyph, 2dp slab depth (Low). Selected = gold with the 2dp ink edge; the default tile is neutral. */
+/**
+ * 48dp (Pro 36dp) c4 tile, 24dp glyph, 2dp slab depth (Low). Selected = gold with the 2dp ink edge; the default tile is neutral.
+ * [feedback] fires once per click on both the boxed tile and the bar glyph; null when the caller fires its own (a toggle).
+ */
 @Composable
 fun PixelIconButton(
     icon: ImageVector,
@@ -170,14 +175,17 @@ fun PixelIconButton(
     pressed: Boolean = false,
     container: Color = MaterialTheme.pokiColors.tileFill,
     boxed: Boolean = true,
+    feedback: Feedback? = Feedback.Tap,
 ) {
     if (!boxed) { // the design's "Icon, bar": no tile, the glyph centred in the 48dp target
         val bar = MaterialTheme.colorScheme
         val interaction = remember { MutableInteractionSource() }
         val down = pressed || rememberPixelPressed(interaction)
+        // Same Tap the boxed tile gets from PixelSurface: through rememberFeedback, so the Haptics/Sounds settings apply.
+        val fire = rememberFeedback()
         // Selected: the gold fill and 2dp ink edge of the boxed tile. Pressed: the glyph drops by the slab edge, as boxed content does.
         Box(
-            modifier.size(48.dp).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            modifier.size(48.dp).clickable(interaction, indication = null, enabled = enabled, role = Role.Button) { feedback?.let(fire); onClick() }
                 .semantics { this.contentDescription = contentDescription; this.selected = selected }
                 .then(if (selected) Modifier.background(bar.primaryContainer, PixelShapes.c4) else Modifier),
             contentAlignment = Alignment.Center,
@@ -193,7 +201,7 @@ fun PixelIconButton(
         modifier.semantics { this.contentDescription = contentDescription; this.selected = selected },
         shape = PixelShapes.c4, color = if (selected) c.primaryContainer else container,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, feedback = feedback,
         tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
         if (selected) SelectedEdge(PixelShapes.c4)

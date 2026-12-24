@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -8,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -95,7 +95,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Order", style = t.body, color = c.onSurfaceVariant)
                     Row(
-                        Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = controls.onOrder).semantics { contentDescription = "Order by $order" },
+                        Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = controls.onOrder).semantics { contentDescription = "Order by $order" },
                         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(order, style = t.body, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)

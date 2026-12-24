@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.IconButton
 
 import androidx.compose.foundation.layout.Arrangement
@@ -66,8 +68,9 @@ fun PixelSearchBar(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             )
         }
-        if (onClear != null && query.isNotEmpty()) IconButton(onClear, shape = PixelShapes.c4) {
-            PixelIcon(PixelIcons.cross, "Clear search", size = Dense.glyphButton, tint = c.onSurface)
+        // The bar glyph (square press, Tap feedback) instead of Material's round IconButton.
+        if (onClear != null && query.isNotEmpty()) CompositionLocalProvider(LocalContentColor provides c.onSurface) {
+            PixelIconButton(PixelIcons.cross, "Clear search", onClear, boxed = false)
         }
     }
 }

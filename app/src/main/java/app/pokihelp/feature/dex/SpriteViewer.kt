@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -96,7 +96,7 @@ private fun SpriteViewerContent(data: GameData, species: Species, openShiny: Boo
             ) {
                 Row(Modifier.fillMaxWidth().padding(start = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Text(name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
-                    IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Close", size = Dense.glyphButton, tint = c.onSurface) }
+                    PixelIconButton(PixelIcons.cross, "Close", onDismiss, boxed = false) // the Surface's content colour is onSurface
                 }
                 TypeChipFlow(Modifier.fillMaxWidth().padding(start = Spacing.sm)) {
                     form.types.forEach { TypeChip(it, size = ChipSize.Full) }

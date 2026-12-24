@@ -1,7 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,7 +66,7 @@ fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.outlineVariant))
             val ink = if (a.destructive) c.error else c.onSurface
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { a.selected?.let { selected = it } }.clickable(role = Role.Button) { onDismiss(); a.onClick() }.padding(horizontal = 8.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { a.selected?.let { selected = it } }.pixelClickable(role = Role.Button) { onDismiss(); a.onClick() }.padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(AppIconSize.menu), contentAlignment = Alignment.Center) {

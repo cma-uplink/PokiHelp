@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,7 +59,7 @@ internal fun DexColumnHeads(kind: DexHead, valueHead: String, modifier: Modifier
             }
             DexHead.MOVES -> MoveListHeader(Modifier.heightIn(min = 24.dp))
         }
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+        PixelDivider(color = MaterialTheme.colorScheme.outline) // stronger on purpose: the rule under the column heads
     }
 }
 

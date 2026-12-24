@@ -1,6 +1,6 @@
 package app.pokihelp.feature.calc
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,7 +57,7 @@ internal fun HeroSpeedRow(state: CalcUiState) {
     val spoken = "Speed: ${lines.first}." + lines.second?.let { " $it." }.orEmpty()
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .then(if (m != null) Modifier.clickable(role = Role.Button, onClickLabel = "Show the list") { open = true } else Modifier)
+            .then(if (m != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Show the list") { open = true } else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {

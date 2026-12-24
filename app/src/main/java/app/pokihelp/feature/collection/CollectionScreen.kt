@@ -1,5 +1,7 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.components.SkeletonCard
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
@@ -117,7 +119,7 @@ fun CollectionScreen(data: GameData, onOpenPokemon: (String) -> Unit, onAdd: () 
     Box(Modifier.fillMaxSize()) {
         val s = state
         when {
-            s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
+            s == null -> SkeletonRows(Modifier.padding(screenPadding()))
             s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.") { StartFreshButton("My Pokémon", "My Pokémon and their saved builds", container.collection::startFresh) }
             else -> CollectionContent(data, s.entries, progress, picks, vm, onOpenPokemon, onAdd, onOpenBuild)
         }
@@ -261,7 +263,7 @@ internal fun ColumnScope.BuildSummary(data: GameData, b: OwnedBuild, index: Int)
 /** The Progress tab's cards, top to bottom (spec 6.4). */
 @OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, picks: List<Suggestion>?, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
-    if (p == null) { item(key = "loading") { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }; return }
+    if (p == null) { item(key = "loading") { SkeletonCard(lines = 3) }; return }
     val gap = Modifier.padding(bottom = Rhythm.block)
     item(key = "collection") {
         SectionCard("Collection", gap) {

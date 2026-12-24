@@ -1,7 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Rhythm
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
@@ -236,7 +236,7 @@ internal fun PickRow(
     } else if (selected) {
         PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = role) { SelectedEdge(PixelShapes.c4); body() }
     } else {
-        Box(m.clickable(role = role, onClick = onClick)) { body() }
+        Box(m.pixelClickable(role = role, onClick = onClick)) { body() }
     }
 }
 

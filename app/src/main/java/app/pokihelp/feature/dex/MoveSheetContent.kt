@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -112,7 +111,7 @@ internal fun MoveSheetContent(
                     Text("Learned by", style = t.eyebrowNow)
                     Text("${learners.size}", style = t.numberDense, color = ink)
                 }
-                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                PixelDivider(color = MaterialTheme.colorScheme.outline) // stronger on purpose: it heads the learner list
                 if (learners.isEmpty()) Text("No legal Pokémon.", Modifier.padding(top = 8.dp), style = t.body)
             }
         }

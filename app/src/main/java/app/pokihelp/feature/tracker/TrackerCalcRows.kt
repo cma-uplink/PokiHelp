@@ -1,7 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -65,7 +65,7 @@ internal fun LiveCalcRow(data: GameData, live: LiveState, mu: LiveMatchup, stale
     val (text, tone) = firstBadge(mu.theyFirstChance)
     val first = firstRead(mu.theyFirstChance)
     val mineShiny = live.view.mine.getOrNull(mu.mine)?.slot?.shiny == true // MyMon carries my own slot; theirs never
-    BoxWithConstraints(Modifier.fillMaxWidth().clickable(onClickLabel = "Open the numbers", role = Role.Button, onClick = onOpen)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().pixelClickable(onClickLabel = "Open the numbers", role = Role.Button, onClick = onOpen)) {
         val room = maxWidth.value - PAIR_SPRITE.value - 10f
         Row(
             Modifier.fillMaxWidth().padding(vertical = 8.dp).clearAndSetSemantics { contentDescription = pairSpoken(data, live, mu, stale) },

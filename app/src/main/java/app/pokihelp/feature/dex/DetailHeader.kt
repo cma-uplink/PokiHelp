@@ -1,7 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -182,7 +182,7 @@ internal fun HeroHeader(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.clickable(role = Role.Button, onClick = onViewer)) {
+                        Box(Modifier.pixelClickable(role = Role.Button, onClick = onViewer)) {
                             SpriteSlot(
                                 s.spriteId, s.types.first(), HERO_SPRITE, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
                                 shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
@@ -277,7 +277,7 @@ private fun HeaderActions(
     if (COLLECTION_READY) OwnedToggleButton(state.species, ink, onMessage) // H4
     PixelIconButton(
         if (state.favorite) PixelIcons.starFilled else PixelIcons.star, if (state.favorite) "Unfavourite" else "Favourite",
-        { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, boxed = false,
+        { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, boxed = false, feedback = null,
     )
     PixelIconButton(PixelIcons.compare, "Compare", onCompare, boxed = false)
     // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.

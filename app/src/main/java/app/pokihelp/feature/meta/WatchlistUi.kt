@@ -1,6 +1,8 @@
 package app.pokihelp.feature.meta
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.components.SkeletonCard
+import app.pokihelp.core.designsystem.components.SkeletonRows
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,7 +48,6 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
@@ -86,13 +87,13 @@ internal fun WatchlistTab(
     MetaList(list) {
         item(key = "header") { liveDay?.let { LiveRanksHeader(it, s.doubles, checking, vm::onCheck, notes = listOf(WATCH_RULE)) } ?: UsageHeader(s, checking, vm::onCheck, notes = listOf(WATCH_RULE)) }
         when (val w = watch) {
-            WatchUi.Loading -> item { SkeletonBlock(Capped.height(160.dp)) }
+            WatchUi.Loading -> item { SkeletonRows(Capped, count = 3) }
             WatchUi.NoTeams -> item {
                 EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team to see its watchlist.", Capped) {
                     PixelButton("New team", { vm.onNewTeam(onOpenTeam) }, icon = PixelIcons.plus, enabled = !writing, spokenText = "Make a team")
                 }
             }
-            WatchUi.NoUsage -> item { EmptyState(BittoPose.Error, LOAD_TITLE, LOAD_BODY, Capped) }
+            WatchUi.NoUsage -> item { MetaLoadProblem(checking, vm::onCheck) }
             is WatchUi.Problem -> item { EmptyState(BittoPose.Error, w.title, w.body, Capped) }
             is WatchUi.Ready -> {
                 item(key = "teams") { TeamPickerRow(teams, w.team.id, vm::onTeam, Capped) }
@@ -150,7 +151,7 @@ private fun WatchRowItem(
     val bad = tone == StatusTone.BAD
     Row(
         modifier.heightIn(min = maxOf(72.dp, dense.spriteRowMin))
-            .clickable(role = Role.Button, onClickLabel = "Open ${c.threat.label}", onClick = onOpen),
+            .pixelClickable(role = Role.Button, onClickLabel = "Open ${c.threat.label}", onClick = onOpen),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (species != null) SpriteSlot(species.spriteId, species.types.first(), dense.listSprite, contentDescription = null)
@@ -194,7 +195,7 @@ private fun FixesSheet(f: FixesUi, data: GameData, onApply: (Fix) -> Unit, onCou
         Body("Its usual set: ${setLine(data, threat)}.")
         val groups = f.groups
         when {
-            groups == null -> SkeletonBlock(Modifier.fillMaxWidth().height(120.dp))
+            groups == null -> SkeletonCard(lines = 3)
             groups.isEmpty() -> Body("Your team isn't weak to its main attacks. Its build or Speed is the problem: see who can take it on.")
             else -> groups.forEach { g ->
                 Text("Against its ${g.type} attacks", Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)

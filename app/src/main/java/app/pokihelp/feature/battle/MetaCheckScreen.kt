@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -51,7 +52,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -78,7 +78,7 @@ fun MetaCheckScreen(data: GameData, teamId: String, onPlan: (teamId: String, met
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
-    if (s == null) SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+    if (s == null) SkeletonPage(Modifier.padding(screenPadding()))
     else MetaCheckContent(data, s, onPlan = { onPlan(teamId, it) })
 }
 

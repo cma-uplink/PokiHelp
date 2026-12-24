@@ -1,6 +1,6 @@
 package app.pokihelp.feature.search
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -92,7 +92,7 @@ fun RecentPokemon(list: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp)
             ) {
                 items(list, key = { it.id }) { s ->
                     Column(
-                        Modifier.width(with(density) { tilePx.toDp() }).heightIn(min = Dense.rowMin).clickable(role = Role.Button) { onOpenPokemon(s.id) }
+                        Modifier.width(with(density) { tilePx.toDp() }).heightIn(min = Dense.rowMin).pixelClickable(role = Role.Button) { onOpenPokemon(s.id) }
                             .padding(vertical = Spacing.xs),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs), horizontalAlignment = Alignment.CenterHorizontally,
                     ) {

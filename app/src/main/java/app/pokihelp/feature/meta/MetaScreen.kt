@@ -1,5 +1,10 @@
 package app.pokihelp.feature.meta
 
+import androidx.compose.foundation.layout.width
+import app.pokihelp.core.designsystem.rememberOnline
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.loadProblemPose
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.unit.Dp
@@ -61,7 +66,6 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelTabRow
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -81,7 +85,12 @@ const val RANK_ONLY_NOTE = "This source ranks Pokémon by how often they are use
 const val DOUBLES_ONLY = "Tournament teams are Doubles only."
 const val SINGLES_TEAMS_BODY = "The tournaments listed here are all Doubles, so there are no Singles teams to show."
 const val LOAD_TITLE = "Meta data couldn't load"
-const val LOAD_BODY = "Check your connection, then tap Check now."
+const val LOAD_BODY = "The numbers didn't come through. Try again in a moment."
+const val OFFLINE_TITLE = "You're offline"
+const val OFFLINE_BODY = "Meta data needs a connection. Reconnect, then tap Try again."
+const val CHECKING_TITLE = "Checking for meta data…"
+const val CHECKING_BODY = "This can take a few seconds."
+const val TRY_AGAIN = "Try again"
 
 /** P1, the Meta tab (spec 8.2): Usage | Movers | Teams | Watchlist, following the top bar's format. */
 @Composable
@@ -138,7 +147,7 @@ fun MetaScreen(
                 val usageFit = usageRowFit(content.value, fontScale)
                 val moverContent = (content - Dense.cardPad * 2).value // inside a Movers card (MetaBox)
                 when (metaBody(s, tab)) {
-                    MetaBody.LOADING -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+                    MetaBody.LOADING -> SkeletonPage(Modifier.padding(screenPadding()), rows = 6)
                     MetaBody.TEAMS -> TeamsTab(s!!, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament) {
                         scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) }
                     }
@@ -205,9 +214,32 @@ private fun NoMonthly(list: LazyListState) = MetaList(list) {
 
 @Composable
 private fun LoadProblem(list: LazyListState, checking: Boolean, onCheck: () -> Unit) = MetaList(list) {
-    item {
-        EmptyState(BittoPose.Error, LOAD_TITLE, LOAD_BODY, Capped) {
-            PixelButton(if (checking) "Checking" else "Check now", onCheck, enabled = !checking)
+    item { MetaLoadProblem(checking, onCheck) }
+}
+
+/** What the load-problem block says: Bitto's pose, title and body for the network state and whether a retry is running. */
+data class LoadProblemView(val pose: BittoPose, val title: String, val body: String)
+
+fun loadProblemView(online: Boolean, checking: Boolean): LoadProblemView {
+    val pose = loadProblemPose(online, checking)
+    return when {
+        checking -> LoadProblemView(pose, CHECKING_TITLE, CHECKING_BODY)
+        !online -> LoadProblemView(pose, OFFLINE_TITLE, OFFLINE_BODY)
+        else -> LoadProblemView(pose, LOAD_TITLE, LOAD_BODY)
+    }
+}
+
+/**
+ * Meta data couldn't load (spec item 21): Offline when there is no network, Error otherwise; while the retry runs, Searching
+ * with the indeterminate pixel bar above the button, which keeps its "Try again" wording.
+ */
+@Composable
+internal fun MetaLoadProblem(checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier) {
+    val v = loadProblemView(rememberOnline(), checking)
+    EmptyState(v.pose, v.title, v.body, Capped.then(modifier)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (checking) PixelProgressBar(null, Modifier.width(160.dp))
+            PixelButton(TRY_AGAIN, onCheck, enabled = !checking)
         }
     }
 }
@@ -296,7 +328,7 @@ private fun TeamsTab(
             return@MetaList
         }
         if (file == null || events.isEmpty()) {
-            item { EmptyState(BittoPose.Error, LOAD_TITLE, LOAD_BODY, Capped) { PixelButton(if (checking) "Checking" else "Check now", onCheck, enabled = !checking) } }
+            item { MetaLoadProblem(checking, onCheck) }
             return@MetaList
         }
         item(key = "header") { TournamentHeader(file, events.size, checking, onCheck) }

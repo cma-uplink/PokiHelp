@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,7 +56,6 @@ import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.homeCue
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.dex.DetailTab
@@ -179,7 +179,7 @@ fun HomeContent(
     ) {
         if (mascot != null) item(key = "mascot") { MascotLine(mascot, mascotState, h, onSpotShown = onMascotShown) }
         if (state.update.shownRelease() != null) item(key = "update") { UpdateCard(state.update, onDismissUpdate, onOpenUpdate, h) }
-        if (page == null) item(key = "loading") { SkeletonBlock(h.fillMaxWidth().height(264.dp)) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy)
+        if (page == null) item(key = "loading") { SkeletonCard(h, lines = 6) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy)
     }
 }
 

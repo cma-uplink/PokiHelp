@@ -1,6 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,7 +90,7 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
-                .clickable(role = Role.Button, onClick = onToggle),
+                .pixelClickable(role = Role.Button, onClick = onToggle),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, softWrap = false)
@@ -102,7 +102,7 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
-            .clickable(role = Role.Button, onClick = onToggle),
+            .pixelClickable(role = Role.Button, onClick = onToggle),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

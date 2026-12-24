@@ -1,8 +1,8 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,7 +142,7 @@ internal fun TeamStrip(
                             if (species != null) customActions = (0 until TEAM_SIZE).filter { it != i }
                                 .map { to -> CustomAccessibilityAction("Move to slot ${to + 1}") { swap(i, to); true } }
                         }
-                        .clickable { onOpen(i) },
+                        .pixelClickable { onOpen(i) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(Modifier.size(sprite), contentAlignment = Alignment.Center) {

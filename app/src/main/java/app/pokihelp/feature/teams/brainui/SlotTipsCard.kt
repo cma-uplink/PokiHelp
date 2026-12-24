@@ -1,7 +1,7 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -222,7 +222,7 @@ private fun PlaceOptionsRow(p: PlaceOptions, data: GameData, species: Species, s
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
-            .clickable(role = Role.Button, onClickLabel = label) { open = !open },
+            .pixelClickable(role = Role.Button, onClickLabel = label) { open = !open },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

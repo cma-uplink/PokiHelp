@@ -1,6 +1,8 @@
 package app.pokihelp.feature.collection
 
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,20 +44,19 @@ fun OwnedToggleButton(species: Species, tint: Color, onMessage: (String) -> Unit
     fun write(done: String, change: (List<OwnedEntry>) -> List<OwnedEntry>) =
         scope.launch { onMessage(if (writer.write(change)) done else COLLECTION_SAVE_FAILED) }
     fun remove() = write("Removed $name from My Pokémon") { removeOwned(it, key) }
-    IconButton(
-        {
-            when {
-                entry == null -> write("Added $name to My Pokémon") { addOwned(it, key, writer.now) }
-                entry.builds.isNotEmpty() -> confirm = true
-                else -> remove()
-            }
-        },
-        enabled = ready, shape = PixelShapes.c4,
-    ) {
-        PixelIcon(
+    // The bar glyph takes the header's ink from LocalContentColor, as the favourite and compare glyphs beside it do.
+    CompositionLocalProvider(LocalContentColor provides tint) {
+        PixelIconButton(
             if (entry != null) PixelIcons.check else PixelIcons.plus,
             when { !ready -> "My Pokémon unavailable"; entry != null -> "In My Pokémon, remove"; else -> "Add to My Pokémon" },
-            size = Dense.glyphButton, tint = tint.copy(alpha = if (ready) 1f else 0.38f),
+            {
+                when {
+                    entry == null -> write("Added $name to My Pokémon") { addOwned(it, key, writer.now) }
+                    entry.builds.isNotEmpty() -> confirm = true
+                    else -> remove()
+                }
+            },
+            enabled = ready, boxed = false,
         )
     }
     if (confirm && entry != null) RemoveSheet(name, entry.builds.size, { remove() }) { confirm = false }

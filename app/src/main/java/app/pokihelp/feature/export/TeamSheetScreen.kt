@@ -1,5 +1,6 @@
 package app.pokihelp.feature.export
 
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import android.provider.DocumentsContract
 import androidx.compose.runtime.DisposableEffect
@@ -217,7 +218,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when {
-            teams == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            teams == null -> SkeletonRows(Modifier.padding(screenPadding()), count = 4)
             team == null -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", Modifier.fillMaxWidth().padding(screenPadding()))
             inputs == null ->
                 EmptyState(BittoPose.NoTeams, "No Pokémon yet", "Add a Pokémon to this team, then make its sheet.", Modifier.fillMaxWidth().padding(screenPadding()))

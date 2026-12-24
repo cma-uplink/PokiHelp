@@ -1,7 +1,7 @@
 package app.pokihelp.feature.pro
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.LocalProMode
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -176,7 +176,7 @@ private fun TeamSheetRow(team: Team, data: GameData?, onClick: () -> Unit) {
     val species = team.slots.map { s -> s.speciesId?.let { data?.speciesById?.get(it) } }
     val names = team.slots.mapNotNull { s -> s.speciesId?.let { id -> data?.speciesById?.get(id)?.name ?: id } }
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = teamSheetRowSpoken(team.name, names) }.padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -200,7 +200,7 @@ private fun TeamSheetRow(team: Team, data: GameData?, onClick: () -> Unit) {
 private fun TeamSheetEmptyRow(onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(horizontal = 8.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(PixelIcons.plus, null, tint = c.onSurface)
@@ -216,7 +216,7 @@ private fun TeamSheetEmptyRow(onClick: () -> Unit) {
 internal fun ProToolRow(icon: IconMeaning, title: String, line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).clickable(role = Role.Button, onClick = onClick)
+        modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).pixelClickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {

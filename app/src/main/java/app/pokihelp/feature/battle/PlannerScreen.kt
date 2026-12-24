@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.choiceAction
@@ -63,7 +64,6 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -95,7 +95,7 @@ fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?) {
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
-    if (s == null) SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)) else PlannerContent(data, s, vm, vm.roster)
+    if (s == null) SkeletonPage(Modifier.padding(screenPadding())) else PlannerContent(data, s, vm, vm.roster)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -200,7 +200,7 @@ private fun MemberRow(data: GameData, slot: TeamSlot, reasons: List<Reason>) {
     Row(Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, shiny = slot.shiny, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
+            Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.pokiType.cardTitle)
             ReasonList(reasons, max = 2)
         }
     }
@@ -246,7 +246,7 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
                     Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
+                    Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.pokiType.cardTitle)
                     StatusBadge(tag.text, icon, tag.tone)
                 }
             }

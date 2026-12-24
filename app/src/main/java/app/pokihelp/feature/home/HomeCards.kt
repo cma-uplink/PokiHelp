@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,7 +29,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -243,7 +243,7 @@ private val PIP_GAP = 5.dp
 private fun Pips(at: Int, count: Int, onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Show the next team", onClick = onNext)
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the next team", onClick = onNext)
             .semantics { contentDescription = "Page ${at + 1} of $count" }.padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(PIP_GAP, Alignment.End),
     ) {
@@ -277,7 +277,7 @@ private fun TeamPage(
     val pipsWidth = if (pages > 1) maxOf(48.dp, (PIP + PIP_GAP) * pages) else 0.dp
     Box(Modifier.fillMaxWidth()) {
         Column(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)
+            Modifier.fillMaxWidth().pixelClickable(role = Role.Button, onClick = onOpen)
                 .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick(openLabel) { onOpen(); true }; customActions = paging },
             verticalArrangement = Arrangement.spacedBy(Rhythm.item),
         ) {
@@ -306,7 +306,7 @@ private fun TeamPage(
 /** A whole-width 48dp button: glyph, text, chevron. A long team name may end after two lines; what the app writes is shorter. */
 @Composable
 private fun LinkLine(text: String, icon: ImageVector?, onClick: () -> Unit, tint: Color = LocalContentColor.current) = Row(
-    Modifier.fillMaxWidth().heightIn(min = LINE).clickable(role = Role.Button, onClick = onClick),
+    Modifier.fillMaxWidth().heightIn(min = LINE).pixelClickable(role = Role.Button, onClick = onClick),
     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     if (icon != null) PixelIcon(icon, null, tint = tint)
@@ -494,7 +494,7 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
 /** A section's heading that also opens its screen; 48dp, whose air is the gap above and below. */
 @Composable
 fun LinkHeader(text: String, icon: IconMeaning, openLabel: String, onOpen: () -> Unit) = SectionHeader(
-    text, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
+    text, Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
 ) { PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
 /** The ladder's top three, or its three biggest movers: a flat card with a title, a note when the usage is another regulation's, and the rows. */
@@ -519,7 +519,7 @@ fun LadderCard(meta: MetaNow, onOpenPokemon: (String) -> Unit, modifier: Modifie
 private fun LadderRow(r: UsageRow, open: () -> Unit) {
     val t = MaterialTheme.pokiType
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = open)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = open)
             .clearAndSetSemantics { contentDescription = r.spoken; role = Role.Button; onClick(null) { open(); true } },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -546,7 +546,7 @@ fun WinnerCard(
 ) = PixelCard(modifier) {
     val tp = MaterialTheme.pokiType
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
         contentAlignment = Alignment.CenterStart,
     ) { Text(t.name, style = tp.cardTitle) }
     Row(Modifier.heightIn(min = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

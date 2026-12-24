@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Spacing
 
 import app.pokihelp.core.designsystem.art.FieldIcon
@@ -8,7 +9,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -50,14 +50,14 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
     var open by rememberSaveable { mutableStateOf(initiallyOpen) }
     SectionCard(title = null, modifier) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (open) "Collapse field" else "Expand field") { open = !open }
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Collapse field" else "Expand field") { open = !open }
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             // "Field  Doubles · Sun" on one line when it fits; the summary drops below as a whole when it does not.
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text(fieldSummary(field, inputs.tailwind, inputs.trickRoom), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
+                Text(fieldSummary(field, inputs.tailwind, inputs.trickRoom), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
