@@ -148,6 +148,8 @@ class AppContainer(context: Context) {
     val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory)
     init {
         appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
+        // The Pokémon page's remembered tab, read once now so even the first page of a run opens on it (Preferences.detailTabNow).
+        appScope.launch(Dispatchers.IO) { runCatching { preferences.detailTab.first() } }
         // Live rankings for the selected format only, each time the app comes on screen and when the toggle changes (a day apart at most).
         val liveQuiet = CoroutineExceptionHandler { _, e -> Log.w("Meta", "Live ladder data stopped until the next start", e) }
         appScope.launch(Dispatchers.IO + liveQuiet) {
