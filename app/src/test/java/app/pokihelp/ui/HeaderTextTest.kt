@@ -30,6 +30,8 @@ class HeaderTextTest {
         assertEquals("Damage", m.title)
         assertEquals(listOf("Damage", "a1", "a2", "Compare", "b1"), m.lines)
         assertTrue("ex a" in m.example && "ex b" in m.example)
+        // A topic with no example (a section's note) adds no blank line to the merged one.
+        assertEquals("ex a", mergeHelp(listOf(a, HelpTopic("Note", listOf("n1"))))!!.example)
     }
 
     /** Sections follow the order keys, whichever part of the screen registered first. */

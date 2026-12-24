@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.buildAnnotatedString
@@ -75,7 +74,6 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
@@ -109,20 +107,15 @@ import app.pokihelp.feature.teams.share.ShareIcons
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.narrowPad
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.LocalLabelGroupPixel
 import androidx.compose.ui.layout.onSizeChanged
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.core.designsystem.components.MoveListHeader
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.MoreChip
+import app.pokihelp.core.designsystem.components.OneRowChips
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
@@ -228,7 +221,7 @@ internal fun ColumnScope.PokemonSheetContent(
     }
     // Ability, Item and Nature sit on the sheet itself: their rows and fields are boxes already, so no card around boxes.
     Column(Modifier.bringIntoViewRequester(abilityCard), verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-        SheetLabel("Ability")
+        SectionLabel("Ability")
         view.megaAbility?.let {
             // The Mega's ability is fixed while the stone is held; the base choice below is kept for when it goes.
             val line = megaAbilityLabel(it)
@@ -254,20 +247,20 @@ internal fun ColumnScope.PokemonSheetContent(
     }
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-        SheetLabel("Item")
+        SectionLabel("Item")
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM }, bare = true)
         view.stoneNote?.let { NoteRow(it) }
         MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> MostUsedOption(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
     }
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-        SheetLabel("Nature")
+        SectionLabel("Nature")
         NatureField(slot.nature, { picker = Picker.NATURE }, bare = true)
         // Live shares are the ladder's own; Smogon's are summed from the top spreads, so at least that much.
         MostUsedChips("natures", used?.first?.natures?.take(most)?.map { (n, p) -> MostUsedOption(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = used?.first?.live != true)
     }
     PixelCard {
-        SheetLabel("Moves")
+        SectionLabel("Moves")
         // The Summary's own check, so a move it can't learn is flagged here too, under the move that is wrong.
         val rosterIds = remember(state.roster) { state.roster.mapTo(HashSet()) { it.id } }
         val placed = remember(data, rosterIds, state.team.slots, index) {
@@ -320,7 +313,7 @@ internal fun ColumnScope.PokemonSheetContent(
     }
     // The Pokémon page's stat block (base, Stat Points, nature up and down in colour), then one slider for the stat picked above it.
     PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
-        SheetLabel("Stat Points") { Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.numberDense) }
+        SectionLabel("Stat Points") { Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.numberDense) }
         StatBlock(statRows(view.form ?: species, slot.sp, slot.nature.plus, slot.nature.minus, state.rules.maxSpPerStat))
         var spStat by rememberSaveable(index) { mutableStateOf(Stat.HP) }
         SegmentedControl(
@@ -381,7 +374,7 @@ private fun optionLabel(name: String, share: Double?): String = if (share == nul
 /**
  * One-tap choices under their field; nothing when there are no numbers. Only [shownOptions]: no "0%" chips, the current pick
  * always. [atLeast]: the real share is higher, shown as "12%+". The "Most used" caption sits tight on its chips.
- * Collapsed (the default) it is one line: as many chips as fit, in order, then a "+N" arrow chip ([chipsThatFit]); the arrow
+ * Collapsed (the default) it is one line: as many chips as fit, in order, then a "+N" arrow chip ([OneRowChips]); the arrow
  * opens every chip in wrapped rows, with an up arrow at the end. Open or shut is kept per field, through rotation.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -401,63 +394,10 @@ private fun MostUsedChips(what: String, options: List<MostUsedOption>?, role: Ro
             if (open) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 chips()
                 MoreChip(null, true, "Show fewer $what") { open = false }
-            } else OneLineChips(shown.size, Spacing.sm, chips) { hidden -> MoreChip("+$hidden", false, "Show $hidden more $what") { open = true } }
+            } else OneRowChips(shown.size, { hidden -> "Show $hidden more $what" }, { open = true }, chips = chips)
         }
     }
 }
-
-/** The arrow chip at the end of a Most used line: "+N" and a down chevron, or the up chevron alone. A chip's height, a 48dp target. */
-@Composable
-private fun MoreChip(label: String?, up: Boolean, spoken: String, onClick: () -> Unit) {
-    PixelSurface(
-        Modifier, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface,
-        shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
-    ) {
-        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (label != null) PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current), spokenText = spoken)
-            PixelIcon(if (up) PixelIcons.chevronUp else PixelIcons.chevronDown, if (label == null) spoken else null)
-        }
-    }
-}
-
-/**
- * [count] chips from [chips] (one node each) on one line, then, when they do not all fit, [arrow] for the hidden count. Measured
- * here, in one pass: [arrow] is composed once per possible count and only the one that is needed gets placed. A first chip too
- * wide for the line still shows (it wraps), so the line is never empty.
- */
-@Composable
-private fun OneLineChips(count: Int, gap: Dp, chips: @Composable () -> Unit, arrow: @Composable (hidden: Int) -> Unit) {
-    Layout({ chips(); for (hidden in 1..count) arrow(hidden) }) { measurables, constraints ->
-        val g = gap.roundToPx()
-        val avail = constraints.maxWidth
-        val loose = Constraints(maxWidth = avail)
-        val chipPlaces = measurables.take(count).map { it.measure(loose) }
-        val arrows = measurables.drop(count)
-        val widest = arrows.lastOrNull()?.maxIntrinsicWidth(Int.MAX_VALUE) ?: 0
-        val fit = chipsThatFit(chipPlaces.map { it.width }, g, avail, widest).coerceAtLeast(1)
-        val hiddenCount = count - fit
-        val arrowPlace = if (hiddenCount > 0) arrows[hiddenCount - 1].measure(loose) else null
-        val h = maxOf(chipPlaces.take(fit).maxOfOrNull { it.height } ?: 0, arrowPlace?.height ?: 0)
-        layout(avail, h) {
-            var x = 0
-            chipPlaces.take(fit).forEach { it.placeRelative(x, (h - it.height) / 2); x += it.width + g }
-            arrowPlace?.placeRelative(x, (h - arrowPlace.height) / 2)
-        }
-    }
-}
-
-/**
- * A section's label: the eyebrow style in caps, one line, read as a heading. The same for all five (Ability, Item, Nature,
- * Moves, Stat Points), on the sheet or in a card; [trailing] sits at the end of the line.
- */
-@Composable
-private fun SheetLabel(text: String, trailing: (@Composable () -> Unit)? = null) =
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        text.uppercase().let { caps ->
-            PixelText(caps, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow(caps), color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = text)
-        }
-        trailing?.invoke()
-    }
 
 /**
  * The Keep chip sits beside a move when the name keeps [KEEP_NAME_MIN] (scaled with the text) after the row's fixed parts
