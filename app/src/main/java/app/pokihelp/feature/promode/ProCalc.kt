@@ -183,7 +183,7 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, caption:
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = screenPadding())) {
         SectionHeader("Other items")
-        // Says whose item it is when the defender's panel is open, as the non-Pro "Item swaps" card does.
+        // Says whose item it is when the defender's panel is open, as the non-Pro "Item swaps" section does.
         caption?.let {
             Text(it, Modifier.padding(bottom = 2.dp), style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant)
         }

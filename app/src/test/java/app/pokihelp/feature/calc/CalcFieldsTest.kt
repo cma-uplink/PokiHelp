@@ -14,13 +14,13 @@ class CalcFieldsTest {
         assertEquals(100f, fieldValueRoomDp(212f, 60f), 0.01f)
     }
 
-    // Inner panel widths: 411 dp → 355, 360 dp → 304; at 1.3x text "Life Orb" at the floor needs about 200 dp.
+    // Panel widths (on the page, no card): 411 dp → 379, 360 dp → 328; at 1.3x text "Life Orb" at the floor needs about 200 dp.
     @Test fun itemAndAbilityStackWhenEitherCannotKeepOneLine() {
-        assertFalse(fieldsPairFit(304f, 200f, 150f))
-        assertFalse(fieldsPairFit(355f, 188f, 150f))
+        assertFalse(fieldsPairFit(328f, 200f, 150f))
+        assertFalse(fieldsPairFit(379f, 188f, 150f))
         assertTrue(fieldsPairFit(700f, 200f, 150f))
-        assertTrue(fieldsPairFit(355f, 173f, 173f))
-        assertFalse(fieldsPairFit(355f, 174f, 100f))
+        assertTrue(fieldsPairFit(379f, 185f, 185f))
+        assertFalse(fieldsPairFit(379f, 186f, 100f))
     }
 
     @Test fun natureShrinksBeforeItsStatChangeMovesDown() {

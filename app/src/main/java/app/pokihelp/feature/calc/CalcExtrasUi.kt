@@ -53,7 +53,6 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
@@ -268,7 +267,8 @@ private fun AbilityRow(a: Ability, selected: Boolean, legal: Boolean, onClick: (
 // ---- Doubles spread (spec 4) ----
 
 /**
- * A spread move in Doubles: its hit on the other foe and, when the move hits allies, on the user's ally. Tap a row to change it.
+ * A spread move in Doubles, as a section on the page ([CalcSection]): its hit on the other foe and, when the move hits allies, on
+ * the user's ally. Tap a row to change it.
  * "Hits one target" drops the 75% cut (the other target fainted, protects or is immune) and the partner rows with it.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -278,7 +278,7 @@ internal fun SpreadCard(
 ) {
     val lines = state.spread ?: return
     val oneTarget = state.oneTarget == true
-    SectionCard("Spread hit", modifier) {
+    CalcSection("Spread hit", modifier) {
         Text("Spread moves do 75% to each target.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SwitchRow("Hits one target", "Full damage: the other target fainted, protects or is immune", oneTarget, onChange = onOneTarget)
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })

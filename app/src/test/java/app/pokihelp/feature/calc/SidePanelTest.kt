@@ -17,16 +17,16 @@ class SidePanelTest {
         assertEquals("Defender, Incineroar, Sitrus Berry, Impish", sideTileSpoken(CalcSide.DEFENDER, "Incineroar", "Sitrus Berry", "Impish", false))
     }
 
-    // Inner panel widths: 411 dp → 355, 360 dp → 304 (screen − 2×16 page − 2×12 card).
+    // Panel widths, on the page since the compact look (no card): 411 dp → 379, 360 dp → 328 (screen − 2×16 page).
     @Test fun natureAndBoostPairOnlyWhenTheyFit() {
-        assertTrue(pairFits(355f, 170f, 170f, 1f)); assertFalse(pairFits(304f, 170f, 170f, 1f))
-        assertTrue(pairFits(304f, 140f, 140f, 1f)); assertFalse(pairFits(355f, 140f, 140f, 1.3f))
+        assertTrue(pairFits(379f, 170f, 170f, 1f)); assertFalse(pairFits(328f, 170f, 170f, 1f))
+        assertTrue(pairFits(328f, 140f, 140f, 1f)); assertFalse(pairFits(379f, 140f, 140f, 1.3f))
     }
 
     @Test fun moveShowsItsSymbolWhenNarrowOrLarge() {
-        assertEquals(ChipSize.Full, moveChipSize(355f, 1f))
-        assertEquals(ChipSize.Symbol, moveChipSize(304f, 1f))
-        assertEquals(ChipSize.Symbol, moveChipSize(355f, 1.3f))
+        assertEquals(ChipSize.Full, moveChipSize(379f, 1f))
+        assertEquals(ChipSize.Symbol, moveChipSize(328f, 1f)) // a 360 dp phone still shows the symbol, as in the card
+        assertEquals(ChipSize.Symbol, moveChipSize(379f, 1.3f))
     }
 
     @Test fun sideSpritesShrinkOnNarrowTiles() {

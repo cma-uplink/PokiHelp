@@ -27,7 +27,6 @@ import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.GuessTag
-import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
@@ -52,7 +51,7 @@ private fun FieldPair(fits: Boolean, first: @Composable (Modifier) -> Unit, seco
     else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { first(Modifier.fillMaxWidth()); second(Modifier.fillMaxWidth()) }
 }
 
-/** One side's whole panel (frames 21, 22): every control of the old attacker and defender cards, in the design's order. */
+/** One side's whole panel (frames 21, 22): every control of the old attacker and defender cards, in the design's order, on the page. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide, onPickMove: () -> Unit, modifier: Modifier = Modifier) {
@@ -71,101 +70,100 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
     val moreD = rememberSaveable("moreD") { mutableStateOf(false) }
     var allSp by if (attacker) allSpA else allSpD
     var more by if (attacker) moreA else moreD
-    SectionCard(title = null, modifier) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val w = maxWidth.value
-            // Field layout, measured here (outside any intrinsic-height row): pairs only when each value keeps one line at the floor size.
-            val measurer = rememberTextMeasurer()
-            val density = LocalDensity.current
-            val type = MaterialTheme.pokiType
-            val floor = type.fieldFloor(type.body)
-            val itemNeed = fieldNeedDp(measurer.widthDp("Item", type.body, density), measurer.widthDp(view.itemName, floor, density), if (s.item != null) ITEM_ICON else 0f)
-            val abilityNeed = fieldNeedDp(measurer.widthDp("Ability", type.body, density), measurer.widthDp(view.ability.name, floor, density))
-            val itemsPaired = fieldsPairFit(w, itemNeed, abilityNeed)
-            val natureLabel = measurer.widthDp("Nature", type.body, density)
-            val natureFloor = natureLineDp(measurer, s.nature, floor, density)
-            // The boost stepper needs 170 dp; the nature beside it must still fit one line at the floor size.
-            val naturePaired = attacker && fieldsPairFit(w, fieldNeedDp(natureLabel, natureFloor), 170f)
-            val natureRoom = fieldValueRoomDp(if (naturePaired) (w - 8f) / 2f else w, natureLabel)
-            val natureFit = natureFit(natureRoom, natureLineDp(measurer, s.nature, type.body, density), natureFloor)
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val statLine = when {
-                    !attacker -> "HP ${view.stats.hp} · ${stat.short} ${view.stats[stat]}"
-                    targetAttack -> "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}"
-                    else -> "${stat.short} ${view.stats[stat]}"
-                }
-                // FlowRow: the tools drop below the numbers when narrow.
-                FlowRow(
-                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                spSummary(s.sp), Modifier.semantics { contentDescription = spSpoken(s.sp) },
-                                style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (guess) GuessTag()
-                        }
-                        Text(statLine, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
-                    }
-                    SideTools(state, side, actions)
-                }
-                MetaSetNote(state, side)
-                if (attacker) {
-                    MoveRow(move, state.inputs.field.doubles, onPickMove, moveChipSize(w, fontScale))
-                    state.hitRange?.takeIf { it.min < it.max }?.let { r ->
-                        // 2–5 hit moves: Showdown's odds or a fixed count, as chips; longer ranges (Population Bomb) keep the stepper.
-                        if (r.min == 2 && r.max == 5) HitChips(s.hits, actions::onHitsSet)
-                        else Stepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false)
-                    }
-                    if (!targetAttack) CalcSpSlider("${stat.short} SP", s.sp[stat]) { actions.onSp(side, stat, it) }
-                } else {
-                    CalcSpSlider("HP SP", s.sp.hp) { actions.onSp(side, Stat.HP, it) }
-                    CalcSpSlider("${stat.short} SP", s.sp[stat]) { actions.onSp(side, stat, it) }
-                    // Foul Play attacks with this Pokémon's Attack.
-                    if (targetAttack) CalcSpSlider("${Stat.ATK.short} SP", s.sp.atk) { actions.onSp(side, Stat.ATK, it) }
-                }
-                FieldPair(
-                    itemsPaired,
-                    { m -> ItemPicker(view, s.item, state.items, m) { actions.onItem(side, it) } },
-                    { m -> AbilityPicker(view, state.allAbilities, m) { actions.onAbility(side, it) } },
-                )
-                if (attacker) {
-                    FieldPair(
-                        naturePaired,
-                        { m -> Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) { NaturePicker(s.nature, natureFit) { actions.onNature(side, it) }; if (guess) GuessTag() } },
-                        { m -> BoostStepper(boostLabel(move), s.boost, actions::onBoost, m) },
-                    )
-                } else {
-                    // Intimidate is an ability now: its switch shows only while Intimidate is the ability in use.
-                    if (view.ability.id == "intimidate") SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", s.intimidate, onChange = actions::onIntimidate)
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        NaturePicker(s.nature, natureFit, Modifier.fillMaxWidth()) { actions.onNature(side, it) }
+    // On the page under the Attacker/Defender switch, which is its header: no card around its fields and sliders.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val w = maxWidth.value
+        // Field layout, measured here (outside any intrinsic-height row): pairs only when each value keeps one line at the floor size.
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val type = MaterialTheme.pokiType
+        val floor = type.fieldFloor(type.body)
+        val itemNeed = fieldNeedDp(measurer.widthDp("Item", type.body, density), measurer.widthDp(view.itemName, floor, density), if (s.item != null) ITEM_ICON else 0f)
+        val abilityNeed = fieldNeedDp(measurer.widthDp("Ability", type.body, density), measurer.widthDp(view.ability.name, floor, density))
+        val itemsPaired = fieldsPairFit(w, itemNeed, abilityNeed)
+        val natureLabel = measurer.widthDp("Nature", type.body, density)
+        val natureFloor = natureLineDp(measurer, s.nature, floor, density)
+        // The boost stepper needs 170 dp; the nature beside it must still fit one line at the floor size.
+        val naturePaired = attacker && fieldsPairFit(w, fieldNeedDp(natureLabel, natureFloor), 170f)
+        val natureRoom = fieldValueRoomDp(if (naturePaired) (w - 8f) / 2f else w, natureLabel)
+        val natureFit = natureFit(natureRoom, natureLineDp(measurer, s.nature, type.body, density), natureFloor)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val statLine = when {
+                !attacker -> "HP ${view.stats.hp} · ${stat.short} ${view.stats[stat]}"
+                targetAttack -> "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}"
+                else -> "${stat.short} ${view.stats[stat]}"
+            }
+            // FlowRow: the tools drop below the numbers when narrow.
+            FlowRow(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            spSummary(s.sp), Modifier.semantics { contentDescription = spSpoken(s.sp) },
+                            style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         if (guess) GuessTag()
                     }
+                    Text(statLine, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
                 }
-                val extra: @Composable () -> Unit = {
-                    if (attacker) {
-                        state.attackerToggle?.let { SwitchRow(it, null, s.abilityOn, onChange = actions::onAbilityOn) }
-                        state.counter?.let { k -> Stepper(k.label, counterValue(s, k), { actions.onCounter(k, counterValue(s, k) + it) }, range = 0..k.max, signed = false) }
-                    }
+                SideTools(state, side, actions)
+            }
+            MetaSetNote(state, side)
+            if (attacker) {
+                MoveRow(move, state.inputs.field.doubles, onPickMove, moveChipSize(w, fontScale))
+                state.hitRange?.takeIf { it.min < it.max }?.let { r ->
+                    // 2–5 hit moves: Showdown's odds or a fixed count, as chips; longer ranges (Population Bomb) keep the stepper.
+                    if (r.min == 2 && r.max == 5) HitChips(s.hits, actions::onHitsSet)
+                    else Stepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false)
                 }
-                if (!allSp && !more && pairFits(w, 150f, 150f, fontScale, gapDp = 20f)) {
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
-                        AllSpHeader(s.sp, state.maxSpTotal, false, { allSp = true }, Modifier.weight(1f))
-                        MoreConditionsHeader(s, false, { more = true }, Modifier.weight(1f))
-                    }
-                } else {
-                    // Opened content goes full width under its own row.
-                    Column {
-                        AllSpHeader(s.sp, state.maxSpTotal, allSp, { allSp = !allSp })
-                        AnimatedVisibility(allSp, enter = pokiExpandEnter(), exit = pokiExpandExit()) { AllSpBody(s.sp) { st, v -> actions.onSp(side, st, v) } }
-                    }
-                    Column {
-                        MoreConditionsHeader(s, more, { more = !more })
-                        AnimatedVisibility(more, enter = pokiExpandEnter(), exit = pokiExpandExit()) { MoreConditionsBody(s, view, side, actions, extra) }
-                    }
+                if (!targetAttack) CalcSpSlider("${stat.short} SP", s.sp[stat]) { actions.onSp(side, stat, it) }
+            } else {
+                CalcSpSlider("HP SP", s.sp.hp) { actions.onSp(side, Stat.HP, it) }
+                CalcSpSlider("${stat.short} SP", s.sp[stat]) { actions.onSp(side, stat, it) }
+                // Foul Play attacks with this Pokémon's Attack.
+                if (targetAttack) CalcSpSlider("${Stat.ATK.short} SP", s.sp.atk) { actions.onSp(side, Stat.ATK, it) }
+            }
+            FieldPair(
+                itemsPaired,
+                { m -> ItemPicker(view, s.item, state.items, m) { actions.onItem(side, it) } },
+                { m -> AbilityPicker(view, state.allAbilities, m) { actions.onAbility(side, it) } },
+            )
+            if (attacker) {
+                FieldPair(
+                    naturePaired,
+                    { m -> Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) { NaturePicker(s.nature, natureFit) { actions.onNature(side, it) }; if (guess) GuessTag() } },
+                    { m -> BoostStepper(boostLabel(move), s.boost, actions::onBoost, m) },
+                )
+            } else {
+                // Intimidate is an ability now: its switch shows only while Intimidate is the ability in use.
+                if (view.ability.id == "intimidate") SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", s.intimidate, onChange = actions::onIntimidate)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    NaturePicker(s.nature, natureFit, Modifier.fillMaxWidth()) { actions.onNature(side, it) }
+                    if (guess) GuessTag()
+                }
+            }
+            val extra: @Composable () -> Unit = {
+                if (attacker) {
+                    state.attackerToggle?.let { SwitchRow(it, null, s.abilityOn, onChange = actions::onAbilityOn) }
+                    state.counter?.let { k -> Stepper(k.label, counterValue(s, k), { actions.onCounter(k, counterValue(s, k) + it) }, range = 0..k.max, signed = false) }
+                }
+            }
+            if (!allSp && !more && pairFits(w, 150f, 150f, fontScale, gapDp = 20f)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+                    AllSpHeader(s.sp, state.maxSpTotal, false, { allSp = true }, Modifier.weight(1f))
+                    MoreConditionsHeader(s, false, { more = true }, Modifier.weight(1f))
+                }
+            } else {
+                // Opened content goes full width under its own row.
+                Column {
+                    AllSpHeader(s.sp, state.maxSpTotal, allSp, { allSp = !allSp })
+                    AnimatedVisibility(allSp, enter = pokiExpandEnter(), exit = pokiExpandExit()) { AllSpBody(s.sp) { st, v -> actions.onSp(side, st, v) } }
+                }
+                Column {
+                    MoreConditionsHeader(s, more, { more = !more })
+                    AnimatedVisibility(more, enter = pokiExpandEnter(), exit = pokiExpandExit()) { MoreConditionsBody(s, view, side, actions, extra) }
                 }
             }
         }
