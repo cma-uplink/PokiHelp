@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -52,9 +53,39 @@ class PixelCornerShape(
         }
     }
 
+    // The shared copy: clips and outlines only read their path.
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Generic(path(size, density.density))
+        Outline.Generic(sharedPath(size, density.density))
 }
+
+/** What a shared shape path is built from: equal shapes at the same size and density share one path. */
+internal data class ShapePathKey(
+    val stepDp: Float, val steps: Int, val corners: PixelCorners, val w: Float, val h: Float, val density: Float,
+    val outerInset: Float, val innerInset: Float, val ring: Boolean,
+)
+
+internal fun PixelCornerShape.pathKey(size: Size, density: Float, inset: Float): ShapePathKey =
+    ShapePathKey(stepDp.value, steps, corners, size.width, size.height, density, inset, 0f, ring = false)
+
+internal fun PixelCornerShape.ringKey(size: Size, density: Float, outerInset: Float, innerInset: Float): ShapePathKey =
+    ShapePathKey(stepDp.value, steps, corners, size.width, size.height, density, outerInset, innerInset, ring = true)
+
+/** Every tile of one size shares its frame paths: they are built once, not on every draw. */
+private val shapePaths = KeyedCache<ShapePathKey, Path>(capacity = 96)
+
+/** [PixelCornerShape.path] from the shared cache. Read only: never add to or change the returned path. */
+internal fun PixelCornerShape.sharedPath(size: Size, density: Float, inset: Float = 0f): Path =
+    shapePaths.get(pathKey(size, density, inset)) { path(size, density, inset) }
+
+/** The filled ring between the [outerInset] and [innerInset] outlines (even-odd), from the shared cache. Read only. */
+internal fun PixelCornerShape.sharedRing(size: Size, density: Float, outerInset: Float, innerInset: Float): Path =
+    shapePaths.get(ringKey(size, density, outerInset, innerInset)) {
+        Path().apply {
+            fillType = PathFillType.EvenOdd
+            addPath(path(size, density, outerInset))
+            addPath(path(size, density, innerInset))
+        }
+    }
 
 /** HD (spec H1 §3): the same corner sizes as before (2, 4, 6, 8dp), built from 1dp stairs. */
 object PixelShapes {

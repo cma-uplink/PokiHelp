@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
+import app.pokihelp.core.designsystem.components.LocalRowMetrics
+import app.pokihelp.core.designsystem.components.ProvideRowMetrics
 
 @Composable
 fun PokiHelpTheme(
@@ -27,7 +29,10 @@ fun PokiHelpTheme(
             typography = m3, shapes = PokiShapes,
         ) {
             // MaterialTheme provides the round ripple as LocalIndication; every plain clickable below gets the pixel press instead.
-            CompositionLocalProvider(LocalIndication provides PixelIndication, content = content)
+            CompositionLocalProvider(LocalIndication provides PixelIndication) {
+                // One text measurer and width cache for every list row in the app; a nested theme keeps the outer one.
+                if (LocalRowMetrics.current == null) ProvideRowMetrics(content) else content()
+            }
         }
     }
 }
