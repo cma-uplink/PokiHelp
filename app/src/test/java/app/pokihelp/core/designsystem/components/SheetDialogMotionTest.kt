@@ -27,6 +27,25 @@ class SheetDialogMotionTest {
         assertEquals(640f, sheetShift(enter = 1f, exit = 1f, heightPx = 600f, dragPx = 40f))
     }
 
+    @Test fun aDragOfAQuarterOfWhatIsVisibleCloses() {
+        // Picker with the keyboard up: 2400 px sheet, 880 px of it behind the keyboard, so 1520 px seen; a quarter is 380.
+        assertTrue(sheetDragCloses(startPx = 0f, endPx = 380f, sheetHeightPx = 2400f, hiddenBelowPx = 880f))
+        assertFalse(sheetDragCloses(startPx = 0f, endPx = 379f, sheetHeightPx = 2400f, hiddenBelowPx = 880f))
+        // Keyboard down: the whole 2400 px is seen, so 600 px (M3 alone wanted 1200).
+        assertTrue(sheetDragCloses(startPx = 0f, endPx = 600f, sheetHeightPx = 2400f, hiddenBelowPx = 0f))
+        assertFalse(sheetDragCloses(startPx = 0f, endPx = 599f, sheetHeightPx = 2400f, hiddenBelowPx = 0f))
+        // Measured from where the drag began, not from the top.
+        assertFalse(sheetDragCloses(startPx = 900f, endPx = 1000f, sheetHeightPx = 2400f, hiddenBelowPx = 0f))
+    }
+
+    @Test fun upDragsTapsAndUnmeasuredSheetsNeverClose() {
+        assertFalse(sheetDragCloses(startPx = 500f, endPx = 0f, sheetHeightPx = 2400f, hiddenBelowPx = 0f))
+        assertFalse(sheetDragCloses(startPx = 0f, endPx = 0f, sheetHeightPx = 2400f, hiddenBelowPx = 0f))
+        assertFalse(sheetDragCloses(startPx = 0f, endPx = 50f, sheetHeightPx = 0f, hiddenBelowPx = 0f))
+        assertFalse(sheetDragCloses(startPx = 0f, endPx = 50f, sheetHeightPx = 800f, hiddenBelowPx = 900f))
+        assertFalse(sheetDragCloses(startPx = Float.NaN, endPx = 900f, sheetHeightPx = 2400f, hiddenBelowPx = 0f))
+    }
+
     @Test fun sheetShiftsAreWholePixels() = assertEquals(200f, sheetShift(2f / 3f, 0f, 600.4f, 0f))
 
     @Test fun dialogsPopInThreeFrames() {

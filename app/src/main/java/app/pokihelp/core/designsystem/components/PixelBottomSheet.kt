@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +41,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,7 +67,8 @@ import kotlinx.coroutines.launch
  * Open and close slide in whole steps over [PokiMotion.sheetInMs] / [PokiMotion.sheetOutMs] (item 15). M3's own slide specs are
  * internal, so the sheet itself never slides: it starts open, like the reduced-motion sheet, and its content is drawn stepping up
  * from below. A scrim tap, back or a drag past the threshold asks the state about Hidden; the answer is no, and the content steps
- * down from wherever it is and then dismisses. Drags, the threshold and predictive back stay M3's.
+ * down from wherever it is and then dismisses. Drags, flings and predictive back stay M3's; letting go a quarter of the seen
+ * height down also closes it (see [sheetDragCloses]), so the keyboard's hidden part no longer counts.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,6 +84,7 @@ fun PixelBottomSheet(
     val slide = rememberSheetSlide(dismissOnce, reduced)
     val close = if (reduced) dismissOnce else slide::close
     val sheetState = rememberStillSheetState(close)
+    val latestClose by rememberUpdatedState(close)
     slide.state = sheetState
     ModalBottomSheet(
         onDismissRequest = close,
@@ -93,9 +99,11 @@ fun PixelBottomSheet(
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
+        val bottomInsets = WindowInsets.navigationBars.union(WindowInsets.ime)
         Column(
             // Top inset first, outside the fill: the strip is transparent, so tall sheets stop below the status bar/cutout.
             (if (reduced) Modifier else Modifier.graphicsLayer { translationY = slide.shiftPx(size.height) })
+                .closeOnDragDown({ slide.state }, bottomInsets) { latestClose() }
                 .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
                 .fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
                 // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
@@ -107,6 +115,37 @@ fun PixelBottomSheet(
         }
     }
 }
+
+/**
+ * Whether letting go of a drag closes the sheet: it went down at least a quarter of the sheet's seen height. M3 alone closes
+ * a slow drag only past half the whole sheet, and with the keyboard up that half reaches into the part hidden behind it, so
+ * a drag to the keyboard's edge sprang back. [hiddenBelowPx] is the keyboard (or nav bar) part of [sheetHeightPx].
+ */
+internal fun sheetDragCloses(startPx: Float, endPx: Float, sheetHeightPx: Float, hiddenBelowPx: Float): Boolean {
+    val seen = sheetHeightPx - hiddenBelowPx
+    if (startPx.isNaN() || endPx.isNaN() || seen <= 0f) return false
+    val moved = endPx - startPx
+    return moved > 0f && moved >= seen / 4f
+}
+
+/**
+ * Watches each gesture on the sheet without taking it: drags stay M3's (and a fling still closes). On the last finger up,
+ * [onClose] runs if the sheet went far enough down per [sheetDragCloses]; M3 then springs it back, which the close's
+ * step-down already allows for.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+private fun Modifier.closeOnDragDown(state: () -> SheetState?, hiddenBelow: WindowInsets, onClose: () -> Unit): Modifier =
+    pointerInput(Unit) {
+        fun offset(): Float = state()?.let { s -> runCatching { s.requireOffset() }.getOrNull() } ?: Float.NaN
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val start = offset()
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+            } while (event.changes.any { it.pressed })
+            if (sheetDragCloses(start, offset(), size.height.toFloat(), hiddenBelow.getBottom(this).toFloat())) onClose()
+        }
+    }
 
 /** Steps of the sheet's slide: one every 50 ms, so 5 in and 4 out. */
 internal fun sheetSteps(ms: Int): Int = maxOf(2, ms / 50)
