@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -108,7 +109,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
         clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
     }
     // No fillMaxHeight: the sheet's own content decides how tall it is.
-    LazyColumn(Modifier.fillMaxWidth(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         item(key = "picker:line") { Box1dp(c.outline) }
         if (normalizeForSearch(controls.query).isEmpty()) item(key = "picker:top") { Column(content = top) }
         sections.forEach { (header, rows) ->

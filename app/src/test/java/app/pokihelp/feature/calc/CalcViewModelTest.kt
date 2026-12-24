@@ -451,6 +451,41 @@ class CalcViewModelTest {
         assertTrue(vm.history.value.isEmpty())
     }
 
+    /** Item 31: "Clear" on the recent list hands back what it held; Undo puts it back. An empty list offers no Undo. */
+    @Test fun clearRecentThenUndo() = runTest(dispatcher) {
+        val vm = savingVm(FakeList(), FakeList())
+        runCurrent()
+        vm.onBoost(1); advanceTimeBy(600); runCurrent()
+        vm.onMove("dragonclaw"); advanceTimeBy(600); runCurrent()
+        assertEquals(2, vm.history.value.size)
+        var cleared: SavedCalcList? = null
+        vm.clearHistory { cleared = it }; runCurrent()
+        assertTrue(vm.history.value.isEmpty())
+        assertEquals(2, cleared!!.entries.size)
+        var again: SavedCalcList? = null
+        vm.clearHistory { again = it }; runCurrent() // a second tap on an empty list
+        assertNull(again)
+        assertTrue(vm.undoClearHistory(cleared!!)); runCurrent()
+        assertEquals(2, vm.history.value.size)
+    }
+
+    /** Item 31: "Clear all" on the field can be undone; the Pokémon picked since stay. */
+    @Test fun clearFieldThenUndo() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        assertNull(vm.clearFieldForUndo()) // nothing on the field: nothing to undo
+        vm.onTailwind(true)
+        vm.onPreset(FieldPreset.RAIN)
+        val before = vm.clearFieldForUndo()!!
+        assertFalse(vm.state.value!!.inputs.tailwind)
+        vm.onSpecies(CalcSide.DEFENDER, "rotomwash")
+        vm.undoClearField(before)
+        val i = vm.state.value!!.inputs
+        assertTrue(i.tailwind)
+        assertEquals(Weather.RAIN, i.field.weather)
+        assertEquals("rotomwash", i.defender.speciesId)
+    }
+
     @Test fun deleteThenUndo() = runTest(dispatcher) {
         val vm = savingVm(FakeList())
         runCurrent()

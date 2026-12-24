@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.domain.displayName
@@ -98,7 +99,7 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     val save = { vm.save(onDone) }
     BackHandler(enabled = changes > 0) { ask = "discard" }
     Column(Modifier.fillMaxSize().imePadding()) {
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Rhythm.block)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).hideKeyboardOnDrag(), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Rhythm.block)) {
             item(key = "head") {
                 Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                     Text("Tick the Pokémon you have.", style = MaterialTheme.pokiType.body)

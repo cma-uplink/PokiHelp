@@ -171,17 +171,30 @@ fun DetailContent(
         }
     }
     val reduced = rememberReducedMotion()
+    // Item 27: a tab changed (tap or swipe) while the header is collapsed opens at its own top, just under the pinned tabs,
+    // not wherever the last tab was scrolled to. Judged when the tab is picked; the scroll waits for the new tab to compose.
+    var jumpToTabTop by remember { mutableStateOf(false) }
+    val selectTab: (DetailTab) -> Unit = { t ->
+        if (t != state.inputs.tab && collapsed) jumpToTabTop = true
+        actions.onTab(t)
+    }
+    LaunchedEffect(state.inputs.tab) {
+        if (jumpToTabTop) {
+            jumpToTabTop = false
+            listState.scrollToItem(0, tabTopScroll(heroPx, if (barPx > 0) barPx else barEstimate))
+        }
+    }
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
     Box(modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { actions.onTab(DetailTab.entries[it]) }),
+            .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { selectTab(DetailTab.entries[it]) }),
         state = listState,
     ) {
         item { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
-        item { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } } }
+        item { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
         when (state.inputs.tab) {
             DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
@@ -195,7 +208,7 @@ fun DetailContent(
     AnimatedVisibility(collapsed, enter = fadeIn(fade), exit = fadeOut(fade)) {
         Column(Modifier.fillMaxWidth()) {
             CollapsedHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { barPx = it.height })
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
+            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } }
         }
     }
     // Solid status-bar scrim in the hero tint: scrolled content never draws under the clock, and at the top it matches the hero.

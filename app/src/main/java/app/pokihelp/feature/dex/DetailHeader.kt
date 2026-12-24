@@ -99,6 +99,13 @@ internal fun formsBesideShiny(roomDp: Float, segmentNeedDp: Float, shinyDp: Floa
 internal fun headerCollapsed(firstVisibleIndex: Int, firstVisibleOffsetPx: Int, heroHeightPx: Int, collapsedHeightPx: Int): Boolean =
     firstVisibleIndex > 0 || firstVisibleOffsetPx >= heroHeightPx - collapsedHeightPx
 
+/**
+ * Item 27: how far into the hero (item 0) the list sits so a new tab starts right under the pinned header: the hero's bottom
+ * meets the collapsed bar's, so the list's own tab row hides behind the pinned one and the tab's first row shows below it.
+ * This is exactly where [headerCollapsed] starts to hold, so the header stays collapsed.
+ */
+internal fun tabTopScroll(heroHeightPx: Int, collapsedHeightPx: Int): Int = (heroHeightPx - collapsedHeightPx).coerceAtLeast(0)
+
 /** The header tint follows the opened species, not the form picked (html 107: a Mega X keeps Charizard's tint). */
 @Composable
 internal fun headerTint(state: DetailUiState): TypeColor = LocalPokiTypeColors.current[state.group.first().types.first()]

@@ -302,7 +302,7 @@ private fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit, on
     )
 }
 
-/** Check data always ends in words on the row: Up to date, Updated, or a failure with Retry. */
+/** Check data always ends in words on the row: Up to date, Updated, or a failure with Try again. */
 @Composable
 private fun DataCheckRow(dataText: String, state: DataCheckState, onCheck: () -> Unit) {
     val checking = state == DataCheckState.Checking
@@ -315,7 +315,7 @@ private fun DataCheckRow(dataText: String, state: DataCheckState, onCheck: () ->
         below = if (state == DataCheckState.Idle || checking) null else ({
             if (state == DataCheckState.Failed) {
                 Text(dataCheckText(state), style = MaterialTheme.pokiType.body)
-                PixelButton("Retry", onCheck, style = PixelButtonStyle.Secondary, spokenText = "Check for data update again")
+                PixelButton("Try again", onCheck, style = PixelButtonStyle.Secondary, spokenText = "Check for data update again")
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.check, null)
                 Text(dataCheckText(state), style = MaterialTheme.pokiType.body)
@@ -353,7 +353,7 @@ private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: Up
                 }
                 is UpdateState.Failed -> {
                     Text(state.message, style = MaterialTheme.pokiType.body)
-                    PixelButton("Retry", onCheck, style = PixelButtonStyle.Secondary)
+                    PixelButton("Try again", onCheck, style = PixelButtonStyle.Secondary, spokenText = "Check for app update again")
                 }
             }
         }),

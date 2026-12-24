@@ -59,6 +59,15 @@ private fun matchup(i: CalcInputs) = Triple(i.attacker.speciesId, i.attacker.mov
 fun pushHistory(list: SavedCalcList, entry: SavedCalc): SavedCalcList =
     SavedCalcList((listOf(entry) + list.entries.filter { matchup(it.inputs) != matchup(entry.inputs) }).take(MAX_HISTORY))
 
+/**
+ * Undo of "Clear" on the recent list (item 31): the [cleared] entries come back under any calc made since ([now] stays on top),
+ * a matchup only once, at most [MAX_HISTORY].
+ */
+fun restoreHistory(now: SavedCalcList, cleared: SavedCalcList): SavedCalcList {
+    val kept = now.entries.mapTo(HashSet()) { matchup(it.inputs) }
+    return SavedCalcList((now.entries + cleared.entries.filter { matchup(it.inputs) !in kept }).take(MAX_HISTORY))
+}
+
 /** Rows for the entries whose ids the data still has (ids only, cheap); the rest stay stored but hidden. */
 fun savedRows(list: SavedCalcList?, data: GameData): List<SavedCalcRow> = list?.entries.orEmpty().mapNotNull { e ->
     withKnownIds(e.inputs, data)?.let {

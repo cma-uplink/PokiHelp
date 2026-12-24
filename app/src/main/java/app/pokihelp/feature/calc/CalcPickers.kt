@@ -27,6 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Team
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -43,7 +48,25 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 
 /** A saved team member offered first in the picker: [key] says which one, [label] where it is ("Sand, slot 1"). */
-internal data class TeamPick(val key: String, val species: Species, val label: String)
+data class TeamPick(val key: String, val species: Species, val label: String)
+
+/**
+ * Item 30: the Calc picker's "From your teams": every saved team member the calc can put on that side ([roster] is the side's
+ * list), each with the side it loads: the whole set (and shiny) as the attacker, as "Open in calc" does; the build as the defender.
+ */
+internal fun calcTeamPicks(data: GameData, teams: List<Team>, attacker: Boolean, roster: List<Species>): List<Pair<TeamPick, Side>> {
+    val allowed = roster.mapTo(HashSet()) { it.id }
+    return teams.flatMap { t ->
+        t.slots.indices.mapNotNull { i ->
+            val slot = t.slots[i]
+            if (slot.speciesId == null) return@mapNotNull null
+            val side = (if (attacker) calcAttackerFromSlot(data, slot) else calcSideFromSlot(data, slot))?.takeIf { it.speciesId in allowed }
+                ?: return@mapNotNull null
+            val species = data.speciesById[side.speciesId] ?: return@mapNotNull null
+            TeamPick("t:${t.id}:$i", species, "${t.name.ifBlank { "Untitled team" }}, slot ${i + 1}") to side
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,13 +76,16 @@ internal fun SpeciesPickerSheet(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(roster, query) { filterRoster(roster, query) }
+    // Item 29: a long list, so it opens ready to type (the owner accepted that the keyboard covers part of the list).
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // Full height from the start so the results stay visible above the keyboard; the pixel sheet handles the keyboard inset.
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" })
+            PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" }, focusRequester = focus)
         }
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             if (fromTeams.isNotEmpty() && query.isBlank()) {
                 item(key = "from-teams") { MovePickerHeading("From your teams") }
                 items(fromTeams, key = { "team:" + it.key }) { t ->

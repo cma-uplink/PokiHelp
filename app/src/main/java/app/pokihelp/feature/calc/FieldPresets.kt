@@ -74,3 +74,12 @@ fun togglePreset(inputs: CalcInputs, p: FieldPreset): CalcInputs {
 fun clearField(inputs: CalcInputs): CalcInputs = inputs.copy(
     field = Field(doubles = inputs.field.doubles, spreadHitsMultiple = inputs.field.spreadHitsMultiple), tailwind = false, trickRoom = false,
 )
+
+/**
+ * Undo of [clearField] (item 31): [before]'s field, Tailwind and Trick Room back on [now]. What "Clear all" leaves alone stays
+ * [now]'s: the format, the spread card's switch, and both Pokémon.
+ */
+fun restoreField(now: CalcInputs, before: CalcInputs): CalcInputs = now.copy(
+    field = before.field.copy(doubles = now.field.doubles, spreadHitsMultiple = now.field.spreadHitsMultiple),
+    tailwind = before.tailwind, trickRoom = before.trickRoom,
+)

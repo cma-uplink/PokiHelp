@@ -17,7 +17,7 @@ class MetaEverythingPlacedTest {
         for (s in listOf(
             "Search ${'$'}{rows.size} Pokémon", "No Pokémon match", "No big changes since last month.", "No big changes on the ladder since then.",
             "None this month.", "None since then.", "Only one month of numbers so far.", "Top riser", "Rising", "Falling", "New", "Usage", "Change",
-            "Show Doubles", "Show top 4", "Show all ", "Top 4", "All ", "Open ", "About this data", "Check now", "Checking", "Checking…", "Updated ",
+            "Show Doubles", "Show top 4", "Show all ", "Top 4", "All ", "Open ", "About this data", "CHECK_DATA", "Checking", "Checking…", "Updated ",
             "Source", "Open the source: ", "LiveSourceBlock(", "AskForTopSets(", "usageSetLine(", "compareNote(", "compareMonth(", "liveCompareText(",
             "tournamentLine(", "hiddenTeamsNote(", "copySpoken(", "teamSpoken(", "recordText(", "answerText(", "safeLink(", "SAMPLE_LABEL",
             "meta::shownUsage", "bestUsageFlow(",

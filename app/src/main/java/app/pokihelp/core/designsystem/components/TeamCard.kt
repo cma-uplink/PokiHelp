@@ -4,6 +4,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,6 +56,7 @@ internal fun cardSlots(members: List<TeamMember>): List<TeamMember?> =
 @Composable
 fun TeamCard(
     name: String, score: Int?, members: List<TeamMember>, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null, // a long press (with onClick) and its TalkBack action name
     trailing: (@Composable () -> Unit)? = null, // e.g. an options button at the end of the title row
 ) {
     val c = MaterialTheme.colorScheme
@@ -64,7 +66,15 @@ fun TeamCard(
     Column(
         modifier.fillMaxWidth().pixelSurface(
             shape = PixelShapes.c8, fill = MaterialTheme.pokiColors.raisedFill, depth = depthForShadow(4.dp), pressed = onClick != null && press,
-        ).then(if (onClick != null) Modifier.clickable(interaction, null, role = Role.Button) { fire(Feedback.Tap); onClick() } else Modifier)
+        ).then(
+            if (onClick == null) Modifier
+            else if (onLongClick == null) Modifier.clickable(interaction, null, role = Role.Button) { fire(Feedback.Tap); onClick() }
+            // No long-press kind in Feedback: Select is the pick tick, and it follows the Haptics and Sounds settings like Tap.
+            else Modifier.combinedClickable(
+                interaction, null, role = Role.Button, onLongClickLabel = onLongClickLabel,
+                onLongClick = { fire(Feedback.Select); onLongClick() },
+            ) { fire(Feedback.Tap); onClick() },
+        )
             .semantics(mergeDescendants = true) { contentDescription = "$name${score?.let { ", score $it" } ?: ""}, " + members.joinToString { it.name } }
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

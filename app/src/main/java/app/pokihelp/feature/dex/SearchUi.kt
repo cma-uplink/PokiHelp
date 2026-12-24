@@ -141,7 +141,7 @@ fun Modifier.asButton(label: String, onClick: () -> Unit): Modifier = clearAndSe
     contentDescription = label; role = Role.Button; onClick { onClick(); true }
 }
 
-/** Shown while the search field is focused and empty: the hint, then recent searches with Clear all. */
+/** Shown while the search field is focused and empty: the hint, then recent searches with Clear (one list, so not "Clear all"). */
 @Composable
 fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: () -> Unit, modifier: Modifier = Modifier, showHint: Boolean = true) {
     val t = MaterialTheme.pokiType
@@ -151,7 +151,7 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
         if (recents.isEmpty()) return@Column
         Row(Modifier.fillMaxWidth().padding(top = if (showHint) Spacing.sm else 0.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Recent searches", Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
-            PixelButton("Clear all", onClearAll, style = PixelButtonStyle.Secondary)
+            PixelButton("Clear", onClearAll, style = PixelButtonStyle.Secondary, spokenText = "Clear recent searches")
         }
         recents.forEach { q ->
             Row(
