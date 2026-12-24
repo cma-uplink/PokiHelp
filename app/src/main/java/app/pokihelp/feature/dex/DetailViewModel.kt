@@ -60,8 +60,8 @@ class DetailViewModel(
     /** The Dex rows the user keeps shiny; each row (a Mega too) has its own mark. */
     shinySpecies: Flow<Set<String>> = flowOf(emptySet()),
     private val setShiny: suspend (String, Boolean) -> Unit = { _, _ -> },
-    /** The open tab is kept here too, so it comes back after Android ends the app in the background. */
-    private val saved: SavedStateHandle = SavedStateHandle(),
+    /** The open tab is kept here too, so it comes back after Android ends the app in the background. Null keeps nothing (previews). */
+    private val saved: SavedStateHandle? = null,
     /** The last tab the user picked, if this run has read it yet (Preferences.detailTabNow): opens on it without waiting. */
     rememberedTab: DetailTab? = null,
     /** The last tab the user picked, as stored; read once when [rememberedTab] wasn't known yet. */
@@ -86,7 +86,7 @@ class DetailViewModel(
             ?: usageView(meta, species, data).also { usageCache = Triple(meta, species.id, it) }
     private val builds = LatestWins<DetailUiState>(viewModelScope, work)
     // Restored (after Android ended the app) first, then a requested tab, then the one the user last picked.
-    private val restoredTab = detailTabOf(saved.get<String>(TAB_KEY))
+    private val restoredTab = detailTabOf(saved?.get<String>(TAB_KEY))
     private val openTab = restoredTab ?: initialTab ?: rememberedTab
     private var tabPicked = false // the user changed tab on this page: a late read of the remembered one must not move it
     private val _state = MutableStateFlow(build(DetailInputs(speciesId, tab = openTab ?: DetailTab.STATS)))
@@ -96,7 +96,7 @@ class DetailViewModel(
     val messages: Flow<String> = _messages.receiveAsFlow()
 
     init {
-        saved[TAB_KEY] = _state.value.inputs.tab.name // so the page comes back on the tab it shows, whatever chose it
+        saved?.set(TAB_KEY, _state.value.inputs.tab.name) // so the page comes back on the tab it shows, whatever chose it
         favorites.onEach { ids -> favoriteIds = ids; edit { it } }.launchIn(viewModelScope)
         shinySpecies.onEach { ids -> shinyIds = ids; edit { it.copy(shiny = it.speciesId in ids) } }.launchIn(viewModelScope)
         // Usage follows the top bar's format and the newest meta files.
@@ -123,7 +123,7 @@ class DetailViewModel(
      */
     private fun edit(change: (DetailInputs) -> DetailInputs) {
         val next = change(_state.value.inputs)
-        if (next.tab != _state.value.inputs.tab) saved[TAB_KEY] = next.tab.name
+        if (next.tab != _state.value.inputs.tab) saved?.set(TAB_KEY, next.tab.name)
         _state.update { it.copy(inputs = next) }
         val meta = detailMeta
         val favorites = favoriteIds

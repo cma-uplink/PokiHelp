@@ -53,13 +53,13 @@ internal fun dexRowsDelay(old: Pair<DexFilters, DexSources>?, new: Pair<DexFilte
 }
 
 class DexViewModel(
-    /** The search, filters and tab are kept here too, so they come back after Android ends the app in the background. */
-    private val handle: SavedStateHandle = SavedStateHandle(),
+    /** The search, filters and tab are kept here too, so they come back after Android ends the app in the background. Null keeps nothing. */
+    private val handle: SavedStateHandle? = null,
     /** Where the list is worked out; tests pass Dispatchers.Unconfined. */
     private val work: CoroutineDispatcher = Dispatchers.Default,
     private val typingMs: Long = TYPING_DEBOUNCE_MS,
 ) : ViewModel() {
-    private val _filters = MutableStateFlow(restoreFilters(handle.get<String>(KEY)) ?: DexFilters())
+    private val _filters = MutableStateFlow(restoreFilters(handle?.get<String>(KEY)) ?: DexFilters())
     /** Changes at once, so the search box shows every key. */
     val filters: StateFlow<DexFilters> = _filters.asStateFlow()
 
@@ -90,7 +90,7 @@ class DexViewModel(
 
     private fun change(f: (DexFilters) -> DexFilters) {
         val next = _filters.updateAndGet(f)
-        handle[KEY] = saveFilters(next)
+        handle?.set(KEY, saveFilters(next))
     }
 
     // Each tab searches different things: switching puts the query aside and brings back the one the new tab had.
