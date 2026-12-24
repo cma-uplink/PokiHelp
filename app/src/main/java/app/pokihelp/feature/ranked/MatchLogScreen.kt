@@ -8,6 +8,7 @@ import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.rememberItemMotion
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.TeamChoiceRow
 import androidx.compose.ui.text.style.TextOverflow
@@ -252,6 +253,7 @@ fun MatchLogContent(
     val header = remember(shown) { headerText(winLoss(shown)) }
     val total = state.matches.size + state.unreadable
     HelpInTopBar(LogHelp)
+    val itemMotion = rememberItemMotion() // item 13: a deleted match steps out, and back in on Undo
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
@@ -287,7 +289,9 @@ fun MatchLogContent(
             if (shown.isEmpty() && !state.error) item(key = "empty") {
                 EmptyState(BittoPose.Happy, NO_MATCHES_TITLE, NO_MATCHES_BODY)
             }
-            items(shown, key = { it.id }) { m -> MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
+            items(shown, key = { it.id }) { m ->
+                Box(Modifier.animateItem(itemMotion.fadeIn, itemMotion.placement, itemMotion.fadeOut)) { MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
+            }
         }
     }
 }

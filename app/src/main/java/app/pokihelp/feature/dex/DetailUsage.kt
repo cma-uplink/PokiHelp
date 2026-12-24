@@ -43,6 +43,7 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TrendChart
 import app.pokihelp.core.designsystem.components.drawValueBar
+import app.pokihelp.core.designsystem.components.rememberBarFill
 import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -191,8 +192,9 @@ internal fun UsageShareRow(label: String, p: Double, top: Boolean, spriteId: Str
         // The sprite sits before the 132 dp name cell, so a teammate's name gets the full cell.
         if (spriteId != null) SpriteSlot(spriteId, type ?: "normal", Sprites.inline, contentDescription = null)
         Text(label, Modifier.width(132.dp), style = if (top) t.cardTitle else t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val shown = rememberBarFill(p.toFloat().coerceIn(0f, 1f)) // fills block by block when the tab opens (item 12)
         Canvas(Modifier.weight(1f).height(style.bar)) {
-            val f = p.toFloat().coerceIn(0f, 1f)
+            val f = shown()
             drawValueBar(f, f, ext.value, ext.value, ext.track, c.outline)
         }
         Text(

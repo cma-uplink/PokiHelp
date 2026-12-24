@@ -123,6 +123,7 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.feature.ranked.headerText
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.GradeView
+import app.pokihelp.feature.teams.brainui.countingGrade
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.launch
@@ -329,10 +330,11 @@ private fun GlanceSource(g: TeamGlance) {
 private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         val band = glance?.grade?.let { gradeBandOf(it.tone) }?.let { MaterialTheme.scales.ko.getValue(it).band } ?: noGradeBand()
+        val grade = countingGrade(glance?.grade) // the score under the name counts up (item 12)
         TeamPage(
             spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
             tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it) } },
-            name = team.item.name, sub = teamSubline(team, glance), pages = pages, pips = pips, members = team.item.members, band = band,
+            name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), pages = pages, pips = pips, members = team.item.members, band = band,
             lines = {
                 when {
                     glance == null -> repeat(MAX_ATTENTION) { i ->

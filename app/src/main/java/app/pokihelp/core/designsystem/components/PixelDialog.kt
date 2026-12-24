@@ -12,15 +12,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pixelBorder
@@ -30,7 +37,7 @@ val PixelDialogMaxWidth = 420.dp
 
 /**
  * The pixel dialog chrome (the sprite viewer's): c8 tile with the outline border on surfaceContainerLow, at most
- * [PixelDialogMaxWidth] wide. It opens and closes with no animation, so reduced motion needs no second version. The content
+ * [PixelDialogMaxWidth] wide. It pops open in three quick steps (item 15; at once under reduced motion) and closes at once. The content
  * scrolls, so 1.3× text and landscape always fit. Back, and a tap outside when [dismissOnOutside], call [onDismissRequest].
  */
 @Composable
@@ -42,7 +49,8 @@ fun PixelDialog(
 ) = Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = dismissOnOutside)) {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window
     SideEffect { window?.setWindowAnimations(0) }
-    PixelDialogSurface(modifier, content)
+    val pop = rememberDialogPop()
+    PixelDialogSurface(modifier.graphicsLayer { val f = dialogPopFrame(pop()); scaleX = f.scale; scaleY = f.scale; alpha = f.alpha }, content)
 }
 
 /** The dialog's tile without the window, so previews and screenshots can draw it inline. */
@@ -60,4 +68,27 @@ fun PixelDialogSurface(modifier: Modifier = Modifier, content: @Composable Colum
             )
         }
     }
+}
+
+/** Frames of the dialog's pop: three, one [PokiMotion.dissolveFrameMs] each. */
+internal const val DIALOG_POP_FRAMES = 3
+
+/** The dialog tile's size and opacity at [progress] 0..1 of its pop, in whole frames: 88% → 100% and 40% → 100%. */
+internal data class DialogPop(val scale: Float, val alpha: Float)
+
+internal fun dialogPopFrame(progress: Float): DialogPop {
+    val q = if (progress <= 0f) 0f else if (progress >= 1f) 1f else kotlin.math.ceil(progress * DIALOG_POP_FRAMES) / DIALOG_POP_FRAMES
+    return DialogPop(0.88f + 0.12f * q, 0.4f + 0.6f * q)
+}
+
+/** The pop's progress for drawing; already done under reduced motion and in previews. */
+@Composable
+private fun rememberDialogPop(): () -> Float {
+    val reduced = rememberReducedMotion()
+    val p = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(reduced) {
+        if (reduced) p.snapTo(1f)
+        else p.animateTo(1f, tween(PokiMotion.dissolveFrameMs * DIALOG_POP_FRAMES, easing = androidx.compose.animation.core.LinearEasing))
+    }
+    return { p.value }
 }

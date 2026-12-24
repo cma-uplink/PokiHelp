@@ -104,7 +104,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import app.pokihelp.core.designsystem.components.TypePickerSheet
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.megaTypesByItem
@@ -250,7 +252,8 @@ fun DexContent(
                 action = if (f.active) ({ PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
             )
         }
-        Box(Modifier.fillMaxWidth().weight(1f).swipeTabs(DexTab.entries.size, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) })) {
+        val tabMotion = rememberTabMotion(f.tab.ordinal)
+        Box(Modifier.fillMaxWidth().weight(1f).swipeTabs(DexTab.entries.size, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) }, motion = tabMotion).tabContent(tabMotion)) {
             LazyVerticalGrid(
                 GridCells.Fixed(columns), Modifier.fillMaxSize().hideKeyboardOnDrag(), state = grid,
                 contentPadding = PaddingValues(horizontal = pad, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg),

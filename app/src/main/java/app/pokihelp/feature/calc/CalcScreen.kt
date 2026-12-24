@@ -81,7 +81,9 @@ import app.pokihelp.feature.promode.ProStatsTable
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.channels.ReceiveChannel
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 
 @Composable
 fun CalcScreen(
@@ -211,7 +213,9 @@ fun CalcContent(
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
     var side by rememberSaveable { mutableStateOf(initialSide) }
-    val card = Modifier.padding(horizontal = screenPadding())
+    val tabMotion = rememberTabMotion(tool.ordinal)
+    // Every tool's blocks take this, so the open tool steps in under the fixed tools row (the tab-content wrapper, item 11).
+    val card = Modifier.tabContent(tabMotion).padding(horizontal = screenPadding())
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     ScrollToTopOn(scrollToTop, scroll)
@@ -235,7 +239,7 @@ fun CalcContent(
     val onChangePokemon: (CalcSide) -> Unit = { picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }
     Box(modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().swipeTabs(CalcTool.entries.size, tool.ordinal, { open(CalcTool.entries[it]) }).verticalScroll(scroll).padding(bottom = Spacing.xl),
+            Modifier.fillMaxSize().swipeTabs(CalcTool.entries.size, tool.ordinal, { open(CalcTool.entries[it]) }, motion = tabMotion).verticalScroll(scroll).padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             ToolsRow(tool, ::open, { proOpen = true }, prepReady)

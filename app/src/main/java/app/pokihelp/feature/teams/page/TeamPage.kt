@@ -4,7 +4,6 @@ import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.domain.displayName
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -43,7 +42,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -61,7 +59,9 @@ import app.pokihelp.feature.teams.MoveToFolderSheet
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.RenameSheet
 import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamFolderState
@@ -170,15 +170,18 @@ fun TeamPage(
             TeamStrip(state.slots, state.rules, state.megaTypes, compact, { edit(it, null) }, actions::onSwap)
             TeamTabs(tab, onTab)
         }
+        val tabMotion = rememberTabMotion(tab.ordinal)
         Column(
-            Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) })
+            Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) }, motion = tabMotion)
                 .verticalScroll(scroll).padding(bottom = Spacing.xl),
         ) {
             CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
-                Crossfade(tab, animationSpec = if (reduced) snap() else tween(PokiMotion.tabFadeMs), label = "tab") { open ->
-                    Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                        OpenTab(open, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches) { speedSwitches = it }
-                    }
+                // The shared tab-content wrapper (item 11) replaced the cross-fade: the new tab steps in from the side it was swiped from.
+                Column(
+                    Modifier.tabContent(tabMotion).padding(horizontal = screenPadding()).padding(top = Rhythm.block),
+                    verticalArrangement = Arrangement.spacedBy(Rhythm.block),
+                ) {
+                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches) { speedSwitches = it }
                 }
             }
         }

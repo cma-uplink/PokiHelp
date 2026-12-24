@@ -57,7 +57,7 @@ import app.pokihelp.feature.calc.ItemOption
 import app.pokihelp.feature.calc.HeroSpeedRow
 import app.pokihelp.feature.calc.PickedRowFrame
 import app.pokihelp.feature.calc.RollsList
-import app.pokihelp.feature.calc.countUp
+import app.pokihelp.core.designsystem.countUp
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.calc.headline
 import app.pokihelp.feature.calc.rollGroups
@@ -111,7 +111,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
                 Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
             }
-            HpRollBar(r, state.sitrus)
+            HpRollBar(r, state.sitrus, shownMin = min, shownMax = max)
             RollsList(rollGroups(r))
             state.accuracyLine?.let { Text(it, style = MaterialTheme.pokiType.body) }
             state.applied?.let { Text(it, style = MaterialTheme.pokiType.body) }

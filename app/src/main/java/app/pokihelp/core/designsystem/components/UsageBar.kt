@@ -31,8 +31,9 @@ fun UsageBar(label: String, percent: Double, modifier: Modifier = Modifier) {
             Text(label, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
             Text(formatPercent(percent), style = MaterialTheme.pokiType.numberDense)
         }
+        val shown = rememberBarFill((percent / 100.0).toFloat().coerceIn(0f, 1f)) // fills block by block (item 12)
         Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-            val f = (percent / 100.0).toFloat()
+            val f = shown()
             drawValueBar(f, f, v, v, t, c.outline)
         }
     }

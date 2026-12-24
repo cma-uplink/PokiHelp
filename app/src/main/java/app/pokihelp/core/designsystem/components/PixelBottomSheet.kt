@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -25,8 +27,9 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,6 +38,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,17 +47,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, 55% scrim, 3-dash handle.
  * Under reduced motion it neither slides up nor down (see [rememberStillSheetState]).
- * [title] adds a header row: the title and a close X. Open and close keep M3's own motion: this M3 version has no hook for the
- * sheet's animation spec (its specs are internal), so the 250/200 ms of [PokiMotion] cannot be applied without a library.
+ * [title] adds a header row: the title and a close X.
+ *
+ * Open and close slide in whole steps over [PokiMotion.sheetInMs] / [PokiMotion.sheetOutMs] (item 15). M3's own slide specs are
+ * internal, so the sheet itself never slides: it starts open, like the reduced-motion sheet, and its content is drawn stepping up
+ * from below. A scrim tap, back or a drag past the threshold asks the state about Hidden; the answer is no, and the content steps
+ * down from wherever it is and then dismisses. Drags, the threshold and predictive back stay M3's.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,9 +76,12 @@ fun PixelBottomSheet(
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val dismissOnce = rememberDismissOnce(onDismissRequest)
-    val sheetState = if (reduced) rememberStillSheetState(dismissOnce) else rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val slide = rememberSheetSlide(dismissOnce, reduced)
+    val close = if (reduced) dismissOnce else slide::close
+    val sheetState = rememberStillSheetState(close)
+    slide.state = sheetState
     ModalBottomSheet(
-        onDismissRequest = if (reduced) dismissOnce else onDismissRequest,
+        onDismissRequest = close,
         modifier = modifier,
         sheetState = sheetState,
         shape = PixelShapes.c8Top,
@@ -82,16 +95,71 @@ fun PixelBottomSheet(
     ) {
         Column(
             // Top inset first, outside the fill: the strip is transparent, so tall sheets stop below the status bar/cutout.
-            Modifier.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
+            (if (reduced) Modifier else Modifier.graphicsLayer { translationY = slide.shiftPx(size.height) })
+                .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
                 .fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
                 // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally)) { SheetHandle() }
-            if (title != null) SheetTitle(title, onDismissRequest)
+            if (title != null) SheetTitle(title, close)
             content()
         }
     }
+}
+
+/** Steps of the sheet's slide: one every 50 ms, so 5 in and 4 out. */
+internal fun sheetSteps(ms: Int): Int = maxOf(2, ms / 50)
+
+/**
+ * How far below its place the sheet's content is drawn, whole px: [enter] 0..1 brings it up from [heightPx] below; [exit] 0..1
+ * takes it [heightPx] further down from where the close started; [dragPx] undoes the sheet's own move since then (it springs
+ * back open when the close is refused), so the content keeps stepping down.
+ */
+internal fun sheetShift(enter: Float, exit: Float, heightPx: Float, dragPx: Float): Float =
+    kotlin.math.round((1f - enter) * heightPx + exit * heightPx + dragPx)
+
+/** The stepped open and close of a [PixelBottomSheet]; [dismiss] runs when the close has stepped off screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Stable
+private class SheetSlide(private val scope: CoroutineScope, private val dismiss: () -> Unit) {
+    var state: SheetState? = null
+    val enter = Animatable(0f)
+    val exit = Animatable(0f)
+    private var from = Float.NaN
+    private var closing = false
+
+    private fun offset(): Float? = state?.let { s -> runCatching { s.requireOffset() }.getOrNull() }
+
+    fun shiftPx(heightPx: Float): Float {
+        val drag = if (from.isNaN()) 0f else from - (offset() ?: from)
+        return sheetShift(enter.value, exit.value, heightPx, drag)
+    }
+
+    suspend fun open() {
+        enter.animateTo(1f, tween(PokiMotion.sheetInMs, easing = PokiMotion.stepEasing(sheetSteps(PokiMotion.sheetInMs))))
+    }
+
+    fun close() {
+        if (closing) return
+        closing = true
+        from = offset() ?: Float.NaN
+        scope.launch {
+            exit.animateTo(1f, tween(PokiMotion.sheetOutMs, easing = PokiMotion.stepEasing(sheetSteps(PokiMotion.sheetOutMs))))
+            dismiss()
+            // Still here a frame later: the caller kept the sheet open, so it comes back up instead of staying hidden.
+            withFrameNanos { }
+            exit.snapTo(0f); from = Float.NaN; closing = false
+        }
+    }
+}
+
+@Composable
+private fun rememberSheetSlide(dismiss: () -> Unit, reduced: Boolean): SheetSlide {
+    val scope = rememberCoroutineScope()
+    val slide = remember { SheetSlide(scope, dismiss) }
+    LaunchedEffect(slide) { if (reduced) slide.enter.snapTo(1f) else slide.open() }
+    return slide
 }
 
 /** The titled sheet's header: the title in `title` style and a bare close X. */
@@ -104,7 +172,7 @@ private fun SheetTitle(title: String, onClose: () -> Unit) = Row(
 }
 
 /**
- * Reduced motion's sheet state. M3's slide specs are internal, so the slides are skipped another way: the sheet starts
+ * The sheet's state (both with and without reduced motion). M3's slide specs are internal, so its slides are skipped: the sheet starts
  * Expanded (ModalBottomSheet only slides up from Hidden), and when a scrim tap, back or a drag asks to hide it, the
  * answer is to dismiss at once and refuse the slide down.
  */

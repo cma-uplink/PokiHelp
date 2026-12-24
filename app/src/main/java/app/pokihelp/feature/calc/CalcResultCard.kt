@@ -15,8 +15,6 @@ import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,7 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,7 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -58,11 +54,9 @@ import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.HpBarColors
-import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
-import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
@@ -71,22 +65,12 @@ import app.pokihelp.core.designsystem.mascot.MascotRow
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.calcCue
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
+import app.pokihelp.core.designsystem.countUp
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
-
-/** Counts up from 0 on first show, then glides between results (200 ms, the Motion glide). Static in previews. */
-@Composable
-internal fun countUp(target: Double): Double {
-    val reduced = rememberReducedMotion()
-    if (LocalInspectionMode.current || reduced) return target
-    val anim = remember { Animatable(0f) }
-    LaunchedEffect(target) { anim.animateTo(target.toFloat(), tween(Motion.glideMs, easing = Motion.emphasizedDecelerate)) }
-    // Once settled, show the exact Double so the text matches the screen-reader label.
-    return if (anim.value == target.toFloat()) target else anim.value.toDouble()
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -114,7 +98,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                     )
                 }
                 BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
-                HpRollBar(r, state.sitrus)
+                HpRollBar(r, state.sitrus, shownMin = min, shownMax = max)
                 // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
                     KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
@@ -183,8 +167,11 @@ internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
 /** Safe segment (green), hatched roll range (yellow), the rest of the track; a tick at 50% when Sitrus is held. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HpRollBar(r: MoveDamage, sitrus: Boolean, labels: Boolean = true, height: Dp = 12.dp) {
-    val seg = hpSegments(r)
+internal fun HpRollBar(
+    r: MoveDamage, sitrus: Boolean, labels: Boolean = true, height: Dp = 12.dp, shownMin: Double = r.minPercent, shownMax: Double = r.maxPercent,
+) {
+    // [shownMin]/[shownMax]: the counting headline's numbers, so the bar follows the % and they finish together (item 12).
+    val seg = hpSegmentsShown(hpSegments(r), r.startHp.toDouble() / r.defenderHp, r.minPercent, r.maxPercent, shownMin, shownMax)
     val safe = HpBarColors.HpLeft
     val hatch = HpBarColors.RollA
     val stripe = Color.Black.copy(alpha = 0.25f)

@@ -24,6 +24,15 @@ fun hpSegments(r: MoveDamage): HpSegments {
     return hpSegments(minOf(r.min, cap), minOf(r.max, cap), r.defenderHp, r.startHp)
 }
 
+/**
+ * The bar while the headline % counts (item 12): only the damage shown so far ([shownMin]..[shownMax] % of max HP) is taken
+ * off, so the bar empties with the number and both land together on [seg]. [top] is the HP the target started at, as a fraction.
+ */
+fun hpSegmentsShown(seg: HpSegments, top: Double, finalMin: Double, finalMax: Double, shownMin: Double, shownMax: Double): HpSegments {
+    val safe = (seg.safe + (finalMax - shownMax) / 100.0).coerceIn(0.0, top)
+    return HpSegments(safe, (seg.rollEnd + (finalMin - shownMin) / 100.0).coerceIn(safe, maxOf(safe, top)))
+}
+
 /** "44.6% to 53.5%" of HP left after the hit; an end held at 1 HP by Sturdy or a Sash reads "1 HP", never "0%". */
 fun hpLeftText(r: MoveDamage): String {
     val seg = hpSegments(r)

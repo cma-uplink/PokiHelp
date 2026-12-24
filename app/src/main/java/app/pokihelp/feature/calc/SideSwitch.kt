@@ -1,5 +1,8 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +18,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -39,6 +57,11 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.displayName
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.round
+import kotlin.math.sin
+import kotlinx.coroutines.flow.collectLatest
 
 /** What a screen reader hears for a side tile: the side, name, item and nature (the visual line under the name is gone, C9). */
 internal fun sideTileSpoken(side: CalcSide, name: String, item: String, nature: String, selected: Boolean): String =
@@ -54,6 +77,33 @@ internal fun sideSpriteDp(tileWidthDp: Float): Float = if (tileWidthDp >= 150f) 
 internal fun sideTileStacked(tileWidthDp: Float, spriteDp: Float, eyebrowDp: Float, nameDp: Float): Boolean {
     val column = tileWidthDp - 8f - 6f - spriteDp - 8f - 16f - 8f
     return eyebrowDp > column || nameDp > column
+}
+
+/** Steps of the swap's criss-cross: the shared-element count, over its time. */
+internal const val CROSS_STEPS = PokiMotion.sharedElementSteps
+
+/**
+ * Where a side tile is drawn [progress] 0..1 into the criss-cross after a swap (item 16), px from its place, in whole steps:
+ * it starts on the other side ([distancePx] away, the attacker coming from the defender's side) and arcs over (attacker) or
+ * under (defender) by up to [liftPx] on its way back. [rtl] mirrors the sides.
+ */
+internal fun crissCross(progress: Float, distancePx: Float, liftPx: Float, attacker: Boolean, rtl: Boolean): Pair<Float, Float> {
+    val q = if (progress <= 0f) 0f else if (progress >= 1f) 1f else ceil(progress * CROSS_STEPS) / CROSS_STEPS
+    val side = (if (attacker) 1f else -1f) * (if (rtl) -1f else 1f)
+    val arc = sin(PI * q).toFloat() * liftPx * (if (attacker) -1f else 1f)
+    return round(side * distancePx * (1f - q)) + 0f to round(arc) + 0f // + 0f: never -0, which reads as a different Float
+}
+
+/** Did the pair of Pokémon go from [before] to its mirror image, i.e. did a swap land? */
+internal fun swapLanded(before: Pair<String, String>, now: Pair<String, String>): Boolean =
+    before.first != before.second && now == before.second to before.first
+
+/** The criss-cross's state: a swap asked for ([armed]), the pair last shown, and the run's progress (1 = still). */
+@Stable
+private class SwapCross(var last: Pair<String, String>) {
+    var armed = false
+    var progress by mutableFloatStateOf(1f)
+    var run by mutableIntStateOf(0)
 }
 
 /**
@@ -77,10 +127,36 @@ internal fun SideSwitch(
         val nameStyle = type.body.copy(fontWeight = FontWeight.SemiBold)
         val name = maxOf(measurer.widthDp(displayName(state.attacker.species), nameStyle, density), measurer.widthDp(displayName(state.defender.species), nameStyle, density))
         val stacked = sideTileStacked(tileWidth.value, sprite.value, eyebrow, name)
+        // Item 16: when a swap lands (the new pair can arrive a frame or more after the tap) the tiles cross to their new sides.
+        val reduced = rememberReducedMotion()
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val pair = state.attacker.species.id to state.defender.species.id
+        val cross = remember { SwapCross(pair) }
+        // Before the swapped tiles are first drawn, so they never flash in place.
+        SideEffect {
+            if (pair == cross.last) return@SideEffect
+            val landed = cross.armed && swapLanded(cross.last, pair)
+            cross.last = pair; cross.armed = false
+            if (landed && !reduced) { cross.progress = 0f; cross.run++ }
+        }
+        LaunchedEffect(cross, reduced) {
+            if (reduced) { cross.progress = 1f; return@LaunchedEffect }
+            snapshotFlow { cross.run }.collectLatest {
+                if (cross.progress < 1f) animate(0f, 1f, animationSpec = tween(PokiMotion.sharedElementMs, easing = LinearEasing)) { v, _ -> cross.progress = v }
+            }
+        }
+        val distance = with(density) { (tileWidth + 48.dp + 4.dp).toPx() } // the other tile's place: a tile, the swap button and both gaps
+        val lift = with(density) { 8.dp.toPx() }
+        val crossing = { attacker: Boolean ->
+            Modifier.zIndex(if (attacker) 1f else 0f).graphicsLayer {
+                val (x, y) = crissCross(cross.progress, distance, lift, attacker, rtl)
+                translationX = x; translationY = y
+            }
+        }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight())
-            PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onSwap, enabled = state.canSwap, boxed = false)
-            SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight())
+            SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight().then(crossing(true)))
+            PixelIconButton(PixelIcons.swap, "Swap attacker and defender", { cross.armed = true; onSwap() }, enabled = state.canSwap, boxed = false)
+            SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight().then(crossing(false)))
         }
     }
 }
