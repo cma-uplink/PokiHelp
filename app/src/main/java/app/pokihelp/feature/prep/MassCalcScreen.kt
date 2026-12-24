@@ -102,6 +102,7 @@ import app.pokihelp.feature.speed.Order
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.SpeedOutcome
 import app.pokihelp.core.designsystem.scales
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.art.PixelIcons
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -328,6 +329,17 @@ private fun verdictStep(v: Verdict): ScaleStep = MaterialTheme.scales.speed.getV
     },
 )
 
+/**
+ * A threat card's edge: the theme's success green, error red, or a quiet outline for even. Mid tones on purpose: the speed
+ * scale's pastel fill read faint on the card and its ink read near black (device check, 0.22.0).
+ */
+@Composable
+private fun verdictEdgeColor(v: Verdict): Color = when (v) {
+    Verdict.WIN -> MaterialTheme.pokiColors.success
+    Verdict.EVEN -> MaterialTheme.colorScheme.outlineVariant
+    Verdict.LOSE -> MaterialTheme.colorScheme.error
+}
+
 private fun verdictIcon(v: Verdict) = when (v) {
     Verdict.WIN -> PixelIcons.check
     Verdict.EVEN -> PixelIcons.minus
@@ -501,7 +513,7 @@ private fun MassRowCard(data: GameData, row: MassRow, oneMove: String?, modifier
         onClick = onClick, contentPadding = PaddingValues(0.dp), contentGap = 0.dp,
     ) {
         Column(
-            Modifier.fillMaxWidth().verdictEdge(step.band).padding(start = VERDICT_EDGE + pad, top = Spacing.sm, end = pad, bottom = Spacing.sm),
+            Modifier.fillMaxWidth().verdictEdge(verdictEdgeColor(verdict)).padding(start = VERDICT_EDGE + pad, top = Spacing.sm, end = pad, bottom = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

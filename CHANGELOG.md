@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0
+- Vs the meta: "How to read this" no longer sits open on the screen. Tap the ? next to the title to open it.
+- Each threat is now its own card with a coloured edge (green for a win, grey for even, red for a loss), so the rows no longer run together.
+- Damage and hits share one line, like "Dragon Claw  53–62% · 2 hits", with whole-number ranges. The full numbers are still read out by TalkBack and shown in the calc.
+- The test settings fold into one line under the counts (for example "Top 10 · 1 spread · Intimidate · 4 moves"); tap it to change them.
+- In the team editor, each Most used list is one row. An arrow at the end shows how many more there are and opens the rest.
+
 ## 0.21.0
 - Vs the meta is easier to read. The top shows how many of the top threats your Pokémon wins against, goes even with or loses to; tap a count to see only those.
 - Every row now shows both sides: your best hit on them and their best hit on you, each with its damage and how many hits it takes to KO, then who moves first (for example "You move first · 154 vs 107").
