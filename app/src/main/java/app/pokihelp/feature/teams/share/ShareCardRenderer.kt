@@ -9,19 +9,16 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.toArgb
+import android.graphics.Typeface
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.FileProvider
+import app.pokihelp.BuildConfig
 import app.pokihelp.R
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.designsystem.PokiLightColors
-import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
-import app.pokihelp.core.designsystem.pokiTypeColors
 import app.pokihelp.core.domain.Sprites
+import app.pokihelp.core.qr.QrCode
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -41,13 +38,6 @@ import kotlin.coroutines.cancellation.CancellationException
 /** Hands the shared PNG to other apps: only `cacheDir/shared/` is exposed (res/xml/share_paths.xml). */
 class ShareFileProvider : FileProvider()
 
-private val INK = PokiLightColors.outline.toArgb()
-private val PAGE = PokiLightColors.background.toArgb()
-private val PANEL = PokiLightColors.surfaceContainerLowest.toArgb()
-private val HEADER = PokiLightColors.primaryContainer.toArgb()
-private val MUTED = PokiLightColors.onSurfaceVariant.toArgb()
-private val SHADOW = Color(0x382A1F35).compositeOver(PokiLightColors.background).toArgb()
-
 /** A sprite and whether it is pixel art (gen5, whole-number scale) or a HOME render (smooth). */
 private class Sprite(val bitmap: Bitmap, val pixel: Boolean)
 
@@ -55,58 +45,78 @@ private class Sprite(val bitmap: Bitmap, val pixel: Boolean)
 private const val SPRITE_TIMEOUT_MS = 4_000L
 
 /**
- * The team as a 1080 px wide card in the light theme. Off the main thread; a missing sprite draws the silhouette.
+ * The team as a 1080 px wide card in the light or [dark] theme, [subLine] under the title (see [cardSubLine]). Off the main
+ * thread; a missing sprite draws the silhouette. All placement and colour comes from [cardLayout]: this only draws its ops.
  * Throws [IllegalStateException] when the bitmap can't be made (out of memory).
  */
-suspend fun renderTeamCard(context: Context, team: Team, data: GameData): Bitmap {
+suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: Boolean, subLine: String): Bitmap {
     val members = cardMembers(team, data)
     val sprites = withContext(Dispatchers.IO) {
         coroutineScope { members.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId, it.shiny) } } }.awaitAll() }
     }
     return withContext(Dispatchers.Default) {
-        val font = context.resources.getFont(R.font.app_pixel)
-        val text = Paint().apply { typeface = font; isAntiAlias = false; color = INK }
-        val layout = cardLayout(team.name, members) { t, style -> text.textSize = style.px.toFloat(); text.measureText(t) }
+        // A team too big for a QR code just leaves it off the card.
+        val qr = try { QrCode.encode(encodeTeamCode(team, data)) } catch (e: IllegalArgumentException) { null }
+        val pixel = Paint().apply { typeface = context.resources.getFont(R.font.app_pixel); isAntiAlias = false }
+        val sans = Paint().apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); isAntiAlias = true }
+        fun paint(style: CardText) = if (style.pixel) pixel else sans
+        val layout = cardLayout(CardInput(team.name, members, subLine, dark, qr)) { t, style -> paint(style).run { textSize = style.px.toFloat(); measureText(t) } }
         val bmp = try {
             Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
         } catch (e: OutOfMemoryError) {
             throw IllegalStateException("not enough memory for the card", e)
         }
         val c = Canvas(bmp)
-        c.drawColor(PAGE)
         val fill = Paint()
-        steppedBox(c, fill, CardRect(0, 0, layout.width, layout.height), PAGE, INK, shadow = 0) // the card's own edge
-        steppedBox(c, fill, layout.header, HEADER, INK)
-        val types = pokiTypeColors(dark = false)
-        for (p in layout.panels) {
-            val m = members[p.member]
-            steppedBox(c, fill, p.box, PANEL, INK)
-            val t = types[m.type]
-            steppedBox(c, fill, p.sprite, t.tint.toArgb(), INK, border = 4, shadow = 0)
-            drawSprite(c, p.sprite, sprites[p.member], t.onTint.copy(alpha = 0.45f).toArgb())
-            if (m.itemId != null && p.item != null) drawArt(c, ItemIcons.forItem(m.itemId, m.itemMegaTypes), p.item, tint = null)
-        }
-        for (line in layout.lines) {
-            text.textSize = line.style.px.toFloat()
-            text.color = if (line.style == CardText.Footer) MUTED else INK
-            val fm = text.fontMetricsInt
-            val baseline = line.y + (line.style.lineHeight - (fm.descent - fm.ascent)) / 2 - fm.ascent
-            c.drawText(line.text, line.x.toFloat(), baseline.toFloat(), text)
+        for (op in layout.ops) when (op) {
+            is CardOp.Box -> steppedBox(c, fill, op)
+            is CardOp.Fill -> { fill.color = op.color; c.drawRect(op.r.toRect(), fill) }
+            is CardOp.Pixels -> drawPixels(c, op.argb, op.w, op.h, op.r, tint = null)
+            is CardOp.Sprite -> drawSprite(c, op.r, sprites[op.member], op.silhouette)
+            is CardOp.Qr -> drawQr(c, fill, op)
+            is CardOp.Text -> {
+                val p = paint(op.style)
+                p.textSize = op.style.px * op.scale
+                p.color = op.color
+                val fm = p.fontMetricsInt
+                val baseline = op.y + (op.style.lineHeight - (fm.descent - fm.ascent)) / 2 - fm.ascent
+                c.drawText(op.text, op.x.toFloat(), baseline.toFloat(), p)
+            }
         }
         bmp
     }
 }
 
-/** Hard pixel shadow, ink border and fill, with one-step corners: no rounding, no blur. */
-private fun steppedBox(c: Canvas, p: Paint, r: CardRect, fill: Int, ink: Int, border: Int = CardSpec.BORDER, shadow: Int = CardSpec.SHADOW) {
+private fun CardRect.toRect() = Rect(x, y, right, bottom)
+
+/** Hard pixel shadow, edge line and fill, with one-step corners: no rounding, no blur. */
+private fun steppedBox(c: Canvas, p: Paint, b: CardOp.Box) {
+    val r = b.r
     fun cross(x: Int, y: Int, w: Int, h: Int, step: Int, color: Int) {
         p.color = color
         c.drawRect(Rect(x + step, y, x + w - step, y + h), p)
         c.drawRect(Rect(x, y + step, x + w, y + h - step), p)
     }
-    if (shadow > 0) cross(r.x + shadow, r.y + shadow, r.w, r.h, border, SHADOW)
-    cross(r.x, r.y, r.w, r.h, border, ink)
-    cross(r.x + border, r.y + border, r.w - 2 * border, r.h - 2 * border, border, fill)
+    if (b.shadow > 0) cross(r.x + b.shadow, r.y + b.shadow, r.w, r.h, b.border, b.shadowColor)
+    cross(r.x, r.y, r.w, r.h, b.border, b.edge)
+    cross(r.x + b.border, r.y + b.border, r.w - 2 * b.border, r.h - 2 * b.border, b.border, b.fill)
+}
+
+/** The code's dark modules as runs, on its light quiet zone. */
+private fun drawQr(c: Canvas, p: Paint, q: CardOp.Qr) {
+    p.color = q.light
+    c.drawRect(q.r.toRect(), p)
+    p.color = q.dark
+    val o = CardSpec.QR_QUIET
+    for (y in 0 until q.code.size) {
+        var x = 0
+        while (x < q.code.size) {
+            if (!q.code[x, y]) { x++; continue }
+            val start = x
+            while (x < q.code.size && q.code[x, y]) x++
+            c.drawRect(Rect(q.r.x + (start + o) * q.cell, q.r.y + (y + o) * q.cell, q.r.x + (x + o) * q.cell, q.r.y + (y + o + 1) * q.cell), p)
+        }
+    }
 }
 
 /** The files a card asks for, in order: gen5, then HOME when there is one (the shiny folders for a shiny slot). */
@@ -157,11 +167,9 @@ private fun drawSprite(c: Canvas, box: CardRect, sprite: Sprite?, silhouetteTint
     c.restore()
 }
 
-/** Code-drawn art at the largest whole-number scale that fits [box], unfiltered, centred; [tint] recolours single-colour art. */
-private fun drawArt(c: Canvas, art: ImageVector, box: CardRect, tint: Int?) {
-    val w = art.viewportWidth.toInt()
-    val h = art.viewportHeight.toInt()
-    val bmp = Bitmap.createBitmap(vectorPixels(art), w, h, Bitmap.Config.ARGB_8888)
+/** [w] x [h] ARGB art drawn into [box] at the largest whole-number scale that fits, unfiltered, centred; [tint] recolours single-colour art. */
+private fun drawPixels(c: Canvas, argb: IntArray, w: Int, h: Int, box: CardRect, tint: Int?) {
+    val bmp = Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
     val k = maxOf(1, minOf(box.w / w, box.h / h))
     val left = box.x + (box.w - w * k) / 2
     val top = box.y + (box.h - h * k) / 2
@@ -169,6 +177,10 @@ private fun drawArt(c: Canvas, art: ImageVector, box: CardRect, tint: Int?) {
     c.drawBitmap(bmp, null, Rect(left, top, left + w * k, top + h * k), paint)
     bmp.recycle()
 }
+
+/** Code-drawn art at the largest whole-number scale that fits [box]; see [drawPixels]. */
+private fun drawArt(c: Canvas, art: ImageVector, box: CardRect, tint: Int?) =
+    drawPixels(c, vectorPixels(art), art.viewportWidth.toInt(), art.viewportHeight.toInt(), box, tint)
 
 /** Share files older than this are deleted, keeping the newest [SHARE_FILES_KEPT] anyway. */
 private const val SHARE_FILE_MAX_AGE_MS = 60 * 60 * 1000L
@@ -199,4 +211,16 @@ suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String) {
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(title, uri) }
     context.startActivity(Intent.createChooser(send, "Share team picture"))
+}
+
+/**
+ * Debug builds only: the last card drawn, as `cacheDir/debug/team-card.png`, so it can be pulled without opening the share
+ * sheet (`adb exec-out run-as <application id> cat cache/debug/team-card.png > card.png`). Not under `shared/`, so no other app can read it.
+ */
+suspend fun writeDebugCard(context: Context, bitmap: Bitmap) {
+    if (!BuildConfig.DEBUG) return
+    withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "debug").apply { mkdirs() }
+        FileOutputStream(File(dir, "team-card.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }
