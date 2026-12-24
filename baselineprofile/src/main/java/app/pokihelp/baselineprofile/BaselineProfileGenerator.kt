@@ -2,7 +2,6 @@ package app.pokihelp.baselineprofile
 
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
@@ -19,7 +18,6 @@ import org.junit.runner.RunWith
  * failure: the profile only needs the code paths to run.
  */
 @RunWith(AndroidJUnit4::class)
-@LargeTest
 class BaselineProfileGenerator {
     @get:Rule val rule = BaselineProfileRule()
 

@@ -17,8 +17,10 @@ glance = "1.2.0"
 profileinstaller = "1.4.1"
 # The baseline profile tooling (plugin + macrobenchmark) shares one version; build-time only, in :baselineprofile.
 benchmark = "1.5.0"
-uiautomator = "2.3.0"
+uiautomator = "2.4.1"
 # Already in the APK through Glance (this exact version); declared so PokiHelpApp can compile Configuration.Provider.
+# Must stay the version Glance already ships, not a newer one.
+#noinspection GradleDependency
 work = "2.7.1"
 
 [libraries]
