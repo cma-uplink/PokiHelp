@@ -88,7 +88,8 @@ class SpeedViewModel(
         val teams = teamList
         val usage = best
         val d = doubles
-        builds.run({ buildSpeedState(data, i, roster, teams, usage, d) }, { _state.value = it })
+        // Lands with the inputs as they are now: a key typed while this worked must stay in the field (the next build catches up).
+        builds.run({ buildSpeedState(data, i, roster, teams, usage, d) }, { _state.value = it.copy(inputs = inputs.value) })
     }
 
     /** The chips, the SP slider and the pin show the new inputs at once; the list behind them follows when [rebuild] lands. */

@@ -3,6 +3,8 @@ package app.pokihelp.feature.calc
 import app.pokihelp.RealData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -29,7 +31,18 @@ class RosterCacheTest {
         val other = data.copy(generatedAt = data.generatedAt + "x")
         val b = Rosters.of(other)
         assertNotSame(a, b)
-        assertSame(other, b.data)
         assertSame(b, Rosters.of(other))
+        assertSame(a, Rosters.of(data)) // two loads are kept
+    }
+
+    @Test fun anOldLoadIsNotKeptAlive() {
+        var old: app.pokihelp.core.data.GameData? = data.copy(generatedAt = "old")
+        Rosters.of(old!!)
+        val ref = java.lang.ref.WeakReference(old)
+        old = null
+        repeat(20) { if (ref.get() != null) { System.gc(); Thread.sleep(20) } }
+        assertNull(ref.get()) // the cache alone doesn't hold it
+        Rosters.of(data)
+        assertTrue(Rosters.cachedCount() <= 2)
     }
 }

@@ -18,6 +18,8 @@ import app.pokihelp.feature.teams.formatShowdownSet
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.HitRange
+import app.pokihelp.core.domain.damage.MULTI_HIT
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -189,7 +191,8 @@ class CalcViewModel(
             }
         }
         // Real usage arrives after the bundled file loads: rebuild, so the meta set and speed line appear.
-        usage.catch { emit(null) }.onEach { u -> best = u; _state.value?.let { rebuild(it.inputs) } }.launchIn(viewModelScope)
+        // From the inputs last sent to a build, so usage that lands while the first build works (no state yet) is not missed.
+        usage.catch { emit(null) }.onEach { u -> best = u; latestInputs?.let(::rebuild) }.launchIn(viewModelScope)
         // The opening state (restored or default) is not an edit, so it is skipped; Home then shows "Start a damage calc".
         _state.filterNotNull().map { it.inputs }.distinctUntilChanged().drop(1).debounce(SAVE_DEBOUNCE_MS)
             .onEach { i ->
@@ -211,7 +214,9 @@ class CalcViewModel(
     }
 
     /** Works out the screen for [inputs] (already through withLegalStatuses) on [work]; only the newest request lands. */
+    private var latestInputs: CalcInputs? = null // the inputs shown, or about to be: what the next build must start from
     private fun rebuild(inputs: CalcInputs) {
+        latestInputs = inputs
         val usage = best // read here, on the main thread, where it changes
         builds.run({ buildState(inputs, data, roster, attackers, usage) }, { _state.value = it })
     }
@@ -244,13 +249,15 @@ class CalcViewModel(
         if (data.speciesById[side.speciesId] in attackers) editSide(CalcSide.ATTACKER) { side }
     }
 
+    // The checks below read the inputs, not the result card: that may still be the last attacker's while a build works.
     override fun onMove(id: String) {
-        if (_state.value?.moves?.none { it.move.id == id && it.supported } != false) return
+        val attacker = _state.value?.inputs?.attacker ?: return
+        if (moveOptions(data, data.speciesById.getValue(attacker.speciesId)).none { it.move.id == id && it.supported }) return
         editSide(CalcSide.ATTACKER) { it.copy(moveId = id, hits = null) }
     }
 
     override fun onHits(delta: Int) {
-        val range = _state.value?.hitRange ?: return
+        val range = hitRange() ?: return
         editSide(CalcSide.ATTACKER) { it.copy(hits = ((it.hits ?: range.default) + delta).coerceIn(range.min, range.max)) }
     }
 
@@ -283,12 +290,18 @@ class CalcViewModel(
 
     /** B1: the side's top real-usage set; the message names the source. */
     override fun onMetaSet(side: CalcSide) {
-        val s = _state.value ?: return
-        val set = (if (side == CalcSide.ATTACKER) s.meta?.attacker else s.meta?.defender) ?: return
+        val i = _state.value?.inputs ?: return
+        // Worked out for the side as it is now, as buildState does: the card's own set may still be the last Pokémon's.
+        val b = best?.of(i.field.doubles) ?: return
+        val format = b.format ?: return
+        val set = metaSet(data, format, if (side == CalcSide.ATTACKER) i.attacker else i.defender) ?: return
         editSide(side) { set }
         edit { withSetter(it, data, side) }
-        _messages.trySend("Meta set filled · ${s.meta?.source}")
+        _messages.trySend("Meta set filled · ${metaSourceText(b)}")
     }
+
+    /** The attacker's 2–5 hit range from its move now (null for other moves), as buildState works it out. */
+    private fun hitRange(): HitRange? = _state.value?.inputs?.attacker?.moveId?.let { MULTI_HIT[it] }
 
     /** One Showdown set into a side; what was dropped is said. An attacker needs a move the calc supports. */
     override fun onPasteSet(side: CalcSide, text: String) {
@@ -332,7 +345,7 @@ class CalcViewModel(
 
     /** A fixed hit count for a 2–5 hit move, or null for Showdown's odds. */
     override fun onHitsSet(hits: Int?) {
-        val range = _state.value?.hitRange ?: return
+        val range = hitRange() ?: return
         if (hits != null && hits !in range.min..range.max) return
         editSide(CalcSide.ATTACKER) { it.copy(hits = hits) }
     }

@@ -116,4 +116,16 @@ class DetailTabMemoryTest {
         assertNull(fresh.detailTabNow())
         assertTrue(detailTabOf("USAGE") == DetailTab.USAGE && detailTabOf(null) == null && detailTabOf("x") == null)
     }
+
+    @Test fun aStoredTabIsKnownOnceReadAndTheAppReadsItAtStart() = runBlocking {
+        val store = MemoryPrefsStore()
+        Preferences(store).setDetailTab("USAGE")
+        val p = Preferences(store) // a new run
+        assertNull(p.detailTabNow())
+        p.detailTab.first()
+        assertEquals("USAGE", p.detailTabNow())
+        // The container reads it at start, so even the first Pokémon page of a run opens on it.
+        val container = java.io.File("src/main/java/app/pokihelp/AppContainer.kt").readText()
+        assertTrue(container.contains("preferences.detailTab.first()"))
+    }
 }
