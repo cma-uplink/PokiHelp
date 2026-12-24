@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0
+- Calc is calmer: the sides and the Field sit on the page under small headings instead of in boxes, Field opens from one row that shows what is set, and the presets are one row with a "+N" to see the rest.
+- Calc shows the data source once at the bottom of the Damage tab, the Meta set button only shows when it can change something, and the footnote moved behind the ? in the top bar.
+- Help is the same ? everywhere: Meta's data source, the points picker and Turn ideas use it instead of the info circle.
+- Teams folder headings use the same small heading as the rest of the app.
+
 ## 0.24.0
 - Home is calmer: the data source is one line at the bottom instead of three in the middle, the team card has one button (Open team), Tools is one row with a link to all tools, and Meta now shows its rows without an extra box and note.
 - The team page Summary uses sections with small headings instead of boxes (What your team brings, Left to do), the data source shows once at the bottom, and the check rows drop their icon so the sentence has room.

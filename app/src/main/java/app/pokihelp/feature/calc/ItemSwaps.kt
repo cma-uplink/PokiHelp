@@ -30,18 +30,18 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.components.CardHeader
-import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pixelBorder
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * The design's `.pick` row: at least 48dp, c4. Selected: `surfaceContainerHigh` fill, `outline` border, and on the start edge a
- * 6dp gold bar then a 1dp `outline` line (mirrored in RTL). Unselected: no frame. One choice of a group, so a radio button.
+ * The design's `.pick` row: at least 48dp, c4. Selected: `surfaceContainerHigh` fill and on the start edge a 6dp gold bar
+ * (mirrored in RTL); [framed] (Pro's table) adds an `outline` border and a 1dp `outline` line after the bar. On the page, with no
+ * card around it (Calc's Item swaps), the row drops that frame and keeps only the gold edge and the fill. Unselected: no frame.
+ * One choice of a group, so a radio button.
  */
 @Composable
-internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, framed: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     val shape = PixelShapes.c4
     val bar = 6.dp
@@ -51,7 +51,7 @@ internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Mo
             .then(if (selected) Modifier.background(c.surfaceContainerHigh) else Modifier)
             .selectable(selected, role = Role.RadioButton, onClick = onClick),
     ) {
-        if (selected) Box(Modifier.matchParentSize().pixelBorder(color = c.outline, shape = shape))
+        if (selected && framed) Box(Modifier.matchParentSize().pixelBorder(color = c.outline, shape = shape))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .then(
@@ -60,7 +60,7 @@ internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Mo
                         val l = line.toPx()
                         val rtl = layoutDirection == LayoutDirection.Rtl
                         drawRect(c.primaryContainer, Offset(if (rtl) size.width - w else 0f, 0f), Size(w, size.height))
-                        drawRect(c.outline, Offset(if (rtl) size.width - w - l else w, 0f), Size(l, size.height))
+                        if (framed) drawRect(c.outline, Offset(if (rtl) size.width - w - l else w, 0f), Size(l, size.height))
                     },
                 ),
             verticalAlignment = Alignment.CenterVertically, content = content,
@@ -68,7 +68,7 @@ internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Mo
     }
 }
 
-/** The caption under "Item swaps": says whose item it is when the defender's panel is open; nothing on the attacker's. */
+/** The caption under the "Item swaps" label: says whose item it is when the defender's panel is open; nothing on the attacker's. */
 internal fun itemSwapsCaption(side: CalcSide, attacker: String, move: String): String? =
     if (side == CalcSide.DEFENDER) "For $attacker's $move" else null
 
@@ -76,18 +76,23 @@ internal fun itemSwapsCaption(side: CalcSide, attacker: String, move: String): S
 internal fun swapRowStacked(rowDp: Float, nameDp: Float, rangeDp: Float, verdictDp: Float, gapDp: Float = 8f): Boolean =
     nameDp + gapDp + rangeDp + gapDp + verdictDp > rowDp
 
-/** The attacker's item swaps as a table: name, damage range, verdict. Nothing for a Mega (it holds its stone). */
+/**
+ * The attacker's item swaps as a section on the page ([CalcSection]): the label, [caption] under it on one line, then a table of
+ * name, damage range and verdict. Nothing for a Mega (it holds its stone).
+ */
 @Composable
 internal fun ItemSwapTable(options: List<ItemOption>, selected: String?, caption: String?, onSelect: (String?) -> Unit, modifier: Modifier = Modifier) {
     if (options.isEmpty()) return
     val c = MaterialTheme.colorScheme
     val fontScale = LocalDensity.current.fontScale
-    PixelSurface(modifier.fillMaxWidth(), shape = PixelShapes.c8, color = MaterialTheme.pokiColors.cardFill, border = c.outlineVariant, role = null) {
-        Column(Modifier.padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 4.dp)) {
-            CardHeader("Item swaps", Modifier.padding(horizontal = 16.dp))
-            caption?.let {
-                Text(it, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant)
-            }
+    CalcSection({
+        // The caption sits tight under the label (one face per row), on one line that shrinks, then ends in "…".
+        Column {
+            SectionLabel("Item swaps")
+            caption?.let { FitText(it, MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant) }
+        }
+    }, modifier) {
+        Column {
             val nameStyle = MaterialTheme.pokiType.body
             val rangeStyle = MaterialTheme.pokiType.numberDense.copy(letterSpacing = (-0.02).em)
             val verdictStyle = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal)
@@ -106,7 +111,7 @@ internal fun ItemSwapTable(options: List<ItemOption>, selected: String?, caption
                 Column {
                     options.forEach { o ->
                         val on = o.id == selected
-                        PickedRowFrame(on, { onSelect(o.id) }) {
+                        PickedRowFrame(on, { onSelect(o.id) }, framed = false) {
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FitText(o.name, nameStyle, Modifier.weight(1f), fontWeight = if (on) FontWeight.SemiBold else null)
                                 val range: @Composable () -> Unit = { Text(formatRange(o.minPercent, o.maxPercent), style = rangeStyle, softWrap = false) }

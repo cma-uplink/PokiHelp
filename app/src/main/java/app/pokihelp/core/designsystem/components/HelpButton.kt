@@ -43,11 +43,11 @@ import kotlin.math.hypot
  */
 data class HelpTopic(val title: String, val lines: List<String>, val example: String = "")
 
-/** Several topics on one screen become one: each topic's title, then its lines, in the order given; null when there are none. */
+/** Several topics on one screen become one: the first topic's lines under its title (the sheet's), then each later topic's title and lines, in the order given; null when there are none. */
 fun mergeHelp(topics: List<HelpTopic>): HelpTopic? = when (topics.size) {
     0 -> null
     1 -> topics[0]
-    else -> HelpTopic(topics[0].title, topics.flatMap { listOf(it.title) + it.lines }, topics.map { it.example }.filter { it.isNotBlank() }.joinToString("\n"))
+    else -> HelpTopic(topics[0].title, topics[0].lines + topics.drop(1).flatMap { listOf(it.title) + it.lines }, topics.map { it.example }.filter { it.isNotBlank() }.joinToString("\n"))
 }
 
 /** What a screen's "?" in the top bar explains. The app shell provides it; screens add their topics with [HelpInTopBar]. */
