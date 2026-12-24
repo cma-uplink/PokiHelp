@@ -28,7 +28,8 @@ class HeaderTextTest {
         assertSame(a, mergeHelp(listOf(a)))
         val m = mergeHelp(listOf(a, b))!!
         assertEquals("Damage", m.title)
-        assertEquals(listOf("Damage", "a1", "a2", "Compare", "b1"), m.lines)
+        // The first title is the sheet's own, so it is not repeated as a line.
+        assertEquals(listOf("a1", "a2", "Compare", "b1"), m.lines)
         assertTrue("ex a" in m.example && "ex b" in m.example)
         // A topic with no example (a section's note) adds no blank line to the merged one.
         assertEquals("ex a", mergeHelp(listOf(a, HelpTopic("Note", listOf("n1"))))!!.example)
@@ -41,6 +42,6 @@ class HeaderTextTest {
         val upper = HelpTopic("Damage", listOf("a"), "ea")
         bar.topics.add(1 to lower)
         bar.topics.add(0 to upper)
-        assertEquals(listOf("Damage", "a", "Compare", "b"), bar.current!!.lines)
+        assertEquals(listOf("a", "Compare", "b"), bar.current!!.lines)
     }
 }
