@@ -261,7 +261,7 @@ class LiveUsageScreensTest {
         r.refreshLive(true)
         val meta = r.shownUsage(true).map { DetailMeta(true, smogon, null, null, it) }
         val asked = CopyOnWriteArrayList<Collection<String>>()
-        fun open() = DetailViewModel(data, "garchomp", meta, flowOf(emptySet()), { _, _ -> true }, initialTab = DetailTab.USAGE, liveDetails = { d, ids -> asked += ids; r.liveDetails(d, ids) })
+        fun open() = DetailViewModel(data, "garchomp", meta, flowOf(emptySet()), { _, _ -> true }, initialTab = DetailTab.USAGE, liveDetails = { d, ids -> asked += ids; r.liveDetails(d, ids) }, work = kotlinx.coroutines.Dispatchers.Unconfined)
         val first = open()
         waitFor("live sets") { first.state.value.usage?.rankOnly == true }
         val chomp = first.state.value.usage!!
@@ -313,7 +313,7 @@ class LiveUsageScreensTest {
         ).apply { load() }
         r.refreshLive(true)
         val asked = CopyOnWriteArrayList<Collection<String>>()
-        val vm = DetailViewModel(data, "garchomp", r.shownUsage(true).map { DetailMeta(true, smogon, null, null, it) }, flowOf(emptySet()), { _, _ -> true }, liveDetails = { d, ids -> asked += ids; r.liveDetails(d, ids) })
+        val vm = DetailViewModel(data, "garchomp", r.shownUsage(true).map { DetailMeta(true, smogon, null, null, it) }, flowOf(emptySet()), { _, _ -> true }, liveDetails = { d, ids -> asked += ids; r.liveDetails(d, ids) }, work = kotlinx.coroutines.Dispatchers.Unconfined)
         assertTrue(asked.isEmpty()) // the Stats tab never asks
         repeat(2) { vm.onTab(DetailTab.USAGE); vm.onTab(DetailTab.STATS) }
         vm.onTab(DetailTab.USAGE)

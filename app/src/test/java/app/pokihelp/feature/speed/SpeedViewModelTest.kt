@@ -26,7 +26,7 @@ class SpeedViewModelTest {
 
     @Test fun teamModeForcesSpeedAndFollowsTheStore() {
         val teams = MutableStateFlow(TeamsState(emptyList()))
-        val vm = SpeedViewModel(data, teams)
+        val vm = SpeedViewModel(data, teams, work = kotlinx.coroutines.Dispatchers.Unconfined)
         vm.onKind(StatKind.ATK)
         vm.onTeamMode(true)
         assertEquals(StatKind.SPE, vm.state.value.inputs.kind)
@@ -48,7 +48,7 @@ class SpeedViewModelTest {
         val vm = SpeedViewModel(data, format = format, loadSets = { d ->
             asked += d
             try { gate.await() } catch (e: kotlinx.coroutines.CancellationException) { stopped++; throw e }
-        })
+        }, work = kotlinx.coroutines.Dispatchers.Unconfined)
         assertEquals(listOf(true), asked)
         vm.onScreen(false)
         assertEquals(1, stopped)
@@ -64,7 +64,7 @@ class SpeedViewModelTest {
 
     /** Review: My team hid the stat tabs, so the user was stuck on Speed. The tabs stay; another stat leaves My team (Speed only). */
     @Test fun anotherStatLeavesMyTeam() {
-        val vm = SpeedViewModel(data, MutableStateFlow(TeamsState(listOf(teamOf(weavileSlot)))))
+        val vm = SpeedViewModel(data, MutableStateFlow(TeamsState(listOf(teamOf(weavileSlot)))), work = kotlinx.coroutines.Dispatchers.Unconfined)
         vm.onPin("garchomp")
         vm.onTeamMode(true)
         vm.onPinMods(SpeedMods(scarf = true))

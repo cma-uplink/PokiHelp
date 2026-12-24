@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import androidx.datastore.preferences.core.Preferences as Prefs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -75,6 +76,7 @@ class Preferences(
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
     private val proModeKey = booleanPreferencesKey("pro_mode")
     private val teamTabsKey = stringPreferencesKey("team_tabs")
+    private val detailTabKey = stringPreferencesKey("detail_tab")
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
     private val viewAskedKey = booleanPreferencesKey("view_asked")
@@ -141,6 +143,20 @@ class Preferences(
     suspend fun setTeamTab(teamId: String, tab: String) = edit { p ->
         val others = splitLines(p[teamTabsKey]).filter { it.substringBeforeLast('=') != teamId }
         p[teamTabsKey] = (listOf("$teamId=$tab") + others).take(MAX_TEAM_TABS).joinToString("\n")
+    }
+
+    /**
+     * The Pokémon page tab last picked (a DetailTab name), so the next page opens on it; per phone, not backed up. [detailTabNow] is
+     * the value once read in this run, so pages after the first open on it without waiting for the file.
+     */
+    val detailTab: Flow<String?> = data.map { it[detailTabKey] }.distinctUntilChanged().onEach { detailTabMemo = it; detailTabRead = true }
+    @Volatile private var detailTabMemo: String? = null
+    @Volatile private var detailTabRead = false
+    /** Null when not read yet in this run, or never picked. */
+    fun detailTabNow(): String? = detailTabMemo.takeIf { detailTabRead }
+    suspend fun setDetailTab(name: String) {
+        detailTabMemo = name; detailTabRead = true // the next page opens on it even if the write fails
+        edit { it[detailTabKey] = name }
     }
 
     suspend fun clearRecentSearches() = edit { it.remove(recentSearchesKey) }

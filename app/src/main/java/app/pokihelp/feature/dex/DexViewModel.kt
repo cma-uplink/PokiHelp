@@ -1,36 +1,151 @@
 package app.pokihelp.feature.dex
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
+import app.pokihelp.core.domain.ParsedQuery
+import app.pokihelp.core.domain.parseQuery
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
-class DexViewModel : ViewModel() {
-    private val _filters = MutableStateFlow(DexFilters())
+/** What the Dex list is built from besides the filters: the game data, My Pokémon ids and the starred ids. */
+data class DexSources(val data: GameData, val owned: Set<String>, val favourites: Set<String>)
+
+/** The parsed query and the rows for [filters], worked out together so they always agree. */
+data class DexResults(val filters: DexFilters, val parsed: ParsedQuery, val rows: DexRows)
+
+/** The Dex list for [f]: only the Pokémon tab understands query filters. What DexContent used to work out on every keystroke. */
+fun dexResults(data: GameData, f: DexFilters, owned: Set<String> = emptySet(), favourites: Set<String> = emptySet()): DexResults {
+    val parsed = if (f.tab == DexTab.POKEMON) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList())
+    return DexResults(f, parsed, dexRows(data, f, parsed, owned, favourites))
+}
+
+/** One key added or removed: typing, which waits for a pause. A paste, a recent search or a filter chip changes more at once. */
+internal fun isTypingStep(old: String, new: String): Boolean {
+    val (short, long) = if (old.length < new.length) old to new else new to old
+    if (long.length - short.length != 1) return false
+    val p = short.commonPrefixWith(long).length
+    return long.substring(p + 1) == short.substring(p)
+}
+
+/** How long to wait before working out the list: a pause after a key typed, nothing for a tab, sort, filter or data change. */
+internal fun dexRowsDelay(old: Pair<DexFilters, DexSources>?, new: Pair<DexFilters, DexSources>, typingMs: Long): Long {
+    if (old == null || old.second != new.second) return 0
+    val (was, now) = old.first to new.first
+    return if (was.copy(query = now.query) == now && isTypingStep(was.query, now.query)) typingMs else 0
+}
+
+class DexViewModel(
+    /** The search, filters and tab are kept here too, so they come back after Android ends the app in the background. */
+    private val handle: SavedStateHandle = SavedStateHandle(),
+    /** Where the list is worked out; tests pass Dispatchers.Unconfined. */
+    private val work: CoroutineDispatcher = Dispatchers.Default,
+    private val typingMs: Long = TYPING_DEBOUNCE_MS,
+) : ViewModel() {
+    private val _filters = MutableStateFlow(restoreFilters(handle.get<String>(KEY)) ?: DexFilters())
+    /** Changes at once, so the search box shows every key. */
     val filters: StateFlow<DexFilters> = _filters.asStateFlow()
 
+    private val sources = MutableStateFlow<DexSources?>(null)
+    private val _results = MutableStateFlow<DexResults?>(null)
+    /**
+     * The query parsed and the rows, worked out off the main thread (spec item 9): after a short pause while typing, at once for a
+     * tab, sort or filter change. Null until [setSources] is first called.
+     */
+    val results: StateFlow<DexResults?> = _results.asStateFlow()
+    private var job: Job? = null
+
+    /** The screen hands over what the rows also depend on; the first call starts the work (so a bare view model starts none). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun setSources(data: GameData, owned: Set<String>, favourites: Set<String>) {
+        sources.value = DexSources(data, owned, favourites)
+        if (job != null) return
+        var last: Pair<DexFilters, DexSources>? = null
+        job = viewModelScope.launch {
+            combine(_filters, sources.filterNotNull(), ::Pair).mapLatest { key ->
+                val wait = dexRowsDelay(last, key, typingMs)
+                last = key
+                if (wait > 0) delay(wait) // a newer key cancels this one, so only the pause after the last key is worked out
+                withContext(work) { dexResults(key.second.data, key.first, key.second.owned, key.second.favourites) }
+            }.collect { _results.value = it }
+        }
+    }
+
+    private fun change(f: (DexFilters) -> DexFilters) {
+        val next = _filters.updateAndGet(f)
+        handle[KEY] = saveFilters(next)
+    }
+
     // Each tab searches different things: switching puts the query aside and brings back the one the new tab had.
-    fun onTab(t: DexTab) = _filters.update {
-        if (t == it.tab) return@update it
+    fun onTab(t: DexTab) = change {
+        if (t == it.tab) return@change it
         val saved = (it.savedQueries - t).let { m -> if (it.query.isBlank()) m - it.tab else m + (it.tab to it.query) }
         it.copy(tab = t, query = it.savedQueries[t].orEmpty(), savedQueries = saved)
     }
-    fun onQuery(q: String) = _filters.update { it.copy(query = q) }
+    fun onQuery(q: String) = change { it.copy(query = q) }
     /** Home's "Open in Dex": the Pokémon tab with that query, and no type chips left over to narrow it further. */
-    fun openSearch(q: String) = _filters.update { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList(), ownedOnly = false, favouritesOnly = false, savedQueries = it.savedQueries - DexTab.POKEMON) }
-    fun onSort(s: DexSort) = _filters.update { it.copy(sort = s) }
+    fun openSearch(q: String) = change { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList(), ownedOnly = false, favouritesOnly = false, savedQueries = it.savedQueries - DexTab.POKEMON) }
+    fun onSort(s: DexSort) = change { it.copy(sort = s) }
     // Each tab keeps its own type filter, so nothing invisible carries over. The type picker caps Pokémon at two.
-    fun onTypes(types: Set<String>) = _filters.update {
+    fun onTypes(types: Set<String>) = change {
         if (it.tab == DexTab.POKEMON) it.copy(pokemonTypes = ALL_TYPES.filter(types::contains).take(MAX_POKEMON_TYPES)) else it.copy(moveTypes = types)
     }
-    fun onCategory(c: String) = _filters.update { it.copy(categories = it.categories.toggle(c)) }
-    fun onKind(k: MoveKind) = _filters.update { it.copy(kinds = it.kinds.toggled(k)) }
-    fun onOwnedOnly() = _filters.update { it.copy(ownedOnly = !it.ownedOnly) }
-    fun onFavouritesOnly() = _filters.update { it.copy(favouritesOnly = !it.favouritesOnly) }
-    fun clearFilters() = _filters.update { it.copy(query = "", pokemonTypes = emptyList(), moveTypes = emptySet(), categories = emptySet(), kinds = emptySet(), ownedOnly = false, favouritesOnly = false) }
+    fun onCategory(c: String) = change { it.copy(categories = it.categories.toggle(c)) }
+    fun onKind(k: MoveKind) = change { it.copy(kinds = it.kinds.toggled(k)) }
+    fun onOwnedOnly() = change { it.copy(ownedOnly = !it.ownedOnly) }
+    fun onFavouritesOnly() = change { it.copy(favouritesOnly = !it.favouritesOnly) }
+    fun clearFilters() = change { it.copy(query = "", pokemonTypes = emptyList(), moveTypes = emptySet(), categories = emptySet(), kinds = emptySet(), ownedOnly = false, favouritesOnly = false) }
 
     private fun Set<String>.toggle(v: String) = if (v in this) this - v else this + v
+
+    private companion object {
+        const val KEY = "dex-filters"
+        const val TYPING_DEBOUNCE_MS = 150L
+    }
+}
+
+/** [DexFilters] as saved state: enum names as text, so a name from another version is dropped instead of crashing. */
+@Serializable
+private data class SavedDexFilters(
+    val tab: String, val query: String, val sort: String, val pokemonTypes: List<String>, val moveTypes: List<String>,
+    val categories: List<String>, val kinds: List<String>, val ownedOnly: Boolean, val favouritesOnly: Boolean,
+    val savedQueries: Map<String, String>,
+)
+
+internal fun saveFilters(f: DexFilters): String = Json.encodeToString(
+    SavedDexFilters.serializer(),
+    SavedDexFilters(
+        f.tab.name, f.query, f.sort.name, f.pokemonTypes, f.moveTypes.toList(), f.categories.toList(), f.kinds.map { it.name },
+        f.ownedOnly, f.favouritesOnly, f.savedQueries.mapKeys { it.key.name },
+    ),
+)
+
+/** Null for nothing saved or text that can't be read: the Dex then starts fresh. */
+internal fun restoreFilters(raw: String?): DexFilters? {
+    val s = raw?.let { runCatching { Json.decodeFromString(SavedDexFilters.serializer(), it) }.getOrNull() } ?: return null
+    fun tab(n: String) = DexTab.entries.firstOrNull { it.name == n }
+    return DexFilters(
+        tab = tab(s.tab) ?: DexTab.POKEMON, query = s.query, sort = DexSort.entries.firstOrNull { it.name == s.sort } ?: DexSort.NUMBER,
+        pokemonTypes = s.pokemonTypes.filter { it in ALL_TYPES }.take(MAX_POKEMON_TYPES), moveTypes = s.moveTypes.filter { it in ALL_TYPES }.toSet(),
+        categories = s.categories.toSet(), kinds = s.kinds.mapNotNull { n -> MoveKind.entries.firstOrNull { it.name == n } }.toSet(),
+        ownedOnly = s.ownedOnly, favouritesOnly = s.favouritesOnly,
+        savedQueries = s.savedQueries.mapNotNull { (k, v) -> tab(k)?.let { it to v } }.toMap(),
+    )
 }

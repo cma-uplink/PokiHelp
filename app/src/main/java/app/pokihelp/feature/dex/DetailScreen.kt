@@ -51,6 +51,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.ui.platform.LocalDensity
@@ -103,9 +104,12 @@ fun DetailScreen(
                 }
                 DetailViewModel(
                     data, speciesId, meta, container.preferences.favoriteSpecies, container.preferences::setFavorite,
-                    container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId) ?: DetailTab.STATS,
+                    container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId),
                     liveDetails = container.meta::liveDetails,
                     shinySpecies = container.preferences.shinySpecies, setShiny = container.preferences::setShinySpecies,
+                    // Item 26: opens on the tab last picked unless one was asked for; item 34: the open tab survives process death.
+                    saved = createSavedStateHandle(), rememberedTab = detailTabOf(container.preferences.detailTabNow()),
+                    lastTab = container.preferences.detailTab.map(::detailTabOf), saveLastTab = { container.preferences.setDetailTab(it.name) },
                 )
             }
         },

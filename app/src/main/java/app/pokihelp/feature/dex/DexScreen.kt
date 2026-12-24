@@ -60,7 +60,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
@@ -87,7 +90,6 @@ import app.pokihelp.core.data.ownedKey
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
 import app.pokihelp.ui.LocalAppContainer
-import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.withFrameNanos
@@ -112,8 +114,10 @@ fun DexScreen(
     onOpenCollection: () -> Unit = {}, onOpenMatchFinder: () -> Unit = {},
     onOpenAbility: (String) -> Unit = {}, onOpenItem: (String) -> Unit = {},
 ) {
-    val vm: DexViewModel = viewModel()
+    // Item 34: the search, filters and tab come back after Android ends the app in the background.
+    val vm: DexViewModel = viewModel(factory = viewModelFactory { initializer { DexViewModel(createSavedStateHandle()) } })
     val f by vm.filters.collectAsStateWithLifecycle()
+    val results by vm.results.collectAsStateWithLifecycle()
     // Home's "Open in Dex" hands its query over here.
     LaunchedEffect(searchRequests) { searchRequests.collect(vm::openSearch) }
     val recents = rememberRecentSearches()
@@ -122,13 +126,14 @@ fun DexScreen(
     val favourites by container.preferences.favoriteSpecies.collectAsStateWithLifecycle(emptySet())
     val shinySpecies by container.preferences.shinySpecies.collectAsStateWithLifecycle(emptySet())
     val doubles by remember(container) { container.preferences.format.map { it == BattleFormat.DOUBLES }.distinctUntilChanged() }.collectAsStateWithLifecycle(true)
+    LaunchedEffect(vm, data, owned, favourites) { vm.setSources(data, owned, favourites) }
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
         onKind = vm::onKind, doubles = doubles,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
         onOpenAbility = onOpenAbility, onOpenItem = onOpenItem, favourites = favourites, onFavouritesOnly = vm::onFavouritesOnly,
-        shinySpecies = shinySpecies,
+        shinySpecies = shinySpecies, results = results,
     )
 }
 
@@ -159,13 +164,19 @@ fun DexContent(
     shinySpecies: Set<String> = emptySet(), // Dex rows the user keeps shiny: the row sprite shows it
     onKind: (MoveKind) -> Unit = {},
     doubles: Boolean = true, // the Kind sheet lists the spread kinds only in Doubles
+    results: DexResults? = null, // DexViewModel's list, worked out off the main thread; null (previews, the first frame) works it out here
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
     if (pokemonTab) HelpInTopBar(DEX_HELP)
-    // Parsed once per keystroke; only the Pokémon tab understands filters.
-    val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
-    val rows = remember(data, f, parsed, owned, favourites) { dexRows(data, f, parsed, owned, favourites) }
+    // Parsed once per keystroke; only the Pokémon tab understands filters. Item 9: DexViewModel does it off the main thread, after
+    // a short pause while typing; until its first answer (or without one) it is worked out here. A list for another tab is not
+    // shown: for the frame or two until the new tab's list lands, the list is blank rather than the old tab's rows.
+    val local = if (results == null) remember(data, f, owned, favourites) { dexResults(data, f, owned, favourites) } else null
+    val shown = results ?: local!!
+    val pending = shown.filters.tab != f.tab
+    val parsed = if (pending) ParsedQuery(f.query, emptyList()) else shown.parsed
+    val rows = if (pending) DexRows() else shown.rows
     val filters = parsed.filters
     var focused by remember { mutableStateOf(false) }
     val grid = rememberLazyGridState()
@@ -258,7 +269,7 @@ fun DexContent(
                     }
                 }
                 if (showHeads) item(key = "heads", span = { GridItemSpan(maxLineSpan) }) { heads() }
-                if (rows.isEmpty) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { empty() }
+                if (rows.isEmpty && !pending) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { empty() }
                 items(species, key = { it.id }) { s ->
                     DexPokemonRow(
                         s, (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(), if (f.sort == DexSort.SPEED) "SPE" else "BST",

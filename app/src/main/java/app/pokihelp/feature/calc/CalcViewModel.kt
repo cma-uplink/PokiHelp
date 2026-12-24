@@ -45,7 +45,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -154,8 +153,11 @@ class CalcViewModel(
     private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
     private val screenOpen = MutableStateFlow(true) // its screen makes it, so it starts open
     private val openScreens = java.util.concurrent.atomic.AtomicInteger(0) // the Calc tab and a pushed Calc can both be started for a moment
-    private val roster = calcRoster(data)
-    private val attackers = attackerRoster(data, roster)
+    // Worked out once per game data (Rosters): the attacker list finds a default move for every legal species.
+    private val roster = Rosters.of(data).calc
+    private val attackers = Rosters.of(data).attackers
+    // Each edit's damage calcs (six or more) run on [work]; a newer edit replaces one still working (spec item 8).
+    private val builds = LatestWins<CalcUiState>(viewModelScope, work)
     private val _state = MutableStateFlow<CalcUiState?>(null)
 
     /** Null until the saved format is read, so a Singles user never sees a Doubles result first. */
@@ -177,14 +179,17 @@ class CalcViewModel(
             format.collect { f ->
                 val doubles = f == BattleFormat.DOUBLES
                 if (setsAsked.add(doubles)) launch { onceWhileOpen(screenOpen) { loadSets(doubles) } }
-                _state.update { s ->
-                    val i = s?.inputs ?: restored ?: defaultInputs(data)
-                    build(i.copy(field = i.field.copy(doubles = doubles)))
+                val s = _state.value
+                if (s == null) {
+                    val i = restored ?: defaultInputs(data)
+                    rebuild(withLegalStatuses(i.copy(field = i.field.copy(doubles = doubles)), data))
+                } else {
+                    edit { i -> i.copy(field = i.field.copy(doubles = doubles)) }
                 }
             }
         }
         // Real usage arrives after the bundled file loads: rebuild, so the meta set and speed line appear.
-        usage.catch { emit(null) }.onEach { u -> best = u; _state.update { s -> s?.let { build(it.inputs) } } }.launchIn(viewModelScope)
+        usage.catch { emit(null) }.onEach { u -> best = u; _state.value?.let { rebuild(it.inputs) } }.launchIn(viewModelScope)
         // The opening state (restored or default) is not an edit, so it is skipped; Home then shows "Start a damage calc".
         _state.filterNotNull().map { it.inputs }.distinctUntilChanged().drop(1).debounce(SAVE_DEBOUNCE_MS)
             .onEach { i ->
@@ -205,8 +210,19 @@ class CalcViewModel(
         screenOpen.value = n > 0
     }
 
-    private fun build(inputs: CalcInputs) = buildState(withLegalStatuses(inputs, data), data, roster, attackers, best)
-    private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { s -> s?.let { build(change(it.inputs)) } }
+    /** Works out the screen for [inputs] (already through withLegalStatuses) on [work]; only the newest request lands. */
+    private fun rebuild(inputs: CalcInputs) {
+        val usage = best // read here, on the main thread, where it changes
+        builds.run({ buildState(inputs, data, roster, attackers, usage) }, { _state.value = it })
+    }
+
+    /** The new inputs show at once (the slider thumb, the chip); the result card follows when [rebuild] lands. */
+    private fun edit(change: (CalcInputs) -> CalcInputs) {
+        val s = _state.value ?: return
+        val next = withLegalStatuses(change(s.inputs), data)
+        _state.value = s.copy(inputs = next)
+        rebuild(next)
+    }
     private fun editSide(side: CalcSide, change: (Side) -> Side) = edit {
         if (side == CalcSide.ATTACKER) it.copy(attacker = change(it.attacker)) else it.copy(defender = change(it.defender))
     }

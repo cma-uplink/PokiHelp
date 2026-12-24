@@ -35,7 +35,7 @@ class DetailViewModelTest {
     private val favorites = MutableStateFlow<Set<String>>(emptySet())
 
     @Test fun aFavoriteThatCantBeSavedSaysSo() = runTest(UnconfinedTestDispatcher()) {
-        val vm = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> false })
+        val vm = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> false }, work = Dispatchers.Unconfined)
         vm.onFavorite()
         assertEquals("Couldn't save that favorite. Try again.", vm.messages.first())
     }
@@ -46,14 +46,14 @@ class DetailViewModelTest {
     private fun vm(id: String = "garchomp") = DetailViewModel(data, id, meta, favorites, { sid, on ->
         favorites.value = if (on) favorites.value + sid else favorites.value - sid
         true
-    })
+    }, work = Dispatchers.Unconfined)
 
     private fun atk(vm: DetailViewModel) = vm.state.value.stats.first { it.stat == Stat.ATK }
 
     @Test fun shinyIsRememberedPerSpecies() = runTest(dispatcher) {
         val shiny = MutableStateFlow(setOf("garchomp"))
         val saved = mutableListOf<Pair<String, Boolean>>()
-        val v = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> true }, shinySpecies = shiny, setShiny = { id, on -> saved += id to on })
+        val v = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> true }, shinySpecies = shiny, setShiny = { id, on -> saved += id to on }, work = Dispatchers.Unconfined)
         advanceUntilIdle()
         assertTrue(v.state.value.inputs.shiny)
         v.onShiny(false)
@@ -200,7 +200,7 @@ class DetailViewModelTest {
     }
 
     @Test fun opensOnTheRequestedTab() {
-        val vm = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> true }, initialTab = DetailTab.USAGE)
+        val vm = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> true }, initialTab = DetailTab.USAGE, work = Dispatchers.Unconfined)
         assertEquals(DetailTab.USAGE, vm.state.value.inputs.tab)
     }
 
@@ -213,7 +213,7 @@ class DetailViewModelTest {
 
     @Test fun openingWritesTheOpenedIdToRecents() = runTest(dispatcher) {
         val opened = mutableListOf<String>()
-        DetailViewModel(data, "garchompmega", meta, favorites, { _, _ -> true }, addRecent = { opened += it })
+        DetailViewModel(data, "garchompmega", meta, favorites, { _, _ -> true }, addRecent = { opened += it }, work = Dispatchers.Unconfined)
         runCurrent()
         assertEquals(listOf("garchompmega"), opened) // the id as opened, form included
     }
