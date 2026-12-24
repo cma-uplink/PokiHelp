@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.0
+- Home is calmer: the data source is one line at the bottom instead of three in the middle, the team card has one button (Open team), Tools is one row with a link to all tools, and Meta now shows its rows without an extra box and note.
+- The team page Summary uses sections with small headings instead of boxes (What your team brings, Left to do), the data source shows once at the bottom, and the check rows drop their icon so the sentence has room.
+
 ## 0.23.0
 - Vs the meta starts from the plain matchup. "Count Intimidate" is replaced by four clear switches, all off at first: Your Attack −1 (Intimidate), Their Attack −1 (Intimidate), Your Sp. Atk −1 (Snarl) and Their Sp. Atk −1 (Snarl). Abilities like Defiant or Clear Body still react, and the calc opened from a row uses the same drops.
 - Vs the meta says "attacks" instead of "moves" (for example "3 attacks") and explains that status moves like Protect aren't tested.
