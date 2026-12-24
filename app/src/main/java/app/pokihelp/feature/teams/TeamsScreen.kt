@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.rememberItemMotion
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 
@@ -257,6 +258,8 @@ fun TeamsContent(
         return
     }
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
+    // Item 13: a deleted, restored or moved team (and its folder heading) steps into its new place instead of jumping.
+    val motion = rememberItemMotion()
     LazyVerticalGrid(
         GridCells.Fixed(perRow), modifier.fillMaxSize(), state = grid, contentPadding = PaddingValues(screenPadding()),
         horizontalArrangement = Arrangement.spacedBy(Rhythm.block), // each item brings its own space above it
@@ -266,14 +269,14 @@ fun TeamsContent(
         // Once a folder exists its heading names each group, so "My teams" never stands over nothing.
         val groups = groupByFolder(items) { it.folder }
         val foldered = groups.any { it.folder != null }
-        groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
+        groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") { Box(Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut)) {
             if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
             else TeamsGroupHeader("My teams", null, null, null, Modifier.padding(top = Rhythm.section))
-        }
+        } }
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
             // Item 38: a long press opens the same options as the "…" button (TalkBack lists it as an action).
             TeamCard(
-                t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) },
+                t.name, null, t.members, Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut).padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) },
                 onLongClick = { teamOptions = t.id }, onLongClickLabel = "Options",
             ) {
                 // Unboxed, its 48dp target reaching into the card padding; the title row is as tall as the button.

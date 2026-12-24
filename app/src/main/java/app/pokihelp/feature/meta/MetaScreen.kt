@@ -71,7 +71,9 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelTabRow
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.dex.DetailTab
@@ -152,7 +154,8 @@ fun MetaScreen(
             PixelTabRow(META_TABS, tab, { tab = it }) // fixed (M5): it squeezes before it would scroll
             val s = state
             // One width read for every row, so a list's columns line up.
-            BoxWithConstraints(Modifier.fillMaxSize().swipeTabs(META_TABS.size, tab, { tab = it })) {
+            val tabMotion = rememberTabMotion(tab)
+            BoxWithConstraints(Modifier.fillMaxSize().swipeTabs(META_TABS.size, tab, { tab = it }, motion = tabMotion).tabContent(tabMotion)) {
                 val content = minOf(maxWidth, MaxContentWidth) - screenPadding() * 2
                 val fontScale = LocalDensity.current.fontScale
                 val usageFit = usageRowFit(content.value, fontScale)

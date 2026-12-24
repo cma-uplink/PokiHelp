@@ -1,6 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -15,10 +15,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlin.math.abs
 import kotlin.math.sign
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -46,8 +48,11 @@ internal fun swipeTabNudge(dragPx: Float, hasNext: Boolean, capPx: Float): Float
  * Children that move sideways themselves (sliders, side-scrolling rows, text selection) claim the drag first, so they keep working.
  * The content follows the finger a little and springs back; under reduced motion it stays still. A swipe that opens a tab
  * gives the same feedback as tapping it.
+ *
+ * With [motion] (the screen's [rememberTabMotion]) the nudge is drawn by [tabContent] on the tab content only, and a swipe that
+ * opens a tab hands over to the new tab's step-in instead of springing back. Without it this modifier draws the nudge itself.
  */
-fun Modifier.swipeTabs(count: Int, selected: Int, onSelect: (Int) -> Unit, enabled: Boolean = true): Modifier = composed {
+fun Modifier.swipeTabs(count: Int, selected: Int, onSelect: (Int) -> Unit, enabled: Boolean = true, motion: TabMotion? = null): Modifier = composed {
     if (!enabled || count < 2) return@composed this
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reduced = rememberReducedMotion()
@@ -55,32 +60,42 @@ fun Modifier.swipeTabs(count: Int, selected: Int, onSelect: (Int) -> Unit, enabl
     val current by rememberUpdatedState(selected)
     val tabs by rememberUpdatedState(count)
     val select by rememberUpdatedState(onSelect)
-    val nudge = remember { Animatable(0f) }
+    val own = remember { TabMotion() }
+    val m = motion ?: own
     val scope = rememberCoroutineScope()
     this
-        .pointerInput(rtl, reduced) {
+        .pointerInput(rtl, reduced, m) {
             val tracker = VelocityTracker()
             var travel = 0f
             val fling = 600.dp.toPx()
             val cap = 40.dp.toPx()
-            val settle = { scope.launch { if (reduced) nudge.snapTo(0f) else nudge.animateTo(0f) } }
+            // [wait]: a swipe that opened a tab holds its nudge for the tab change, which stops it; if no change comes, it springs back anyway.
+            val settle = { wait: Boolean ->
+                m.settle?.cancel()
+                m.settle = if (reduced || m.nudge == 0f) { m.nudge = 0f; null } else scope.launch {
+                    if (wait) delay(PokiMotion.tabFadeMs.toLong())
+                    animate(m.nudge, 0f) { v, _ -> m.nudge = v }
+                }
+            }
             detectHorizontalDragGestures(
-                onDragStart = { travel = 0f; tracker.resetTracking() },
+                onDragStart = { travel = 0f; tracker.resetTracking(); m.settle?.cancel() },
                 onDragEnd = {
                     val distance = maxOf(72.dp.toPx(), size.width * 0.28f) // read now: the width can change between swipes
-                    swipeTabTarget(current, tabs, travel, tracker.calculateVelocity().x, distance, fling, rtl)?.let { fire(Feedback.Select); select(it) }
-                    settle()
+                    val to = swipeTabTarget(current, tabs, travel, tracker.calculateVelocity().x, distance, fling, rtl)
+                    if (to != null) { fire(Feedback.Select); select(to) }
+                    // A shared motion hands the nudge to the new tab's step-in (rememberTabMotion stops it when the tab changes).
+                    settle(to != null && motion != null)
                 },
-                onDragCancel = { settle() },
+                onDragCancel = { settle(false) },
             ) { change, amount ->
                 change.consume()
                 travel += amount
                 tracker.addPosition(change.uptimeMillis, change.position)
                 if (!reduced) {
                     val next = swipeTabTarget(current, tabs, travel, 0f, 0f, Float.MAX_VALUE, rtl) != null
-                    scope.launch { nudge.snapTo(swipeTabNudge(travel, next, cap)) }
+                    m.nudge = swipeTabNudge(travel, next, cap)
                 }
             }
         }
-        .graphicsLayer { translationX = nudge.value }
+        .then(if (motion == null) Modifier.graphicsLayer { translationX = m.nudge } else Modifier)
 }

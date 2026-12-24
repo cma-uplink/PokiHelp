@@ -65,11 +65,11 @@ import app.pokihelp.core.designsystem.components.TypeChipFlow
 internal fun moveFilterCount(state: DetailUiState): Int = (if (state.inputs.moveType != null) 1 else 0) + state.inputs.categories.size + state.inputs.kinds.size
 
 /** Moves tab rows inside the detail LazyColumn: the Dex moves list (Q77), in full. Empty learnsets (Mega Zygarde, Mega Zeraora) get an empty state. */
-internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions, onOpen: (String) -> Unit) {
+internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions, tabItem: Modifier = Modifier, onOpen: (String) -> Unit) {
     if (state.moves.isEmpty()) {
         item {
             val upcoming = state.species.isUpcoming
-            SideInsets { EmptyState(
+            SideInsets(tabItem) { EmptyState(
                 BittoPose.Sleeping,
                 if (upcoming) "Moves not announced yet" else "No moves in the data",
                 if (upcoming) "${state.name}'s moves haven't been announced. They'll appear here after a data update."
@@ -78,11 +78,11 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
         }
         return
     }
-    item(contentType = "moveFilters") { SideInsets { MoveFilters(state, actions) } }
-    item(contentType = "moveHeads") { SideInsets { MoveListHeader(Modifier.padding(horizontal = 16.dp).heightIn(min = 24.dp)) } }
-    if (state.shownMoves.isEmpty()) item(contentType = "empty") { SideInsets { EmptyState(BittoPose.NoResults, "No moves match", "Clear a filter to see more moves.") } }
+    item(contentType = "moveFilters") { SideInsets(tabItem) { MoveFilters(state, actions) } }
+    item(contentType = "moveHeads") { SideInsets(tabItem) { MoveListHeader(Modifier.padding(horizontal = 16.dp).heightIn(min = 24.dp)) } }
+    if (state.shownMoves.isEmpty()) item(contentType = "empty") { SideInsets(tabItem) { EmptyState(BittoPose.NoResults, "No moves match", "Clear a filter to see more moves.") } }
     items(state.shownMoves, key = { it.id }, contentType = { "move" }) { m ->
-        SideInsets {
+        SideInsets(tabItem) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onOpen(m.id) })
                 PixelDivider()

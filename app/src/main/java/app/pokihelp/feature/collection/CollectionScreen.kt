@@ -8,6 +8,7 @@ import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.rememberItemMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,7 +79,9 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Suggestion
@@ -145,7 +148,9 @@ private fun CollectionContent(
     val rows = remember(shown, query) { filterByName(shown, query) { it.first.name } }
     Column(Modifier.fillMaxSize()) {
         PixelTabRow(TABS, tab, { tab = it })
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).swipeTabs(TABS.size, tab, { tab = it }).hideKeyboardOnDrag(), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xl)) {
+        val tabMotion = rememberTabMotion(tab)
+        val itemMotion = rememberItemMotion() // item 13: a removed or restored Pokémon steps out of or into the list
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).swipeTabs(TABS.size, tab, { tab = it }, motion = tabMotion).tabContent(tabMotion).hideKeyboardOnDrag(), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xl)) {
             if (tab == 0) {
                 item(key = "head") {
                     Column(Modifier.padding(bottom = Rhythm.header), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
@@ -165,7 +170,7 @@ private fun CollectionContent(
                 } else if (rows.isEmpty()) item(key = "none") {
                     EmptyState(BittoPose.NoResults, "Nothing found", "Check the spelling.")
                 }
-                items(rows, key = { it.second.speciesId }) { (s, e) ->
+                items(rows, key = { it.second.speciesId }) { (s, e) -> Column(Modifier.animateItem(itemMotion.fadeIn, itemMotion.placement, itemMotion.fadeOut)) {
                     // Everything in this list is owned, so the owned tick is left off.
                     PokemonListRow(
                         s.num, displayName(s), s.types, s.spriteId, onClick = { open = s.id }, owned = false,
@@ -173,7 +178,7 @@ private fun CollectionContent(
                         size = RowSize.Dex, numberColumn = true, shiny = e.shiny,
                     )
                     PixelDivider()
-                }
+                } }
             } else progressItems(data, progress, picks, vm, onOpenPokemon)
         }
     }

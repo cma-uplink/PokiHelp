@@ -66,7 +66,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
+import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.calc.SpeciesPickerSheet
@@ -184,22 +186,26 @@ fun DetailContent(
             listState.scrollToItem(0, tabTopScroll(heroPx, if (barPx > 0) barPx else barEstimate))
         }
     }
+    // Item 11: the tab's content is items of the one list, so each of them takes the tab-content wrapper; the hero and the tabs
+    // above stay still while the swipe nudge and the step-in move only the tab (layout untouched, so the Moves list stays lazy).
+    val tabMotion = rememberTabMotion(state.inputs.tab.ordinal)
+    val tabItem = Modifier.tabContent(tabMotion)
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
     Box(modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { selectTab(DetailTab.entries[it]) }),
+            .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { selectTab(DetailTab.entries[it]) }, motion = tabMotion),
         state = listState,
     ) {
         item(contentType = "hero") { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
         item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item(contentType = "stats") { SideInsets { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
-            DetailTab.USAGE -> item(contentType = "usage") { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
-            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
-            DetailTab.MOVES -> movesTab(state, actions) { moveSheet = it }
+            DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
+            DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading) } }
+            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
+            DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
         }
         item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
@@ -222,8 +228,8 @@ fun DetailContent(
 
 /** Left/right safe-area padding plus the MaxContentWidth cap, centred; the item's own background is not padded or capped. */
 @Composable
-internal fun SideInsets(content: @Composable () -> Unit) =
-    Box(Modifier.fillMaxWidth().windowInsetsPadding(detailSideInsets()), contentAlignment = Alignment.TopCenter) {
+internal fun SideInsets(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    Box(modifier.fillMaxWidth().windowInsetsPadding(detailSideInsets()), contentAlignment = Alignment.TopCenter) {
         Box(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) { content() }
     }
 
