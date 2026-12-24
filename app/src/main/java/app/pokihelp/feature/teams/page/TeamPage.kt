@@ -60,6 +60,7 @@ import app.pokihelp.feature.teams.MoveToFolderSheet
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.RenameSheet
 import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamFolderState
@@ -159,7 +160,10 @@ fun TeamPage(
             TeamStrip(state.slots, state.rules, state.megaTypes, compact, { edit(it, null) }, actions::onSwap)
             TeamTabs(tab, onTab)
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(bottom = Spacing.xl)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().swipeTabs(TeamTab.entries.size, tab.ordinal, { onTab(TeamTab.entries[it]) })
+                .verticalScroll(scroll).padding(bottom = Spacing.xl),
+        ) {
             CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) {
                 Crossfade(tab, animationSpec = if (reduced) snap() else tween(PokiMotion.tabFadeMs), label = "tab") { open ->
                     Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {

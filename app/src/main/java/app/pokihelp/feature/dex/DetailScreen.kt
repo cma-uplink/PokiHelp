@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.calc.SpeciesPickerSheet
@@ -169,7 +170,11 @@ fun DetailContent(
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
     Box(modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), state = listState) {
+    LazyColumn(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+            .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { actions.onTab(DetailTab.entries[it]) }),
+        state = listState,
+    ) {
         item { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
         item { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } } }

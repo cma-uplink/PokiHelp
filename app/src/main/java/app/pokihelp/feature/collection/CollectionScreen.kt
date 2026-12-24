@@ -74,6 +74,7 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Suggestion
@@ -140,7 +141,7 @@ private fun CollectionContent(
     val rows = remember(shown, query) { filterByName(shown, query) { it.first.name } }
     Column(Modifier.fillMaxSize()) {
         PixelTabRow(TABS, tab, { tab = it })
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xl)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).swipeTabs(TABS.size, tab, { tab = it }), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xl)) {
             if (tab == 0) {
                 item(key = "head") {
                     Column(Modifier.padding(bottom = Rhythm.header), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {

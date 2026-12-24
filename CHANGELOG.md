@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.19.3
+- Swipe left or right to move between tabs: on the Pokémon page, the Dex lists, the Calc tools, the team editor, Meta and My Pokémon. Tapping a tab still works. Sliders and rows that scroll sideways keep their own swipe.
+
 ## 0.19.2
 - The update pop-up now shows the first time you open Wardeko after a new version comes out. You no longer need to open Settings and tap Check app.
 - Tapping Later on an update no longer hides the next new version: each new version shows its pop-up once.
