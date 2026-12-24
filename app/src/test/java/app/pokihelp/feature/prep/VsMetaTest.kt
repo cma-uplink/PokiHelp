@@ -25,28 +25,52 @@ class VsMetaTest {
     @Test fun everythingVsTheMetaShowedIsStillPlaced() {
         // 0.21 Part 1: both sides in every row (no My hits / Their hits switch), plain KO and speed words, settings before the rows.
         for (piece in listOf("SetHeader(", "skippedMovesLine(", "BestSourceLine(", "Test against", "Top \$it", "Their top 3 spreads",
-            "Count Intimidate", "No usage data yet.", "HonestyNote(PREP_ERROR)", "Nothing to show:", "koWords(", "speedWords(", "Opens in the calc.",
+            "Count Intimidate", "No usage data yet.", "HonestyNote(PREP_ERROR)", "Nothing to show:", "spokenSide(", "speedWords(", "Opens in the calc.",
             "massThreatsNote(", "onChange = { choosing = true }", "vsTopTitle(", "SpeciesPickerSheet(", "matchupVerdict(", "verdictCounts(",
-            "orderRows(", "filterByVerdict(", "VsMetaGuide(", "VS_META_NOTE_SHORT", "Moves to test", "Tap a move to leave it out."))
+            "orderRows(", "filterByVerdict(", "VsMetaGuideSheet(", "VS_META_NOTE_SHORT", "Moves to test", "Tap a move to leave it out.",
+            "testAgainstSummary(", "TestAgainstSheet(", "rowRange(", "koShort(", "verdictStep(verdict)"))
             assertTrue("MassCalcScreen lost $piece", piece in src)
         for (gone in listOf("My hits", "Their hits", "KoVerdictBadge(", "speedWord(it", "speedWord(row"))
             assertTrue("MassCalcScreen still has $gone", gone !in src)
     }
 
-    // Settings first (E): the Test against card comes before the rows, the summary before both.
+    // 0.22 wave 1, Part A2: the settings fold into one row of the answer card (under the counts), before the rows.
     @Test fun theAnswerAndSettingsComeBeforeTheRows() {
         val body = src.substringAfter("fun MassCalcScreen(")
         val summary = body.indexOf("vsTopTitle(")
-        val settings = body.indexOf("SectionCard(\"Test against\")")
+        val counts = body.indexOf("VerdictCount(")
+        val settings = body.indexOf("TestAgainstRow(")
         val list = body.indexOf("item(key = \"vs-meta-results\")")
-        assertTrue(summary in 0 until settings && settings < list)
+        assertTrue(summary in 0 until counts && counts < settings && settings < list)
+        assertTrue("SectionCard(\"Test against\")" !in src) // no card of its own any more
+        assertTrue("PixelIcons.settings" in src)
     }
 
-    // F: the guide's X is a PixelIconButton and closing it is saved.
-    @Test fun theGuideClosesForGood() {
-        assertTrue("PixelIconButton(PixelIcons.cross, \"Close the guide\"" in src)
-        assertTrue("setVsMetaGuideClosed()" in src)
-        assertTrue("guideClosed == false" in src)
+    // Part A1: the guide is behind a "?" on the answer card's title row and opens in a sheet; nothing to close, nothing saved.
+    @Test fun theGuideOpensFromAQuestionMark() {
+        assertTrue("HelpGlyph.question" in src)
+        assertTrue("contentDescription = \"How to read this\"" in src)
+        assertTrue("title = \"How to read this\"" in src)
+        for (gone in listOf("Close the guide", "setVsMetaGuideClosed", "vsMetaGuideClosed", "guideClosed"))
+            assertTrue("MassCalcScreen still has $gone", gone !in src)
+    }
+
+    // Part A3: each threat is its own card; the one big card with dividers is gone.
+    @Test fun eachThreatIsItsOwnCard() {
+        val list = src.substringAfter("item(key = \"vs-meta-results\")").substringBefore("// G.")
+        assertTrue("PixelDivider()" !in list)
+        assertTrue("MassRowCard(" in list)
+        val card = src.substringAfter("private fun MassRowCard(").substringBefore("private fun SideLine(")
+        assertTrue("PixelCard(" in card)
+        assertTrue("spokenSide(" in card) // TalkBack keeps the full range and koWords sentence
+    }
+
+    // Part A3: the damage and hits stay beside the move only when the move keeps its full size; else they drop under it.
+    @Test fun theHitsDropRatherThanSqueezeTheMove() {
+        assertFalse(hitsDrop(available = 300, moveWidth = 120, rightWidth = 100, gap = 8))
+        assertFalse(hitsDrop(available = 228, moveWidth = 120, rightWidth = 100, gap = 8)) // exactly fits
+        assertTrue(hitsDrop(available = 227, moveWidth = 120, rightWidth = 100, gap = 8))
+        assertTrue(hitsDrop(available = 200, moveWidth = 40, rightWidth = 190, gap = 8))
     }
 
     @Test fun theTeamSlotNoteIsGone() {
