@@ -81,7 +81,8 @@ internal fun UpdateDialogBody(release: AppRelease, settled: UpdateDialogState?, 
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val notes = remember(release.notes) { whatsNew(release.notes) }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        BittoImage(poseFor(settled), 48.dp)
+        // While the scout walks the bar (downloading, then arrived) he is not also drawn up here: one mascot at a time.
+        poseFor(settled)?.let { BittoImage(it, 48.dp) }
         Column(Modifier.weight(1f)) {
             OneLineText("Update available", style = t.eyebrow, color = muted)
             // A sentence: it wraps at word breaks rather than shrinking to an ellipsis at 360 dp and 1.3×.
@@ -250,11 +251,11 @@ internal fun sizeLine(release: AppRelease): String {
 }
 
 /** Null (a download is running) shows the searching pose. */
-private fun poseFor(settled: UpdateDialogState?): BittoPose = when (settled) {
-    null, is UpdateDialogState.Downloading -> BittoPose.Searching
+internal fun poseFor(settled: UpdateDialogState?): BittoPose? = when (settled) {
+    null, is UpdateDialogState.Downloading -> null // the walker below is the mascot
     UpdateDialogState.Offer -> BittoPose.Wave
     UpdateDialogState.NeedsPermission -> BittoPose.Thinking
-    UpdateDialogState.Ready -> BittoPose.Happy
+    UpdateDialogState.Ready -> null // the walker below holds his lantern up
     UpdateDialogState.Installing -> BittoPose.Determined
     is UpdateDialogState.Failed -> BittoPose.Worried
 }
