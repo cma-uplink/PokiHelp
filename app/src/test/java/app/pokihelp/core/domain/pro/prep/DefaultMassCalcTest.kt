@@ -18,6 +18,7 @@ import app.pokihelp.feature.calc.defaultMoveId
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.memberSide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -57,7 +58,8 @@ class DefaultMassCalcTest {
         val me = memberSide(data, mine, battleSpecies(data, mine)!!).copy(moveId = cell.moveId)
         val parsed = DefaultMassCalc.threatSpreads(data, threats.first(), 3)
         assertEquals(listOf(0.5, 0.3, 0.2), parsed.map { it.second })
-        val results = parsed.map { (slot, w) -> damageOf(data, CalcInputs(me, memberSide(data, slot, species), Field(doubles = true))) to w }
+        // The default is the plain matchup: Incineroar's own Intimidate is not counted.
+        val results = parsed.map { (slot, w) -> damageOf(data, CalcInputs(me, memberSide(data, slot, species).copy(intimidate = false), Field(doubles = true))) to w }
         val weighted = (0 until MAX_HITS).map { i -> results.sumOf { (md, w) -> w * md.koByUse(MAX_HITS, true)[i] } }
         assertEquals(koResultOf(weighted), cell.ko)
         assertEquals(results.minOf { it.first.minPercent }, cell.minPercent, 1e-9)
@@ -72,10 +74,64 @@ class DefaultMassCalcTest {
         assertTrue(row.theirHit!!.moveId in setOf("fakeout", "flareblitz", "knockoff"))
     }
 
-    @Test fun intimidateCanBeLeftOut() {
-        val with = DefaultMassCalc.run(data, mine, threats, doubles).first().myHit!!
-        val without = DefaultMassCalc.run(data, mine, threats, doubles.copy(countIntimidate = false)).first().myHit!!
-        assertTrue(without.maxPercent > with.maxPercent)
+    // 0.23: no ability Intimidate by default, either way: the numbers are the plain calc of the two sides with Intimidate off.
+    @Test fun theDefaultIsThePlainMatchupWithNoIntimidateEitherWay() {
+        val row = DefaultMassCalc.run(data, mine, threats, doubles).first() // Incineroar, Intimidate
+        val me = memberSide(data, mine, battleSpecies(data, mine)!!).copy(intimidate = false)
+        val them = memberSide(data, DefaultMassCalc.threatSpreads(data, threats.first(), 1).first().first, battleSpecies(data, threats.first().slot)!!)
+        assertTrue(them.intimidate) // its slot has Intimidate: the default must not count it
+        val plain = them.copy(intimidate = false)
+        val field = broughtField(data, me, plain, true)
+        val mine1 = damageOf(data, CalcInputs(me.copy(moveId = row.myHit!!.moveId), plain, field))
+        val theirs = damageOf(data, CalcInputs(plain.copy(moveId = row.theirHit!!.moveId), me, field))
+        assertEquals(mine1.minPercent, row.myHit!!.minPercent, 1e-9)
+        assertEquals(mine1.maxPercent, row.myHit!!.maxPercent, 1e-9)
+        assertEquals(theirs.minPercent, row.theirHit!!.minPercent, 1e-9)
+        assertEquals(theirs.maxPercent, row.theirHit!!.maxPercent, 1e-9)
+        // The cheat sheet still counts each side's own Intimidate.
+        assertTrue(DefaultMassCalc.run(data, mine, threats, doubles.copy(abilityIntimidate = true)).first().myHit!!.maxPercent < row.myHit!!.maxPercent)
+    }
+
+    @Test fun theirAttackDropLowersAPhysicalThreatAndLeavesASpecialOneAlone() {
+        val gardevoir = MetaFixtures.mon(
+            "gardevoir", 3, 0.2, abilities = listOf(Share("telepathy", 1.0)), moves = listOf(Share("moonblast", 1.0), Share("psychic", 0.8)),
+            spreads = listOf(SpreadShare("Modest:2/0/0/32/0/32", 1.0)),
+        )
+        val both = threatSets(MetaFixtures.format(incineroar, gardevoir), data, 10)
+        val plain = DefaultMassCalc.run(data, mine, both, doubles)
+        val dropped = DefaultMassCalc.run(data, mine, both, doubles.copy(theirAtkDrop = true))
+        assertEquals(listOf("incineroar", "gardevoir"), dropped.map { it.threat.mon.id })
+        assertTrue(dropped[0].theirHit!!.maxPercent < plain[0].theirHit!!.maxPercent) // physical: Atk -1
+        assertEquals(plain[1].theirHit, dropped[1].theirHit) // Moonblast: untouched
+        assertEquals(plain.map { it.myHit }, dropped.map { it.myHit }) // their drop never changes your hit
+        // Your Attack drop lowers your physical hit, not theirs.
+        val mineDropped = DefaultMassCalc.run(data, mine, both, doubles.copy(myAtkDrop = true))
+        assertTrue(mineDropped[0].myHit!!.maxPercent < plain[0].myHit!!.maxPercent)
+        assertEquals(plain.map { it.theirHit }, mineDropped.map { it.theirHit })
+    }
+
+    @Test fun yourSpAtkDropLowersYourSpecialHit() {
+        val gardevoir = TeamSlot("gardevoir", "telepathy", null, Nature.MODEST, Stats(2, 0, 0, 32, 0, 32), listOf("moonblast", null, null, null))
+        val plain = DefaultMassCalc.run(data, gardevoir, threats, doubles).first().myHit!!
+        val dropped = DefaultMassCalc.run(data, gardevoir, threats, doubles.copy(mySpaDrop = true)).first().myHit!!
+        assertTrue(dropped.maxPercent < plain.maxPercent)
+        assertEquals(plain, DefaultMassCalc.run(data, gardevoir, threats, doubles.copy(myAtkDrop = true)).first().myHit) // Attack drop: no change
+        assertEquals(plain, DefaultMassCalc.run(data, gardevoir, threats, doubles.copy(theirSpaDrop = true)).first().myHit)
+    }
+
+    @Test fun aDropGoesThroughTheThreatsOwnAbility() {
+        val clear = MetaFixtures.mon(
+            "metagross", 1, 0.4, abilities = listOf(Share("clearbody", 1.0)), moves = listOf(Share("ironhead", 1.0)),
+            spreads = listOf(SpreadShare("Adamant:32/32/0/0/2/0", 1.0)),
+        )
+        val defiant = MetaFixtures.mon(
+            "kingambit", 1, 0.4, abilities = listOf(Share("defiant", 1.0)), moves = listOf(Share("ironhead", 1.0)),
+            spreads = listOf(SpreadShare("Adamant:32/32/0/0/2/0", 1.0)),
+        )
+        fun theirMax(mon: app.pokihelp.core.data.meta.UsageMon, o: MassOptions) =
+            DefaultMassCalc.run(data, mine, threatSets(MetaFixtures.format(mon), data, 1), o).single().theirHit!!.maxPercent
+        assertEquals(theirMax(clear, doubles), theirMax(clear, doubles.copy(theirAtkDrop = true)), 1e-9) // Clear Body blocks it
+        assertTrue(theirMax(defiant, doubles.copy(theirAtkDrop = true)) > theirMax(defiant, doubles)) // Defiant: Atk +1 overall
     }
 
     @Test fun speedCountsTheirScarf() {

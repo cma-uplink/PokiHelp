@@ -106,7 +106,7 @@ fun keyCalcs(team: Team, data: GameData, threats: List<ThreatSet>, calc: MassCal
     if (top.isEmpty()) return emptyList()
     return team.slots.mapNotNull { slot ->
         val species = battleSpecies(data, slot) ?: return@mapNotNull null
-        val rows = calc.run(data, slot, top, MassOptions(doubles)).map { r ->
+        val rows = calc.run(data, slot, top, MassOptions(doubles, abilityIntimidate = true)).map { r ->
             KeyCalc(r.threat.label, r.myHit?.let { hitText(data, it) }, r.theirHit?.let { hitText(data, it) })
         }
         KeyCalcGroup(displayName(species), rows)

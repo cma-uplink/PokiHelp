@@ -26,10 +26,12 @@ class StubMassCalcTest {
         assertEquals(rows, StubMassCalc.run(data, mine, threats, MassOptions(doubles = true))) // deterministic
     }
 
-    @Test fun intimidateCanBeLeftOut() {
-        val with = StubMassCalc.run(data, mine, threats, MassOptions(doubles = true)).first { it.threat.mon.id == "incineroar" }
-        val without = StubMassCalc.run(data, mine, threats, MassOptions(doubles = true, countIntimidate = false)).first { it.threat.mon.id == "incineroar" }
-        assertTrue(without.myHit!!.maxPercent > with.myHit!!.maxPercent)
+    @Test fun abilityIntimidateOnlyWhenAskedAndDropsApply() {
+        val plain = StubMassCalc.run(data, mine, threats, MassOptions(doubles = true)).first { it.threat.mon.id == "incineroar" }
+        val with = StubMassCalc.run(data, mine, threats, MassOptions(doubles = true, abilityIntimidate = true)).first { it.threat.mon.id == "incineroar" }
+        assertTrue(plain.myHit!!.maxPercent > with.myHit!!.maxPercent)
+        val dropped = StubMassCalc.run(data, mine, threats, MassOptions(doubles = true, myAtkDrop = true)).first { it.threat.mon.id == "incineroar" }
+        assertTrue(plain.myHit!!.maxPercent > dropped.myHit!!.maxPercent)
     }
 
     @Test fun speedComparesScarfAndOrder() {

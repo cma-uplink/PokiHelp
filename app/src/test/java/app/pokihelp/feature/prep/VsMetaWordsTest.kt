@@ -119,14 +119,29 @@ class VsMetaWordsTest {
 
     // 0.22 wave 1, Part A2: the folded settings row says what the list is tested against in one line.
     @Test fun testAgainstSummaryWords() {
-        assertEquals("Top 10 · 1 spread · Intimidate · 4 moves", testAgainstSummary(10, 1, true, 4, 4))
-        assertEquals("Top 20 · 3 spreads · Intimidate · 4 moves", testAgainstSummary(20, 3, true, 4, 4))
-        assertEquals("Top 30 · 1 spread · No Intimidate · 4 moves", testAgainstSummary(30, 1, false, 4, 4))
-        assertEquals("Top 10 · 1 spread · Intimidate · 3 of 4 moves", testAgainstSummary(10, 1, true, 3, 4))
-        assertEquals("Top 10 · 1 spread · Intimidate · 1 of 4 moves", testAgainstSummary(10, 1, true, 1, 4))
-        assertEquals("Top 10 · 1 spread · Intimidate · 1 move", testAgainstSummary(10, 1, true, 1, 1))
-        assertEquals("Top 10 · 3 spreads · No Intimidate · 2 moves", testAgainstSummary(10, 3, false, 2, 2))
-        assertEquals("Top 10 · 1 spread · Intimidate · No moves", testAgainstSummary(10, 1, true, 0, 0))
+        assertEquals("Top 10 · 1 spread · 4 attacks", testAgainstSummary(10, 1, 4, 4))
+        assertEquals("Top 20 · 3 spreads · 4 attacks", testAgainstSummary(20, 3, 4, 4))
+        assertEquals("Top 10 · 1 spread · 3 of 4 attacks", testAgainstSummary(10, 1, 3, 4))
+        assertEquals("Top 10 · 1 spread · 1 of 4 attacks", testAgainstSummary(10, 1, 1, 4))
+        assertEquals("Top 10 · 1 spread · 1 attack", testAgainstSummary(10, 1, 1, 1))
+        assertEquals("Top 10 · 3 spreads · 2 attacks", testAgainstSummary(10, 3, 2, 2))
+        assertEquals("Top 10 · 1 spread · No attacks", testAgainstSummary(10, 1, 0, 0))
+        // Each drop that is on, in order; none of them: the plain matchup, nothing added.
+        assertEquals("Top 10 · 1 spread · 4 attacks · Their Atk −1", testAgainstSummary(10, 1, 4, 4, theirAtkDrop = true))
+        assertEquals("Top 10 · 1 spread · 4 attacks · Your SpA −1", testAgainstSummary(10, 1, 4, 4, mySpaDrop = true))
+        assertEquals(
+            "Top 30 · 1 spread · 3 of 4 attacks · Your Atk −1 · Their Atk −1 · Your SpA −1 · Their SpA −1",
+            testAgainstSummary(30, 1, 3, 4, myAtkDrop = true, theirAtkDrop = true, mySpaDrop = true, theirSpaDrop = true),
+        )
+        assertTrue(listOf(true, false).none { testAgainstSummary(10, 1, 4, 4, it, it, it, it).contains("Intimidate") })
+    }
+
+    @Test fun testAgainstIsSpokenInFullWords() {
+        assertEquals("Test against: Top 10, 1 spread, 4 attacks", testAgainstSpoken("Top 10 · 1 spread · 4 attacks"))
+        assertEquals(
+            "Test against: Top 10, 1 spread, 4 attacks, Your Attack minus 1, Their Special Attack minus 1",
+            testAgainstSpoken(testAgainstSummary(10, 1, 4, 4, myAtkDrop = true, theirSpaDrop = true)),
+        )
     }
 
     // Part A3: ranges in rows are whole numbers, each end rounded half up, with formatRange's en dash.

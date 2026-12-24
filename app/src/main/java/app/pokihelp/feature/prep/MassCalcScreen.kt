@@ -80,6 +80,7 @@ import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -158,7 +159,11 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     }
     var top by rememberSaveable { mutableIntStateOf(0) }
     var spreads by rememberSaveable { mutableIntStateOf(1) }
-    var intimidate by rememberSaveable { mutableStateOf(true) }
+    // Stat drops (0.23): each a −1 stage on one side, off by default so the list starts as the plain matchup.
+    var myAtkDrop by rememberSaveable { mutableStateOf(false) }
+    var theirAtkDrop by rememberSaveable { mutableStateOf(false) }
+    var mySpaDrop by rememberSaveable { mutableStateOf(false) }
+    var theirSpaDrop by rememberSaveable { mutableStateOf(false) }
     var byTrouble by rememberSaveable { mutableStateOf(false) }
     var onlyName by rememberSaveable { mutableStateOf<String?>(null) } // a Verdict name while a summary count is tapped
     val only = onlyName?.let { n -> Verdict.entries.firstOrNull { it.name == n } }
@@ -189,7 +194,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     val moves = remember(set, data) { set?.let { slotMoves(data, it.slot) }.orEmpty() }
     var off by rememberSaveable(picked, set?.slot?.speciesId) { mutableStateOf("") }
     val enabled = remember(moves, off) { moves.filter { it !in off.split(',') }.toSet().ifEmpty { moves.toSet() } }
-    val options = doubles?.let { MassOptions(it, spreads, intimidate) }
+    val options = doubles?.let { MassOptions(it, spreads, myAtkDrop = myAtkDrop, theirAtkDrop = theirAtkDrop, mySpaDrop = mySpaDrop, theirSpaDrop = theirSpaDrop) }
     val threats = remember(usage, data, top) { usage?.format?.let { threatSets(it, data, TOPS[top]) }.orEmpty() }
     // The whole run once per move, so the chips only choose among results already worked out.
     val result by produceState<Result<Map<String, List<MassRow>>>?>(null, mine, moves, threats, options) {
@@ -231,7 +236,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                         }
                     } else if (counting) SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
                     PixelDivider()
-                    TestAgainstRow(testAgainstSummary(TOPS[top], spreads, intimidate, enabled.size, moves.size)) { settingsOpen = true }
+                    TestAgainstRow(testAgainstSummary(TOPS[top], spreads, enabled.size, moves.size, myAtkDrop, theirAtkDrop, mySpaDrop, theirSpaDrop)) { settingsOpen = true }
                 }
             }
             // Never inside a card. Only when the set's source differs from the threats' (their line is just above the list).
@@ -266,7 +271,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                                 MassRowCard(data, row, oneMove, Modifier.weight(1f), rankOnly = usage.format?.rankOnly == true) {
                                     // Your attack; the calc's swap shows theirs. A row your moves can't hit opens theirs instead.
                                     mine?.let { m ->
-                                        massCalcInputs(data, m, row, true, doubles == true, intimidate) ?: massCalcInputs(data, m, row, false, doubles == true, intimidate)
+                                        options?.let { o -> massCalcInputs(data, m, row, true, o) ?: massCalcInputs(data, m, row, false, o) }
                                     }?.let(onOpenCalc)
                                 }
                             }
@@ -290,14 +295,27 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     if (guideOpen) VsMetaGuideSheet { guideOpen = false }
     if (settingsOpen) TestAgainstSheet(onDismiss = { settingsOpen = false }) {
         SegmentedControl(TOPS.map { "Top $it" }, top, { top = it })
-        SwitchRow("Their top 3 spreads", "Average their 3 most used spreads instead of only the top one.", spreads == 3) { spreads = if (it) 3 else 1 }
-        SwitchRow("Count Intimidate", "Intimidate lowers the Attack of whoever faces it.", intimidate) { intimidate = it }
+        SwitchRow("Their top 3 spreads", "Average their 3 most used spreads instead of only the top one.", spreads == 3, oneLineTitle = true) { spreads = if (it) 3 else 1 }
+        // Stat drops: what is on is applied to every row, through each side's own ability (statDropBoosts).
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            SectionLabel("Stat drops")
+            Text("Intimidate lowers Attack by 1 stage.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Snarl lowers Sp. Atk by 1 stage.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SwitchRow("Your Attack −1 (Intimidate)", null, myAtkDrop, oneLineTitle = true) { myAtkDrop = it }
+            SwitchRow("Their Attack −1 (Intimidate)", null, theirAtkDrop, oneLineTitle = true) { theirAtkDrop = it }
+            SwitchRow("Your Sp. Atk −1 (Snarl)", null, mySpaDrop, oneLineTitle = true) { mySpaDrop = it }
+            SwitchRow("Their Sp. Atk −1 (Snarl)", null, theirSpaDrop, oneLineTitle = true) { theirSpaDrop = it }
+            Text("Abilities like Defiant or Clear Body still react.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (set != null) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text("Moves to test", style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+            SectionLabel("Attacks to test")
             if (moves.isEmpty()) Text("No damaging moves in this set.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
-                // The last enabled move can't be left out, so one move needs no hint.
-                if (moves.size > 1) Text("Tap a move to leave it out.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The last enabled attack can't be left out, so one attack only hears that status moves aren't tested.
+                Text(
+                    if (moves.size > 1) "Tap one to leave it out. Status moves like Protect aren't tested." else "Status moves like Protect aren't tested.",
+                    style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 // One face for the whole row: the pixel face only when every move name fits it, else Inter for all.
                 LabelGroup(moves.map { data.movesById[it]?.name ?: it }) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48 dp target spaces the rows
@@ -395,7 +413,7 @@ private fun TestAgainstRow(summary: String, onClick: () -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Change", onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "Test against: " + summary.replace(" · ", ", ") },
+            .semantics(mergeDescendants = true) { contentDescription = testAgainstSpoken(summary) },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(PixelIcons.settings, null, tint = dim)
