@@ -47,6 +47,14 @@ class PreferencesFirstRunTest {
         p.dropRetiredKeys() // nothing left: no write, no failure
     }
 
+    // 0.21 Part 1 F: Vs the meta's guide shows until it is closed once, then never again.
+    @Test fun theVsMetaGuideStaysClosed() = runBlocking {
+        val store = tempPrefsStore()
+        assertEquals(false, Preferences(store).vsMetaGuideClosed.first())
+        Preferences(store).setVsMetaGuideClosed()
+        assertEquals(true, Preferences(store).vsMetaGuideClosed.first())
+    }
+
     @Test fun upgradeMarkChangesNothingOnceFirstRunStarted() = runBlocking {
         val p = Preferences(tempPrefsStore())
         p.setFormatAsked()

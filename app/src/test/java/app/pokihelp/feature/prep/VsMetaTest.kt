@@ -22,16 +22,31 @@ class VsMetaTest {
         assertEquals("#1", vsMetaRankText(m, rankOnly = true))
     }
 
-    @Test fun aRowWithoutAMoveSaysSo() {
-        assertEquals("No damaging move", vsMetaMoveLine(null))
-        assertEquals("Solar Beam, charges first", vsMetaMoveLine("Solar Beam, charges first"))
+    @Test fun everythingVsTheMetaShowedIsStillPlaced() {
+        // 0.21 Part 1: both sides in every row (no My hits / Their hits switch), plain KO and speed words, settings before the rows.
+        for (piece in listOf("SetHeader(", "skippedMovesLine(", "BestSourceLine(", "Test against", "Top \$it", "Their top 3 spreads",
+            "Count Intimidate", "No usage data yet.", "HonestyNote(PREP_ERROR)", "Nothing to show:", "koWords(", "speedWords(", "Opens in the calc.",
+            "massThreatsNote(", "onChange = { choosing = true }", "vsTopTitle(", "SpeciesPickerSheet(", "matchupVerdict(", "verdictCounts(",
+            "orderRows(", "filterByVerdict(", "VsMetaGuide(", "VS_META_NOTE_SHORT", "Moves to test", "Tap a move to leave it out."))
+            assertTrue("MassCalcScreen lost $piece", piece in src)
+        for (gone in listOf("My hits", "Their hits", "KoVerdictBadge(", "speedWord(it", "speedWord(row"))
+            assertTrue("MassCalcScreen still has $gone", gone !in src)
     }
 
-    @Test fun everythingVsTheMetaShowedIsStillPlaced() {
-        for (piece in listOf("SetHeader(", "skippedMovesLine(", "BestSourceLine(", "My hits", "Their hits", "Compare with", "Top \$it", "Use their top 3 spreads",
-            "Count Intimidate", "No usage data yet.", "HonestyNote(PREP_ERROR)", "Nothing to show:", "KoVerdictBadge(", "speedWord(", "Opens in the calc.",
-            "massThreatsNote(", "onChange = { choosing = true }", "How your Pokémon does against today's top", "SpeciesPickerSheet("))
-            assertTrue("MassCalcScreen lost $piece", piece in src)
+    // Settings first (E): the Test against card comes before the rows, the summary before both.
+    @Test fun theAnswerAndSettingsComeBeforeTheRows() {
+        val body = src.substringAfter("fun MassCalcScreen(")
+        val summary = body.indexOf("vsTopTitle(")
+        val settings = body.indexOf("SectionCard(\"Test against\")")
+        val list = body.indexOf("item(key = \"vs-meta-results\")")
+        assertTrue(summary in 0 until settings && settings < list)
+    }
+
+    // F: the guide's X is a PixelIconButton and closing it is saved.
+    @Test fun theGuideClosesForGood() {
+        assertTrue("PixelIconButton(PixelIcons.cross, \"Close the guide\"" in src)
+        assertTrue("setVsMetaGuideClosed()" in src)
+        assertTrue("guideClosed == false" in src)
     }
 
     @Test fun theTeamSlotNoteIsGone() {
@@ -40,7 +55,7 @@ class VsMetaTest {
 
     // Gate follow-up: "#1 · 41.4%" wrapped under "Mega Salamence" at 360 dp x 1.3; the header shrinks, then ends in "…".
     @Test fun theRowHeaderStaysOnOneLine() {
-        val header = src.substringAfter("append(vsMetaRankText(").substringBefore("formatRange(")
+        val header = src.substringAfter("append(vsMetaRankText(").substringBefore("StatusBadge(verdictTag(")
         assertTrue("maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis" in header)
         assertTrue("TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize" in header)
     }
