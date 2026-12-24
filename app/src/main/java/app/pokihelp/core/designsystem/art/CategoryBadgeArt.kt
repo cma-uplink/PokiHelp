@@ -16,24 +16,59 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import app.pokihelp.core.designsystem.MoveCategoryColors
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sqrt
 
 /**
  * Bitto's own Physical / Special / Status badges, drawn on the same pixel grids (16, 24, 32) and at the same whole-number
  * scales as [TypeIcons]. Bands are t = max(1, grid / 16) cells thick (2 on the 32 grid): a near-black ink outline with a
  * t x t notch clear at each corner; inside it t lit rows at the top and columns at the left, t dark rows at the bottom and
- * columns at the right, a flat fill, and the glyph in ink inside the fill. Our own drawing: a burst, a ringed orb and a half-filled circle.
+ * columns at the right, a flat fill, and the glyph in ink inside the fill. Our own drawing, from the scout's adventure kit: a sword
+ * (Physical), a wizard's hat (Special) and a potion flask (Status). Nothing here follows the games' own category marks.
  */
 internal object CategoryBadgeArt {
     // Glyph shapes in a 0..100 box, sampled at pixel centres like the type symbols.
-    private val burst: Shape = TypeIcons.star(8, 50.0, 50.0, 50.0, 29.0)
-    private val orb: Shape = { x, y -> hypot(x - 50, y - 50).let { it in 38.0..50.0 || it <= 19.0 } }
-    private val half: Shape = { x, y -> hypot(x - 50, y - 50).let { it <= 50.0 && (it >= 38.0 || x >= 50.0) } }
+    private val root2 = sqrt(2.0)
+
+    /** A sword pointing up and right: blade with a pointed tip, crossguard, grip and round pommel. */
+    internal val sword: Shape = { x, y ->
+        val a = ((x - 50) - (y - 50)) / root2 // along the blade, hilt (−) to tip (+)
+        val p = ((x - 50) + (y - 50)) / root2 // across it
+        (a in -6.0..56.0 && abs(p) <= 11 * minOf(1.0, (64 - a) / 16)) || (a in -19.0..-6.0 && abs(p) <= 30) ||
+            (a in -40.0..-19.0 && abs(p) <= 8) || hypot(a + 47, p) <= 12
+    }
+
+    /** Four points on the axes, pinched between them: the star cut into the hat. */
+    private fun star4(cx: Double, cy: Double, outer: Double, inner: Double): Shape = { x, y ->
+        val r = hypot(x - cx, y - cy)
+        val k = abs(cos(2 * atan2(y - cy, x - cx)))
+        r <= outer && r <= inner + (outer - inner) * k * k
+    }
+    private val hatStar = star4(48.0, 55.0, 11.0, 4.0)
+
+    /** A wizard's hat: a wide brim and a cone whose tip leans right, with a small star cut out of it on the larger grids. */
+    internal val hat: Shape = { x, y ->
+        val brim = ((x - 50) / 50).let { it * it } + ((y - 84) / 11).let { it * it } <= 1
+        val t = (80 - y) / 72 // 0 at the cone's base, 1 at its tip
+        val cone = y in 8.0..80.0 && abs(x - (50 + 20 * t * t)) <= 30 * (1 - t) + 3 && !(y in 46.0..64.0 && hatStar(x, y))
+        brim || cone
+    }
+
+    /** A potion flask: cork, neck, round glass, and the liquid filling its lower half with one bubble in it. */
+    internal val potion: Shape = { x, y ->
+        val r = hypot(x - 50, y - 66)
+        (x in 30.0..70.0 && y in 2.0..14.0) ||
+            (x in 38.0..62.0 && y in 14.0..36.0 && (x <= 48 || x >= 52 || y <= 18)) ||
+            (r <= 34 && (r >= 24 || (y >= 62 && hypot(x - 40, y - 74) > 6)))
+    }
 
     private fun glyph(category: String): Shape = when (category) {
-        "Physical" -> burst
-        "Special" -> orb
-        else -> half
+        "Physical" -> sword
+        "Special" -> hat
+        else -> potion
     }
 
     /** [category]'s badge painted on the [grid] (16, 24 or 32), as ARGB rows; 0 is clear. */
