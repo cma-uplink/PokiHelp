@@ -75,6 +75,7 @@ import app.pokihelp.feature.promode.ProStatsTable
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.channels.ReceiveChannel
+import app.pokihelp.core.designsystem.components.swipeTabs
 
 @Composable
 fun CalcScreen(
@@ -200,7 +201,7 @@ fun CalcContent(
     val onChangePokemon: (CalcSide) -> Unit = { picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }
     Box(modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl),
+            Modifier.fillMaxSize().swipeTabs(CalcTool.entries.size, tool.ordinal, { open(CalcTool.entries[it]) }).verticalScroll(scroll).padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             ToolsRow(tool, ::open, { proOpen = true }, prepReady)
