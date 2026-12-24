@@ -129,7 +129,7 @@ fun UpdateDialogHost(
     LaunchedEffect(dataReady, available, answers) {
         val a = answers ?: return@LaunchedEffect // not loaded yet: a skipped version must never flash up
         if (!dataReady || requests.shownThisLaunch) return@LaunchedEffect
-        if (shouldShowUpdateDialog(System.currentTimeMillis(), a.lastPrompt, a.skippedCode, available, BuildConfig.VERSION_CODE)) requests.show()
+        if (shouldShowUpdateDialog(System.currentTimeMillis(), a.lastPrompt, a.skippedCode, available, BuildConfig.VERSION_CODE, a.laterCode)) requests.show()
     }
     LaunchedEffect(update) {
         if (!requests.checkAsked) return@LaunchedEffect
@@ -150,7 +150,7 @@ fun UpdateDialogHost(
     fun close(later: Boolean) {
         requests.open = false
         awaitingAllow = false // closed without coming back allowed: a later resume must not install by surprise
-        if (later) scope.launch { prefs.setUpdateLater(System.currentTimeMillis()) }
+        if (later) scope.launch { prefs.setUpdateLater(System.currentTimeMillis(), r.versionCode) }
     }
     UpdateDialog(
         r, state,

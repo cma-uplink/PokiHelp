@@ -39,7 +39,8 @@ data class SettingsBackup(val settings: Map<String, String>, val favorites: Set<
 enum class SettingsDamage { NONE, SAVED_CALCS, WHOLE_FILE }
 
 /** See [Preferences.updatePrompt]; null until answered. */
-data class UpdatePromptPrefs(val lastPrompt: Long?, val skippedCode: Int?)
+/** [laterCode] is the version "Later" was tapped on: it holds back only that version, so a newer one still shows once. */
+data class UpdatePromptPrefs(val lastPrompt: Long?, val skippedCode: Int?, val laterCode: Int? = null)
 
 /** What a restore added to the settings file. */
 data class SettingsAdded(val favorites: Int, val settings: Int, val shiny: Int = 0)
@@ -79,6 +80,7 @@ class Preferences(
     private val viewAskedKey = booleanPreferencesKey("view_asked")
     private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
     private val updateSkippedKey = intPreferencesKey("update_skipped")
+    private val updateLaterCodeKey = intPreferencesKey("update_later_code")
     // Alerts (0.18.0): all off until the person turns them on. Not in switchSettings, so a restored backup never switches one on without the permission.
     private val notifyUpdateKey = booleanPreferencesKey("notify_update")
     private val notifyRegulationKey = booleanPreferencesKey("notify_regulation")
@@ -153,8 +155,8 @@ class Preferences(
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
 
     /** The update dialog's answers: when "Later" was last chosen (epoch ms) and the version code "Skip this version" chose. */
-    val updatePrompt: Flow<UpdatePromptPrefs> = data.map { UpdatePromptPrefs(it[updateLastPromptKey], it[updateSkippedKey]) }.distinctUntilChanged()
-    suspend fun setUpdateLater(now: Long) = edit { it[updateLastPromptKey] = now }
+    val updatePrompt: Flow<UpdatePromptPrefs> = data.map { UpdatePromptPrefs(it[updateLastPromptKey], it[updateSkippedKey], it[updateLaterCodeKey]) }.distinctUntilChanged()
+    suspend fun setUpdateLater(now: Long, versionCode: Int) = edit { it[updateLastPromptKey] = now; it[updateLaterCodeKey] = versionCode }
     suspend fun setUpdateSkipped(versionCode: Int) = edit { it[updateSkippedKey] = versionCode }
 
     /** The four alert switches (Settings > Alerts); off by default and kept out of backups. */
