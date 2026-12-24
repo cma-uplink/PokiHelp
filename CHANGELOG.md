@@ -5,7 +5,7 @@
 - Wardeko starts up with your own theme straight away: no white flash before dark mode, and your saved battle format from the first screen. The game data and meta data are read once per launch, and the app does less work while it starts.
 - The Pokémon page opens straight away, and dragging a Stat Points slider no longer stutters. Dex search waits until you stop typing, so the list stays smooth.
 - Tabs slide in from the side you swiped or tapped towards. Stat bars fill block by block, numbers count up, lists move rows into place, sheets and pop-ups step in, and the Calc swap button crosses the two Pokémon over.
-- In the team editor, press and drag a Pokémon to change the order. The phone gives a small tick for each place it moves.
+- Dragging a Pokémon in the team editor now lifts it, shows the swap as you move, and settles it into its new place, with a small tick for each slot you pass.
 - Rows press in the pixel style instead of a round ripple, and the phone gives a small tick when you tap. Copy, save and import give a different tick when they work and when they fail.
 - While something loads you see grey shapes that match what is coming. With no internet, Wardeko shows that you are offline instead of an error.
 - Every search bar has an X to clear it. The keyboard hides when you tap Search or scroll the results.
