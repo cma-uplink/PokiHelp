@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
 import app.pokihelp.feature.teams.teamLabel
@@ -24,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -37,6 +35,14 @@ import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.data.meta.sourceLabel
+import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
@@ -62,13 +68,12 @@ import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
 import app.pokihelp.feature.teams.brainui.rememberEditorBrain
-import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.AppIconSize
-import app.pokihelp.core.designsystem.components.AppIcon
 
 /**
  * The grade, what the other tabs found, what the team brings and what is left to do. A headline opens its tab ([onTab]); a line
- * left to do opens its slot ([onEdit]) at that field, or the picker when the slot is empty.
+ * left to do opens its slot ([onEdit]) at that field, or the picker when the slot is empty. The grade and the checks are cards;
+ * the rest are page sections with a divider between them, the slot editor's look. Where the numbers come from is said once, in
+ * the footer ([summarySources]).
  */
 @Composable
 internal fun SummaryTab(
@@ -91,17 +96,25 @@ internal fun SummaryTab(
             HeadlineRow(h) { onTab(h.tab) }
         }
     }
-    analysis.threats?.foes?.let { foes ->
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Against ${foesShort(foes)}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FoesSource(foes)
-        }
-    }
-    if (part.jobs.isNotEmpty()) JobsCard(part.jobs, analysis, data, state, actions, nav)
-    // Its own row, never in Left to do: two Megas are legal and cost no grade.
-    data?.let { megaInfo(it, state.team.slots) }?.let { PixelCard { ReasonLine(Reason("mega:info", it, 0.0, Tone.INFO)) } }
-    TodoCard(part.todo, data, state, actions, nav, onEdit)
+    // Its own plain note under the checks, never in Left to do: two Megas are legal and cost no grade.
+    data?.let { megaInfo(it, state.team.slots) }?.let { ReasonLine(Reason("mega:info", it, 0.0, Tone.INFO)) }
+    if (part.jobs.isNotEmpty()) JobsSection(part.jobs, analysis, data, state, actions, nav)
+    TodoSection(part.todo, data, state, actions, nav, onEdit)
     part.score?.let { ScoreDetailsCard(it, part.threats) }
+    // The one footer: the checks' foes and the grade's live data, as at the end of the slot editor.
+    summarySources(analysis.threats?.foes, part.threats).forEach { SourceLine(it.label, it.source, it.url) }
+}
+
+/**
+ * The Summary's footer, said once: the checks' foes ([foesSource]: the live credit with its link, Smogon's file or the Sample tag;
+ * none for one team), then the grade's live Battle Data credit ([BrainThreats.liveUpdated]) when the foes don't already give it.
+ * So the credit stays on the tab whenever the tab shows live data.
+ */
+internal fun summarySources(foes: Foes?, threats: BrainThreats?): List<SourceParts> {
+    val against = foes?.let(::foesSource)
+    val graded = threats?.liveUpdated?.takeIf { against?.url != BATTLE_DATA_SITE }
+        ?.let { SourceParts(BATTLE_DATA_NAME, sourceLabel(live = true, updated = dateText(it)), BATTLE_DATA_SITE) }
+    return listOfNotNull(against, graded)
 }
 
 private fun toneIcon(tone: StatusTone): ImageVector = when (tone) {
@@ -110,19 +123,12 @@ private fun toneIcon(tone: StatusTone): ImageVector = when (tone) {
     StatusTone.NEUTRAL -> PixelIcons.info
 }
 
-/** Each check's own icon: Defense the shield counters, Offense the type chart, the rest the meta. */
-internal fun headlineIcon(tab: TeamTab): IconMeaning = when (tab) {
-    TeamTab.DEFENSE -> IconMeaning.Counters
-    TeamTab.OFFENSE -> IconMeaning.TypeChart
-    else -> IconMeaning.Meta
-}
-
+/** One check: its name and sentence, then the badge (the tone, as icon and word) and the chevron. No icon in front: the name says which check. */
 @Composable
 private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
     Modifier.fillMaxWidth().heightIn(min = 60.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${h.tab.label}", onClick = onOpen).padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    AppIcon(headlineIcon(h.tab), null, size = AppIconSize.header)
     Column(Modifier.weight(1f)) {
         Text(h.tab.label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
         Muted(h.text)
@@ -131,16 +137,20 @@ private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
     PixelIcon(PixelIcons.chevronRight, null)
 }
 
+/** "What your team brings": a page section, not a card. The job rows have a divider between them. */
 @Composable
-private fun JobsCard(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav) {
+private fun JobsSection(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav) {
     var fixing by rememberSaveable { mutableStateOf<CheckKind?>(null) }
     val brain = analysis.input.brain
-    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), contentGap = 0.dp) {
-        Text("What your team brings", Modifier.heightIn(min = 32.dp).wrapContentHeight(Alignment.CenterVertically).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
-        if (brain != null && data != null) Fixes(fixing, brain, data, state, actions, nav) { fixing = null }
-        jobs.forEach { job ->
-            PixelDivider()
-            JobRow(job, job.kind.check?.takeIf { brain != null && data != null && job.status != JobStatus.DONE }?.let { { fixing = it } })
+    PixelDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+        SectionLabel("What your team brings")
+        Column {
+            if (brain != null && data != null) Fixes(fixing, brain, data, state, actions, nav) { fixing = null }
+            jobs.forEachIndexed { i, job ->
+                if (i > 0) PixelDivider()
+                JobRow(job, job.kind.check?.takeIf { brain != null && data != null && job.status != JobStatus.DONE }?.let { { fixing = it } })
+            }
         }
     }
 }
@@ -194,40 +204,43 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
     if (onFix != null) PixelButton("Find fixes", onFix, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = fixWords(job.kind))
 }
 
+/** "Left to do": a page section, not a card, with the count (or Ready) at the end of its label. Each Pokémon's lines sit under a divider. */
 @Composable
-private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav, onEdit: (Int, SheetField?) -> Unit) =
-    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-    Row(Modifier.heightIn(min = 32.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Text("Left to do", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
-        if (todo.isEmpty()) StatusBadge("Ready", PixelIcons.check, StatusTone.GOOD) else Text("${todo.size}", style = MaterialTheme.pokiType.numberDense)
-    }
-    if (EDITOR_BRAIN_READY && data != null) { // what "Suggest a Pokémon" below just did; it stays when that button goes
-        val vm = rememberEditorBrain(data, state)
-        val message by vm.message.collectAsStateWithLifecycle()
-        BrainMessage(vm, message)
-    }
-    if (todo.isEmpty()) Text("Six legal Pokémon, every choice made.", style = MaterialTheme.pokiType.body)
-    todo.filter { it.broken }.forEach { t ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open slot ${t.slot + 1}") { onEdit(t.slot, t.field) },
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NoteRow(t.label, Modifier.weight(1f))
-            PixelIcon(PixelIcons.chevronRight, null)
+private fun TodoSection(todo: List<Todo>, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav, onEdit: (Int, SheetField?) -> Unit) {
+    PixelDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+        SectionLabel("Left to do") {
+            if (todo.isEmpty()) StatusBadge("Ready", PixelIcons.check, StatusTone.GOOD) else Text("${todo.size}", style = MaterialTheme.pokiType.numberDense)
         }
-    }
-    todo.filter { !it.broken }.groupBy { it.slot }.forEach { (slot, rows) ->
-        PixelDivider()
-        val species = state.slots.getOrNull(slot)?.species
-        if (species != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            val look = slotLook(state.slots[slot])
-            SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Sprites.inline, shiny = look?.shiny == true, contentDescription = null)
-            Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).realName(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
+        if (EDITOR_BRAIN_READY && data != null) { // what "Suggest a Pokémon" below just did; it stays when that button goes
+            val vm = rememberEditorBrain(data, state)
+            val message by vm.message.collectAsStateWithLifecycle()
+            BrainMessage(vm, message)
         }
-        Column { rows.forEach { t -> TodoRow(t, species?.let(::displayName)) { onEdit(slot, t.field) } } }
+        if (todo.isEmpty()) Text("Six legal Pokémon, every choice made.", style = MaterialTheme.pokiType.body)
+        val broken = todo.filter { it.broken }
+        broken.forEach { t ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open slot ${t.slot + 1}") { onEdit(t.slot, t.field) },
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NoteRow(t.label, Modifier.weight(1f))
+                PixelIcon(PixelIcons.chevronRight, null)
+            }
+        }
+        todo.filter { !it.broken }.groupBy { it.slot }.entries.forEachIndexed { i, (slot, rows) ->
+            if (i > 0 || broken.isNotEmpty()) PixelDivider() // none straight under the label
+            val species = state.slots.getOrNull(slot)?.species
+            if (species != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                val look = slotLook(state.slots[slot])
+                SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Sprites.inline, shiny = look?.shiny == true, contentDescription = null)
+                Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).realName(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
+            }
+            Column { rows.forEach { t -> TodoRow(t, species?.let(::displayName)) { onEdit(slot, t.field) } } }
+        }
+        val empty = state.slots.indexOfFirst { it.species == null }
+        if (EDITOR_BRAIN_READY && data != null && empty >= 0) SuggestPokemonButton(data, state, empty, actions, nav.onOpenCollection)
     }
-    val empty = state.slots.indexOfFirst { it.species == null }
-    if (EDITOR_BRAIN_READY && data != null && empty >= 0) SuggestPokemonButton(data, state, empty, actions, nav.onOpenCollection)
 }
 
 /** "Item ... Not chosen": the field at the left, what is missing in the one column at the right. */

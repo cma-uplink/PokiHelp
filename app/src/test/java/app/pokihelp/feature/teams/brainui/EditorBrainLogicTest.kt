@@ -245,4 +245,15 @@ class EditorBrainLogicTest {
         assertFalse(teamsRowOpens(null, 12))
         assertFalse(teamsRowOpens(BrainThreats(emptyList(), "Sample", "Sample teams, not real usage", true, fromTeams = true), 0))
     }
+
+    /** Audit 3: the grade card's teams row only when it opens or tags samples; a live or Smogon source is the tab's footer. */
+    @Test fun theTeamsRowShowsOnlyWhenItOpensOrTagsSamples() {
+        val teams = BrainThreats(emptyList(), "Limitless top 8", "Limitless top 8, 2–21 Dec", false, fromTeams = true)
+        val live = BrainThreats(emptyList(), "Battle Data top 12", "Battle Data · Doubles · updated 22 Dec 2026", false, liveUpdated = "2026-12-22")
+        assertTrue(teamsRowShows(teams, 12, sample = false))
+        assertFalse(teamsRowShows(live, 12, sample = false))
+        assertFalse(teamsRowShows(null, 0, sample = false))
+        assertTrue(teamsRowShows(BrainThreats(emptyList(), "Sample", "Sample teams, not real usage", true, fromTeams = true), 0, sample = true))
+        assertTrue(teamsRowShows(null, 0, sample = true))
+    }
 }

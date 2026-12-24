@@ -116,6 +116,12 @@ fun gradedAgainst(sample: Boolean, teams: Int): String = if (sample) "Graded aga
 /** The teams row lists each graded team only when the grade was judged by whole teams, and there are some. */
 fun teamsRowOpens(threats: BrainThreats?, teams: Int): Boolean = threats?.fromTeams == true && teams > 0
 
+/**
+ * The grade card shows its teams row only when the row opens ([teamsRowOpens]) or the teams are samples (it carries the Sample tag).
+ * Otherwise the row would only repeat the source, which the Summary tab names once, in its footer.
+ */
+fun teamsRowShows(threats: BrainThreats?, teams: Int, sample: Boolean): Boolean = teamsRowOpens(threats, teams) || sample
+
 /** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
 fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }
 
