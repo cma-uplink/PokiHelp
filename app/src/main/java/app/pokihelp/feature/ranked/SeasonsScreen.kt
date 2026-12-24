@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
@@ -143,7 +145,7 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
     val s = state
     fun change(f: (List<Season>) -> List<Season>) = scope.launch {
         val ok = withContext(NonCancellable) { store.update(f).also { if (it) SeasonReminders.syncStored(app) } } // alarm follows the save
-        if (!ok) snackbar.showSnackbar("Couldn't save. Try again.")
+        if (!ok) snackbar.showResult("Couldn't save. Try again.", ResultKind.Failure)
     }
     // The first visit ever gets this month's season; a stored flag stops it coming back after the user deletes it.
     LaunchedEffect(Unit) { store.seedOnce { defaultSeason(LocalDate.now(), UUID.randomUUID().toString()) } }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.ResultKind
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
@@ -85,7 +86,8 @@ sealed interface WatchUi {
 data class FixesUi(val row: WatchRow, val teamId: String, val groups: List<FixGroup>?)
 
 /** A snackbar line; [openTeamId] adds an "Open" action. */
-data class MetaMessage(val text: String, val openTeamId: String? = null)
+/** [kind] carries the outcome for the result blip; null leaves it to the wording (PixelSnackbarHost). */
+data class MetaMessage(val text: String, val openTeamId: String? = null, val kind: ResultKind? = null)
 
 const val COPIED_MESSAGE = "Copied to My teams"
 const val UNUSABLE_MESSAGE = "This team uses something this app's data doesn't have yet, so it can't be copied."
@@ -167,9 +169,9 @@ class TeamWriter(
         val id = newId()
         say(
             when (copyTournamentTeam(save, data, t, team, id)) {
-                CopyResult.COPIED -> MetaMessage(COPIED_MESSAGE, id)
-                CopyResult.NOT_SAVED -> MetaMessage(SAVE_FAILED_MESSAGE)
-                CopyResult.UNUSABLE -> MetaMessage(UNUSABLE_MESSAGE)
+                CopyResult.COPIED -> MetaMessage(COPIED_MESSAGE, id, ResultKind.Success)
+                CopyResult.NOT_SAVED -> MetaMessage(SAVE_FAILED_MESSAGE, kind = ResultKind.Failure)
+                CopyResult.UNUSABLE -> MetaMessage(UNUSABLE_MESSAGE, kind = ResultKind.Failure)
             },
         )
     }
@@ -178,7 +180,7 @@ class TeamWriter(
     fun newTeam(onCreated: (String) -> Unit) = write {
         val id = newId()
         val ok = try { save { listOf(Team(id, newTeamName(it.map(Team::name)))) + it } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
-        if (ok) onCreated(id) else say(MetaMessage(SAVE_FAILED_MESSAGE))
+        if (ok) onCreated(id) else say(MetaMessage(SAVE_FAILED_MESSAGE, kind = ResultKind.Failure))
     }
 }
 
@@ -282,7 +284,7 @@ class MetaViewModel(
             val r = try { check(true) } catch (e: CancellationException) { throw e } catch (e: Exception) { UpdateResult.FAILED }
             val gotLive = try { refreshLive(shownDoubles ?: doubles.first()) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             _checking.value = false
-            _messages.tryEmit(MetaMessage(checkMessage(r, live || gotLive)))
+            _messages.tryEmit(MetaMessage(checkMessage(r, live || gotLive), kind = if (r == UpdateResult.FAILED) ResultKind.Failure else ResultKind.Neutral))
         }
     }
 
@@ -322,10 +324,10 @@ class MetaViewModel(
         viewModelScope.launch {
             val team = allTeams.first().teams.firstOrNull { it.id == open.teamId } ?: return@launch
             val done = applyFix(data, team, fix)
-            if (done == null) { _messages.tryEmit(MetaMessage("That fix no longer fits the team.")); return@launch }
+            if (done == null) { _messages.tryEmit(MetaMessage("That fix no longer fits the team.", kind = ResultKind.Failure)); return@launch }
             applyEdit(done.team)
             _fixes.value = null
-            _messages.tryEmit(MetaMessage(done.message))
+            _messages.tryEmit(MetaMessage(done.message, kind = ResultKind.Success))
         }
     }
 }

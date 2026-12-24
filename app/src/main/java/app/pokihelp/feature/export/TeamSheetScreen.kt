@@ -1,5 +1,7 @@
 package app.pokihelp.feature.export
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import android.provider.DocumentsContract
@@ -209,12 +211,12 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
             // The picker already made the file: a failed or partial write must not leave a broken one behind.
             if (!ok) withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } }
             busy = false
-            snackbar.showSnackbar(if (!ok) SAVE_FAILED else if (ext == "pdf") "Team sheet saved" else "Image saved")
+            snackbar.showResult(if (!ok) SAVE_FAILED else if (ext == "pdf") "Team sheet saved" else "Image saved", if (ok) ResultKind.Success else ResultKind.Failure)
         }
     }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { save(it, "pdf", writePdf) }
     val pngLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { save(it, "png", writePng) }
-    fun pick(block: () -> Unit) = try { block() } catch (e: ActivityNotFoundException) { scope.launch { snackbar.showSnackbar("This phone has no file picker.") } }
+    fun pick(block: () -> Unit) = try { block() } catch (e: ActivityNotFoundException) { scope.launch { snackbar.showResult("This phone has no file picker.", ResultKind.Failure) } }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when {
@@ -246,14 +248,14 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
                 busy = true
                 try {
                     val d = currentDoc()
-                    if (d == null) snackbar.showSnackbar(SHARE_FAILED)
+                    if (d == null) snackbar.showResult(SHARE_FAILED, ResultKind.Failure)
                     else shareTeamCard(context, d.preview, d.teamName) // the share card's provider and cache/shared/ folder
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) { // write failed, provider refused the file, or no app can take it
-                    snackbar.showSnackbar(SHARE_FAILED)
+                    snackbar.showResult(SHARE_FAILED, ResultKind.Failure)
                 } catch (e: OutOfMemoryError) {
-                    snackbar.showSnackbar(SHARE_FAILED)
+                    snackbar.showResult(SHARE_FAILED, ResultKind.Failure)
                 } finally {
                     busy = false
                 }

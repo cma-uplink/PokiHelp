@@ -9,14 +9,14 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
-import androidx.compose.ui.platform.debugInspectorInfo
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -106,7 +106,8 @@ private class PixelPressNode(private val source: InteractionSource) :
 
 /**
  * `clickable` for list rows and other plain tap targets: the theme's pixel press plus one [feedback] per click through
- * [rememberFeedback], so the Haptics/Sounds settings apply. Pass `feedback = null` when the click handler fires its own.
+ * [LocalPokiFeedback] (what [rememberFeedback] returns), so the Haptics/Sounds settings apply. Pass `feedback = null` when the
+ * click handler fires its own. No `composed`: a small node reads the feedback where the row sits, at click time.
  */
 fun Modifier.pixelClickable(
     enabled: Boolean = true,
@@ -114,15 +115,28 @@ fun Modifier.pixelClickable(
     role: Role? = null,
     feedback: Feedback? = Feedback.Tap,
     onClick: () -> Unit,
-): Modifier = composed(
-    inspectorInfo = debugInspectorInfo {
+): Modifier {
+    val tap = TapFeedback(feedback)
+    return this then TapFeedbackElement(tap) then Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = role) { tap.fire(); onClick() }
+}
+
+/** Joins one pixelClickable's click handler to its [TapFeedbackNode]; a new one per modifier call, like the handler itself. */
+private class TapFeedback(val kind: Feedback?) {
+    var node: TapFeedbackNode? = null
+    fun fire() { kind?.let { k -> node?.send(k) } }
+}
+
+private class TapFeedbackElement(val tap: TapFeedback) : ModifierNodeElement<TapFeedbackNode>() {
+    override fun create(): TapFeedbackNode = TapFeedbackNode().also { tap.node = it }
+    override fun update(node: TapFeedbackNode) { tap.node = node }
+    override fun equals(other: Any?): Boolean = other is TapFeedbackElement && other.tap === tap
+    override fun hashCode(): Int = System.identityHashCode(tap)
+    override fun InspectorInfo.inspectableProperties() {
         name = "pixelClickable"
-        properties["enabled"] = enabled
-        properties["onClickLabel"] = onClickLabel
-        properties["role"] = role
-        properties["feedback"] = feedback
-    },
-) {
-    val fire = rememberFeedback()
-    Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, role = role) { feedback?.let(fire); onClick() }
+        properties["feedback"] = tap.kind
+    }
+}
+
+private class TapFeedbackNode : Modifier.Node(), CompositionLocalConsumerModifierNode {
+    fun send(kind: Feedback) { if (isAttached) currentValueOf(LocalPokiFeedback)(kind) }
 }

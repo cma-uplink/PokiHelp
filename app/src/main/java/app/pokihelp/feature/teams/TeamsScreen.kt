@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.ui.Alignment
@@ -108,17 +110,17 @@ fun TeamsScreen(
     var renamingFolder by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // One Undo at a time: a new snackbar replaces the old one instead of queueing behind its 10 seconds.
-    fun showUndo(message: String, removed: RemovedTeam) {
+    fun showUndo(message: String, removed: RemovedTeam, kind: ResultKind = ResultKind.Neutral) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val r = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+            val r = snackbar.showResult(message, kind, actionLabel = "Undo", duration = SnackbarDuration.Long)
             if (r == SnackbarResult.ActionPerformed) {
-                vm.restore(removed) { showUndo("Couldn't restore ${removed.team.name.ifBlank { "the team" }}", removed) }
+                vm.restore(removed) { showUndo("Couldn't restore ${removed.team.name.ifBlank { "the team" }}", removed, ResultKind.Failure) }
             }
         }
     }
     val restoring by vm.restoring.collectAsStateWithLifecycle()
-    if (restoring) LaunchedEffect(Unit) { delay(400); snackbar.showSnackbar("Restoring…", duration = SnackbarDuration.Indefinite) } // goes when it ends
+    if (restoring) LaunchedEffect(Unit) { delay(400); snackbar.showResult("Restoring…", ResultKind.Neutral, duration = SnackbarDuration.Indefinite) } // goes when it ends
     val s = state ?: return
     val backup = rememberTeamBackup(vm)
     if (s.error) {
@@ -135,7 +137,7 @@ fun TeamsScreen(
         onNew = { vm.create(onOpenTeam) },
         onImport = {
             scope.launch {
-                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste team")
+                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showResult("Copy a Showdown team first, then tap Paste team", ResultKind.Failure)
             }
         },
         // A scan lands in the app-wide incoming flow: the same preview as a shared team (IncomingTeamHost).
@@ -151,7 +153,7 @@ fun TeamsScreen(
             vm.deleteFolder(f) { ids ->
                 scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
-                    val r = snackbar.showSnackbar("Deleted folder $f. Its teams are in No folder.", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    val r = snackbar.showResult("Deleted folder $f. Its teams are in No folder.", ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long)
                     if (r == SnackbarResult.ActionPerformed) vm.undoDeleteFolder(f, ids)
                 }
             }

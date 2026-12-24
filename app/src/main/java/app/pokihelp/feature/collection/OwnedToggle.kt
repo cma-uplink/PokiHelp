@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.Feedback
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -56,7 +57,8 @@ fun OwnedToggleButton(species: Species, tint: Color, onMessage: (String) -> Unit
                     else -> remove()
                 }
             },
-            enabled = ready, boxed = false,
+            // Adding always ends in a result bar, which blips Success; removing (neutral bar or the sheet) keeps the Tap.
+            enabled = ready, boxed = false, feedback = if (entry == null) null else Feedback.Tap,
         )
     }
     if (confirm && entry != null) RemoveSheet(name, entry.builds.size, { remove() }) { confirm = false }

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
@@ -384,7 +386,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
                 fun write(change: (List<MatchRecord>) -> List<MatchRecord>, failed: String) = scope.launch {
                     // The write finishes even if the screen goes away mid-save.
                     val ok = withContext(NonCancellable) { container.matches.update(change) }
-                    if (ok) onDone() else snackbar.showSnackbar(failed)
+                    if (ok) onDone() else snackbar.showResult(failed, ResultKind.Failure)
                 }
                 fun save() {
                     val rec = withTeam(d, original, teams.firstOrNull { it.id == d.teamId })
@@ -396,7 +398,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
                         when (capOutcome(s.matches, s.unreadable, d)) {
                             CapOutcome.FITS -> save()
                             CapOutcome.DROPS_OLDEST -> fullWarning = true
-                            CapOutcome.TOO_OLD -> scope.launch { snackbar.showSnackbar(FULL_TOO_OLD, duration = SnackbarDuration.Long) }
+                            CapOutcome.TOO_OLD -> scope.launch { snackbar.showResult(FULL_TOO_OLD, ResultKind.Failure, duration = SnackbarDuration.Long) }
                         }
                     },
                     onDelete = { write({ list -> list.filter { it.id != d.id } }, "Couldn't delete the match. Try again.") },

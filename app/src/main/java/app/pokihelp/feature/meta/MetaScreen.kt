@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.components.showResult
 import androidx.compose.foundation.layout.width
 import app.pokihelp.core.designsystem.rememberOnline
 import app.pokihelp.core.designsystem.components.PixelProgressBar
@@ -123,7 +124,7 @@ fun MetaScreen(
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
             // Short even with an action, so later messages (Check now) never wait behind it.
-            val r = snackbar.showSnackbar(m.text, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
+            val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let(onOpenTeam)
         }
     }

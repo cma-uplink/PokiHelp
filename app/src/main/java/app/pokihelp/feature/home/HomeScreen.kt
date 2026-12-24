@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -113,7 +115,7 @@ fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> 
     val mascot = rememberHomeMascot()
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            val r = snackbar.showSnackbar(m.text, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
+            val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let { onOpen(Routes.team(it)) }
         }
     }
@@ -125,7 +127,7 @@ fun HomeScreen(data: GameData, snackbar: SnackbarHostState, onOpen: (String) -> 
         onPaste = {
             scope.launch {
                 val text = clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(appContext)?.toString()
-                if (text.isNullOrBlank()) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste") else container.incoming.value = text
+                if (text.isNullOrBlank()) snackbar.showResult("Copy a Showdown team first, then tap Paste", ResultKind.Failure) else container.incoming.value = text
             }
         },
         onCopy = vm::onCopy,

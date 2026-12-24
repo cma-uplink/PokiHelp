@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
@@ -58,7 +59,7 @@ class MetaWritesTest {
         scope.runCurrent()
         assertEquals(1, store.saves)
         assertEquals(1, store.teams.size)
-        assertEquals(listOf(MetaMessage(COPIED_MESSAGE, "id1")), said)
+        assertEquals(listOf(MetaMessage(COPIED_MESSAGE, "id1", ResultKind.Success)), said)
         assertFalse(w.writing.value)
         w.copy(tour, tour.teams[0]) // after it finished, a new tap works again
         scope.runCurrent()
@@ -88,7 +89,7 @@ class MetaWritesTest {
         assertEquals(0, store.saves)
         w.copy(tour, tour.teams[0]) // the store refuses
         scope.runCurrent()
-        assertEquals(listOf(MetaMessage(UNUSABLE_MESSAGE), MetaMessage(SAVE_FAILED_MESSAGE)), said)
+        assertEquals(listOf(MetaMessage(UNUSABLE_MESSAGE, kind = ResultKind.Failure), MetaMessage(SAVE_FAILED_MESSAGE, kind = ResultKind.Failure)), said)
         assertTrue(store.teams.isEmpty())
     }
 

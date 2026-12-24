@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.ResultKind
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -134,8 +136,8 @@ fun CalcScreen(
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
                     appScope.launch {
-                        val r = snackbar.showSnackbar("Saved calc deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
-                        if (r == SnackbarResult.ActionPerformed && !vm.restoreSaved(entry, index)) snackbar.showSnackbar(SAVE_CALC_FAILED)
+                        val r = snackbar.showResult("Saved calc deleted", ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long)
+                        if (r == SnackbarResult.ActionPerformed && !vm.restoreSaved(entry, index)) snackbar.showResult(SAVE_CALC_FAILED, ResultKind.Failure)
                     }
                 }
             },
