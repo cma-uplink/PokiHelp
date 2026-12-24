@@ -69,7 +69,6 @@ import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.previewDetailData
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.WinLoss
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -196,7 +195,7 @@ fun HomeContent(
     }
 }
 
-/** Home itself, top to bottom: your team, pick up, tools, meta now, my season. */
+/** Home itself, top to bottom: your team, pick up, tools, meta now, my season, then one credit footer for the page's data. */
 private fun LazyListScope.home(
     page: HomePage, data: GameData, h: Modifier, pad: Dp, onOpen: (String) -> Unit, writing: Boolean,
     onNewTeam: () -> Unit, onPaste: () -> Unit, onCopy: (Tournament, TourTeam) -> Unit,
@@ -214,18 +213,12 @@ private fun LazyListScope.home(
     page.meta?.let { m ->
         item(key = "meta") {
             Column(h) {
-                LinkHeader("Meta now", IconMeaning.Meta, "Open Meta", { onOpen(Routes.META) })
+                // Movers are named in the header, so the rows don't read as the most used; the live top ranks say "#1" themselves.
+                LinkHeader("Meta now", IconMeaning.Meta, "Open Meta", { onOpen(Routes.META) }, caption = m.moversTitle?.takeIf { m.movers.isNotEmpty() }?.let(::moversCaption))
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    // A mover's page opens on its Usage tab, as from the Meta tab. The ladder's source is its own; with no rows the
-                    // source is the tournament's, named under the winner, so it is not drawn twice.
-                    if (m.rows.isNotEmpty()) {
-                        LadderCard(m, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) })
-                        SourceLine(m.label, m.source, m.sourceUrl)
-                    }
-                    m.winner?.let { (t, team) ->
-                        WinnerCard(t, team, data, writing, { onOpen(Routes.tournament(it)) }, onCopy)
-                        m.winnerSource?.let { SourceLine(m.winnerLabel, it, m.winnerUrl) }
-                    }
+                    // A mover's page opens on its Usage tab, as from the Meta tab. The sources are in the footer.
+                    LadderRows(m, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) })
+                    m.winner?.let { (t, team) -> WinnerCard(t, team, data, writing, { onOpen(Routes.tournament(it)) }, onCopy) }
                 }
             }
         }
@@ -238,6 +231,10 @@ private fun LazyListScope.home(
             }
         }
     }
+    // The credit stays on the page whenever live data shows; Home is short, so the footer is a short scroll.
+    val glances = (page.teams as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS).mapNotNull { page.glances[it] }
+    val credits = homeCredits(glances, page.meta)
+    if (credits.isNotEmpty()) item(key = "credit") { HomeCreditFooter(credits, data.regulation, h) }
 }
 
 // Previews use hand-made values; nothing here ships in a production path.

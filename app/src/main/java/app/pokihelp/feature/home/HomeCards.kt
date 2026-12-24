@@ -13,7 +13,6 @@ import app.pokihelp.core.designsystem.KoBand
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -30,8 +29,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -63,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -75,9 +73,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -111,13 +111,13 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.chipsThatFit
 import app.pokihelp.core.designsystem.components.firstFitting
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
-import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.feature.ranked.headerText
@@ -128,6 +128,7 @@ import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -315,47 +316,34 @@ private fun LinkLine(text: String, icon: ImageVector?, onClick: () -> Unit, tint
     PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Under the team card, outside it (H4): where the threats it checked come from. Live names its site, Smogon says so, Sample shows its tag. */
+/** One team's page: grade, sprites, what needs a look, and Open team, the one gold action. Where its threats come from is in Home's credit footer. */
 @Composable
-private fun GlanceSource(g: TeamGlance) {
-    when (glanceSourceKind(g)) {
-        GlanceSourceKind.LIVE -> SourceLine(BATTLE_DATA_NAME, sourceLabel(live = true, updated = g.liveDate!!), BATTLE_DATA_SITE, format = glanceFormatPrefix(g.top, LocalFormatName.current))
-        GlanceSourceKind.SMOGON -> SourceLine(g.usageLabel!!, g.source!!, null)
-        GlanceSourceKind.SAMPLE -> SampleTag(label = SAMPLE_LABEL)
-        null -> {}
+private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) {
+    val band = glance?.grade?.let { gradeBandOf(it.tone) }?.let { MaterialTheme.scales.ko.getValue(it).band } ?: noGradeBand()
+    val grade = countingGrade(glance?.grade) // the score under the name counts up (item 12)
+    TeamPage(
+        spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
+        tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it) } },
+        name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), pages = pages, pips = pips, members = team.item.members, band = band,
+        lines = {
+            when {
+                glance == null -> repeat(MAX_ATTENTION) { i ->
+                    Box(Modifier.heightIn(min = LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.7f else 0.5f).height(14.dp), PixelShapes.c2) }
+                }
+                glance.attention.isEmpty() -> Row(Modifier.heightIn(min = LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.check, null)
+                    Text(glance.fine, style = MaterialTheme.pokiType.body)
+                }
+                else -> glance.attention.forEachIndexed { i, a ->
+                    if (i > 0) PixelDivider()
+                    LinkLine(a.text, PixelIcons.warn, { onOpen(a.route) }, MaterialTheme.pokiColors.warning)
+                }
+            }
+        },
+    ) {
+        PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")
     }
 }
-
-@Composable
-private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        val band = glance?.grade?.let { gradeBandOf(it.tone) }?.let { MaterialTheme.scales.ko.getValue(it).band } ?: noGradeBand()
-        val grade = countingGrade(glance?.grade) // the score under the name counts up (item 12)
-        TeamPage(
-            spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
-            tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it) } },
-            name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), pages = pages, pips = pips, members = team.item.members, band = band,
-            lines = {
-                when {
-                    glance == null -> repeat(MAX_ATTENTION) { i ->
-                        Box(Modifier.heightIn(min = LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.7f else 0.5f).height(14.dp), PixelShapes.c2) }
-                    }
-                    glance.attention.isEmpty() -> Row(Modifier.heightIn(min = LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        PixelIcon(PixelIcons.check, null)
-                        Text(glance.fine, style = MaterialTheme.pokiType.body)
-                    }
-                    else -> glance.attention.forEachIndexed { i, a ->
-                        if (i > 0) PixelDivider()
-                        LinkLine(a.text, PixelIcons.warn, { onOpen(a.route) }, MaterialTheme.pokiColors.warning)
-                    }
-                }
-            },
-        ) {
-            PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")
-            PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
-        }
-        glance?.let { GlanceSource(it) }
-    }
 
 /** The page after the last team shown: the first Pokémon of the next ones, two of them by name, and the whole list. */
 @Composable
@@ -440,79 +428,94 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
 /** One Tools tile; [label] is short and whole, [spoken] is what TalkBack reads. */
 class HomeTool(val label: String, val spoken: String, val icon: IconMeaning, val route: String)
 
-/** Six tiles, in three columns where every label fits one line, else two. All tools is the hub that lists everything. */
+/** Home's tiles, in order; as many as fit show. Calc is in the nav bar, and the Tools header opens All tools, the hub that lists everything. */
 val HOME_TOOLS: List<HomeTool> = listOf(
-    HomeTool("Calc", "Damage calc", IconMeaning.Calc, Routes.CALC),
     HomeTool("Stat tiers", "Stat tiers", IconMeaning.StatTiers, Routes.SPEED),
     HomeTool("Type chart", "Type chart", IconMeaning.TypeChart, Routes.TYPE_CHART),
-    HomeTool("Tracker", "Battle tracker", IconMeaning.Tracker, Routes.tracker()),
     HomeTool("Counters", "Counters", IconMeaning.Counters, Routes.counters()),
-    HomeTool("All tools", "All tools", IconMeaning.AllTools, Routes.PRO),
+    HomeTool("Tracker", "Battle tracker", IconMeaning.Tracker, Routes.tracker()),
 )
-/** Gap between tiles, both ways. */
+/** Gap between tiles. */
 internal const val TOOL_GAP_DP = 8f
-/** What a tile spends besides its label: 1dp border and 8dp padding on each side, the 24dp icon, a 6dp gap. */
-internal const val TOOL_CHROME_DP = 48f
+/** A tile's padding on each side of its label; the 24dp icon above is narrower than every label. */
+internal const val TOOL_PAD_DP = 8f
 
-/** Three columns when the widest label fits one line in a third of [rowDp], else two. */
-internal fun homeToolColumns(rowDp: Float, widestLabelDp: Float): Int =
-    if (widestLabelDp <= (rowDp - 2 * TOOL_GAP_DP) / 3 - TOOL_CHROME_DP) 3 else 2
+/** A tile's width for a label [labelDp] wide. */
+internal fun toolTileDp(labelDp: Float): Float = labelDp + 2 * TOOL_PAD_DP
 
-/** The tiles: a whole label on one line each, rows sharing their tallest tile's height. */
+/** How many tiles, with labels [labelDps] wide, the one row [rowDp] wide shows: the row's own sum ([chipsThatFit], no arrow). */
+internal fun homeToolsThatFit(labelDps: List<Float>, rowDp: Float): Int =
+    chipsThatFit(labelDps.map { ceil(toolTileDp(it)).toInt() }, TOOL_GAP_DP.toInt(), floor(rowDp).toInt(), arrow = 0)
+
+/**
+ * Tools: a header that opens All tools, then one row of tiles, icon over a whole one-line label. As many as fit show, in
+ * order ([chipsThatFit]); the rest are behind the header. The shown tiles share the row's spare width and one height.
+ */
 @Composable
-fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: List<HomeTool> = HOME_TOOLS) {
+fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: List<HomeTool> = HOME_TOOLS) = Column(modifier.fillMaxWidth()) {
+    LinkHeader("Tools", IconMeaning.AllTools, "Open all tools", { onOpen(Routes.PRO) })
     val label = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val columns = remember(tools, label, density, measurer, maxWidth) {
-            val widest = tools.maxOf { measurer.measure(it.label, label, softWrap = false, maxLines = 1).size.width } / density.density
-            homeToolColumns(maxWidth.value, widest)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(TOOL_GAP_DP.dp)) {
-            tools.chunked(columns).forEach { row ->
-                // The row is measured to its tallest tile, so each tile can fill it; a heightIn-only row could not.
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TOOL_GAP_DP.dp)) {
-                    row.forEach { tool ->
-                        PixelSurface(
-                            Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4,
-                            color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = { onOpen(tool.route) },
-                        ) {
-                            Row(
-                                Modifier.align(Alignment.CenterStart).padding(horizontal = 8.dp, vertical = Spacing.xs),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                AppIcon(tool.icon, null, size = AppIconSize.tile)
-                                Text(tool.label, Modifier.clearAndSetSemantics {}, style = label)
-                            }
-                        }
-                    }
-                }
-            }
+    Layout({ tools.forEach { ToolTile(it, label) { onOpen(it.route) } } }, Modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = TOOL_GAP_DP.dp.roundToPx()
+        val avail = constraints.maxWidth
+        val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val fit = chipsThatFit(natural, gap, avail, arrow = 0).coerceAtLeast(1)
+        val spare = (avail - natural.take(fit).sum() - gap * (fit - 1)).coerceAtLeast(0)
+        val widths = List(fit) { i -> (natural[i] + spare / fit + if (i < spare % fit) 1 else 0).coerceAtMost(avail) }
+        val h = List(fit) { i -> measurables[i].maxIntrinsicHeight(widths[i]) }.max()
+        val places = List(fit) { i -> measurables[i].measure(Constraints.fixed(widths[i], h)) }
+        layout(avail, h) {
+            var x = 0
+            places.forEach { it.placeRelative(x, 0); x += it.width + gap }
         }
     }
 }
 
-/** A section's heading that also opens its screen; 48dp, whose air is the gap above and below. */
 @Composable
-fun LinkHeader(text: String, icon: IconMeaning, openLabel: String, onOpen: () -> Unit) = SectionHeader(
-    text, Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
-) { PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+private fun ToolTile(tool: HomeTool, label: TextStyle, onClick: () -> Unit) = PixelSurface(
+    Modifier.semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4,
+    color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onClick,
+) {
+    Column(
+        Modifier.align(Alignment.Center).padding(horizontal = TOOL_PAD_DP.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        AppIcon(tool.icon, null, size = AppIconSize.tile)
+        Text(tool.label, Modifier.clearAndSetSemantics {}, style = label, maxLines = 1, softWrap = false)
+    }
+}
 
-/** The ladder's top three, or its three biggest movers: a flat card with a title, a note when the usage is another regulation's, and the rows. */
+/**
+ * A section's heading that also opens its screen; 48dp, whose air is the gap above and below. [caption] sits before the chevron
+ * on one line, at most 60% of the row so the heading keeps its room, and ends in an ellipsis.
+ */
 @Composable
-fun LadderCard(meta: MetaNow, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
+fun LinkHeader(text: String, icon: IconMeaning, openLabel: String, onOpen: () -> Unit, caption: String? = null) = SectionHeader(
+    text, Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        caption?.let {
+            Text(
+                it, Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, maxWidth = (c.maxWidth * 0.6f).toInt())); layout(p.width, p.height) { p.placeRelative(0, 0) } },
+                style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * The ladder's top three, or its three biggest movers: rows straight under the Meta now header with dividers between them, as
+ * Meta's Usage rows. The header names movers ([moversCaption]); the footer warns when the usage is another regulation's.
+ */
+@Composable
+fun LadderRows(meta: MetaNow, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
     val rows = meta.rows.take(3)
     if (rows.isEmpty()) return
-    PixelCard(modifier) {
-        // Named, so the list does not read as the most used; a warning like the Meta tab's when the usage is another regulation's.
-        meta.moversTitle?.let { Box(Modifier.heightIn(min = 32.dp).semantics { heading() }, contentAlignment = Alignment.CenterStart) { Text(it, style = MaterialTheme.pokiType.cardTitle) } }
-        meta.regulationNote?.let { HonestyNote(it) }
-        Column {
-            rows.forEachIndexed { i, r ->
-                if (i > 0) PixelDivider()
-                LadderRow(r) { onOpenPokemon(r.id) }
-            }
+    Column(modifier.fillMaxWidth()) {
+        rows.forEachIndexed { i, r ->
+            if (i > 0) PixelDivider()
+            LadderRow(r) { onOpenPokemon(r.id) }
         }
     }
 }
@@ -563,6 +566,22 @@ fun WinnerCard(
                 teamSpecies(team, data).take(TEAM_SIZE).forEach { (s, _) -> SpriteSlot(s.spriteId, s.types.first(), sprite, contentDescription = null) }
             }
             PixelIconButton(PixelIcons.copy, copySpoken(t, team), { onCopy(t, team) }, enabled = !copying, boxed = false, feedback = null) // the result bar blips
+        }
+    }
+}
+
+/**
+ * Home's credit footer, the last thing on the page: each source of what it shows, once ([homeCredits]). The live credit is the
+ * link to their site; Smogon's line leads with the regulation warning when its usage is not [selectedRegulation]'s.
+ */
+@Composable
+fun HomeCreditFooter(credits: List<HomeCredit>, selectedRegulation: String, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
+    credits.forEach { c ->
+        when (c) {
+            is HomeCredit.Live -> SourceLine(BATTLE_DATA_NAME, sourceLabel(live = true, updated = c.updated), BATTLE_DATA_SITE)
+            is HomeCredit.Usage -> SourceLine(c.label, c.source, c.url, dataRegulation = c.dataRegulation, selectedRegulation = selectedRegulation)
+            HomeCredit.Sample -> SampleTag(label = SAMPLE_LABEL)
+            is HomeCredit.Tournaments -> SourceLine(c.label, c.source, c.url)
         }
     }
 }

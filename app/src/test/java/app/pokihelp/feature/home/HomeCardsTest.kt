@@ -20,12 +20,27 @@ class HomeCardsTest {
         assertEquals(36f, winnerSpriteDp(248f), 0f) // 360 dp: 328 - 24 card padding - 48 copy - 8 gap
         assertEquals(28f, winnerSpriteDp(150f), 0f)
     }
-    @Test fun theGlanceSourceSitsOutsideTheCard() {
-        // Source check: TeamPage (the card) never draws the glance source; the pager page draws GlanceSource after it.
-        val src = File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText().replace("\r\n", "\n")
-        val card = src.substringAfter("private fun TeamPage(").substringBefore("\n}\n")
-        assertFalse("SourceLine" in card || "GlanceSource" in card || "SampleTag" in card)
-        assertTrue("GlanceSource(" in src)
+    @Test fun sourcesAreOneFooterAtTheEndOfHome() {
+        // Source check: no card or section draws a source line; one "credit" item, the last of home(), draws them all.
+        val cards = File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText().replace("\r\n", "\n")
+        for (part in listOf("private fun TeamPage(", "private fun YourTeamCard(", "fun HomeTools(", "fun LadderRows(", "fun WinnerCard(")) {
+            val body = cards.substringAfter(part).substringBefore("\n}\n")
+            assertFalse(part, "SourceLine" in body || "SampleTag" in body || "HonestyNote" in body)
+        }
+        assertFalse("GlanceSource" in cards)
+        val home = File("src/main/java/app/pokihelp/feature/home/HomeScreen.kt").readText().replace("\r\n", "\n")
+        val body = home.substringAfter("private fun LazyListScope.home(").substringBefore("\n}\n")
+        assertFalse("SourceLine" in body)
+        assertTrue(body.trimEnd().lines().last().trim().startsWith("if (credits.isNotEmpty()) item(key = \"credit\") { HomeCreditFooter(credits, data.regulation, h) }"))
+    }
+    @Test fun theTeamCardHasOneGoldActionAndNoBestSix() {
+        val cards = File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText().replace("\r\n", "\n")
+        val card = cards.substringAfter("private fun YourTeamCard(").substringBefore("\n}\n")
+        assertEquals(1, Regex("PixelButton\\(").findAll(card).count())
+        assertTrue("PixelButton(\"Open team\"" in card)
+        assertFalse("Best 6" in card || "BEST_SIX" in card)
+        // With no team, Best 6 is a real starting point, so the first-team card keeps it.
+        assertTrue("PixelButton(\"Best 6\"" in cards.substringAfter("fun FirstTeamCard(").substringBefore("\n}\n"))
     }
     @Test fun theUpdateCardOpensTheDialogNotGitHub() {
         val cards = File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText().replace("\r\n", "\n")

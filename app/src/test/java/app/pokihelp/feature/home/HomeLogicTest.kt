@@ -12,6 +12,8 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.designsystem.components.sourceLineText
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
@@ -180,12 +182,16 @@ class HomeLogicTest {
     @Test fun theMoversSayWhatTheyAreAndWhenTheUsageIsAnotherRegulation() {
         val now = metaNow(data, usage, null, true)!!
         assertEquals("Biggest movers since last month", now.moversTitle)
-        assertNull(now.regulationNote) // the usage is the app's regulation
+        // The footer's Smogon line warns only when the movers' regulation is not the app's.
+        assertEquals(false, sourceLineText(now.source, now.dataRegulation, data.regulation).second) // the usage is the app's regulation
         val older = MetaFixtures.usageFile(doubles = usage.doubles!!.copy(regulation = "Reg M-C"))
-        assertEquals("Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet.", metaNow(data, older, null, true)!!.regulationNote)
+        val old = metaNow(data, older, null, true)!!
+        assertEquals("Reg M-C", old.dataRegulation)
+        assertEquals("Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet. \u00b7 ${old.source}" to true, sourceLineText(old.source, old.dataRegulation, data.regulation))
+        assertEquals(HomeCredit.Usage(old.label, old.source, old.sourceUrl, "Reg M-C"), homeCredits(emptyList(), old).single())
         // Only the winner shown: no movers, so nothing to label or warn about.
         val tours = MetaFixtures.tournamentFile(tournaments = listOf(MetaFixtures.tournament("t", 64, teams = listOf(MetaFixtures.team(1, "garchomp")))))
-        assertNull(metaNow(data, null, tours, true)!!.regulationNote)
+        assertNull(metaNow(data, null, tours, true)!!.dataRegulation)
     }
 
     // --- My season
@@ -229,11 +235,51 @@ class HomeLogicTest {
         assertEquals(GlanceSourceKind.SAMPLE, glanceSourceKind(teamGlance(team("garchomp"), data, true, brain, listOf("garchomp"))))
         assertNull(glanceSourceKind(teamGlance(team("garchomp"), data, true, brain, emptyList()))) // nothing checked, nothing to name
     }
-    @Test fun liveGlanceLineNamesTopFormatAndDate() {
-        val credit = sourceLabel(live = true, updated = "22 Dec 2026")
-        assertEquals("Top 6 \u00b7 Doubles \u00b7 updated 22 Dec 2026", liveSourceLines(credit, glanceFormatPrefix(6, "Doubles"))!!.detail)
-        assertEquals("Top 6 \u00b7 Singles \u00b7 updated 22 Dec 2026", liveSourceLines(credit, glanceFormatPrefix(6, "Singles"))!!.detail)
-        assertEquals("Top 6 \u00b7 updated 22 Dec 2026", liveSourceLines(credit, glanceFormatPrefix(6, null))!!.detail)
+    // --- The credit footer: each source once, at the end of the page
+
+    private val liveGlance = TeamGlance(null, emptyList(), source = "Top 6 \u00b7 live", sourceUrl = BATTLE_DATA_SITE, top = 6, liveDate = "22 Dec 2026", usageLabel = BATTLE_DATA_NAME)
+    private val smogonGlance = TeamGlance(null, emptyList(), source = "Top 6 \u00b7 Smogon, Nov 2026", top = 6, usageLabel = "Smogon")
+    private val sampleGlance = TeamGlance(null, emptyList(), source = "Top 6 \u00b7 Sample", top = 6)
+    private val uncheckedGlance = TeamGlance(null, emptyList(), FINE_UNCHECKED)
+    private val tourWinner = MetaFixtures.tournament("t", 64, teams = listOf(MetaFixtures.team(1, "garchomp"))) to MetaFixtures.team(1, "garchomp")
+    private fun row(id: String) = UsageRow(MetaFixtures.mon(id, 1, 0.3, 0.28), sp(id), id, null, rankOnly = true)
+    private fun liveLadder(updated: String, winner: Boolean = false) = MetaNow(
+        emptyList(), BATTLE_DATA_NAME, sourceLabel(live = true, updated = updated), BATTLE_DATA_SITE, tourWinner.takeIf { winner }, "Limitless", LIVE_TOP_TITLE,
+        top = listOf(row("garchomp")), winnerSource = "Limitless TCG".takeIf { winner }, winnerUrl = "https://play.limitlesstcg.com/".takeIf { winner },
+    )
+
+    @Test fun liveDataGetsOneCreditWithTheNewestDate() {
+        assertEquals(listOf(HomeCredit.Live("22 Dec 2026")), homeCredits(listOf(liveGlance, liveGlance), null))
+        assertEquals(listOf(HomeCredit.Live("3 Jan 2027")), homeCredits(listOf(liveGlance), liveLadder("3 Jan 2027")))
+        assertEquals(listOf(HomeCredit.Live("22 Dec 2026")), homeCredits(listOf(liveGlance), liveLadder("9 Dec 2026")))
+        // The footer's live line: the credit over the format and date (no "Top 6": it is the page's credit, not one team's).
+        assertEquals("Doubles \u00b7 updated 22 Dec 2026", liveSourceLines(sourceLabel(live = true, updated = "22 Dec 2026"), "Doubles")!!.detail)
+    }
+
+    @Test fun otherSourcesShowOnlyWhenTheirDataIsOnScreen() {
+        assertEquals(emptyList<HomeCredit>(), homeCredits(emptyList(), null))
+        assertEquals(emptyList<HomeCredit>(), homeCredits(listOf(uncheckedGlance), null)) // nothing checked, nothing to name
+        assertEquals(listOf(HomeCredit.Usage("Smogon", smogonGlance.source!!, null)), homeCredits(listOf(smogonGlance, smogonGlance), null))
+        assertEquals(listOf(HomeCredit.Sample), homeCredits(listOf(sampleGlance), null))
+        // The winner alone: the ladder has no rows, so only the tournaments' source.
+        val winnerOnly = liveLadder("22 Dec 2026", winner = true).copy(top = emptyList())
+        assertEquals(listOf(HomeCredit.Tournaments("Limitless", "Limitless TCG", "https://play.limitlesstcg.com/")), homeCredits(emptyList(), winnerOnly))
+        assertEquals(
+            listOf(HomeCredit.Live("22 Dec 2026"), HomeCredit.Usage("Smogon", smogonGlance.source!!, null), HomeCredit.Tournaments("Limitless", "Limitless TCG", "https://play.limitlesstcg.com/")),
+            homeCredits(listOf(smogonGlance), liveLadder("22 Dec 2026", winner = true)),
+        )
+    }
+
+    @Test fun theLaddersSmogonLineIsWrittenOnceBeforeAGlances() {
+        val smogon = metaNow(data, usage, null, true)!!
+        val credits = homeCredits(listOf(smogonGlance), smogon)
+        assertEquals(listOf(HomeCredit.Usage(smogon.label, smogon.source, smogon.sourceUrl, smogon.dataRegulation)), credits)
+    }
+
+    @Test fun theMoversCaptionIsShort() {
+        assertEquals("Movers since last month", moversCaption(MOVERS_TITLE))
+        assertEquals("Movers since 15 Dec 2026", moversCaption(liveMoversTitle("2026-12-15")))
+        assertEquals(LIVE_TOP_TITLE, moversCaption(LIVE_TOP_TITLE))
     }
     @Test fun theWinnerNamesItsOwnSource() {
         val tours = MetaFixtures.tournamentFile(tournaments = listOf(MetaFixtures.tournament("t", 64, teams = listOf(MetaFixtures.team(1, "garchomp")))))
