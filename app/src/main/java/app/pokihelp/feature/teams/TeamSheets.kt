@@ -309,21 +309,21 @@ internal fun PickerField(
     Text(keepParensTogether(breakAfterHyphen(value)), Modifier.realName(value), style = MaterialTheme.pokiType.body, color = colour)
 }
 
-/** "Item  [art] Life Orb ▾"; disabled (a Mega's stone) it shows the item and does not open. */
+/** "Item  [art] Life Orb ▾"; disabled (a Mega's stone) it shows the item and does not open. [bare]: see [PickerFrame]. */
 @Composable
 internal fun ItemField(
     itemId: String?, name: String, megaTypes: List<String>?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    stacked: Boolean = false,
-) = PickerFrame("Item", onClick, modifier, enabled, itemId?.let { id -> { ItemTile(id, megaTypes, size = 28.dp) } }, stacked) { colour ->
+    bare: Boolean = false,
+) = PickerFrame("Item", onClick, modifier, enabled, itemId?.let { id -> { ItemTile(id, megaTypes, size = 28.dp) } }, bare) { colour ->
     // Wraps at word boundaries or after a hyphen (a parenthetical stays whole); names are never cut.
     Text(keepParensTogether(breakAfterHyphen(name)), Modifier.realName(name), style = MaterialTheme.pokiType.body, color = colour)
 }
 
-/** "Nature  Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". */
+/** "Nature  Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". [bare]: see [PickerFrame]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier, stacked: Boolean = false) =
-    PickerFrame("Nature", onClick, modifier, stacked = stacked) { colour ->
+internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier, bare: Boolean = false) =
+    PickerFrame("Nature", onClick, modifier, bare = bare) { colour ->
         val style = MaterialTheme.pokiType.body
         // The name and the parenthetical wrap as two whole pieces, like keepParensTogether.
         FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -343,33 +343,21 @@ internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier
 @Composable
 private fun PickerFrame(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null, stacked: Boolean = false, value: @Composable (colour: Color) -> Unit,
+    leading: (@Composable () -> Unit)? = null, bare: Boolean = false, value: @Composable (colour: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
-        modifier.fillMaxWidth().heightIn(min = Dense.rowMin), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp,
-        onClick = onClick, enabled = enabled,
+        // Bare: the label is a section header above the field (the team slot editor), so here it is only said aloud.
+        modifier.fillMaxWidth().heightIn(min = Dense.rowMin).then(if (bare) Modifier.semantics { contentDescription = label } else Modifier),
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = onClick, enabled = enabled,
     ) {
         // Density pass: label left, value beside it on the same line (was label stacked over value). The label is measured
         // first at its own width, so only the value wraps, at whole words.
-        // Stacked: the label sits over the value, the chevron stays at the end, centred.
-        if (stacked) Row(
+        Row(
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                PixelText(label, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    leading?.invoke()
-                    Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
-                }
-            }
-            if (enabled) PixelIcon(PixelIcons.chevronDown, null)
-        } else Row(
-            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PixelText(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) // a form label: Inter (F3)
+            if (!bare) PixelText(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) // a form label: Inter (F3)
             leading?.invoke()
             Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
             if (enabled) PixelIcon(PixelIcons.chevronDown, null)

@@ -17,4 +17,8 @@ fun slotLook(view: SlotView, own: Boolean = true): SlotLook? {
 /** Whether slot i of the open team is shiny, for the team page's sprites that only know a slot number. Foes pass null: never shiny. */
 val LocalSlotShiny = compositionLocalOf<(Int?) -> Boolean> { { false } }
 
-fun megaAbilityLabel(ability: Ability): String = "${ability.name} (Mega)"
+/** The Mega form's fixed ability, as one plain line over the base abilities' rows: "After Mega Evolving: Mega Sol". */
+fun megaAbilityLabel(ability: Ability): String = "$MEGA_ABILITY_LEAD${ability.name}"
+
+/** The line's lead-in, kept apart so the ability's name can be set in its own weight. */
+const val MEGA_ABILITY_LEAD = "After Mega Evolving: "
