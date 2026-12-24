@@ -41,9 +41,13 @@ class MetaRepositoryTest {
     private fun teamListText(version: Long) = GameJson.encodeToString(TeamListFile.serializer(),
         MetaFixtures.teamListFile(listOf(MetaFixtures.Row(listOf("garchomp", "incineroar", "rillaboom", "sneasler", "pelipper", "basculegion"), 6, 2)), version = version))
 
+    /** The name of every file load() fully parsed, in order. */
+    private val parsed = mutableListOf<String>()
+
     private fun repo() = MetaRepository(
         bundled = { n -> when (n) { "usage.json" -> bundledUsage; "tournaments.json" -> bundledTours; else -> bundledLearn.getValue(n) } }, dir = dir,
         fetcher = { url -> fetched += url; served[url.substringAfterLast('/')] }, baseUrl = "https://example.test/data", now = { clock },
+        onParse = { parsed += it },
     )
 
     @Before fun setUp() { dir = tmp.newFolder("meta"); served += bundledLearn }
@@ -194,5 +198,38 @@ class MetaRepositoryTest {
         served["tournaments.json"] = tourText(tournamentFile(version = 2))
         r.checkForUpdate()
         assertEquals(listOf("1st · Cup a"), flow.first().map { it.name })
+    }
+
+    // 0.20 speed item 3: each copy's version is read first, and only the copy that wins is parsed.
+
+    @Test fun eachFileIsParsedOnceWhenTheBundledCopyWins() {
+        dir.resolve("usage.json").writeText(usageText(usageFile(version = 1)))
+        dir.resolve("tournaments.json").writeText(tourText(tournamentFile(version = 0)))
+        val r = repo().apply { load() }
+        assertEquals("Sample", r.usage.value!!.label)
+        assertEquals("Sample", r.tournaments.value!!.label)
+        assertEquals(listOf("usage.json", "tournaments.json", "regulations.json", "effects.json", "team-lists.json"), parsed)
+    }
+
+    @Test fun aNewerDownloadIsTheOnlyCopyParsed() {
+        dir.resolve("usage.json").writeText(usageText(usageFile(version = 5)))
+        val r = repo().apply { load() }
+        assertEquals(5L, r.usage.value!!.version)
+        assertEquals(1, parsed.count { it == "usage.json" })
+    }
+
+    @Test fun aNewerButBrokenDownloadFallsBackToTheBundledCopy() {
+        // Claims version 9 but fails the checks (a usage share past 100%).
+        dir.resolve("usage.json").writeText(usageText(usageFile(version = 9, doubles = format(mon("garchomp", 1, 1.5)))))
+        dir.resolve("tournaments.json").writeText(tourText(tournamentFile(version = 7)).substringBefore("\"tournaments\""))
+        val r = repo().apply { load() }
+        assertEquals("Sample", r.usage.value!!.label)
+        assertEquals("Sample", r.tournaments.value!!.label)
+    }
+
+    @Test fun anOlderDownloadStillServesWhenTheBundledCopyIsBroken() {
+        bundledUsage = usageText(usageFile(label = "Sample", version = 3, doubles = format(mon("garchomp", 1, 1.5))))
+        dir.resolve("usage.json").writeText(usageText(usageFile(version = 2)))
+        assertEquals(2L, repo().apply { load() }.usage.value!!.version)
     }
 }

@@ -7,3 +7,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "PokiHelp"
 include(":app")
+// Build-time only: generates the app's baseline profile on a device (see baselineprofile/README.md). Never part of the APK.
+include(":baselineprofile")

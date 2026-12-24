@@ -4,6 +4,7 @@ import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.UpdateResult
+import app.pokihelp.core.data.peekTopLevelLong
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.data.sample.SampleRepository
 import kotlinx.coroutines.CancellationException
@@ -45,18 +46,38 @@ class MetaRepository(
     private val live: BattleDataSource? = null, // Pokémon Champions Battle Data; null = the Smogon file only
     private val snapshots: RankSnapshots? = null, // the phone's own daily live ranks, for live movers; null = Smogon movers only
     private val onLiveRefreshed: () -> Unit = {}, // after a refresh that holds live data: the home-screen widget redraws
+    private val onParse: (String) -> Unit = {}, // called with the file name before each full parse; tests count them
 ) {
     /** One meta file: how to parse it, when it is usable, and its version. */
     private inner class Slot<T : Any>(val name: String, val parse: (String) -> T, val problems: (T) -> List<String>, val optional: Boolean = false, val version: (T) -> Long) {
         val state = MutableStateFlow<T?>(null)
         val file = File(dir, name)
         val tmp = File(dir, "$name.tmp")
-        fun valid(text: String): T? = runCatching { parse(text) }.getOrNull()?.takeIf { problems(it).isEmpty() }
+        fun valid(text: String): T? = runCatching { onParse(name); parse(text) }.getOrNull()?.takeIf { problems(it).isEmpty() }
 
+        /**
+         * The rule: a valid download wins over the bundled copy only with a higher version, and a broken bundled copy loses to any
+         * valid download. Both versions are read first (a quick pass, no parse), so usually only the winner is parsed.
+         */
         fun load() {
-            val b = runCatching { valid(bundled(name)) }.getOrNull()
-            val d = runCatching { if (file.exists()) valid(file.readText()) else null }.getOrNull()
-            state.value = if (d != null && (b == null || version(d) > version(b))) d else b
+            val bundledText = runCatching { bundled(name) }.getOrNull()
+            val downloadedText = runCatching { if (file.exists()) file.readText() else null }.getOrNull()
+            val b by lazy { bundledText?.let(::valid) }
+            val d by lazy { downloadedText?.let(::valid) }
+            val bv = bundledText?.let { peekTopLevelLong(it, "version") }
+            val dv = downloadedText?.let { peekTopLevelLong(it, "version") }
+            fun either(): T? {
+                val down = d
+                val bund = b
+                return if (down != null && (bund == null || version(down) > version(bund))) down else bund
+            }
+            state.value = when {
+                downloadedText == null -> b
+                bundledText == null -> d
+                bv == null || dv == null -> either() // a version the quick read cannot find never decides
+                dv <= bv -> b ?: d
+                else -> d?.takeIf { version(it) > bv } ?: either()
+            }
         }
 
         /**

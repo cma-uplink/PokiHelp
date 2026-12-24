@@ -122,6 +122,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.pokihelp.AppContainer
+import app.pokihelp.StartupLook
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -365,10 +366,14 @@ internal val FORMAT_TOGGLE = listOf("2v2" to "Doubles", "1v1" to "Singles")
 fun PokiHelpAppUi(
     container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow(), firstInstallTime: Long = 0L, lastUpdateTime: Long = 0L,
     targets: Flow<LaunchTarget> = emptyFlow(),
+    /** The saved theme and format, read before the first frame (MainActivity), so it never paints the defaults first. */
+    initialLook: StartupLook = StartupLook.DEFAULT,
+    /** Called once the first-run step is known: MainActivity holds the splash until then. */
+    onFirstRunKnown: () -> Unit = {},
 ) {
     val prefs = container.preferences
-    val themeMode by prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
-    val format by prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
+    val themeMode by prefs.themeMode.collectAsStateWithLifecycle(initialLook.theme)
+    val format by prefs.format.collectAsStateWithLifecycle(initialLook.format)
     val reducedMotionPref by prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val hapticsPref by prefs.haptics.collectAsStateWithLifecycle(true)
     val soundsPref by prefs.sounds.collectAsStateWithLifecycle(false)
@@ -414,6 +419,7 @@ fun PokiHelpAppUi(
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
     val firstRun = step != FirstRunStep.DONE // still loading counts too: no bars until the step is known
+    SideEffect { if (step != null) onFirstRunKnown() }
     val externalNav = shouldHandleExternalNav(step)
     val snackbar = remember { SnackbarHostState() }
     // The Scaffold body between the bars, in window px: the backdrop pins its sky and ground to it.
