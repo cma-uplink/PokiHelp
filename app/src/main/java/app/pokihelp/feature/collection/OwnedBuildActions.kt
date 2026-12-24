@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.SheetAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.clickable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -78,7 +78,7 @@ private fun BuildPickSheet(data: GameData, builds: List<OwnedBuild>, onPick: (In
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         itemsIndexed(builds, key = { _, b -> b.id }) { i, b ->
             Column(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(i) }.padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button) { onPick(i) }.padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) { BuildSummary(data, b, i) }
             PixelDivider()

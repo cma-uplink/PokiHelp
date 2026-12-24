@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -61,7 +62,6 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PokemonListRow
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
@@ -87,7 +87,7 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
         EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
         return
     }
-    val t = ticked ?: run { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp)); return }
+    val t = ticked ?: run { SkeletonRows(Modifier.padding(screenPadding())); return }
     val owned = state?.ids.orEmpty()
     val changes = tickChanges(owned, t)
     var query by rememberSaveable { mutableStateOf("") }

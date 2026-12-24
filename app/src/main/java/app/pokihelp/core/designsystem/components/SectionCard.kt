@@ -67,6 +67,6 @@ private fun HeaderRow(title: String?, icon: IconMeaning?, modifier: Modifier, ac
     }
 }
 @Preview(showBackground = true) @Composable private fun CardLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { SectionCard("Meta snapshot") { Text("Body", style = MaterialTheme.typography.bodyMedium) } } }
+    PokiHelpTheme(darkTheme = false) { Surface { SectionCard("Meta snapshot") { Text("Body", style = MaterialTheme.pokiType.body) } } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun CardDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { SectionCard("Meta snapshot") { Text("Body", style = MaterialTheme.typography.bodyMedium) } } }
+    PokiHelpTheme(darkTheme = true) { Surface { SectionCard("Meta snapshot") { Text("Body", style = MaterialTheme.pokiType.body) } } }

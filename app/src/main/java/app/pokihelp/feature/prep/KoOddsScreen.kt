@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.FieldIcon
@@ -55,7 +56,6 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
@@ -168,7 +168,7 @@ fun KoOddsScreen(data: GameData) {
     LaunchedEffect(start) { start?.let { st.start(data, it) } }
     val defender = st.defender
     if (!st.ready || defender == null) {
-        SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+        SkeletonPage(Modifier.padding(screenPadding()))
         return
     }
     val container = LocalAppContainer.current

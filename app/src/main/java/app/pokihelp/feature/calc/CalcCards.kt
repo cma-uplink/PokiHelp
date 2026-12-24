@@ -1,12 +1,12 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 
 
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -72,10 +72,10 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, icon:
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             if (icon != null) FieldIcon(icon)
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(title, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
             PixelSwitch(checked, null)
         }
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -117,7 +117,7 @@ internal fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit, range: I
         // Label and value read as one: "Attack boost, +1".
         Text(
             label, Modifier.semantics(mergeDescendants = true) { stateDescription = shown },
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.pokiType.body,
         )
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             PixelIconButton(PixelIcons.minus, "Lower $label", { onDelta(-1) }, enabled = value > range.first)
@@ -161,7 +161,7 @@ internal fun ItemPicker(view: SideView, item: String?, items: List<Item>, modifi
     Column(modifier) {
         // A Mega's own types are its stone's colours.
         CalcItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, enabled = !mega)
-        if (mega) Text("Megas hold their stone", Modifier.padding(start = 12.dp, top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (mega) Text("Megas hold their stone", Modifier.padding(start = 12.dp, top = 2.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (open && !mega) ItemSheet(items, item, emptyMap(), { onPick(it); open = false }, { open = false })
 }
@@ -183,13 +183,13 @@ internal fun AllSpBody(sp: Stats, onSp: (Stat, Int) -> Unit) {
 internal fun ExpandRow(title: String, open: Boolean, onToggle: () -> Unit, what: String, modifier: Modifier = Modifier, trailing: String? = null) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClickLabel = if (open) "Collapse $what" else "Expand $what", onClick = onToggle)
+            .pixelClickable(role = Role.Button, onClickLabel = if (open) "Collapse $what" else "Expand $what", onClick = onToggle)
             .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         // FlowRow: the trailing text drops under the title when there is no room, never breaking a word.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.padding(end = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
+            Text(title, Modifier.padding(end = Spacing.sm), style = MaterialTheme.pokiType.body)
             if (trailing != null) Text(trailing, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
@@ -208,7 +208,7 @@ internal fun HitChips(hits: Int?, onPick: (Int?) -> Unit) {
         Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Hits", style = MaterialTheme.typography.bodyMedium)
+        Text("Hits", style = MaterialTheme.pokiType.body)
         PixelFilterChip("2–5 odds", hits == null, { onPick(null) })
         (2..5).forEach { n -> PixelFilterChip("$n", hits == n, { onPick(n) }, Modifier.semantics { contentDescription = "$n hits" }) }
     }
@@ -241,7 +241,7 @@ internal fun MoreConditionsBody(side: Side, view: SideView, which: CalcSide, act
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Status", style = MaterialTheme.typography.bodyMedium)
+            Text("Status", style = MaterialTheme.pokiType.body)
             Status.entries.forEach { s ->
                 PixelFilterChip(
                     s.label, s == status, { actions.onStatus(which, s) },
@@ -253,7 +253,7 @@ internal fun MoreConditionsBody(side: Side, view: SideView, which: CalcSide, act
         reasons.values.filterNotNull().distinct().forEach { r ->
             Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(r, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(r, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         HpSlider(side.hpPercent) { actions.onHp(which, it) }
@@ -265,7 +265,7 @@ internal fun MoreConditionsBody(side: Side, view: SideView, which: CalcSide, act
 @Composable
 private fun HpSlider(percent: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text("HP", Modifier.widthIn(min = 52.dp), style = MaterialTheme.typography.bodyMedium)
+        Text("HP", Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body)
         PixelSlider(percent, { onChange(it.coerceAtLeast(1)) }, 100, "Current HP", "$percent%", Modifier.weight(1f))
         Text("$percent%", Modifier.widthIn(min = 48.dp).clearAndSetSemantics {}, textAlign = TextAlign.End, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
     }

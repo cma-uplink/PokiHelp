@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -10,7 +11,6 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.Spacing
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -139,7 +139,7 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpe
                 if (i > 0) PixelDivider()
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClickLabel = "Open ability") { onOpen(r.id) }
+                        .pixelClickable(role = Role.Button, onClickLabel = "Open ability") { onOpen(r.id) }
                         .semantics(mergeDescendants = true) { contentDescription = "${r.name}. Open" }
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -164,20 +164,20 @@ internal fun InfoCallout(text: String) {
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PixelIcon(PixelIcons.info, null)
-            Text(text, style = MaterialTheme.typography.bodyMedium)
+            Text(text, style = MaterialTheme.pokiType.body)
         }
     }
 }
 
 @Composable
 private fun SheetKicker(text: String) =
-    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun Description(desc: String) {
     // Descriptions come from the bundled data; a blank one gets the fallback, never hand-written text.
-    if (desc.isNotBlank()) Text(desc, style = MaterialTheme.typography.bodyLarge)
-    else Text("No description in the game data yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (desc.isNotBlank()) Text(desc, style = MaterialTheme.pokiType.bodyLarge)
+    else Text("No description in the game data yet.", style = MaterialTheme.pokiType.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -186,8 +186,8 @@ private fun CountHeading(label: String, count: Int) {
         Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium)
-        Text("$count", style = MaterialTheme.typography.titleMedium.merge(NumberStyle))
+        Text(label, style = MaterialTheme.pokiType.cardTitle)
+        Text("$count", style = MaterialTheme.pokiType.cardTitle.merge(NumberStyle))
     }
 }
 
@@ -199,7 +199,7 @@ private fun SpeciesLine(species: Species) {
     ) {
         SpriteDisc(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(displayName(species), style = MaterialTheme.typography.titleMedium)
+            Text(displayName(species), style = MaterialTheme.pokiType.cardTitle)
             TypeChipFlow(gap = 4.dp) { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
         }
     }
@@ -231,7 +231,7 @@ internal fun AbilitySheetBody(name: String, desc: String, holders: List<Species>
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { SheetKicker("ABILITY") }
-        item { Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall) }
+        item { Text(name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title) }
         if (notInChampions) item { NotInChampionsTag() }
         item { Description(desc) }
         item { CountHeading("Pokémon with this ability ·", holders.size) }

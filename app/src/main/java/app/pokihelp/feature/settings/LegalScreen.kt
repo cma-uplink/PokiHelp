@@ -1,6 +1,6 @@
 package app.pokihelp.feature.settings
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -123,7 +123,7 @@ private fun LegalText(text: String, modifier: Modifier = Modifier) {
         append(text.substring(link.range.last + 1))
     }
     Text(
-        shown, modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${link.value}") { runCatching { uri.openUri(link.value) } },
+        shown, modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${link.value}") { runCatching { uri.openUri(link.value) } },
         style = style,
     )
 }

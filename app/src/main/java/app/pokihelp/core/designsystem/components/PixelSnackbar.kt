@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.resultFeedback
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -90,6 +92,11 @@ fun PixelSnackbar(data: SnackbarData, modifier: Modifier = Modifier) =
  */
 @Composable
 fun PixelSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    // Every result message passes through here, including the view models' ones, so the Success/Reject blip is fired once per
+    // bar as it shows (resultFeedback reads its wording; neutral news stays silent), through rememberFeedback like any tap.
+    val fire = rememberFeedback()
+    val showing = state.currentSnackbarData
+    LaunchedEffect(showing) { showing?.let { resultFeedback(it.visuals.message)?.let(fire) } }
     if (!rememberReducedMotion()) {
         SnackbarHost(state, modifier) { PixelSnackbar(it) }
         return

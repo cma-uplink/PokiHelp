@@ -1,6 +1,6 @@
 package app.pokihelp.feature.regulation
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,14 +53,14 @@ fun RegulationDetailScreen(
         modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item { OneLineText(reg.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title) }
-        item { Text(regulationDates(reg.start, reg.end), style = MaterialTheme.typography.bodyLarge) }
+        item { Text(regulationDates(reg.start, reg.end), style = MaterialTheme.pokiType.bodyLarge) }
         reg.added?.species?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Added", it, file, data, onOpenSpecies) } }
         reg.removed?.species?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Removed", it, file, data, onOpenSpecies) } }
         reg.added?.items?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Items added", it, file, data, null) } }
         reg.removed?.items?.takeIf { it.isNotEmpty() }?.let { item { NameCard("Items removed", it, file, data, null) } }
         item { Text("Legal Pokémon (${legal.size})", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title) }
         items(legal, key = { "legal-$it" }) { SpeciesLine(it, file, data, it in legalNow, onOpenSpecies) }
-        item { Text("Source: ${file.source} \u00B7 updated ${regulationDay(file.generatedAt)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text("Source: ${file.source} \u00B7 updated ${regulationDay(file.generatedAt)}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -74,7 +74,7 @@ private fun NameCard(title: String, ids: List<String>, file: RegulationFile, dat
         val shown = if (onOpenSpecies != null) ids.sortedBy { shownName(it, file, data).lowercase() } else ids
         shown.forEach { id ->
             if (onOpenSpecies != null) SpeciesLine(id, file, data, id in data.speciesById, onOpenSpecies)
-            else Text(file.nameOf(id, data), Modifier.heightIn(min = Dense.rowMin).padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodyLarge)
+            else Text(file.nameOf(id, data), Modifier.heightIn(min = Dense.rowMin).padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.bodyLarge)
         }
     }
 
@@ -83,7 +83,7 @@ private fun NameCard(title: String, ids: List<String>, file: RegulationFile, dat
 private fun SpeciesLine(id: String, file: RegulationFile, data: GameData, known: Boolean, onOpen: (String) -> Unit) {
     val s = data.speciesById[id]
     val name = shownName(id, file, data)
-    val click = if (s != null && known) Modifier.clickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpen(id) } else Modifier
+    val click = if (s != null && known) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Open Pokémon") { onOpen(id) } else Modifier
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).then(click).clearAndSetSemantics {
             contentDescription = name

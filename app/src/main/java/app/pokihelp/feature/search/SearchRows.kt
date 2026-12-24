@@ -1,7 +1,7 @@
 package app.pokihelp.feature.search
 
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,7 +56,7 @@ fun SearchGroupHeader(label: String, count: String, modifier: Modifier = Modifie
 fun LinkRow(title: String, line: String?, onClick: () -> Unit, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null) {
     val t = MaterialTheme.pokiType
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
+        modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}
             .padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -74,7 +74,7 @@ fun LinkRow(title: String, line: String?, onClick: () -> Unit, modifier: Modifie
 fun SearchMoveRow(move: Move, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
+        modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = "${move.name}, ${move.type}, ${move.category}" }.padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

@@ -1,6 +1,6 @@
 package app.pokihelp.feature.meta
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -97,7 +97,7 @@ internal fun MoverRowItem(row: UsageRow, fit: MoverRowFit, showRank: Boolean, on
     Column(modifier.fillMaxWidth()) {
         PixelDivider()
         Row(
-            Modifier.fillMaxWidth().heightIn(min = dense.spriteRowMin).clickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
+            Modifier.fillMaxWidth().heightIn(min = dense.spriteRowMin).pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
                 .clearAndSetSemantics { contentDescription = row.spoken },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

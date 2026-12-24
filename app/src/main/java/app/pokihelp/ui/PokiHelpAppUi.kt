@@ -1,5 +1,6 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.RemovedTeam
 import app.pokihelp.feature.teams.restoredTo
@@ -151,7 +152,6 @@ import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.ProvideSkeletonClock
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.feature.calc.CalcScreen
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.feature.calc.Side
@@ -923,11 +923,8 @@ private fun AnimatedContentScope.Dissolving(content: @Composable () -> Unit) {
 
 @Composable
 private fun LoadingSkeleton(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SkeletonBlock(Modifier.fillMaxWidth().height(96.dp))
-        SkeletonBlock(Modifier.fillMaxWidth().height(220.dp))
-        SkeletonBlock(Modifier.fillMaxWidth().height(160.dp))
-    }
+    // A header card over list rows: most routes that wait here open on a summary and a list.
+    Column(modifier.fillMaxSize().padding(screenPadding())) { SkeletonPage(rows = 6) }
 }
 
 /** The tab top bar's widths in dp, from the pieces it draws. [MainTopBar] picks the pill's text with these and the tests check them. */

@@ -1,5 +1,9 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
@@ -10,7 +14,6 @@ import app.pokihelp.core.designsystem.Rhythm
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
@@ -97,7 +100,6 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -424,7 +426,7 @@ fun CounterScreen(
     LaunchedEffect(vm) { vm.askSets() } // only while Counter is shown
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
-    if (s == null) SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+    if (s == null) SkeletonPage(modifier.padding(screenPadding()))
     else CounterContent(data, s, vm, modifier, onOpenTeams = onOpenTeams, onOpenCalc = onOpenCalc, onMessage = onMessage)
 }
 
@@ -476,7 +478,7 @@ fun CounterContent(
                     Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClickLabel = "Show the set") { setOpen = true }
+                            .pixelClickable(role = Role.Button, onClickLabel = "Show the set") { setOpen = true }
                             .semantics(mergeDescendants = true) { stateDescription = "Closed" },
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -572,6 +574,7 @@ fun CounterContent(
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val fire = rememberFeedback()
     when (sheet) {
         CounterSheet.THREAT -> SpeciesPickerSheet(state.roster, { notes = emptyList(); actions.onThreat(it); sheet = null }, { sheet = null })
         CounterSheet.QUICK -> SpeciesPickerSheet(state.roster, { actions.onQuickAdd(it); sheet = null }, { sheet = null })
@@ -600,6 +603,7 @@ fun CounterContent(
                         scope.launch {
                             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Showdown set", formatShowdownSet(it, data))))
                             if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) onMessage("Copied") // Android 13+ confirms copies itself
+                            else fire(Feedback.Success) // no bar there to carry the blip, so fire it here
                         }
                     }
                 },
@@ -698,7 +702,7 @@ private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String,
     SectionHeader(if (state.sourceLabel == app.pokihelp.core.data.meta.SAMPLE_LABEL) "Sample items" else "Top items")
     state.items.forEach { (item, p) ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(item.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button) { onPick(item.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             ItemTile(item.id, megaTypes[item.id])

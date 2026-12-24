@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
@@ -45,7 +46,6 @@ import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -80,7 +80,7 @@ fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     when (val s = state) {
-        OwnedBuildState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
+        OwnedBuildState.Loading -> SkeletonCard(Modifier.padding(screenPadding()), lines = 4)
         OwnedBuildState.Missing -> EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.")
         OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
         is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm)

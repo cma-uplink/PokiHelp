@@ -1,6 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +65,7 @@ internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifi
     val uri = LocalUriHandler.current
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .then(if (link != null) Modifier.clickable(role = Role.Button, onClickLabel = BATTLE_DATA_LINK_LABEL) { runCatching { uri.openUri(link) } } else Modifier)
+            .then(if (link != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = BATTLE_DATA_LINK_LABEL) { runCatching { uri.openUri(link) } } else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = "${lines.credit}, ${lines.detail}" }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -101,7 +101,7 @@ fun DataSourceLine(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 Modifier.weight(1f).heightIn(min = 48.dp).then(
-                    if (expandable) Modifier.clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
+                    if (expandable) Modifier.pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
                         .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" }
                     else Modifier,
                 ),
@@ -116,7 +116,7 @@ fun DataSourceLine(
                 if (expandable) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
             }
             if (link != null && (open || !expandable)) Box(
-                Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (label == null) "Open the source" else "Open the source: $label") { runCatching { uri.openUri(link) } },
+                Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (label == null) "Open the source" else "Open the source: $label") { runCatching { uri.openUri(link) } },
                 contentAlignment = Alignment.Center,
             ) { Text("Source", style = MaterialTheme.pokiType.caption, color = c.primary, textDecoration = TextDecoration.Underline) }
         }

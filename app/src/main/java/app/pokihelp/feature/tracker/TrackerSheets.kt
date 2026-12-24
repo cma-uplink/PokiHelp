@@ -1,5 +1,6 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.designsystem.confidenceOf
 import app.pokihelp.core.designsystem.components.LabelGroup
@@ -7,7 +8,6 @@ import app.pokihelp.core.designsystem.components.ConfidenceDots
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -109,7 +109,7 @@ private fun RefRow(data: GameData, s: TrackerSession, r: Ref, note: String? = nu
 @Composable
 private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> Unit)? = null, confidence: Confidence? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         picture?.invoke()

@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -23,7 +24,10 @@ fun PokiHelpTheme(
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) PokiDarkColors else PokiLightColors,
-            typography = m3, shapes = PokiShapes, content = content,
-        )
+            typography = m3, shapes = PokiShapes,
+        ) {
+            // MaterialTheme provides the round ripple as LocalIndication; every plain clickable below gets the pixel press instead.
+            CompositionLocalProvider(LocalIndication provides PixelIndication, content = content)
+        }
     }
 }

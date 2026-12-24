@@ -1,7 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,7 +127,7 @@ internal fun moveTypeSlot(longestChip: Dp): Dp = maxOf(80.dp, longestChip)
 @Composable
 private fun MoveRow(o: MoveOption, onPick: (String) -> Unit, doubles: Boolean) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = o.supported) { onPick(o.move.id) }
+        Modifier.fillMaxWidth().pixelClickable(enabled = o.supported) { onPick(o.move.id) }
             .alpha(if (o.supported) 1f else 0.38f).heightIn(min = 60.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -135,10 +135,10 @@ private fun MoveRow(o: MoveOption, onPick: (String) -> Unit, doubles: Boolean) {
         // One fixed leading slot for every row, so names start at the same x.
         Box(Modifier.width(moveTypeSlot(longestChipName()) + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp), contentAlignment = Alignment.CenterStart) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
         Column(Modifier.weight(1f)) {
-            FitText(o.move.name, MaterialTheme.typography.titleMedium)
+            FitText(o.move.name, MaterialTheme.pokiType.cardTitle)
             FitText(
                 "${o.move.category} · ${moveLine(o.move, o.supported, doubles)}",
-                MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

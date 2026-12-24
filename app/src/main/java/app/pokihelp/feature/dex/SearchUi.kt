@@ -1,6 +1,6 @@
 package app.pokihelp.feature.dex
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -155,7 +155,7 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
         }
         recents.forEach { q ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).clickable(role = Role.Button, onClickLabel = "Search again") { onPick(q) },
+                Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).pixelClickable(role = Role.Button, onClickLabel = "Search again") { onPick(q) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 PixelIcon(PixelIcons.clock, null)
@@ -324,7 +324,7 @@ fun NameFilterSheet(
         if (q.isNotEmpty() && matches.isEmpty()) Text("No match. Check the spelling.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         matches.forEach { (id, name) ->
             Row(
-                Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).clickable(role = Role.Button, onClickLabel = "Add filter") { onAdd("$key:$id") },
+                Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).pixelClickable(role = Role.Button, onClickLabel = "Add filter") { onAdd("$key:$id") },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 PixelIcon(PixelIcons.plus, null)

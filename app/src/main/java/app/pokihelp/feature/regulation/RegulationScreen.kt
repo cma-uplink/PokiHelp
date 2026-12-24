@@ -1,6 +1,6 @@
 package app.pokihelp.feature.regulation
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -51,14 +51,14 @@ fun RegulationScreen(regulation: String, rules: Rules, file: RegulationFile?, on
             EmptyState(BittoPose.Sleeping, "End date not announced yet", "We will show it here once it is published.")
         }
         SectionCard("Rules") {
-            Text("Level ${rules.level}", style = MaterialTheme.typography.bodyLarge)
-            Text("${rules.maxSpPerStat} SP per stat", style = MaterialTheme.typography.bodyLarge)
-            Text("${rules.maxSpTotal} SP total", style = MaterialTheme.typography.bodyLarge)
+            Text("Level ${rules.level}", style = MaterialTheme.pokiType.bodyLarge)
+            Text("${rules.maxSpPerStat} SP per stat", style = MaterialTheme.pokiType.bodyLarge)
+            Text("${rules.maxSpTotal} SP total", style = MaterialTheme.pokiType.bodyLarge)
         }
         if (file != null) {
             Text("All regulations", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             regulationRows(file).forEach { RegulationLine(it) { onOpen(it.id) } }
-            Text("Source: ${file.source} · updated ${regulationDay(file.generatedAt)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Source: ${file.source} · updated ${regulationDay(file.generatedAt)}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -68,17 +68,17 @@ private fun RegulationLine(r: RegRow, onClick: () -> Unit) {
     val changes = changeLine(r.added, r.removed)
     val spoken = listOfNotNull("${r.name}, ${if (r.current) "current" else "ended"}", "${r.dates}, ${r.legalCount} legal", changes).joinToString(". ")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).clickable(role = Role.Button, onClickLabel = "Open regulation", onClick = onClick)
+        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).pixelClickable(role = Role.Button, onClickLabel = "Open regulation", onClick = onClick)
             .clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 OneLineText(r.name, Modifier.weight(1f, fill = false), MaterialTheme.pokiType.cardTitle)
-                OneLineText(if (r.current) "Current" else "Ended", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OneLineText(if (r.current) "Current" else "Ended", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OneLineText("${r.dates} · ${r.legalCount} legal", style = MaterialTheme.typography.bodyMedium)
-            if (changes != null) OneLineText(changes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OneLineText("${r.dates} · ${r.legalCount} legal", style = MaterialTheme.pokiType.body)
+            if (changes != null) OneLineText(changes, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,6 @@ import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TrendChart
 import app.pokihelp.core.designsystem.components.drawValueBar
@@ -77,7 +77,7 @@ internal fun shareRowStyle(top: Boolean): ShareRowStyle = if (top) ShareRowStyle
 @Composable
 internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false) {
     if (loading) {
-        SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(200.dp))
+        SkeletonCard(Modifier.padding(screenPadding()), lines = 5)
         return
     }
     if (usage == null) {

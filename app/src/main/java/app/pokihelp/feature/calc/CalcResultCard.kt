@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.domain.displayName
 import androidx.compose.runtime.setValue
@@ -17,7 +18,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -120,7 +120,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                     KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
                     Row(
                         Modifier.heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClickLabel = if (showRolls) "Hide the rolls" else "Show the rolls") { showRolls = !showRolls }
+                            .pixelClickable(role = Role.Button, onClickLabel = if (showRolls) "Hide the rolls" else "Show the rolls") { showRolls = !showRolls }
                             .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
@@ -229,7 +229,7 @@ internal fun RollsList(groups: List<RollGroup>) {
         val cols = rollColumns(maxWidth.value, cellDp.value)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             groups.forEach { g ->
-                g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge.forLabel(it)) }
+                g.label?.let { Text(it, style = MaterialTheme.pokiType.label.forLabel(it)) }
                 // Whole rows of cells, each roll right-aligned in its cell: a break can only fall between rows.
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     g.rolls.chunked(cols).forEach { row ->

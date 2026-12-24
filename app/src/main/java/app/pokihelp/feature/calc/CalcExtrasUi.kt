@@ -1,8 +1,8 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextAlign
@@ -181,7 +181,7 @@ internal fun MetaSetNote(state: CalcUiState, side: CalcSide) {
     val set = if (side == CalcSide.ATTACKER) state.meta?.attacker else state.meta?.defender
     val note = if (side == CalcSide.ATTACKER) state.meta?.attackerNote else state.meta?.defenderNote
     (metaSetReason(state.meta, set, displayName(view.species)) ?: note)?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -223,11 +223,11 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
             items(own, key = { it.id }) { AbilityRow(it, it.id == current, legal = true) { onPick(it.id) }; PixelDivider() }
             if (!showAll) item(key = "all") {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { showAll = true }.padding(horizontal = 8.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button) { showAll = true }.padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     PixelIcon(PixelIcons.chevronDown, null)
-                    Text("Show all abilities", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    Text("Show all abilities", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.primary)
                 }
             } else {
                 item(key = "header") { SectionHeader("Other abilities", Modifier.padding(top = 16.dp)) }
@@ -242,7 +242,7 @@ private fun AbilityRow(a: Ability, selected: Boolean, legal: Boolean, onClick: (
     val c = MaterialTheme.colorScheme
     val muted = c.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().semantics { this.selected = selected }.clickable(role = Role.Button, onClick = onClick)
+        Modifier.fillMaxWidth().semantics { this.selected = selected }.pixelClickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -270,7 +270,7 @@ internal fun SpreadCard(
     val lines = state.spread ?: return
     val oneTarget = state.oneTarget == true
     SectionCard("Spread hit", modifier) {
-        Text("Spread moves do 75% to each target.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Spread moves do 75% to each target.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SwitchRow("Hits one target", "Full damage: the other target fainted, protects or is immune", oneTarget, onChange = onOneTarget)
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
         fun label(role: Partner) = if (role == Partner.FOE2) "Foe 2" else "Ally"
@@ -293,15 +293,15 @@ internal fun SpreadCard(
 private fun SpreadRow(line: SpreadLine, onChange: () -> Unit, onRemove: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         FlowRow(
-            Modifier.weight(1f).heightIn(min = Dense.rowMin).clickable(role = Role.Button, onClickLabel = "Change ${line.role}", onClick = onChange),
+            Modifier.weight(1f).heightIn(min = Dense.rowMin).pixelClickable(role = Role.Button, onClickLabel = "Change ${line.role}", onClick = onChange),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SpriteDisc(line.species.spriteId, line.species.types.first(), Sprites.inline, contentDescription = null)
                 Column {
-                    Text(line.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(breakAfterHyphen(displayName(line.species)), Modifier.realName(displayName(line.species)), style = MaterialTheme.typography.bodyLarge)
+                    Text(line.role, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(breakAfterHyphen(displayName(line.species)), Modifier.realName(displayName(line.species)), style = MaterialTheme.pokiType.bodyLarge)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

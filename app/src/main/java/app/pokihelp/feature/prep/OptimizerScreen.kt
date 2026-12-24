@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.core.designsystem.art.FieldIcon
@@ -70,7 +71,6 @@ import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSlider
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
@@ -175,13 +175,13 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
     LaunchedEffect(start) { start?.let { st.start(data, it) } }
     val me = st.me
     if (!st.ready || me == null) {
-        SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+        SkeletonPage(Modifier.padding(screenPadding()))
         return
     }
     val container = LocalAppContainer.current
     val teams by remember { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(null)
     val doubles = rememberDoubles() ?: run {
-        SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+        SkeletonPage(Modifier.padding(screenPadding()))
         return
     }
     // Live sets when the ladder's top 20 all have them, else the Smogon file; the source line under Goals names it.

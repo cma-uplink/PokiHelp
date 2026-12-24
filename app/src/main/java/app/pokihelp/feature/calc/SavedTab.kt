@@ -1,6 +1,6 @@
 package app.pokihelp.feature.calc
 
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,7 +50,7 @@ internal fun SavedTab(
                 SavedRow(row, onOpen) {
                     // A 48dp target; the cross reads as delete by its error colour and its spoken label.
                     Box(
-                        Modifier.size(48.dp).clickable(role = Role.Button) { onDelete(row) }.semantics { contentDescription = "Delete saved calc ${row.title}" },
+                        Modifier.size(48.dp).pixelClickable(role = Role.Button) { onDelete(row) }.semantics { contentDescription = "Delete saved calc ${row.title}" },
                         contentAlignment = Alignment.Center,
                     ) { PixelIcon(PixelIcons.cross, null, tint = MaterialTheme.colorScheme.error) }
                 }
@@ -70,13 +70,13 @@ internal fun SavedTab(
 }
 
 @Composable
-private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Hint(text: String) = Text(text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun SavedRow(row: SavedCalcRow, onOpen: (SavedCalcRow) -> Unit, trailing: (@Composable () -> Unit)?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).heightIn(min = (if (LocalProMode.current) LocalDenseTokens.current.spriteRowMin else 64.dp)).clickable(role = Role.Button, onClickLabel = "Open on the Damage tab") { onOpen(row) }
+            Modifier.weight(1f).heightIn(min = (if (LocalProMode.current) LocalDenseTokens.current.spriteRowMin else 64.dp)).pixelClickable(role = Role.Button, onClickLabel = "Open on the Damage tab") { onOpen(row) }
                 .padding(vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

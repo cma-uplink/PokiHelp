@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollable
@@ -270,7 +271,7 @@ private fun CalcFootnote(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         ExpandRow(FOOTNOTE_TITLE, open, { open = !open }, "what the calc doesn't count")
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-            Text(CALC_FOOTNOTE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(CALC_FOOTNOTE, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

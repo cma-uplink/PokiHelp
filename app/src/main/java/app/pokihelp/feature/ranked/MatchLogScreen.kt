@@ -1,5 +1,7 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
@@ -10,7 +12,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,6 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
@@ -218,7 +218,7 @@ fun MatchLogScreen(
     var allFormats by rememberSaveable { mutableStateOf(false) }
     val s = state
     val f = format
-    if (s == null || f == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return }
+    if (s == null || f == null) { SkeletonPage(Modifier.padding(screenPadding()), sprite = false); return }
     val saved = remember(teamsState) { teamsState?.teams.orEmpty().associate { it.id to it.name } }
     MatchLogContent(
         data, s, f, team, allFormats, rememberTimeLabel(), saved,
@@ -374,11 +374,11 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val d = draft
         when {
-            s == null || f == null || teamsState == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            s == null || f == null || teamsState == null -> SkeletonPage(Modifier.padding(screenPadding()), sprite = false)
             s.error -> EmptyState(BittoPose.Error, "Couldn't read your matches", "Nothing was changed. Go back to the match log to start fresh.", Modifier.padding(screenPadding()))
             id != "new" && original == null && d == null ->
                 EmptyState(BittoPose.Error, "Match not found", "It may have been deleted.", Modifier.padding(screenPadding()))
-            d == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            d == null -> SkeletonPage(Modifier.padding(screenPadding()), sprite = false)
             else -> {
                 val teams = teamsState?.teams.orEmpty()
                 fun write(change: (List<MatchRecord>) -> List<MatchRecord>, failed: String) = scope.launch {
@@ -496,7 +496,7 @@ fun MatchEditContent(
                 val enabled = id != null || i == d.oppPreview.size
                 Box(
                     Modifier.width(52.dp).heightIn(min = 52.dp).semantics { contentDescription = if (id == null) "Add their Pokémon ${i + 1}" else "${sp?.let(::displayName) ?: id}, change or remove" }
-                        .clickable(enabled = enabled, role = Role.Button) { if (id == null) picking = i else slotMenu = i },
+                        .pixelClickable(enabled = enabled, role = Role.Button) { if (id == null) picking = i else slotMenu = i },
                     contentAlignment = Alignment.Center,
                 ) { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", Sprites.row, contentDescription = null) }
             }
