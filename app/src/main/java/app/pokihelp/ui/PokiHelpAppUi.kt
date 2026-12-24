@@ -700,6 +700,7 @@ fun PokiHelpAppUi(
                                             onOpenHistory = { open(entry, Routes.teamHistory(id)) },
                                             onOpenCollection = { open(entry, Routes.COLLECTION) },
                                             onOpenTool = { r -> open(entry, r) },
+                                            onOpenPokemon = { speciesId -> open(entry, Routes.pokemon(speciesId)) },
                                         ),
                                         onDeleted = { removed ->
                                             scope.launch { offerUndoDelete(snackbar, removed) { container.teams.update { l -> restoredTo(l, removed) } } }

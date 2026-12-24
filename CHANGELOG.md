@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0
+- Vs the meta is easier to read. The top shows how many of the top threats your Pokémon wins against, goes even with or loses to; tap a count to see only those.
+- Every row now shows both sides: your best hit on them and their best hit on you, each with its damage and how many hits it takes to KO, then who moves first (for example "You move first · 154 vs 107").
+- Plain words replace the short codes: "KO in 2 hits" and "87.5% to KO in 1 hit" instead of 2HKO and OHKO, and "Earthquake can't hit it" instead of "No damaging move".
+- The settings sit above the results with a line on what each does, "By trouble" puts the matchups you lose first, a "How to read this" card explains a row until you close it, and the long note at the bottom folds into one line.
+- In the team editor, tapping the Pokémon's picture at the top opens its Pokémon page.
+- The team editor's Pokémon sheet is calmer: Change and Open calc sit in one row, Autofill only shows when there is something to fill, items and natures nobody uses (0%) are hidden from Most used, a Mega's ability reads "After Mega Evolving: ...", and the data credit moved to the bottom.
+
 ## 0.20.1
 - Sheets close when you drag them down about a quarter of the way, even with the keyboard up. Before, a sheet with the keyboard open sprang back unless you dragged it nearly to the bottom of the screen.
 

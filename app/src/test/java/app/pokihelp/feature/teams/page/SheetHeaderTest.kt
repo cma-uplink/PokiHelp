@@ -32,4 +32,25 @@ class SheetHeaderTest {
         org.junit.Assert.assertTrue("FitText(look.name, t.title, Modifier.realName(look.name))" in src)
         org.junit.Assert.assertTrue("FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))" in src)
     }
+
+    // Owner, 0.21: tapping the picture did nothing. Both header forms open the Pokémon page (the form shown), foes' sets too.
+    @Test fun thePictureOpensThePokemonPage() {
+        val header = java.io.File("src/main/java/app/pokihelp/feature/teams/page/SheetHeader.kt").readText()
+        val sheet = java.io.File("src/main/java/app/pokihelp/feature/teams/page/PokemonSheet.kt").readText()
+        val app = java.io.File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
+        org.junit.Assert.assertTrue("val pageWords = \"Open \${look.name}'s page\"" in header)
+        org.junit.Assert.assertTrue("pixelClickable(onClickLabel = pageWords, role = Role.Button, onClick = onOpenPage)" in header)
+        org.junit.Assert.assertEquals(2, Regex("\\btoPage\\b").findAll(header).count() - 1) // the full sprite and the compact picture-and-name row
+        org.junit.Assert.assertTrue("onOpenPage = { onDismiss(); nav.onOpenPokemon(form.id) }" in sheet)
+        org.junit.Assert.assertTrue("onOpenPokemon = { speciesId -> open(entry, Routes.pokemon(speciesId)) }" in app)
+    }
+
+    // Owner, 0.21: a calmer top. The live credit is the scroll's last line, after the tips card, unchanged.
+    @Test fun theCreditIsTheSheetsFooter() {
+        val sheet = java.io.File("src/main/java/app/pokihelp/feature/teams/page/PokemonSheet.kt").readText()
+        val credit = sheet.indexOf("UsageSourceLine(used.first.live, used.second)")
+        org.junit.Assert.assertTrue(credit > sheet.indexOf("SlotTipsCard(data, state, index, actions)"))
+        org.junit.Assert.assertEquals(credit, sheet.lastIndexOf("UsageSourceLine("))
+        org.junit.Assert.assertFalse("nothing left to fill" in sheet)
+    }
 }

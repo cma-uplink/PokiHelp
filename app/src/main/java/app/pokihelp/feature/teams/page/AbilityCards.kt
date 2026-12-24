@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -16,8 +19,8 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.AbilityEffects
 import app.pokihelp.core.domain.brain.Reason
@@ -76,7 +79,7 @@ internal fun recommendedAbility(abilities: List<Ability>, usage: SlotUsage?, mov
 }
 
 /**
- * The base abilities as cards (spec 28): name, a "Recommended" badge on the pick, its effect, its share, and under the list what it
+ * The base abilities as cards (spec 28): name, a small "Recommended" check tag on the pick, its effect, its share, and under the list what it
  * does for these moves. Foe sets ([own] false) show the cards without the tap.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -92,9 +95,11 @@ internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, move
                 slot.ability == a.id, { onPick(a.id) }, enabled = own, role = Role.RadioButton,
                 trailing = share[a.id]?.let { s -> { Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onGold = slot.ability == a.id)) } },
             ) { muted ->
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(a.name, style = t.body, fontWeight = FontWeight.SemiBold)
-                    if (a.id == best) StatusBadge("Recommended", PixelIcons.check, StatusTone.GOOD)
+                    if (a.id == best) RecommendedTag(if (slot.ability == a.id) muted else MaterialTheme.pokiColors.success)
                 }
                 if (a.desc.isNotEmpty()) Text(a.desc, style = t.body, color = muted)
                 if (!a.champions) NotInChampionsNote(muted, text = "${a.name}: not in Champions yet")
@@ -104,4 +109,11 @@ internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, move
     abilitySynergy(battleAbility(slot, form), moves, form, data)?.let { text ->
         ReasonLine(Reason("ability:synergy", text, tone = if ("boosts none" in text || " but no " in text) Tone.WARN else Tone.GOOD))
     }
+}
+
+/** The pick's mark: a small check and the word in one ink, no box, so it never competes with a selected row's gold. */
+@Composable
+private fun RecommendedTag(ink: Color) = Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+    PixelIcon(PixelIcons.check, null, size = 16.dp, tint = ink)
+    Text("Recommended", style = MaterialTheme.pokiType.caption, color = ink)
 }

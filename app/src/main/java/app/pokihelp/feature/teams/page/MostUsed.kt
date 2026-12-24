@@ -12,6 +12,7 @@ import app.pokihelp.core.data.meta.parseSpread
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.usageItems
+import kotlin.math.roundToInt
 
 /**
  * What players run on one Pokémon, most used first, each with its share (0..1). Only what this Pokémon can legally have.
@@ -59,3 +60,16 @@ fun filledFromMostUsed(slot: TeamSlot, used: MostUsed, otherItems: Set<String>):
         moves = slot.moves.map { it ?: spare.removeFirstOrNull() },
     )
 }
+
+/** What the Autofill button would make of [slot]: null when nothing is left to fill, and then the button does not show. */
+fun autofillFor(slot: TeamSlot, used: MostUsed, otherItems: Set<String>): TeamSlot? =
+    filledFromMostUsed(slot, used, otherItems).takeIf { it != slot }
+
+/** One "Most used" chip: the name, its share (0..1), whether the slot has it now, and what a tap does. */
+internal class MostUsedOption(val name: String, val share: Double, val on: Boolean, val onPick: () -> Unit)
+
+/** A share as the chips show it: 0.349 is 35. */
+internal fun sharePercent(share: Double): Int = (share * 100).roundToInt()
+
+/** The chips worth a place: a share that rounds to 0% is noise ("Light Clay 0%"), but the slot's own pick always stays. */
+internal fun shownOptions(options: List<MostUsedOption>): List<MostUsedOption> = options.filter { it.on || sharePercent(it.share) > 0 }

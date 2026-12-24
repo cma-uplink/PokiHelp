@@ -104,4 +104,24 @@ class MostUsedTest {
         assertEquals(own, filledFromMostUsed(TeamSlot("incineroar", sp = own), used, emptySet()).sp)
         assertEquals(Nature.BOLD to Stats.ZERO, filledFromMostUsed(TeamSlot("incineroar", nature = Nature.BOLD), used, emptySet()).let { it.nature to it.sp }) // no spread has it
     }
+
+    // Owner, 0.21: "Autofill: nothing left to fill" was clutter. The button shows only while it has something to fill.
+    @Test fun autofillShowsOnlyWithSomethingToFill() {
+        val mine = TeamSlot("incineroar", "blaze", null, Nature.HARDY, Stats.ZERO, listOf(null, "fakeout", null, "protect"))
+        val filled = autofillFor(mine, used, otherItems = setOf("sitrusberry"))!!
+        assertEquals(filledFromMostUsed(mine, used, setOf("sitrusberry")), filled)
+        assertNull(autofillFor(filled, used, emptySet())) // nothing left to fill: no button
+        // Nothing the numbers can give: no button either, though the slot has gaps.
+        val none = MostUsed(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        assertNull(autofillFor(TeamSlot("incineroar"), none, emptySet()))
+    }
+
+    // Owner, 0.21: "Leftovers 0%, Life Orb 0%, Light Clay 0%" read as noise. Shares that round to 0% go; the current pick stays.
+    @Test fun zeroPercentChipsGoButTheCurrentPickStays() {
+        fun o(name: String, share: Double, on: Boolean = false) = MostUsedOption(name, share, on) {}
+        val shown = shownOptions(listOf(o("Sitrus Berry", 0.62), o("Leftovers", 0.004), o("Life Orb", 0.0), o("Light Clay", 0.001, on = true), o("Choice Scarf", 0.005)))
+        assertEquals(listOf("Sitrus Berry", "Light Clay", "Choice Scarf"), shown.map { it.name }) // 0.5% rounds to 1%, like its label
+        assertEquals(emptyList<String>(), shownOptions(listOf(o("Leftovers", 0.0), o("Life Orb", 0.001))).map { it.name }) // no caption, no chips
+        assertEquals(35, sharePercent(0.349))
+    }
 }

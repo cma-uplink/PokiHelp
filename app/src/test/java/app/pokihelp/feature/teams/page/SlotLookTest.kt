@@ -29,7 +29,7 @@ class SlotLookTest {
         val v = view(golurk)
         assertEquals("golurk", v.species!!.id); assertEquals("golurkmega", v.form!!.id)
         assertEquals(SlotLook("Mega Golurk", "golurk-mega", listOf("Ground", "Ghost")), slotLook(v))
-        assertEquals("unseenfist", v.megaAbility!!.id); assertEquals("Unseen Fist (Mega)", megaAbilityLabel(v.megaAbility!!))
+        assertEquals("unseenfist", v.megaAbility!!.id); assertEquals("After Mega Evolving: Unseen Fist", megaAbilityLabel(v.megaAbility!!))
         assertEquals(statsAt50(Stats(89, 159, 105, 70, 105, 55), golurk.sp, Nature.ADAMANT, data.rules.maxSpPerStat), v.stats)
         assertEquals(listOf("ironfist", "klutz", "noguard"), v.abilities.map { it.id })
         assertEquals("golurk", v.slot.speciesId); assertEquals("ironfist", v.slot.ability)
