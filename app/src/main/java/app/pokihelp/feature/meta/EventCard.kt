@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
@@ -29,7 +30,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.GameData
@@ -38,10 +38,16 @@ import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.LocalLabelGroupPixel
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
@@ -61,8 +67,11 @@ internal fun tourSprites(roomDp: Float): TourSprites = when {
     else -> TourSprites(28, 3, true)
 }
 
-/** The long label when it fits [roomPx] (measured by [widthPx] in the button's own style), else the short one. */
-internal fun eventButtonLabel(long: String, short: String, roomPx: Int, widthPx: (String) -> Int): String = if (widthPx(long) <= roomPx) long else short
+/** The "+N" on the quiet arrow row under a card's top teams: how many more teams "Show all" would add. */
+internal fun moreTeamsLabel(hidden: Int): String = "+$hidden"
+
+/** What the arrow row says aloud: "Show 4 more teams" while collapsed, "Show fewer teams" once all are shown. */
+internal fun moreTeamsSpoken(hidden: Int, expanded: Boolean): String = if (expanded) "Show fewer teams" else "Show $hidden more teams"
 
 /** One team of an event (frame 52): placing, record, the six sprites (one tap opens the tournament) and the copy button. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -99,16 +108,27 @@ internal fun TourTeamLine(
     }
 }
 
-/** A tournament as one card (frames 52, 133): name and line, the top 4 (or all) teams, then "Show all" and the one main action, "Open". */
+/**
+ * A tournament as one card (frames 52, 133): the title block (name, date line, chevron) is the one 48dp tap that opens the
+ * tournament; then the top 4 (or all) teams and, when there are more, a quiet "+N" arrow row. No gold button: one gold action per screen.
+ */
 @Composable
 internal fun MetaEventCard(t: Tournament, data: GameData, writing: Boolean, onCopy: (TourTeam) -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     var all by rememberSaveable(t.id) { mutableStateOf(false) }
     val teams = remember(t, data) { shownTeams(t, data) } // only teams that copy whole (usableMetaTeam)
     val fontScale = LocalDensity.current.fontScale
-    val density = LocalDensity.current
     MetaBox(modifier, vertical = 4.dp) {
-        Text(t.name, Modifier.padding(top = 6.dp).realName(t.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Body(tournamentLine(t))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(onClickLabel = "Open ${t.name}", role = Role.Button, onClick = onOpen)
+                .clearAndSetSemantics { contentDescription = "Open ${t.name}" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                Text(t.name, Modifier.realName(t.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Body(tournamentLine(t))
+            }
+            PixelIcon(PixelIcons.chevronRight, null)
+        }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val sprites = tourSprites(tourSpriteRoom(maxWidth.value, fontScale))
             val shown = if (all) teams else teams.take(TOP_ROWS)
@@ -120,22 +140,26 @@ internal fun MetaEventCard(t: Tournament, data: GameData, writing: Boolean, onCo
             }
         }
         hiddenTeamsNote(t.teams.size - teams.size)?.let { Body(it) }
-        // Equal weights and one explicit minimum height: no intrinsic measuring (PixelButton holds a BoxWithConstraints).
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            val measurer = rememberTextMeasurer()
-            val labelStyle = MaterialTheme.pokiType.label
-            val count = if (teams.size > TOP_ROWS) 2 else 1
-            // Room for the words in one button: its share of the row less the tile's side padding (14 dp each, the wider case).
-            val roomPx = with(density) { ((maxWidth - 8.dp * (count - 1)) / count - 28.dp).roundToPx() }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (count == 2) {
-                    val label = eventButtonLabel(if (all) "Show top 4" else "Show all ${teams.size}", if (all) "Top 4" else "All ${teams.size}", roomPx) {
-                        measurer.measure(it, labelStyle.forLabel(it), softWrap = false, maxLines = 1).size.width
-                    }
-                    PixelButton(label, { all = !all }, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary)
-                }
-                PixelButton("Open", onOpen, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Primary, spokenText = "Open ${t.name}")
+        if (teams.size > TOP_ROWS) Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            MoreTeamsChip(teams.size - TOP_ROWS, all) { all = !all }
+        }
+    }
+}
+
+/** The quiet arrow chip: "+N" and a down chevron, or the up chevron alone once all are shown. A chip's height, a 48dp target (as the Pokémon page's). */
+@Composable
+private fun MoreTeamsChip(hidden: Int, expanded: Boolean, onClick: () -> Unit) {
+    val spoken = moreTeamsSpoken(hidden, expanded)
+    PixelSurface(
+        Modifier, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface,
+        shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
+    ) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!expanded) {
+                val label = moreTeamsLabel(hidden)
+                PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current), spokenText = spoken)
             }
+            PixelIcon(if (expanded) PixelIcons.chevronUp else PixelIcons.chevronDown, if (expanded) spoken else null)
         }
     }
 }

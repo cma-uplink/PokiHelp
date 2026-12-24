@@ -1,8 +1,5 @@
 package app.pokihelp.feature.meta
 
-import java.awt.Font
-import java.awt.font.FontRenderContext
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,15 +17,9 @@ class EventCardTest {
         assertEquals(183f, 6 * 28f + 5 * 3f, 0f); assertTrue(tourSprites(182f).wrap)
     }
 
-    private val roboto = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/Roboto-Medium.ttf"))
-    private val frc = FontRenderContext(null, true, true)
-    private fun px(text: String, scale: Float) = (roboto.deriveFont(14f * scale).getStringBounds(text, frc).width * 2.75).toInt() // dp to px at xxhdpi
-
-    @Test fun buttonLabelIsLongWhenItFitsShortWhenItDoesNot() {
-        // 360dp phone: card inner 304 less the gap, halved, less 28 side padding = 120dp per button
-        val room = (120 * 2.75).toInt()
-        assertEquals("Show all 8", eventButtonLabel("Show all 8", "All 8", room) { px(it, 1.3f) })
-        assertEquals("All 8", eventButtonLabel("Show all 8", "All 8", room) { px(it, 2f) })
-        assertEquals("All 8", eventButtonLabel("Show all 8", "All 8", 10) { px(it, 1.3f) })
+    @Test fun arrowRowSaysHowManyMoreAndSpeaksIt() {
+        assertEquals("+4", moreTeamsLabel(4))
+        assertEquals("Show 4 more teams", moreTeamsSpoken(4, expanded = false))
+        assertEquals("Show fewer teams", moreTeamsSpoken(4, expanded = true))
     }
 }

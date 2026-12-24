@@ -37,6 +37,7 @@ import app.pokihelp.core.designsystem.art.typeIconSide
 import app.pokihelp.core.designsystem.Dense
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -78,6 +79,7 @@ fun PokemonListRow(
     size: RowSize = RowSize.Row,
     shiny: Boolean = false, // own Pokémon only: the shiny sprite, and ", shiny" after the name in the spoken row
     numberColumn: Boolean = false, // Dex list: the number in its own right-aligned cell, name and symbols on one line
+    trailingSpoken: String? = null, // what TalkBack reads for the value when its label is not printed ("BST 525")
 ) {
     val t = MaterialTheme.pokiType
     val density = LocalDensity.current
@@ -112,7 +114,7 @@ fun PokemonListRow(
                     }
                     note?.invoke()
                 }
-                if (trailingValue != null) TrailingValue(trailingValue, trailingLabel, trailingIcon, stacked = false)
+                if (trailingValue != null) TrailingValue(trailingValue, trailingLabel, trailingIcon, stacked = false, spoken = trailingSpoken)
             }
         } else {
             val fit = remember(name, number, trailingValue, trailingLabel, t, density, metrics, symbolsPx, size, trailingIcon == null) {
@@ -167,9 +169,9 @@ private fun OwnedBadge(modifier: Modifier) = Box(
 
 /** "600 BST" on one baseline, or the label (or the glyph) and the value on two right-aligned lines when [stacked]. */
 @Composable
-private fun TrailingValue(value: String, label: String?, icon: ImageVector?, stacked: Boolean) {
+private fun TrailingValue(value: String, label: String?, icon: ImageVector?, stacked: Boolean, spoken: String? = null) {
     val t = MaterialTheme.pokiType
-    val number: @Composable (Modifier) -> Unit = { Text(value, it, style = t.numberDense, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) }
+    val number: @Composable (Modifier) -> Unit = { Text(value, if (spoken != null) it.clearAndSetSemantics { contentDescription = spoken } else it, style = t.numberDense, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) }
     // Stacked, the glyph stays beside the value, so a row with one is no taller than the others.
     if (stacked) Column(horizontalAlignment = Alignment.End) {
         Row(horizontalArrangement = Arrangement.spacedBy(TRAILING_GAP), verticalAlignment = Alignment.CenterVertically) {

@@ -287,8 +287,9 @@ fun DexContent(
                 if (showHeads) item(key = "heads", span = { GridItemSpan(maxLineSpan) }, contentType = "heads") { heads() }
                 if (rows.isEmpty && !pending) item(key = "empty", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") { empty() }
                 items(species, key = { it.id }, contentType = { "pokemon" }) { s ->
+                    val value = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString()
                     DexPokemonRow(
-                        s, (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(), if (f.sort == DexSort.SPEED) "SPE" else "BST",
+                        s, value, dexValueSpoken(f.sort, value),
                         owned = ownedKey(s) in owned, onClick = { openFromList(s.id) }, shiny = s.id in shinySpecies,
                     )
                 }
