@@ -6,7 +6,9 @@ import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.LiveMovers
@@ -99,9 +101,6 @@ fun glanceSourceKind(g: TeamGlance): GlanceSourceKind? = when {
     else -> GlanceSourceKind.SMOGON
 }
 
-/** The first row of the live credit's second line: "Top 6 · Doubles" (no regulation, Q16). */
-fun glanceFormatPrefix(top: Int, format: String?): String = if (format == null) "Top $top" else "Top $top · $format"
-
 const val FINE = "No open weakness, answers all top threats"
 const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
 
@@ -187,12 +186,13 @@ fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, dat
 
 /**
  * The month's biggest [movers] and the newest tournament's winner; either may be missing, never both. The source is the movers', or the winner's without any.
- * [moversTitle] says what the movers are (they are not the most used); [regulationNote] when their usage is from another regulation than the app's.
+ * [moversTitle] says what the movers are (they are not the most used); [dataRegulation]: the Smogon movers' regulation, so the page's
+ * footer warns when it is not the app's (null for live data and the winner alone).
  * [top]: with live ladder data, its top ranks instead of movers (it has no history to move), under its own source.
  */
 data class MetaNow(
     val movers: List<UsageRow>, val label: String, val source: String, val sourceUrl: String?, val winner: Pair<Tournament, TourTeam>?, val winnerLabel: String,
-    val moversTitle: String? = null, val regulationNote: String? = null, val top: List<UsageRow> = emptyList(),
+    val moversTitle: String? = null, val dataRegulation: String? = null, val top: List<UsageRow> = emptyList(),
     /** The tournament file's own source, named under the winner; set whenever there is a winner, never the ladder's. */
     val winnerSource: String? = null, val winnerUrl: String? = null,
 ) {
@@ -205,6 +205,47 @@ const val LIVE_TOP_TITLE = "Top of the ladder"
 
 /** "Biggest movers since 15 Dec 2026": live movers, compared with the phone's own snapshot from [since]. */
 fun liveMoversTitle(since: String): String = "Biggest movers since ${dateText(since)}"
+
+/** [MetaNow.moversTitle] short enough for the end of the Meta now header: "Movers since 15 Dec 2026". */
+fun moversCaption(title: String): String = if (title.startsWith("Biggest movers")) "Movers" + title.removePrefix("Biggest movers") else title
+
+/** One line of Home's credit footer, each source written once at the end of the page. */
+sealed interface HomeCredit {
+    /** Live ladder data: the credit, the format and the newest date ([updated], "22 Dec 2026") the page shows. */
+    data class Live(val updated: String) : HomeCredit
+    /** Smogon usage: its line, led by the regulation warning when [dataRegulation] is not the app's. */
+    data class Usage(val label: String, val source: String, val url: String?, val dataRegulation: String? = null) : HomeCredit
+    /** Sample threats or usage: the Sample tag. */
+    data object Sample : HomeCredit
+    /** The tournament file's source (Limitless), for the winner. */
+    data class Tournaments(val label: String, val source: String, val url: String?) : HomeCredit
+}
+
+/** "22 Dec 2026" as a sortable number, null when it is not in that form. */
+private fun shownDateKey(date: String): Int? {
+    val (d, m, y) = date.split(' ').takeIf { it.size == 3 } ?: return null
+    val month = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec").indexOf(m).takeIf { it >= 0 } ?: return null
+    return (y.toIntOrNull() ?: return null) * 10_000 + month * 100 + (d.toIntOrNull() ?: return null)
+}
+
+/**
+ * The footer's lines for what Home shows: the [glances] of the team cards on screen and [meta]'s ladder rows and winner. The live
+ * credit once whenever the glances or the ladder are live, with the newest date; then Smogon (the ladder's line before a glance's),
+ * the Sample tag, and the tournaments' source, each only when that data is on screen and each once.
+ */
+fun homeCredits(glances: Collection<TeamGlance>, meta: MetaNow?): List<HomeCredit> {
+    val ladder = meta?.takeIf { it.rows.isNotEmpty() }
+    val livePrefix = "$BATTLE_DATA_CREDIT · updated "
+    val ladderLive = ladder?.source?.takeIf { it.startsWith(livePrefix) }?.removePrefix(livePrefix)
+    val liveDates = listOfNotNull(ladderLive) + glances.filter { glanceSourceKind(it) == GlanceSourceKind.LIVE }.mapNotNull { it.liveDate }
+    val live = liveDates.maxByOrNull { shownDateKey(it) ?: Int.MIN_VALUE }?.let { HomeCredit.Live(it) }
+    val ladderSample = ladder != null && ladderLive == null && ladder.label == SAMPLE_LABEL
+    val usage = ladder?.takeIf { ladderLive == null && !ladderSample }?.let { HomeCredit.Usage(it.label, it.source, it.sourceUrl, it.dataRegulation) }
+        ?: glances.firstOrNull { glanceSourceKind(it) == GlanceSourceKind.SMOGON }?.let { HomeCredit.Usage(it.usageLabel!!, it.source!!, null) }
+    val sample = HomeCredit.Sample.takeIf { ladderSample || glances.any { glanceSourceKind(it) == GlanceSourceKind.SAMPLE } }
+    val tournaments = meta?.let { m -> m.winnerSource?.takeIf { m.winner != null }?.let { HomeCredit.Tournaments(m.winnerLabel, it, m.winnerUrl) } }
+    return listOfNotNull(live, usage, sample, tournaments)
+}
 
 /**
  * Null when there is nothing to show. Tournament teams are Doubles only, so Singles shows the movers alone. [shown] is
@@ -238,7 +279,7 @@ fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, dou
     val movers = (moved + s.movers.new).take(MAX_HOME_MOVERS)
     if (movers.isEmpty() && winner == null) return null
     val format = s.format.takeIf { movers.isNotEmpty() } // with no movers the source is the tournament's
-    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty(), MOVERS_TITLE, s.regulationNote, winnerSource = winnerSource, winnerUrl = winnerUrl)
+    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty(), MOVERS_TITLE, format.regulation, winnerSource = winnerSource, winnerUrl = winnerUrl)
     else MetaNow(movers, tournaments!!.label, tournaments.source, tournaments.sourceUrl, winner, tournaments.label, winnerSource = winnerSource, winnerUrl = winnerUrl)
 }
 

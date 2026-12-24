@@ -74,6 +74,7 @@ const val EDITOR_BRAIN_READY = true
  * The Summary tab's grade hero: the grade box with its score, the strongest and weakest part, and what the grade was judged by.
  * [left]: choices still open, so the grade isn't final. [pending]: the brain is still loading. [bigWeakness]: the Defense headline
  * warns. [settled]: the grade and the weak spots are both this team's. [teams]: each graded team's name and its Pokémon in words.
+ * The teams row at the bottom shows only when it opens to list those teams, or for sample teams ([teamsRowShows]).
  */
 @Composable
 fun GradeCard(
@@ -112,14 +113,15 @@ fun GradeCard(
             "Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.",
             style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium),
         )
-        if (counts) {
+        // Only a row that opens or tags samples: a live or Smogon source is the Summary tab's footer line, not said twice.
+        if (counts && teamsRowShows(threats, teams.size, threats?.isSample ?: LocalMetaSource.current.isSample)) {
             PixelDivider()
             TeamsRow(threats, teams)
         }
     }
 }
 
-/** What the grade was judged by: opens to list the graded teams when it was judged by whole teams. */
+/** What the grade was judged by: opens to list the graded teams when it was judged by whole teams; otherwise the Sample tag's row. */
 @Composable
 private fun TeamsRow(threats: BrainThreats?, teams: List<Pair<String, String>>) {
     val line = threats?.let { gradedAgainst(it) } ?: LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }
