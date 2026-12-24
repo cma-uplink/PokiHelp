@@ -1,0 +1,119 @@
+package app.pokihelp.feature.prep
+
+import app.pokihelp.core.domain.pro.prep.CalcCell
+import app.pokihelp.core.domain.pro.prep.MassRow
+import app.pokihelp.core.domain.pro.prep.SpeedCompare
+import app.pokihelp.feature.calc.MAX_HITS
+import app.pokihelp.feature.pro.percentText
+import app.pokihelp.feature.speed.Order
+
+/** Who comes out ahead in one Vs the meta row (0.21 spec, Part 1 A). */
+enum class Verdict { WIN, EVEN, LOSE }
+
+/**
+ * The row's verdict from the hits each side needs to KO ([CalcCell.ko]; no cell or no KO is never): fewer hits wins; equal hits
+ * go to whoever moves first (a Speed tie is even); neither side KOing is even.
+ */
+internal fun matchupVerdict(row: MassRow): Verdict {
+    val mine = row.myHit?.ko?.hits
+    val theirs = row.theirHit?.ko?.hits
+    return when {
+        mine == null && theirs == null -> Verdict.EVEN
+        theirs == null -> Verdict.WIN
+        mine == null -> Verdict.LOSE
+        mine < theirs -> Verdict.WIN
+        mine > theirs -> Verdict.LOSE
+        else -> when (row.speed.order) {
+            Order.FIRST -> Verdict.WIN
+            Order.LAST -> Verdict.LOSE
+            Order.TIE -> Verdict.EVEN
+        }
+    }
+}
+
+/** How many rows have each verdict; every verdict is a key, 0 when none. */
+internal fun verdictCounts(rows: List<MassRow>): Map<Verdict, Int> {
+    val by = rows.groupingBy(::matchupVerdict).eachCount()
+    return Verdict.entries.associateWith { by[it] ?: 0 }
+}
+
+/** The rows with [only]'s verdict, or all of them when [only] is null. */
+internal fun filterByVerdict(rows: List<MassRow>, only: Verdict?): List<MassRow> =
+    if (only == null) rows else rows.filter { matchupVerdict(it) == only }
+
+/** Usage order as given; "By trouble" puts losses first, then even, then wins, usage order kept within each. */
+internal fun orderRows(rows: List<MassRow>, byTrouble: Boolean): List<MassRow> =
+    if (!byTrouble) rows else rows.sortedBy { TROUBLE.indexOf(matchupVerdict(it)) } // sortedBy is stable
+
+private val TROUBLE = listOf(Verdict.LOSE, Verdict.EVEN, Verdict.WIN)
+
+/** The summary card's title: "Pidgeot vs the top 10". */
+internal fun vsTopTitle(name: String, top: Int): String = "$name vs the top $top"
+
+/** Under a summary count: "Wins" / "Win", "Even", "Losses" / "Loss". */
+internal fun verdictCountLabel(v: Verdict, n: Int): String = when (v) {
+    Verdict.WIN -> if (n == 1) "Win" else "Wins"
+    Verdict.EVEN -> "Even"
+    Verdict.LOSE -> if (n == 1) "Loss" else "Losses"
+}
+
+/** A row's verdict tag. */
+internal fun verdictTag(v: Verdict): String = when (v) {
+    Verdict.WIN -> "Win"
+    Verdict.EVEN -> "Even"
+    Verdict.LOSE -> "Loss"
+}
+
+/** The filter chip while a count is tapped: "Wins only". */
+internal fun verdictFilterLabel(v: Verdict): String = when (v) {
+    Verdict.WIN -> "Wins only"
+    Verdict.EVEN -> "Even only"
+    Verdict.LOSE -> "Losses only"
+}
+
+/** The list when a tapped count has no rows (the counts changed under it): "No losses against these threats." */
+internal fun noneOfVerdict(v: Verdict): String = when (v) {
+    Verdict.WIN -> "No wins against these threats."
+    Verdict.EVEN -> "No even matchups against these threats."
+    Verdict.LOSE -> "No losses against these threats."
+}
+
+private fun hitsText(n: Int) = if (n == 1) "1 hit" else "$n hits"
+
+/**
+ * The KO in plain words: "KO in 2 hits" when guaranteed, "87.5% to KO in 1 hit" with a chance (percent as percentText, never
+ * reading 100%), "No KO in 5 hits" when nothing KOs within the [maxHits] the calc counts.
+ */
+internal fun koWords(cell: CalcCell, maxHits: Int = MAX_HITS): String {
+    val ko = cell.ko ?: return "No KO in ${hitsText(maxHits)}"
+    return if (ko.chance >= 1.0) "KO in ${hitsText(ko.hits)}" else "${percentText(ko.chance.coerceAtMost(0.999))} to KO in ${hitsText(ko.hits)}"
+}
+
+/** Who moves first, faster Speed first: "You move first · 153 vs 113", "They move first · 172 vs 153", "Speed tie · 153". */
+internal fun speedWords(s: SpeedCompare): String = when (s.order) {
+    Order.FIRST -> "You move first · ${s.mine} vs ${s.theirs}"
+    Order.LAST -> "They move first · ${s.theirs} vs ${s.mine}"
+    Order.TIE -> "Speed tie · ${s.mine}"
+}
+
+/** Why the "You" line has no move: the one enabled move by name ([oneMove]), else all of them. */
+internal fun myNoHitWords(oneMove: String?): String = if (oneMove != null) "$oneMove can't hit it" else "Your moves can't hit it"
+
+/** Why the "Them" line has no move. */
+internal const val THEIR_NO_HIT = "No attack that hurts you"
+
+/** The threat's set note folded to one line; "More" shows the whole [massThreatsNote]. */
+internal const val VS_META_NOTE_SHORT = "Each threat uses its most common set."
+
+/** One side of a row read aloud, saying whose HP the range is of: "You: Giga Impact, 45.2–53.1% of their HP, KO in 2 hits." */
+internal fun spokenSide(who: String, move: String?, cell: CalcCell?, range: String?, noHit: String, ofWhom: String): String =
+    if (cell == null || move == null || range == null) "$who: $noHit." else "$who: $move, $range of $ofWhom HP, ${koWords(cell)}."
+
+/** "How to read this": a sample row's lines, each with what it means. */
+internal val VS_META_GUIDE: List<Pair<String, String>> = listOf(
+    "Win · Even · Loss" to "Who KOs first. Fewer hits wins; with equal hits, whoever moves first wins.",
+    "You  Giga Impact  45.2–53.1%" to "Your best move, then its damage in % of their HP.",
+    "KO in 2 hits" to "How many of those hits it takes to KO them.",
+    "Them  Earthquake  30.1–35.6%" to "Their best move into you, then its damage in % of your HP.",
+    "You move first · 153 vs 113" to "Who moves first, then both Speed stats, faster first.",
+)

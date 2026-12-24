@@ -80,6 +80,7 @@ class Preferences(
     private val formatAskedKey = booleanPreferencesKey("format_asked")
     private val picturesOfferedKey = booleanPreferencesKey("pictures_offered")
     private val viewAskedKey = booleanPreferencesKey("view_asked")
+    private val vsMetaGuideClosedKey = booleanPreferencesKey("vs_meta_guide_closed")
     private val updateLastPromptKey = longPreferencesKey("update_last_prompt")
     private val updateSkippedKey = intPreferencesKey("update_skipped")
     private val updateLaterCodeKey = intPreferencesKey("update_later_code")
@@ -169,6 +170,10 @@ class Preferences(
     suspend fun setViewChoice(pro: Boolean) = edit { it[proModeKey] = pro; it[viewAskedKey] = true }
     suspend fun setFormatAsked() = edit { it[formatAskedKey] = true }
     suspend fun setPicturesOffered() = edit { it[picturesOfferedKey] = true }
+
+    /** Vs the meta's "How to read this" card was closed: it never shows again. Per phone, not backed up. */
+    val vsMetaGuideClosed: Flow<Boolean> = data.map { it[vsMetaGuideClosedKey] ?: false }.distinctUntilChanged()
+    suspend fun setVsMetaGuideClosed() = edit { it[vsMetaGuideClosedKey] = true }
 
     /** The update dialog's answers: when "Later" was last chosen (epoch ms) and the version code "Skip this version" chose. */
     val updatePrompt: Flow<UpdatePromptPrefs> = data.map { UpdatePromptPrefs(it[updateLastPromptKey], it[updateSkippedKey], it[updateLaterCodeKey]) }.distinctUntilChanged()
