@@ -92,9 +92,6 @@ sealed interface CardOp {
     /** Member [member]'s sprite in [r] (its frame), clipped inside the frame line; the silhouette in [silhouette] when it didn't load. */
     data class Sprite(val r: CardRect, val member: Int, val silhouette: Int) : CardOp
 
-    /** The launcher's Lantern glow art (background and foreground), 108 viewport units drawn into [r]. */
-    data class AppIcon(val r: CardRect) : CardOp
-
     /** [code] with its quiet zone filling [r]: [cell] px a module. */
     class Qr(val r: CardRect, val code: QrCode, val cell: Int, val light: Int, val dark: Int) : CardOp
 
@@ -130,8 +127,8 @@ object CardSpec {
     const val ICON = 32 // a 32-grid item icon at 1x
     const val GLYPH = 24 // type and category art on their 24 grid at 1x
     const val SHINY = 32 // the 16-grid shiny mark at 2x
-    const val APP_ICON = 108 // launcher art: 108 viewport units, 3 px a cell
-    const val FOOTER_ICON = 72 // the same art at 2 px a cell
+    const val APP_ICON = 108 // the Lantern glow's 36 cells at 3 px
+    const val FOOTER_ICON = 72 // the same at 2 px
     const val CHIP_H = 36
     const val PILL_H = 44
     const val PILL_GAP = 8
@@ -355,7 +352,7 @@ private class CardBuilder(val input: CardInput, val measure: CardMeasure) {
         val top = y + inset
         val tileR = CardRect(x + inset, top + (content - tile) / 2, tile, tile)
         ops += CardOp.Box(tileR, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
-        ops += CardOp.AppIcon(CardRect(tileR.x + s.FRAME, tileR.y + s.FRAME, s.APP_ICON, s.APP_ICON))
+        pixels(ops, tileR.x + s.FRAME, tileR.y + s.FRAME, LanternGlowArt.SIZE, LanternGlowArt.SIZE, s.APP_ICON / LanternGlowArt.SIZE, LanternGlowArt.pixels)
         var ty = top + (content - textH) / 2
         for (t in title) { text(ops, t, textX, ty, CardText.Title, pal.headerText); ty += CardText.Title.lineHeight }
         if (sub != null) text(ops, sub, textX, ty + 4, label, pal.headerSub)
@@ -496,7 +493,7 @@ private class CardBuilder(val input: CardInput, val measure: CardMeasure) {
         val h = maxOf(iconTile, textH, qrTile)
         val iconR = CardRect(s.MARGIN, top + (h - iconTile) / 2, iconTile, iconTile)
         ops += CardOp.Box(iconR, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
-        ops += CardOp.AppIcon(CardRect(iconR.x + s.FRAME, iconR.y + s.FRAME, s.FOOTER_ICON, s.FOOTER_ICON))
+        pixels(ops, iconR.x + s.FRAME, iconR.y + s.FRAME, LanternGlowArt.SIZE, LanternGlowArt.SIZE, s.FOOTER_ICON / LanternGlowArt.SIZE, LanternGlowArt.pixels)
         var ty = top + (h - textH) / 2
         text(ops, made, textX, ty, CardText.Name, pal.text); ty += CardText.Name.lineHeight
         for (t in caption) { text(ops, t, textX, ty, label, pal.muted); ty += lh }

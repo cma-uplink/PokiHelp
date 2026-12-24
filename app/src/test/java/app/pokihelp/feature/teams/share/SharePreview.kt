@@ -23,17 +23,6 @@ internal class SharePreview {
 
     val measure: CardMeasure = { t, style -> font(style).getStringBounds(t, g0.fontRenderContext).width.toFloat() }
 
-    /** Launcher vectors: each path's fill and its 3-unit rectangles ("M48,21h12v3h-12z"). */
-    private val launcher: List<Pair<Int, List<IntArray>>> by lazy {
-        listOf("ic_launcher_background", "ic_launcher_foreground").flatMap { name ->
-            val xml = File("src/main/res/drawable/$name.xml").readText()
-            Regex("""fillColor="#([0-9A-F]{6})"\s+android:pathData="([^"]+)"""").findAll(xml).map { m ->
-                val rects = Regex("""M(\d+),(\d+)h(\d+)v(\d+)""").findAll(m.groupValues[2]).map { r -> r.groupValues.drop(1).map(String::toInt).toIntArray() }.toList()
-                (0xFF000000.toInt() or m.groupValues[1].toInt(16)) to rects
-            }.toList()
-        }
-    }
-
     fun draw(input: CardInput, file: String): CardLayout {
         val l = cardLayout(input, measure)
         val img = BufferedImage(l.width, l.height, BufferedImage.TYPE_INT_ARGB)
@@ -62,12 +51,6 @@ internal class SharePreview {
                 val b = op.r
                 val v = SpriteSlotArt.silhouette
                 art(CardRect(b.x + b.w / 8, b.y + b.h / 8, b.w * 3 / 4, b.h * 3 / 4), v.viewportWidth.toInt(), v.viewportHeight.toInt(), vectorPixels(v), op.silhouette)
-            }
-            is CardOp.AppIcon -> {
-                val k = op.r.w / 108.0
-                for ((argb, rects) in launcher) for (q in rects) {
-                    rect(CardRect(op.r.x + (q[0] * k).toInt(), op.r.y + (q[1] * k).toInt(), (q[2] * k).toInt(), (q[3] * k).toInt()), argb)
-                }
             }
             is CardOp.Qr -> {
                 rect(op.r, op.light)

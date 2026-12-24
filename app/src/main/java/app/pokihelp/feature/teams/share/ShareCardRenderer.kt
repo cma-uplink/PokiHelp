@@ -11,7 +11,6 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import app.pokihelp.BuildConfig
 import app.pokihelp.R
@@ -69,14 +68,11 @@ suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: B
         }
         val c = Canvas(bmp)
         val fill = Paint()
-        val background = ContextCompat.getDrawable(context, R.drawable.ic_launcher_background)
-        val foreground = ContextCompat.getDrawable(context, R.drawable.ic_launcher_foreground)
         for (op in layout.ops) when (op) {
             is CardOp.Box -> steppedBox(c, fill, op)
             is CardOp.Fill -> { fill.color = op.color; c.drawRect(op.r.toRect(), fill) }
             is CardOp.Pixels -> drawPixels(c, op.argb, op.w, op.h, op.r, tint = null)
             is CardOp.Sprite -> drawSprite(c, op.r, sprites[op.member], op.silhouette)
-            is CardOp.AppIcon -> listOfNotNull(background, foreground).forEach { it.setBounds(op.r.x, op.r.y, op.r.right, op.r.bottom); it.draw(c) }
             is CardOp.Qr -> drawQr(c, fill, op)
             is CardOp.Text -> {
                 val p = paint(op.style)
@@ -219,7 +215,7 @@ suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String) {
 
 /**
  * Debug builds only: the last card drawn, as `cacheDir/debug/team-card.png`, so it can be pulled without opening the share
- * sheet (`adb exec-out run-as app.pokihelp cat cache/debug/team-card.png > card.png`). Not under `shared/`, so no other app can read it.
+ * sheet (`adb exec-out run-as <application id> cat cache/debug/team-card.png > card.png`). Not under `shared/`, so no other app can read it.
  */
 suspend fun writeDebugCard(context: Context, bitmap: Bitmap) {
     if (!BuildConfig.DEBUG) return

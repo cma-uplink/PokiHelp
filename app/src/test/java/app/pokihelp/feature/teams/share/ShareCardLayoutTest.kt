@@ -234,7 +234,8 @@ class ShareCardLayoutTest {
             assertEquals(p.r.w / p.w, p.r.h / p.h)
             assertEquals(p.w * p.h, p.argb.size)
         }
-        for (a in l.ops.filterIsInstance<CardOp.AppIcon>()) assertEquals("whole px a launcher cell (36 across)", 0, a.r.w % 36)
+        // The Lantern glow at 3 px a cell in the header and 2 px in the footer.
+        assertEquals(listOf(3, 2), pixels.filter { it.argb === LanternGlowArt.pixels }.map { it.r.w / LanternGlowArt.SIZE })
         val panel = l.panels.first()
         assertEquals(0, panel.sprite.w % Sprites.GEN5_PX)
         assertEquals(2, Sprites.integerScale(Sprites.GEN5_PX, panel.sprite.w))
