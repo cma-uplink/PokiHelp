@@ -38,7 +38,7 @@ fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: 
     val ext = MaterialTheme.pokiColors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body)
-        PixelSlider(value, onValueChange, max, label, "$value of $max SP", Modifier.weight(1f), height)
+        PixelSlider(value, onValueChange, max, label, "$value of $max SP", Modifier.weight(1f), height, fill = ext.success) // green, as Stat Points are on the stat bars
         // A plain boxed number (the slider is the touch target), tabular so the row does not shift as the value changes.
         Box(Modifier.widthIn(min = 36.dp).heightIn(min = 28.dp).pixelSurface(
             shape = PixelShapes.c4, fill = ext.cardFill, borderColor = c.outline, depth = depthForShadow(0.dp),

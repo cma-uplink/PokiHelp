@@ -59,6 +59,20 @@ class TopBarFitTest {
         for ((i, spec) in bars(1f).withIndex()) assertEquals(barActions(BarTab.entries[i]).size, spec.actions)
     }
 
+    /** A tab pushed on top by a handoff (Open in calc...) draws a back arrow: one more 48dp target, counted for that tab only. */
+    @Test fun aPushedTabCountsItsBackArrowAndStillFits() {
+        for (back in BarTab.entries) {
+            val specs = topBarSpecs(tabs, back) { title(it, 1f) }
+            for ((i, spec) in specs.withIndex()) assertEquals(barActions(BarTab.entries[i]).size + (if (i == back.ordinal) 1 else 0), spec.actions)
+        }
+        for (back in BarTab.entries) for (scale in listOf(1f, 1.15f, 1.3f, 2f)) for (width in 320..700) {
+            val (text, chevron) = pillFor(BattleFormat.DOUBLES, "M-D", pad(width), width.toFloat(), topBarSpecs(tabs, back) { title(it, scale) }) { label(it, scale) }
+            val t = tabs[back.ordinal]
+            val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(back).size + 1, chevron)
+            assertTrue("pushed $t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.SPARE <= width)
+        }
+    }
+
     @Test fun aRegularPhoneKeepsTheRegulationAndChevron() {
         assertEquals("Doubles · M-D" to true, pill(411, 1f))
     }

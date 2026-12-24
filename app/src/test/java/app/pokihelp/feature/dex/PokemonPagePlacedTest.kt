@@ -11,7 +11,7 @@ class PokemonPagePlacedTest {
 
     // Declarations, imports and comments are not placements: strip them so a piece must be drawn or called.
     private val sources: List<String> = (File("src/main/java/app/pokihelp/feature/dex").listFiles { f -> f.name.startsWith("Detail") && f.extension == "kt" }!!.toList() +
-        File("src/main/java/app/pokihelp/feature/dex/MoveSheetContent.kt")).map { f ->
+        File("src/main/java/app/pokihelp/feature/dex/MoveSheetContent.kt") + File("src/main/java/app/pokihelp/feature/dex/StatBlock.kt")).map { f ->
         f.readText().lines().filterNot { l ->
             val t = l.trim()
             t.startsWith("import ") || t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") || Regex("""^(internal |private |public )?(@Composable )?fun """).containsMatchIn(t)
