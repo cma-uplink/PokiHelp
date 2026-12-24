@@ -124,4 +124,12 @@ class MostUsedTest {
         assertEquals(emptyList<String>(), shownOptions(listOf(o("Leftovers", 0.0), o("Life Orb", 0.001))).map { it.name }) // no caption, no chips
         assertEquals(35, sharePercent(0.349))
     }
+
+    // chipsThatFit: widths 100,100,100 with gap 10 and a 50 arrow.
+    @Test fun allFitNeedsNoArrowRoom() = assertEquals(3, chipsThatFit(listOf(100, 100, 100), 10, 320, 50))
+    @Test fun noneFitIsZero() = assertEquals(0, chipsThatFit(listOf(100, 100), 10, 40, 50))
+    @Test fun exactFitWithArrow() = assertEquals(2, chipsThatFit(listOf(100, 100, 100), 10, 100 + 10 + 100 + 10 + 50, 50))
+    @Test fun gapBeforeArrowIsCounted() = assertEquals(1, chipsThatFit(listOf(100, 100, 100), 10, 100 + 10 + 100 + 10 + 50 - 1, 50))
+    @Test fun gapsBetweenChipsAreCounted() = assertEquals(1, chipsThatFit(listOf(100, 100, 100), 10, 219, 0))
+    @Test fun emptyListIsZero() = assertEquals(0, chipsThatFit(emptyList(), 10, 500, 50))
 }

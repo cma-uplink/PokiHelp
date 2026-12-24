@@ -109,6 +109,14 @@ import app.pokihelp.feature.teams.share.ShareIcons
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.LocalLabelGroupPixel
 import androidx.compose.ui.layout.onSizeChanged
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.pokiColors
@@ -373,20 +381,67 @@ private fun optionLabel(name: String, share: Double?): String = if (share == nul
 /**
  * One-tap choices under their field; nothing when there are no numbers. Only [shownOptions]: no "0%" chips, the current pick
  * always. [atLeast]: the real share is higher, shown as "12%+". The "Most used" caption sits tight on its chips.
+ * Collapsed (the default) it is one line: as many chips as fit, in order, then a "+N" arrow chip ([chipsThatFit]); the arrow
+ * opens every chip in wrapped rows, with an up arrow at the end. Open or shut is kept per field, through rotation.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MostUsedChips(what: String, options: List<MostUsedOption>?, role: Role = Role.RadioButton, atLeast: Boolean = false) {
     val shown = remember(options) { shownOptions(options.orEmpty()) }
     if (shown.isEmpty()) return
+    var open by rememberSaveable(what) { mutableStateOf(false) }
+    val chips: @Composable () -> Unit = {
+        shown.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share) + if (atLeast) "+" else "", o.on, o.onPick, role = role) }
+    }
     Column {
         PixelText("Most used", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "Most used $what")
         // One face for every option chip in the editor (owner ruling, final gate): item names rarely fit the pixel face, so the
         // items, natures, abilities and moves all use the body face, and a short "Leftovers 3%" never sits beside a long name in another.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            LabelGroup(pixel = false) {
-                shown.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share) + if (atLeast) "+" else "", o.on, o.onPick, role = role) }
-            }
+        LabelGroup(pixel = false) {
+            if (open) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                chips()
+                MoreChip(null, true, "Show fewer $what") { open = false }
+            } else OneLineChips(shown.size, Spacing.sm, chips) { hidden -> MoreChip("+$hidden", false, "Show $hidden more $what") { open = true } }
+        }
+    }
+}
+
+/** The arrow chip at the end of a Most used line: "+N" and a down chevron, or the up chevron alone. A chip's height, a 48dp target. */
+@Composable
+private fun MoreChip(label: String?, up: Boolean, spoken: String, onClick: () -> Unit) {
+    PixelSurface(
+        Modifier, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface,
+        shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
+    ) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (label != null) PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current), spokenText = spoken)
+            PixelIcon(if (up) PixelIcons.chevronUp else PixelIcons.chevronDown, if (label == null) spoken else null)
+        }
+    }
+}
+
+/**
+ * [count] chips from [chips] (one node each) on one line, then, when they do not all fit, [arrow] for the hidden count. Measured
+ * here, in one pass: [arrow] is composed once per possible count and only the one that is needed gets placed. A first chip too
+ * wide for the line still shows (it wraps), so the line is never empty.
+ */
+@Composable
+private fun OneLineChips(count: Int, gap: Dp, chips: @Composable () -> Unit, arrow: @Composable (hidden: Int) -> Unit) {
+    Layout({ chips(); for (hidden in 1..count) arrow(hidden) }) { measurables, constraints ->
+        val g = gap.roundToPx()
+        val avail = constraints.maxWidth
+        val loose = Constraints(maxWidth = avail)
+        val chipPlaces = measurables.take(count).map { it.measure(loose) }
+        val arrows = measurables.drop(count)
+        val widest = arrows.lastOrNull()?.maxIntrinsicWidth(Int.MAX_VALUE) ?: 0
+        val fit = chipsThatFit(chipPlaces.map { it.width }, g, avail, widest).coerceAtLeast(1)
+        val hiddenCount = count - fit
+        val arrowPlace = if (hiddenCount > 0) arrows[hiddenCount - 1].measure(loose) else null
+        val h = maxOf(chipPlaces.take(fit).maxOfOrNull { it.height } ?: 0, arrowPlace?.height ?: 0)
+        layout(avail, h) {
+            var x = 0
+            chipPlaces.take(fit).forEach { it.placeRelative(x, (h - it.height) / 2); x += it.width + g }
+            arrowPlace?.placeRelative(x, (h - arrowPlace.height) / 2)
         }
     }
 }
