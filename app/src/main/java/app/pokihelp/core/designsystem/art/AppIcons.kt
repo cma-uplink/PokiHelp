@@ -55,6 +55,8 @@ enum class IconMeaning {
     Seasons,
     /** Train: the drills. */
     Train,
+    /** Rules guide: how battles work. */
+    Rules,
     /** Settings group: appearance. */
     Appearance,
     /** Settings group: the game data. */
