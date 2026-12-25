@@ -13,8 +13,11 @@ import java.time.LocalDate
 /** One day's live ladder ranks for one format: [day] is the day the site built them ("2026-12-22"), [ranks] id to rank. */
 data class RankSnapshot(val day: String, val ranks: Map<String, Int>)
 
-/** Live movers: rank changes since [since], the newest snapshot at least 7 days before [updated] (the live data's day). */
-data class LiveMovers(val since: String, val updated: String, val rows: List<MoverRow>)
+/**
+ * Live movers: rank changes since [since], the newest snapshot at least 7 days before [updated] (the live data's day). [base]
+ * is that snapshot's ranks, for the Usage rows' rank arrows (Wisp idea 10).
+ */
+data class LiveMovers(val since: String, val updated: String, val rows: List<MoverRow>, val base: Map<String, Int> = emptyMap())
 
 /** Live movers need a snapshot at least this many days older than the live data. */
 const val LIVE_MOVER_DAYS = 7L
@@ -102,5 +105,5 @@ fun liveMovers(current: LiveRankings, snapshots: List<RankSnapshot>): LiveMovers
     fun of(kind: Mover, order: Comparator<MoverRow>) = moved.filter { it.kind == kind }.sortedWith(order).take(MOVERS_PER_KIND)
     val rows = of(Mover.RISING, compareBy({ -it.delta }, { it.mon.rank })) + of(Mover.FALLING, compareBy({ it.delta }, { it.mon.rank })) +
         of(Mover.NEW, compareBy({ it.mon.rank }, { it.mon.id }))
-    return LiveMovers(base.day, current.updated, rows)
+    return LiveMovers(base.day, current.updated, rows, base.ranks)
 }

@@ -35,11 +35,15 @@ import app.pokihelp.feature.teams.TEAM_NAME_MAX_CHARS
  * One usage entry that resolves in the game data. [mover]: its Movers row when it has one (rising, falling or new).
  * [rankOnly]: the source gives ranks but no shares (live ladder data), so the row shows "#3" and never a made-up 0%.
  */
-data class UsageRow(val mon: UsageMon, val species: Species, val name: String, val mover: MoverRow?, val rankOnly: Boolean = false) {
+data class UsageRow(
+    val mon: UsageMon, val species: Species, val name: String, val mover: MoverRow?, val rankOnly: Boolean = false,
+    /** Wisp idea 10: the rank change since the base (a 7-day-old snapshot for live ranks, last month for Smogon); null hides it. */
+    val arrow: RankArrow? = null,
+) {
     val id: String get() = species.id
     /** What TalkBack hears for the whole row: "Rank 1, Sneasler, 41.4 percent, up 5.8 points"; rank-only rows stop after the name. */
     val spoken: String get() = listOfNotNull(
-        "Rank ${mon.rank}", name, if (rankOnly) null else percentText(mon.usage).removeSuffix("%").replace("<", "under ") + " percent",
+        "Rank ${mon.rank}", shownArrow(this)?.let(::arrowSpoken), name, if (rankOnly) null else percentText(mon.usage).removeSuffix("%").replace("<", "under ") + " percent",
         mover?.let { trendSpoken(it.kind, it.delta, it.places) },
     ).joinToString(", ")
 }
@@ -50,11 +54,11 @@ fun usageValueText(m: UsageMon, rankOnly: Boolean): String = if (rankOnly) "#${m
 /** [m]'s trend word with the Movers thresholds but not the Movers top-10 cap, so a small riser still says "Up 0.7". */
 fun trendOf(format: UsageFormat, m: UsageMon): MoverRow? = movers(format.copy(pokemon = listOf(m))).firstOrNull()
 
-/** Usage rows by rank; entries whose id is not in [data] are skipped (spec 10). */
-fun usageRows(format: UsageFormat, data: GameData): List<UsageRow> =
+/** Usage rows by rank; entries whose id is not in [data] are skipped (spec 10). [arrows]: each row's rank arrow by id. */
+fun usageRows(format: UsageFormat, data: GameData, arrows: Map<String, RankArrow> = emptyMap()): List<UsageRow> =
     format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).mapNotNull { m ->
         val sp = data.speciesById[m.id] ?: return@mapNotNull null
-        UsageRow(m, sp, displayName(sp), trendOf(format, m), format.rankOnly)
+        UsageRow(m, sp, displayName(sp), trendOf(format, m), format.rankOnly, arrows[m.id])
     }
 
 /** The trend from the first month a Pokémon was used; a later missing month (under the cutoff) counts as 0. Null under two months. */

@@ -11,6 +11,12 @@ import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.feature.teams.share.ShareIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -150,6 +156,9 @@ fun MetaScreen(
     var tab by rememberSaveable { mutableStateOf(0) }
     // Item 33: kept here, next to the tab, so the Usage search survives a visit to another tab.
     var usageQuery by rememberSaveable { mutableStateOf("") }
+    // Wisp idea 9: List or Tiers, kept here for the same reason.
+    var usageView by rememberSaveable { mutableStateOf(0) }
+    val say = { text: String -> scope.launch { snackbar.showResult(text, ResultKind.Failure) }; Unit }
     // Wisp idea 12: the Teams tab's With/Without filters, kept here for the same reason.
     var tourFilter by rememberSaveable(stateSaver = TourFilterSaver) { mutableStateOf(TourFilter()) }
     val lists = List(META_TABS.size) { rememberLazyListState() }
@@ -172,7 +181,7 @@ fun MetaScreen(
                     ) { scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) } }
                     MetaBody.LOAD_PROBLEM -> LoadProblem(lists[tab], checking, vm::onCheck)
                     MetaBody.NO_MONTHLY -> NoMonthly(lists[tab])
-                    MetaBody.USAGE -> UsageTab(s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage, usageQuery) { usageQuery = it }
+                    MetaBody.USAGE -> UsageTab(s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage, usageQuery, { usageQuery = it }, usageView, { usageView = it }, say)
                     MetaBody.MOVERS -> MoversTab(s!!, lists[1], moverContent, fontScale, checking, vm::onCheck, openUsage)
                     MetaBody.WATCHLIST -> WatchlistTab(vm, s!!, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
                 }
@@ -266,18 +275,37 @@ internal fun MetaLoadProblem(checking: Boolean, onCheck: () -> Unit, modifier: M
     }
 }
 
-/** Frame 50: the live top 20's sets are asked for here only (Q89); header, search, then the rows touching with a line between. */
+/**
+ * Frame 50: the live top 20's sets are asked for here only (Q89); header, the List · Tiers switch, then search and the rows
+ * touching with a line between, or the tiers (Wisp idea 9) with "Share tiers", that view's one gold action.
+ */
 @Composable
 private fun UsageTab(
     s: MetaState, data: GameData, list: LazyListState, fit: UsageRowFit, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
-    query: String, onQuery: (String) -> Unit,
+    query: String, onQuery: (String) -> Unit, view: Int, onView: (Int) -> Unit, onMessage: (String) -> Unit,
 ) {
     AskForTopSets(data, s.doubles)
     val rows = s.live?.rows ?: s.rows
     val shown = remember(rows, query) { filterRows(rows, query) }
+    val tiers = remember(rows) { tiersByRank(rows) }
+    val megaTypes = remember(data) { megaTypesByItem(data.species) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    // The arrows' base goes in the "?" sheet, so the rows stay one line.
+    val notes = listOfNotNull(arrowSince(s)?.let(::arrowNote))
     MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
         // The live credit their API rules ask for, in full, linked to their site; else the Smogon or Sample lines in the same spot.
-        item(key = "header") { s.live?.let { LiveRanksHeader(it.updated, s.doubles, checking, onCheck) } ?: UsageHeader(s, checking, onCheck) }
+        item(key = "header") {
+            s.live?.let { LiveRanksHeader(it.updated, s.doubles, checking, onCheck, notes) } ?: UsageHeader(s, checking, onCheck, second = usageSecondLine(s), notes = notes)
+        }
+        item(key = "view") { SegmentedControl(USAGE_VIEWS, view, onView, Capped.padding(top = Rhythm.block)) }
+        if (view == TIERS_VIEW) {
+            item(key = "tiers-head") { SectionLabel(TIERS_HEADING, Capped.padding(top = Rhythm.block, bottom = Rhythm.header)) }
+            items(tiers, key = { "tier-${it.name}" }) { t -> TierRow(t, data, megaTypes, onOpen, Capped.padding(bottom = Spacing.sm)) }
+            if (tiers.isNotEmpty()) item(key = "tiers-share") {
+                PixelButton(SHARE_TIERS, { sharing = true }, Capped.padding(top = Rhythm.block), icon = ShareIcons.image)
+            }
+            return@MetaList
+        }
         item(key = "search") {
             PixelSearchBar(query, onQuery, "Search ${rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header))
         }
@@ -289,6 +317,7 @@ private fun UsageTab(
             }
         }
     }
+    if (sharing) TierShareSheet(s, tiers, onMessage) { sharing = false }
 }
 
 /** Frame 51 over Smogon's months: the top riser as the hero (never repeated below), then Rising, Falling and New. */

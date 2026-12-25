@@ -39,10 +39,10 @@ import kotlin.coroutines.cancellation.CancellationException
 class ShareFileProvider : FileProvider()
 
 /** A sprite and whether it is pixel art (gen5, whole-number scale) or a HOME render (smooth). */
-private class Sprite(val bitmap: Bitmap, val pixel: Boolean)
+internal class Sprite(val bitmap: Bitmap, val pixel: Boolean)
 
 /** A slow network never holds the card back: a sprite not loaded by then draws the silhouette. */
-private const val SPRITE_TIMEOUT_MS = 4_000L
+internal const val SPRITE_TIMEOUT_MS = 4_000L
 
 /**
  * The team as a 1080 px wide card in the light or [dark] theme, [subLine] under the title (see [cardSubLine]). Off the main
@@ -87,10 +87,10 @@ suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: B
     }
 }
 
-private fun CardRect.toRect() = Rect(x, y, right, bottom)
+internal fun CardRect.toRect() = Rect(x, y, right, bottom)
 
 /** Hard pixel shadow, edge line and fill, with one-step corners: no rounding, no blur. */
-private fun steppedBox(c: Canvas, p: Paint, b: CardOp.Box) {
+internal fun steppedBox(c: Canvas, p: Paint, b: CardOp.Box) {
     val r = b.r
     fun cross(x: Int, y: Int, w: Int, h: Int, step: Int, color: Int) {
         p.color = color
@@ -127,7 +127,7 @@ internal fun shareSpriteUrls(spriteId: String, shiny: Boolean): List<String> =
 internal fun shareSpriteTries(spriteId: String, shiny: Boolean): List<String> =
     shareSpriteUrls(spriteId, shiny) + if (shiny) shareSpriteUrls(spriteId, false) else emptyList()
 
-private suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolean): Sprite? {
+internal suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolean): Sprite? {
     suspend fun get(url: String): Bitmap? = try {
         val request = ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).allowHardware(false).build()
         (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
@@ -145,7 +145,7 @@ private suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolea
 }
 
 /** Pixel sprites at the largest whole-number scale, unfiltered; HOME renders scaled to fit, smoothly; nothing -> the silhouette. */
-private fun drawSprite(c: Canvas, box: CardRect, sprite: Sprite?, silhouetteTint: Int) {
+internal fun drawSprite(c: Canvas, box: CardRect, sprite: Sprite?, silhouetteTint: Int) {
     val inner = Rect(box.x + 4, box.y + 4, box.right - 4, box.bottom - 4)
     if (sprite == null) {
         drawArt(c, SpriteSlotArt.silhouette, CardRect(box.x + box.w / 8, box.y + box.h / 8, box.w * 3 / 4, box.h * 3 / 4), silhouetteTint)
@@ -168,7 +168,7 @@ private fun drawSprite(c: Canvas, box: CardRect, sprite: Sprite?, silhouetteTint
 }
 
 /** [w] x [h] ARGB art drawn into [box] at the largest whole-number scale that fits, unfiltered, centred; [tint] recolours single-colour art. */
-private fun drawPixels(c: Canvas, argb: IntArray, w: Int, h: Int, box: CardRect, tint: Int?) {
+internal fun drawPixels(c: Canvas, argb: IntArray, w: Int, h: Int, box: CardRect, tint: Int?) {
     val bmp = Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
     val k = maxOf(1, minOf(box.w / w, box.h / h))
     val left = box.x + (box.w - w * k) / 2
@@ -199,7 +199,7 @@ internal fun staleShareFiles(dir: File, now: Long): List<File> {
  * Writes the card to a new file under `cacheDir/shared/` and opens the system share sheet. Throws [java.io.IOException]
  * when the write fails and [IllegalArgumentException] when the file can't be shared.
  */
-suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String) {
+suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String, chooser: String = "Share team picture") {
     val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "shared")
         staleShareFiles(dir, System.currentTimeMillis()).forEach { it.delete() }
@@ -210,7 +210,7 @@ suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(title, uri) }
-    context.startActivity(Intent.createChooser(send, "Share team picture"))
+    context.startActivity(Intent.createChooser(send, chooser))
 }
 
 /**
