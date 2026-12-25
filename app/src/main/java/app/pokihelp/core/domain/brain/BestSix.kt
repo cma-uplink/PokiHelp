@@ -11,11 +11,25 @@ const val SHORTLIST_PER_ROLE = 3
 const val BEAM_WIDTH = 12
 /** Enabler builds added to the shortlist when a must-have needs its drawback lifted. */
 const val SHORTLIST_ENABLERS = 6
+/** Slow members ([SLOW_BASE_SPEED]) added to the shortlist when a must-have sets Trick Room or is slow itself. */
+const val SHORTLIST_SLOW = 8
+/** Trick Room builds made for a slow must-have when the pool has fewer than this many setters; also how many are made. */
+const val SHORTLIST_TR_SETTERS = 3
+/** Team score points of [PickFit.rank] per member in the search (owner 2026-12-25: Best 6 uses the same fit as the picks). */
+const val BEST_SIX_FIT_WEIGHT = 1.0
+/** How many times the anchor's own [PickFit.rank] counts in a Build around search: its Speed decides the team's speed mode. */
+const val ANCHOR_FIT_WEIGHT = 3.0
+/** The most team score an Iron Ball may cost a fast member of a Trick Room Best 6 (it replaces the item it held). */
+const val IRON_BALL_GRADE_SLACK = 1.0
+/** Items a build relies on: an Iron Ball never replaces them (Mega Stones are checked apart). */
+val IRON_BALL_KEEPS = setOf("choiceband", "choicespecs", "choicescarf", "focussash")
 
 /**
  * Best 6 (spec 5.10): pool, precompute, shortlist, beam search, one-swap local search, then builds and items. With an anchor
  * (spec 2026-12-25) the anchor is always in, at slot 0, and the search maximises the grade plus [ANCHOR_WEIGHT] × [anchorSupport];
- * the result's score stays the plain grade.
+ * the result's score stays the plain grade. Every team the search weighs also adds each member's [pickFit] against the other
+ * members (owner 2026-12-25), the same fit the picks use: the speed mode the first members set (Trick Room, Tailwind or fast, or both),
+ * a fast member on a Trick Room team, a slow one on a fast team, Cloud Nine on a weather team, and weather setters that fight.
  */
 class BestSix(private val brain: DefaultTeamBrain) {
     private val data = brain.data
@@ -23,6 +37,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
 
     private class Entry(val e: PoolEntry, val m: Member, val solo: Double) {
         val num get() = m.species.num
+        /** The speed part of its [pickFit] rank ([speedFitRank]) per [SpeedPlan]; NaN until worked out. */
+        val speedRank = DoubleArray(SpeedPlan.entries.size) { Double.NaN }
     }
 
     fun run(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
@@ -34,13 +50,20 @@ class BestSix(private val brain: DefaultTeamBrain) {
         var evaluated = 0
         val target = options.anchor?.let { anchorTarget(data, it) }
         var anchor: Entry? = null
-        fun total(team: List<Entry>): Double {
-            evaluated++
-            val ms = team.map { it.m }
+        /** The grade, plus the anchor's support: what the team scores before its members' fit. */
+        fun base(team: List<Entry>, ms: List<Member>): Double {
             val plain = scorer.score(ms, explain = false).total
             val a = anchor ?: return plain
             val partners = team.filter { it !== a }.map { it.m }
             return plain + ANCHOR_WEIGHT * anchorSupport(a.m, partners, speedPlan(ms), data.typeChart, brain.doubles)
+        }
+        /** [base] plus the members' fit ([entryFit]); [onBase] hears the [base] alone, which tells when the fit kept a member. */
+        fun total(team: List<Entry>, onBase: ((Double) -> Unit)? = null): Double {
+            evaluated++
+            val ms = team.map { it.m }
+            val b = base(team, ms)
+            onBase?.invoke(b)
+            return b + BEST_SIX_FIT_WEIGHT * entryFit(team, ms, anchor)
         }
         val mustIds = options.mustInclude + listOfNotNull(target?.speciesId)
 
@@ -64,7 +87,9 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val fillCap = TEAM_SIZE - ownNums.size
         val capped = options.ownedOnly && fillCap > 0
         val fillFrom = if (capped) notOwned.filter { it !in base } else emptyList()
-        val pool = (own + entries(fillFrom, 0.15f, 0.22f) + entries(enablerVariants(mustIds, base + fillFrom), 0.22f, 0.25f)).toMutableList()
+        val fill = entries(fillFrom, 0.15f, 0.22f)
+        val variants = enablerVariants(mustIds, base + fillFrom) + trickRoomVariants(mustIds, own + fill, base + fillFrom)
+        val pool = (own + fill + entries(variants, 0.22f, 0.25f)).toMutableList()
         onProgress(0.3f)
         deadline = System.nanoTime() + options.budgetMs * 1_000_000
         if (pool.isEmpty()) return BestTeam(List(TEAM_SIZE) { TeamSlot() }, scorer.score(emptyList()), emptyList(), 0, false, 0)
@@ -82,6 +107,12 @@ class BestSix(private val brain: DefaultTeamBrain) {
         anchor = target?.let { t -> anchorEntry(t, bySolo) }
         val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id } }).distinctBy { it.num }.take(TEAM_SIZE)
         short += must
+        // A Trick Room start (a must-have that sets it, or a slow one): slow partners and setters to build it from, which the
+        // best-solo list is short of.
+        if (must.any { Role.TRICK_ROOM in it.m.roles || it.m.slow }) {
+            short += bySolo.filter { it.m.slow }.take(SHORTLIST_SLOW)
+            short += bySolo.filter { Role.TRICK_ROOM in it.m.roles }.take(SHORTLIST_TR_SETTERS)
+        }
         if (capped) short += bySolo.filter { it.num in ownNums } // every owned species has to fit in the six
         val list = short.toList()
         val index = list.withIndex().associate { it.value to it.index }
@@ -109,22 +140,33 @@ class BestSix(private val brain: DefaultTeamBrain) {
         for (c in bySolo) { if (team.size >= TEAM_SIZE) break; if (fits(team, c)) team += c } // timed out mid-beam: fill by solo value
         var best = total(team)
 
-        // 5. Local search: best improving single swap, repeated
+        // 5. Local search: best improving single swap, repeated. The last full pass also keeps, per place, the best [base] of a
+        // swap: a member whose place a swap would score higher without the fit was kept by its fit with the team.
         onProgress(0.8f)
+        var keptByFit = BooleanArray(team.size)
         while (!timedOut) {
             checkCancel()
             var swap: Triple<Int, Entry, Double>? = null
+            val bestBase = DoubleArray(team.size) { Double.NEGATIVE_INFINITY }
             for (i in team.indices) {
                 if (team[i] in must) continue
                 val rest = team.filterIndexed { j, _ -> j != i }
+                val note: (Double) -> Unit = { b -> if (b > bestBase[i]) bestBase[i] = b }
                 for (c in list) {
                     if (!fits(rest, c)) continue
-                    val v = total(rest + c)
+                    val v = total(rest + c, note.takeIf { c !== team[i] })
                     if (v > best + 1e-9 && (swap == null || v > swap.third)) swap = Triple(i, c, v)
                 }
                 if (timeUp()) { timedOut = true; break }
             }
-            val s = swap ?: break
+            if (timedOut) break
+            val s = swap
+            if (s == null) {
+                var now = 0.0
+                total(team) { now = it }
+                keptByFit = BooleanArray(team.size) { bestBase[it] > now + 1e-9 }
+                break
+            }
             team[s.first] = s.second
             best = s.third
         }
@@ -137,7 +179,20 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val slots = team.indices.map { i ->
             val c = team[i].e.candidate
             if (c.source != BuildSource.PROPOSED) c.slot
-            else brain.builds.propose(slotWithSpecies(TeamSlot(item = stone.takeIf { i == anchorAt }), team[i].m.species), members.filterIndexed { j, _ -> j != i }).slot.also { s -> brain.member(s)?.let { members[i] = it } }
+            else {
+                // A team-context build that adds or drops Trick Room or Tailwind changes the speed mode the six were picked for:
+                // it is kept only when the team scores at least as well with it, its fit counted ([teamFit]).
+                val built = brain.builds.propose(slotWithSpecies(TeamSlot(item = stone.takeIf { i == anchorAt }), team[i].m.species), members.filterIndexed { j, _ -> j != i }).slot
+                val m = brain.member(built)
+                val searched = c.slot.copy(item = stone.takeIf { i == anchorAt } ?: c.slot.item)
+                fun with(x: Member) = members.mapIndexed { j, o -> if (j == i) x else o }.let { scorer.score(it, explain = false).total + BEST_SIX_FIT_WEIGHT * teamFit(it) }
+                val modeChanged = m != null && SPEED_MODE_ROLES.any { (it in team[i].m.roles) != (it in m.roles) }
+                when {
+                    m == null -> searched
+                    modeChanged && with(m) < with(team[i].m) - 1e-9 -> searched
+                    else -> built.also { members[i] = m }
+                }
+            }
         }
         // Owned-build items are fixed; so is a Mega anchor's stone, and then no other slot keeps a Mega Stone. The Megas are the
         // ones the search scored: a member it scored as a Mega keeps that stone, and no other member gets one.
@@ -148,7 +203,10 @@ class BestSix(private val brain: DefaultTeamBrain) {
             team[i].e.candidate.slot.item?.takeIf { it in brain.megaStones && fixed.values.none { v -> v in brain.megaStones } }?.let { i to it }
         }
         val noStone = team.indices.filterTo(HashSet()) { !team[it].m.isMega }
-        val (withItems, itemNotes) = brain.items.assign(slots, fixed + listOfNotNull(megaStone), noStone)
+        val (assigned, assignedNotes) = brain.items.assign(slots, fixed + listOfNotNull(megaStone), noStone)
+        val ball = ironBall(assigned, fixed.keys)
+        val withItems = ball?.let { i -> assigned.mapIndexed { j, s -> if (j == i) s.copy(item = IRON_BALL) else s } } ?: assigned
+        val itemNotes = if (ball == null) assignedNotes else assignedNotes - ball
         val finalMembers = withItems.map { brain.member(it)!! }
         val score = scorer.score(finalMembers)
         val plan = speedPlan(finalMembers)
@@ -162,11 +220,106 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val own = activeDrawback(m, finalMembers, brain.doubles)?.let { d -> scoreLines.firstOrNull { it.key == "drawback:${m.id}:${d.ability}" } }
             val lifts = enablerReasons(m, finalMembers, brain.doubles).filter { withAnchor.none { a -> a.key == "anchor:enabler" } }
             val diff = diffReasons(without, score, 3).filterNot { it.key.startsWith("drawback:") }
-            val reasons = (listOfNotNull(own) + lifts + diff.ifEmpty { brain.highlights(m) } + team[i].e.notes + itemNotes[i].orEmpty()).take(3)
+            val fit = speedFitLines(finalMembers, i, keptByFit.getOrElse(i) { false } || i == ball)
+            val rest = (listOfNotNull(own) + lifts + diff.ifEmpty { brain.highlights(m) } + team[i].e.notes + itemNotes[i].orEmpty()).filter { r -> fit.none { it.text == r.text } }
+            val reasons = (fit + rest).take(3)
             MemberPick(i, team[i].e.candidate.copy(slot = withItems[i]), reasons, withAnchor)
         }
         onProgress(1f)
         return BestTeam(withItems, score, picks, picks.count { !it.candidate.owned }, timedOut, evaluated)
+    }
+
+    /**
+     * [teamFit] for the search: a member's speed part is kept per plan on its entry and only a member whose ability touches the
+     * weather reads the others ([weatherFitRank]), so most members cost a lookup. The [anchor]'s own fit counts [ANCHOR_FIT_WEIGHT]
+     * times: the team is built around it, so its Speed sets the mode (a slow anchor wants Trick Room, a fast one a fast mode) rather
+     * than five partners outvoting it.
+     */
+    private fun entryFit(team: List<Entry>, ms: List<Member>, anchor: Entry?): Double {
+        if (ms.size < 2) return 0.0
+        val counts = PlanCounts.of(ms)
+        var sum = 0.0
+        for (i in ms.indices) {
+            val m = ms[i]
+            val plan = (counts - m).plan
+            val cache = team[i].speedRank
+            // Slow Start halves its Speed for its first five turns: until a partner lifts it, it fits the plan at half Speed.
+            val halved = m.drawback?.halfAtkSpe == true && activeDrawback(m, ms, brain.doubles) != null
+            val speed = if (halved) speedFitRank(plan, m, m.planSpeed / 2)
+            else cache[plan.ordinal].takeUnless { it.isNaN() } ?: speedFitRank(plan, m).also { cache[plan.ordinal] = it }
+            val rank = if (m.weatherNeutral) speed else speed + weatherFitRank(data, ms.filterIndexed { j, _ -> j != i }, m)
+            sum += if (team[i] === anchor) ANCHOR_FIT_WEIGHT * rank else rank
+        }
+        return sum
+    }
+
+    /** Each member's [pickFit] rank against the other members, summed: the fit part of every team the search weighs. */
+    private fun teamFit(ms: List<Member>): Double {
+        if (ms.size < 2) return 0.0
+        var sum = 0.0
+        for (i in ms.indices) sum += pickFit(data, ms.filterIndexed { j, _ -> j != i }, ms[i]).rank
+        return sum
+    }
+
+    /**
+     * Member [i]'s speed-mode line for its reasons, when the fit decided it ([decided]: a swap scored higher without the fit, or the
+     * search gave it an Iron Ball): its first good [pickFit] note ("Slow: moves first under Trick Room", "Iron Ball halves its Speed
+     * for Trick Room", "Fast option for when Trick Room ends"), and for an Iron Ball on a Flying type or Levitate user the line that
+     * it is grounded. Empty otherwise.
+     */
+    private fun speedFitLines(ms: List<Member>, i: Int, decided: Boolean): List<Reason> {
+        if (!decided) return emptyList()
+        val notes = pickFit(data, ms.filterIndexed { j, _ -> j != i }, ms[i]).notes
+        val line = notes.firstOrNull { it.key in SPEED_FIT_LINES } ?: return emptyList()
+        return listOf(line) + notes.filter { line.key == "fit:ironball" && it.key == "fit:grounded" }
+    }
+
+    /**
+     * The place whose item becomes an [IRON_BALL] (owner 2026-12-25), or null: a member too fast for the Trick Room team the other
+     * five make ([pickPlan]; not a dual team's fast option) whose item no set relies on ([IRON_BALL_KEEPS], a Mega Stone, a saved
+     * build's or a Mega anchor's in [fixed]), when no one holds an Iron Ball, the grade drops at most [IRON_BALL_GRADE_SLACK] and the
+     * team's fit gains more than the grade loses. The one that gains most.
+     */
+    internal fun ironBall(slots: List<TeamSlot>, fixed: Set<Int>): Int? {
+        if (IRON_BALL !in data.itemsById || slots.any { it.item == IRON_BALL }) return null
+        val ms = slots.map { brain.member(it)!! }
+        val grade = scorer.score(ms, explain = false).total
+        val fit = teamFit(ms)
+        return ms.indices.mapNotNull { i ->
+            val m = ms[i]
+            val item = slots[i].item
+            if (i in fixed || m.isMega || item in brain.megaStones || item in IRON_BALL_KEEPS) return@mapNotNull null
+            if (m.form.baseStats.spe < TRICK_ROOM_TOO_FAST || pickPlan(ms.filterIndexed { j, _ -> j != i }) != SpeedPlan.TRICK_ROOM) return@mapNotNull null
+            val balled = brain.member(slots[i].copy(item = IRON_BALL)) ?: return@mapNotNull null
+            val trial = ms.mapIndexed { j, o -> if (j == i) balled else o }
+            val dGrade = scorer.score(trial, explain = false).total - grade
+            val gain = dGrade + BEST_SIX_FIT_WEIGHT * (teamFit(trial) - fit)
+            if (dGrade < -IRON_BALL_GRADE_SLACK || gain <= 1e-9) null else i to gain
+        }.maxByOrNull { it.second }?.first
+    }
+
+    /**
+     * Trick Room builds for a slow must-have (the anchor or a must-have at or under [SLOW_BASE_SPEED]) when the pool's
+     * own builds hold fewer than [SHORTLIST_TR_SETTERS] setters: one proposed build per best-solo pool species that learns Trick
+     * Room, made keeping that move, [SHORTLIST_TR_SETTERS] at most. Without them a pool with no setter (builds made with no team)
+     * could never give a slow anchor its Trick Room. Built before the search clock starts.
+     */
+    private fun trickRoomVariants(mustIds: Collection<String>, own: List<Entry>, base: List<PoolEntry>): List<PoolEntry> {
+        if (own.none { it.m.id in mustIds && it.m.slow } || own.count { Role.TRICK_ROOM in it.m.roles } >= SHORTLIST_TR_SETTERS) return emptyList()
+        val solo = own.groupBy { it.m.id }.mapValues { (_, es) -> es.maxOf { it.solo } }
+        val owned = brain.ownedIds
+        return base.map { it.candidate.speciesId }.distinct().filter { it !in mustIds }
+            .mapNotNull { id -> data.speciesById[id]?.takeIf { TRICK_ROOM_MOVE in it.learnset } }
+            .sortedWith(compareBy({ -(solo[it.id] ?: 0.0) }, { it.id }))
+            .asSequence()
+            .take(SHORTLIST_TR_SETTERS * TR_VARIANT_TRIES)
+            .mapNotNull { species ->
+                val start = slotWithSpecies(TeamSlot(), species).copy(moves = listOf(TRICK_ROOM_MOVE, null, null, null))
+                val slot = brain.builds.propose(start, emptyList()).slot
+                if (TRICK_ROOM_MOVE !in slot.moves) null else PoolEntry(Candidate(slot, species.id in owned, BuildSource.PROPOSED), emptyList())
+            }
+            .take(SHORTLIST_TR_SETTERS)
+            .toList()
     }
 
     /**
@@ -202,3 +355,13 @@ class BestSix(private val brain: DefaultTeamBrain) {
         return Entry(PoolEntry(pick.e.candidate.copy(slot = slot), pick.e.notes), m, brain.soloValue(m))
     }
 }
+
+/** Roles that set a Best 6's speed mode: a team-context build that adds or drops one must not cost the team score (step 6). */
+private val SPEED_MODE_ROLES = listOf(Role.TRICK_ROOM, Role.TAILWIND)
+
+private const val TRICK_ROOM_MOVE = "trickroom"
+/** Species tried per Trick Room build kept: a build may still drop the move for better ones. */
+private const val TR_VARIANT_TRIES = 3
+
+/** [pickFit] notes a Best 6 member's reasons show when its fit decided it: the speed mode it fits, or its Iron Ball. */
+private val SPEED_FIT_LINES = setOf("fit:slow", "fit:ironball", "fit:backup", "fit:fast", "fit:second")
