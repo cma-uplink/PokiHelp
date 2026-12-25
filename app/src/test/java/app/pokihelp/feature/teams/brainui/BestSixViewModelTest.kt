@@ -126,11 +126,13 @@ class BestSixViewModelTest {
         val vm = BestSixViewModel(flowOf(stub), flowOf(CollectionState(owned)), store, newId = { "t${++n}" })
         vm.build()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
-        val opened = mutableListOf<String>()
+        val opened = java.util.Collections.synchronizedList(mutableListOf<String>())
         vm.save { opened += it }
         withTimeout(5_000) { vm.savedId.first { it != null } }
         vm.save { opened += it }
-        assertEquals(listOf("t1", "t1"), opened)
+        // The first save's callback can run after the second's: wait for both, not for the order.
+        withTimeout(5_000) { while (opened.size < 2) delay(5) }
+        assertEquals(listOf("t1", "t1"), opened.toList())
         assertEquals(1, store.teams.first().teams.size)
         vm.build()
         assertEquals(null, vm.savedId.value)
