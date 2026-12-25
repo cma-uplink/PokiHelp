@@ -19,6 +19,9 @@ data class PickFit(val notes: List<Reason>, val rank: Double) {
     }
 }
 
+/** An Iron Ball on a Flying type or Levitate user: a warning, it loses its Ground immunity. */
+val GROUNDED_NOTE = Reason("fit:grounded", "Iron Ball grounds it: Ground moves now hit", 0.0, Tone.WARN)
+
 private val CLASH_KEYS = setOf("fit:toofast", "fit:slowteam", "fit:clash", "fit:negate", "fit:negated", "fit:weather")
 
 /** How far a pick that fits the speed plan rises, and how far a Trick Room setter on a fast team drops (team score points). */
@@ -81,7 +84,7 @@ value class PlanCounts private constructor(private val packed: Int) {
 fun pickFit(data: GameData, others: List<Member>, pick: Member, plan: SpeedPlan = pickPlan(others)): PickFit {
     val weather = weatherFit(data, others, pick)
     val speed = speedFit(plan, pick)
-    val grounded = if (pick.ironBall && pick.airborne) Reason("fit:grounded", "Iron Ball grounds it: Ground moves now hit", 0.0, Tone.WARN) else null
+    val grounded = GROUNDED_NOTE.takeIf { pick.ironBall && pick.airborne }
     val notes = (listOfNotNull(weather?.first) + speed.notes + listOfNotNull(grounded)).distinctBy { it.text }.take(2)
     return PickFit(notes, (weather?.second ?: 0.0) + speed.rank)
 }
@@ -105,7 +108,7 @@ private fun speedFit(plan: SpeedPlan, pick: Member, spe: Int = pick.planSpeed): 
     fun drop(points: Int) = -minOf(SPEED_RANK_MAX, points * SPEED_RANK_PER_POINT) * share
     // An Iron Ball that brings a Pokémon down to Trick Room speed says so instead of "Slow".
     val ball = pick.ironBall && pick.form.baseStats.spe > SLOW_BASE_SPEED
-    val ballNote = Reason("fit:ironball", "Iron Ball halves its Speed for Trick Room", 0.0, Tone.GOOD)
+    val ballNote = Reason("fit:ironball", IRON_BALL_LINE, 0.0, Tone.GOOD)
     val slowNote = if (ball) ballNote else Reason("fit:slow", "Slow: moves first under Trick Room", 0.0, Tone.GOOD)
     return when (plan) {
         SpeedPlan.TRICK_ROOM -> when {

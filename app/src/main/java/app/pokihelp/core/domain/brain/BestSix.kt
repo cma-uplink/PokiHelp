@@ -288,8 +288,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
         return ms.indices.mapNotNull { i ->
             val m = ms[i]
             val item = slots[i].item
-            if (i in fixed || m.isMega || item in brain.megaStones || item in IRON_BALL_KEEPS) return@mapNotNull null
-            if (m.form.baseStats.spe < TRICK_ROOM_TOO_FAST || pickPlan(ms.filterIndexed { j, _ -> j != i }) != SpeedPlan.TRICK_ROOM) return@mapNotNull null
+            if (i in fixed || !ironBallFits(m, item, brain.megaStones)) return@mapNotNull null
+            if (pickPlan(ms.filterIndexed { j, _ -> j != i }) != SpeedPlan.TRICK_ROOM) return@mapNotNull null
             val balled = brain.member(slots[i].copy(item = IRON_BALL)) ?: return@mapNotNull null
             val trial = ms.mapIndexed { j, o -> if (j == i) balled else o }
             val dGrade = scorer.score(trial, explain = false).total - grade
