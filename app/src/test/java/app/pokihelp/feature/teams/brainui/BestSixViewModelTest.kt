@@ -7,7 +7,9 @@ import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.BestSixOptions
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
@@ -136,6 +138,58 @@ class BestSixViewModelTest {
         assertEquals(1, store.teams.first().teams.size)
         vm.build()
         assertEquals(null, vm.savedId.value)
+    }
+
+    @Test fun buildPassesTheAnchor() = runBlocking {
+        val profile = AnchorProfile("garchomp", null, emptyList(), emptyList(), listOf("Fake Out"))
+        var asked: BestSixOptions? = null
+        val recording = object : TeamBrain by stub {
+            override fun anchorProfile(speciesId: String) = profile.takeIf { speciesId == "garchomp" }
+            override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
+                asked = options
+                return stub.bestSix(options, checkCancel, onProgress)
+            }
+        }
+        val vm = vm(recording)
+        assertEquals(null, vm.anchor.value)
+        vm.setAnchor("garchomp")
+        assertEquals("garchomp", vm.anchor.value)
+        assertEquals(profile, withTimeout(5_000) { vm.profile.first { it != null } })
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals("garchomp", asked?.anchor)
+        // Without… and Keep… keep building around it.
+        vm.rebuildWithout(setOf("incineroar"))
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals("garchomp", asked?.anchor)
+    }
+
+    @Test fun savedNameSaysBuiltAround() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        val vm = BestSixViewModel(flowOf(stub), flowOf(CollectionState(owned)), store, newId = { "new" }, initialAnchor = "garchomp", nameOf = { displayName(data, it) })
+        assertEquals("garchomp", vm.anchor.value)
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        vm.save { }
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.isNotEmpty() } }.teams.single()
+        assertEquals("Built around Garchomp", saved.name)
+    }
+
+    @Test fun clearingTheAnchorGoesBackToBestSix() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        val slow = Slow(stub).apply { release.countDown() }
+        val vm = BestSixViewModel(flowOf(slow), flowOf(CollectionState(owned)), store, newId = { "new" }, initialAnchor = "garchomp", nameOf = { displayName(data, it) })
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        vm.setAnchor(null)
+        assertEquals(null, vm.anchor.value)
+        assertEquals(BestSixState.Idle, vm.state.value)
+        assertEquals(null, vm.profile.value)
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(null, slow.options?.anchor)
+        vm.save { }
+        assertEquals(BEST_SIX_NAME, withTimeout(5_000) { store.teams.first { it.teams.isNotEmpty() } }.teams.single().name)
     }
 
     @Test fun aBrainErrorFailsWithoutCrashing() = runBlocking {

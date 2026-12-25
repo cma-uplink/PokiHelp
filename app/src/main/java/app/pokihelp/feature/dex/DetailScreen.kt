@@ -87,6 +87,7 @@ fun DetailScreen(
     modifier: Modifier = Modifier,
     onOpenCounters: (String) -> Unit = {},
     onOpenAbility: ((String) -> Unit)? = null, // J5: the ability page; null keeps the sheet
+    onBuildAround: ((String) -> Unit)? = null, // Best 6 around this species; null hides the Stats tab's button
 ) {
     if (speciesId !in data.speciesById) {
         DetailTabRequest.take(speciesId) // a request for an unknown page must not linger
@@ -130,6 +131,8 @@ fun DetailScreen(
         onMessage = onMessage,
         onOpenCounters = { onOpenCounters(state.species.id) },
         onOpenAbility = onOpenAbility,
+        // Only a Pokémon a team can hold (legal, not a battle-only forme); a Mega passes its own id and the brain maps it.
+        onBuildAround = onBuildAround?.takeIf { canBuildAround(state.species) }?.let { open -> { open(state.species.id) } },
     )
     if (comparePicker) {
         val roster = remember(data, state.species.id) { compareRoster(data, exclude = state.species.id) }
@@ -157,6 +160,7 @@ fun DetailContent(
     onMessage: (String) -> Unit = {},
     onOpenCounters: () -> Unit = {},
     onOpenAbility: ((String) -> Unit)? = null,
+    onBuildAround: (() -> Unit)? = null,
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -202,7 +206,7 @@ fun DetailContent(
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
         item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
+            DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading) } }
             DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
             DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }

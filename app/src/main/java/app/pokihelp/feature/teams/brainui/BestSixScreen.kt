@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +60,10 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.TitleInTopBar
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
@@ -71,14 +76,31 @@ import app.pokihelp.ui.LocalAppContainer
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** H10, route BEST_SIX: the strongest team from the Pokémon you have, and why (spec 8.5). */
+/**
+ * H10, route BEST_SIX: the strongest team from the Pokémon you have, and why (spec 8.5). With an anchor ([around] from the route, or
+ * picked here) it is Build around (spec 2026-12-25): the team keeps that Pokémon and its profile shows before the build.
+ */
 @Composable
-fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection: () -> Unit) {
+fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection: () -> Unit, around: String? = null) {
     val container = LocalAppContainer.current
     val vm: BestSixViewModel = viewModel(
         key = "bestsix-${data.dataVersion}",
-        factory = viewModelFactory { initializer { BestSixViewModel(container.brainHub.brains(data), container.collection.state, container.teams) } },
+        factory = viewModelFactory {
+            initializer {
+                BestSixViewModel(
+                    container.brainHub.brains(data), container.collection.state, container.teams,
+                    initialAnchor = around?.takeIf { it in data.speciesById }, nameOf = { displayName(data, it) },
+                )
+            }
+        },
     )
+    val anchor by vm.anchor.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    TitleInTopBar(bestSixTitle(anchor))
+    if (anchor != null) HelpInTopBar(BuildAroundHelp)
+    // Picked here from Best 6: Back goes back to Best 6. Opened around a Pokémon (the Pokémon page): Back leaves as usual.
+    BackHandler(enabled = anchor != null && around == null) { vm.setAnchor(null) }
     val state by vm.state.collectAsStateWithLifecycle()
     val owned by vm.ownedCount.collectAsStateWithLifecycle()
     val ownedOnly by vm.ownedOnly.collectAsStateWithLifecycle()
@@ -101,15 +123,24 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = barPad + Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            val idle = phase == BestSixPhase.IDLE || phase == BestSixPhase.FAILED
+            val pick = anchor
+            if (pick != null) {
+                // Build around: the anchor first, then (before a build) what it brings, its limits and what partners should bring.
+                AnchorCard(data, pick) { choosing = true }
+                val p = profile
+                if (idle && p != null) AnchorProfileSections(p)
+            }
             // With nothing owned the "No Pokémon yet" state below is the one empty state.
-            if ((phase == BestSixPhase.IDLE || phase == BestSixPhase.FAILED) && owned != 0) EmptyState(BittoPose.Idle, "Build the strongest team you can", BEST_SIX_INTRO)
+            else if (idle && owned != 0) EmptyState(BittoPose.Idle, "Build the strongest team you can", BEST_SIX_INTRO)
             else Text(BEST_SIX_INTRO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val count = owned
             // With nothing marked the switch has nothing to limit, so it waits until there is.
             if (count != 0) OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
+            if (pick == null && idle) BuildAroundRow { choosing = true }
             when {
-                // Once a team is built the big empty state would push it down: one line says where the six came from.
-                count == 0 && phase != BestSixPhase.IDLE && phase != BestSixPhase.FAILED -> ReasonLine(Reason("none-marked", NO_OWNED_LINE))
+                // Once a team is built (or a profile fills the page) the big empty state would push it down: one line says where the six came from.
+                count == 0 && (!idle || pick != null) -> ReasonLine(Reason("none-marked", NO_OWNED_LINE))
                 count == 0 -> EmptyState(BittoPose.Searching, NO_OWNED_TITLE, NO_OWNED_BODY) {
                     PixelButton("My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary, spokenText = "Open My Pokémon")
                 }
@@ -126,7 +157,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 }
                 else -> {
                     if (s is BestSixState.Failed) BrainUnavailable()
-                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, onPick = { picking = it })
+                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, anchored = anchor != null, onPick = { picking = it })
                 }
             }
         }
@@ -144,9 +175,14 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     }
     val done = (state as? BestSixState.Done)?.team
     val mode = picking
-    if (mode != null && done != null) MemberPickSheet(mode, done, data, onDismiss = { picking = null }) { ids ->
+    if (mode != null && done != null) MemberPickSheet(mode, done, data, anchored = anchor != null, onDismiss = { picking = null }) { ids ->
         picking = null
         if (mode == PickMode.WITHOUT) vm.rebuildWithout(ids) else vm.rebuildKeeping(ids)
+    }
+    // One picker for Best 6's "Build around a Pokémon" and the anchor's Change: every legal Pokémon, Mega forms too.
+    if (choosing) {
+        val roster = remember(data) { calcRoster(data) }
+        SpeciesPickerSheet(roster, { id -> choosing = false; vm.setAnchor(id) }, { choosing = false })
     }
 }
 
@@ -183,7 +219,7 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = Sectio
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, onPick: (PickMode) -> Unit) {
+private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, anchored: Boolean, onPick: (PickMode) -> Unit) {
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
         if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
@@ -194,11 +230,11 @@ private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, onPick: 
     if (LocalWidthClass.current == WidthClass.Expanded) {
         members.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                pair.forEach { MemberCard(it, team, data, Modifier.weight(1f)) }
+                pair.forEach { MemberCard(it, team, data, anchored, Modifier.weight(1f)) }
                 if (pair.size == 1) Box(Modifier.weight(1f))
             }
         }
-    } else members.forEach { MemberCard(it, team, data) }
+    } else members.forEach { MemberCard(it, team, data, anchored) }
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         PixelButton("Try without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"), spokenText = "Try again without…")
@@ -213,7 +249,7 @@ private fun seconds(ms: Long) = String.format(Locale.ROOT, "%.1f", ms / 1000.0)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifier: Modifier = Modifier) {
+private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, anchored: Boolean, modifier: Modifier = Modifier) {
     val slot = team.slots.getOrNull(pick.slotIndex) ?: pick.candidate.slot
     val species = slot.speciesId?.let(data.speciesById::get) ?: return
     val t = MaterialTheme.pokiType
@@ -223,22 +259,26 @@ private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifie
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
+                    // The engine keeps the anchor in slot 0.
+                    if (anchored && pick.slotIndex == 0) YourPickTag()
                     if (!pick.candidate.owned) NotOwnedTag()
                 }
                 pick.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         Text(buildSummary(slot, data), style = t.body)
-        ReasonList(pick.reasons, max = 3)
+        // A partner says first why it suits the anchor ("Covers its Ice weakness"), then what it adds to the team.
+        ReasonList(memberReasons(pick), max = 3)
     }
 }
 
 /** Multi-select of the six: leave them out ("Try again without…") or keep them ("Keep and rebuild"). */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun MemberPickSheet(mode: PickMode, team: BestTeam, data: GameData, onDismiss: () -> Unit, onBuild: (Set<String>) -> Unit) {
+private fun MemberPickSheet(mode: PickMode, team: BestTeam, data: GameData, anchored: Boolean, onDismiss: () -> Unit, onBuild: (Set<String>) -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val ids = remember(team) { team.slots.mapNotNull { it.speciesId } }
+    // The anchor (slot 0) always stays, so it is never offered to leave out or to keep.
+    val ids = remember(team, anchored) { team.slots.mapNotNull { it.speciesId }.let { if (anchored) it.drop(1) else it } }
     PixelBottomSheet(onDismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
