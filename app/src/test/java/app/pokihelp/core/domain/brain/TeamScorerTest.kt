@@ -59,6 +59,35 @@ class TeamScorerTest {
         assertEquals("No speed control", part(none, Part.SPEED_CONTROL).reasons.single().text)
     }
 
+    @Test fun speedPlanReadsTheSettersAndTheSlowMembers() {
+        fun plan(vararg slots: TeamSlot) = speedPlan(slots.map { b.member(it)!! })
+        assertEquals(SpeedPlan.TRICK_ROOM, plan(mon("hatterene", "trickroom"), mon("torkoal", "heatwave")))
+        assertEquals(SpeedPlan.NONE, plan(mon("hatterene", "trickroom"), mon("garchomp", "earthquake"))) // one slow member: no plan yet
+        assertEquals(SpeedPlan.TAILWIND, plan(mon("whimsicott", "tailwind"), mon("torkoal", "heatwave"), mon("kingambit", "ironhead")))
+        assertEquals(SpeedPlan.NONE, plan(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("whimsicott", "tailwind"))) // mixed
+        assertEquals(SpeedPlan.NONE, plan(mon("garchomp", "earthquake"), mon("torkoal", "heatwave")))
+    }
+
+    @Test fun underTrickRoomOnlyTrickRoomCounts() {
+        // Spec 2026-12-24: Icy Wind makes the foe slower, so under Trick Room it moves first. It used to bring the part to full (12).
+        val icy = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("spiritomb", "icywind")))
+        assertEquals(9.0, part(icy, Part.SPEED_CONTROL).points, 1e-9)
+        assertTrue(part(icy, Part.SPEED_CONTROL).reasons.any { it.text == "Icy Wind: Spiritomb, no help under Trick Room" && it.tone == Tone.INFO })
+        assertTrue(part(icy, Part.SPEED_CONTROL).reasons.none { it.text == "Icy Wind: Spiritomb" })
+        // A second setter is the backup: half its credit, as any second source.
+        val backup = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("farigiraf", "trickroom")))
+        assertEquals(12.0, part(backup, Part.SPEED_CONTROL).points, 1e-9)
+        // Choice Scarf works against it too.
+        val scarf = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave", item = "choicescarf")))
+        assertEquals(9.0, part(scarf, Part.SPEED_CONTROL).points, 1e-9)
+        // Under Tailwind every other source still counts: Icy Wind is the second way.
+        val tailwind = b.score(six(mon("whimsicott", "tailwind"), mon("spiritomb", "icywind")))
+        assertEquals(12.0 * minOf(1.0, ONE_SOURCE * 1.0 + 0.5 * 0.6), part(tailwind, Part.SPEED_CONTROL).points, 1e-9)
+        // The checklist reads the same rule.
+        val check = b.checklist(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("spiritomb", "icywind"))).first { it.kind == CheckKind.SPEED_CONTROL }
+        assertEquals("Trick Room: Hatterene", check.text)
+    }
+
     @Test fun protectNeedForThreeAndSix() {
         val three = b.score(six(mon("garchomp", "protect"), mon("incineroar"), mon("kingambit")))
         assertEquals(2.5, part(three, Part.PROTECT).points, 1e-9) // need 2, one has it
