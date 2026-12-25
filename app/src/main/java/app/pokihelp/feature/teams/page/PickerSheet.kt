@@ -59,18 +59,21 @@ internal class PickerControls(
 /**
  * The frame of the team editor's pickers (html 137, 137b): search and Filters on one row, the Order row (hidden while the list is
  * scrolled), an optional clear action, then the list in [sections] under their headers. [top] shows first while the query is blank; [note] sits under a section's header.
+ * [pinned] sits between the controls and the list and stays in view while the list scrolls (the list's top line is its divider).
  */
 @Composable
 internal fun <T> SetPickerSheet(
     title: String, controls: PickerControls, sections: List<Pair<String?, List<T>>>, key: (T) -> String, empty: String, onDismiss: () -> Unit,
-    clear: Pair<String, () -> Unit>? = null, onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {}, row: @Composable (T) -> Unit,
-) = PixelBottomSheet(onDismiss, title = title) { PickerSheetBody(controls, sections, key, empty, clear, onClearFilters, top, note, row) }
+    clear: Pair<String, () -> Unit>? = null, onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {},
+    pinned: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
+) = PixelBottomSheet(onDismiss, title = title) { PickerSheetBody(controls, sections, key, empty, clear, onClearFilters, top, note, pinned, row) }
 
 /** The sheet's content without the sheet, so a preview can show it. */
 @Composable
 internal fun <T> ColumnScope.PickerSheetBody(
     controls: PickerControls, sections: List<Pair<String?, List<T>>>, key: (T) -> String, empty: String,
-    clear: Pair<String, () -> Unit>? = null, onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {}, row: @Composable (T) -> Unit,
+    clear: Pair<String, () -> Unit>? = null, onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {},
+    pinned: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -108,6 +111,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
         }
         clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
     }
+    Column(Modifier.padding(horizontal = 16.dp), content = pinned)
     // No fillMaxHeight: the sheet's own content decides how tall it is.
     LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         item(key = "picker:line") { Box1dp(c.outline) }
