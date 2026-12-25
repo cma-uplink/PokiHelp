@@ -269,9 +269,10 @@ internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspe
     )) { asking = false }
 }
 
-/** The ways to share a team: copy, text, picture, QR. */
-internal fun shareActions(onCopy: () -> Unit, onShareText: () -> Unit, onShareImage: () -> Unit, onShowQr: () -> Unit): List<SheetAction> = listOf(
+/** The ways to share a team: copy (text or team code), text, picture, QR. */
+internal fun shareActions(onCopy: () -> Unit, onCopyCode: () -> Unit, onShareText: () -> Unit, onShareImage: () -> Unit, onShowQr: () -> Unit): List<SheetAction> = listOf(
     SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
+    SheetAction("Copy team code", PixelIcons.copy, "A friend taps Paste team in ${AppIdentity.APP_NAME} to get the team.", onCopyCode),
     SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
     SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", onShareImage),
     SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in ${AppIdentity.APP_NAME} to get the team.", onShowQr),

@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,7 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import app.pokihelp.core.designsystem.components.ScrollToTopOn
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
@@ -57,14 +54,19 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -106,6 +108,7 @@ const val CHECK_DATA = "Check data"
 fun MetaScreen(
     data: GameData, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onOpenTeam: (String) -> Unit,
     onOpenCounters: (threat: String, team: String) -> Unit,
+    onPlanAgainst: (foe: String) -> Unit = {}, // Teams: "Plan against this team", a [foeKey] for the battle planner
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Meta tab tapped again
 ) {
     val container = LocalAppContainer.current
@@ -147,6 +150,8 @@ fun MetaScreen(
     var tab by rememberSaveable { mutableStateOf(0) }
     // Item 33: kept here, next to the tab, so the Usage search survives a visit to another tab.
     var usageQuery by rememberSaveable { mutableStateOf("") }
+    // Wisp idea 12: the Teams tab's With/Without filters, kept here for the same reason.
+    var tourFilter by rememberSaveable(stateSaver = TourFilterSaver) { mutableStateOf(TourFilter()) }
     val lists = List(META_TABS.size) { rememberLazyListState() }
     ScrollToTopOn(scrollToTop, lists[tab])
     Box(Modifier.fillMaxSize()) {
@@ -162,9 +167,9 @@ fun MetaScreen(
                 val moverContent = (content - Dense.cardPad * 2).value // inside a Movers card (MetaBox)
                 when (metaBody(s, tab)) {
                     MetaBody.LOADING -> SkeletonPage(Modifier.padding(screenPadding()), rows = 6)
-                    MetaBody.TEAMS -> TeamsTab(s!!, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament) {
-                        scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) }
-                    }
+                    MetaBody.TEAMS -> TeamsTab(
+                        s!!, data, lists[2], checking, vm::onCheck, vm::onCopy, onOpenTournament, onPlanAgainst, tourFilter, { tourFilter = it }, content.value,
+                    ) { scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) } }
                     MetaBody.LOAD_PROBLEM -> LoadProblem(lists[tab], checking, vm::onCheck)
                     MetaBody.NO_MONTHLY -> NoMonthly(lists[tab])
                     MetaBody.USAGE -> UsageTab(s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage, usageQuery) { usageQuery = it }
@@ -333,15 +338,26 @@ private fun LiveMoversTab(
 
 private const val LIVE_NONE = "None since then."
 
+/**
+ * Wisp idea 12, the tournament library: the source header, the With/Without filter line, then one row per team (event, placing,
+ * record, date, six sprites) touching with a line between, and the source line last. A tap on a row offers "Copy to my teams",
+ * "Plan against this team" and the tournament page. No player names: the data has none.
+ */
 @Composable
 private fun TeamsTab(
-    s: MetaState, data: GameData, list: LazyListState, checking: Boolean, onCheck: () -> Unit, writing: Boolean,
-    onCopy: (Tournament, app.pokihelp.core.data.meta.TourTeam) -> Unit, onOpen: (String) -> Unit, onDoubles: () -> Unit,
+    s: MetaState, data: GameData, list: LazyListState, checking: Boolean, onCheck: () -> Unit,
+    onCopy: (Tournament, TourTeam) -> Unit, onOpen: (String) -> Unit, onPlan: (String) -> Unit,
+    filter: TourFilter, onFilter: (TourFilter) -> Unit, contentDp: Float, onDoubles: () -> Unit,
 ) {
     val file = s.tournaments
     val events = s.events
-    val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
-    MetaList(list) {
+    val library = remember(events, data) { libraryTeams(events, data) }
+    val shown = remember(library, filter, data) { filterLibrary(library, filter, data) }
+    val choices = remember(library, data) { libraryChoices(library, data) }
+    var picking by rememberSaveable { mutableStateOf<Boolean?>(null) } // true: With…, false: Without…
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) } // the [foeKey] of the row whose actions are open
+    val sprites = tourSprites(tourSpriteRoom(contentDp))
+    MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
         // Tournaments are Doubles only: Singles says so and offers 2v2 instead of listing Doubles teams under 1v1.
         if (!s.doubles) {
             item(key = "doubles") { EmptyState(BittoPose.Sleeping, DOUBLES_ONLY, SINGLES_TEAMS_BODY, Capped) { PixelButton("Show Doubles", onDoubles) } }
@@ -352,20 +368,43 @@ private fun TeamsTab(
             return@MetaList
         }
         item(key = "header") { TournamentHeader(file, events.size, checking, onCheck) }
-        items(events.chunked(perRow), key = { row -> row.first().id }) { row ->
-            Row(Capped, horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                row.forEach { t -> MetaEventCard(t, data, writing, { team -> onCopy(t, team) }, { onOpen(t.id) }, Modifier.weight(1f)) }
-                if (row.size < perRow) Spacer(Modifier.weight(1f))
+        item(key = "filters") {
+            LibraryFilters(filter, data, { picking = it }, { onFilter(filter.removed(it)) }, Capped.padding(top = Rhythm.block, bottom = Rhythm.header))
+        }
+        if (shown.isEmpty()) item(key = "none") {
+            EmptyState(BittoPose.Thinking, NO_TEAMS_MATCH, null, Capped) {
+                PixelButton(CLEAR_FILTERS, { onFilter(TourFilter()) }, style = PixelButtonStyle.Secondary)
             }
         }
+        itemsIndexed(shown, key = { _, t -> foeKey(t) }) { i, t ->
+            Column(Capped) {
+                if (i > 0) PixelDivider()
+                LibraryRow(t, data, sprites) { chosen = foeKey(t) }
+            }
+        }
+        hiddenTeamsNote(hiddenLibraryTeams(events, library))?.let { note -> item(key = "hidden") { Body(note, Capped.padding(top = Rhythm.block)) } }
+        item(key = "source") { SourceLine(file.label, file.source, file.sourceUrl, Capped.padding(top = Rhythm.block)) }
+    }
+    picking?.let { with ->
+        SpeciesPickerSheet(choices, { id -> onFilter(if (with) filter.with(id, data) else filter.without(id, data)); picking = null }, { picking = null })
+    }
+    chosen?.let { key ->
+        // A newer file may no longer have it: then no sheet, and the key goes.
+        val t = library.firstOrNull { foeKey(it) == key }
+        if (t == null) LaunchedEffect(key) { chosen = null }
+        else ActionSheet(libraryTitle(t), listOf(
+            SheetAction(COPY_TO_MY_TEAMS, PixelIcons.copy, "Into the Tournament teams folder") { onCopy(t.tournament, t.team) },
+            SheetAction(PLAN_AGAINST, PixelIcons.teams, "Pick your 4 against it in Battle plan") { onPlan(key) },
+            SheetAction("Open tournament", PixelIcons.chevronRight, t.tournament.name) { onOpen(t.tournament.id) },
+        )) { chosen = null }
     }
 }
 
-/** Short: "Limitless · M-D · 18 events"; the sheet adds the Stat Points warning. */
+/** Short: "Limitless · M-D · 18 events"; the sheet adds the Stat Points warning and how the library works. */
 @Composable
 private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolean, onCheck: () -> Unit) = FileMetaHeader(
     file.label, listOf("${file.label} · ${file.regulation.removePrefix("Reg ")} · $events events", "${file.label} · $events events"),
-    "Updated ${dateText(file.generatedAt)}", tournamentInfo(file, events), checking, onCheck, Capped,
+    "Updated ${dateText(file.generatedAt)}", tournamentInfo(file, events).let { it.copy(notes = it.notes + LIBRARY_HELP) }, checking, onCheck, Capped,
 )
 
 @Composable

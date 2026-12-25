@@ -35,6 +35,9 @@ fun encodeTeamCode(team: Team, data: GameData): String {
     }
 }
 
+/** What "Copy team code" puts on the clipboard; null while the team has no Pokémon. */
+fun teamCodeToCopy(team: Team, data: GameData): String? = if (team.slots.none { it.speciesId != null }) null else encodeTeamCode(team, data)
+
 /** Showdown text from a scanned code: a [TEAM_CODE_PREFIX] code unpacked, anything else as it is. Null for a broken Bitto code. */
 fun decodeTeamCode(code: String): String? {
     val trimmed = code.trim()

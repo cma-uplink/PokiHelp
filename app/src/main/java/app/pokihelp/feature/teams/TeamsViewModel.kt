@@ -122,7 +122,7 @@ class TeamsViewModel(
 
     /** Saves a pasted Showdown team as a new team. Null when the text holds no Pokémon we know. On a failed save the clipboard still has the paste. */
     fun import(text: String, onOpen: (String) -> Unit): ImportResult? {
-        val result = parseShowdownTeam(text, data).takeIf { it.slots.isNotEmpty() } ?: return null
+        val result = readPastedTeam(text, data) ?: return null // Showdown text or a team code
         // A quick second tap while the first paste is saving would save the team twice; it still gets the result, so no "copy a team" message.
         if (importing) return result
         importing = true

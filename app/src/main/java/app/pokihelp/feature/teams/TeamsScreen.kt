@@ -146,7 +146,7 @@ fun TeamsScreen(
         onNew = { vm.create(onOpenTeam) },
         onImport = {
             scope.launch {
-                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showResult("Copy a Showdown team first, then tap Paste team", ResultKind.Failure)
+                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showResult("Copy a Showdown team first, or a team code, then tap Paste team", ResultKind.Failure)
             }
         },
         // A scan lands in the app-wide incoming flow: the same preview as a shared team (IncomingTeamHost).
@@ -294,7 +294,7 @@ internal fun teamsMenu(
     onBestSix: (() -> Unit)?, onImport: (() -> Unit)?, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
 ): List<SheetAction> = listOfNotNull(
     onBestSix?.let { SheetAction("Best 6", IconMeaning.BestSix, "The strongest six for you", it) },
-    onImport?.let { SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text", it) },
+    onImport?.let { SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text or a team code", it) },
     SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
     onOpenCollection?.let { SheetAction("My Pokémon", IconMeaning.Collection, "The Pokémon you own", it) },
 ) + backupSheetActions(onBackup, onRestore)
