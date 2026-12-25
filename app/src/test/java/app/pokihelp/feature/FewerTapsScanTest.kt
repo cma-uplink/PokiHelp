@@ -65,10 +65,21 @@ class FewerTapsScanTest {
 
     /** Item 29: the long pickers open focused. */
     @Test fun longPickersOpenReadyToType() {
-        for (f in listOf("feature/calc/CalcPickers.kt", "feature/teams/page/PokemonPicker.kt")) {
+        for (f in listOf("feature/calc/CalcPickers.kt")) {
             val s = src(f)
             assertTrue(f, Regex("""focusRequester = (\w+)\)""").find(s)?.groupValues?.get(1)?.let { "$it.requestFocus()" in s } == true)
         }
+    }
+
+    /** The owner, 2026-12-25: the team's Choose Pokémon opens on the list, with no keyboard over it. */
+    @Test fun theTeamPickerOpensWithoutTheKeyboard() {
+        assertTrue("requestFocus()" !in src("feature/teams/page/PokemonPicker.kt"))
+    }
+
+    /** Opening it must not land halfway down: the order may change only before a finger scrolls, and then it goes to the top. */
+    @Test fun theTeamPickerOpensAtTheTop() {
+        val s = src("feature/teams/page/PokemonPicker.kt")
+        assertTrue("DragInteraction.Start" in s && "LaunchedEffect(rows.firstOrNull()?.id) { if (!touched) list.scrollToItem(0) }" in s)
     }
 
     @Test fun calcPickersOfferYourTeams() {
