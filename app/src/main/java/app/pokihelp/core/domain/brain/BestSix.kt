@@ -56,12 +56,15 @@ class BestSix(private val brain: DefaultTeamBrain) {
             if (i % 16 == 0) onProgress(from + (to - from) * i / list.size.coerceAtLeast(1))
             brain.member(e.candidate.slot)?.let { Entry(e, it, brain.soloValue(it)) }
         }
-        val pool = (entries(base, 0f, 0.22f) + entries(enablerVariants(mustIds, base), 0.22f, 0.25f)).toMutableList()
-        if (pool.distinctBy { it.num }.size < TEAM_SIZE) {
-            val nums = pool.mapTo(HashSet()) { it.num }
-            val extra = entries(notOwned.filter { it !in base }, 0.25f, 0.3f).sortedWith(compareBy({ -it.solo }, { it.m.id }))
-            for (x in extra) { if (nums.size >= TEAM_SIZE) break; if (nums.add(x.num)) pool += x }
-        }
+        // Owned only with fewer than six owned species: the search fills the free places from all Pokémon (with none owned, all
+        // six), at most [fillCap] of them, so every owned species still makes the team. The gap used to take the best-solo
+        // species with no search, so an unmarked collection got the same five partners whatever the anchor needed.
+        val own = entries(base, 0f, 0.15f)
+        val ownNums = own.mapTo(HashSet()) { it.num }
+        val fillCap = TEAM_SIZE - ownNums.size
+        val capped = options.ownedOnly && fillCap > 0
+        val fillFrom = if (capped) notOwned.filter { it !in base } else emptyList()
+        val pool = (own + entries(fillFrom, 0.15f, 0.22f) + entries(enablerVariants(mustIds, base + fillFrom), 0.22f, 0.25f)).toMutableList()
         onProgress(0.3f)
         deadline = System.nanoTime() + options.budgetMs * 1_000_000
         if (pool.isEmpty()) return BestTeam(List(TEAM_SIZE) { TeamSlot() }, scorer.score(emptyList()), emptyList(), 0, false, 0)
@@ -79,10 +82,12 @@ class BestSix(private val brain: DefaultTeamBrain) {
         anchor = target?.let { t -> anchorEntry(t, bySolo) }
         val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id } }).distinctBy { it.num }.take(TEAM_SIZE)
         short += must
+        if (capped) short += bySolo.filter { it.num in ownNums } // every owned species has to fit in the six
         val list = short.toList()
         val index = list.withIndex().associate { it.value to it.index }
 
-        fun fits(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega })
+        fun fits(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega }) &&
+            (!capped || c.num in ownNums || team.count { it.num !in ownNums } < fillCap)
 
         // 4. Beam search
         var beams = listOf(must to total(must))

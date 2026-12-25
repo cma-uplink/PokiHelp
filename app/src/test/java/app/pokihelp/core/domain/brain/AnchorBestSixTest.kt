@@ -91,6 +91,26 @@ class AnchorBestSixTest {
         assertNull(brain.anchorProfile("nosuchmon"))
     }
 
+    // The app's default is owned only; with nothing marked the six come from a real search of all Pokémon, not the best-solo five.
+    @Test fun nothingMarkedSearchesAllPokemonUnderTheOwnedOnlyDefault() {
+        val ownedOnly = brain.bestSix(BestSixOptions(ownedOnly = true))
+        assertEquals(brain.bestSix(BestSixOptions(ownedOnly = false)).slots, ownedOnly.slots)
+        assertTrue("evaluated ${ownedOnly.evaluated}", ownedOnly.evaluated > 100)
+        val gigas = around("regigigas", ownedOnly = true)
+        assertTrue(gigas.slots.toString(), brain.membersOf(gigas.slots).drop(1).any { it.enabler != null })
+    }
+
+    @Test fun fewOwnedAllMakeTheTeamAndTheSearchFillsTheRest() {
+        val owned = listOf("incineroar", "pelipper").map { OwnedEntry(it) }
+        val fresh = BrainFixtures.fresh(owned = owned)
+        val best = fresh.bestSix(BestSixOptions(ownedOnly = true, anchor = "regigigas"))
+        val ids = best.slots.map { it.speciesId }
+        assertEquals(6, ids.filterNotNull().distinct().size)
+        assertTrue(ids.toString(), "incineroar" in ids && "pelipper" in ids && ids[0] == "regigigas")
+        assertTrue("evaluated ${best.evaluated}", best.evaluated > 100)
+        assertTrue(ids.toString(), fresh.membersOf(best.slots).drop(1).any { it.enabler != null })
+    }
+
     @Test fun slowStartAnchorGetsAnEnablerWhenThePoolHasOne() {
         val best = around("regigigas")
         assertEquals("regigigas", best.slots[0].speciesId)
