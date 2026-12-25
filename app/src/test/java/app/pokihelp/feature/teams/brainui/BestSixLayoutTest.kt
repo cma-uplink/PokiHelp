@@ -20,6 +20,8 @@ class BestSixLayoutTest {
     @Test fun nothingMarkedSaysBuildUsesAllPokemonAndHidesTheSwitch() {
         assertTrue("all Pokémon" in NO_OWNED_BODY)
         assertTrue("if (count != 0) OwnedOnlyRow(" in src)
+        // After a build, one line instead of the big empty state above the result.
+        assertTrue("ReasonLine(Reason(\"none-marked\", NO_OWNED_LINE))" in src)
     }
 
     @Test fun bestSixKeepsEveryPart() {
