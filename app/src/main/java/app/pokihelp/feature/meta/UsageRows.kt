@@ -99,6 +99,7 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
     val density = LocalDensity.current
     val columns = fit.layout == UsageLayout.COLUMNS
     val spoken = row.spoken + (setLine?.let { ", $it" } ?: "")
+    val arrow = shownArrow(row)
     Row(
         modifier.fillMaxWidth().heightIn(min = if (dense.spriteRowMin == Dense.spriteRowMin) 64.dp else dense.spriteRowMin)
             .pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
@@ -106,9 +107,11 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
             .padding(vertical = 6.dp), // text never touches the dividers
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (columns) Text(
-            "${row.mon.rank}", Modifier.width(with(density) { 26.sp.toDp() }), style = t.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-        )
+        // Wisp idea 10: the rank arrow sits under the rank it changed.
+        if (columns) Column(Modifier.width(with(density) { 26.sp.toDp() }), horizontalAlignment = Alignment.End) {
+            Text("${row.mon.rank}", style = t.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            arrow?.let { RankArrowText(it) }
+        }
         SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (columns) {
@@ -127,7 +130,8 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
                     }
                     if (stackedShareText(row) != null) PercentText(row.mon.usage)
                 }
-                if (setLine != null || row.mover != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (setLine != null || row.mover != null || arrow != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    arrow?.let { RankArrowText(it) } // under the "#12" it changed
                     setLine?.let { FitText(it, t.body, Modifier.weight(1f, fill = false), color = muted) }
                     row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
                 }

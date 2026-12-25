@@ -111,9 +111,12 @@ fun checkMessage(r: UpdateResult, live: Boolean = false): String = when (r) {
  */
 fun buildMetaState(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean, shown: ShownUsage? = null, movers: LiveMovers? = null): MetaState {
     val format = if (doubles) usage?.doubles else usage?.singles
-    val rows = format?.let { usageRows(it, data) }.orEmpty()
+    val rows = format?.let { usageRows(it, data, smogonArrows(it)) }.orEmpty()
     val smogonMovers = format?.let { moverSections(rows, it) } ?: MoverSections(emptyList(), emptyList(), emptyList())
-    val live = shown?.takeIf { it.live }?.format?.let { LiveUsage(it, usageRows(it, data), shown.updated.orEmpty()) }
+    // Rank arrows on live rows only once a snapshot 7 days old exists (the live movers' base); until then none, never "NEW" on all.
+    val live = shown?.takeIf { it.live }?.format?.let { f ->
+        LiveUsage(f, usageRows(f, data, liveArrows(f.pokemon.associate { it.id to it.rank }, movers?.base)), shown.updated.orEmpty())
+    }
     val liveMovers = movers?.takeIf { live != null }?.let { LiveMoverState(it.since, it.updated, liveMoverSections(it, data)) }
     return MetaState(doubles, usage, format, rows, smogonMovers, tournaments, format?.let { regulationNote(it, data.regulation) }, live, liveMovers)
 }
