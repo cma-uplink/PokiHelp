@@ -41,6 +41,7 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.feature.meta.bestShortSource
 import app.pokihelp.feature.meta.rememberBestUsage
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalWidthClass
@@ -115,6 +116,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     val ownedOnly by vm.ownedOnly.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val savedId by vm.savedId.collectAsStateWithLifecycle()
+    val swapped by vm.swapped.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
     val leaveOut by vm.leaveOut.collectAsStateWithLifecycle()
     val mustHave by vm.mustHave.collectAsStateWithLifecycle()
@@ -178,7 +180,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 }
                 else -> {
                     if (s is BestSixState.Failed) BrainUnavailable()
-                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, anchored = anchor != null, onPick = { picking = it })
+                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it })
                 }
             }
         }
@@ -255,7 +257,10 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = Sectio
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, anchored: Boolean, onPick: (PickMode) -> Unit) {
+private fun Result(
+    team: BestTeam, data: GameData, saveFailed: Boolean, anchored: Boolean, swapped: Set<Int>,
+    alternatives: (Int) -> StateFlow<Load<List<OtherPick>>>, onSwap: (Int, OtherPick) -> Unit, onPick: (PickMode) -> Unit,
+) {
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
         if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
@@ -263,14 +268,16 @@ private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, anchored
         ReasonLine(Reason("evaluated", "Checked ${team.evaluated} teams"))
     }
     val members = team.members.sortedBy { it.slotIndex }
+    @Composable fun Card(pick: MemberPick, modifier: Modifier = Modifier) =
+        MemberCard(pick, team, data, anchored, pick.slotIndex in swapped, { alternatives(pick.slotIndex) }, { onSwap(pick.slotIndex, it) }, modifier)
     if (LocalWidthClass.current == WidthClass.Expanded) {
         members.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                pair.forEach { MemberCard(it, team, data, anchored, Modifier.weight(1f)) }
+                pair.forEach { Card(it, Modifier.weight(1f)) }
                 if (pair.size == 1) Box(Modifier.weight(1f))
             }
         }
-    } else members.forEach { MemberCard(it, team, data, anchored) }
+    } else members.forEach { Card(it) }
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         PixelButton("Try without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"), spokenText = "Try again without…")
@@ -285,7 +292,10 @@ private fun seconds(ms: Long) = String.format(Locale.ROOT, "%.1f", ms / 1000.0)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, anchored: Boolean, modifier: Modifier = Modifier) {
+private fun MemberCard(
+    pick: MemberPick, team: BestTeam, data: GameData, anchored: Boolean, swappedIn: Boolean,
+    alternatives: () -> StateFlow<Load<List<OtherPick>>>, onSwap: (OtherPick) -> Unit, modifier: Modifier = Modifier,
+) {
     val slot = team.slots.getOrNull(pick.slotIndex) ?: pick.candidate.slot
     val species = slot.speciesId?.let(data.speciesById::get) ?: return
     val t = MaterialTheme.pokiType
@@ -297,6 +307,7 @@ private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, anchore
                     Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
                     // The engine keeps the anchor in slot 0.
                     if (anchored && pick.slotIndex == 0) YourPickTag()
+                    if (swappedIn) YourSwapTag()
                     if (!pick.candidate.owned) NotOwnedTag()
                 }
                 pick.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -305,6 +316,8 @@ private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, anchore
         Text(buildSummary(slot, data), style = t.body)
         // A partner says first why it suits the anchor ("Covers its Ice weakness"), then what it adds to the team.
         ReasonList(memberReasons(pick), max = 3)
+        // Other Pokémon that could take this slot; the anchor stays, so its card has none.
+        if (!(anchored && pick.slotIndex == 0)) OtherPicks(data, displayName(species), team, alternatives, onSwap)
     }
 }
 
