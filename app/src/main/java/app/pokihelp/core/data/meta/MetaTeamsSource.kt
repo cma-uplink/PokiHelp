@@ -47,6 +47,13 @@ private fun pickedTournamentTeams(file: TournamentFile?): List<Pair<Tournament, 
 /** How many threats the brain takes from usage; the brain scores the same number (SCORED_THREATS). */
 const val BRAIN_THREATS = 12
 
+/** How many species [BrainThreats.usageOrder] keeps: the usage-proven bonus reaches 0 at rank 50. */
+const val USAGE_ORDER = 50
+
+/** [format]'s team species by usage rank (a Mega's rank counts for its team species), those in [data], up to [USAGE_ORDER]. */
+private fun usageOrder(format: UsageFormat, data: GameData): List<String> =
+    format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).map { it.base ?: it.id }.filter { it in data.speciesById }.distinct().take(USAGE_ORDER)
+
 /**
  * The brain's threat list and where it comes from. [short] goes inside reasons ("Limitless top 8"); [line] goes in footers,
  * with dates. [fromTeams]: [slots] are the distinct species of whole teams, not usage ranks. [liveUpdated]: the day Battle
@@ -55,6 +62,8 @@ const val BRAIN_THREATS = 12
 data class BrainThreats(
     val slots: List<TeamSlot>, val short: String, val line: String, val isSample: Boolean,
     val fromTeams: Boolean = false, val liveUpdated: String? = null,
+    /** Team species ids most used first, up to [USAGE_ORDER] (real usage ranks, or the species of real tournament teams by count); empty for sample data. */
+    val usageOrder: List<String> = emptyList(),
 )
 
 /**
@@ -64,21 +73,23 @@ data class BrainThreats(
 fun brainThreats(doubles: Boolean, best: BestUsage, file: TournamentFile?, sample: MetaSample?, data: GameData): BrainThreats {
     val format = best.format
     fun top(f: UsageFormat) = threatSets(f, data, BRAIN_THREATS).map { it.slot }
+    // Real usage ranks only (Battle Data or Smogon), whatever the threats come from; never the sample file.
+    val order = format?.takeIf { best.live || best.label != SAMPLE_LABEL }?.let { usageOrder(it, data) }.orEmpty()
     if (best.live && format != null) {
         // The line reaches source rows ("Threats: …", "Graded against …"), so it carries the exact credit; the chip stays short.
         val lines = liveHeaderLines(best.updated!!, doubles)
-        return BrainThreats(top(format), "Battle Data top $BRAIN_THREATS", "${lines.credit} · ${lines.detail}", isSample = false, liveUpdated = best.updated)
+        return BrainThreats(top(format), "Battle Data top $BRAIN_THREATS", "${lines.credit} · ${lines.detail}", isSample = false, liveUpdated = best.updated, usageOrder = order)
     }
     if (!doubles) {
         if (format == null) return BrainThreats(emptyList(), "No Singles usage", "No Singles usage data yet", isSample = false)
         if (best.label == SAMPLE_LABEL) return BrainThreats(top(format), "Sample", "Sample usage, not real", isSample = true)
-        return BrainThreats(top(format), "${best.label ?: "Smogon"} top $BRAIN_THREATS", "${best.label ?: "Smogon"} · ${format.regulation} · ${monthText(format.month)}", isSample = false)
+        return BrainThreats(top(format), "${best.label ?: "Smogon"} top $BRAIN_THREATS", "${best.label ?: "Smogon"} · ${format.regulation} · ${monthText(format.month)}", isSample = false, usageOrder = order)
     }
     val picked = pickedTournamentTeams(file).filter { (_, team) -> team.slots.all { it.speciesId == null || it.speciesId in data.speciesById } }
     if (picked.isNotEmpty()) {
         val teams = picked.map { (t, team) -> MetaTeam("${ordinal(team.placing)} · ${t.name}", team.slots) }
         return BrainThreats(metaThreats(teams).filter { it.speciesId in data.speciesById }, "Limitless top 8",
-            "Limitless top 8, ${tournamentRange(picked.map { it.first.date }.distinct())}", isSample = false, fromTeams = true)
+            "Limitless top 8, ${tournamentRange(picked.map { it.first.date }.distinct())}", isSample = false, fromTeams = true, usageOrder = order)
     }
     return BrainThreats(metaThreats(sample?.teams.orEmpty()).filter { it.speciesId in data.speciesById }, "Sample", "Sample teams, not real usage", isSample = true, fromTeams = true)
 }

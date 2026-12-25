@@ -32,6 +32,8 @@ class TeamNeeds(val others: List<Member>, threats: List<Member>, private val cha
     val fakeOut = others.any { Role.FAKE_OUT in it.roles }
     val redirection = others.any { Role.REDIRECTION in it.roles }
     val intimidate = others.any { Role.INTIMIDATE in it.roles }
+    /** A teammate held back by its ability (Slow Start, Truant) that no other teammate lifts yet ([ENABLER_MOVES]), or null. */
+    val liftFor: Member? = others.firstOrNull { it.drawback?.liftable == true }?.takeIf { others.none { o -> o.enabler != null } }
     val setters: Set<FieldKind> = others.flatMapTo(HashSet()) { it.sets.keys }
     val abilitySetters: Set<FieldKind> = others.mapNotNullTo(HashSet()) { FIELD_SETTER_ABILITIES[it.ability] }
     val fieldUsers: Map<FieldKind, List<Member>> = FieldKind.entries.associateWith { f -> others.filter { (it.uses[f] ?: 0.0) > 0 } }
@@ -393,6 +395,10 @@ class BuildAdvisor(
             "reflect", "lightscreen" -> v(30.0, "Halves one kind of hit for five turns")
             "auroraveil" -> if (FieldKind.SNOW in needs.setters) v(50.0, "Snow team: halves hits for five turns") else v(0.0, "")
             "pollenpuff", "allyswitch" -> v(20.0, "Flexible support")
+            in ENABLER_MOVES -> {
+                val mate = needs.liftFor
+                if (doubles && mate != null && ids.none { it in ENABLER_MOVES }) v(ENABLER_VALUE, "Removes ${mate.name}'s ${mate.drawback!!.label}") else null
+            }
             else -> null
         }
     }
@@ -912,6 +918,9 @@ const val UNLISTED_STATUS_FROM_USAGE = 70.0
 /** The slot's own Trick Room: as much as a Doubles team's only setter (66); in Singles as much as healing itself (45). */
 const val OWN_TRICK_ROOM_DOUBLES = 66.0
 const val OWN_TRICK_ROOM_SINGLES = 45.0
+
+/** Utility of a move that removes a teammate's ability drawback (Slow Start, Truant; spec 2026-12-25 §12): as high as a missing Fake Out. */
+const val ENABLER_VALUE = 70.0
 /** A Doubles move that also hits the partner loses 30%: the partner takes the hit, but it still hits both foes. */
 const val ALLY_HIT_FACTOR = 0.7
 /** Recoil costs 15%: the user loses HP it needs later. Rock Head takes no recoil, so it pays nothing. */

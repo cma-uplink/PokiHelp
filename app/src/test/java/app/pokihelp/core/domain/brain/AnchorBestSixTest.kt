@@ -6,6 +6,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.BrainFixtures.data
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -88,5 +89,22 @@ class AnchorBestSixTest {
         assertEquals("charizarditey", mega.megaStone)
         assertTrue(mega.limits.toString(), mega.limits.any { "Mega Stone" in it.text })
         assertNull(brain.anchorProfile("nosuchmon"))
+    }
+
+    @Test fun slowStartAnchorGetsAnEnablerWhenThePoolHasOne() {
+        val best = around("regigigas")
+        assertEquals("regigigas", best.slots[0].speciesId)
+        val members = brain.membersOf(best.slots)
+        assertTrue(best.slots.toString(), members.drop(1).any { it.enabler != null })
+        assertTrue(best.members.toString(), best.members.any { p -> p.anchorReasons.any { it.text.startsWith("Removes Regigigas's Slow Start (") } })
+        // Lifted: the result's grade carries no Slow Start line.
+        assertFalse(best.score.parts.flatMap { it.reasons }.any { it.text == Drawback.SLOW_START.reason })
+    }
+
+    @Test fun slowStartProfileWarnsAndAsksForAnEnabler() {
+        val p = brain.anchorProfile("regigigas")!!
+        assertTrue(p.limits.toString(), p.limits.any { it.text == "Slow Start: weak for its first 5 turns" })
+        assertTrue(p.needs.toString(), "Skill Swap or Entrainment" in p.needs)
+        assertTrue(p.limits.size <= 4)
     }
 }

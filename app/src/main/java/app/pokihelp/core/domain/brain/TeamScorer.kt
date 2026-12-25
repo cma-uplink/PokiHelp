@@ -120,13 +120,15 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         val t = threats.size
         var sum = 0.0
         val tr = ms.any { Role.TRICK_ROOM in it.roles }
+        val cells = ms.map { it.cellsOn(ms, tr, doubles) }
         for (k in threats.indices) {
-            val answers = ms.sumOf { it.cellsIn(tr).getOrElse(k) { 0.0 } }
+            var answers = 0.0
+            for (c in cells) answers += c.getOrElse(k) { 0.0 }
             val s = answerLevel(answers)
             sum += s
             if (r == null) continue
             val threat = threats[k]
-            val who = ms.filter { it.cellsIn(tr).getOrElse(k) { 0.0 } > 0.0 }
+            val who = ms.filterIndexed { i, _ -> cells[i].getOrElse(k) { 0.0 } > 0.0 }
             when (s) {
                 0.0 -> r += Reason("threat:${threat.id}:0", "No answer to ${threat.name}", -max / t, Tone.BAD)
                 1.0 -> r += Reason("threat:${threat.id}:ok", "Handled: ${threat.name} (${who.size} answers)", 0.0, Tone.GOOD)
@@ -274,18 +276,26 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
     private fun power(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
         val kept = keptMega(ms)
         val bst = ms.map { if (it.isMega && it !== kept) it.baseEffectiveBst else it.effectiveBst }
+        // An ability drawback nobody lifts (spec 2026-12-25 §12) costs its share of the member's credit.
+        val keep = ms.map { m -> 1.0 - (activeDrawback(m, ms, doubles)?.powerCut ?: 0.0) }
         val p = bst.map { ((it - 400) / 200.0).coerceIn(0.0, 1.0) }
         // Unspent Stat Points are stats the member doesn't have yet (one point is one stat point at level 50), so an
         // unfinished build can't grade as a finished one.
         val left = ms.map { (data.rules.maxSpTotal - legalSp(data, it.slot.sp).total).coerceAtLeast(0) }
-        val withSp = bst.indices.map { ((bst[it] - left[it] - 400) / 200.0).coerceIn(0.0, 1.0) }
+        val raw = bst.indices.map { ((bst[it] - left[it] - 400) / 200.0).coerceIn(0.0, 1.0) }
+        val withSp = raw.indices.map { raw[it] * keep[it] }
         if (r != null) {
+            ms.indices.filter { keep[it] < 1.0 }.forEach { i ->
+                val d = ms[i].drawback!!
+                val cost = (max / ms.size) * raw[i] * d.powerCut
+                r += Reason("drawback:${ms[i].id}:${d.ability}", d.reason, -cost, Tone.WARN)
+            }
             r += Reason("power:avg", "Average base stats ${bst.average().roundToInt()}", 0.0, Tone.INFO)
             ms.indices.filter { p[it] < 0.25 }.forEach { i ->
                 r += Reason("power:low:${ms[i].id}", "${ms[i].name} has low base stats (BST ${bst[i]})", -(max / ms.size) * (1 - p[i]), Tone.WARN)
             }
             ms.indices.filter { left[it] > 0 }.forEach { i ->
-                r += Reason("power:sp:${ms[i].id}:${left[i]}", "${ms[i].name} has ${left[i]} Stat Points left", -(max / ms.size) * (p[i] - withSp[i]), Tone.WARN)
+                r += Reason("power:sp:${ms[i].id}:${left[i]}", "${ms[i].name} has ${left[i]} Stat Points left", -(max / ms.size) * (p[i] - raw[i]) * keep[i], Tone.WARN)
             }
         }
         return max * withSp.average()

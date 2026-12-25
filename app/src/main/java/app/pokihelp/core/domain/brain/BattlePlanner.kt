@@ -27,7 +27,11 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     private fun board(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit): Board {
         val mine = slots.indices.mapNotNull { i -> brain.member(slots[i])?.let { i to it } }
         val opp = opponents.indices.mapNotNull { j -> opponents[j].takeIf { it.speciesId != null }?.let { memberFacts(data, opponentSlot(it)) }?.let { j to it } }
-        val cells = Array(mine.size) { a -> checkCancel(); Array(opp.size) { b -> duel(data, mine[a].second, opp[b].second, doubles) } }
+        // A drawback (Slow Start, Truant) holds in a duel unless a teammate on that side removes it.
+        fun hampered(side: List<Member>): BooleanArray = BooleanArray(side.size) { side[it].drawback?.inDuels == true && !drawbackLifted(side[it], side, doubles) }
+        val mineH = hampered(mine.map { it.second })
+        val oppH = hampered(opp.map { it.second })
+        val cells = Array(mine.size) { a -> checkCancel(); Array(opp.size) { b -> duel(data, mine[a].second, opp[b].second, doubles, mineH[a], oppH[b]) } }
         return Board(mine, opp, cells)
     }
 
