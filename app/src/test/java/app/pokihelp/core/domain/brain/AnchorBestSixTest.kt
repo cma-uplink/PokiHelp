@@ -6,6 +6,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.BrainFixtures.data
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -88,5 +89,54 @@ class AnchorBestSixTest {
         assertEquals("charizarditey", mega.megaStone)
         assertTrue(mega.limits.toString(), mega.limits.any { "Mega Stone" in it.text })
         assertNull(brain.anchorProfile("nosuchmon"))
+    }
+
+    // The app's default is owned only; with nothing marked the six come from a real search of all Pokémon, not the best-solo five.
+    @Test fun nothingMarkedSearchesAllPokemonUnderTheOwnedOnlyDefault() {
+        val ownedOnly = brain.bestSix(BestSixOptions(ownedOnly = true))
+        assertEquals(brain.bestSix(BestSixOptions(ownedOnly = false)).slots, ownedOnly.slots)
+        assertTrue("evaluated ${ownedOnly.evaluated}", ownedOnly.evaluated > 100)
+        val gigas = around("regigigas", ownedOnly = true)
+        assertTrue(gigas.slots.toString(), brain.membersOf(gigas.slots).drop(1).any { it.enabler != null })
+    }
+
+    // The item step keeps the search's Megas: a stone on a member scored as non-Mega changes its ability (Mega Salamence loses
+    // Intimidate) and drops the grade below the team the search chose.
+    @Test fun itemsNeverMakeAMegaTheSearchDidNotScore() {
+        val slots = BrainFixtures.six(mon("salamence", "dragonclaw", "protect"), mon("garchomp", "earthquake", "protect"))
+        val (out, _) = brain.items.assign(slots, emptyMap(), noStone = setOf(0, 1))
+        assertTrue(out.toString(), out.none { it.item in stones })
+        for (anchor in listOf<String?>(null, "regigigas")) {
+            val best = brain.bestSix(BestSixOptions(anchor = anchor))
+            best.slots.forEachIndexed { i, s -> if (s.item in stones) assertTrue(s.toString(), brain.membersOf(best.slots)[i].isMega) }
+        }
+    }
+
+    @Test fun fewOwnedAllMakeTheTeamAndTheSearchFillsTheRest() {
+        val owned = listOf("incineroar", "pelipper").map { OwnedEntry(it) }
+        val fresh = BrainFixtures.fresh(owned = owned)
+        val best = fresh.bestSix(BestSixOptions(ownedOnly = true, anchor = "regigigas"))
+        val ids = best.slots.map { it.speciesId }
+        assertEquals(6, ids.filterNotNull().distinct().size)
+        assertTrue(ids.toString(), "incineroar" in ids && "pelipper" in ids && ids[0] == "regigigas")
+        assertTrue("evaluated ${best.evaluated}", best.evaluated > 100)
+        assertTrue(ids.toString(), fresh.membersOf(best.slots).drop(1).any { it.enabler != null })
+    }
+
+    @Test fun slowStartAnchorGetsAnEnablerWhenThePoolHasOne() {
+        val best = around("regigigas")
+        assertEquals("regigigas", best.slots[0].speciesId)
+        val members = brain.membersOf(best.slots)
+        assertTrue(best.slots.toString(), members.drop(1).any { it.enabler != null })
+        assertTrue(best.members.toString(), best.members.any { p -> p.anchorReasons.any { it.text.startsWith("Removes Regigigas's Slow Start (") } })
+        // Lifted: the result's grade carries no Slow Start line.
+        assertFalse(best.score.parts.flatMap { it.reasons }.any { it.text == Drawback.SLOW_START.reason })
+    }
+
+    @Test fun slowStartProfileWarnsAndAsksForAnEnabler() {
+        val p = brain.anchorProfile("regigigas")!!
+        assertTrue(p.limits.toString(), p.limits.any { it.text == "Slow Start: weak for its first 5 turns" })
+        assertTrue(p.needs.toString(), "Skill Swap or Entrainment" in p.needs)
+        assertTrue(p.limits.size <= 4)
     }
 }

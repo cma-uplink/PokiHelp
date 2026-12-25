@@ -14,7 +14,7 @@ class WardekoIconsTest {
     }
 
     @Test fun designGridsRegulationAndShiny() {
-        assertEquals(29, WardekoIcons.grids.size); assertTrue("tool-regulation" in WardekoIcons.grids); assertTrue("mark-shiny" in WardekoIcons.grids)
+        assertEquals(30, WardekoIcons.grids.size); assertTrue("tool-regulation" in WardekoIcons.grids); assertTrue("mark-shiny" in WardekoIcons.grids)
     }
 
     @Test fun shinyMarkUsesTheDesignPaletteAndOutline() {
@@ -63,7 +63,7 @@ class WardekoIconsTest {
         assertEquals(Color(0xFFFFF4D8), WardekoIcons.palette(IconColouring.Unlit).getValue('c'))
     }
 
-    @Test fun everyGridIsDistinct() = assertEquals(29, WardekoIcons.grids.values.toSet().size)
+    @Test fun everyGridIsDistinct() = assertEquals(30, WardekoIcons.grids.values.toSet().size)
 
     @Test fun navIconsHaveThreeColouringsAndToolsTwo() {
         val navs = listOf(IconMeaning.Home, IconMeaning.Dex, IconMeaning.Calc, IconMeaning.Teams, IconMeaning.Meta)
@@ -72,8 +72,8 @@ class WardekoIconsTest {
             assertTrue(WardekoIcons.nav(m, true).name.endsWith("-dark")); assertTrue(WardekoIcons.nav(m, false).name.endsWith("-unlit"))
             assertTrue(WardekoIcons.vector(gridFor(m)!!, IconColouring.Light).name.endsWith("-light"))
         }
-        // 29 grids x light and dark, plus the 5 nav icons unlit on each bar
-        assertEquals(29 * 2 + 10, WardekoIcons.all.size)
+        // 30 grids x light and dark, plus the 5 nav icons unlit on each bar
+        assertEquals(30 * 2 + 10, WardekoIcons.all.size)
         assertEquals(WardekoIcons.all.size, WardekoIcons.all.map { it.name }.toSet().size)
     }
 
@@ -81,6 +81,6 @@ class WardekoIconsTest {
 
     @Test fun everyMeaningButTheThreeActionsHasAGrid() {
         assertEquals(setOf(IconMeaning.Add, IconMeaning.Update, IconMeaning.Restore), IconMeaning.entries.filter { gridFor(it) == null }.toSet())
-        assertEquals(29, IconMeaning.entries.mapNotNull { gridFor(it) }.toSet().size)
+        assertEquals(30, IconMeaning.entries.mapNotNull { gridFor(it) }.toSet().size)
     }
 }

@@ -322,6 +322,8 @@ internal fun ColumnScope.PokemonSheetContent(
             contentDescriptions = Stat.entries.map(::statName),
         )
         SpSlider("SP", slot.sp[spStat], { actions.onSp(index, spStat, it) }, Modifier.heightIn(min = 48.dp), max = state.rules.maxSpPerStat)
+        // Where this Speed sits in the meta, and the SP to survive the most used threat that KOs it now ("Apply" is one undo step).
+        if (own && data != null) SlotHintLines(data, state.team.slots, index, doubles, used?.second) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)) }
     }
     if (EDITOR_BRAIN_READY && data != null) SlotTipsCard(data, state, index, actions)
     // One footer for where the numbers come from. Live numbers: their credit in full, with the link to their site; Smogon and

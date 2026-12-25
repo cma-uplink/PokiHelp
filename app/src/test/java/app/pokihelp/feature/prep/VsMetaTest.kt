@@ -50,7 +50,7 @@ class VsMetaTest {
         val summary = body.indexOf("vsTopTitle(")
         val counts = body.indexOf("VerdictCount(")
         val settings = body.indexOf("TestAgainstRow(")
-        val list = body.indexOf("item(key = \"vs-meta-results\")")
+        val list = body.indexOf("items(rowPairs")
         assertTrue(summary in 0 until counts && counts < settings && settings < list)
         assertTrue("SectionCard(\"Test against\")" !in src) // no card of its own any more
         assertTrue("PixelIcons.settings" in src)
@@ -68,7 +68,7 @@ class VsMetaTest {
 
     // Part A3: each threat is its own card; the one big card with dividers is gone.
     @Test fun eachThreatIsItsOwnCard() {
-        val list = src.substringAfter("item(key = \"vs-meta-results\")").substringBefore("// G.")
+        val list = src.substringAfter("items(rowPairs").substringBefore("// G.")
         assertTrue("PixelDivider()" !in list)
         assertTrue("MassRowCard(" in list)
         val card = src.substringAfter("private fun MassRowCard(").substringBefore("private fun SideLine(")

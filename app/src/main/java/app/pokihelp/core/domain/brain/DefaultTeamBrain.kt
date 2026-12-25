@@ -34,6 +34,13 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal val allThreats: List<TeamSlot> by lazy { threatSource.slots.filter { it.speciesId in data.speciesById } }
     /** The first [SCORED_THREATS], as members; their duels decide the Meta threats part. */
     internal val threats: List<Member> by lazy { allThreats.take(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
+    /** Team species id to its place in [BrainThreats.usageOrder] (1 = most used); empty when the source has no real usage order. */
+    private val usageRanks: Map<String, Int> by lazy {
+        HashMap<String, Int>().apply { threatSource.usageOrder.forEachIndexed { i, id -> putIfAbsent(id, i + 1) } }
+    }
+
+    /** [speciesId]'s usage place (1 = most used), or null when it is not in the usage order. */
+    fun usageRank(speciesId: String): Int? = usageRanks[speciesId]
     internal val scorer by lazy { TeamScorer(data, doubles, threats) }
     internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
     /** The fixed scorer for "Rebuild from scratch": the same threats and tag, no usage ([builds] itself when there is none). */
@@ -54,9 +61,17 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         if (slot.speciesId == null) return null
         synchronized(lock) { members[slot]?.let { return it } }
         val m = memberFacts(data, slot) ?: return null
-        val duels = Array(threats.size) { duel(data, m, threats[it], doubles) }
+        // A drawback that changes duels (Slow Start, Truant): the cells are its duels with it on, as on its own; the lifted ones
+        // are kept for a team whose partner removes it.
+        val hampered = m.drawback?.inDuels == true
+        val duels = Array(threats.size) { duel(data, m, threats[it], doubles, hamperA = hampered) }
         m.cells = DoubleArray(threats.size) { duels[it].value }
         m.cellsTr = DoubleArray(threats.size) { duels[it].trValue }
+        if (hampered) {
+            val free = Array(threats.size) { duel(data, m, threats[it], doubles) }
+            m.liftedCells = DoubleArray(threats.size) { free[it].value }
+            m.liftedCellsTr = DoubleArray(threats.size) { free[it].trValue }
+        }
         synchronized(lock) { members.putIfAbsent(slot, m) }
         return m
     }
@@ -150,7 +165,14 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
             val m = member(e.candidate.slot) ?: return@mapNotNull null
             Triple(e.candidate, m, soloValue(m))
         }.sortedWith(compareBy({ -it.third }, { it.first.speciesId }))
-        return scored.take(limit).map { (c, m, v) -> Suggestion(c, v, highlights(m)) }
+        // The usage bonus is the deciding reason when, without it, the pick would fall below the first one left out.
+        val cut = scored.getOrNull(limit)?.third
+        return scored.take(limit).map { (c, m, v) ->
+            val bonus = usageBonus(usageRank(m.id))
+            val proven = bonus > 0.0 && cut != null && v - bonus < cut
+            val lines = if (proven) (listOf(Reason("solo:usage", USAGE_BONUS_REASON, bonus, Tone.GOOD)) + highlights(m)).take(3) else highlights(m)
+            Suggestion(c, v, lines)
+        }
     }
 
     /**
@@ -191,24 +213,28 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
                 add(Reason("anchor:loses", "Loses to $named", 0.0, Tone.WARN))
             }
             if (t.megaStone != null) add(Reason("anchor:mega", "Needs a Mega Stone, so no other item", 0.0, Tone.WARN))
-        }.take(4)
+        }.let { rest -> listOfNotNull(m.drawback?.limit?.let { Reason("anchor:drawback", it, 0.0, Tone.WARN) }) + rest }.take(4)
         val needs = anchorNeeds(m, doubles).map { n ->
             when (n) {
                 AnchorNeed.SPEED -> if (m.slow) "Trick Room" else if (fast) "Tailwind" else "Trick Room or Tailwind"
                 AnchorNeed.FAKE_OUT -> "Fake Out"
                 AnchorNeed.INTIMIDATE -> "Intimidate"
                 AnchorNeed.REDIRECTION -> "Redirection"
+                AnchorNeed.ENABLER -> "Skill Swap or Entrainment"
             }
         } + weak.map { "Covers $it" }
         return AnchorProfile(species.id, t.megaStone, strengths, limits, needs)
     }
 
-    /** Solo value for shortlists (5.10): Power part credit + role credits + threat wins share. */
+    /**
+     * Solo value for shortlists (5.10): Power part credit + role credits + threat wins share + [usageBonus]. On its own nothing
+     * lifts an ability drawback (spec 2026-12-25 §12): its Power credit is cut and its duels are the hampered ones.
+     */
     internal fun soloValue(m: Member): Double {
-        val power = ((m.effectiveBst - 400) / 200.0).coerceIn(0.0, 1.0)
+        val power = ((m.effectiveBst - 400) / 200.0).coerceIn(0.0, 1.0) * (1.0 - (m.drawback?.powerCut ?: 0.0))
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).count { it in m.roles } * 0.25
         val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).sum() / threats.size
-        return power + roles + wins
+        return power + roles + wins + usageBonus(usageRank(m.id))
     }
 
     /** Up to 3 plain reasons about a Pokémon on its own, for picks with no team to compare against. */

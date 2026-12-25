@@ -43,6 +43,14 @@ class Member(
     /** [cells] with Speed order reversed (Trick Room); same hits, so it costs no extra damage maths. */
     var cellsTr: DoubleArray = DoubleArray(0)
         internal set
+    /**
+     * [cells] and [cellsTr] with [drawback] lifted by a partner, set only when the drawback changes duels ([Drawback.inDuels]);
+     * [cells] themselves are the duels with the drawback on, as on its own.
+     */
+    var liftedCells: DoubleArray? = null
+        internal set
+    var liftedCellsTr: DoubleArray? = null
+        internal set
     val id: String get() = species.id
     val name: String get() = displayName(species)
     val types: List<String> get() = form.types
@@ -118,6 +126,10 @@ class Member(
         if (coverage.count { it.id != FAKE_OUT } < 2) add(Role.SUPPORT)
     }
     val support: Boolean get() = Role.SUPPORT in roles
+    /** Its ability's drawback (Slow Start, Truant, Defeatist), or null. */
+    val drawback: Drawback? = drawbackOf(ability)
+    /** Its first move that removes an ally's ability ([ENABLER_MOVES] order), or null. */
+    val enabler: Move? = ENABLER_MOVES.firstNotNullOfOrNull { id -> moves.firstOrNull { it.id == id } }
 
     /** The calc side of this member with [moveId]; Intimidate flagged so the attacker facing it loses an Atk stage. */
     fun side(data: GameData, moveId: String?): Side =
@@ -134,8 +146,19 @@ class Member(
     fun takesFrom(type: String): Double = takes[ALL_TYPES.indexOf(type)]
 }
 
-/** The cells to read: the reversed ones for a slow member when the team sets Trick Room, else the normal ones. */
-fun Member.cellsIn(trickRoom: Boolean): DoubleArray = if (trickRoom && slow) cellsTr else cells
+/**
+ * The cells to read: the reversed ones for a slow member when the team sets Trick Room, else the normal ones; with [lifted], the
+ * ones without its drawback (a partner removes it), when they differ.
+ */
+fun Member.cellsIn(trickRoom: Boolean, lifted: Boolean = false): DoubleArray {
+    val tr = trickRoom && slow
+    if (lifted) (if (tr) liftedCellsTr else liftedCells)?.let { return it }
+    return if (tr) cellsTr else cells
+}
+
+/** [Member.cellsIn] on [team]: lifted when a teammate removes its drawback. */
+fun Member.cellsOn(team: List<Member>, trickRoom: Boolean, doubles: Boolean): DoubleArray =
+    cellsIn(trickRoom, drawbackLifted(this, team, doubles))
 
 /** The ability a member battles with: the Mega's own, else the build's, else its only one. Null: there is a choice nobody made yet. */
 fun battleAbility(slot: TeamSlot, form: Species): String? =

@@ -1,6 +1,31 @@
 package app.pokihelp.feature.teams.brainui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.heading
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.OneRowChips
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PixelSwitch
+import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.calc.filterRoster
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +63,12 @@ import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.components.SkeletonRows
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.feature.calc.ExpandRow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.domain.brain.BestTeam
+import kotlinx.coroutines.flow.StateFlow
 
 /** Build around (spec 2026-12-25): Best 6 with one chosen Pokémon kept and partners picked for it. */
 internal const val BUILD_AROUND_TITLE = "Build around"
@@ -123,3 +154,149 @@ private fun ProfileSection(label: @Composable () -> Unit, lines: @Composable () 
 /** The anchor's member card tag. */
 @Composable
 internal fun YourPickTag(modifier: Modifier = Modifier) = StatusBadge(YOUR_PICK, PixelIcons.star, StatusTone.GOOD, modifier)
+
+/** Best 6 controls (spec 2026-12-25 idea 4): chips and their sheets, and the switch. */
+internal const val LEAVE_OUT = "Leave out"
+internal const val MUST_HAVE = "Must have"
+internal const val SKIP_TOP = "Skip the 10 most used"
+internal const val MUST_HAVE_LIMIT = "Up to 5"
+
+/** A control chip's label: "Leave out", or with picks "Leave out · 2". */
+internal fun choiceChipLabel(label: String, count: Int): String = if (count == 0) label else "$label · $count"
+
+/** What the Leave out and Must have pickers offer: every team species (no Mega forms, the team holds the stone), never the anchor. */
+internal fun choiceRoster(data: GameData, anchor: String?): List<Species> {
+    val skip = anchor?.let { setOf(it, teamSpeciesOf(data, it)) }.orEmpty()
+    return calcRoster(data).filter { !it.isMega && it.id !in skip }
+}
+
+/**
+ * Best 6 idle: one row of compact chips, "Leave out" and "Must have" (each opens its sheet and shows its count), then the
+ * "Skip the 10 most used" switch with its usage source ([source] null: no usage, so no switch).
+ */
+@Composable
+internal fun BestSixControls(
+    leaveOut: Int, mustHave: Int, skipTop: Boolean, source: String?,
+    onLeaveOut: () -> Unit, onMustHave: () -> Unit, onSkipTop: (Boolean) -> Unit,
+) = SectionCard(null) {
+    val labels = listOf(choiceChipLabel(LEAVE_OUT, leaveOut), choiceChipLabel(MUST_HAVE, mustHave))
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        LabelGroup(labels) {
+            // Two short chips fit at 360 dp; on a narrower line the arrow opens the one that is hidden.
+            OneRowChips(2, { "$MUST_HAVE, $it more" }, onMustHave) {
+                PixelFilterChip(labels[0], leaveOut > 0, onLeaveOut, opensList = true, role = Role.Button)
+                PixelFilterChip(labels[1], mustHave > 0, onMustHave, opensList = true, role = Role.Button)
+            }
+        }
+        if (source != null) Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(skipTop, role = Role.Switch, onValueChange = onSkipTop),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(SKIP_TOP, style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(source, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            PixelSwitch(skipTop, null)
+        }
+    }
+}
+
+/**
+ * The "Choose Pokémon" picker as a multi-pick sheet under [title]: the picks first (a tap takes one off), then the searchable
+ * [roster], where a tap adds or takes off. With [full] (Must have at its limit) only picked rows can be tapped; [note] says the limit.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ChoicePickerSheet(
+    title: String, roster: List<Species>, chosen: List<String>, nameOf: (String) -> String, onToggle: (String) -> Unit, onDismiss: () -> Unit,
+    note: String? = null, full: Boolean = false,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = remember(roster, query) { filterRoster(roster, query) }
+    PixelBottomSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (note != null) Text(note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (chosen.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                LabelGroup(chosen.map(nameOf)) { chosen.forEach { id -> PixelFilterChip(nameOf(id), true, { onToggle(id) }) } }
+            }
+            PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" })
+        }
+        LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
+            items(shown, key = { it.id }) { s ->
+                val on = s.id in chosen
+                val enabled = on || !full
+                Row(
+                    Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Checkbox) { onToggle(s.id) }.alpha(if (enabled) 1f else 0.38f)
+                        .padding(end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PokemonListRow(s.num, displayName(s), s.types, s.spriteId, Modifier.weight(1f).padding(start = 16.dp))
+                    if (on) PixelIcon(PixelIcons.check, null, tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (shown.isEmpty()) item {
+                Text("No Pokémon to choose here.", Modifier.padding(16.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Other picks (spec 2026-12-25 idea 13): replacements for one member of the Best 6 result. */
+internal const val OTHER_PICKS = "Other picks"
+internal const val YOUR_SWAP = "Your swap"
+internal const val NO_OTHER_PICK = "No other pick fits this slot"
+
+/** A member card's tag once the user swapped it in. */
+@Composable
+internal fun YourSwapTag(modifier: Modifier = Modifier) = StatusBadge(YOUR_SWAP, PixelIcons.swap, StatusTone.NEUTRAL, modifier)
+
+/**
+ * One 48 dp "Other picks" row with a chevron inside a member card ([name] is the member). Opened, it asks for [alternatives]
+ * (worked out off the main thread, once per [team]) and lists them: sprite, name, team score change and one reason. A tap swaps
+ * that Pokémon in. Skeleton rows while loading; [NO_OTHER_PICK] when nothing fits.
+ */
+@Composable
+internal fun OtherPicks(data: GameData, name: String, team: BestTeam, alternatives: () -> StateFlow<Load<List<OtherPick>>>, onSwap: (OtherPick) -> Unit) {
+    // Keyed by the member: a swap brings a new member, and its list starts closed.
+    var open by rememberSaveable(name) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ExpandRow(OTHER_PICKS, open, { open = !open }, what = "other picks for $name")
+        if (open) {
+            val load by remember(team) { alternatives() }.collectAsStateWithLifecycle()
+            when (val l = load) {
+                is Load.Loading -> SkeletonRows(count = 2)
+                is Load.Failed -> Text(UNAVAILABLE, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                is Load.Ready -> if (l.value.isEmpty()) {
+                    Text(NO_OTHER_PICK, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else l.value.forEach { OtherPickRow(data, it) { onSwap(it) } }
+            }
+        }
+    }
+}
+
+/** One replacement: sprite, name and its reason on one line each, the change word at the end; the whole row swaps it in. */
+@Composable
+private fun OtherPickRow(data: GameData, pick: OtherPick, onSwap: () -> Unit) {
+    val species = data.speciesById[pick.speciesId] ?: return
+    val name = displayName(species)
+    val t = MaterialTheme.pokiType
+    val word = changeWord(pick.change)
+    val tint = when {
+        pick.change > 0 -> MaterialTheme.pokiColors.success
+        pick.change < 0 -> MaterialTheme.pokiColors.warning
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Swap in", onClick = onSwap)
+            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull("Swap in $name", "team score $word", pick.reason?.text).joinToString(", ") },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, contentDescription = null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            pick.reason?.let { Text(it.text, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        Text(word, style = t.body, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
+    }
+}

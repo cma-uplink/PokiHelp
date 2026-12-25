@@ -56,4 +56,16 @@ class AnchorSupportTest {
         assertEquals(anchorRolesMet(incineroar, listOf(plain)), anchorRolesMet(incineroar, listOf(partner)), 1e-9)
         assertTrue(anchorRolesMet(torkoal, listOf(partner)) > anchorRolesMet(torkoal, listOf(plain)))
     }
+
+    @Test fun enablerIsANeedMetForASlowStartAnchor() {
+        val gigas = m("regigigas", "crushgrip", "knockoff", "highhorsepower", "protect")
+        assertEquals(AnchorNeed.ENABLER, anchorNeeds(gigas).first())
+        assertFalse(AnchorNeed.ENABLER in anchorNeeds(gigas, doubles = false))
+        assertFalse(AnchorNeed.ENABLER in anchorNeeds(garchomp))
+        val swap = m("oranguru", "psychic", "protect", "skillswap")
+        val plain = m("oranguru", "psychic", "protect")
+        assertTrue(anchorRolesMet(gigas, listOf(swap)) > anchorRolesMet(gigas, listOf(plain)))
+        val reasons = anchorReasons(gigas, swap, SpeedPlan.NONE)
+        assertEquals("Removes Regigigas's Slow Start (Skill Swap)", reasons.first().text)
+    }
 }

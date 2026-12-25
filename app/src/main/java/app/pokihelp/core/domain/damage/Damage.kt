@@ -260,7 +260,7 @@ fun calcDamage(
     val at = Mods(effects)
     val lowHp = attacker.curHp * 3 <= attacker.stats.hp
     when {
-        atkAbility == "slowstart" && attacker.abilityOn || atkAbility == "defeatist" && attacker.curHp * 2 <= attacker.stats.hp -> at.add(2048, atkAbility)
+        atkAbility == "slowstart" && attacker.abilityOn && physical || atkAbility == "defeatist" && attacker.curHp * 2 <= attacker.stats.hp -> at.add(2048, atkAbility)
         atkAbility == "solarpower" && field.weather == Weather.SUN && !physical -> at.add(6144, atkAbility)
         atkAbility == "gorillatactics" && physical -> at.add(6144, atkAbility)
         atkAbility == "guts" && attacker.status != Status.NONE && physical ||

@@ -29,8 +29,11 @@ fun anchorTarget(data: GameData, id: String): AnchorTarget? {
     return AnchorTarget(species.id, null)
 }
 
-/** What an anchor wants partners to bring. [SPEED] is the speed control that suits its own Speed (see [fitsSpeed]). */
-enum class AnchorNeed { SPEED, FAKE_OUT, INTIMIDATE, REDIRECTION }
+/**
+ * What an anchor wants partners to bring. [SPEED] is the speed control that suits its own Speed (see [fitsSpeed]). [ENABLER]: a
+ * move that removes its ability drawback (Slow Start, Truant; [ENABLER_MOVES]), Doubles only.
+ */
+enum class AnchorNeed { ENABLER, SPEED, FAKE_OUT, INTIMIDATE, REDIRECTION }
 
 /** The types the anchor takes double or more from (ability counted), 4× first, then type order. */
 fun anchorWeakTypes(anchor: Member): List<String> =
@@ -50,14 +53,17 @@ private fun brings(m: Member, need: AnchorNeed, anchor: Member): Boolean = when 
     AnchorNeed.FAKE_OUT -> Role.FAKE_OUT in m.roles
     AnchorNeed.INTIMIDATE -> Role.INTIMIDATE in m.roles
     AnchorNeed.REDIRECTION -> Role.REDIRECTION in m.roles
+    AnchorNeed.ENABLER -> m !== anchor && m.enabler != null
 }
 
 /**
- * What [anchor] needs from partners, in priority order: speed control that suits it, then Fake Out, Intimidate and redirection.
- * A need it brings itself is not listed. Singles keeps speed control and Intimidate only (Fake Out and redirection are Doubles jobs).
+ * What [anchor] needs from partners, in priority order: a partner that removes its ability drawback (a liftable one, Doubles),
+ * speed control that suits it, then Fake Out, Intimidate and redirection. A need it brings itself is not listed. Singles keeps
+ * speed control and Intimidate only (Fake Out, redirection and ability swaps are Doubles jobs).
  */
 fun anchorNeeds(anchor: Member, doubles: Boolean = true): List<AnchorNeed> =
-    AnchorNeed.entries.filter { doubles || it == AnchorNeed.SPEED || it == AnchorNeed.INTIMIDATE }.filter { !brings(anchor, it, anchor) }
+    AnchorNeed.entries.filter { doubles || it == AnchorNeed.SPEED || it == AnchorNeed.INTIMIDATE }
+        .filter { if (it == AnchorNeed.ENABLER) anchor.drawback?.liftable == true else !brings(anchor, it, anchor) }
 
 /** Cover share: per anchor weak type, 1 when some partner takes ≤ 0.5× from it; averaged. 1 when it has no weak type. */
 fun anchorCover(anchor: Member, partners: List<Member>): Double {
@@ -98,9 +104,14 @@ fun anchorSupport(anchor: Member, partners: List<Member>, plan: SpeedPlan, chart
 
 /**
  * Why [partner] was picked with [anchor], at most [ANCHOR_REASONS], all GOOD: "Covers its Ice weakness" (4× first), "Sets Trick
- * Room for it" (slow anchor), "Sets Tailwind for it" (other anchors, Tailwind plan), "Brings Fake Out" and the like for a need.
+ * Room for it" (slow anchor), "Sets Tailwind for it" (other anchors, Tailwind plan), "Brings Fake Out" and the like for a need;
+ * "Removes Regigigas's Slow Start (Skill Swap)" first when it lifts the anchor's drawback.
  */
 fun anchorReasons(anchor: Member, partner: Member, plan: SpeedPlan, doubles: Boolean = true): List<Reason> = buildList {
+    val enabler = partner.enabler
+    if (enabler != null && AnchorNeed.ENABLER in anchorNeeds(anchor, doubles)) {
+        add(Reason("anchor:enabler", "Removes ${anchor.name}'s ${anchor.drawback!!.label} (${enabler.name})", 3.5, Tone.GOOD))
+    }
     ALL_TYPES.indices.filter { anchor.takes[it] >= 2.0 && partner.takes[it] <= 0.5 }.forEach { t ->
         add(Reason("anchor:cover:${ALL_TYPES[t]}", "Covers its ${ALL_TYPES[t]} weakness", if (anchor.takes[t] >= 4.0) 3.0 else 2.0, Tone.GOOD))
     }

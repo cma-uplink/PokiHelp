@@ -25,18 +25,21 @@ fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEE
 
 /**
  * [a]'s best hit on [b] through the calc's own damage path. Mean damage, not the exact KO program: the search runs tens of
- * thousands of duels (Ruling in the spec). A Sitrus Berry adds a quarter of HP when more than one use is needed.
+ * thousands of duels (Ruling in the spec). A Sitrus Berry adds a quarter of HP when more than one use is needed. [hampered]: [a]'s
+ * [Member.drawback] holds (Slow Start halves its Attack through the calc's own switch; Truant's hits count half).
  */
-fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean): DuelHit? {
+fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered: Boolean = false): DuelHit? {
     val field = Field(doubles = doubles)
-    val attacker = if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker
+    val d0 = a.drawback?.takeIf { hampered }
+    val attacker = (if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker).let { if (d0?.halfAtkSpe == true) it.copy(abilityOn = true) else it }
+    val power = d0?.duelPower ?: 1.0
     var best: DuelHit? = null
     for (move in a.damaging) {
         // damageOf's own engine call, with both battlers built once per member instead of per move.
         val d = calcMoveDamage(attacker, b.defender, move, field, data.typeChart)
         if (d.effectiveness == 0.0) continue
         // Weighted by how many hits land: a 2-5 hit move averages 3.1 hits, not its most.
-        val mean = meanDamage(d)
+        val mean = meanDamage(d) * power
         if (mean <= 0.0) continue
         val hp = d.defenderHp
         var uses = ceil(hp / mean).toInt()
@@ -50,16 +53,22 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean): DuelHit
     return best
 }
 
-/** Member [a] against member [b]: higher priority of the two best moves goes first, else Speed (Scarf counted). Order reversed for [DuelResult.trMatchup]. */
-fun duel(data: GameData, a: Member, b: Member, doubles: Boolean): DuelResult {
-    val mine = bestDuelHit(data, a, b, doubles)
-    val theirs = bestDuelHit(data, b, a, doubles)
+/** [m]'s Speed in a duel: halved while Slow Start holds ([hampered]). */
+fun duelSpeed(m: Member, hampered: Boolean): Int = if (hampered && m.drawback?.halfAtkSpe == true) m.speed / 2 else m.speed
+
+/**
+ * Member [a] against member [b]: higher priority of the two best moves goes first, else Speed (Scarf counted). Order reversed for
+ * [DuelResult.trMatchup]. [hamperA] / [hamperB]: that side's ability drawback holds (no partner lifts it).
+ */
+fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolean = false, hamperB: Boolean = false): DuelResult {
+    val mine = bestDuelHit(data, a, b, doubles, hamperA)
+    val theirs = bestDuelHit(data, b, a, doubles, hamperB)
     val p1 = mine?.priority ?: 0
     val p2 = theirs?.priority ?: 0
     fun orderWith(reversed: Boolean) = when {
         p1 > p2 -> Order.FIRST
         p1 < p2 -> Order.LAST
-        else -> orderOf(a.speed, b.speed, reversed = reversed)
+        else -> orderOf(duelSpeed(a, hamperA), duelSpeed(b, hamperB), reversed = reversed)
     }
     val order = orderWith(false)
     return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order), matchupOf(mine?.uses, theirs?.uses, orderWith(true)))

@@ -6,12 +6,22 @@ import app.pokihelp.core.data.CollectionState
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.BuildSource
+import app.pokihelp.core.domain.brain.Candidate
+import app.pokihelp.core.domain.brain.GapFill
+import app.pokihelp.core.domain.brain.MemberPick
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Role
+import app.pokihelp.core.domain.brain.Suggestion
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.validateTeam
@@ -199,5 +209,239 @@ class BestSixViewModelTest {
         val vm = vm(broken)
         vm.build()
         assertEquals(BestSixState.Failed, withTimeout(5_000) { vm.state.first { it == BestSixState.Failed } })
+    }
+
+    // Best 6 controls (spec 2026-12-25 idea 4): Leave out, Must have and "Skip the 10 most used".
+    private val top12 = listOf("incineroar", "garchomp", "rillaboom", "amoonguss", "kingambit", "sneasler", "whimsicott", "dragonite", "gholdengo", "pelipper", "archaludon", "sinistcha")
+
+    @Test fun buildPassesLeaveOutTopTenAndMustHave() = runBlocking {
+        val slow = Slow(stub).apply { release.countDown() }
+        val vm = BestSixViewModel(flowOf(slow), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), usageIds = flowOf(top12), initialAnchor = "garchomp")
+        vm.toggleLeaveOut("tyranitar")
+        vm.toggleLeaveOut("rillaboom")
+        vm.toggleMustHave("amoonguss")
+        vm.setSkipTop(true)
+        assertEquals(listOf("tyranitar", "rillaboom"), vm.leaveOut.value)
+        assertEquals(listOf("amoonguss"), vm.mustHave.value)
+        assertEquals(true, vm.skipTop.value)
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        // exclude = leave out + top 10 - must have - anchor: the anchor and the must-have are never left out, 11th and 12th stay in.
+        val expected = (setOf("tyranitar", "rillaboom") + top12.take(10)) - setOf("amoonguss", "garchomp")
+        assertEquals(expected, slow.options?.exclude)
+        assertEquals(setOf("amoonguss"), slow.options?.mustInclude)
+        assertEquals("garchomp", slow.options?.anchor)
+        // Switch off: only the leave-outs.
+        vm.setSkipTop(false)
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(setOf("tyranitar", "rillaboom"), slow.options?.exclude)
+    }
+
+    @Test fun excludeNeverHoldsTheMegaAnchorsTeamSpecies() {
+        val baseOf = { id: String -> if (id == "charizardmegay") "charizard" else id }
+        assertEquals(setOf("incineroar"), bestSixExclude(listOf("incineroar"), true, listOf("charizard"), emptyList(), "charizardmegay", baseOf))
+        assertEquals(emptySet<String>(), bestSixExclude(emptyList(), false, top12, emptyList(), null))
+    }
+
+    @Test fun mustHaveCapsAtFiveAndNeverTheAnchor() = runBlocking {
+        val vm = BestSixViewModel(flowOf(stub), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), initialAnchor = "garchomp")
+        vm.toggleMustHave("garchomp")
+        assertEquals(emptyList<String>(), vm.mustHave.value)
+        top12.filter { it != "garchomp" }.take(7).forEach(vm::toggleMustHave)
+        assertEquals(MUST_HAVE_MAX, vm.mustHave.value.size)
+        assertEquals(5, MUST_HAVE_MAX)
+        assertEquals(listOf("incineroar", "rillaboom", "amoonguss", "kingambit", "sneasler"), vm.mustHave.value)
+        // A tap on a chosen one takes it off again.
+        vm.toggleMustHave("incineroar")
+        assertEquals(listOf("rillaboom", "amoonguss", "kingambit", "sneasler"), vm.mustHave.value)
+    }
+
+    @Test fun leaveOutAndMustHaveNeverHoldTheSamePokemon() = runBlocking {
+        val vm = vm(stub)
+        vm.toggleLeaveOut("incineroar")
+        vm.toggleMustHave("incineroar")
+        assertEquals(emptyList<String>(), vm.leaveOut.value)
+        assertEquals(listOf("incineroar"), vm.mustHave.value)
+        vm.toggleLeaveOut("incineroar")
+        assertEquals(listOf("incineroar"), vm.leaveOut.value)
+        assertEquals(emptyList<String>(), vm.mustHave.value)
+    }
+
+    @Test fun aNewAnchorLeavesTheMustHaves() = runBlocking {
+        val vm = vm(stub)
+        vm.toggleMustHave("incineroar")
+        vm.toggleLeaveOut("garchomp")
+        vm.setAnchor("incineroar")
+        assertEquals(emptyList<String>(), vm.mustHave.value)
+        vm.setAnchor("garchomp")
+        assertEquals(emptyList<String>(), vm.leaveOut.value)
+    }
+
+    @Test fun rebuildsAddToTheChoices() = runBlocking {
+        val slow = Slow(stub).apply { release.countDown() }
+        val vm = BestSixViewModel(flowOf(slow), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), usageIds = flowOf(top12))
+        vm.toggleLeaveOut("tyranitar")
+        vm.toggleMustHave("amoonguss")
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        vm.rebuildWithout(setOf("rillaboom"))
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(setOf("tyranitar", "rillaboom"), slow.options?.exclude)
+        assertEquals(setOf("amoonguss"), slow.options?.mustInclude)
+        // Keep… keeps the must-haves too.
+        vm.rebuildKeeping(setOf("incineroar"))
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(setOf("incineroar", "amoonguss"), slow.options?.mustInclude)
+        assertEquals(setOf("tyranitar", "rillaboom"), slow.options?.exclude)
+    }
+
+    @Test fun topUsageIdsMapsMegasToTheirTeamSpecies() {
+        val format = MetaFixtures.format(
+            MetaFixtures.mon("garchomp", 3, 0.2),
+            MetaFixtures.mon("charizardmegay", 1, 0.4, base = "charizard"),
+            MetaFixtures.mon("charizard", 2, 0.3),
+            MetaFixtures.mon("kangaskhanmega", 4, 0.1), // no base field (live ranks): the lookup maps it
+            MetaFixtures.mon("incineroar", 5, 0.1),
+        )
+        val baseOf = { id: String -> if (id == "kangaskhanmega") "kangaskhan" else id }
+        assertEquals(listOf("charizard", "garchomp", "kangaskhan", "incineroar"), topUsageIds(format, baseOf))
+        assertEquals(listOf("charizard", "garchomp"), topUsageIds(format, baseOf, n = 2))
+        assertEquals(emptyList<String>(), topUsageIds(null, baseOf))
+        // The real lookup: a Mega form's team species.
+        assertEquals("charizard", teamSpeciesOf(data, "charizardmegay"))
+        assertEquals("garchomp", teamSpeciesOf(data, "garchomp"))
+    }
+
+    // Other picks (spec 2026-12-25 idea 13): replacements per member, swapped in by a tap.
+    private fun slot(id: String, item: String? = null) = slotWithSpecies(TeamSlot(item = item), data.speciesById.getValue(id))
+
+    /** Garchomp, Incineroar, Sinistcha, Rillaboom, Mega Charizard Y (holding its stone) and Kingambit. */
+    private val six = listOf(slot("garchomp", "lifeorb"), slot("incineroar", "sitrusberry"), slot("sinistcha"), slot("rillaboom"), slot("charizard", "charizarditey"), slot("kingambit"))
+    private fun suggestion(s: TeamSlot, owned: Boolean) = Suggestion(Candidate(s, owned, if (owned) BuildSource.OWNED_BUILD else BuildSource.PROPOSED), 1.0, listOf(Reason("why:${s.speciesId}", "Why ${s.speciesId}")))
+
+    /** Builds [six] every time; fillGaps offers a current member, a left-out one, a second Mega, owned and not-owned picks. */
+    private inner class Fixed : TeamBrain by stub {
+        var options: BestSixOptions? = null
+        val asked = java.util.Collections.synchronizedList(mutableListOf<List<TeamSlot>>())
+        override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
+            this.options = options
+            return BestTeam(six, stub.score(six), six.mapIndexed { i, s -> MemberPick(i, Candidate(s, true, BuildSource.OWNED_BUILD), listOf(Reason("m$i", "Member $i"))) }, 0, false, 10)
+        }
+        override fun fillGaps(slots: List<TeamSlot>, role: Role?, limit: Int, checkCancel: () -> Unit): GapFill {
+            asked += slots
+            val owned = listOf(slot("garchomp"), slot("tyranitar"), slot("gengar", "gengarite"), slot("whimsicott", "lifeorb"), slot("sneasler")).map { suggestion(it, true) }
+            val notOwned = listOf(slot("dragonite"), slot("pelipper")).map { suggestion(it, false) }
+            return GapFill(owned, notOwned, owned.size)
+        }
+    }
+
+    private suspend fun picksFor(vm: BestSixViewModel, slot: Int): List<OtherPick> =
+        (withTimeout(5_000) { vm.alternatives(slot).first { it !is Load.Loading } } as Load.Ready).value
+
+    @Test fun otherPicksLeaveOutTheSixLeftOutSpeciesAndASecondMega() = runBlocking {
+        val brain = Fixed()
+        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()))
+        vm.toggleLeaveOut("tyranitar")
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        val picks = picksFor(vm, 1)
+        val ids = picks.map { it.speciesId }
+        // Garchomp is in the team, Tyranitar is left out, Gengar's stone would be a second Mega next to Charizard.
+        assertEquals(setOf("whimsicott", "sneasler", "dragonite", "pelipper"), ids.toSet())
+        assertEquals(OTHER_PICKS_MAX, picks.size)
+        // Only my Pokémon: owned picks first.
+        assertEquals(listOf(true, true, false, false), picks.map { it.candidate.owned })
+        // The engine judged the slot emptied: what the other five need.
+        assertEquals(null, brain.asked.last()[1].speciesId)
+        // Item Clause: Garchomp holds Life Orb, so Whimsicott never brings a second one.
+        assertTrue(picks.first { it.speciesId == "whimsicott" }.candidate.slot.item != "lifeorb")
+        // The Mega's own slot can take another Mega.
+        assertTrue("gengar" in picksFor(vm, 4).map { it.speciesId })
+        assertEquals("+2", changeWord(2))
+        assertEquals("−1", changeWord(-1))
+        assertEquals("same", changeWord(0))
+    }
+
+    @Test fun swapInNeverTouchesTheAnchorAndRecomputesTheTeam() = runBlocking {
+        val brain = Fixed()
+        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), initialAnchor = "garchomp")
+        vm.toggleLeaveOut("tyranitar") // four picks left, so the not-owned Dragonite is one
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        // The anchor has no other picks, and a swap on its slot does nothing.
+        assertEquals(Load.Ready(emptyList<OtherPick>()), vm.alternatives(0).value)
+        val pick = picksFor(vm, 1).first { it.speciesId == "dragonite" }
+        vm.swapIn(0, pick)
+        delay(50)
+        assertEquals(emptySet<Int>(), vm.swapped.value)
+        vm.swapIn(1, pick)
+        withTimeout(5_000) { vm.swapped.first { 1 in it } }
+        val team = (vm.state.value as BestSixState.Done).team
+        assertEquals("garchomp", team.slots[0].speciesId)
+        assertEquals("dragonite", team.slots[1].speciesId)
+        assertEquals(brain.score(team.slots), team.score)
+        assertEquals(1, team.notOwnedCount)
+        assertEquals("dragonite", team.members.first { it.slotIndex == 1 }.candidate.speciesId)
+        // The swapped-in member is out of every list now, and the one it replaced may come back.
+        assertTrue("dragonite" !in picksFor(vm, 2).map { it.speciesId })
+    }
+
+    @Test fun saveSavesTheSwappedTeam() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        var n = 0
+        val vm = BestSixViewModel(flowOf(Fixed()), flowOf(CollectionState(owned)), store, newId = { "t${++n}" })
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        vm.save { }
+        withTimeout(5_000) { vm.savedId.first { it != null } }
+        vm.swapIn(2, picksFor(vm, 2).first { it.speciesId == "sneasler" })
+        withTimeout(5_000) { vm.swapped.first { 2 in it } }
+        // An edited six is a new team: Save saves it, never opens the first one.
+        assertEquals(null, vm.savedId.value)
+        vm.save { }
+        withTimeout(5_000) { vm.savedId.first { it == "t2" } }
+        val saved = store.teams.first().teams.first { it.id == "t2" }
+        assertEquals("sneasler", saved.slots[2].speciesId)
+        assertEquals((vm.state.value as BestSixState.Done).team.slots, saved.slots)
+    }
+
+    @Test fun buildAgainClearsTheSwaps() = runBlocking {
+        val brain = Fixed()
+        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()))
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        vm.swapIn(3, picksFor(vm, 3).first { it.speciesId == "sneasler" })
+        withTimeout(5_000) { vm.swapped.first { 3 in it } }
+        vm.build()
+        assertEquals(emptySet<Int>(), vm.swapped.value)
+        val team = (withTimeout(5_000) { vm.state.first { it is BestSixState.Done } } as BestSixState.Done).team
+        assertEquals("rillaboom", team.slots[3].speciesId)
+        // A new anchor clears them too.
+        vm.swapIn(3, picksFor(vm, 3).first { it.speciesId == "sneasler" })
+        withTimeout(5_000) { vm.swapped.first { 3 in it } }
+        vm.setAnchor("garchomp")
+        assertEquals(emptySet<Int>(), vm.swapped.value)
+    }
+
+    @Test fun otherPicksOnTheRealEngineKeepTheClauses() {
+        val brain = app.pokihelp.core.domain.brain.BrainFixtures.brain()
+        val best = brain.bestSix(BestSixOptions(ownedOnly = false, anchor = "charizardmegay"))
+        val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
+        for (i in listOf(1, 4)) {
+            val picks = otherPicks(brain, best, i, exclude = setOf("incineroar"), ownedOnly = false)
+            assertTrue("slot $i has picks", picks.isNotEmpty())
+            assertTrue(picks.size <= OTHER_PICKS_MAX)
+            for (p in picks) {
+                val slots = best.slots.mapIndexed { j, s -> if (j == i) p.candidate.slot else s }
+                val nums = slots.map { data.speciesById.getValue(it.speciesId!!).num }
+                assertEquals(p.speciesId, nums.distinct(), nums)
+                val items = slots.mapNotNull { it.item }
+                assertEquals(p.speciesId, items.distinct(), items)
+                assertEquals(p.speciesId, 1, slots.count { it.item in stones }) // the anchor's stone, no second Mega
+                assertTrue(p.speciesId != "incineroar")
+            }
+            assertEquals(picks.sortedByDescending { it.change }, picks)
+        }
     }
 }

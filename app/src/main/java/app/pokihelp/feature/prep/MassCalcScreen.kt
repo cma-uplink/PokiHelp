@@ -126,8 +126,21 @@ import app.pokihelp.core.designsystem.components.bandRect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import app.pokihelp.core.designsystem.components.DamageRuler
+import app.pokihelp.core.designsystem.components.RulerMark
+import app.pokihelp.core.designsystem.rememberReducedMotion
 
 private val TOPS = listOf(10, 20, 30)
+
+/** The damage ruler's two sides: the picked Pokémon's best hit into each threat, or each threat's best hit into it. */
+private val RULER_SIDES = listOf("What you deal", "What you take")
+
+/** The LazyColumn items before the first row: the answer card, the damage ruler and the order line ([chunkItemIndex]). */
+private const val ROWS_FIRST_ITEM = 3
 
 /**
  * P4, route MASS_CALC: one Pokémon against the most used threats, both ways in every row (spec 8.6; 0.21 Part 1; 0.22 wave 1
@@ -165,6 +178,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     var mySpaDrop by rememberSaveable { mutableStateOf(false) }
     var theirSpaDrop by rememberSaveable { mutableStateOf(false) }
     var byTrouble by rememberSaveable { mutableStateOf(false) }
+    var rulerTake by rememberSaveable { mutableStateOf(false) } // the ruler shows what you take, else what you deal
     var onlyName by rememberSaveable { mutableStateOf<String?>(null) } // a Verdict name while a summary count is tapped
     val only = onlyName?.let { n -> Verdict.entries.firstOrNull { it.name == n } }
     var noteOpen by rememberSaveable { mutableStateOf(false) }
@@ -213,8 +227,13 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     val oneMove = enabled.singleOrNull()?.let { data.movesById[it]?.name ?: it }
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     val hasRows = !rows.isNullOrEmpty()
+    val rowPairs = remember(shown, perRow) { shown?.chunked(perRow).orEmpty() }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
@@ -243,6 +262,19 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             set?.let { if (setLineNeeded(it, setUsage, usage)) SetSourceLine(data, it, setUsage) }
           }
         }
+        // The damage ruler: every shown threat on one 0–150% line for the chosen side; a sprite's tap scrolls to its row.
+        if (hasRows) item(key = "vs-meta-ruler") {
+            val take = rulerTake
+            val marks = remember(shown, take, data) { shown.orEmpty().map { rulerMark(data, it, take) } }
+            SectionCard(null) {
+                SegmentedControl(RULER_SIDES, if (take) 1 else 0, { rulerTake = it == 1 })
+                DamageRuler(marks, RULER_SIDES[if (take) 1 else 0], onMarkClick = { m ->
+                    chunkItemIndex(rowPairs, ROWS_FIRST_ITEM) { vsMetaRowKey(it) == m.key }?.let { i ->
+                        scope.launch { if (reduced) listState.scrollToItem(i) else listState.animateScrollToItem(i) }
+                    }
+                })
+            }
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 // D. The order, and the verdict filter a summary count set.
@@ -262,22 +294,18 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             rows == null || shown == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Rhythm.block)) }
             rows.isEmpty() -> item { HonestyNote("Nothing to show: this Pokémon or the threats aren't in the current game data.") }
             shown.isEmpty() -> item { HonestyNote(noneOfVerdict(only ?: Verdict.EVEN)) }
-            else -> item(key = "vs-meta-results") {
-                // Each threat its own card, Rhythm.block apart; two to a line on Expanded.
-                Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    shown.chunked(perRow).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                            pair.forEach { row ->
-                                MassRowCard(data, row, oneMove, Modifier.weight(1f), rankOnly = usage.format?.rankOnly == true) {
-                                    // Your attack; the calc's swap shows theirs. A row your moves can't hit opens theirs instead.
-                                    mine?.let { m ->
-                                        options?.let { o -> massCalcInputs(data, m, row, true, o) ?: massCalcInputs(data, m, row, false, o) }
-                                    }?.let(onOpenCalc)
-                                }
-                            }
-                            repeat(perRow - pair.size) { Row(Modifier.weight(1f)) {} }
+            // Each threat its own card (its own item, so the ruler can scroll to it), Rhythm.block apart; two to a line on Expanded.
+            else -> items(rowPairs, key = { pair -> vsMetaRowKey(pair.first()) }) { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+                    pair.forEach { row ->
+                        MassRowCard(data, row, oneMove, Modifier.weight(1f), rankOnly = usage.format?.rankOnly == true) {
+                            // Your attack; the calc's swap shows theirs. A row your moves can't hit opens theirs instead.
+                            mine?.let { m ->
+                                options?.let { o -> massCalcInputs(data, m, row, true, o) ?: massCalcInputs(data, m, row, false, o) }
+                            }?.let(onOpenCalc)
                         }
                     }
+                    repeat(perRow - pair.size) { Row(Modifier.weight(1f)) {} }
                 }
             }
         }
@@ -652,6 +680,20 @@ private fun SpeedLine(s: SpeedCompare) {
         PixelIcon(icon, null, tint = MaterialTheme.scales.speed.getValue(outcome).ink)
         OneLine(speedWords(s), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** A row's LazyColumn key and the ruler's mark key: the threat's usage id and its label (Megas are rows of their own). */
+internal fun vsMetaRowKey(row: MassRow): String = "vs-meta-row:${row.threat.mon.id}:${row.threat.label}"
+
+/** The list index of the pair holding the first item that [match]es, the pairs starting at item [first]; null when none does. */
+internal fun <T> chunkItemIndex(chunks: List<List<T>>, first: Int, match: (T) -> Boolean): Int? =
+    chunks.indexOfFirst { it.any(match) }.takeIf { it >= 0 }?.let { first + it }
+
+/** One row on the damage ruler: the threat's sprite at its max %, from your best hit into it or, with [take], its best hit into you. */
+private fun rulerMark(data: GameData, row: MassRow, take: Boolean): RulerMark {
+    val species = data.speciesById[row.threat.slot.speciesId]
+    val cell = if (take) row.theirHit else row.myHit
+    return RulerMark(vsMetaRowKey(row), row.threat.label, species?.spriteId, species?.types?.firstOrNull() ?: "normal", cell?.maxPercent ?: 0.0, cell?.ko?.hits)
 }
 
 /** "#1" for a live row (no shares), "#1 · 41.4%" for Smogon. */

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.28.0
+
+- Best 6 and Build around know about abilities: Slow Start (Regigigas) and Truant count as weaknesses unless a teammate can remove them with Skill Swap, Entrainment, Worry Seed, Simple Beam or Gastro Acid. That teammate says so ("Removes Regigigas's Slow Start (Skill Swap)"). Pokémon seen often in real battles get a small lift.
+- Best 6: every pick except your own has "Other picks": up to 4 Pokémon that could take its place, each with its score change and why. Tap one to swap it in, then save.
+- Best 6: "Leave out" and "Must have" pick which Pokémon to skip or keep, and "Skip the 10 most used" builds an off-meta team.
+- Vs the meta: a damage ruler places every threat by how much your attack does to it (or theirs to you), with the KO zone at the end.
+- Team slot: the Stat Points card says how your Speed compares with the top 50 and how many more points would survive the strongest common hit, with Apply.
+- New Rules guide (All tools): the battle rules in short cards, with the numbers, the Pokémon that use each, and a source for every Champions number.
+- Calc: Slow Start now halves only Attack, not Sp. Atk.
+- Best 6 fix: with no Pokémon marked (or fewer than six), the free places were filled with the strongest Pokémon on their own, with no real search, so every Best 6 and every Build around got the same partners. They now come from a full search of all Pokémon, and every Pokémon you marked still makes the team.
+- Best 6 fix: the item step no longer hands a Mega Stone to a Pokémon the search chose as a non-Mega (a Mega Salamence loses Intimidate), so the six keep the grade the search found.
+- "Trick Room with only 0 slow members" now reads "Trick Room with no slow members".
+
 ## 0.27.0
 
 - Build around a Pokémon: pick your favourite and Best 6 builds the team around it. It shows what it brings, what to watch out for and what partners should bring, then picks partners that cover its weak spots. Each partner says why it was picked. The team saves as "Built around <name>".

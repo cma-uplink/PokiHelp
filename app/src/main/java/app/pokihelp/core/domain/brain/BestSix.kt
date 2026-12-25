@@ -2,12 +2,15 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.slotWithSpecies
 
 /** Shortlist size, beam width and per-role extras (spec 5.10); search constants live here. */
 const val SHORTLIST_TOP = 60
 const val SHORTLIST_PER_ROLE = 3
 const val BEAM_WIDTH = 12
+/** Enabler builds added to the shortlist when a must-have needs its drawback lifted. */
+const val SHORTLIST_ENABLERS = 6
 
 /**
  * Best 6 (spec 5.10): pool, precompute, shortlist, beam search, one-swap local search, then builds and items. With an anchor
@@ -53,12 +56,15 @@ class BestSix(private val brain: DefaultTeamBrain) {
             if (i % 16 == 0) onProgress(from + (to - from) * i / list.size.coerceAtLeast(1))
             brain.member(e.candidate.slot)?.let { Entry(e, it, brain.soloValue(it)) }
         }
-        val pool = entries(base, 0f, 0.25f).toMutableList()
-        if (pool.distinctBy { it.num }.size < TEAM_SIZE) {
-            val nums = pool.mapTo(HashSet()) { it.num }
-            val extra = entries(notOwned.filter { it !in base }, 0.25f, 0.3f).sortedWith(compareBy({ -it.solo }, { it.m.id }))
-            for (x in extra) { if (nums.size >= TEAM_SIZE) break; if (nums.add(x.num)) pool += x }
-        }
+        // Owned only with fewer than six owned species: the search fills the free places from all Pokémon (with none owned, all
+        // six), at most [fillCap] of them, so every owned species still makes the team. The gap used to take the best-solo
+        // species with no search, so an unmarked collection got the same five partners whatever the anchor needed.
+        val own = entries(base, 0f, 0.15f)
+        val ownNums = own.mapTo(HashSet()) { it.num }
+        val fillCap = TEAM_SIZE - ownNums.size
+        val capped = options.ownedOnly && fillCap > 0
+        val fillFrom = if (capped) notOwned.filter { it !in base } else emptyList()
+        val pool = (own + entries(fillFrom, 0.15f, 0.22f) + entries(enablerVariants(mustIds, base + fillFrom), 0.22f, 0.25f)).toMutableList()
         onProgress(0.3f)
         deadline = System.nanoTime() + options.budgetMs * 1_000_000
         if (pool.isEmpty()) return BestTeam(List(TEAM_SIZE) { TeamSlot() }, scorer.score(emptyList()), emptyList(), 0, false, 0)
@@ -70,13 +76,18 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM)
         roles.forEach { r -> short += bySolo.filter { r in it.m.roles }.take(SHORTLIST_PER_ROLE) }
         FieldKind.entries.forEach { f -> short += bySolo.filter { f in it.m.sets }.take(SHORTLIST_PER_ROLE) }
+        if (brain.doubles && bySolo.any { it.m.id in mustIds && it.m.drawback?.liftable == true }) {
+            short += bySolo.filter { it.m.enabler != null && it.m.id !in mustIds }.take(SHORTLIST_ENABLERS)
+        }
         anchor = target?.let { t -> anchorEntry(t, bySolo) }
         val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id } }).distinctBy { it.num }.take(TEAM_SIZE)
         short += must
+        if (capped) short += bySolo.filter { it.num in ownNums } // every owned species has to fit in the six
         val list = short.toList()
         val index = list.withIndex().associate { it.value to it.index }
 
-        fun fits(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega })
+        fun fits(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega }) &&
+            (!capped || c.num in ownNums || team.count { it.num !in ownNums } < fillCap)
 
         // 4. Beam search
         var beams = listOf(must to total(must))
@@ -128,22 +139,54 @@ class BestSix(private val brain: DefaultTeamBrain) {
             if (c.source != BuildSource.PROPOSED) c.slot
             else brain.builds.propose(slotWithSpecies(TeamSlot(item = stone.takeIf { i == anchorAt }), team[i].m.species), members.filterIndexed { j, _ -> j != i }).slot.also { s -> brain.member(s)?.let { members[i] = it } }
         }
-        // Owned-build items are fixed; so is a Mega anchor's stone, and then no other slot keeps a Mega Stone.
+        // Owned-build items are fixed; so is a Mega anchor's stone, and then no other slot keeps a Mega Stone. The Megas are the
+        // ones the search scored: a member it scored as a Mega keeps that stone, and no other member gets one.
         val fixed = team.indices.filter { team[it].e.candidate.source == BuildSource.OWNED_BUILD || (it == anchorAt && stone != null) }
             .mapNotNull { i -> slots[i].item?.let { i to it } }
             .filterNot { (i, item) -> stone != null && i != anchorAt && item in brain.megaStones }.toMap()
-        val (withItems, itemNotes) = brain.items.assign(slots, fixed)
+        val megaStone = team.indices.firstOrNull { team[it].m.isMega && it !in fixed }?.let { i ->
+            team[i].e.candidate.slot.item?.takeIf { it in brain.megaStones && fixed.values.none { v -> v in brain.megaStones } }?.let { i to it }
+        }
+        val noStone = team.indices.filterTo(HashSet()) { !team[it].m.isMega }
+        val (withItems, itemNotes) = brain.items.assign(slots, fixed + listOfNotNull(megaStone), noStone)
         val finalMembers = withItems.map { brain.member(it)!! }
         val score = scorer.score(finalMembers)
         val plan = speedPlan(finalMembers)
+        val scoreLines = score.parts.flatMap { it.reasons }
         val picks = team.indices.map { i ->
+            val m = finalMembers[i]
             val without = scorer.score(finalMembers.filterIndexed { j, _ -> j != i })
-            val reasons = (diffReasons(without, score, 3).ifEmpty { brain.highlights(finalMembers[i]) } + team[i].e.notes + itemNotes[i].orEmpty()).take(3)
-            val withAnchor = if (anchorAt >= 0 && i != anchorAt) anchorReasons(finalMembers[anchorAt], finalMembers[i], plan, brain.doubles) else emptyList()
+            val withAnchor = if (anchorAt >= 0 && i != anchorAt) anchorReasons(finalMembers[anchorAt], m, plan, brain.doubles) else emptyList()
+            // Its own drawback line, or the drawback it lifts (once: the anchor reasons may already say it), stand in for the
+            // Power lines the diff would show for them.
+            val own = activeDrawback(m, finalMembers, brain.doubles)?.let { d -> scoreLines.firstOrNull { it.key == "drawback:${m.id}:${d.ability}" } }
+            val lifts = enablerReasons(m, finalMembers, brain.doubles).filter { withAnchor.none { a -> a.key == "anchor:enabler" } }
+            val diff = diffReasons(without, score, 3).filterNot { it.key.startsWith("drawback:") }
+            val reasons = (listOfNotNull(own) + lifts + diff.ifEmpty { brain.highlights(m) } + team[i].e.notes + itemNotes[i].orEmpty()).take(3)
             MemberPick(i, team[i].e.candidate.copy(slot = withItems[i]), reasons, withAnchor)
         }
         onProgress(1f)
         return BestTeam(withItems, score, picks, picks.count { !it.candidate.owned }, timedOut, evaluated)
+    }
+
+    /**
+     * Doubles, when a must-have species can only have a liftable drawback (Slow Start, Truant): one proposed build per other pool
+     * species that learns an [ENABLER_MOVES] move, made beside that member so the move is in it. The context-free builds rarely
+     * carry one, and without these the search could never lift the drawback. Built before the search clock starts.
+     */
+    private fun enablerVariants(mustIds: Collection<String>, base: List<PoolEntry>): List<PoolEntry> {
+        if (!brain.doubles) return emptyList()
+        val mate = mustIds.firstNotNullOfOrNull { id ->
+            val species = data.speciesById[id] ?: return@firstNotNullOfOrNull null
+            if (abilityIds(species).all { drawbackOf(it)?.liftable == true }) brain.member(brain.proposed(species)) else null
+        } ?: return emptyList()
+        val owned = brain.ownedIds
+        return base.map { it.candidate.speciesId }.distinct().filter { it !in mustIds }.mapNotNull { id ->
+            val species = data.speciesById[id] ?: return@mapNotNull null
+            if (ENABLER_MOVES.none { it in species.learnset }) return@mapNotNull null
+            val slot = brain.builds.propose(slotWithSpecies(TeamSlot(), species), listOf(mate)).slot
+            if (slot.moves.none { it in ENABLER_MOVES }) null else PoolEntry(Candidate(slot, id in owned, BuildSource.PROPOSED), emptyList())
+        }
     }
 
     /**
