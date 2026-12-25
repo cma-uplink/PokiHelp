@@ -131,7 +131,8 @@ class ReverseCalcTest {
         assertEquals("Not possible within 32 SP per stat and 66 in total.", reverseStatus(none, "Earthquake", 32, 66))
         assertEquals("Foul Play uses the target's Attack: your SP can't change it.", reverseStatus(none.copy(goal = ReverseGoal.KO, stat = null), "Foul Play", 32, 66))
         assertEquals("No effect.", reverseStatus(none.copy(stat = null, immune = true), "Earthquake", 32, 66))
-        assertEquals("Already survives. The fewest SP that still do:", reverseStatus(none.copy(alreadyMet = true), "Earthquake", 32, 66))
+        assertEquals("Survives already with this spread. Fewest SP that still survive:", reverseStatus(none.copy(alreadyMet = true), "Earthquake", 32, 66))
+        assertEquals("KOs already with this spread. Fewest SP that still KO:", reverseStatus(none.copy(goal = ReverseGoal.KO, alreadyMet = true), "Earthquake", 32, 66))
         assertEquals("Fewest SP to KO:", reverseStatus(none.copy(goal = ReverseGoal.KO, plans = listOf(SpPlan(Nature.ADAMANT, Stats.ZERO))), "Earthquake", 32, 66))
     }
 

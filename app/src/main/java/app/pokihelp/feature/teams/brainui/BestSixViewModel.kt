@@ -61,6 +61,10 @@ class BestSixViewModel(
     private val _saveFailed = MutableStateFlow(false)
     val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
 
+    /** The team the last result was saved as, so the bar offers Open team instead of a second Save; null until saved. */
+    private val _savedId = MutableStateFlow<String?>(null)
+    val savedId: StateFlow<String?> = _savedId.asStateFlow()
+
     /** The options of the last build, so "Try again without…" and "Keep and rebuild" add to them. */
     private var last = BestSixOptions()
     private var job: Job? = null
@@ -76,6 +80,7 @@ class BestSixViewModel(
         job?.cancel()
         last = options
         _saveFailed.value = false
+        _savedId.value = null
         _state.value = BestSixState.Running(0f)
         job = viewModelScope.launch {
             val b = brain.filterNotNull().first()
@@ -101,13 +106,14 @@ class BestSixViewModel(
     fun save(onSaved: (String) -> Unit) {
         val best = (_state.value as? BestSixState.Done)?.team ?: return
         if (saving) return
+        _savedId.value?.let { return onSaved(it) } // saved already: open that team, never a copy
         saving = true
         val team = Team(newId(), BEST_SIX_NAME, (best.slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE))
         viewModelScope.launch {
             val ok = try { store.update { listOf(team) + it } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             saving = false
             _saveFailed.value = !ok
-            if (ok) onSaved(team.id)
+            if (ok) { _savedId.value = team.id; onSaved(team.id) }
         }
     }
 }

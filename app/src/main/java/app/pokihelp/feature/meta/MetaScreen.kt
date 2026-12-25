@@ -218,6 +218,9 @@ fun metaBody(s: MetaState?, tab: Int): MetaBody = when {
     else -> MetaBody.WATCHLIST
 }
 
+/** Why Movers shows Smogon's months while the Usage tab is live: live movers need the phone's own week of ranks. */
+const val SMOGON_MOVERS_NOTE = "Live movers start once the app has 7 days of live ranks. Until then these are Smogon's monthly changes."
+
 const val NO_MONTHLY_TITLE = "No monthly numbers for this format"
 const val NO_MONTHLY_BODY = "Movers and the Watchlist use Smogon's monthly numbers, which this format doesn't have yet. The Usage tab shows the live ranks."
 
@@ -294,6 +297,7 @@ private fun MoversTab(s: MetaState, list: LazyListState, contentDp: Float, fontS
     MetaList(list) {
         item(key = "header") { UsageHeader(s, checking, onCheck, second = compareMonth(f) ?: "Only one month of numbers so far.") }
         compareNote(f)?.let { note -> item(key = "compare") { Body(note, Capped) } }
+        if (s.live != null) item(key = "why-smogon") { Body(SMOGON_MOVERS_NOTE, Capped) }
         if (m.isEmpty) item(key = "flat") { Body("No big changes since last month.", Capped) }
         else {
             hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = false, { onOpen(h.row.id) }, Capped) } }

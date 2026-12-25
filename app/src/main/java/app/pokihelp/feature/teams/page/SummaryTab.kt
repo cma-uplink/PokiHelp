@@ -204,13 +204,16 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
     if (onFix != null) PixelButton("Find fixes", onFix, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = fixWords(job.kind))
 }
 
+/** Left to do's badge once every choice is made: "Ready" read as a verdict on the team beside the jobs it still lacks. */
+internal const val ALL_CHOSEN = "All chosen"
+
 /** "Left to do": a page section, not a card, with the count (or Ready) at the end of its label. Each Pokémon's lines sit under a divider. */
 @Composable
 private fun TodoSection(todo: List<Todo>, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav, onEdit: (Int, SheetField?) -> Unit) {
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         SectionLabel("Left to do") {
-            if (todo.isEmpty()) StatusBadge("Ready", PixelIcons.check, StatusTone.GOOD) else Text("${todo.size}", style = MaterialTheme.pokiType.numberDense)
+            if (todo.isEmpty()) StatusBadge(ALL_CHOSEN, PixelIcons.check, StatusTone.GOOD) else Text("${todo.size}", style = MaterialTheme.pokiType.numberDense)
         }
         if (EDITOR_BRAIN_READY && data != null) { // what "Suggest a Pokémon" below just did; it stays when that button goes
             val vm = rememberEditorBrain(data, state)
