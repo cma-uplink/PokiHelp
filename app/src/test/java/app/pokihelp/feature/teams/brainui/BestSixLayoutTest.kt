@@ -70,4 +70,28 @@ class BestSixLayoutTest {
         assertEquals("bestsix?around=garchomp", Routes.bestSix("garchomp"))
         assertEquals("bestsix?around={around}", Routes.BEST_SIX)
     }
+
+    @Test fun controlsCopyAndPlacement() {
+        val both = src + "\n" + around
+        for (piece in listOf("\"Leave out\"", "\"Must have\"", "\"Skip the 10 most used\"", "\"Up to 5\"", "OneRowChips(", "PixelFilterChip(", "PixelSwitch(")) assertTrue("controls lost $piece", piece in both)
+        // Idle only (idle covers a failed build too), and the bar still has its one gold action.
+        assertTrue("if (idle) BestSixControls(" in src)
+        assertEquals("Leave out", LEAVE_OUT)
+        assertEquals("Must have", MUST_HAVE)
+        assertEquals("Skip the 10 most used", SKIP_TOP)
+        assertEquals("Up to 5", MUST_HAVE_LIMIT)
+    }
+
+    @Test fun controlChipsShowTheirCount() {
+        assertEquals("Leave out", choiceChipLabel(LEAVE_OUT, 0))
+        assertEquals("Leave out · 2", choiceChipLabel(LEAVE_OUT, 2))
+        assertEquals("Must have · 5", choiceChipLabel(MUST_HAVE, 5))
+    }
+
+    @Test fun controlPickersOfferNoMegaAndNeverTheAnchor() {
+        val roster = choiceRoster(app.pokihelp.RealData.data, anchor = "charizardmegay")
+        assertTrue(roster.none { it.isMega })
+        assertTrue(roster.none { it.id == "charizard" })
+        assertTrue(roster.any { it.id == "garchomp" })
+    }
 }

@@ -37,7 +37,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.feature.meta.bestShortSource
+import app.pokihelp.feature.meta.rememberBestUsage
+import kotlinx.coroutines.flow.combine
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -90,6 +94,11 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 BestSixViewModel(
                     container.brainHub.brains(data), container.collection.state, container.teams,
                     initialAnchor = around?.takeIf { it in data.speciesById }, nameOf = { displayName(data, it) },
+                    // "Skip the 10 most used": the usage the other screens read, for the format in Settings, Megas as their team species.
+                    usageIds = combine(container.meta.bestUsageFlow(data), container.preferences.format) { pair, f ->
+                        topUsageIds(pair.of(f == BattleFormat.DOUBLES).format, { teamSpeciesOf(data, it) })
+                    },
+                    baseOf = { teamSpeciesOf(data, it) },
                 )
             }
         },
@@ -107,6 +116,14 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val savedId by vm.savedId.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
+    val leaveOut by vm.leaveOut.collectAsStateWithLifecycle()
+    val mustHave by vm.mustHave.collectAsStateWithLifecycle()
+    val skipTop by vm.skipTop.collectAsStateWithLifecycle()
+    val topUsage by vm.topUsage.collectAsStateWithLifecycle()
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    // The switch names where "most used" comes from; no usage, no switch.
+    val usageSource = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES })?.let(::bestShortSource)?.takeIf { topUsage.isNotEmpty() }
+    var choice by rememberSaveable { mutableStateOf<String?>(null) } // LEAVE_OUT or MUST_HAVE while its sheet is open
     var barHeight by remember { mutableIntStateOf(0) } // the pinned bar's measured height, so the page never hides under it
     val phase = when (state) {
         is BestSixState.Idle -> BestSixPhase.IDLE
@@ -138,6 +155,10 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
             // With nothing marked the switch has nothing to limit, so it waits until there is.
             if (count != 0) OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
             if (pick == null && idle) BuildAroundRow { choosing = true }
+            if (idle) BestSixControls(
+                leaveOut.size, mustHave.size, skipTop, usageSource,
+                onLeaveOut = { choice = LEAVE_OUT }, onMustHave = { choice = MUST_HAVE }, onSkipTop = vm::setSkipTop,
+            )
             when {
                 // Once a team is built (or a profile fills the page) the big empty state would push it down: one line says where the six came from.
                 count == 0 && (!idle || pick != null) -> ReasonLine(Reason("none-marked", noOwnedLine(pick != null)))
@@ -178,6 +199,17 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     if (mode != null && done != null) MemberPickSheet(mode, done, data, anchored = anchor != null, onDismiss = { picking = null }) { ids ->
         picking = null
         if (mode == PickMode.WITHOUT) vm.rebuildWithout(ids) else vm.rebuildKeeping(ids)
+    }
+    // Leave out and Must have: the same picker, many at a time, team species only and never the anchor.
+    val open = choice
+    if (open != null) {
+        val roster = remember(data, anchor) { choiceRoster(data, anchor) }
+        val must = open == MUST_HAVE
+        ChoicePickerSheet(
+            open, roster, if (must) mustHave else leaveOut, { displayName(data, it) },
+            onToggle = if (must) vm::toggleMustHave else vm::toggleLeaveOut, onDismiss = { choice = null },
+            note = if (must) MUST_HAVE_LIMIT else null, full = must && mustHave.size >= MUST_HAVE_MAX,
+        )
     }
     // One picker for Best 6's "Build around a Pokémon" and the anchor's Change: every legal Pokémon, Mega forms too.
     if (choosing) {
