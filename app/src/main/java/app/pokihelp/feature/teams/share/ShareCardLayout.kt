@@ -86,8 +86,11 @@ sealed interface CardOp {
 
     data class Fill(val r: CardRect, val color: Int) : CardOp
 
-    /** [w] x [h] ARGB art (0 is clear) drawn unfiltered into [r], which is exactly k times its size. */
-    class Pixels(val r: CardRect, val w: Int, val h: Int, val argb: IntArray) : CardOp
+    /**
+     * [w] x [h] ARGB art (0 is clear) drawn unfiltered into [r], which is exactly k times its size. With [itemId] it is that
+     * item's own art: the renderer draws Showdown's icon for the item in [r] instead once the item sheet has loaded.
+     */
+    class Pixels(val r: CardRect, val w: Int, val h: Int, val argb: IntArray, val itemId: String? = null) : CardOp
 
     /** Member [member]'s sprite in [r] (its frame), clipped inside the frame line; the silhouette in [silhouette] when it didn't load. */
     data class Sprite(val r: CardRect, val member: Int, val silhouette: Int) : CardOp
@@ -398,12 +401,12 @@ private class CardBuilder(val input: CardInput, val measure: CardMeasure) {
         out += CardOp.Fill(CardRect(r.x + 2 * f, r.bottom - 2 * f, r.w - 4 * f, f), band.toArgb())
     }
 
-    fun pixels(out: MutableList<CardOp>, x: Int, y: Int, w: Int, h: Int, k: Int, argb: IntArray) {
-        out += CardOp.Pixels(CardRect(x, y, w * k, h * k), w, h, argb)
+    fun pixels(out: MutableList<CardOp>, x: Int, y: Int, w: Int, h: Int, k: Int, argb: IntArray, itemId: String? = null) {
+        out += CardOp.Pixels(CardRect(x, y, w * k, h * k), w, h, argb, itemId)
     }
 
-    fun vector(out: MutableList<CardOp>, v: ImageVector, x: Int, y: Int, k: Int) =
-        pixels(out, x, y, v.viewportWidth.toInt(), v.viewportHeight.toInt(), k, vectorPixels(v))
+    fun vector(out: MutableList<CardOp>, v: ImageVector, x: Int, y: Int, k: Int, itemId: String? = null) =
+        pixels(out, x, y, v.viewportWidth.toInt(), v.viewportHeight.toInt(), k, vectorPixels(v), itemId)
 
     fun build(): CardLayout {
         ops += CardOp.Box(CardRect(0, 0, 0, 0), 0, 0, 0) // the card's own edge, sized once the height is known
@@ -475,7 +478,7 @@ private class CardBuilder(val input: CardInput, val measure: CardMeasure) {
             null
         } else {
             val icon = CardRect(rx, ry, s.ICON, s.ICON)
-            vector(body, ItemIcons.forItem(m.itemId, m.itemMegaTypes), icon.x, icon.y, 1)
+            vector(body, ItemIcons.forItem(m.itemId, m.itemMegaTypes), icon.x, icon.y, 1, itemId = m.itemId)
             val lines = labelLines(m.itemName, rw - s.ICON - 8)
             var ty = if (lines.size == 1) ry + (s.ICON - lh) / 2 else ry
             for (t in lines) { text(body, t, rx + s.ICON + 8, ty, label, pal.text); ty += lh }

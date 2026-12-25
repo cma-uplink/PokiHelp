@@ -5,7 +5,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
-import app.pokihelp.core.designsystem.art.ItemIcons
+import app.pokihelp.core.designsystem.art.ItemGlyph
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -232,7 +232,7 @@ fun KoOddsScreen(data: GameData) {
             Stepper("Start HP %", st.hp, { st.hp = (st.hp + it * 5).coerceIn(1, 100) }, range = 1..100, signed = false)
             Text("End of each turn", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target spaces the rows
-                PixelFilterChip("Leftovers", st.leftovers, { st.leftovers = !st.leftovers }, leading = { FieldIcon(ItemIcons.forItem("leftovers")) })
+                PixelFilterChip("Leftovers", st.leftovers, { st.leftovers = !st.leftovers }, leading = { ItemGlyph("leftovers") })
                 // The chips set the field too: Grassy Terrain's power changes, Sand's Rock Sp. Def boost.
                 PixelFilterChip("Grassy Terrain", st.grassy, { st.grassy = !st.grassy; st.field = withGrassy(st.field, st.grassy) }, leading = { FieldIcon(FieldIcons.grassyTerrain) })
                 PixelFilterChip("Sand", st.sand, { st.sand = !st.sand; st.field = withSand(st.field, st.sand) }, leading = { FieldIcon(FieldIcons.sand) })

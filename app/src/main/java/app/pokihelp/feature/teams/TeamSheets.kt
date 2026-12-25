@@ -50,9 +50,8 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiLightColors
 import app.pokihelp.core.designsystem.PokiLightExtended
-import app.pokihelp.core.designsystem.art.ItemIcons
+import app.pokihelp.core.designsystem.art.ItemArt
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.SheetClearAction
@@ -255,7 +254,7 @@ private val ItemTileFill = PokiLightColors.surfaceContainerLowest
 @Composable
 internal fun ItemTile(id: String, megaTypes: List<String>?, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     PixelSurface(modifier.size(size), shape = PixelShapes.c2, color = ItemTileFill, role = null) {
-        PixelImage(ItemIcons.forItem(id, megaTypes), size, null, Modifier.align(Alignment.Center))
+        ItemArt(id, megaTypes, size, Modifier.align(Alignment.Center))
     }
 }
 

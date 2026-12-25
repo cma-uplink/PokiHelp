@@ -7,6 +7,9 @@ object Sprites {
     fun gen5(spriteId: String, shiny: Boolean): String = "$BASE/${if (shiny) "gen5-shiny" else "gen5"}/$spriteId.png"
     const val GEN5_PX = 96
 
+    /** Showdown's item icon sheet: every item's icon in one PNG, cut up by [ItemSprites]. */
+    const val ITEM_SHEET = "$BASE/itemicons-sheet.png"
+
     /**
      * Showdown answers 200 for these HOME pictures, normal and shiny, but the file is its grey Poké Ball placeholder (1,707
      * bytes, MD5 b50fd598...). They count as missing. Checked against every sprite id on 2026-12-15; drop an id once it's fixed.
