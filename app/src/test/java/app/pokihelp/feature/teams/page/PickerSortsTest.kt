@@ -73,6 +73,28 @@ class PickerSortsTest {
         assertThrows(CancellationException::class.java) { fitNumbers(brain, slots, 2) { throw CancellationException("closed") } }
     }
 
+    @Test fun teammatePairsBothDirections() {
+        val map = mapOf("garchomp" to listOf("incineroar", "rillaboom"), "whimsicott" to listOf("garchomp"))
+        assertEquals(listOf("incineroar"), teammatePairs("garchomp", listOf("incineroar", "kingambit"), map))
+        // The candidate is listed by a team member, not the other way round.
+        assertEquals(listOf("whimsicott"), teammatePairs("garchomp", listOf("whimsicott"), map))
+        assertEquals(listOf("incineroar", "whimsicott"), teammatePairs("garchomp", listOf("incineroar", "whimsicott"), map))
+        assertEquals(emptyList<String>(), teammatePairs("snorlax", listOf("incineroar"), map))
+        assertEquals(emptyList<String>(), teammatePairs("garchomp", listOf("incineroar"), emptyMap()))
+    }
+
+    @Test fun noTeammatesDataMeansNoReasonAndNoBonus() {
+        val brain = BrainFactory.create(BrainContext(data, true, listOf(OwnedEntry("incineroar")), emptyList()))
+        val base = fitNumbers(brain, slots, 2) {}
+        assertTrue(base.values.none { n -> n.notes.any { it.key.startsWith("mates") } })
+        assertEquals(base, fitNumbers(brain, slots, 2, teammates = emptyMap()) {})
+        // A candidate that shows only "Base stats" gets the reason (lowest priority) once the data names a pair.
+        val plain = base.entries.first { (_, n) -> n.notes.first().key == "power" }.key
+        val withData = fitNumbers(brain, slots, 2, teammates = mapOf(plain to listOf("weavile"))) {}.getValue(plain)
+        assertTrue(withData.notes.any { it.key.startsWith("mates") && it.text.startsWith("Often teamed with ") })
+        assertEquals(1, withData.notes.count { it.key.startsWith("mates") })
+    }
+
     @Test fun aMetNeedSaysWhatThePokemonBrings() {
         fun mon(id: String, ability: String?, vararg moves: String) = memberFacts(data, TeamSlot(id, ability, moves = moves.toList()))!!
         val garchomp = mon("garchomp", "roughskin", "earthquake")

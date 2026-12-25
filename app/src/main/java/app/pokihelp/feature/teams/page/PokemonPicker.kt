@@ -174,12 +174,14 @@ internal fun PokemonPicker(
     // Sample numbers never weigh in: only real use counts.
     // Live ranks weigh in by rank; a change to live sets alone leaves the shares, and so the worked-out order, as they are.
     val shares = remember(sources) { if (sources.live == null && sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageShares(sources.usageFormat) }
+    // Smogon teammates of the current format; live data has none, so the reason only shows with the file.
+    val mates = remember(sources) { if (sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageTeammates(if (sources.doubles) sources.usage?.doubles else sources.usage?.singles) }
     // Both passes finished: after the quick pass the state is Ready already, but most rows have no number yet.
     var fitsDone by remember { mutableStateOf(false) }
-    val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index, shares) {
+    val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index, shares, mates) {
         value = Load.Loading
         fitsDone = false
-        if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit, shares) { ensureActive() } }
+        if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit, shares, mates) { ensureActive() } }
         fitsDone = brain != null
     }
     // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.

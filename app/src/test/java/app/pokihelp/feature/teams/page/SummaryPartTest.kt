@@ -151,6 +151,6 @@ class SummaryPartTest {
         val broken = object : TeamBrain by brain { override fun score(slots: List<TeamSlot>): TeamScore = error("engine bug") }
         val part = summaryPart(pageInput(brain = broken)) {}
         assertNull(part.score)
-        assertEquals(11, part.jobs.size)
+        assertEquals(13, part.jobs.size)
     }
 }
