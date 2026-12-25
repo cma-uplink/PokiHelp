@@ -34,10 +34,13 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -53,10 +56,11 @@ import app.pokihelp.core.domain.brain.orderLine
 import app.pokihelp.feature.calc.FitText
 
 const val MATCHUP_GRID_TITLE = "Matchup grid"
+const val TRICK_ROOM_CHIP = "Trick Room"
 
 val MATCHUP_GRID_HELP = HelpTopic(
     MATCHUP_GRID_TITLE,
-    listOf("Each square is one of yours against one of theirs, one on one: what you deal against what you take, and who moves first. A guide, not a prediction."),
+    listOf("Each square is one of yours against one of theirs, one on one: what you deal against what you take, and who moves first. A guide, not a prediction. Trick Room flips who moves first."),
 )
 
 /** The row sprites' column: a 40dp sprite tile. */
@@ -71,10 +75,14 @@ private val GRID_ARROW = 14.dp
 /**
  * "Which of mine handles which of theirs": your Pokémon down the side, theirs along the top, one square per pair, toned
  * Strong to Weak with arrows (never colour alone). Tap a square for its moves and who moves first; the planner's picks are
- * marked with a check. Open at first; the header's chevron folds it.
+ * marked with a check. Open at first; the header's chevron folds it. The Trick Room chip over the grid reverses who moves
+ * first in every square ([trickRoom], toggled by [onTrickRoom]); [grid] is already made for it.
  */
 @Composable
-internal fun MatchupGridCard(data: GameData, grid: MatchupGrid, mine: List<TeamSlot>, foes: List<TeamSlot?>, picked: Set<Int>) {
+internal fun MatchupGridCard(
+    data: GameData, grid: MatchupGrid, mine: List<TeamSlot>, foes: List<TeamSlot?>, picked: Set<Int>,
+    trickRoom: Boolean = false, onTrickRoom: () -> Unit = {},
+) {
     var open by rememberSaveable { mutableStateOf(true) }
     // The tapped square as row * 8 + column; -1: none.
     var chosen by rememberSaveable(grid.rows, grid.cols) { mutableIntStateOf(-1) }
@@ -96,6 +104,7 @@ internal fun MatchupGridCard(data: GameData, grid: MatchupGrid, mine: List<TeamS
         },
     ) {
         if (!open) return@SectionCard
+        PixelFilterChip(TRICK_ROOM_CHIP, trickRoom, onTrickRoom, leading = { FieldIcon(FieldIcons.trickRoom) })
         fun myName(r: Int) = mine.getOrNull(grid.rows[r])?.let { nameOf(data, it) }.orEmpty()
         fun theirName(c: Int) = foes.getOrNull(c)?.let { nameOf(data, it) }.orEmpty()
         BoxWithConstraints(Modifier.fillMaxWidth()) {

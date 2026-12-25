@@ -26,7 +26,7 @@ class BattleScreensTest {
 
     @Test fun battleScreensKeepEveryPart() {
         for (piece in listOf("TeamPickerRow(", "Their team", "Clear their team", "Meta team", "Load one", "theirBuildsLine(", "EmptyState(BittoPose.Thinking, PICK_THEIRS",
-            "No teams yet", "Bring ", "Lead with", "In the back", "Leave at home", "Matchups", "Other options", "SpeciesPickerSheet(", "MatchupGridCard(", "matchupGrid(plan.board)"))
+            "No teams yet", "Bring ", "Lead with", "In the back", "Leave at home", "Matchups", "Other options", "SpeciesPickerSheet(", "MatchupGridCard(", "matchupGrid(plan.board, trickRoom)", "plan.trickRoom"))
             assertTrue("PlannerScreen lost $piece", piece in planner)
         // The screen reads the summary from state.summary (the view model calls metaSummary), so that is what is guarded.
         for (piece in listOf("metaCheckIntro(", "SampleTag(", "Plan this battle against", "ReasonList(", "state.summary", "metaCheckTone(", "MatchupStrip("))
@@ -36,8 +36,10 @@ class BattleScreensTest {
     @Test fun theMatchupGridKeepsItsRules() {
         val grid = code("MatchupGridCard.kt")
         // Help is the one sentence behind a "?"; no win-rate wording; squares are buttons that speak; arrows, not colour alone.
-        assertEquals(listOf("Each square is one of yours against one of theirs, one on one: what you deal against what you take, and who moves first. A guide, not a prediction."), MATCHUP_GRID_HELP.lines)
-        for (piece in listOf("HelpButton(MATCHUP_GRID_HELP, boxed = false)", "role = Role.Button", "contentDescription = spoken", "PixelIcons.arrowUp", "PixelIcons.arrowDown", "GRID_CELL_HEIGHT = 44.dp"))
+        assertEquals(listOf("Each square is one of yours against one of theirs, one on one: what you deal against what you take, and who moves first. A guide, not a prediction. Trick Room flips who moves first."), MATCHUP_GRID_HELP.lines)
+        for (piece in listOf("HelpButton(MATCHUP_GRID_HELP, boxed = false)", "role = Role.Button", "contentDescription = spoken", "PixelIcons.arrowUp", "PixelIcons.arrowDown", "GRID_CELL_HEIGHT = 44.dp",
+            // Trick Room: a plain toggle chip (not gold), off unless the bring is built for it.
+            "PixelFilterChip(TRICK_ROOM_CHIP, trickRoom, onTrickRoom", "const val TRICK_ROOM_CHIP = \"Trick Room\""))
             assertTrue("MatchupGridCard lost $piece", piece in grid)
         for (banned in listOf("win %", "win rate", "Win rate", "PixelButtonStyle.Primary", "IntrinsicSize"))
             assertTrue("MatchupGridCard has $banned", banned !in grid && banned !in MATCHUP_GRID_HELP.lines.joinToString())

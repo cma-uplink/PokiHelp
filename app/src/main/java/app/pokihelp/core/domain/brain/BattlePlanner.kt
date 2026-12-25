@@ -106,7 +106,8 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
             }
         }
         val slotsOf = { l: List<Int> -> l.map { b.mine[it].first } }
-        return BringPlan(slotsOf(set), slotsOf(lead), slotsOf(set.filter { it !in lead }), value, reasons, answers, alternatives)
+        val trickRoom = speedPlan(set.map { b.mine[it].second }) == SpeedPlan.TRICK_ROOM
+        return BringPlan(slotsOf(set), slotsOf(lead), slotsOf(set.filter { it !in lead }), value, reasons, answers, alternatives, trickRoom = trickRoom)
     }
 
     private fun bring(b: Board): BringPlan {

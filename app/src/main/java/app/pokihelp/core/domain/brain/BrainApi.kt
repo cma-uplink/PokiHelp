@@ -213,6 +213,8 @@ data class BringPlan(
     val reasons: List<Reason>, val answers: List<OpponentAnswer>, val alternatives: List<BringPlan>,
     /** Every duel behind the plan, for the matchup grid; null on [alternatives]. */
     val board: DuelBoard? = null,
+    /** The bring set is built for Trick Room ([speedPlan] of its members): the matchup grid opens under Trick Room. */
+    val trickRoom: Boolean = false,
 )
 
 enum class MatchVerdict(val label: String) { GOOD("Good"), EVEN("Even"), BAD("Bad") }

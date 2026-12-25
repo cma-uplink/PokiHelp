@@ -171,11 +171,13 @@ fun PlannerContent(
             val view = remember(plan, mine) { planView(data, plan, mine) }
             BringCard(data, view, mine)
             AnswersCard(data, plan, mine, state)
-            // One of yours against one of theirs, square by square; hidden while there is no foe team.
-            val grid = remember(plan) { matchupGrid(plan.board) }
+            // One of yours against one of theirs, square by square; hidden while there is no foe team. Under Trick Room when
+            // the bring is built for it (a setter and slow partners), until the chip says otherwise.
+            var trickRoom by rememberSaveable(team.id, plan.trickRoom) { mutableStateOf(plan.trickRoom) }
+            val grid = remember(plan, trickRoom) { matchupGrid(plan.board, trickRoom) }
             if (grid != null) {
                 val foes = grid.cols.map { j -> state.opponentIndex.getOrNull(j)?.let(state.opponents::getOrNull) }
-                MatchupGridCard(data, grid, mine, foes, plan.bring.toSet())
+                MatchupGridCard(data, grid, mine, foes, plan.bring.toSet(), trickRoom, onTrickRoom = { trickRoom = !trickRoom })
             }
             if (plan.alternatives.isNotEmpty()) OtherOptions(data, plan.alternatives, mine)
         }
