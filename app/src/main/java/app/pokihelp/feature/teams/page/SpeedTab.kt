@@ -80,6 +80,7 @@ internal fun SpeedTab(
         val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
             if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""
         Text(order + part.foesNote, Modifier.padding(bottom = 4.dp), style = MaterialTheme.pokiType.body, color = muted)
+        SpeedLineChart(rows, switches.trickRoom, onEdit, Modifier.padding(top = 4.dp, bottom = 8.dp))
         rows.forEachIndexed { i, r ->
             if (i > 0) PixelDivider()
             SpeedRowView(r, onEdit)
