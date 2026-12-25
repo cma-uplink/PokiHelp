@@ -80,6 +80,7 @@ enum class ProTool(val title: String, val line: String, val route: String?, val 
     MATCHUP("Find by matchup", "Pokémon that resist or hit types", Routes.matchFinder(emptyList()), "resist"),
     RULES("Rules guide", "How doubles battles work", Routes.RULES, "mechanics status priority weather terrain"),
     TRACKER("Battle tracker", "Track a live battle and narrow their sets", Routes.tracker()),
+    BOARD("Board", "Two against two: turn order and damage", Routes.BOARD, "sandbox doubles field priority turn order"),
     OPTIMIZER("Spread optimizer", "Stat Points that meet your goals", Routes.optimizer()),
     MASS_CALC("Vs the meta", "One Pokémon against the top threats", Routes.massCalc()),
     KO_ODDS("KO odds", "KO chances over two turns", Routes.KO_ODDS),
@@ -94,7 +95,7 @@ data class ProSection(val title: String, val tools: List<ProTool>)
 /** Basics, then (spec 8.1) Battle, Prep, Ranked, Practice; a flagged row shows only when its flag is true, a section with no rows is hidden. */
 fun proHubSections(flags: ProFlags = ProFlags()): List<ProSection> = listOf(
     ProSection("Basics", listOf(ProTool.CALC, ProTool.SPEED, ProTool.TYPE_CHART, ProTool.COUNTERS, ProTool.BEST_SIX, ProTool.MY_POKEMON, ProTool.MATCHUP, ProTool.RULES)),
-    ProSection("Battle", listOfNotNull(ProTool.TRACKER.takeIf { flags.tracker })),
+    ProSection("Battle", listOfNotNull(ProTool.TRACKER.takeIf { flags.tracker }, ProTool.BOARD)),
     ProSection(
         "Prep",
         (if (flags.prep) listOf(ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS) else emptyList()) + listOfNotNull(ProTool.TEAM_SHEET.takeIf { flags.sheet }),
@@ -114,6 +115,7 @@ val ProTool.meaning: IconMeaning get() = when (this) {
     ProTool.MATCHUP -> IconMeaning.Matchup
     ProTool.RULES -> IconMeaning.Rules
     ProTool.TRACKER -> IconMeaning.Tracker
+    ProTool.BOARD -> IconMeaning.Board
     ProTool.OPTIMIZER -> IconMeaning.Optimizer
     ProTool.MASS_CALC -> IconMeaning.VsMeta
     ProTool.KO_ODDS -> IconMeaning.KoOdds

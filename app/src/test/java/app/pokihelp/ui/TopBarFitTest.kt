@@ -5,6 +5,7 @@ import app.pokihelp.core.designsystem.AppFonts
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import app.pokihelp.core.designsystem.TitleSp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,13 +32,16 @@ class TopBarFitTest {
     }
 
     @Test fun noBarHasMoreThanTwoActionsPlusMoreAndSettingsIsOnlyOnHome() {
-        assertEquals(listOf("search", "settings"), barActions(BarTab.Home))
+        assertEquals(listOf("search", "whatsNew", "settings"), barActions(BarTab.Home))
         assertEquals(listOf("search", "more"), barActions(BarTab.Teams))
         assertEquals(listOf("help", "search"), barActions(BarTab.Calc))
         for (t in BarTab.entries) for (help in listOf(true, false)) {
             val a = barActions(t, help)
-            assertTrue(a.filter { it != "more" }.size <= 2)
+            // Home's third is the what's-new bell; every other bar keeps two besides More.
+            assertTrue(a.filter { it != "more" && it != "whatsNew" }.size <= 2)
             assertEquals(t == BarTab.Home, "settings" in a)
+            assertEquals(t == BarTab.Home, "whatsNew" in a)
+            assertFalse("whatsNew" in barActions(t, help, pushed = true)) // a pushed copy has the back arrow instead
         }
     }
 
@@ -53,9 +57,9 @@ class TopBarFitTest {
         }
     }
 
-    /** Every tab is measured with two actions: what the bar draws is what the width model counts. */
+    /** Home is measured with three actions (search, the bell, Settings), every other tab with two: what the bar draws is what the width model counts. */
     @Test fun theBarListCountsWhatEachTabDraws() {
-        assertEquals(listOf(2, 2, 2, 2, 2), bars(1f).map { it.actions })
+        assertEquals(listOf(3, 2, 2, 2, 2), bars(1f).map { it.actions })
         for ((i, spec) in bars(1f).withIndex()) assertEquals(barActions(BarTab.entries[i]).size, spec.actions)
     }
 
@@ -63,12 +67,12 @@ class TopBarFitTest {
     @Test fun aPushedTabCountsItsBackArrowAndStillFits() {
         for (back in BarTab.entries) {
             val specs = topBarSpecs(tabs, back) { title(it, 1f) }
-            for ((i, spec) in specs.withIndex()) assertEquals(barActions(BarTab.entries[i]).size + (if (i == back.ordinal) 1 else 0), spec.actions)
+            for ((i, spec) in specs.withIndex()) assertEquals(barActions(BarTab.entries[i], pushed = i == back.ordinal).size + (if (i == back.ordinal) 1 else 0), spec.actions)
         }
         for (back in BarTab.entries) for (scale in listOf(1f, 1.15f, 1.3f, 2f)) for (width in 320..700) {
             val (text, chevron) = pillFor(BattleFormat.DOUBLES, "M-D", pad(width), width.toFloat(), topBarSpecs(tabs, back) { title(it, scale) }) { label(it, scale) }
             val t = tabs[back.ordinal]
-            val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(back).size + 1, chevron)
+            val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(back, pushed = true).size + 1, chevron)
             assertTrue("pushed $t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.SPARE <= width)
         }
     }

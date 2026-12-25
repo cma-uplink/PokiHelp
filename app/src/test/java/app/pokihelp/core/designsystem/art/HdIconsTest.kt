@@ -92,8 +92,8 @@ class HdIconsTest {
     }
 
     @Test fun objectGlyphsAreHd() {
-        listOf("gift", "download", "eyeOff", "user", "news", "trophy", "cloudOff", "calendar", "card", "clock", "bars").forEach(::checkUtility)
-        listOf("gift", "download", "user", "news", "trophy").forEach(::assertMirrored)
+        listOf("gift", "download", "eyeOff", "user", "news", "trophy", "cloudOff", "calendar", "card", "clock", "bars", "bell").forEach(::checkUtility)
+        listOf("gift", "download", "user", "news", "trophy", "bell").forEach(::assertMirrored)
     }
 
     /** The outline star traces the filled star: every outline pixel is inside the filled star's fill. */

@@ -107,19 +107,46 @@ private fun SheetTitle(text: String) = Text(text, Modifier.semantics { heading()
 @Composable
 private fun CardPreviewSheet(team: Team, data: GameData, onMessage: (String) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    // The card's sub-line shows the battle format, the regulation and today's date.
+    val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(null)
+    val subLine = format?.let { cardSubLine(it, data.regulation, cardDate()) }
+    val names = remember(team, data) { cardMembers(team, data).joinToString(", ") { it.name } }
+    CardShareSheet(
+        "Share as image", "Team picture of ${teamTitle(team)}: $names", listOf(team, data, subLine),
+        // The format setting hasn't loaded yet: one render, not two.
+        subLine?.let { sub -> { dark -> renderTeamCard(context, team, data, dark, sub) } },
+        teamTitle(team), "Share team picture", "team-card.png", onMessage, onDismiss,
+    )
+}
+
+/** Today as a card shows it: "25 Dec 2026". */
+fun cardDate(): String = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+
+/**
+ * A picture card's sheet: [title], the card drawn by [render] in the app's theme (a skeleton [aspect] wide-to-tall while it draws,
+ * null while its inputs are still loading), then Share and Close. [key] redraws it when its inputs change; [description] is what
+ * TalkBack reads for the picture; [shareTitle] and [chooser] go to the share sheet; [debugName] is the debug build's copy. A failed
+ * share goes to [onMessage], or with none (a screen without a snackbar) shows as a note in the sheet.
+ */
+@Composable
+internal fun CardShareSheet(
+    title: String, description: String, key: Any?, render: (suspend (dark: Boolean) -> Bitmap)?, shareTitle: String, chooser: String,
+    debugName: String, onMessage: ((String) -> Unit)?, onDismiss: () -> Unit, aspect: Float = 0.58f,
+) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var card by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
-    // The card follows the app's theme, and its sub-line shows the battle format, the regulation and today's date.
+    var shareFailed by remember { mutableStateOf(false) }
+    fun shareProblem() { if (onMessage != null) onMessage(SHARE_FAILED) else shareFailed = true }
+    // The card follows the app's theme.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(null)
-    val subLine = format?.let { cardSubLine(it, data.regulation, LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))) }
-    LaunchedEffect(team, data, dark, subLine) {
-        if (subLine == null) return@LaunchedEffect // the format setting hasn't loaded yet: one render, not two
+    LaunchedEffect(key, dark, render != null) {
+        val draw = render ?: return@LaunchedEffect
         failed = false
-        // renderTeamCard turns out-of-memory into IllegalStateException, so every failure lands here.
-        card = try { renderTeamCard(context, team, data, dark, subLine) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true; null }
-        card?.let { b -> try { writeDebugCard(context, b) } catch (e: java.io.IOException) { /* a debug aid only: never fails the sheet */ } }
+        // renderCard turns out-of-memory into IllegalStateException, so every failure lands here.
+        card = try { draw(dark) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true; null }
+        card?.let { b -> try { writeDebugCard(context, b, debugName) } catch (e: java.io.IOException) { /* a debug aid only: never fails the sheet */ } }
     }
     PixelBottomSheet(onDismiss) {
         // A weight inside the scrolling column measured the picture at zero height, so it is capped by the sheet's own height
@@ -127,30 +154,31 @@ private fun CardPreviewSheet(team: Team, data: GameData, onMessage: (String) -> 
         BoxWithConstraints {
             val cardMax = maxHeight * 0.6f
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SheetTitle("Share as image")
+                SheetTitle(title)
                 val bmp = card
-                val names = remember(team, data) { cardMembers(team, data).joinToString(", ") { it.name } }
                 when {
                     failed -> NoteRow("Couldn't make the picture. Close this and try again.")
                     // Downscaled to fit the sheet (smoothly, so text stays readable); the shared file itself is pixel-exact.
                     bmp != null -> Image(
-                        bmp.asImageBitmap(), "Team picture of ${teamTitle(team)}: $names",
+                        bmp.asImageBitmap(), description,
                         Modifier.fillMaxWidth().heightIn(max = cardMax), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
                     )
-                    else -> SkeletonBlock(Modifier.align(Alignment.CenterHorizontally).heightIn(max = cardMax).aspectRatio(0.58f))
+                    else -> SkeletonBlock(Modifier.align(Alignment.CenterHorizontally).heightIn(max = cardMax).aspectRatio(aspect))
                 }
+                if (shareFailed) NoteRow(SHARE_FAILED)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelButton("Share", {
                         val b = bmp ?: return@PixelButton
+                        shareFailed = false
                         scope.launch {
                             try {
-                                shareTeamCard(context, b, teamTitle(team))
+                                shareTeamCard(context, b, shareTitle, chooser)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) { // write failed, provider refused the file, or no app can take it
-                                onMessage(SHARE_FAILED)
+                                shareProblem()
                             } catch (e: OutOfMemoryError) {
-                                onMessage(SHARE_FAILED)
+                                shareProblem()
                             }
                         }
                     }, Modifier.weight(1f), enabled = bmp != null, icon = ShareIcons.image)

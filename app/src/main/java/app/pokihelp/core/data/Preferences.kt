@@ -76,6 +76,7 @@ class Preferences(
     private val soundsKey = booleanPreferencesKey("sounds")
     private val mascotKey = stringPreferencesKey("mascot")
     private val lastSeenMetaKey = stringPreferencesKey("last_seen_meta_stamp")
+    private val whatsNewSeenKey = stringPreferencesKey("whats_new_seen")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
     private val shinyKey = stringSetPreferencesKey("shiny_species")
     private val recentKey = stringPreferencesKey("recent_species")
@@ -247,6 +248,10 @@ class Preferences(
     /** The usage file's stamp when Home last saw it, so the mascot can tell new meta data; per phone, not backed up. */
     val lastSeenMetaStamp: Flow<String?> = data.map { it[lastSeenMetaKey] }.distinctUntilChanged()
     suspend fun setLastSeenMetaStamp(v: String) = edit { it[lastSeenMetaKey] = v }
+
+    /** The last app version whose notes the what's-new sheet showed (see [whatsNewSeenAtStart] and [whatsNewDot]). */
+    val whatsNewSeen: Flow<String?> = data.map { it[whatsNewSeenKey] }.distinctUntilChanged()
+    suspend fun setWhatsNewSeen(v: String) = edit { it[whatsNewSeenKey] = v }
 
     suspend fun setShinySpecies(id: String, on: Boolean) = edit { p ->
         val now = p[shinyKey] ?: emptySet()

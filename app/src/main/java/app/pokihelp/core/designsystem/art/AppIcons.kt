@@ -57,6 +57,8 @@ enum class IconMeaning {
     Train,
     /** Rules guide: how battles work. */
     Rules,
+    /** Board: two against two, turn order and damage. */
+    Board,
     /** Settings group: appearance. */
     Appearance,
     /** Settings group: the game data. */

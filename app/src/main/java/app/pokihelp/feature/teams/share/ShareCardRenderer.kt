@@ -16,6 +16,7 @@ import app.pokihelp.BuildConfig
 import app.pokihelp.R
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.designsystem.art.OwnSprites
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
 import app.pokihelp.core.domain.Sprites
 import app.pokihelp.core.qr.QrCode
@@ -39,10 +40,13 @@ import kotlin.coroutines.cancellation.CancellationException
 class ShareFileProvider : FileProvider()
 
 /** A sprite and whether it is pixel art (gen5, whole-number scale) or a HOME render (smooth). */
-private class Sprite(val bitmap: Bitmap, val pixel: Boolean)
+internal class Sprite(val bitmap: Bitmap, val pixel: Boolean)
 
 /** A slow network never holds the card back: a sprite not loaded by then draws the silhouette. */
-private const val SPRITE_TIMEOUT_MS = 4_000L
+internal const val SPRITE_TIMEOUT_MS = 4_000L
+
+/** One sprite a card draws; a [CardOp.Sprite]'s member index points into the card's list of these. */
+data class CardSprite(val spriteId: String, val shiny: Boolean = false)
 
 /**
  * The team as a 1080 px wide card in the light or [dark] theme, [subLine] under the title (see [cardSubLine]). Off the main
@@ -51,28 +55,38 @@ private const val SPRITE_TIMEOUT_MS = 4_000L
  */
 suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: Boolean, subLine: String): Bitmap {
     val members = cardMembers(team, data)
-    val sprites = withContext(Dispatchers.IO) {
-        coroutineScope { members.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId, it.shiny) } } }.awaitAll() }
-    }
-    return withContext(Dispatchers.Default) {
+    return renderCard(context, members.map { CardSprite(it.spriteId, it.shiny) }) { measure ->
         // A team too big for a QR code just leaves it off the card.
         val qr = try { QrCode.encode(encodeTeamCode(team, data)) } catch (e: IllegalArgumentException) { null }
+        cardLayout(CardInput(team.name, members, subLine, dark, qr), measure)
+    }
+}
+
+/**
+ * Any card: loads [sprites] (a slow one draws the silhouette), lays the card out with [layout] (given the real text
+ * measure) and draws its ops, off the main thread. Throws [IllegalStateException] when the bitmap can't be made (out of memory).
+ */
+suspend fun renderCard(context: Context, sprites: List<CardSprite>, layout: (CardMeasure) -> CardPage): Bitmap {
+    val loaded = withContext(Dispatchers.IO) {
+        coroutineScope { sprites.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId, it.shiny) } } }.awaitAll() }
+    }
+    return withContext(Dispatchers.Default) {
         val pixel = Paint().apply { typeface = context.resources.getFont(R.font.app_pixel); isAntiAlias = false }
         val sans = Paint().apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); isAntiAlias = true }
         fun paint(style: CardText) = if (style.pixel) pixel else sans
-        val layout = cardLayout(CardInput(team.name, members, subLine, dark, qr)) { t, style -> paint(style).run { textSize = style.px.toFloat(); measureText(t) } }
+        val page = layout { t, style -> paint(style).run { textSize = style.px.toFloat(); measureText(t) } }
         val bmp = try {
-            Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+            Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
         } catch (e: OutOfMemoryError) {
             throw IllegalStateException("not enough memory for the card", e)
         }
         val c = Canvas(bmp)
         val fill = Paint()
-        for (op in layout.ops) when (op) {
+        for (op in page.ops) when (op) {
             is CardOp.Box -> steppedBox(c, fill, op)
             is CardOp.Fill -> { fill.color = op.color; c.drawRect(op.r.toRect(), fill) }
             is CardOp.Pixels -> drawPixels(c, op.argb, op.w, op.h, op.r, tint = null)
-            is CardOp.Sprite -> drawSprite(c, op.r, sprites[op.member], op.silhouette)
+            is CardOp.Sprite -> drawSprite(c, op.r, loaded.getOrNull(op.member), op.silhouette)
             is CardOp.Qr -> drawQr(c, fill, op)
             is CardOp.Text -> {
                 val p = paint(op.style)
@@ -87,10 +101,10 @@ suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: B
     }
 }
 
-private fun CardRect.toRect() = Rect(x, y, right, bottom)
+internal fun CardRect.toRect() = Rect(x, y, right, bottom)
 
 /** Hard pixel shadow, edge line and fill, with one-step corners: no rounding, no blur. */
-private fun steppedBox(c: Canvas, p: Paint, b: CardOp.Box) {
+internal fun steppedBox(c: Canvas, p: Paint, b: CardOp.Box) {
     val r = b.r
     fun cross(x: Int, y: Int, w: Int, h: Int, step: Int, color: Int) {
         p.color = color
@@ -123,11 +137,14 @@ private fun drawQr(c: Canvas, p: Paint, q: CardOp.Qr) {
 internal fun shareSpriteUrls(spriteId: String, shiny: Boolean): List<String> =
     listOfNotNull(Sprites.gen5(spriteId, shiny).takeUnless { shiny && !Sprites.hasGen5Shiny(spriteId) }) + if (Sprites.hasHome(spriteId)) listOf(Sprites.home(spriteId, shiny)) else emptyList()
 
-/** Shiny files first; when they fail (offline, 404) the plain ones, so the card never falls back to the silhouette for a shiny slot. */
-internal fun shareSpriteTries(spriteId: String, shiny: Boolean): List<String> =
-    shareSpriteUrls(spriteId, shiny) + if (shiny) shareSpriteUrls(spriteId, false) else emptyList()
+/** Shiny files first; when they fail (offline, 404) the plain ones, so the card never falls back to the silhouette for a shiny slot.
+ *  A Champions Mega Showdown has no picture for (Mega Raichu X/Y, Mega Staraptor) then tries its base form, as the sprite slot does. */
+internal fun shareSpriteTries(spriteId: String, shiny: Boolean): List<String> {
+    fun own(id: String) = shareSpriteUrls(id, shiny) + if (shiny) shareSpriteUrls(id, false) else emptyList()
+    return own(spriteId) + (OwnSprites.baseOf(spriteId)?.let(::own) ?: emptyList())
+}
 
-private suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolean): Sprite? {
+internal suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolean): Sprite? {
     suspend fun get(url: String): Bitmap? = try {
         val request = ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).allowHardware(false).build()
         (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
@@ -145,7 +162,7 @@ private suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolea
 }
 
 /** Pixel sprites at the largest whole-number scale, unfiltered; HOME renders scaled to fit, smoothly; nothing -> the silhouette. */
-private fun drawSprite(c: Canvas, box: CardRect, sprite: Sprite?, silhouetteTint: Int) {
+internal fun drawSprite(c: Canvas, box: CardRect, sprite: Sprite?, silhouetteTint: Int) {
     val inner = Rect(box.x + 4, box.y + 4, box.right - 4, box.bottom - 4)
     if (sprite == null) {
         drawArt(c, SpriteSlotArt.silhouette, CardRect(box.x + box.w / 8, box.y + box.h / 8, box.w * 3 / 4, box.h * 3 / 4), silhouetteTint)
@@ -168,7 +185,7 @@ private fun drawSprite(c: Canvas, box: CardRect, sprite: Sprite?, silhouetteTint
 }
 
 /** [w] x [h] ARGB art drawn into [box] at the largest whole-number scale that fits, unfiltered, centred; [tint] recolours single-colour art. */
-private fun drawPixels(c: Canvas, argb: IntArray, w: Int, h: Int, box: CardRect, tint: Int?) {
+internal fun drawPixels(c: Canvas, argb: IntArray, w: Int, h: Int, box: CardRect, tint: Int?) {
     val bmp = Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
     val k = maxOf(1, minOf(box.w / w, box.h / h))
     val left = box.x + (box.w - w * k) / 2
@@ -199,7 +216,7 @@ internal fun staleShareFiles(dir: File, now: Long): List<File> {
  * Writes the card to a new file under `cacheDir/shared/` and opens the system share sheet. Throws [java.io.IOException]
  * when the write fails and [IllegalArgumentException] when the file can't be shared.
  */
-suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String) {
+suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String, chooser: String = "Share team picture") {
     val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "shared")
         staleShareFiles(dir, System.currentTimeMillis()).forEach { it.delete() }
@@ -210,17 +227,18 @@ suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(title, uri) }
-    context.startActivity(Intent.createChooser(send, "Share team picture"))
+    context.startActivity(Intent.createChooser(send, chooser))
 }
 
 /**
- * Debug builds only: the last card drawn, as `cacheDir/debug/team-card.png`, so it can be pulled without opening the share
- * sheet (`adb exec-out run-as <application id> cat cache/debug/team-card.png > card.png`). Not under `shared/`, so no other app can read it.
+ * Debug builds only: the last card drawn, as `cacheDir/debug/<name>` (team-card.png, meta-week-card.png, around-card.png), so it can
+ * be pulled without opening the share sheet (`adb exec-out run-as <application id> cat cache/debug/team-card.png > card.png`). Not under
+ * `shared/`, so no other app can read it.
  */
-suspend fun writeDebugCard(context: Context, bitmap: Bitmap) {
+suspend fun writeDebugCard(context: Context, bitmap: Bitmap, name: String = "team-card.png") {
     if (!BuildConfig.DEBUG) return
     withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "debug").apply { mkdirs() }
-        FileOutputStream(File(dir, "team-card.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        FileOutputStream(File(dir, name)).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

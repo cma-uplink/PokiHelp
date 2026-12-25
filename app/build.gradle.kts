@@ -6,7 +6,7 @@ plugins {
 }
 
 // Bump this to publish an update; the release tag must be "v" + this value.
-val appVersionName = "0.29.0"
+val appVersionName = "0.30.0"
 // Debug-only update test hook: -PupdateTestBase=http://127.0.0.1:8765/ (the emulator reaches it through adb reverse).
 val updateTestBase: String = providers.gradleProperty("updateTestBase").orNull.orEmpty()
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
@@ -80,6 +80,35 @@ android {
 baselineProfile {
     automaticGenerationDuringBuild = false
     saveInSrc = true
+}
+
+// What's new (Home's bell): the root CHANGELOG.md ships in the APK as the asset "changelog.md". The task writes it into a
+// generated folder that the variant API adds to every variant's assets, so mergeAssets depends on it and src/main/assets stays
+// untouched.
+abstract class BundleChangelog : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val changelog: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        changelog.get().asFile.copyTo(out.resolve("changelog.md"), overwrite = true)
+    }
+}
+
+val bundleChangelog = tasks.register<BundleChangelog>("bundleChangelog") {
+    changelog.set(layout.projectDirectory.file("../CHANGELOG.md"))
+    outputDir.set(layout.buildDirectory.dir("generated/changelog"))
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(bundleChangelog, BundleChangelog::outputDir) }
 }
 
 // ./gradlew testDebugUnitTest -PregenIcons rewrites the generated launcher and splash drawables (IconXmlTest).
