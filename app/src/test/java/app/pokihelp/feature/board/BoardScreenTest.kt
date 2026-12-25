@@ -49,6 +49,7 @@ class BoardScreenTest {
             boardFieldSummary(BoardField(weather = Weather.SUN, terrain = Terrain.GRASSY, trickRoom = true, myTailwind = true, foeReflect = true)),
         )
         assertEquals("Your Light Screen", boardFieldSummary(BoardField(myLightScreen = true)))
+        assertEquals("Intimidate off", boardFieldSummary(BoardField(autoIntimidate = false)))
     }
 
     @Test fun orderWordsNameTheMovePriorityAndTies() {
@@ -144,6 +145,8 @@ class BoardScreenTest {
         assertFalse("Wardeko" in screen)
         assertTrue("maxLines = 1" in screen && "TextOverflow.Ellipsis" in screen && "48.dp" in screen)
         assertTrue("SpeedLineChart(" in screen) // the Speed line's look for the order
+        // Saved between visits, cleared by a Secondary action; the Intimidate switch; the one-target caption over the rows.
+        assertTrue("\"Clear board\"" in screen && "\"Intimidate on entry\"" in screen && "hitsCaption(" in screen && "boardSaver" in screen)
         // At most one gold action: the screen's buttons are all Secondary.
         assertEquals(Regex("PixelButton\\(").findAll(screen).count(), Regex("PixelButtonStyle.Secondary").findAll(screen).count())
     }
