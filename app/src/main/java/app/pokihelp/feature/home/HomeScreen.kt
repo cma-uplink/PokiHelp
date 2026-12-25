@@ -204,7 +204,7 @@ private fun LazyListScope.home(
         when (val t = page.teams) {
             HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart ${AppIdentity.APP_NAME} to try again.", h)
             is HomeTeams.Loaded ->
-                if (t.teams.isEmpty()) FirstTeamCard(onNewTeam, onPaste, { onOpen(Routes.BEST_SIX) }, enabled = !writing, modifier = h)
+                if (t.teams.isEmpty()) FirstTeamCard(onNewTeam, onPaste, { onOpen(Routes.bestSix()) }, enabled = !writing, modifier = h)
                 else TeamPager(t.teams, page.glances, onOpen, pad)
         }
     }

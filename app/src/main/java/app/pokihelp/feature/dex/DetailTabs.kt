@@ -32,6 +32,7 @@ import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.NatureGrid
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -66,10 +67,15 @@ internal fun multiplierWord(m: Double): String = weaknessLabel(m).second
  * Stat Points (the SP spent and a "?" in the label, the stat picker, the slider, the nature field) and the abilities (D9).
  */
 @Composable
-internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbility: (String) -> Unit) {
+internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAround: (() -> Unit)? = null, onOpenAbility: (String) -> Unit) {
     var natureOpen by rememberSaveable { mutableStateOf(false) }
     val t = MaterialTheme.pokiType
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        // Build around (2026-12-25): the tab's first item, since the header's four icons leave no room for a fifth at 360 dp.
+        if (onBuildAround != null) PixelButton(
+            "Build a team around it", onBuildAround, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.teams,
+            maxLines = 1, shorter = listOf("Build around it"), spokenText = "Build a team around ${state.name}",
+        )
         StatBlock(state.stats)
         Column {
             PixelDivider()
