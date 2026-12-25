@@ -75,7 +75,7 @@ enum class ProTool(val title: String, val line: String, val route: String?, val 
     SPEED("Stat tiers", "Who outspeeds whom", Routes.SPEED, "speed tiers"),
     TYPE_CHART("Type chart", "Type matchups", Routes.TYPE_CHART, "weakness effectiveness"),
     COUNTERS("Counters", "Who beats a Pokémon", Routes.counters(), "checks threats"),
-    BEST_SIX("Best 6", "The strongest six for you", Routes.BEST_SIX, "best team"),
+    BEST_SIX("Best 6", "The strongest six for you", Routes.bestSix(), "best team"),
     MY_POKEMON("My Pokémon", "The Pokémon you own", Routes.COLLECTION, "collection owned"),
     MATCHUP("Find by matchup", "Pokémon that resist or hit types", Routes.matchFinder(emptyList()), "resist"),
     TRACKER("Battle tracker", "Track a live battle and narrow their sets", Routes.tracker()),

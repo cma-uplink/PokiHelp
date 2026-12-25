@@ -194,7 +194,8 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
                     style = MaterialTheme.pokiType.body,
                 )
             }
-            (job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() })?.let { Muted(it) }
+            // "Nobody" only fits a job the team lacks: a Done job with no names never says it.
+            (job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() && job.status != JobStatus.DONE })?.let { Muted(it) }
         }
         Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             PixelIcon(glyph, null, tint = ink)

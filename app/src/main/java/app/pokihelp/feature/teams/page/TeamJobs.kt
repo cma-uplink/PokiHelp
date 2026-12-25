@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.ALLY_ABILITIES
 import app.pokihelp.core.domain.brain.ALLY_MOVES
@@ -33,7 +34,7 @@ enum class JobKind(val label: String, val check: CheckKind? = null, val doublesO
     SPEED("Speed control", CheckKind.SPEED_CONTROL), FAKE_OUT("Fake Out", CheckKind.FAKE_OUT, true), PIVOT("Pivoting"),
     REDIRECTION("Redirection", CheckKind.REDIRECTION, true), INTIMIDATE("Intimidate", CheckKind.INTIMIDATE), PROTECT("Protect", CheckKind.PROTECT),
     SPREAD("Spread moves", CheckKind.SPREAD, true), PRIORITY("Priority"), FIELD("Weather and terrain"), SUPPORT("Healing and support"),
-    BALANCE("Physical and special"),
+    BALANCE("Physical and special"), ATTACKS("Every Pokémon attacks"), TRICK_ROOM_ANSWER("Answer to Trick Room", doublesOnly = true),
 }
 
 /** [NOT_YET]: nobody does it, but a choice that is still open could: never shown as missing. */
@@ -50,7 +51,7 @@ fun teamJobs(data: GameData, slots: List<TeamSlot>, doubles: Boolean): List<Job>
     val team = slots.mapNotNull { memberFacts(data, it) }
     if (team.isEmpty()) return emptyList()
     val jobs = Jobs(data, team, doubles)
-    return JobKind.entries.filter { doubles || !it.doublesOnly }.map(jobs::job)
+    return JobKind.entries.filter { (doubles || !it.doublesOnly) && (it != JobKind.ATTACKS || team.size == TEAM_SIZE) }.map(jobs::job)
         .sortedBy { when (it.status) { JobStatus.DONE, JobStatus.PARTLY -> 0; JobStatus.NOT_YET -> 1; JobStatus.MISSING -> 2 } }
 }
 
@@ -70,6 +71,8 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         JobKind.FIELD -> field()
         JobKind.SUPPORT -> support()
         JobKind.BALANCE -> balance()
+        JobKind.ATTACKS -> attacks()
+        JobKind.TRICK_ROOM_ANSWER -> trickRoomAnswer()
     }
 
     /** Lines by move or ability, in team order: "Protect: Garchomp, Incineroar". */
@@ -154,11 +157,14 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
 
     private fun protect(): Job {
         val who = lines { m -> m.moves.filter { it.id in PROTECT_MOVES }.map { it.name } }
-        val without = team.filter { !it.hasProtect }
+        // A Choice or Assault Vest holder has a reason not to carry Protect.
+        val exempt = team.filter { !it.hasProtect && it.slot.item in NO_PROTECT_ITEMS }
+        val without = team.filter { !it.hasProtect && it !in exempt }
         val open = open { it.id in PROTECT_MOVES }
+        val why = if (exempt.isEmpty()) "" else "Choice and Assault Vest holders don't need it"
         return when {
-            team.size - without.size >= ceil(team.size * 2 / 3.0).toInt() -> Job(JobKind.PROTECT, JobStatus.DONE, who)
-            who.isNotEmpty() -> Job(JobKind.PROTECT, JobStatus.PARTLY, who, "Not on ${nameList(without.map { it.name })}.")
+            team.size - without.size >= ceil(team.size * 2 / 3.0).toInt() -> Job(JobKind.PROTECT, JobStatus.DONE, who, why.ifEmpty { null })
+            who.isNotEmpty() || exempt.isNotEmpty() -> Job(JobKind.PROTECT, JobStatus.PARTLY, who, "Not on ${nameList(without.map { it.name })}." + if (why.isEmpty()) "" else " $why.")
             else -> nobody(JobKind.PROTECT, open)
         }
     }
@@ -233,11 +239,43 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         }
     }
 
+    private fun attacks(): Job {
+        val none = team.filter { it.coverage.isEmpty() }
+        // A free move place can still take an attack: "Not yet", never "Missing".
+        val (open, full) = none.partition { m -> m.slot.moves.any { it == null } }
+        return when {
+            none.isEmpty() -> Job(JobKind.ATTACKS, JobStatus.DONE, note = "All six have an attacking move.")
+            full.isEmpty() -> Job(JobKind.ATTACKS, JobStatus.NOT_YET, note = "${nameList(open.map { it.name })} ${if (open.size == 1) "has" else "have"} a free move for an attack.")
+            else -> Job(JobKind.ATTACKS, JobStatus.MISSING, note = "${nameList(full.map { it.name })} ${if (full.size == 1) "has" else "have"} no attacking move")
+        }
+    }
+
+    /** Doubles only. Taunt, Imprison or a Trick Room of your own beats it; so do two slow members; Roar, Whirlwind and Encore only blunt it. */
+    private fun trickRoomAnswer(): Job {
+        val slow = team.filter { it.slow }.map { it.name }
+        val answers = lines { m -> m.moves.filter { it.id in TR_ANSWERS }.map { it.name } }
+        val blunt = lines { m -> m.moves.filter { it.id in TR_BLUNTS }.map { it.name } }
+        val slowLine = if (slow.isEmpty()) emptyList() else listOf(JobLine("Slow", slow))
+        return when {
+            answers.isNotEmpty() || slow.size >= 2 -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.DONE, answers + slowLine)
+            slow.size == 1 -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.PARTLY, blunt + slowLine, "Only one of yours is slow.")
+            blunt.isNotEmpty() -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.PARTLY, blunt, "These only slow it down for a turn.")
+            else -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.MISSING, note = TR_MISSING_NOTE)
+        }
+    }
+
     /** Whose arrival does something every time, so a pivot brings it back. */
     private fun pivotReason(): String? = team.firstNotNullOfOrNull { m ->
         m.ability?.takeIf { it == INTIMIDATE || it in FIELD_SETTER_ABILITIES || doubles && it == "hospitality" }?.let { "${m.name}'s ${ability(it)} works each time it comes in." }
     }
 }
+
+/** Items that make Protect a poor fit: Choice items lock a move, the Assault Vest bars status moves. */
+private val NO_PROTECT_ITEMS = setOf("choiceband", "choicespecs", "choicescarf", "assaultvest")
+
+/** What beats Trick Room outright, and what only blunts it. */
+private val TR_ANSWERS = setOf("taunt", "imprison", "trickroom")
+private val TR_BLUNTS = setOf("roar", "whirlwind", "encore")
 
 /** Abilities that double Speed in a field. */
 private val FASTER_IN = mapOf("chlorophyll" to FieldKind.SUN, "swiftswim" to FieldKind.RAIN, "sandrush" to FieldKind.SAND, "slushrush" to FieldKind.SNOW, "surgesurfer" to FieldKind.ELECTRIC)
@@ -253,3 +291,6 @@ private val PREFERRED = listOf(
 
 /** Speed control that reaches a whole side: Tailwind, Trick Room and the spread drops. Anything else slows one foe at a time. */
 private val WHOLE_SIDE_SPEED = setOf("tailwind", "trickroom", "icywind", "electroweb", "bulldoze")
+
+/** What answers Trick Room, said when a team has none of it. */
+internal const val TR_MISSING_NOTE = "Taunt, Imprison, your own Trick Room or two slow Pokémon answer it."

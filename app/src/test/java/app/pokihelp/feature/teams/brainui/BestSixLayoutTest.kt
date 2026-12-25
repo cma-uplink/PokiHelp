@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.ui.Routes
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -7,8 +8,10 @@ import org.junit.Test
 
 class BestSixLayoutTest {
     // Code only: import lines and comment lines don't count as "placed".
-    private val src = File("src/main/java/app/pokihelp/feature/teams/brainui/BestSixScreen.kt").readLines()
+    private fun code(name: String) = File("src/main/java/app/pokihelp/feature/teams/brainui/$name").readLines()
         .filterNot { l -> val t = l.trim(); t.startsWith("import ") || t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") }.joinToString("\n")
+    private val src = code("BestSixScreen.kt")
+    private val around = code("BuildAroundParts.kt")
 
     @Test fun oneGoldActionPerPhase() {
         assertEquals(listOf("Build team"), bestSixBar(BestSixPhase.IDLE)); assertEquals(listOf("Build team"), bestSixBar(BestSixPhase.FAILED))
@@ -21,7 +24,9 @@ class BestSixLayoutTest {
         assertTrue("all Pokémon" in NO_OWNED_BODY)
         assertTrue("if (count != 0) OwnedOnlyRow(" in src)
         // After a build, one line instead of the big empty state above the result.
-        assertTrue("ReasonLine(Reason(\"none-marked\", NO_OWNED_LINE))" in src)
+        assertTrue("ReasonLine(Reason(\"none-marked\", noOwnedLine(pick != null)))" in src)
+        assertEquals("No Pokémon marked, so its partners come from all Pokémon.", noOwnedLine(true))
+        assertEquals(NO_OWNED_LINE, noOwnedLine(false))
     }
 
     @Test fun bestSixKeepsEveryPart() {
@@ -29,5 +34,40 @@ class BestSixLayoutTest {
             "The rest are filled from all Pokémon and marked Not owned.", "Checking teams…", "Cancel", "BrainUnavailable()", "GradeBlock(", "are not owned.",
             "Timed out: best found in", "Checked ", "Try without…", "Keep…", "Couldn't save the team. Try again.", "Pick the Pokémon to leave out.", "BottomActionBar("))
             assertTrue("BestSixScreen lost $piece", piece in src)
+    }
+
+    @Test fun buildAroundKeepsEveryPart() {
+        val both = src + "\n" + around
+        // SectionLabel draws its text in capitals: "What it brings" shows as WHAT IT BRINGS.
+        assertEquals("WHAT IT BRINGS", "What it brings".uppercase())
+        for (piece in listOf(
+            "\"Build around\"", "SectionLabel(\"What it brings\")", "SectionLabel(\"Watch out for\")", "SectionLabel(\"Partners should bring\")",
+            "\"Build around a Pokémon\"", "\"Your pick\"", "\"Change\"", "PixelIcons.teams", "chevron = true", "SpeciesPickerSheet(",
+            "Picks partners that cover its weak spots and bring what it lacks, using common VGC team-building practice. These are guides, not rules.",
+            "oneLine = true", "pick.anchorReasons", "HelpInTopBar(", "TitleInTopBar(",
+        )) assertTrue("Build around lost $piece", piece in both)
+    }
+
+    @Test fun oneGoldActionPerPhaseWithAnchor() {
+        // The anchor changes the page, never the bar: still one gold action per phase.
+        assertTrue("val bar = bestSixBar(phase, saved = savedId != null)" in src)
+        assertEquals(listOf("Build team"), bestSixBar(BestSixPhase.IDLE))
+        assertEquals(listOf("Save team", "Build again"), bestSixBar(BestSixPhase.DONE))
+        assertEquals(listOf("Open team", "Build again"), bestSixBar(BestSixPhase.DONE, saved = true))
+        assertEquals("Build around", bestSixTitle("garchomp"))
+        assertEquals("Best 6", bestSixTitle(null))
+    }
+
+    @Test fun needsFoldIntoOneLine() {
+        assertEquals("Trick Room, Fake Out, Covers Ice and Fairy", needsLine(listOf("Trick Room", "Fake Out", "Covers Ice", "Covers Fairy")))
+        assertEquals("Tailwind, Covers Ground", needsLine(listOf("Tailwind", "Covers Ground")))
+        assertEquals("Covers Ice, Fairy and Dragon", needsLine(listOf("Covers Ice", "Covers Fairy", "Covers Dragon")))
+        assertEquals("Intimidate", needsLine(listOf("Intimidate")))
+    }
+
+    @Test fun buildAroundRoute() {
+        assertEquals("bestsix", Routes.bestSix())
+        assertEquals("bestsix?around=garchomp", Routes.bestSix("garchomp"))
+        assertEquals("bestsix?around={around}", Routes.BEST_SIX)
     }
 }

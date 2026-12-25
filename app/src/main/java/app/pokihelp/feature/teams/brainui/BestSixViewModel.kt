@@ -7,6 +7,7 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.TeamBrain
@@ -14,12 +15,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -38,15 +43,48 @@ sealed interface BestSixState {
 
 const val BEST_SIX_NAME = "Best 6"
 
-/** Best 6 (spec 8.5): one search at a time on [dispatcher], cancellable; the result can be saved as a new team. */
+/** A team built around [name] saves as "Built around <name>". */
+fun builtAroundName(name: String) = "Built around $name"
+
+/**
+ * Best 6 (spec 8.5): one search at a time on [dispatcher], cancellable; the result can be saved as a new team.
+ * With an anchor (Build around, spec 2026-12-25) every build keeps that Pokémon and picks partners for it; [initialAnchor] comes from
+ * the route, [nameOf] names it for the saved team.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class BestSixViewModel(
     brains: Flow<TeamBrain>,
     owned: Flow<CollectionState>,
     private val store: TeamsStore,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    initialAnchor: String? = null,
+    private val nameOf: (String) -> String = { it },
 ) : ViewModel() {
     private val brain = brains.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The species (base or Mega form id) the team is built around; null is plain Best 6. */
+    private val _anchor = MutableStateFlow(initialAnchor)
+    val anchor: StateFlow<String?> = _anchor.asStateFlow()
+
+    /** What the anchor brings, its limits and its needs; null with no anchor or while the brain works it out. */
+    val profile: StateFlow<AnchorProfile?> = combine(brain.filterNotNull(), _anchor) { b, a -> b to a }
+        // A new anchor clears the old profile at once, so the page never shows one Pokémon's profile under another's name.
+        .transformLatest { (b, a) -> emit(null); if (a != null) emit(runCatching { b.anchorProfile(a) }.getOrNull()) }
+        .flowOn(dispatcher)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Picks (or with null clears) the anchor: any search stops and the page goes back to its idle state. */
+    fun setAnchor(id: String?) {
+        if (id == _anchor.value) return
+        job?.cancel()
+        job = null
+        _anchor.value = id
+        last = BestSixOptions()
+        _saveFailed.value = false
+        _savedId.value = null
+        _state.value = BestSixState.Idle
+    }
 
     /** Owned species count; null until the collection is read. */
     val ownedCount: StateFlow<Int?> = owned.map { it.ids.size }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -70,7 +108,7 @@ class BestSixViewModel(
     private var job: Job? = null
     private var saving = false
 
-    fun build() = run(BestSixOptions(ownedOnly = _ownedOnly.value))
+    fun build() = run(BestSixOptions(ownedOnly = _ownedOnly.value, anchor = _anchor.value))
 
     fun rebuildWithout(ids: Set<String>) = run(last.copy(ownedOnly = _ownedOnly.value, exclude = last.exclude + ids, mustInclude = last.mustInclude - ids))
 
@@ -102,13 +140,14 @@ class BestSixViewModel(
         _state.value = BestSixState.Idle
     }
 
-    /** Adds the result as a new team named "Best 6" at the top of the list, then hands its id back to open it. */
+    /** Adds the result as a new team named "Best 6" (or "Built around <Name>") at the top of the list, then hands its id back to open it. */
     fun save(onSaved: (String) -> Unit) {
         val best = (_state.value as? BestSixState.Done)?.team ?: return
         if (saving) return
         _savedId.value?.let { return onSaved(it) } // saved already: open that team, never a copy
         saving = true
-        val team = Team(newId(), BEST_SIX_NAME, (best.slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE))
+        val name = last.anchor?.let { builtAroundName(nameOf(it)) } ?: BEST_SIX_NAME
+        val team = Team(newId(), name, (best.slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE))
         viewModelScope.launch {
             val ok = try { store.update { listOf(team) + it } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             saving = false

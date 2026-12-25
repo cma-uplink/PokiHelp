@@ -46,6 +46,7 @@ import app.pokihelp.feature.collection.BulkAddScreen
 import app.pokihelp.feature.collection.CollectionScreen
 import app.pokihelp.feature.collection.OwnedBuildScreen
 import app.pokihelp.feature.teams.brainui.BestSixScreen
+import app.pokihelp.feature.teams.brainui.bestSixTitle
 import app.pokihelp.feature.teams.history.HistoryScreen
 import app.pokihelp.feature.teams.history.TeamDiffScreen
 import app.pokihelp.feature.teams.weakness.MatchFinderScreen
@@ -142,6 +143,8 @@ import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LocalTopBarHelp
+import app.pokihelp.core.designsystem.components.LocalTopBarTitle
+import app.pokihelp.core.designsystem.components.TopBarTitle
 import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.LocalTopBarMore
 import app.pokihelp.core.designsystem.components.MoreAction
@@ -284,7 +287,9 @@ object Routes {
     const val COLLECTION_ADD = "collection/add"
     const val OWNED_BUILD = "collection/build/{species}?build={build}"
     fun ownedBuild(species: String, build: String? = null) = "collection/build/$species" + (build?.let { "?build=$it" } ?: "")
-    const val BEST_SIX = "bestsix"
+    const val BEST_SIX = "bestsix?around={around}"
+    /** [around]: a species id (base or Mega form) to build the team around; null is plain Best 6. */
+    fun bestSix(around: String? = null) = query("bestsix", "around" to around)
     const val WEAKNESS = "team/{id}/weakness/{type}"
     fun weakness(id: String, type: String) = "team/$id/weakness/$type"
     const val MATCH_FINDER = "matchfinder?types={types}&mode={mode}&team={team}&advanced={advanced}"
@@ -419,7 +424,9 @@ fun PokiHelpAppUi(
         combine(prefs.formatAsked, prefs.viewAsked, prefs.picturesOffered, ::firstRunStep).collect { value = it }
     }
     val nav = rememberNavController()
-    val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
+    val currentEntry = nav.currentBackStackEntryAsState().value
+    val route = currentEntry?.destination?.route ?: Routes.HOME
+    val aroundArg = if (route == Routes.BEST_SIX) currentEntry?.arguments?.getString("around") else null
     val firstRun = step != FirstRunStep.DONE // still loading counts too: no bars until the step is known
     SideEffect { if (step != null) onFirstRunKnown() }
     val externalNav = shouldHandleExternalNav(step)
@@ -512,8 +519,9 @@ fun PokiHelpAppUi(
 
     val topBarHelp = remember { TopBarHelp() }
     val topBarMore = remember { TopBarMore() }
+    val topBarTitle = remember { TopBarTitle() }
     CompositionLocalProvider(
-        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore,
+        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_TOGGLE[format.ordinal].second,
     ) {
@@ -571,7 +579,8 @@ fun PokiHelpAppUi(
                             Routes.COLLECTION -> "My Pokémon"
                             Routes.COLLECTION_ADD -> "Add Pokémon"
                             Routes.OWNED_BUILD -> "Build"
-                            Routes.BEST_SIX -> "Best 6"
+                            // Best 6 turns into Build around with an anchor, from the route or picked on the screen.
+                            Routes.BEST_SIX -> topBarTitle.current ?: bestSixTitle(aroundArg)
                             Routes.WEAKNESS -> "Weakness"
                             Routes.MATCH_FINDER -> "Find by matchup"
                             Routes.PLANNER -> "Battle plan"
@@ -674,7 +683,7 @@ fun PokiHelpAppUi(
                                 data?.let {
                                     TeamsScreen(it, snackbar, onOpenTeam = { id -> // a double tap must not push two editors
                                         if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id))
-                                    }, onOpenCollection = { open(entry, Routes.COLLECTION) }, onOpenBestSix = { open(entry, Routes.BEST_SIX) },
+                                    }, onOpenCollection = { open(entry, Routes.COLLECTION) }, onOpenBestSix = { open(entry, Routes.bestSix()) },
                                         scrollToTop = remember(reselects) { reselects.of(Routes.TEAMS) })
                                 } ?: LoadingSkeleton()
                             } }
@@ -765,6 +774,7 @@ fun PokiHelpAppUi(
                                             onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
                                             onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
                                             onOpenAbility = { id -> open(entry, Routes.ability(id)) },
+                                            onBuildAround = { sid -> open(entry, Routes.bestSix(sid)) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
@@ -802,8 +812,10 @@ fun PokiHelpAppUi(
                             composable(Routes.OWNED_BUILD, arguments = listOf(str("species"), optional("build"))) { entry -> Dissolving {
                                 data?.let { OwnedBuildScreen(it, entry.arg("species").orEmpty(), entry.arg("build"), onDone = dropUnlessResumed { nav.popBackStack() }) } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.BEST_SIX) { entry -> Dissolving {
-                                data?.let { BestSixScreen(it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCollection = { open(entry, Routes.COLLECTION) }) } ?: LoadingSkeleton()
+                            composable(Routes.BEST_SIX, arguments = listOf(optional("around"))) { entry -> Dissolving {
+                                data?.let {
+                                    BestSixScreen(it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCollection = { open(entry, Routes.COLLECTION) }, around = entry.arg("around"))
+                                } ?: LoadingSkeleton()
                             } }
                             composable(Routes.WEAKNESS, arguments = listOf(str("id"), str("type"))) { entry -> Dissolving {
                                 data?.let {

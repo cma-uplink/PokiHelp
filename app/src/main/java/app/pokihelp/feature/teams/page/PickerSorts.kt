@@ -30,6 +30,7 @@ import app.pokihelp.core.domain.brain.speedPlan
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.diffReasons
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.matchSpecies
 import app.pokihelp.feature.meta.liveHeaderLines
@@ -98,12 +99,13 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
  * CPU work: call it off the main thread.
  */
 fun fitNumbers(
-    brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = Int.MAX_VALUE, usage: Map<String, Double> = emptyMap(), checkCancel: () -> Unit,
+    brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = Int.MAX_VALUE, usage: Map<String, Double> = emptyMap(),
+    teammates: Map<String, List<String>> = emptyMap(), checkCancel: () -> Unit,
 ): Map<String, PickNumber> {
     val data = brain.context.data
     val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s } // a swap is judged by what the other five need
     val fill = brain.fillGaps(open, limit = limit, checkCancel = checkCancel)
-    val fit = FitContext(data, brain.context.doubles, open.mapNotNull { memberFacts(data, it) }, brain.score(open))
+    val fit = FitContext(data, brain.context.doubles, open.mapNotNull { memberFacts(data, it) }, brain.score(open), teammates)
     val rows = (fill.owned + fill.notOwned).mapNotNull { s ->
         checkCancel()
         val m = memberFacts(data, s.candidate.slot) ?: return@mapNotNull null
@@ -120,7 +122,10 @@ fun fitNumbers(
  * What "Fits my team" knows about the other five ([others]) before a candidate is tried: their grade [before], their speed [plan],
  * and the grade rules it reads. [row] turns one candidate's grade into its row.
  */
-internal class FitContext(private val data: GameData, doubles: Boolean, val others: List<Member>, private val before: TeamScore) {
+internal class FitContext(
+    private val data: GameData, doubles: Boolean, val others: List<Member>, private val before: TeamScore,
+    private val teammates: Map<String, List<String>> = emptyMap(),
+) {
     private val scorer = TeamScorer(data, doubles, emptyList()) // only its type and speed rules are used
     private val typeMax = partMax(Part.TYPE_BALANCE, doubles, hasThreats = true)
     private val typeBefore = scorer.typePenalty(others)
@@ -151,12 +156,23 @@ internal class FitContext(private val data: GameData, doubles: Boolean, val othe
         val brings = diffReasons(before, after, Int.MAX_VALUE).filter { it.points > 0 && keepGradeLine(it.key) }.sortedByDescending { it.points }
             .mapNotNull { needMet(it, m, others, data) }
             .fold(emptyList<Reason>()) { kept, r -> if (kept.any { r.text.substringBefore(':') in it.text }) kept else kept + r } // one line per move
-        val good = (brings + speed?.good.orEmpty() + listOfNotNull(switch.second, gaps.reason)).sortedByDescending { it.points }
+        val mates = teammateReason(m)
+        val good = (brings + speed?.good.orEmpty() + listOfNotNull(switch.second, gaps.reason)).sortedByDescending { it.points } + listOfNotNull(mates?.second) // lowest priority
         val head = good.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }
         val warn = listOfNotNull(costOf(m, others), speed?.warn).minByOrNull { it.points }
         val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(share)) else 0.0
         val parts = delta.filterValues { abs(it) > 1e-9 }.entries.sortedByDescending { abs(it.value) }.map { PartDelta(it.key, it.value) }
-        return FitRow(m.species, gain, gain + proven, head.take(2) + listOfNotNull(warn), parts, m.form.isMega)
+        return FitRow(m.species, gain, gain + proven + (mates?.first ?: 0.0), head.take(2) + listOfNotNull(warn), parts, m.form.isMega)
+    }
+
+    /** Often teamed with the team's Pokémon, by the Smogon file: a rank bonus (not shown points) and its reason; null with no data. */
+    private fun teammateReason(m: Member): Pair<Double, Reason>? {
+        if (teammates.isEmpty()) return null
+        val pairs = teammatePairs(m.species.id, others.map { it.species.id }, teammates)
+        if (pairs.isEmpty()) return null
+        val names = pairs.map { id -> data.speciesById[id]?.let(::displayName) ?: id }
+        val bonus = minOf(1.0, TEAMMATE_BONUS * pairs.size)
+        return bonus to Reason("mates:${pairs.joinToString(",")}", "Often teamed with ${nameList(names)}", bonus, Tone.GOOD)
     }
 
     /** A grade line the picker words itself is left out: speed under a plan, a switch-in type, coverage gaps. */
@@ -170,6 +186,17 @@ internal class FitContext(private val data: GameData, doubles: Boolean, val othe
         }
     }
 }
+
+/** Rank bonus per teammate pair in the Smogon teammates lists. */
+private const val TEAMMATE_BONUS = 0.5
+
+/** The team's species that [candidate] is often teamed with, either way round: [teammates] lists species ids to their usual partners. */
+internal fun teammatePairs(candidate: String, team: List<String>, teammates: Map<String, List<String>>): List<String> =
+    team.filter { t -> t in teammates[candidate].orEmpty() || candidate in teammates[t].orEmpty() }.distinct()
+
+/** The species-to-teammates map of [format] (Smogon usage file); empty when there is none or it lists none. Mega entries fold into their base. */
+fun usageTeammates(format: UsageFormat?): Map<String, List<String>> =
+    format?.pokemon.orEmpty().groupBy { it.base ?: it.id }.mapValues { (_, f) -> f.flatMap { m -> m.teammates.map { it.id } }.distinct() }.filterValues { it.isNotEmpty() }
 
 private fun TeamScore.points(p: Part): Double = parts.firstOrNull { it.part == p }?.points ?: 0.0
 private fun TeamScore.max(p: Part): Double = parts.firstOrNull { it.part == p }?.max ?: 0.0

@@ -91,6 +91,24 @@ fun MoreInTopBar(action: MoreAction) {
     }
 }
 
+/** A sub-screen's title when it changes with the screen's own state (Best 6 becomes "Build around"): set by that screen, read by the shell. */
+class TopBarTitle {
+    var current: String? by mutableStateOf(null)
+        internal set
+}
+
+val LocalTopBarTitle = staticCompositionLocalOf<TopBarTitle?> { null }
+
+/** Puts [title] in the top bar while this screen is shown; the shell reads it only for the route that set it. */
+@Composable
+fun TitleInTopBar(title: String) {
+    val bar = LocalTopBarTitle.current
+    DisposableEffect(bar, title) {
+        bar?.current = title
+        onDispose { if (bar?.current == title) bar.current = null }
+    }
+}
+
 /** The top bar's "?": no tile, a 48dp target; opens the same sheet as [HelpButton]. */
 @Composable
 internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) = HelpButton(topic, modifier, boxed = false)

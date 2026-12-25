@@ -164,6 +164,9 @@ fun formGroup(data: GameData, species: Species): List<Species> {
 }
 
 /** "Base", "Mega", "Mega X", "Curly Mega"... */
+/** Whether a team can be built around [species]: Champions legal and not a battle-only forme (a Mega form is fine). */
+fun canBuildAround(species: Species): Boolean = species.status == "legal" && !species.isBattleOnly
+
 fun formLabel(species: Species): String = if (!species.isMega) "Base" else species.forme.orEmpty().replace('-', ' ')
 
 fun dexNumber(num: Int): String = String.format(Locale.ROOT, "#%04d", num)

@@ -64,6 +64,12 @@ enum class Role(val label: String) {
     PHYSICAL("Physical attacker"), SPECIAL("Special attacker"), SUPPORT("Support"),
 }
 
+/** The label inside a sentence ("Brings spread moves"): move and ability names keep their capitals, plain words do not. */
+val Role.inSentence: String get() = when (this) {
+    Role.FAKE_OUT, Role.INTIMIDATE, Role.TAILWIND, Role.TRICK_ROOM -> label
+    else -> label.lowercase()
+}
+
 enum class BuildSource { OWNED_BUILD, TEAM_SLOT, PROPOSED }
 
 /** A Pokémon with a concrete build. [buildLabel]: the owned build's label, or null. */
@@ -82,9 +88,25 @@ data class BestSixOptions(
     val mustInclude: Set<String> = emptySet(), // species ids
     val exclude: Set<String> = emptySet(),     // species ids
     val budgetMs: Long = 1500,
+    /** Build around this species id (base or Mega form): it is always in, at slot 0, and partners are pulled toward supporting it. */
+    val anchor: String? = null,
 )
 
-data class MemberPick(val slotIndex: Int, val candidate: Candidate, val reasons: List<Reason>)
+/** [anchorReasons]: why this partner was picked with the anchor, at most 2, GOOD; empty for the anchor itself and with no anchor. */
+data class MemberPick(val slotIndex: Int, val candidate: Candidate, val reasons: List<Reason>, val anchorReasons: List<Reason> = emptyList())
+
+/**
+ * One Pokémon as the centre of a team (spec 2026-12-25): [strengths] (GOOD, at most 4) what it brings, [limits] (WARN, at most 4)
+ * what to watch out for, [needs] role words for partners in priority order ("Trick Room", "Fake Out", "Covers Ice").
+ * [speciesId] is the team species; [megaStone] the stone it must hold when a Mega form was chosen.
+ */
+data class AnchorProfile(
+    val speciesId: String,
+    val megaStone: String?,
+    val strengths: List<Reason>,
+    val limits: List<Reason>,
+    val needs: List<String>,
+)
 
 data class BestTeam(
     val slots: List<TeamSlot>,   // 6 slots, items assigned under Item Clause
@@ -218,4 +240,6 @@ interface TeamBrain {
     fun metaCheck(slots: List<TeamSlot>, checkCancel: () -> Unit = {}): List<MetaMatchup>
     /** Strong Pokémon for any team (not usage): for "Strong picks you don't have". Not-owned only. */
     fun strongPicks(limit: Int = 10, checkCancel: () -> Unit = {}): List<Suggestion>
+    /** [speciesId] (base or Mega form) as the centre of a team: what it brings, its limits and its needs; null when unknown. */
+    fun anchorProfile(speciesId: String): AnchorProfile? = null
 }
