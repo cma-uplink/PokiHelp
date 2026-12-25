@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -67,10 +68,10 @@ fun ReasonList(reasons: List<Reason>, max: Int = Int.MAX_VALUE, modifier: Modifi
 @Composable
 fun ActionRow(
     button: String, onClick: () -> Unit, modifier: Modifier = Modifier, spokenButton: String = button, shorter: List<String> = emptyList(),
-    stackUnder: Dp = 0.dp, below: @Composable () -> Unit = {}, title: @Composable RowScope.() -> Unit,
+    stackUnder: Dp = 0.dp, below: @Composable () -> Unit = {}, feedback: Feedback? = Feedback.Tap, title: @Composable RowScope.() -> Unit,
 ) = BoxWithConstraints(modifier.fillMaxWidth()) {
     val stacked = maxWidth < stackUnder * LocalDensity.current.fontScale
-    @Composable fun Button() = PixelButton(button, onClick, style = PixelButtonStyle.Secondary, shorter = shorter, spokenText = spokenButton)
+    @Composable fun Button() = PixelButton(button, onClick, style = PixelButtonStyle.Secondary, shorter = shorter, spokenText = spokenButton, feedback = feedback)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { title() }

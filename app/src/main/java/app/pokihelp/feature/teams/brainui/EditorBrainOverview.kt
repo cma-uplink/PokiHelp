@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.designsystem.Feedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -236,6 +237,6 @@ private fun FixRow(fix: Fix, data: GameData, state: TeamEditorUiState, onApply: 
             if (fix is Fix.AddPokemon && !fix.suggestion.candidate.owned) NotOwnedTag()
         }
         ReasonLine(fix.reason)
-        PixelButton(fixButton(fix), onApply, style = PixelButtonStyle.Secondary, spokenText = title)
+        PixelButton(fixButton(fix), onApply, style = PixelButtonStyle.Secondary, spokenText = title, feedback = Feedback.Success)
     }
 }

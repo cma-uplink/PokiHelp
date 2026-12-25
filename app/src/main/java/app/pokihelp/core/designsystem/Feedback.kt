@@ -11,12 +11,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 
 /** The answers a touch gets (spec §3.2): one haptic and, when on, one 8-bit blip per user action. */
-enum class Feedback { Tap, ToggleOn, ToggleOff, Select, Step, Success, Reject }
+enum class Feedback { Tap, ToggleOn, ToggleOff, Select, Step, Success, Reject, LongPress }
 
 /** Set once at the app root by [ProvidePokiFeedback]; previews and tests get this no-op default. */
 val LocalPokiFeedback: ProvidableCompositionLocal<(Feedback) -> Unit> = compositionLocalOf { {} }
 
-/** Call the returned function once per user action, inside the click/toggle handler: never on recomposition, never for a change made by code. */
+/**
+ * The app's one haptic helper (and its 8-bit blip): call the returned function once per user action, inside the click/toggle
+ * handler: never on recomposition, never for a change made by code. It plays through View.performHapticFeedback with the
+ * standard constants ([hapticFor]), so the system haptics setting and the app's Haptics switch both apply.
+ */
 @Composable
 fun rememberFeedback(): (Feedback) -> Unit = LocalPokiFeedback.current
 
@@ -41,6 +45,7 @@ fun hapticFor(event: Feedback, sdkInt: Int): Int = when (event) {
     Feedback.Step -> if (sdkInt >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK
     Feedback.Success -> if (sdkInt >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
     Feedback.Reject -> if (sdkInt >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+    Feedback.LongPress -> HapticFeedbackConstants.LONG_PRESS
 }
 
 /**
