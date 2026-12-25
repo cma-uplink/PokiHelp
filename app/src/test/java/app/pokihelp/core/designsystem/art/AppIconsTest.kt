@@ -71,6 +71,7 @@ class AppIconsTest {
             Routes.TRACKER to ProTool.TRACKER, Routes.OPTIMIZER to ProTool.OPTIMIZER,
             Routes.MASS_CALC to ProTool.MASS_CALC, Routes.KO_ODDS to ProTool.KO_ODDS, Routes.TEAM_SHEET to ProTool.TEAM_SHEET,
             Routes.MATCHES to ProTool.MATCH_LOG, Routes.SEASONS to ProTool.SEASONS, Routes.DRILLS to ProTool.DRILLS,
+            Routes.RULES to ProTool.RULES,
         ).forEach { (route, tool) -> assertEquals(route, tool.meaning, titleIconFor(route)) }
         mapOf(
             Routes.SETTINGS to IconMeaning.Settings, Routes.PRO to IconMeaning.AllTools, Routes.MATCH_STATS to IconMeaning.MatchStats,

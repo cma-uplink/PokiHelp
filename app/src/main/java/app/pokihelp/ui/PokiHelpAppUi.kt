@@ -169,6 +169,7 @@ import app.pokihelp.feature.search.SearchScreen
 import app.pokihelp.feature.settings.LegalPage
 import app.pokihelp.feature.settings.LegalScreen
 import app.pokihelp.feature.settings.SettingsScreen
+import app.pokihelp.feature.rules.RulesScreen
 import app.pokihelp.feature.speed.SpeedScreen
 import app.pokihelp.feature.typechart.TypeChartScreen
 import app.pokihelp.feature.settings.SettingsViewModel
@@ -315,6 +316,7 @@ object Routes {
     const val MASS_CALC = "masscalc?team={team}&slot={slot}"
     fun massCalc(team: String? = null, slot: Int? = null) = query("masscalc", "team" to team, "slot" to slot?.toString())
     const val KO_ODDS = "koodds"
+    const val RULES = "rules"
     const val TRACKER = "tracker?team={team}"
     fun tracker(team: String? = null) = query("tracker", "team" to team)
     const val MATCHES = "matches?team={team}"
@@ -592,6 +594,7 @@ fun PokiHelpAppUi(
                             Routes.OPTIMIZER -> "Spread optimizer"
                             Routes.MASS_CALC -> "Vs the meta"
                             Routes.KO_ODDS -> "KO odds"
+                            Routes.RULES -> "Rules guide"
                             Routes.TRACKER -> "Battle tracker"
                             Routes.MATCHES -> "Match log"
                             Routes.MATCH_EDIT -> "Match"
@@ -862,6 +865,7 @@ fun PokiHelpAppUi(
                                 data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.RULES) { entry -> Dissolving { data?.let { RulesScreen(it, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(Routes.TRACKER, arguments = listOf(optional("team"))) { entry -> Dissolving {
                                 data?.let {
                                     TrackerScreen(
@@ -1157,6 +1161,7 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
     Routes.OPTIMIZER -> IconMeaning.Optimizer
     Routes.MASS_CALC -> IconMeaning.VsMeta
     Routes.KO_ODDS -> IconMeaning.KoOdds
+    Routes.RULES -> IconMeaning.Rules
     Routes.TRACKER -> IconMeaning.Tracker
     Routes.MATCHES, Routes.MATCH_EDIT -> IconMeaning.MatchLog
     Routes.MATCH_STATS -> IconMeaning.MatchStats
