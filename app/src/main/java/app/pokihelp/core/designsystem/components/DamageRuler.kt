@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -129,7 +131,8 @@ private val TICKS = listOf(0.0, 50.0, 100.0)
  * and each threat as a small sprite at its max %, stacked upward when they crowd ([rulerSlots]). Each value also leaves a 2 dp mark
  * on the line itself. Tapping a sprite calls [onMarkClick]. Under it, the one summary line ([rulerSummaryLine]). Threats that take
  * no damage are left off; when none does, one line: "No hits to show". TalkBack reads [rulerSpoken] for the whole line, then each
- * sprite as "<name>, up to N%". It adds no button: the screen's gold action stays its own.
+ * sprite as "<name>, up to N%". It adds no gold button: the screen's gold action stays its own. With [onExpand], a bare expand
+ * button ends the summary line and a tap off the sprites opens the line big (the caller's [ExpandedLineSheet]).
  */
 @Composable
 fun DamageRuler(
@@ -138,6 +141,7 @@ fun DamageRuler(
     onMarkClick: (RulerMark) -> Unit,
     modifier: Modifier = Modifier,
     maxPct: Double = RULER_MAX_PCT,
+    onExpand: (() -> Unit)? = null,
 ) {
     val hit = remember(marks) { marks.filter { it.maxPercent.isFinite() && it.maxPercent > 0.0 } }
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
@@ -172,7 +176,11 @@ fun DamageRuler(
             val koFill = MaterialTheme.colorScheme.errorContainer
             val koInk = MaterialTheme.colorScheme.error
             val ink = MaterialTheme.colorScheme.onSurface
-            Box(Modifier.fillMaxWidth().height(total).semantics { contentDescription = spoken }) {
+            Box(
+                Modifier.fillMaxWidth().height(total)
+                    .semantics { contentDescription = spoken }
+                    .then(if (onExpand != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = "Expand the damage line", onClick = onExpand) else Modifier),
+            ) {
                 Canvas(Modifier.matchParentSize()) {
                     val b = PixelLines.outline.toPx().roundToInt().coerceAtLeast(1).toFloat()
                     val top = trackTop.toPx().roundToInt().toFloat()
@@ -242,11 +250,14 @@ fun DamageRuler(
                 }
             }
         }
-        Text(
-            rulerSummaryLine(counts), Modifier.fillMaxWidth().clearAndSetSemantics {}, style = MaterialTheme.pokiType.body, color = Color.Unspecified,
-            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize, maxFontSize = MaterialTheme.pokiType.body.fontSize, stepSize = 0.5.sp),
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                rulerSummaryLine(counts), Modifier.weight(1f).clearAndSetSemantics {}, style = MaterialTheme.pokiType.body, color = Color.Unspecified,
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.pokiType.caption.fontSize, maxFontSize = MaterialTheme.pokiType.body.fontSize, stepSize = 0.5.sp),
+            )
+            if (onExpand != null) ExpandLineButton("Expand the damage line", onExpand)
+        }
     }
 }
 

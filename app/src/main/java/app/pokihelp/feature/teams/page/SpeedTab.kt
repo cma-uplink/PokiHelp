@@ -80,7 +80,10 @@ internal fun SpeedTab(
         val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
             if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""
         Text(order + part.foesNote, Modifier.padding(bottom = 4.dp), style = MaterialTheme.pokiType.body, color = muted)
-        SpeedLineChart(rows, switches.trickRoom, onEdit, Modifier.padding(top = 4.dp, bottom = 8.dp))
+        val foeCount = rows.count { it.line.slot == null }
+        SpeedLineChart(rows, switches.trickRoom, onEdit, Modifier.padding(top = 4.dp, bottom = 8.dp),
+            expand = SpeedLineMore(speedFoesWord(part.foes, foeCount), speedFoeSource(part.foes, guess = false), speedFoeSource(part.foes, guess = true), switches.summary(part.turnOne)),
+        )
         rows.forEachIndexed { i, r ->
             if (i > 0) PixelDivider()
             SpeedRowView(r, onEdit)
@@ -169,9 +172,12 @@ private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifi
 internal fun speedRowWho(r: SpeedRow): String =
     (listOf(if (r.line.slot != null) "Yours" else "Foe") + r.details).joinToString(", ") { it.replace(" SP", "\u00A0SP") }
 
-/** Sprite, name and what the Speed rests on, then the Speed with "Tie" under it. Yours open that Pokémon. */
+/**
+ * Sprite, name and what the Speed rests on, then the Speed with "Tie" under it. Yours open that Pokémon; with [onTap] (the expanded
+ * line's list) every row explains itself there instead.
+ */
 @Composable
-private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
+internal fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit, onTap: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     val slot = r.line.slot
@@ -181,10 +187,11 @@ private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
     val words = speedRowSpoken(r)
     Row(
         Modifier.fillMaxWidth()
-            .then(if (slot != null) Modifier.pixelClickable { onEdit(slot) } else Modifier)
+            .then(if (onTap != null) Modifier.pixelClickable(onClick = onTap) else if (slot != null) Modifier.pixelClickable { onEdit(slot) } else Modifier)
             .clearAndSetSemantics {
                 contentDescription = words
-                if (slot != null) { role = Role.Button; onClick("Edit ${displayName(species)}") { onEdit(slot); true } }
+                if (onTap != null) { role = Role.Button; onClick("Explain ${displayName(species)}") { onTap(); true } }
+                else if (slot != null) { role = Role.Button; onClick("Edit ${displayName(species)}") { onEdit(slot); true } }
             }
             .heightIn(min = 56.dp).padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
