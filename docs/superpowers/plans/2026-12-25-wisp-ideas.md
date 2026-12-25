@@ -131,3 +131,25 @@ existing design system.
 4. Smoke-test the signed release on the emulator and take screenshots.
 5. Merge to main, tag, push, watch CI, and check versionCode in update.json.
 6. After 0.30.0: send all the pictures.
+
+## Wave 1 additions (owner follow-up)
+
+### Task 12: Ability-aware picks (branch `abilities`)
+- **Files:** new `core/domain/brain/AbilityDrawbacks.kt`; `MemberFacts.kt` (Member.drawback); `TeamScorer.kt` (penalty + reasons); `DefaultTeamBrain.kt` (solo value, usage-proven bonus, anchorProfile lines); `AnchorSupport.kt` (enabler counts as a need met); tests `AbilityDrawbacksTest.kt` and extended scorer/BestSix/anchor tests.
+- **Copy:**
+  - member reason "Slow Start: half Attack and Speed for 5 turns" / "Truant: moves only every other turn";
+  - enabler reason "Removes <Name>'s Slow Start (Skill Swap)";
+  - profile limit "Slow Start: weak for its first 5 turns";
+  - need "Skill Swap or Entrainment";
+  - bonus reason "Seen often in real battles".
+- **Tests:**
+  - Regigigas without an enabler scores below the same team with a Skill Swap partner;
+  - Best 6 with Regigigas as anchor picks an enabler when the pool has one;
+  - Best 6 without an anchor no longer picks Slow Start Regigigas over a comparable non-drawback Pokémon;
+  - Defeatist penalty is small;
+  - the bonus caps at +0.3 and is 0 past rank 50.
+
+### Task 13: Other picks per member (branch `other-picks`, after Task 3 is merged)
+- **Files:** `BestSixViewModel.kt` (`alternatives(slotIndex): StateFlow<Load<List<Alt>>>`, `swapIn(slotIndex, alt)`); `BestSixScreen.kt` / `BuildAroundParts.kt` (OtherPicks row); tests.
+- **Copy:** row "Other picks"; tag "Your swap"; change words "+2", "−1", "same"; empty "No other pick fits this slot".
+- **Tests:** alternatives exclude the current six, excluded species and a second Mega; swapIn keeps the anchor; Save saves the swapped team; Build again clears swaps.

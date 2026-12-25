@@ -123,3 +123,36 @@ Ship ideas 1–19 in three releases:
 
 Exact layouts within the rules above, word choices not fixed here, and the internal structure of new pure functions. Every new pure
 function gets JVM tests, and every new screen gets a source-scan layout test, as the codebase does.
+
+## Owner follow-up (2026-12-25): smarter Build around / Best 6
+
+The owner saw Best 6 pick Regigigas. Its Slow Start halves Attack and Speed for its first 5 turns on the field, so it's weak unless a
+partner removes the ability (Skill Swap, Entrainment and the like). The owner also wants each of the six to offer other Pokémon that could
+replace it, so users stay flexible.
+
+### 12. Ability-aware picks (engine)
+
+- A drawback table in a new `core/domain/brain/AbilityDrawbacks.kt`:
+  - `slowstart`: Attack and Speed ×0.5 in duels and solo value;
+  - `truant`: acts every other turn, power ×0.5 and a strong penalty;
+  - `defeatist`: small penalty.
+- Enablers on the same team lift the drawback: moves `skillswap`, `entrainment`, `worryseed`, `simplebeam`, `gastroacid`; for
+  Slow Start also `roleplay` is not an enabler (it copies, it does not remove), so it is left out.
+- `Member` gets `drawback`. TeamScorer applies the penalty when no teammate has an enabler.
+- The enabler partner gets the reason "Removes <Name>'s Slow Start (Skill Swap)". The member without an enabler gets the reason
+  "Slow Start: half Attack and Speed for 5 turns".
+- Build-around profile:
+  - WATCH OUT FOR gets "Slow Start: weak for its first 5 turns";
+  - PARTNERS SHOULD BRING gets "Skill Swap or Entrainment";
+  - anchor support counts enablers as a need met.
+- A small usage-proven bonus in solo value. The top 50 usage rank adds up to +0.3, tapering to 0 at rank 50. It is labelled "Seen often in
+  real battles" when it is the deciding reason.
+
+### 13. "Other picks" per member (Best 6 result)
+
+- Every member card except the anchor gets a one-row "Other picks" chevron. Expanding it shows up to 4 replacements for that slot.
+  Each row has a sprite, the name, the team-score change ("+2", "−1", or "same") and one reason.
+- Replacements are computed lazily with `brain.fillGaps` on the team with that slot emptied. They keep the Species Clause, max one
+  Mega and the Item Clause, leave out the current six, and drop excluded ("Leave out") species.
+- Tapping a row swaps it in: the result team updates, the grade and reasons recompute, and "Save team" saves the edited six.
+- A swapped-in member card shows "Your swap" instead of reasons from the search. "Build again" resets all of this.
