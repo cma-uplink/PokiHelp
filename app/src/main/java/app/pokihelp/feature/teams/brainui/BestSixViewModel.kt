@@ -12,6 +12,10 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.BestTeam
+import app.pokihelp.core.domain.brain.Candidate
+import app.pokihelp.core.domain.brain.MemberPick
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.diffReasons
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.anchorTarget
 import kotlinx.coroutines.CancellationException
@@ -38,6 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import kotlin.math.roundToInt
 
 sealed interface BestSixState {
     data object Idle : BestSixState
@@ -76,6 +81,78 @@ internal fun bestSixExclude(
 ): Set<String> {
     val keep = mustHave.toSet() + listOfNotNull(anchor, anchor?.let(baseOf))
     return (leaveOut + if (skipTop) top.take(SKIP_TOP_COUNT) else emptyList()).toSet() - keep
+}
+
+/** The most "Other picks" one member card offers (spec 2026-12-25 idea 13). */
+const val OTHER_PICKS_MAX = 4
+
+/** One "Other picks" row: [candidate] with its build for this team, the team score [change] it makes (rounded) and one [reason]. */
+data class OtherPick(val candidate: Candidate, val change: Int, val reason: Reason?) {
+    val speciesId: String get() = candidate.speciesId
+}
+
+/** A swap's team score change in one word: "+2", "−1" (a real minus sign) or "same". */
+fun changeWord(change: Int): String = when {
+    change > 0 -> "+$change"
+    change < 0 -> "−${-change}"
+    else -> "same"
+}
+
+/**
+ * Up to [limit] replacements for [team]'s slot [index]: the engine ranks partners for the team with that slot emptied
+ * ([TeamBrain.fillGaps]), then the Species Clause leaves out all six (forms too), [exclude] drops left-out species and a Mega
+ * Stone never joins another one. An item another slot holds gives way to the best free one (Item Clause). With [ownedOnly]
+ * owned picks come first; then the biggest team score change. CPU work: call it off the main thread.
+ */
+internal fun otherPicks(
+    brain: TeamBrain, team: BestTeam, index: Int, exclude: Set<String>, ownedOnly: Boolean, limit: Int = OTHER_PICKS_MAX, checkCancel: () -> Unit = {},
+): List<OtherPick> {
+    val data = brain.context.data
+    val slots = team.slots
+    val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s }
+    val fill = brain.fillGaps(open, limit = limit * 2, checkCancel = checkCancel)
+    val nums = slots.mapNotNullTo(HashSet()) { s -> s.speciesId?.let(data.speciesById::get)?.num }
+    val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
+    val held = open.mapNotNullTo(HashSet()) { it.item }
+    val otherStone = held.any { it in stones }
+    return (fill.owned + fill.notOwned).asSequence()
+        .filter { s ->
+            val id = s.candidate.slot.speciesId
+            val num = id?.let(data.speciesById::get)?.num
+            num != null && num !in nums && id !in exclude && !(otherStone && s.candidate.slot.item in stones)
+        }
+        .distinctBy { it.candidate.speciesId }
+        .map { s ->
+            checkCancel()
+            var slot = s.candidate.slot
+            if (slot.item != null && slot.item in held) {
+                val trial = open.mapIndexed { i, o -> if (i == index) slot.copy(item = null) else o }
+                slot = slot.copy(item = brain.itemsFor(trial, index, 1).suggested.firstOrNull { it.itemId !in held && (!otherStone || it.itemId !in stones) }?.itemId)
+            }
+            val after = brain.score(open.mapIndexed { i, o -> if (i == index) slot else o }).total
+            OtherPick(s.candidate.copy(slot = slot), (after - team.score.total).roundToInt(), s.reasons.firstOrNull())
+        }
+        .toList()
+        .sortedWith(compareBy({ ownedOnly && !it.candidate.owned }, { -it.change }, { it.speciesId }))
+        .take(limit)
+}
+
+/**
+ * [team] with [pick] in slot [index]: the team score, the grade and every member's reasons worked out again for the edited six
+ * (each member's score diff, as Best 6 explains them; its old reasons when the diff is empty). A partner keeps its reasons for the
+ * anchor; the swapped-in member has none of those, only its own [OtherPick.reason] when the diff says nothing.
+ */
+internal fun swappedTeam(brain: TeamBrain, team: BestTeam, index: Int, pick: OtherPick): BestTeam {
+    val slots = team.slots.mapIndexed { i, s -> if (i == index) pick.candidate.slot else s }
+    val score = brain.score(slots)
+    val members = team.members.map { m ->
+        val swapped = m.slotIndex == index
+        val without = brain.score(slots.mapIndexed { i, s -> if (i == m.slotIndex) TeamSlot() else s })
+        val old = if (swapped) listOfNotNull(pick.reason) else m.reasons
+        val reasons = diffReasons(without, score, 3).ifEmpty { old }
+        if (swapped) MemberPick(index, pick.candidate, reasons) else m.copy(candidate = m.candidate.copy(slot = slots[m.slotIndex]), reasons = reasons)
+    }
+    return team.copy(slots = slots, score = score, members = members, notOwnedCount = members.count { !it.candidate.owned })
 }
 
 /**
@@ -149,6 +226,7 @@ class BestSixViewModel(
         _anchor.value = id
         // The anchor is always in the team: never also a must-have or a leave-out.
         if (id != null) { val a = setOf(id, baseOf(id)); _mustHave.update { it - a }; _leaveOut.update { it - a } }
+        clearSwaps()
         last = BestSixOptions()
         _saveFailed.value = false
         _savedId.value = null
@@ -193,6 +271,7 @@ class BestSixViewModel(
 
     private fun run(options: BestSixOptions) {
         job?.cancel()
+        clearSwaps()
         last = options
         _saveFailed.value = false
         _savedId.value = null
@@ -214,7 +293,76 @@ class BestSixViewModel(
     fun cancel() {
         job?.cancel()
         job = null
+        clearSwaps()
         _state.value = BestSixState.Idle
+    }
+
+    // Other picks (spec 2026-12-25 idea 13): per member, worked out only when its row opens, for the team on screen.
+    private val alts = HashMap<Int, MutableStateFlow<Load<List<OtherPick>>>>()
+    private val altJobs = HashMap<Int, Job>()
+    private var altTeam: BestTeam? = null
+    private var swapJob: Job? = null
+
+    private val _swapped = MutableStateFlow(emptySet<Int>())
+    /** Slots the user swapped by hand; their cards say "Your swap". Build again, Cancel and a new anchor clear them. */
+    val swapped: StateFlow<Set<Int>> = _swapped.asStateFlow()
+
+    /** The anchor's slot: the engine keeps it in slot 0, and it is never swapped. */
+    private fun isAnchorSlot(index: Int) = last.anchor != null && index == 0
+
+    /**
+     * Other Pokémon that could take slot [index] of the result ([OTHER_PICKS_MAX] at most), worked out off the main thread the
+     * first time it is asked for the team on screen; the anchor's slot has none. Loading until ready, Failed on an engine error.
+     */
+    fun alternatives(index: Int): StateFlow<Load<List<OtherPick>>> {
+        val flow = alts.getOrPut(index) { MutableStateFlow(Load.Loading) }
+        val team = (_state.value as? BestSixState.Done)?.team ?: return flow
+        if (team !== altTeam) { resetAlternatives(); altTeam = team }
+        if (isAnchorSlot(index)) { flow.value = Load.Ready(emptyList()); return flow }
+        if (altJobs[index] == null) {
+            val exclude = last.exclude + _leaveOut.value
+            val ownedOnly = last.ownedOnly
+            altJobs[index] = viewModelScope.launch {
+                val b = brain.filterNotNull().first()
+                flow.value = try {
+                    Load.Ready(withContext(dispatcher) { otherPicks(b, team, index, exclude, ownedOnly, checkCancel = { ensureActive() }) })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Load.Failed
+                }
+            }
+        }
+        return flow
+    }
+
+    /** Puts [pick] in slot [index] (never the anchor's): the result, its grade and reasons update, and Save saves the edited six. */
+    fun swapIn(index: Int, pick: OtherPick) {
+        val done = _state.value as? BestSixState.Done ?: return
+        if (isAnchorSlot(index) || index !in done.team.slots.indices || swapJob?.isActive == true) return
+        swapJob = viewModelScope.launch {
+            val b = brain.filterNotNull().first()
+            val team = try { withContext(dispatcher) { swappedTeam(b, done.team, index, pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+            if (_state.value !== done) return@launch // a new build or a cancel came first
+            _state.value = BestSixState.Done(team)
+            _swapped.update { it + index }
+            _saveFailed.value = false
+            _savedId.value = null
+        }
+    }
+
+    private fun resetAlternatives() {
+        altJobs.values.forEach { it.cancel() }
+        altJobs.clear()
+        alts.values.forEach { it.value = Load.Loading }
+        altTeam = null
+    }
+
+    private fun clearSwaps() {
+        swapJob?.cancel()
+        swapJob = null
+        resetAlternatives()
+        _swapped.value = emptySet()
     }
 
     /** Adds the result as a new team named "Best 6" (or "Built around <Name>") at the top of the list, then hands its id back to open it. */

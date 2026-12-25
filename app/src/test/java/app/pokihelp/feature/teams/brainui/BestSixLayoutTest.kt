@@ -94,4 +94,17 @@ class BestSixLayoutTest {
         assertTrue(roster.none { it.id == "charizard" })
         assertTrue(roster.any { it.id == "garchomp" })
     }
+
+    @Test fun otherPicksCopyAndPlacement() {
+        assertEquals("Other picks", OTHER_PICKS)
+        assertEquals("Your swap", YOUR_SWAP)
+        assertEquals("No other pick fits this slot", NO_OTHER_PICK)
+        // Inside each member card except the anchor's, as one 48 dp row with a chevron; the bar keeps its one gold action.
+        assertTrue("if (!(anchored && pick.slotIndex == 0)) OtherPicks(" in src)
+        assertTrue("if (swappedIn) YourSwapTag()" in src)
+        assertTrue("ExpandRow(OTHER_PICKS" in around)
+        assertTrue("SkeletonRows(" in around)
+        assertTrue("heightIn(min = 48.dp)" in around)
+        assertTrue("val bar = bestSixBar(phase, saved = savedId != null)" in src)
+    }
 }

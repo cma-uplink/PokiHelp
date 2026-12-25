@@ -63,6 +63,12 @@ import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.components.SkeletonRows
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.feature.calc.ExpandRow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.domain.brain.BestTeam
+import kotlinx.coroutines.flow.StateFlow
 
 /** Build around (spec 2026-12-25): Best 6 with one chosen Pokémon kept and partners picked for it. */
 internal const val BUILD_AROUND_TITLE = "Build around"
@@ -233,5 +239,64 @@ internal fun ChoicePickerSheet(
                 Text("No Pokémon to choose here.", Modifier.padding(16.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/** Other picks (spec 2026-12-25 idea 13): replacements for one member of the Best 6 result. */
+internal const val OTHER_PICKS = "Other picks"
+internal const val YOUR_SWAP = "Your swap"
+internal const val NO_OTHER_PICK = "No other pick fits this slot"
+
+/** A member card's tag once the user swapped it in. */
+@Composable
+internal fun YourSwapTag(modifier: Modifier = Modifier) = StatusBadge(YOUR_SWAP, PixelIcons.swap, StatusTone.NEUTRAL, modifier)
+
+/**
+ * One 48 dp "Other picks" row with a chevron inside a member card ([name] is the member). Opened, it asks for [alternatives]
+ * (worked out off the main thread, once per [team]) and lists them: sprite, name, team score change and one reason. A tap swaps
+ * that Pokémon in. Skeleton rows while loading; [NO_OTHER_PICK] when nothing fits.
+ */
+@Composable
+internal fun OtherPicks(data: GameData, name: String, team: BestTeam, alternatives: () -> StateFlow<Load<List<OtherPick>>>, onSwap: (OtherPick) -> Unit) {
+    // Keyed by the member: a swap brings a new member, and its list starts closed.
+    var open by rememberSaveable(name) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ExpandRow(OTHER_PICKS, open, { open = !open }, what = "other picks for $name")
+        if (open) {
+            val load by remember(team) { alternatives() }.collectAsStateWithLifecycle()
+            when (val l = load) {
+                is Load.Loading -> SkeletonRows(count = 2)
+                is Load.Failed -> Text(UNAVAILABLE, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                is Load.Ready -> if (l.value.isEmpty()) {
+                    Text(NO_OTHER_PICK, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else l.value.forEach { OtherPickRow(data, it) { onSwap(it) } }
+            }
+        }
+    }
+}
+
+/** One replacement: sprite, name and its reason on one line each, the change word at the end; the whole row swaps it in. */
+@Composable
+private fun OtherPickRow(data: GameData, pick: OtherPick, onSwap: () -> Unit) {
+    val species = data.speciesById[pick.speciesId] ?: return
+    val name = displayName(species)
+    val t = MaterialTheme.pokiType
+    val word = changeWord(pick.change)
+    val tint = when {
+        pick.change > 0 -> MaterialTheme.pokiColors.success
+        pick.change < 0 -> MaterialTheme.pokiColors.warning
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Swap in", onClick = onSwap)
+            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull("Swap in $name", "team score $word", pick.reason?.text).joinToString(", ") },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, contentDescription = null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            pick.reason?.let { Text(it.text, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+        Text(word, style = t.body, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
     }
 }
