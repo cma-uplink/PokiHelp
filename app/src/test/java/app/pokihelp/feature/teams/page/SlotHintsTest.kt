@@ -92,9 +92,20 @@ class SlotHintsTest {
     @Test fun theOtherStatDoesNotCount() =
         assertEquals(2, (surviveOutcome("A", "B", 0, now, Stats(4, 0, 8, 0, 2, 32), Stat.SPD) as SurviveHint.Plan).more)
 
-    @Test fun noMoreSpNeededGivesNoHint() {
-        assertNull(surviveOutcome("A", "B", 0, now, now, Stat.DEF)) // survives already
-        assertNull(surviveOutcome("A", "B", 0, now, Stats(12, 0, 0, 0, 0, 32), Stat.DEF)) // the same SP split another way
+    @Test fun todaysSpreadGivesNoHint() = assertNull(surviveOutcome("A", "B", 0, now, now, Stat.DEF)) // survives already
+
+    @Test fun theSameSpSplitAnotherWaySaysSo() {
+        val plan = Stats(12, 0, 0, 0, 0, 32)
+        val h = surviveOutcome("Garchomp", "Earthquake", 0, now, plan, Stat.DEF)
+        assertEquals(SurviveHint.Plan("Garchomp", "Earthquake", 0, plan), h)
+        assertEquals("Survives Garchomp's Earthquake with the same SP, split differently", surviveText(h!!))
+    }
+
+    @Test fun fewerSpSplitAnotherWaySaysHowManyFewer() {
+        val plan = Stats(9, 0, 0, 0, 0, 32)
+        val h = surviveOutcome("Garchomp", "Earthquake", 0, now, plan, Stat.DEF)
+        assertEquals(SurviveHint.Plan("Garchomp", "Earthquake", -3, plan), h)
+        assertEquals("Survives Garchomp's Earthquake with 3 fewer SP", surviveText(h!!))
     }
 
     @Test fun impossibleOnlyForTheTopFive() {

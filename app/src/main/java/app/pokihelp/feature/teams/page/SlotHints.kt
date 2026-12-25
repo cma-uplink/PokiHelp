@@ -91,7 +91,7 @@ internal sealed interface SurviveHint {
     val threat: String
     val move: String
 
-    /** [sp]: the slot's whole spread after the change; [more]: how many more SP it spends on HP and the hit's defence. */
+    /** [sp]: the slot's whole spread after the change; [more]: how many more SP it spends on HP and the hit's defence (0 or less: the same or fewer, split another way). */
     data class Plan(override val threat: String, override val move: String, val more: Int, val sp: Stats) : SurviveHint
 
     /** No spread in the SP budget survives it. */
@@ -99,19 +99,24 @@ internal sealed interface SurviveHint {
 }
 
 internal fun surviveText(h: SurviveHint): String = when (h) {
-    is SurviveHint.Plan -> "Survives ${h.threat}'s ${h.move} with ${h.more} more SP"
+    is SurviveHint.Plan -> "Survives ${h.threat}'s ${h.move} with " + when {
+        h.more > 0 -> "${h.more} more SP"
+        h.more < 0 -> "${-h.more} fewer SP"
+        else -> "the same SP, split differently"
+    }
     is SurviveHint.Impossible -> "No spread survives ${h.threat}'s ${h.move}"
 }
 
 /**
  * The line for a threat at list place [rank] (0 = most used) whose hit KOs the slot now. [plan]: [bulkToSurvive]'s spread, or null
- * when none survives. It re-splits HP and [stat] from zero, so the SP asked for is the plan's HP + [stat] less today's. Null (no
- * line) when that is not more (the same SP split another way survives) or when an impossible threat is below the top five.
+ * when none survives. It re-splits HP and [stat] from zero, so the SP asked for is the plan's HP + [stat] less today's: more, the
+ * same split another way, or fewer (the line says which). Null (no line) when the plan is today's HP and [stat] (it survives
+ * already), or when an impossible threat is below the top five.
  */
 internal fun surviveOutcome(threat: String, move: String, rank: Int, current: Stats, plan: Stats?, stat: Stat): SurviveHint? {
     if (plan == null) return if (rank < IMPOSSIBLE_TOP) SurviveHint.Impossible(threat, move) else null
     val more = plan.hp + plan[stat] - (current.hp + current[stat])
-    return if (more > 0) SurviveHint.Plan(threat, move, more, plan) else null
+    return if (plan.hp == current.hp && plan[stat] == current[stat]) null else SurviveHint.Plan(threat, move, more, plan)
 }
 
 /**
