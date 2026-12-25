@@ -61,9 +61,11 @@ class PickFitTest {
         assertEquals(listOf("indeedeef", "indeedee"), forms.map { it.candidate.speciesId })
         assertEquals(listOf("indeedeef"), forms.oneFormEach(data).map { it.candidate.speciesId })
         assertTrue("followme" in forms.first().candidate.slot.moves)
-        // The fast form, offered alone, says why it ranks low.
+        // The fast form, offered alone, comes with an Iron Ball and says so (owner 2026-12-25); the female form still gains more.
         val (_, male) = GapFiller(b).rank(trTeam, 3, { it.id == "indeedee" }, 1)
-        assertTrue(male.single().reasons.any { it.text == "Too fast for Trick Room" })
+        assertEquals(IRON_BALL, male.single().candidate.slot.item)
+        assertEquals(IRON_BALL_LINE, male.single().reasons.first().text)
+        assertTrue(forms.first().gain > male.single().gain)
     }
 
     @Test fun aFastTeamPrefersTheFastForm() {
