@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpButton
@@ -182,10 +183,13 @@ private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel) {
         }
     }
     if (why) PixelBottomSheet(onDismissRequest = { why = false }, title = "${pilot.level.label} to play") {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            pilot.reasons.forEach { ReasonLine(Reason("pilot:$it", it), oneLine = true) }
+        // The sheet's content has no side padding of its own: the screen's, as Improve team does.
+        Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                pilot.reasons.forEach { ReasonLine(Reason("pilot:$it", it), oneLine = true) }
+            }
+            OneLineText(PILOT_GUIDE, style = MaterialTheme.pokiType.body, color = muted)
         }
-        OneLineText(PILOT_GUIDE, style = MaterialTheme.pokiType.body, color = muted)
     }
 }
 
