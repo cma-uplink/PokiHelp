@@ -11,11 +11,14 @@ import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.matchupOf
 import kotlin.math.ceil
 
-/** One side's best move in a duel: uses to KO by mean damage (null above [MAX_HITS]) and the mean damage per use. */
-data class DuelHit(val moveId: String, val uses: Int?, val mean: Double, val priority: Int)
+/**
+ * One side's best move in a duel: uses to KO by mean damage (null above [MAX_HITS]) and the mean damage per use. [minPercent] /
+ * [maxPercent]: the same use's lowest and top roll as a percent of the target's HP (the matchup grid reads them).
+ */
+data class DuelHit(val moveId: String, val uses: Int?, val mean: Double, val priority: Int, val minPercent: Double = 0.0, val maxPercent: Double = 0.0)
 
-/** a against b (spec 5.3). [value]: 1 wins, 0.5 speed tie, 0 loses. */
-data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val trMatchup: Matchup = matchup) {
+/** a against b (spec 5.3). [value]: 1 wins, 0.5 speed tie, 0 loses. [trOrder]: who moves first under Trick Room. */
+data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val trMatchup: Matchup = matchup, val trOrder: Order = order) {
     val value: Double get() = cellValue(matchup)
     /** The same two hits with Speed order reversed (Trick Room); priority still goes first. */
     val trValue: Double get() = cellValue(trMatchup)
@@ -44,13 +47,20 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         val hp = d.defenderHp
         var uses = ceil(hp / mean).toInt()
         if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / mean).toInt()
-        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, move.priority)
+        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, move.priority, d.minPercent * power, d.maxPercent * power)
         val cur = best
         if (cur == null || (hit.uses ?: Int.MAX_VALUE) < (cur.uses ?: Int.MAX_VALUE) ||
             (hit.uses == cur.uses && (hit.mean > cur.mean || hit.mean == cur.mean && hit.moveId < cur.moveId))
         ) best = hit
     }
     return best
+}
+
+/** Who moves first: the higher priority, else the faster ([trickRoom]: the slower); equal Speed is a tie. */
+fun duelOrder(myPriority: Int, theirPriority: Int, mySpeed: Int, theirSpeed: Int, trickRoom: Boolean): Order = when {
+    myPriority > theirPriority -> Order.FIRST
+    myPriority < theirPriority -> Order.LAST
+    else -> orderOf(mySpeed, theirSpeed, reversed = trickRoom)
 }
 
 /** [m]'s Speed in a duel: halved while Slow Start holds ([hampered]). */
@@ -65,11 +75,8 @@ fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolea
     val theirs = bestDuelHit(data, b, a, doubles, hamperB)
     val p1 = mine?.priority ?: 0
     val p2 = theirs?.priority ?: 0
-    fun orderWith(reversed: Boolean) = when {
-        p1 > p2 -> Order.FIRST
-        p1 < p2 -> Order.LAST
-        else -> orderOf(duelSpeed(a, hamperA), duelSpeed(b, hamperB), reversed = reversed)
-    }
+    fun orderWith(reversed: Boolean) = duelOrder(p1, p2, duelSpeed(a, hamperA), duelSpeed(b, hamperB), reversed)
     val order = orderWith(false)
-    return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order), matchupOf(mine?.uses, theirs?.uses, orderWith(true)))
+    val trOrder = orderWith(true)
+    return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order), matchupOf(mine?.uses, theirs?.uses, trOrder), trOrder)
 }

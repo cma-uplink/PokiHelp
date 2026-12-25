@@ -78,6 +78,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.core.domain.brain.matchupGrid
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.core.designsystem.components.StatusBadge
@@ -170,6 +171,12 @@ fun PlannerContent(
             val view = remember(plan, mine) { planView(data, plan, mine) }
             BringCard(data, view, mine)
             AnswersCard(data, plan, mine, state)
+            // One of yours against one of theirs, square by square; hidden while there is no foe team.
+            val grid = remember(plan) { matchupGrid(plan.board) }
+            if (grid != null) {
+                val foes = grid.cols.map { j -> state.opponentIndex.getOrNull(j)?.let(state.opponents::getOrNull) }
+                MatchupGridCard(data, grid, mine, foes, plan.bring.toSet())
+            }
             if (plan.alternatives.isNotEmpty()) OtherOptions(data, plan.alternatives, mine)
         }
     }
