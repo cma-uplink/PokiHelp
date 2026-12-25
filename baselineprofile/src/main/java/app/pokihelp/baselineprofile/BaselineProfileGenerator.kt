@@ -13,7 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Walks the paths a player uses most: start, Home, Dex (scroll), a Pokémon page (each tab), Calc, Teams. Run it with
+ * Walks the paths a player uses most: start, Home, Dex (scroll), a Pokémon page (each tab), Calc, Teams, then the team tools:
+ * Best 6 (build and save), every tab of the saved team, Check gaps, a member's Fit team and Choose Pokémon. Run it with
  * `./gradlew :app:generateReleaseBaselineProfile` on an API 28+ device (see README.md). A missing control is skipped, not a
  * failure: the profile only needs the code paths to run.
  */
@@ -41,7 +42,45 @@ class BaselineProfileGenerator {
 
         device.tapTab("Calc")
         device.tapTab("Teams")
+        device.teamTools()
         device.tapTab("Home")
+    }
+
+    /** Best 6 builds and saves a team (the brain's heaviest path), then the team page's tabs, Check gaps, Fit team and the picker. */
+    private fun UiDevice.teamTools() {
+        waitFor(By.descStartsWith("More"))?.click() ?: return
+        waitForIdle()
+        waitFor(By.text("Best 6"))?.click() ?: return pressBack()
+        waitForIdle()
+        waitFor(By.text("Build team"))?.click()
+        waitFor(By.text("Save team"), 30_000)?.click() ?: return pressBack()
+        waitForIdle()
+        listOf("Defense", "Offense", "Threats", "Speed", "Damage", "Summary").forEach { tab ->
+            waitFor(By.text(tab))?.click()
+            waitForIdle()
+        }
+        waitFor(By.text("Check gaps"))?.let { gaps ->
+            gaps.click()
+            wait(Until.findObject(By.text("Apply")), 15_000)
+            pressBack()
+            waitForIdle()
+        }
+        waitFor(By.descStartsWith("Slot 1"))?.let { slot ->
+            slot.click()
+            waitForIdle()
+            waitFor(By.text("Fit team"))?.let { it.click(); wait(Until.findObject(By.text("Fit team")), 10_000) }
+            waitFor(By.text("Change"))?.let { change ->
+                change.click()
+                waitForIdle()
+                scrollList()
+                pressBack()
+                waitForIdle()
+            }
+            pressBack()
+            waitForIdle()
+        }
+        pressBack()
+        waitForIdle()
     }
 
     private fun UiDevice.waitFor(selector: BySelector, ms: Long = 3_000): UiObject2? = wait(Until.findObject(selector), ms)
