@@ -55,6 +55,11 @@ class ForgivingSearchTest {
         assertEquals("Earthquake", rankByName(real.moves, "eq", 50) { it.name }.last().name)
     }
 
+    @Test fun halfTypedTyposStillFindTheName() {
+        assertEquals("Incineroar", top("incinr").first())
+        assertEquals("Garchomp", top("garhc").first())
+    }
+
     @Test fun threeLetterQueriesNeverTypoMatch() {
         for (q in listOf("grc", "pkc", "xyz", "chr", "abc", "ga", "z")) {
             val query = SearchQuery.of(q)

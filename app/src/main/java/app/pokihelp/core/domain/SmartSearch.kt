@@ -5,6 +5,9 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 
+/** A half-typed typo ("incinr") needs five letters: at four, "char" would pull in Chandelure. */
+private const val HALF_TYPED_MIN = 5
+
 /** Typo budget: none under four letters (so "chr" never pulls in noise), one edit for four to six, two from seven. */
 internal fun maxEdits(queryLength: Int): Int = when {
     queryLength < 4 -> 0
@@ -107,6 +110,22 @@ class SearchQuery private constructor(val words: List<String>) {
             val limit = best?.let { it - 1 } ?: edits
             if (limit < 0) break
             editDistance(text, w, limit)?.let { best = it }
+        }
+        if (best != null) return best
+        // Half typed: "incinr" is one edit from "incine", the start of Incineroar. One rank below a whole-word typo.
+        var half = halfTyped(key.text)
+        if (half == null && key.words.size > 1) half = key.words.firstNotNullOfOrNull { halfTyped(it) }
+        return half?.plus(1)
+    }
+
+    /** Edits between the query and the best start of [target] within the budget, when [target] is longer than the query. */
+    private fun halfTyped(target: String): Int? {
+        if (text.length < HALF_TYPED_MIN || target.length <= text.length) return null
+        var best: Int? = null
+        for (len in maxOf(1, text.length - edits)..minOf(target.length - 1, text.length + edits)) {
+            val limit = best?.let { it - 1 } ?: edits
+            if (limit < 0) break
+            editDistance(text, target.substring(0, len), limit)?.let { best = it }
         }
         return best
     }
