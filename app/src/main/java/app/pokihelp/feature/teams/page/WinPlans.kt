@@ -78,7 +78,7 @@ fun winPlansFooter(plans: List<WinPlan>): String? = when (plans.size) {
 
 /**
  * Easy, Medium or Hard to play, with why: Trick Room (2), Perish Song (2), Tailwind (1), both speed modes (1), weather timing (1),
- * two weathers (1), setup (1), Fake Out cover for a setup or a Trick Room (1, Doubles), Protect on five or more (1) and one-use
+ * two weathers (1), setup (1), Fake Out cover for a setup or a Trick Room (1, Doubles) and one-use
  * items (1). 0-1 is Easy, 2-3 Medium, 4 and up Hard. Null for an empty team.
  */
 fun pilotLevel(data: GameData, slots: List<TeamSlot>, doubles: Boolean): PilotLevel? {
@@ -102,7 +102,6 @@ fun pilotLevel(data: GameData, slots: List<TeamSlot>, doubles: Boolean): PilotLe
     // Fake Out is a turn-one tool: it matters when a Trick Room, a setup or a Tailwind without Prankster needs that turn.
     val needsCover = trickRoom || setup || tailwind.any { it.ability != "prankster" }
     if (doubles && needsCover && team.any { FAKE_OUT in it.moveIds }) found += 1 to "Relies on Fake Out timing"
-    if (team.count { it.hasProtect } >= PROTECT_LEAN) found += 1 to "Most of the team needs Protect reads"
     val oneUse = team.mapNotNull { m -> m.slot.item?.takeIf { it in ONE_USE_ITEMS } }.distinct().map { data.itemsById[it]?.name ?: it }
     if (oneUse.isNotEmpty()) found += 1 to "${nameList(oneUse, 2)} ${if (oneUse.size == 1) "works" else "work"} only once"
     val points = found.sumOf { it.first }
@@ -115,8 +114,6 @@ fun pilotLevel(data: GameData, slots: List<TeamSlot>, doubles: Boolean): PilotLe
     return PilotLevel(level, reasons)
 }
 
-/** Protect on this many members or more: the team asks for Protect reads most turns. */
-private const val PROTECT_LEAN = 5
 
 /** Items that do their job once and are gone. */
 private val ONE_USE_ITEMS = setOf("focussash", "whiteherb", "weaknesspolicy", "ejectbutton", "ejectpack", "redcard", "mentalherb", "roomservice", "throatspray", "powerherb")
