@@ -16,6 +16,7 @@ import app.pokihelp.BuildConfig
 import app.pokihelp.R
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.designsystem.art.OwnSprites
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
 import app.pokihelp.core.domain.Sprites
 import app.pokihelp.core.qr.QrCode
@@ -123,9 +124,12 @@ private fun drawQr(c: Canvas, p: Paint, q: CardOp.Qr) {
 internal fun shareSpriteUrls(spriteId: String, shiny: Boolean): List<String> =
     listOfNotNull(Sprites.gen5(spriteId, shiny).takeUnless { shiny && !Sprites.hasGen5Shiny(spriteId) }) + if (Sprites.hasHome(spriteId)) listOf(Sprites.home(spriteId, shiny)) else emptyList()
 
-/** Shiny files first; when they fail (offline, 404) the plain ones, so the card never falls back to the silhouette for a shiny slot. */
-internal fun shareSpriteTries(spriteId: String, shiny: Boolean): List<String> =
-    shareSpriteUrls(spriteId, shiny) + if (shiny) shareSpriteUrls(spriteId, false) else emptyList()
+/** Shiny files first; when they fail (offline, 404) the plain ones, so the card never falls back to the silhouette for a shiny slot.
+ *  A Champions Mega Showdown has no picture for (Mega Raichu X/Y, Mega Staraptor) then tries its base form, as the sprite slot does. */
+internal fun shareSpriteTries(spriteId: String, shiny: Boolean): List<String> {
+    fun own(id: String) = shareSpriteUrls(id, shiny) + if (shiny) shareSpriteUrls(id, false) else emptyList()
+    return own(spriteId) + (OwnSprites.baseOf(spriteId)?.let(::own) ?: emptyList())
+}
 
 internal suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolean): Sprite? {
     suspend fun get(url: String): Bitmap? = try {

@@ -31,6 +31,13 @@ class ShinySpritesTest {
         assertEquals(shareSpriteUrls("garchomp", false), shareSpriteTries("garchomp", false))
     }
 
+    @Test fun aMegaWithNoPictureFallsBackToItsBaseForm() {
+        val t = shareSpriteTries("raichu-megay", false)
+        assertEquals(shareSpriteUrls("raichu-megay", false), t.take(t.size / 2))
+        assertEquals(shareSpriteUrls("raichu", false), t.drop(t.size / 2))
+        assertEquals(shareSpriteUrls("staraptor", false), shareSpriteTries("staraptor-mega", false).takeLast(2))
+    }
+
     @Test fun sheetFallsBackToPlainSets() {
         assertEquals(listOf(SpriteSet.Gen5Shiny, SpriteSet.HomeShiny, SpriteSet.Gen5, SpriteSet.Home), sheetSpriteOrder(true))
         assertEquals(listOf(SpriteSet.Gen5, SpriteSet.Home), sheetSpriteOrder(false))

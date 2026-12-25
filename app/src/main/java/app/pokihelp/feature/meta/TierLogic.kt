@@ -92,9 +92,13 @@ fun smogonArrows(format: UsageFormat): Map<String, RankArrow> {
 /** The arrow a row shows: none when its trend word already says New, so "New" is never said twice. */
 fun shownArrow(row: UsageRow): RankArrow? = row.arrow?.takeUnless { it.kind == Mover.NEW && row.mover?.kind == Mover.NEW }
 
-/** Wisp idea 11: the Smogon Usage header's second line, "From 1,063,949 battles · Nov 2026"; null without a battle count. */
-fun battlesLine(f: UsageFormat): String? =
-    if (f.battles <= 0) null else "From ${NumberFormat.getIntegerInstance(Locale.US).format(f.battles)} battles · ${monthText(f.month)}"
+/** Wisp idea 11: the Smogon battles line, "From 1,063,949 battles · Nov 2026"; null without a battle count.
+ *  [withMonth] false drops the month where the line above already names it (the Usage header). */
+fun battlesLine(f: UsageFormat, withMonth: Boolean = true): String? {
+    if (f.battles <= 0) return null
+    val n = "From ${NumberFormat.getIntegerInstance(Locale.US).format(f.battles)} battles"
+    return if (withMonth) "$n · ${monthText(f.month)}" else n
+}
 
 /** The main item from the usage file's items (the most used one the data knows), or null when the sets aren't loaded. */
 fun mainItem(m: UsageMon, data: GameData): String? =
@@ -108,7 +112,7 @@ fun tileSpoken(row: UsageRow, data: GameData): String = listOfNotNull(
 /** The Usage header's second line: the battles for Smogon (not the sample), else the update date. */
 fun usageSecondLine(s: MetaState): String? {
     val file = s.file ?: return null
-    val battles = s.format?.takeIf { file.label != app.pokihelp.core.data.meta.SAMPLE_LABEL }?.let(::battlesLine)
+    val battles = s.format?.takeIf { file.label != app.pokihelp.core.data.meta.SAMPLE_LABEL }?.let { battlesLine(it, withMonth = false) }
     return battles ?: "Updated ${dateText(file.generatedAt)}"
 }
 
