@@ -100,6 +100,7 @@ fun PixelBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
+    titleAction: (@Composable () -> Unit)? = null, // a small action before the close X, such as SheetClearAction
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!rememberSheetShown()) return
@@ -135,7 +136,7 @@ fun PixelBottomSheet(
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally)) { SheetHandle() }
-            if (title != null) SheetTitle(title, close)
+            if (title != null) SheetTitle(title, close, titleAction)
             content()
         }
     }
@@ -226,12 +227,13 @@ private fun rememberSheetSlide(dismiss: () -> Unit, reduced: Boolean): SheetSlid
     return slide
 }
 
-/** The titled sheet's header: the title in `title` style and a bare close X. */
+/** The titled sheet's header: the title in `title` style, an optional small [action], and a bare close X. */
 @Composable
-private fun SheetTitle(title: String, onClose: () -> Unit) = Row(
+private fun SheetTitle(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) = Row(
     Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
+    action?.invoke()
     PixelIconButton(PixelIcons.cross, "Close", onClick = onClose, boxed = false)
 }
 
