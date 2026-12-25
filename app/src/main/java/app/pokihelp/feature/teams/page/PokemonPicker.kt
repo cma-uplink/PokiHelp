@@ -188,7 +188,7 @@ internal fun PokemonPicker(
     var fitsShown by remember { mutableStateOf<Map<String, PickNumber>?>(null) }
     val fitsReady = (fits as? Load.Ready)?.value
     LaunchedEffect(fitsReady, list.canScrollBackward) { if (fitsReady != null && !list.canScrollBackward) fitsShown = fitsReady }
-    val fitsScoring = fitsStillScoring(fits, fitsDone, fitsShown === fitsReady)
+    val fitsScoring = fitsStillScoring(fits, fitsDone)
 
     val used = remember(sources) { usedNumbers(sources.usageFormat) }
     val rankOnly = sources.usageFormat?.rankOnly == true // live ranks: no shares, so "Most used" says rank
@@ -257,7 +257,8 @@ internal fun PokemonPicker(
                 PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl + if (bestFit) with(density) { barPx.toDp() } else 0.dp),
             ) {
                 items(rows, key = { it.id }) { s ->
-                    val n = numbers[s.id]
+                    // The order waits for a tap while scrolled, but a row's own number shows as soon as it is worked out.
+                    val n = if (order == PickSort.FITS) fitNumberFor(s.id, fitsShown, fitsReady) else numbers[s.id]
                     PickerRow(
                         s, n, s.id in owned, if (counted != null && n == null) missingNote(order) else null, goodShown,
                         scoring = order == PickSort.FITS && fitsScoring && n == null,
@@ -333,7 +334,10 @@ internal fun PokemonPicker(
 }
 
 /** Rows without a number still wait for Fits my team: until both passes are done and the final numbers are the ones shown. */
-internal fun fitsStillScoring(fits: Load<*>, done: Boolean, finalShown: Boolean): Boolean = fits !is Load.Failed && !(done && finalShown)
+internal fun fitsStillScoring(fits: Load<*>, done: Boolean): Boolean = fits !is Load.Failed && !done
+
+/** A row's fit number: the one in the order shown, else the newest worked out (the order itself only changes at the top or on "Best fit"). */
+internal fun fitNumberFor(id: String, shown: Map<String, PickNumber>?, latest: Map<String, PickNumber>?): PickNumber? = shown?.get(id) ?: latest?.get(id)
 
 private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
 

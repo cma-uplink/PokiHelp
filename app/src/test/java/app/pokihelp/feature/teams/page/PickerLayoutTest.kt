@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams.page
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -46,14 +47,20 @@ class PickerLayoutTest {
         assertTrue(after.indexOf("FitsStatus(fits)") > 0 && !picker.substring(at).take(80).contains("{\n"))
     }
 
-    @Test fun rowsWaitForBothFitsPassesAndTheFinalNumbersShown() {
+    @Test fun rowsWaitOnlyWhileTheFitsAreStillBeingWorkedOut() {
         val quick = app.pokihelp.feature.teams.brainui.Load.Ready(emptyMap<String, PickNumber>())
-        assertTrue(fitsStillScoring(app.pokihelp.feature.teams.brainui.Load.Loading, done = false, finalShown = false))
+        assertTrue(fitsStillScoring(app.pokihelp.feature.teams.brainui.Load.Loading, done = false))
         // The quick pass is Ready, but everyone else is still being scored: the bar stays.
-        assertTrue(fitsStillScoring(quick, done = false, finalShown = true))
-        // Done but the list is scrolled, so the final numbers wait for a tap.
-        assertTrue(fitsStillScoring(quick, done = true, finalShown = false))
-        assertFalse(fitsStillScoring(quick, done = true, finalShown = true))
-        assertFalse(fitsStillScoring(app.pokihelp.feature.teams.brainui.Load.Failed, done = false, finalShown = false))
+        assertTrue(fitsStillScoring(quick, done = false))
+        // Done: no row waits, even while the list is scrolled and the new order waits for "Best fit" (the grey bars stuck there).
+        assertFalse(fitsStillScoring(quick, done = true))
+        assertFalse(fitsStillScoring(app.pokihelp.feature.teams.brainui.Load.Failed, done = false))
+    }
+
+    @Test fun aScrolledRowShowsItsNewestNumberWithoutMoving() {
+        val a = PickNumber("+1"); val b = PickNumber("+2")
+        assertEquals(a, fitNumberFor("x", mapOf("x" to a), mapOf("x" to b))) // the order shown keeps its own number
+        assertEquals(b, fitNumberFor("y", mapOf("x" to a), mapOf("y" to b))) // a row the quick pass skipped gets the full pass's
+        assertNull(fitNumberFor("z", null, null))
     }
 }
