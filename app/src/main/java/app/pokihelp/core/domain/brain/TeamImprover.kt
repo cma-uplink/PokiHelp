@@ -163,7 +163,7 @@ private fun clashCounts(data: GameData, slots: List<TeamSlot>): IntArray {
 }
 
 /** The slot holding [anchor]'s team species (a Mega form maps to its base), or null. */
-private fun anchorSlot(data: GameData, slots: List<TeamSlot>, anchor: String?): Int? {
+internal fun anchorSlot(data: GameData, slots: List<TeamSlot>, anchor: String?): Int? {
     val id = anchor?.let { anchorTarget(data, it)?.speciesId } ?: return null
     return slots.indexOfFirst { it.speciesId == id }.takeIf { it >= 0 }
 }
@@ -181,7 +181,7 @@ private fun rebuilt(data: GameData, slot: TeamSlot, advice: BuildAdvice): TeamSl
 }
 
 /** How much the team score drops without member [i]: the smallest drop is the weakest member. */
-private fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: Double): Double =
+internal fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: Double): Double =
     now - brain.score(team.toMutableList().also { it[i] = TeamSlot() }).total
 
 /**
@@ -190,7 +190,7 @@ private fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: Do
  * goes through [TeamBrain.fillGaps] on the team with that slot emptied. A partner that clashes with the rest ([PickFit.clashes]: too fast
  * for Trick Room, Cloud Nine on a rain team, a second weather) is never tried.
  */
-private fun partners(brain: TeamBrain, team: List<TeamSlot>, i: Int, tick: () -> Unit): List<TeamSlot> {
+internal fun partners(brain: TeamBrain, team: List<TeamSlot>, i: Int, tick: () -> Unit): List<TeamSlot> {
     val (owned, notOwned) = if (brain is DefaultTeamBrain) GapFiller(brain).rank(team, i, { true }, SWAP_TRIES, SWAP_BUILDS, tick)
     else brain.fillGaps(team.toMutableList().also { it[i] = TeamSlot() }, null, SWAP_TRIES, tick).let { it.owned to it.notOwned }
     val pick = if (brain.context.owned.isEmpty()) notOwned else owned
