@@ -124,6 +124,15 @@ import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.brain.roleOf
 import app.pokihelp.feature.teams.legalSp
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberCoroutineScope
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.fitLine
+import app.pokihelp.core.domain.brain.fitTeam
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** A part of a Pokémon the sheet can open at: its picker shows at once, or its card comes into view. */
 enum class SheetField(val label: String) { ABILITY("Ability"), ITEM("Item"), NATURE("Nature"), MOVES("Moves"), STAT_POINTS("Stat Points") }
@@ -141,12 +150,21 @@ private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
 internal fun PokemonSheet(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
-    doubles: Boolean = true,
+    doubles: Boolean = true, brain: TeamBrain? = null,
 ) = PixelBottomSheet(onDismiss) {
     Column(Modifier.fillMaxHeight()) { // bounded: the sheet's max height is the screen
-        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own, doubles = doubles)
+        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own, doubles = doubles, brain = brain)
     }
 }
+
+internal const val FIT_TEAM = "Fit team"
+internal const val FIT_WORKING = "Fitting…"
+internal const val FIT_SPOKEN = "Fill this Pokémon for your team"
+internal const val FIT_FAILED = "Fit team can't run right now. Your Pokémon is not changed."
+
+/** Fit team shows once slot [index] has at least one teammate: with none there is no team to fit, and Autofill stays the gold action. */
+internal fun fitTeamShown(slots: List<TeamSlot>, index: Int): Boolean =
+    slots.getOrNull(index)?.speciesId != null && slots.withIndex().any { it.index != index && it.value.speciesId != null }
 
 /** The pinned header, then the scrolling body. Lays out in the caller's column: the sheet gives it the whole height. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -154,7 +172,7 @@ internal fun PokemonSheet(
 internal fun ColumnScope.PokemonSheetContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
-    scroll: ScrollState = rememberScrollState(), doubles: Boolean = true,
+    scroll: ScrollState = rememberScrollState(), doubles: Boolean = true, brain: TeamBrain? = null,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -204,18 +222,45 @@ internal fun ColumnScope.PokemonSheetContent(
         Modifier.weight(1f).verticalScroll(scroll).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-    // The two ways out as one quiet row; Autofill (the sheet's one gold action) only while it has something to fill.
+    // The two ways out as one quiet row. Then the fills side by side: Fit team (gold, once there are teammates) builds the set for the
+    // team; Autofill fills the empty parts from most used, gold only when Fit team has no team to fit.
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${displayName(species)}")
             PixelButton("Open calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"), spokenText = "Open in calc")
         }
-        if (used != null) {
-            val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
-            val filled = remember(slot, used, others) { autofillFor(slot, used.first, others) }
+        val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
+        val filled = used?.let { u -> remember(slot, u, others) { autofillFor(slot, u.first, others) } }
+        val fit = own && brain != null && data != null && fitTeamShown(state.team.slots, index)
+        var fitting by remember(index) { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        if (fit || filled != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            if (fit) PixelButton(
+                if (fitting) FIT_WORKING else FIT_TEAM,
+                {
+                    fitting = true
+                    val team = state.team.slots
+                    scope.launch {
+                        val result = try {
+                            withContext(Dispatchers.Default) { fitTeam(brain!!, team, index) { ensureActive() } }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            null
+                        }
+                        fitting = false
+                        message = when {
+                            result == null -> FIT_FAILED
+                            result.slot == team[index] -> fitLine(result, team[index])
+                            else -> { actions.onApplySlot(index, result.slot); fitLine(result, team[index]) }
+                        }
+                    }
+                },
+                Modifier.weight(1f), icon = PixelIcons.star, enabled = !fitting, spokenText = FIT_SPOKEN, disabledReason = FIT_WORKING,
+            )
             if (filled != null) PixelButton(
-                "Autofill", { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle,
-                spokenText = "Fill the empty parts from most used",
+                "Autofill", { actions.onApplySlot(index, filled) }, Modifier.weight(1f), style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
+                icon = PixelIcons.sparkle, spokenText = "Fill the empty parts from most used",
             )
         }
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }

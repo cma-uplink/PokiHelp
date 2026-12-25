@@ -340,7 +340,7 @@ class CalcViewModel(
         if (id != null && species !in roster) return
         edit { i ->
             val side = species?.let { sp ->
-                val blank = withSpecies(Side(sp.id, Nature.HARDY, Stats.ZERO, null, null), sp, data)
+                val blank = withSpecies(Side(sp.id, Nature.SERIOUS, Stats.ZERO, null, null), sp, data)
                 best?.of(i.field.doubles)?.format?.let { metaSet(data, it, blank) } ?: blank
             }
             if (role == Partner.FOE2) i.copy(foe2 = side) else i.copy(ally = side)

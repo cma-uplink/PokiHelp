@@ -101,7 +101,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
         val forms = forms(speciesId)
         checkCancel()
         val sets = priorSets(forms.values.toList()).ifEmpty {
-            listOf(Weighted(SetGuess(speciesId, null, "", Nature.HARDY, Stats.ZERO, synthetic = true), 1.0))
+            listOf(Weighted(SetGuess(speciesId, null, "", Nature.SERIOUS, Stats.ZERO, synthetic = true), 1.0))
         }
         return Belief(speciesId, sets, moveGuesses(speciesId, sets, emptyList()), emptyList(), noUsage = !hasUsage(speciesId))
     }
@@ -302,7 +302,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
     private fun defenceKey(s: Side, form: Species, moveId: String, speedMatters: Boolean): Any {
         val st = statsAt50(form.baseStats, s.sp, s.nature, data.rules.maxSpPerStat)
         return listOf(
-            s.copy(nature = Nature.HARDY, sp = Stats.ZERO, item = s.item?.let { if (it in ROLL_ITEMS || it in stones) it else "*" }, ability = abilityKey(s.ability)),
+            s.copy(nature = Nature.SERIOUS, sp = Stats.ZERO, item = s.item?.let { if (it in ROLL_ITEMS || it in stones) it else "*" }, ability = abilityKey(s.ability)),
             st.hp, st.def, st.spd, if (moveId in TARGET_ATTACK) st.atk else 0, if (speedMatters) st.spe else 0,
         )
     }
@@ -313,7 +313,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
         val speedMatters = moveId in SPEED_POWER || s.ability == "analytic"
         val item = s.item?.let { if (it in ATTACK_NEUTRAL_ITEMS && moveId != "fling" && !(it == "choicescarf" && speedMatters)) "*" else it }
         return listOf(
-            s.copy(nature = Nature.HARDY, sp = Stats.ZERO, item = item, ability = abilityKey(s.ability)),
+            s.copy(nature = Nature.SERIOUS, sp = Stats.ZERO, item = item, ability = abilityKey(s.ability)),
             st.atk, st.spa, if (moveId in DEF_AS_ATTACK) st.def else 0, if (speedMatters) st.spe else 0,
         )
     }

@@ -138,7 +138,7 @@ class CalcLogicTest {
     @Test fun pickingSpeciesResetsNatureAndSpButKeepsItem() {
         val i = defaultInputs(data) // Adamant 2/32/0/0/0/32, Life Orb
         val out = withSpecies(i.attacker, species("rillaboom"), data)
-        assertEquals(Nature.HARDY, out.nature)
+        assertEquals(Nature.SERIOUS, out.nature)
         assertEquals(Stats.ZERO, out.sp)
         assertEquals("lifeorb", out.item)
         assertTrue(withSpecies(i.attacker, species("incineroar"), data).intimidate)

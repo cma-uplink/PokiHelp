@@ -1,5 +1,10 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.ui.graphics.Color
+import app.pokihelp.feature.teams.NotInChampionsNote
+import app.pokihelp.feature.teams.natureSearchHint
+import app.pokihelp.feature.teams.PICKER_NATURES
+import app.pokihelp.core.domain.inChampions
 import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.pro.previewUsageFormat
 import app.pokihelp.feature.pro.shortSource
@@ -48,23 +53,27 @@ private fun ColumnScope.SetNatureBody(current: Nature, recommended: List<Nature>
     var query by rememberSaveable { mutableStateOf("") }
     val sections = remember(query, recommended) {
         if (query.isBlank()) (listOf(RECOMMENDED to recommended) + natureGroups().map { (h, l) -> h to l.filter { it !in recommended } }).filter { it.second.isNotEmpty() }.map { it.first as String? to it.second }
-        else listOf<Pair<String?, List<Nature>>>(null to filterByName(Nature.entries, query) { it.displayName })
+        else listOf<Pair<String?, List<Nature>>>(null to filterByName(PICKER_NATURES, query) { it.displayName }.sortedBy { !it.inChampions })
     }
     val share = remember(usage) { usage?.natures.orEmpty().associate { it.first to it.second } }
     PickerSheetBody(
-        PickerControls(query, { query = it }, "Search ${Nature.entries.size} natures"), sections, { it.name }, noMatchText("nature", false),
+        PickerControls(query, { query = it }, natureSearchHint()), sections, { it.name }, noMatchText("nature", false),
         note = { header -> if (header == RECOMMENDED && usage != null && recommended.any { it in share }) UsageSourceLine(usage.live, usage.source, Modifier.padding(bottom = 8.dp)) },
     ) { n ->
         val t = MaterialTheme.pokiType
         val selected = n == current
+        val available = n.inChampions // the four Champions lacks: greyed, the items' "Not in Champions yet" mark, can't be picked
         PickRow(
-            selected, { onPick(n) },
+            selected, { onPick(n) }, enabled = available,
             trailing = share[n]?.let { s -> { Text("${Math.round(s * 100)}%" + if (usage?.live == false) "+" else "", style = t.numberMid, color = valueInk(onGold = selected)) } },
         ) { muted ->
-            Text(n.displayName, style = t.body, fontWeight = FontWeight.SemiBold)
-            if (n.plus != null) StatChangeLine(n, if (selected) muted else null)
-            if (n != current) deltas(n).takeIf { it.isNotEmpty() }?.let { d -> FitText(d.joinToString(" · ", transform = ::deltaText), t.numberDense) } // one line: it wrapped before "→ 110" at 360 dp x 1.3
-            Text(natureHint(n), style = t.body, color = muted)
+            Text(n.displayName, style = t.body, fontWeight = FontWeight.SemiBold, color = if (available) Color.Unspecified else muted)
+            if (!available) NotInChampionsNote(muted)
+            else {
+                if (n.plus != null) StatChangeLine(n, if (selected) muted else null)
+                if (n != current) deltas(n).takeIf { it.isNotEmpty() }?.let { d -> FitText(d.joinToString(" · ", transform = ::deltaText), t.numberDense) } // one line: it wrapped before "→ 110" at 360 dp x 1.3
+                Text(natureHint(n), style = t.body, color = muted)
+            }
         }
     }
 }

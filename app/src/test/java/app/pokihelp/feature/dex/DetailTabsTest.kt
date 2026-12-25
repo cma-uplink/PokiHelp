@@ -29,13 +29,14 @@ class DetailTabsTest {
 
     @Test fun natureButtonSaysTheNatureAndItsStats() {
         assertEquals("Nature: Adamant · +Atk −SpA", natureButtonLabel(Nature.ADAMANT))
-        assertEquals("Nature: Hardy · neutral", natureButtonLabel(null))
+        assertEquals("Nature: Serious · neutral", natureButtonLabel(null))
         assertEquals("Nature: Quirky · neutral", natureButtonLabel(Nature.QUIRKY))
     }
 
     @Test fun natureCellsSayTheirStats() {
         assertEquals("Adamant, raises Atk, lowers SpA", natureSpoken(Nature.ADAMANT))
-        assertEquals("Hardy, neutral", natureSpoken(Nature.HARDY))
+        assertEquals("Hardy, neutral, not in Champions", natureSpoken(Nature.HARDY))
+        assertEquals("Serious, neutral", natureSpoken(Nature.SERIOUS))
     }
 
     @Test fun statMarksShowRaisedAndLowered() {

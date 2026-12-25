@@ -381,6 +381,14 @@ internal object PixelIconsHd {
         })
     }
 
+    /** Expand: four corner arrows pointing out, an L at each corner and a shaft in from it, stroked 3. */
+    val expand by lazy {
+        u3("expand", shape(26, 26) { x, y ->
+            val a = minOf(x, 25 - x); val b = minOf(y, 25 - y)
+            (a == 0 && b <= 7) || (b == 0 && a <= 7) || (a == b && a <= 9)
+        })
+    }
+
     val bars by lazy { u("bars", shape(28, 25) { x, y -> y % 7 < 4 && x < listOf(28, 21, 14, 7)[y / 7] }) }
 
     /** The bell: a 3px wall widening to the rim, a solid crown, the knob on top and the clapper below. */
@@ -407,7 +415,7 @@ internal object PixelIconsHd {
             "warn" to warn, "sparkle" to sparkle, "bolt" to bolt, "flame" to flame, "shield" to shield,
             "gift" to gift, "download" to download, "eyeOff" to eyeOff, "user" to user, "news" to news, "trophy" to trophy,
             "cloudOff" to cloudOff, "calendar" to calendar, "card" to card, "clock" to clock, "bars" to bars, "bell" to bell,
-            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune,
+            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune, "expand" to expand,
         )
     }
 }

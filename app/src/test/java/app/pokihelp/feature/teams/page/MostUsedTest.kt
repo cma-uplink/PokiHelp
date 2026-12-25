@@ -94,7 +94,7 @@ class MostUsedTest {
         val live = mostUsedFor(TeamSlot("incineroar"), best, null, true, data)!!.first
         assertTrue(live.natures.isEmpty())
         assertTrue(live.spreads.isEmpty())
-        assertEquals(Nature.HARDY to Stats.ZERO, filledFromMostUsed(TeamSlot("incineroar"), live, emptySet()).let { it.nature to it.sp })
+        assertEquals(Nature.SERIOUS to Stats.ZERO, filledFromMostUsed(TeamSlot("incineroar"), live, emptySet()).let { it.nature to it.sp })
     }
 
     @Test fun aChosenNatureIsKeptAndChosenStatPointsToo() {

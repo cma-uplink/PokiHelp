@@ -1,0 +1,339 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.feature.calc.withSp
+import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.legalSp
+
+/**
+ * What Fit team made for one slot: the whole set ([slot]: moves, ability, item, nature, Stat Points), the team score with the slot as
+ * it was ([before]) and with the new set ([after]), and up to two short reasons in plain words ("covers Fairy", "brings Fake Out").
+ */
+data class FitResult(val slot: TeamSlot, val before: Double, val after: Double, val reasons: List<String>, val timedOut: Boolean = false)
+
+/** The editor's line after Fit team: "Fit team: covers Fairy, brings Fake Out". */
+fun fitLine(result: FitResult, was: TeamSlot): String = when {
+    result.slot == was -> "Fit team: this set already fits your team"
+    result.reasons.isEmpty() -> "Fit team: set built for your team"
+    else -> "Fit team: " + result.reasons.joinToString(", ")
+}
+
+/** About a second on a phone: the JVM run takes a fraction of it (FitTeamTest measures it). */
+const val FIT_BUDGET_MS = 900L
+/** Moves in the pool, best first by the team-aware move value, plus the role moves the team lacks and what players run. */
+private const val FIT_POOL = 16
+/** Per move place, this many by the cheap cut and this many by move value are scored in full (a full score works out 12 duels). */
+private const val FIT_SHORTLIST = 2
+/** Passes over moves, ability, nature and item at most; the climb ends sooner when a pass changes nothing. */
+private const val FIT_ROUNDS = 2
+/** A change is kept only when the aim rises by more than this: a tie keeps the set players run. */
+private const val FIT_MIN_GAIN = 0.05
+/**
+ * A move's team-aware value (BuildAdvisor's 0-100, usage and ability boosts included) adds this many points per 100 next to the team
+ * score. Small next to a real team gain (a missing job is worth 3 to 5), it breaks ties toward same-type moves, boosted ones (Mega
+ * Launcher's pulses) and what players run; the team score itself may never drop for it.
+ */
+private const val MOVE_VALUE_WEIGHT = 1.0
+
+/** Thrown by the clock; caught in [FitSearch], never seen outside. No stack trace: it is control flow. */
+private class FitTimeUp : RuntimeException(null, null, false, false)
+
+/**
+ * Fit team (owner 2026-12-25): the set for slot [index] that most raises the TEAM score, inside the rules of a sensible set
+ * ([FitRules]). It starts from what players run (usage), the team-aware proposal and the fixed one, keeps the best clean start,
+ * then climbs: a move, the ability, the nature and Stat Points, the item, each kept only when the team score rises. Kept move places
+ * stay; a Mega Stone the slot holds stays (Fit team never adds or drops one); Item Clause holds. Null for an empty slot, a slot with
+ * no teammates, or a brain that is not the real one. CPU work, at most about [budgetMs]: call it off the main thread.
+ */
+fun fitTeam(brain: TeamBrain, slots: List<TeamSlot>, index: Int, budgetMs: Long = FIT_BUDGET_MS, checkCancel: () -> Unit = {}): FitResult? {
+    val b = brain as? DefaultTeamBrain ?: return null
+    val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
+    val now = team.getOrNull(index) ?: return null
+    val species = now.speciesId?.let(b.data.speciesById::get) ?: return null
+    if (team.withIndex().none { it.index != index && it.value.speciesId != null }) return null
+    val rules = b.fitRules(team, index) ?: return null
+    return FitSearch(b, team, index, species, rules, budgetMs, checkCancel).run()
+}
+
+private class FitSearch(
+    val b: DefaultTeamBrain, val team: List<TeamSlot>, val index: Int, val species: Species, val rules: FitRules,
+    budgetMs: Long, val checkCancel: () -> Unit,
+) {
+    val data = b.data
+    val now = team[index]
+    val others = b.membersOf(team.filterIndexed { i, _ -> i != index })
+    val needs = b.builds.needs(others)
+    val held = team.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
+    val megaStone = now.item?.takeIf { it in b.megaStones }
+    val form = battleSpecies(data, now)!!
+    val usage = b.builds.usageOf(now)
+    private val deadline = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
+
+    fun tick() { checkCancel(); if (System.nanoTime() > deadline) throw FitTimeUp() }
+    fun on(x: TeamSlot) = team.toMutableList().also { it[index] = x }
+    fun value(x: TeamSlot): Double = b.scorer.score(b.membersOf(on(x)), explain = false).total
+    fun movesOf(x: TeamSlot) = x.moves.mapNotNull { it?.let(data.movesById::get) }
+    fun valueOf(x: TeamSlot, m: Move) = b.builds.valueOnSlot(x, m, needs)
+
+    /** [now] with only its kept moves. */
+    val keptOnly = now.copy(moves = now.moves.mapIndexed { i, m -> m.takeIf { i in now.keep } })
+
+    /** The moves worth trying in a place: the [FIT_POOL] best by team-aware value, the role moves the team lacks, what players run. */
+    val pool: List<Move> by lazy {
+        val allowed = b.builds.learnable(species).filter(rules::moveAllowed)
+        val ranked = allowed.map { it to valueOf(keptOnly, it) }.sortedByDescending { it.second }.map { it.first }
+        val roles = allowed.filter { m ->
+            val k = MoveKinds.of(m)
+            MoveKind.PROTECT in k || MoveKind.FAKE_OUT in k && !needs.fakeOut || MoveKind.REDIRECT in k && !needs.redirection ||
+                (MoveKind.SPEED_CONTROL in k || MoveKind.TRICK_ROOM in k || MoveKind.TAILWIND in k)
+        }
+        val played = usage?.moves?.map { it.first.id }.orEmpty().mapNotNull { id -> allowed.firstOrNull { it.id == id } }
+        (ranked.take(FIT_POOL) + roles + played).distinctBy { it.id }
+    }
+
+    /** [x]'s moves with every kept place back in place and the rest in order around them. */
+    fun withKept(x: TeamSlot): TeamSlot {
+        if (now.keep.isEmpty()) return x
+        val keptIds = now.keep.mapNotNullTo(HashSet()) { now.moves.getOrNull(it) }
+        val rest = x.moves.filterNotNull().filter { it !in keptIds }.toMutableList()
+        return x.copy(moves = List(MOVES_PER_SLOT) { p -> if (p in now.keep) now.moves[p] else rest.removeFirstOrNull() })
+    }
+
+    /** A proposal from [adv] (team-aware moves, ability, nature, SP) around the kept places; the item stays. */
+    fun proposal(adv: BuildAdvisor): TeamSlot = withKept(adv.propose(keptOnly, others, adv.needs(others)).slot.copy(item = now.item))
+
+    /** The most used set, as far as the rules allow: moves by share, the top legal ability, a spread that fits the plan, a free item. */
+    fun popular(): TeamSlot? {
+        val u = usage?.takeIf { it.moves.isNotEmpty() } ?: return null
+        var x = keptOnly
+        for ((m, _) in u.moves) {
+            val free = x.moves.indexOf(null).takeIf { it >= 0 } ?: break
+            if (m.id in x.moves || !rules.moveAllowed(m)) continue
+            val next = x.copy(moves = x.moves.toMutableList().also { it[free] = m.id })
+            if ((rules.problems(next) - BREAK_FULL - BREAK_PROTECT - BREAK_ATTACKS - BREAK_STAB).isEmpty()) x = next
+        }
+        val ability = u.abilities.map { it.first.id }.firstOrNull { it in abilityIds(species) && rules.abilityAllowed(it) } ?: now.ability
+        val ids = x.moves.filterNotNull()
+        val spread = u.spreads.firstOrNull { (n, sp) -> rules.speedOk(n, sp, ids) && rules.natureFits(n, movesOf(x).filter(rules::isAttack)) }
+        val item = megaStone ?: u.items.map { it.first.id }.firstOrNull { it !in held && it !in b.megaStones }
+        return x.copy(ability = ability, item = item, nature = spread?.first ?: x.nature, sp = spread?.second ?: x.sp)
+    }
+
+    /** [x] made to follow the rules where it can: bad moves out, Protect in, empty places filled, nature and item fixed. */
+    fun repair(start: TeamSlot): TeamSlot {
+        var x = start.copy(moves = start.moves.mapIndexed { i, id -> if (i in now.keep) id else id?.takeIf { it in species.learnset && it in data.movesById } })
+        x = x.copy(moves = x.moves.mapIndexed { i, id -> if (id != null && x.moves.indexOf(id) != i && i !in now.keep) null else id })
+        // A mixed set keeps its larger kind of attack.
+        val out = rules.mixedOut(movesOf(x).filter(rules::isAttack)).mapTo(HashSet()) { it.id }
+        x = x.copy(moves = x.moves.mapIndexed { i, id -> if (id in out && i !in now.keep) null else id })
+        // Drop the lowest-valued move whose removal clears a rule, until none does.
+        while (true) {
+            val problems = rules.problems(x)
+            val drop = x.moves.indices.filter { it !in now.keep && x.moves[it] != null }
+                .filter { p -> (rules.problems(x.copy(moves = x.moves.toMutableList().also { it[p] = null })) - BREAK_FULL).size < (problems - BREAK_FULL).size }
+                .minByOrNull { p -> valueOf(x, data.movesById.getValue(x.moves[p]!!)) } ?: break
+            x = x.copy(moves = x.moves.toMutableList().also { it[drop] = null })
+        }
+        if (BREAK_PROTECT in rules.problems(x)) {
+            val protect = pool.firstOrNull { it.id in PROTECT_MOVES }
+            if (protect != null) {
+                val place = x.moves.indexOf(null).takeIf { it >= 0 } ?: x.moves.indices.filter { it !in now.keep }
+                    .filterNot { p -> data.movesById[x.moves[p]]?.let { MoveKinds.isRoleMove(it, b.doubles) } == true }
+                    .minByOrNull { p -> valueOf(x, data.movesById.getValue(x.moves[p]!!)) }
+                if (place != null) x = x.copy(moves = x.moves.toMutableList().also { it[place] = protect.id })
+            }
+        }
+        while (true) {
+            val free = x.moves.indexOf(null).takeIf { it >= 0 } ?: break
+            val problems = rules.problems(x) - BREAK_FULL
+            val pick = pool.firstOrNull { m ->
+                m.id !in x.moves && (rules.problems(x.copy(moves = x.moves.toMutableList().also { it[free] = m.id })) - BREAK_FULL - problems).isEmpty()
+            } ?: break
+            x = x.copy(moves = x.moves.toMutableList().also { it[free] = pick.id })
+        }
+        if (x.ability == null || x.ability !in abilityIds(species) || !rules.abilityAllowed(x.ability)) {
+            x = x.copy(ability = abilityIds(species).firstOrNull(rules::abilityAllowed) ?: x.ability)
+        }
+        val ids = x.moves.filterNotNull()
+        val attacks = movesOf(x).filter(rules::isAttack)
+        if (!rules.speedOk(x.nature, x.sp, ids) || !rules.natureFits(x.nature, attacks) || x.nature == Nature.HARDY && x.sp == Stats.ZERO) {
+            x = natureOptions(x).firstOrNull() ?: x
+        }
+        if (megaStone == null && (x.item == null || x.item in held || x.item in b.megaStones || BREAK_ITEM in rules.problems(x))) {
+            x = x.copy(item = itemOptions(x).firstOrNull())
+        }
+        return x
+    }
+
+    /** Free items for [x], best first by the item advice: never one a teammate holds, never a Mega Stone, never one the set breaks. */
+    fun itemOptions(x: TeamSlot): List<String> = b.itemsFor(on(x), index, 4).suggested.map { it.itemId }
+        .filter { it !in held && it !in b.megaStones && BREAK_ITEM !in rules.problems(x.copy(item = it)) }
+
+    /** Natures and Stat Points to try for [x]'s moves: the advice's own for exactly these moves, then the speed plan's ([planSets]). */
+    fun natureOptions(x: TeamSlot): List<TeamSlot> {
+        val advice = b.builds.completeBuild(x, movesOf(x), needs).slot
+        val attacks = movesOf(x).filter(rules::isAttack)
+        val ids = x.moves.filterNotNull()
+        return (listOf(x.copy(nature = advice.nature, sp = advice.sp)) + planSets(b, rules, form, x)).distinct()
+            .filter { rules.speedOk(it.nature, it.sp, ids) && rules.natureFits(it.nature, attacks) }
+    }
+
+    /** Each move's team-aware value, by ability and move (and whether the set sets Trick Room, which the value reads). */
+    private val values = HashMap<Triple<String?, String, Boolean>, Double>()
+    fun moveValue(x: TeamSlot, m: Move) = values.getOrPut(Triple(x.ability, m.id, "trickroom" in x.moves)) { valueOf(x, m) }
+
+    /** The set's moves by their team-aware value ([MOVE_VALUE_WEIGHT] per 100): breaks team score ties toward STAB, boosts and usage. */
+    fun quality(x: TeamSlot) = movesOf(x).sumOf { moveValue(x, it) } * MOVE_VALUE_WEIGHT / 100.0
+
+    /** The team score with [x] before its duels are worked out (the threats part reads none of its answers): a cheap first cut. */
+    fun cheap(x: TeamSlot) = memberFacts(data, x)?.let { b.scorer.score(others + it, explain = false).total } ?: 0.0
+
+    var cur: TeamSlot = now
+    var curTeam: Double = 0.0
+    var curAim: Double = 0.0
+
+    /**
+     * Keeps the best of [options] by team score plus [quality] when that rises by more than [FIT_MIN_GAIN] and the team score itself
+     * never drops; a clean set may only become another clean set.
+     */
+    fun tryBest(options: List<TeamSlot>): Boolean {
+        val allowed = rules.problems(cur)
+        var top: TeamSlot? = null
+        var topTeam = curTeam
+        var topAim = curAim + FIT_MIN_GAIN
+        for (o in options.distinct()) {
+            if (o == cur || !allowed.containsAll(rules.problems(o))) continue
+            tick()
+            val v = value(o)
+            if (v < curTeam - 1e-9) continue
+            val aim = v + quality(o)
+            if (aim > topAim) { top = o; topTeam = v; topAim = aim }
+        }
+        top ?: return false
+        cur = top
+        curTeam = topTeam
+        curAim = topAim
+        return true
+    }
+
+    /** The sets to score in full for move place [p]: the best few by the cheap cut and the best few by move value. */
+    fun shortlist(p: Int): List<TeamSlot> {
+        val allowed = rules.problems(cur)
+        val options = pool.filter { it.id !in cur.moves }.map { m -> cur.copy(moves = cur.moves.toMutableList().also { it[p] = m.id }) }
+            .filter { allowed.containsAll(rules.problems(it)) }
+        tick()
+        val byCheap = options.map { it to cheap(it) + quality(it) }.sortedByDescending { it.second }.take(FIT_SHORTLIST).map { it.first }
+        val byValue = options.sortedByDescending(::quality).take(FIT_SHORTLIST)
+        return (byCheap + byValue).distinct()
+    }
+
+    fun run(): FitResult {
+        val before = b.score(team).total
+        var timedOut = false
+        try {
+            val starts = listOfNotNull(popular(), proposal(b.builds), proposal(b.fixedBuilds)).map(::repair) +
+                listOfNotNull(now.takeIf { rules.problems(it).isEmpty() })
+            // The cleanest start wins, then the highest aim; a tie keeps the earlier (what players run first).
+            val scored = starts.distinct().map { tick(); val v = value(it); Triple(it, rules.problems(it).size, v to v + quality(it)) }
+            val first = scored.minWith(compareBy<Triple<TeamSlot, Int, Pair<Double, Double>>>({ it.second }, { -it.third.second }))
+            cur = first.first
+            curTeam = first.third.first
+            curAim = first.third.second
+            for (round in 0 until FIT_ROUNDS) {
+                var moved = false
+                for (p in 0 until MOVES_PER_SLOT) {
+                    if (p in now.keep) continue
+                    moved = tryBest(shortlist(p)) || moved
+                }
+                if (!form.isMega) moved = tryBest(abilityIds(species).filter(rules::abilityAllowed).map { cur.copy(ability = it) }) || moved
+                moved = tryBest(natureOptions(cur)) || moved
+                if (megaStone == null) moved = tryBest(itemOptions(cur).map { cur.copy(item = it) }) || moved
+                if (!moved) break
+            }
+        } catch (_: FitTimeUp) {
+            timedOut = true
+        }
+        if (cur != now && rules.problems(now).isEmpty() && rules.problems(cur).isNotEmpty()) cur = now
+        val after = b.score(on(cur))
+        val reasons = fitReasons(b, b.score(team), after) + listOfNotNull(
+            "slow for Trick Room".takeIf { rules.trickRoomMember && cur.nature.minus == Stat.SPE && now.nature.minus != Stat.SPE },
+        )
+        return FitResult(cur, before, after.total, reasons.distinct().take(2), timedOut)
+    }
+}
+
+/** The main attack stat for [x]'s attacks: the one most of them use, else the side, else the higher base stat. */
+internal fun mainStat(b: DefaultTeamBrain, rules: FitRules, form: Species, x: TeamSlot): Stat {
+    val attacks = x.moves.mapNotNull { it?.let(b.data.movesById::get) }.filter(rules::isAttack)
+    val phys = attacks.count(::usesAttack)
+    val spec = attacks.count { it.category == "Special" }
+    return when {
+        phys != spec -> if (phys > spec) Stat.ATK else Stat.SPA
+        rules.side == AttackSide.PHYSICAL -> Stat.ATK
+        rules.side == AttackSide.SPECIAL -> Stat.SPA
+        else -> if (form.baseStats.atk >= form.baseStats.spa) Stat.ATK else Stat.SPA
+    }
+}
+
+/**
+ * [x] with the speed plan's nature and Stat Points: under Trick Room Brave, Quiet, or Relaxed / Sassy for a support, with 0 Speed
+ * (HP, the main attack, then the defences); otherwise full Speed and the main attack with +Speed, and the same spread with the plain
+ * nature (Adamant / Modest). Moves, ability and item stay. Not filtered by the rules: callers check [FitRules.speedOk].
+ */
+internal fun planSets(b: DefaultTeamBrain, rules: FitRules, form: Species, x: TeamSlot): List<TeamSlot> {
+    val per = b.data.rules.maxSpPerStat
+    val total = b.data.rules.maxSpTotal
+    val main = mainStat(b, rules, form, x)
+    val attacks = x.moves.mapNotNull { it?.let(b.data.movesById::get) }.filter(rules::isAttack)
+    val out = ArrayList<TeamSlot>()
+    if (rules.plan == SpeedPlan.TRICK_ROOM || rules.plan == SpeedPlan.DUAL) {
+        val bulky = attacks.size <= 1
+        val n = when {
+            bulky -> if (form.baseStats.def <= form.baseStats.spd) Nature.RELAXED else Nature.SASSY
+            main == Stat.ATK -> Nature.BRAVE
+            else -> Nature.QUIET
+        }
+        var sp = Stats.ZERO
+        for (st in if (bulky) listOf(Stat.HP, Stat.DEF, Stat.SPD) else listOf(Stat.HP, main, Stat.DEF, Stat.SPD)) sp = withSp(sp, st, per, per, total)
+        out += x.copy(nature = n, sp = legalSp(b.data, sp))
+    }
+    if (rules.plan != SpeedPlan.TRICK_ROOM) {
+        var sp = withSp(Stats.ZERO, Stat.SPE, per, per, total)
+        sp = withSp(sp, main, per, per, total)
+        sp = withSp(sp, Stat.HP, per, per, total)
+        out += x.copy(nature = if (main == Stat.ATK) Nature.JOLLY else Nature.TIMID, sp = legalSp(b.data, sp))
+        out += x.copy(nature = if (main == Stat.ATK) Nature.ADAMANT else Nature.MODEST, sp = legalSp(b.data, sp))
+    }
+    return out
+}
+
+/** What the new set adds, as short phrases, biggest first: "covers Fairy", "brings Fake Out", "answers Kingambit". */
+internal fun fitReasons(b: DefaultTeamBrain, before: TeamScore, after: TeamScore): List<String> =
+    diffReasons(before, after, 8).filter { it.points > 0 }.mapNotNull { fitPhrase(b, it) }.distinct()
+
+/** One gained reason in a few plain words, or null when it has no short form. */
+internal fun fitPhrase(b: DefaultTeamBrain, r: Reason): String? {
+    val parts = r.key.split(':')
+    return when (parts[0]) {
+        "gap", "resisted" -> parts.getOrNull(1)?.takeIf { it != "all" && it != "none" }?.let { "covers $it" }
+        "fakeout" -> "brings Fake Out"
+        "intimidate" -> "brings Intimidate"
+        "redirect" -> "brings redirection"
+        "speed" -> "adds speed control"
+        "protect" -> "adds Protect"
+        "spread" -> "adds a spread move"
+        "threat" -> parts.getOrNull(1)?.let { id -> b.data.speciesById[id]?.let { "answers ${app.pokihelp.core.domain.displayName(it)}" } }
+        "weak" -> parts.getOrNull(1)?.let { "fewer $it weak spots" }
+        "field" -> "fits the weather"
+        "power" -> "spends its Stat Points"
+        else -> null
+    }
+}

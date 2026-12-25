@@ -95,6 +95,13 @@ internal fun SummaryTab(
             settled = TeamTab.SUMMARY !in analysis.pending && TeamTab.DEFENSE !in analysis.pending && analysis.defense != null,
             threats = part.threats, teams = teams,
         )
+        // A full team gets "Check gaps": where it is weak and the one change that fixes each, in its own sheet (one Undo step per Apply).
+        val brain = analysis.input.brain
+        var gaps by rememberSaveable { mutableStateOf(false) }
+        if (brain != null && data != null && checkGapsShown(state.team.slots)) {
+            PixelButton(GAPS_BUTTON, { gaps = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
+            if (gaps) GapsSheet(brain, data, state.team.slots, state.team.name, { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)) }) { gaps = false }
+        }
     }
     PixelCard(contentPadding = PaddingValues(horizontal = 12.dp)) {
         headlines(analysis).forEachIndexed { i, h ->

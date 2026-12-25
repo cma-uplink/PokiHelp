@@ -43,7 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.interaction.DragInteraction
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -187,7 +187,13 @@ internal fun PokemonPicker(
     // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.
     var fitsShown by remember { mutableStateOf<Map<String, PickNumber>?>(null) }
     val fitsReady = (fits as? Load.Ready)?.value
-    LaunchedEffect(fitsReady, list.canScrollBackward) { if (fitsReady != null && !list.canScrollBackward) fitsShown = fitsReady }
+    // Only a finger on the list counts as scrolled: when the order changes, the list keeps its top row in place, which would
+    // otherwise carry the view halfway down (the row that was first is now below the best picks).
+    var touched by remember { mutableStateOf(false) }
+    LaunchedEffect(list) { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) touched = true } }
+    LaunchedEffect(fitsReady) {
+        if (fitsReady != null && !touched) fitsShown = fitsReady
+    }
     val fitsScoring = fitsStillScoring(fits, fitsDone)
 
     val used = remember(sources) { usedNumbers(sources.usageFormat) }
@@ -204,18 +210,18 @@ internal fun PokemonPicker(
     val found = remember(pool, numbers, parsed, typeNames, mine, owned) { pickRows(pool, numbers, parsed, types, if (mine) owned else null) }
     val hidden = if (order == PickSort.WIN_RATE && counted != null && !unrated) found.count { it.id !in numbers } else 0
     val rows = if (hidden > 0) found.filter { it.id in numbers } else found
+    // After the rows are in their new order (not before: a scroll asked for earlier lands on the old first row again).
+    LaunchedEffect(rows.firstOrNull()?.id) { if (!touched) list.scrollToItem(0) }
 
     val goodShown = if (LocalNarrowWindow.current) 1 else 2 // plus a warning: a row stays short on a small phone
     val moveOn = parsed.filters.filter(FilterGroup.MOVE::has)
     val abilityOn = parsed.filters.filter(FilterGroup.ABILITY::has)
     val filterCount = pickerFilterCount(mine, typeNames.size, parsed.filters.size)
     val clearFilters = { query = ""; typeNames = emptyList(); mine = false }
-    val bestFit = bestFitShown(order == PickSort.FITS, fitsReady != null, fitsShown === fitsReady, list.canScrollBackward)
+    val bestFit = bestFitShown(order == PickSort.FITS, fitsReady != null, fitsShown === fitsReady, touched && list.canScrollBackward)
     val density = LocalDensity.current
     var barPx by remember { mutableIntStateOf(0) }
-    // Item 29: a long list, so it opens ready to type (the owner accepted that the keyboard covers part of the list).
-    val searchFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { searchFocus.requestFocus() } }
+    // The owner (2026-12-25): it opens on the list, with no keyboard over it; tap the search to type.
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +230,7 @@ internal fun PokemonPicker(
                 PixelIconButton(PixelIcons.cross, "Close", onDismiss, boxed = false)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-                PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" }, focusRequester = searchFocus)
+                PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" })
                 PixelButton(
                     "Filters", { sheet = PickerSheet.FILTERS }, style = PixelButtonStyle.Secondary, icon = PixelIcons.settings,
                     spokenText = if (filterCount == 0) "Filters" else "Filters, $filterCount on",
@@ -286,7 +292,7 @@ internal fun PokemonPicker(
             }
             // The one gold action: it waits at the bottom while the order it would apply is not the one shown.
             if (bestFit) BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barPx = it.height }) {
-                PixelButton("Best fit", { fitsShown = fitsReady; scope.launch { list.scrollToItem(0) } }, Modifier.weight(1f), icon = PixelIcons.sparkle, spokenText = "Sort by best fit")
+                PixelButton("Best fit", { fitsShown = fitsReady; touched = false; scope.launch { list.scrollToItem(0) } }, Modifier.weight(1f), icon = PixelIcons.sparkle, spokenText = "Sort by best fit")
             }
         }
     }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.domain.isNeutral
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
@@ -26,7 +27,7 @@ fun setOwnedShiny(entries: List<OwnedEntry>, key: String, on: Boolean): List<Own
 
 /** Nothing set but the species and its ability: not worth keeping as a build. */
 fun isBlankBuild(slot: TeamSlot): Boolean =
-    slot.moves.all { it == null } && slot.item == null && slot.nature == Nature.HARDY && slot.sp == Stats.ZERO
+    slot.moves.all { it == null } && slot.item == null && slot.nature.isNeutral && slot.sp == Stats.ZERO
 
 /** "Scarf set", or "Build 2" for an unnamed build at [index]. */
 fun buildName(build: OwnedBuild, index: Int): String = build.label.ifBlank { "Build ${index + 1}" }

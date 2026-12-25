@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.pokihelp.core.domain.DEFAULT_NATURE
 import app.pokihelp.core.domain.Nature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +30,7 @@ data class TeamSlot(
     val speciesId: String? = null,
     val ability: String? = null,
     val item: String? = null,
-    val nature: Nature = Nature.HARDY,
+    val nature: Nature = DEFAULT_NATURE, // a saved Hardy, Docile, Bashful or Quirky loads as Serious (NatureSerializer)
     val sp: Stats = Stats.ZERO,
     val moves: List<String?> = List(MOVES_PER_SLOT) { null },
     val shiny: Boolean = false,

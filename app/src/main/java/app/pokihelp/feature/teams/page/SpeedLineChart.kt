@@ -16,7 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,6 +30,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,6 +42,7 @@ import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ExpandLineButton
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.RULER_LANES
 import app.pokihelp.core.designsystem.components.RulerLook
@@ -136,14 +143,18 @@ fun speedLineSpoken(rows: List<SpeedRow>, trickRoom: Boolean): String {
  * The Speed line: the damage ruler's look on one axis of real Speed, the side that moves first always on the right (Trick Room flips
  * it). Yours stack above the line, foes below the axis numbers; each leaves a 2 dp mark on the line. Tapping one of yours opens it
  * ([onEdit]); foes are not buttons. Under it the one summary line ([speedLineSummary]). TalkBack reads the whole order once
- * ([speedLineSpoken]); the rows below stay the full-size way in.
+ * ([speedLineSpoken]); the rows below stay the full-size way in. With [expand], an expand button in the header, and a tap anywhere
+ * else on the chart, opens it big ([SpeedLineSheet]): every sprite in its own lane, each one explained on a tap.
  */
 @Composable
 internal fun SpeedLineChart(
     rows: List<SpeedRow>, trickRoom: Boolean, onEdit: (slot: Int) -> Unit, modifier: Modifier = Modifier,
     summaryText: String? = null, // the Board's own line (priority can put a slower one first); null: [speedLineSummary]
+    expand: SpeedLineMore? = null, // the Speed tab's: the chart opens big; the Board's four never crowd
 ) {
     if (rows.isEmpty()) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    if (open && expand != null) SpeedLineSheet(rows, trickRoom, expand, onEdit) { open = false }
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     val caption = MaterialTheme.pokiType.caption
     val anyFoe = rows.any { it.line.slot == null }
@@ -151,12 +162,15 @@ internal fun SpeedLineChart(
     val bySpeed = remember(rows, trickRoom) { speedLineSummary(rows, trickRoom) }
     val summary = summaryText ?: bySpeed
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        // One face: the sides on the left, the direction at the right end.
-        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            if (anyFoe) Text("Yours above, foes below", Modifier.weight(1f), style = caption, color = dim, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            else Spacer(Modifier.weight(1f))
-            Text("Moves first", style = caption, color = dim, maxLines = 1, softWrap = false)
-            PixelIcon(PixelIcons.chevronRight, null, tint = dim)
+        // One face: the sides on the left, the direction at the right end; then the expand button, outside the cleared words.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                if (anyFoe) Text("Yours above, foes below", Modifier.weight(1f), style = caption, color = dim, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                else Spacer(Modifier.weight(1f))
+                Text("Moves first", style = caption, color = dim, maxLines = 1, softWrap = false)
+                PixelIcon(PixelIcons.chevronRight, null, tint = dim)
+            }
+            if (expand != null) ExpandLineButton("Expand the Speed line", { open = true })
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val density = LocalDensity.current
@@ -188,7 +202,15 @@ internal fun SpeedLineChart(
             val trackFill = MaterialTheme.pokiColors.raisedFill
             val ink = MaterialTheme.colorScheme.onSurface
             val shiny = LocalSlotShiny.current
-            Box(Modifier.fillMaxWidth().height(total).clearAndSetSemantics { contentDescription = spoken }) {
+            Box(
+                Modifier.fillMaxWidth().height(total)
+                    .clearAndSetSemantics {
+                        contentDescription = spoken
+                        if (expand != null) { role = Role.Button; onClick("Expand the Speed line") { open = true; true } }
+                    }
+                    // A tap off your own sprites (a foe, the line, the gaps) opens it big.
+                    .then(if (expand != null) Modifier.pixelClickable { open = true } else Modifier),
+            ) {
                 Canvas(Modifier.matchParentSize()) {
                     val b = PixelLines.outline.toPx().roundToInt().coerceAtLeast(1).toFloat()
                     val top = trackTop.toPx().roundToInt().toFloat()

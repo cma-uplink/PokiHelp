@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.0
+
+- Fit team: beside Autofill on a Pokémon's page, it builds the set (moves, item, ability, nature, Stat Points) for this team, not only from most used, and says what it adds ("adds speed control", "answers Incineroar"). Undo puts the old set back. Autofill still fills empty parts from most used.
+- Check gaps: on a full team's Summary, a pop-up lists where the team is weak and how to fix it: the move, item, ability or nature to change, or the Pokémon to swap, with how much each raises the team score and why. Apply makes the change (one Undo step each).
+- The Speed line and the Vs the meta ruler open wide: tap the expand button to see every Pokémon on its own lane, zoom in, and tap one for what its Speed means for your team.
+- Natures: Champions has 21. Hardy, Docile, Bashful and Quirky are greyed out as "Not in Champions yet", and Serious is the neutral nature. Saved teams and pasted teams with one of the four switch to Serious, with the same stats.
+- Choose Pokémon opens at the top of the list with the keyboard closed; tap search to type. The list no longer jumps down while the fits are worked out.
+
 ## 0.34.0
 
 - Suggestions on a Trick Room team can offer a fast Pokémon with an Iron Ball, when that beats the naturally slow picks on the team score: "Iron Ball halves its Speed for Trick Room". Flying types and Levitate get a warning that the ball grounds them. It never replaces a Mega Stone, Choice item or Focus Sash.
