@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -269,9 +270,15 @@ private fun MonBlock(data: GameData, mons: Map<Spot, BoardMon>, field: BoardFiel
         }
         val moves = mon.moves.mapNotNull(data.movesById::get)
         if (moves.isEmpty()) Text("No moves in this set.", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-        else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        // The four moves as a 2 x 2 grid of equal chips: compact, and the same shape on every card.
+        else Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             LabelGroup(moves.map { it.name }) {
-                moves.forEach { m -> PixelFilterChip(m.name, mon.move == m.id, { onMove(m.id) }, role = Role.RadioButton) }
+                moves.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        pair.forEach { m -> PixelFilterChip(m.name, mon.move == m.id, { onMove(m.id) }, Modifier.weight(1f), role = Role.RadioButton) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
         val picked = mon.move?.let(data.movesById::get)

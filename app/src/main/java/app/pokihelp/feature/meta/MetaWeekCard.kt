@@ -22,6 +22,9 @@ import app.pokihelp.feature.teams.share.renderCard
 
 /** Wisp idea 15, the weekly meta card: Movers' "Share this week" draws this in the app's own card style. */
 const val SHARE_THIS_WEEK = "Share this week"
+/** Smogon's numbers are monthly: its card and button say month. */
+const val META_MONTH_TITLE = "Meta this month"
+const val SHARE_THIS_MONTH = "Share this month"
 const val META_WEEK_TITLE = "Meta this week"
 const val WEEK_RISING = "Rising"
 const val WEEK_FALLING = "Falling"
@@ -45,6 +48,8 @@ data class WeekSection(val title: String, val kind: Mover, val entries: List<Wee
 data class MetaWeek(val sub: String, val sections: List<WeekSection>, val source: List<String>, val live: Boolean) {
     /** In drawing order: a sprite op's index points here. */
     val entries: List<WeekEntry> get() = sections.flatMap { it.entries }
+    val title: String get() = if (live) META_WEEK_TITLE else META_MONTH_TITLE
+    val shareLabel: String get() = if (live) SHARE_THIS_WEEK else SHARE_THIS_MONTH
 }
 
 /** Rising (top [WEEK_RISERS]), Falling (top [WEEK_FALLERS]) and New (up to [WEEK_NEW_MAX]); an empty one is left out. */
@@ -123,7 +128,7 @@ fun metaWeekLayout(week: MetaWeek, dark: Boolean, measure: CardMeasure): WeekLay
     val pen = CardPen(dark, measure)
     val s = pen.s
     val ws = WeekSpec
-    val header = pen.header(META_WEEK_TITLE, week.sub)
+    val header = pen.header(week.title, week.sub)
     var y = header.bottom + s.SHADOW + s.GAP
     val inset = s.BORDER + s.PAD
     val nameLh = CardText.Name.lineHeight

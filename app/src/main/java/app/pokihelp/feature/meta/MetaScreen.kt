@@ -338,7 +338,7 @@ private fun MoversTab(s: MetaState, list: LazyListState, contentDp: Float, fontS
         item(key = "header") { UsageHeader(s, checking, onCheck, second = compareMonth(f) ?: "Only one month of numbers so far.") }
         compareNote(f)?.let { note -> item(key = "compare") { Body(note, Capped) } }
         if (s.live != null) item(key = "why-smogon") { Body(SMOGON_MOVERS_NOTE, Capped) }
-        onShare?.let { item(key = "share") { ShareWeekButton(it) } }
+        onShare?.let { item(key = "share") { ShareWeekButton(week!!.shareLabel, it) } }
         if (m.isEmpty) item(key = "flat") { Body("No big changes since last month.", Capped) }
         else {
             hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = false, { onOpen(h.row.id) }, Capped) } }
@@ -362,7 +362,7 @@ private fun LiveMoversTab(
     MetaList(list) {
         item(key = "header") { LiveRanksHeader(m.updated, doubles, checking, onCheck) }
         item(key = "compare") { Body(liveCompareText(m.since), Capped) }
-        onShare?.let { item(key = "share") { ShareWeekButton(it) } }
+        onShare?.let { item(key = "share") { ShareWeekButton(SHARE_THIS_WEEK, it) } }
         if (sections.isEmpty) item(key = "flat") { Body("No big changes on the ladder since then.", Capped) }
         else {
             hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = true, { onOpen(h.row.id) }, Capped) } }
@@ -378,17 +378,17 @@ private const val LIVE_NONE = "None since then."
 
 /** Movers' one share action: secondary, so the tab keeps no gold button of its own. */
 @Composable
-private fun ShareWeekButton(onClick: () -> Unit) = Box(Capped) {
-    PixelButton(SHARE_THIS_WEEK, onClick, style = PixelButtonStyle.Secondary, icon = ShareIcons.image, spokenText = "Share this week as a picture")
+private fun ShareWeekButton(label: String, onClick: () -> Unit) = Box(Capped) {
+    PixelButton(label, onClick, style = PixelButtonStyle.Secondary, icon = ShareIcons.image, spokenText = "$label as a picture")
 }
 
 /** The Meta this week card in the share sheet, drawn in the app's theme. */
 @Composable
 private fun MetaWeekSheet(week: MetaWeek, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val spoken = remember(week) { META_WEEK_TITLE + ": " + week.sections.joinToString("; ") { sec -> sec.title + " " + sec.entries.joinToString(", ") { it.name } } }
+    val spoken = remember(week) { week.title + ": " + week.sections.joinToString("; ") { sec -> sec.title + " " + sec.entries.joinToString(", ") { it.name } } }
     CardShareSheet(
-        SHARE_THIS_WEEK, spoken, week, { dark -> renderMetaWeekCard(context, week, dark) }, META_WEEK_TITLE, "Share meta picture", "meta-week-card.png",
+        week.shareLabel, spoken, week, { dark -> renderMetaWeekCard(context, week, dark) }, week.title, "Share meta picture", "meta-week-card.png",
         // The tab's snackbar sits under the sheet: a failed share shows as a note in the sheet.
         onMessage = null, onDismiss = onDismiss, aspect = 0.72f,
     )

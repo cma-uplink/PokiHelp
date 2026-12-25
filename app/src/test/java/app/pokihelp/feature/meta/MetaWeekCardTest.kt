@@ -138,7 +138,11 @@ class MetaWeekCardTest {
         preview.drawPage(l, "meta-week.png")
         preview.drawPage(metaWeekLayout(week, true, preview.measure), "meta-week-dark.png")
         val smogon = MoverSections(List(5) { r(it, Mover.RISING, 0.05 - it / 100.0, false, it + 1) }, List(2) { r(5 + it, Mover.FALLING, -0.02, false, 9 + it) }, emptyList())
-        preview.drawPage(metaWeekLayout(smogonMetaWeek(smogon, "Smogon", format, true)!!, false, preview.measure), "meta-week-smogon.png")
+        val month = smogonMetaWeek(smogon, "Smogon", format, true)!!
+        preview.drawPage(metaWeekLayout(month, false, preview.measure), "meta-week-smogon.png")
+        assertEquals(META_MONTH_TITLE, month.title) // Smogon's numbers are monthly
+        assertEquals(SHARE_THIS_MONTH, month.shareLabel)
+        assertEquals(SHARE_THIS_WEEK, week.shareLabel)
         for (t in l.lines) assertTrue(t.text, t.x + preview.measure(t.text, t.style) <= l.width - CardSpec.MARGIN)
         assertNotNull(l.lines.firstOrNull { it.text == META_WEEK_TITLE })
     }
