@@ -82,6 +82,35 @@ baselineProfile {
     saveInSrc = true
 }
 
+// What's new (Home's bell): the root CHANGELOG.md ships in the APK as the asset "changelog.md". The task writes it into a
+// generated folder that the variant API adds to every variant's assets, so mergeAssets depends on it and src/main/assets stays
+// untouched.
+abstract class BundleChangelog : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val changelog: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        changelog.get().asFile.copyTo(out.resolve("changelog.md"), overwrite = true)
+    }
+}
+
+val bundleChangelog = tasks.register<BundleChangelog>("bundleChangelog") {
+    changelog.set(layout.projectDirectory.file("../CHANGELOG.md"))
+    outputDir.set(layout.buildDirectory.dir("generated/changelog"))
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(bundleChangelog, BundleChangelog::outputDir) }
+}
+
 // ./gradlew testDebugUnitTest -PregenIcons rewrites the generated launcher and splash drawables (IconXmlTest).
 tasks.withType<Test>().configureEach { systemProperty("regenIcons", providers.gradleProperty("regenIcons").isPresent) }
 

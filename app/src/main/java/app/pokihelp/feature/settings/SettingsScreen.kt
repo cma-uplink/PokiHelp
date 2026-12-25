@@ -222,6 +222,8 @@ fun SettingsContent(
                 PixelDivider()
                 ReportProblemRow(versionName, onMessage)
                 PixelDivider()
+                SendFeedbackRow(versionName, onMessage)
+                PixelDivider()
                 LinkSettingRow("Terms", "Plain-language terms of use", onOpenTerms)
                 PixelDivider()
                 LinkSettingRow("Privacy", "What the app sends, and to whom", onOpenPrivacy)
@@ -381,6 +383,15 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
             shorter = listOf("Report"), spokenText = "Report a problem",
         ),
     )
+}
+
+/** "Send feedback": opens [FeedbackSheet] (Problem, Idea or Love it), each a prefilled GitHub issue. */
+@Composable
+private fun SendFeedbackRow(versionName: String, onMessage: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val openIssue = rememberIssueOpener(onMessage) // here, not in the sheet: the sheet closes before the link opens
+    LinkSettingRow(SEND_FEEDBACK, "A problem, an idea or what you like, as a GitHub issue", { open = true })
+    if (open) FeedbackSheet(versionName, openIssue) { open = false }
 }
 
 private val previewRelease = AppRelease("0.3.0", 300, "", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0")

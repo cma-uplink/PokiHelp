@@ -9,7 +9,7 @@ import org.junit.Test
 
 class PixelArtTest {
     @Test fun allIconsAre16x16WithPaths() {
-        assertEquals(48, PixelIcons.all.size) // 41 + the nature arrows + the ×4, ×¼ and immune marks + restore + externalLink
+        assertEquals(49, PixelIcons.all.size) // 41 + the nature arrows + the ×4, ×¼ and immune marks + restore + externalLink + bell
         PixelIcons.all.forEach { (name, v) ->
             assertEquals(name, 16f, v.viewportWidth, 0f)
             assertEquals(name, 16f, v.viewportHeight, 0f)

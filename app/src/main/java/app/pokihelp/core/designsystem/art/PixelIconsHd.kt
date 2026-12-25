@@ -383,6 +383,19 @@ internal object PixelIconsHd {
 
     val bars by lazy { u("bars", shape(28, 25) { x, y -> y % 7 < 4 && x < listOf(28, 21, 14, 7)[y / 7] }) }
 
+    /** The bell: a 3px wall widening to the rim, a solid crown, the knob on top and the clapper below. */
+    val bell by lazy {
+        u("bell", shape(28, 28) { x, y ->
+            val half = if (y in 4..19) listOf(3, 5, 6, 7, 7, 8, 8, 8, 8, 8, 9, 9, 10, 10, 11, 12)[y - 4] else 0
+            val d = abs(x - 13.5)
+            val wall = y in 4..19 && d <= half + 0.5 && (y <= 6 || d > half - 2.5)
+            val knob = y in 1..3 && x in 12..15
+            val rim = y in 20..22
+            val clapper = y in 24..26 && x in 11..16
+            wall || knob || rim || clapper
+        })
+    }
+
     /** Every twin by contract name: one for each of the [PixelIcons]. */
     val all: Map<String, ImageVector> by lazy {
         mapOf(
@@ -393,7 +406,7 @@ internal object PixelIconsHd {
             "star" to star, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "warn" to warn, "sparkle" to sparkle, "bolt" to bolt, "flame" to flame, "shield" to shield,
             "gift" to gift, "download" to download, "eyeOff" to eyeOff, "user" to user, "news" to news, "trophy" to trophy,
-            "cloudOff" to cloudOff, "calendar" to calendar, "card" to card, "clock" to clock, "bars" to bars,
+            "cloudOff" to cloudOff, "calendar" to calendar, "card" to card, "clock" to clock, "bars" to bars, "bell" to bell,
             "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune,
         )
     }
