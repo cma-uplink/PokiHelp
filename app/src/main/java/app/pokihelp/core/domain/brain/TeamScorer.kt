@@ -140,24 +140,35 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         return max * sum / t
     }
 
-    /** A member's best speed-control credit; Trick Room counts 1.0 only with [slow] 2 or more. */
-    fun speedCredit(m: Member, slow: Int): Pair<SpeedSource, Double>? =
-        m.speedSources.map { it to if (it.trickRoom) (if (slow >= 2) it.credit else it.credit / 2) else it.credit }.maxByOrNull { it.second }
+    /**
+     * A member's best speed-control credit among the sources that help [plan] ([SpeedPlan.counts]); Trick Room counts 1.0 only
+     * with [slow] 2 or more.
+     */
+    fun speedCredit(m: Member, slow: Int, plan: SpeedPlan = SpeedPlan.NONE): Pair<SpeedSource, Double>? =
+        m.speedSources.filter(plan::counts).map { it to if (it.trickRoom) (if (slow >= 2) it.credit else it.credit / 2) else it.credit }.maxByOrNull { it.second }
 
-    fun speedScore(ms: List<Member>): Double {
+    /**
+     * 0..1: the best source counts [ONE_SOURCE] of its credit and a second adds half of its own. Only sources that help [plan] count
+     * (spec 2026-12-24): on a Trick Room team Icy Wind or Tailwind earns nothing, a second Trick Room setter is the backup.
+     */
+    fun speedScore(ms: List<Member>, plan: SpeedPlan = speedPlan(ms)): Double {
         val slow = ms.count { it.slow }
-        val credits = ms.mapNotNull { speedCredit(it, slow)?.second }.sortedDescending()
+        val credits = ms.mapNotNull { speedCredit(it, slow, plan)?.second }.sortedDescending()
         if (credits.isEmpty()) return if (ms.count { it.stats.spe >= 150 } >= 3) 0.5 else 0.0
         // One source alone is three quarters: Taunt, Fake Out or a knockout stops it. A second way brings it to full.
         return minOf(1.0, ONE_SOURCE * credits[0] + 0.5 * credits.getOrElse(1) { 0.0 })
     }
 
     private fun speedControl(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
-        val s = speedScore(ms)
+        val plan = speedPlan(ms)
+        val s = speedScore(ms, plan)
         if (r == null) return max * s
         val slow = ms.count { it.slow }
-        val sources = ms.mapNotNull { m -> speedCredit(m, slow)?.let { m to it } }
+        val sources = ms.mapNotNull { m -> speedCredit(m, slow, plan)?.let { m to it } }
         sources.forEach { (m, c) -> r += Reason("speed:${c.first.label}:${m.id}", "${c.first.label}: ${m.name}", 0.0, Tone.GOOD) }
+        if (plan == SpeedPlan.TRICK_ROOM) ms.forEach { m ->
+            m.speedSources.firstOrNull { !it.trickRoom }?.let { r += Reason("speed:against:${m.id}", "${it.label}: ${m.name}, no help under Trick Room", 0.0, Tone.INFO) }
+        }
         when {
             sources.isEmpty() && s > 0 -> r += Reason("speed:fast", "No speed control, but 3 fast members", -max * (1 - s), Tone.WARN)
             sources.isEmpty() -> r += Reason("speed:none", "No speed control", -max, Tone.BAD)

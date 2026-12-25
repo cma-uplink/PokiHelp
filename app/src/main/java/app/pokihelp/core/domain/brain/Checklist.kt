@@ -80,7 +80,8 @@ class Checklist(private val brain: DefaultTeamBrain) {
 
     private fun speed(ctx: Ctx): CheckItem {
         val slow = ctx.ms.count { it.slow }
-        val sources = ctx.filled.mapNotNull { s -> scorer.speedCredit(s.m, slow)?.let { s to it.first } }
+        val plan = speedPlan(ctx.ms) // the grade's rule: on a Trick Room team only Trick Room counts
+        val sources = ctx.filled.mapNotNull { s -> scorer.speedCredit(s.m, slow, plan)?.let { s to it.first } }
         if (sources.isNotEmpty()) {
             return CheckItem(CheckKind.SPEED_CONTROL, CheckStatus.DONE, sources.joinToString(", ") { "${it.second.label}: ${it.first.m.name}" }, emptyList())
         }
