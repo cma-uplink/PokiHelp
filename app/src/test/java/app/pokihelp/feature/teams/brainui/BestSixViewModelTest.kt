@@ -117,6 +117,23 @@ class BestSixViewModelTest {
         val clauses = validateTeam(saved, data).filter { "Clause" in it.text }
         assertTrue(clauses.toString(), clauses.isEmpty())
         assertTrue(saved.slots.all { it.speciesId != null })
+        assertEquals("new", vm.savedId.value)
+    }
+
+    @Test fun aSecondSaveOpensTheSavedTeamWithoutACopyAndABuildClearsIt() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        var n = 0
+        val vm = BestSixViewModel(flowOf(stub), flowOf(CollectionState(owned)), store, newId = { "t${++n}" })
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        val opened = mutableListOf<String>()
+        vm.save { opened += it }
+        withTimeout(5_000) { vm.savedId.first { it != null } }
+        vm.save { opened += it }
+        assertEquals(listOf("t1", "t1"), opened)
+        assertEquals(1, store.teams.first().teams.size)
+        vm.build()
+        assertEquals(null, vm.savedId.value)
     }
 
     @Test fun aBrainErrorFailsWithoutCrashing() = runBlocking {

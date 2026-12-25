@@ -83,6 +83,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     val owned by vm.ownedCount.collectAsStateWithLifecycle()
     val ownedOnly by vm.ownedOnly.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    val savedId by vm.savedId.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
     var barHeight by remember { mutableIntStateOf(0) } // the pinned bar's measured height, so the page never hides under it
     val phase = when (state) {
@@ -91,7 +92,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
         is BestSixState.Done -> BestSixPhase.DONE
         is BestSixState.Failed -> BestSixPhase.FAILED
     }
-    val bar = bestSixBar(phase)
+    val bar = bestSixBar(phase, saved = savedId != null)
     // No bar while running, so nothing to pad for.
     val barPad = if (bar.isEmpty()) 0.dp else with(LocalDensity.current) { barHeight.toDp() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -103,10 +104,13 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
             // With nothing owned the "No Pokémon yet" state below is the one empty state.
             if ((phase == BestSixPhase.IDLE || phase == BestSixPhase.FAILED) && owned != 0) EmptyState(BittoPose.Idle, "Build the strongest team you can", BEST_SIX_INTRO)
             else Text(BEST_SIX_INTRO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
             val count = owned
+            // With nothing marked the switch has nothing to limit, so it waits until there is.
+            if (count != 0) OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
             when {
-                count == 0 -> EmptyState(BittoPose.Searching, "No Pokémon yet", "Mark the Pokémon you have first.") {
+                // Once a team is built the big empty state would push it down: one line says where the six came from.
+                count == 0 && phase != BestSixPhase.IDLE && phase != BestSixPhase.FAILED -> ReasonLine(Reason("none-marked", NO_OWNED_LINE))
+                count == 0 -> EmptyState(BittoPose.Searching, NO_OWNED_TITLE, NO_OWNED_BODY) {
                     PixelButton("My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary, spokenText = "Open My Pokémon")
                 }
                 count != null && count < 6 && ownedOnly -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -126,9 +130,13 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 }
             }
         }
-        // Owned-only with nothing owned still builds: the whole team comes from all Pokémon, tagged Not owned.
+        // With nothing marked, Build uses all Pokémon, and the empty state says so.
         if (bar.isNotEmpty()) BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }) {
-            if (phase == BestSixPhase.DONE) {
+            val saved = savedId
+            if (phase == BestSixPhase.DONE && saved != null) {
+                PixelButton("Open team", { onOpenTeam(saved) }, Modifier.weight(1f), icon = PixelIcons.teams, shorter = listOf("Open"), spokenText = "Open the saved team")
+                PixelButton("Build again", vm::build, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = "Build again")
+            } else if (phase == BestSixPhase.DONE) {
                 PixelButton("Save team", { vm.save(onOpenTeam) }, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Save"), spokenText = "Save as new team")
                 PixelButton("Build again", vm::build, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = "Build again")
             } else PixelButton("Build team", vm::build, Modifier.weight(1f), icon = PixelIcons.sparkle, spokenText = "Build my team")
@@ -145,15 +153,18 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
 private enum class PickMode { WITHOUT, KEEP }
 
 private const val BEST_SIX_INTRO = "Builds the strongest team from the Pokémon you have, and says why."
+internal const val NO_OWNED_TITLE = "No Pokémon marked yet"
+internal const val NO_OWNED_BODY = "Build team picks from all Pokémon for now. Mark the ones you have to build from them."
+internal const val NO_OWNED_LINE = "No Pokémon marked, so all six come from all Pokémon."
 
 /** Where Best 6 is, from the view model's state. */
 internal enum class BestSixPhase { IDLE, RUNNING, DONE, FAILED }
 
-/** The pinned bar's buttons: one gold action per phase, none while running. */
-internal fun bestSixBar(phase: BestSixPhase): List<String> = when (phase) {
+/** The pinned bar's buttons: one gold action per phase, none while running; once [saved], Open team replaces Save team. */
+internal fun bestSixBar(phase: BestSixPhase, saved: Boolean = false): List<String> = when (phase) {
     BestSixPhase.IDLE, BestSixPhase.FAILED -> listOf("Build team")
     BestSixPhase.RUNNING -> emptyList()
-    BestSixPhase.DONE -> listOf("Save team", "Build again")
+    BestSixPhase.DONE -> listOf(if (saved) "Open team" else "Save team", "Build again")
 }
 
 @Composable

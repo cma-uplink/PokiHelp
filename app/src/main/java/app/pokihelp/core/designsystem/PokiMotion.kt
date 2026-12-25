@@ -28,6 +28,9 @@ object PokiMotion {
     const val barBlockMs = 30
     const val progressFrameMs = 120
 
+    /** Under reduced motion the indeterminate chunk still steps, one block every half second: no glide, but never looks frozen. */
+    const val reducedProgressFrameMs = 500
+
     const val tabFadeMs = 150
     const val sheetInMs = 250
     const val sheetOutMs = 200

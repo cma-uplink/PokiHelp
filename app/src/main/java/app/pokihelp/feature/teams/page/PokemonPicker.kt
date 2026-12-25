@@ -19,6 +19,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.HelpQuestion
 import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -173,14 +174,19 @@ internal fun PokemonPicker(
     // Sample numbers never weigh in: only real use counts.
     // Live ranks weigh in by rank; a change to live sets alone leaves the shares, and so the worked-out order, as they are.
     val shares = remember(sources) { if (sources.live == null && sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageShares(sources.usageFormat) }
+    // Both passes finished: after the quick pass the state is Ready already, but most rows have no number yet.
+    var fitsDone by remember { mutableStateOf(false) }
     val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index, shares) {
         value = Load.Loading
+        fitsDone = false
         if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit, shares) { ensureActive() } }
+        fitsDone = brain != null
     }
     // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.
     var fitsShown by remember { mutableStateOf<Map<String, PickNumber>?>(null) }
     val fitsReady = (fits as? Load.Ready)?.value
     LaunchedEffect(fitsReady, list.canScrollBackward) { if (fitsReady != null && !list.canScrollBackward) fitsShown = fitsReady }
+    val fitsScoring = fitsStillScoring(fits, fitsDone, fitsShown === fitsReady)
 
     val used = remember(sources) { usedNumbers(sources.usageFormat) }
     val rankOnly = sources.usageFormat?.rankOnly == true // live ranks: no shares, so "Most used" says rank
@@ -252,6 +258,7 @@ internal fun PokemonPicker(
                     val n = numbers[s.id]
                     PickerRow(
                         s, n, s.id in owned, if (counted != null && n == null) missingNote(order) else null, goodShown,
+                        scoring = order == PickSort.FITS && fitsScoring && n == null,
                         onWhy = { sheetFor = s.id; sheet = PickerSheet.WHY }, onForms = { sheetFor = s.id; sheet = PickerSheet.FORMS },
                     ) { onPick(s.id) }
                 }
@@ -323,6 +330,9 @@ internal fun PokemonPicker(
     }
 }
 
+/** Rows without a number still wait for Fits my team: until both passes are done and the final numbers are the ones shown. */
+internal fun fitsStillScoring(fits: Load<*>, done: Boolean, finalShown: Boolean): Boolean = fits !is Load.Failed && !(done && finalShown)
+
 private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
 
 /** An active filter, removed by a tap: a cross and its name. */
@@ -356,7 +366,7 @@ private fun OrderRow(order: PickSort, rankOnly: Boolean, onOpen: () -> Unit) {
  * is made of ([onWhy]) when it has parts.
  */
 @Composable
-private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: String?, goodShown: Int, onWhy: () -> Unit, onForms: () -> Unit, onClick: () -> Unit) {
+private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: String?, goodShown: Int, scoring: Boolean, onWhy: () -> Unit, onForms: () -> Unit, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Box(Modifier.fillMaxWidth()) {
@@ -380,6 +390,8 @@ private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: Strin
                 val reasons = n?.notes.orEmpty()
                 if (reasons.isNotEmpty()) pickerNotes(reasons, goodShown).forEach { ReasonLine(it, Modifier.padding(top = Spacing.xs), oneLine = true) }
                 else if (missing != null) Text(missing, style = t.body, color = c.onSurfaceVariant)
+                // Still scoring: a grey bar where the reasons will go, so the row's height isn't an empty gap.
+                else if (scoring) SkeletonBlock(Modifier.padding(top = Spacing.xs).fillMaxWidth(0.7f).height(14.dp))
                 if (n != null && n.forms.isNotEmpty()) FormsButton(n.forms.size, onForms)
             }
             if (n?.value != null) {

@@ -41,6 +41,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.pokiType
@@ -66,13 +67,15 @@ internal fun <T> SetPickerSheet(
     title: String, controls: PickerControls, sections: List<Pair<String?, List<T>>>, key: (T) -> String, empty: String, onDismiss: () -> Unit,
     clear: Pair<String, () -> Unit>? = null, onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {},
     pinned: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
-) = PixelBottomSheet(onDismiss, title = title) { PickerSheetBody(controls, sections, key, empty, clear, onClearFilters, top, note, pinned, row) }
+) = PixelBottomSheet(
+    onDismiss, title = title, titleAction = clear?.let { (label, action) -> { SheetClearAction(label, action) } },
+) { PickerSheetBody(controls, sections, key, empty, onClearFilters = onClearFilters, top = top, note = note, pinned = pinned, row = row) }
 
 /** The sheet's content without the sheet, so a preview can show it. */
 @Composable
 internal fun <T> ColumnScope.PickerSheetBody(
     controls: PickerControls, sections: List<Pair<String?, List<T>>>, key: (T) -> String, empty: String,
-    clear: Pair<String, () -> Unit>? = null, onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {},
+    onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {},
     pinned: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
@@ -109,7 +112,6 @@ internal fun <T> ColumnScope.PickerSheetBody(
                 }
             }
         }
-        clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
     }
     Column(Modifier.padding(horizontal = 16.dp), content = pinned)
     // No fillMaxHeight: the sheet's own content decides how tall it is.

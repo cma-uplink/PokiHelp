@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.1
+
+- Best 6: with no Pokémon marked, it now says Build team picks from all Pokémon, and the "Only my Pokémon" switch waits until you mark some.
+- Best 6: after you save, the gold button becomes Open team, so you can't save the same team twice. Once a team is built, the "No Pokémon marked" note shrinks to one line.
+- Team Summary: "Left to do" now says "All chosen" instead of "Ready", so it no longer clashes with jobs your team still lacks.
+- Reverse calc: clearer line when your spread already survives or KOs.
+- Meta Movers: says why it shows Smogon's monthly changes while Usage is live (live movers need 7 days of live ranks).
+- Watchlist: no longer flashes the Smogon label before the live list appears.
+- Pokémon picker: a grey bar shows where reasons will go while Fits my team is still working, instead of empty gaps.
+- Choose move and Choose item: "Remove move" and "No item" are now a small red action next to the title instead of a big button taking a whole row.
+- Update pop-up: with phone animations turned off, the Installing bar no longer looks frozen. It now steps slowly instead of standing still.
+
 ## 0.26.0
 - Fits my team reads your team: on a Trick Room team slow picks rise ("Slow: moves first under Trick Room"), fast ones get a warning, and Icy Wind, Tailwind or Choice Scarf no longer count as speed control there. Tailwind teams get the mirror.
 - Fits my team names switch-ins ("Takes Fire and Ground for 3 of your team") and your coverage gaps ("Hits Electric and Flying, your two gaps"), shows one row per Pokémon with "+2 forms", and tapping the points shows where they come from.

@@ -45,4 +45,15 @@ class PickerLayoutTest {
         val after = picker.substring(at + 40)
         assertTrue(after.indexOf("FitsStatus(fits)") > 0 && !picker.substring(at).take(80).contains("{\n"))
     }
+
+    @Test fun rowsWaitForBothFitsPassesAndTheFinalNumbersShown() {
+        val quick = app.pokihelp.feature.teams.brainui.Load.Ready(emptyMap<String, PickNumber>())
+        assertTrue(fitsStillScoring(app.pokihelp.feature.teams.brainui.Load.Loading, done = false, finalShown = false))
+        // The quick pass is Ready, but everyone else is still being scored: the bar stays.
+        assertTrue(fitsStillScoring(quick, done = false, finalShown = true))
+        // Done but the list is scrolled, so the final numbers wait for a tap.
+        assertTrue(fitsStillScoring(quick, done = true, finalShown = false))
+        assertFalse(fitsStillScoring(quick, done = true, finalShown = true))
+        assertFalse(fitsStillScoring(app.pokihelp.feature.teams.brainui.Load.Failed, done = false, finalShown = false))
+    }
 }
