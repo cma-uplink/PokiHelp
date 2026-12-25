@@ -29,15 +29,17 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 
 /**
  * One reason, kept light (density pass): a 12dp tone icon (decorative: the text says it) and muted 14sp body text that wraps
- * by words (spec 11), so titles and actions lead and reasons recede.
+ * by words (spec 11), so titles and actions lead and reasons recede. [oneLine]: one line that shrinks to a floor, then ends in
+ * an ellipsis (the picker's rows).
  */
 @Composable
-fun ReasonLine(reason: Reason, modifier: Modifier = Modifier) {
+fun ReasonLine(reason: Reason, modifier: Modifier = Modifier, oneLine: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val (icon, tint) = when (reason.tone) {
         Tone.GOOD -> PixelIcons.check to MaterialTheme.pokiColors.success
@@ -47,7 +49,8 @@ fun ReasonLine(reason: Reason, modifier: Modifier = Modifier) {
     }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         PixelIcon(icon, null, Modifier.padding(top = 4.dp), size = Dense.glyph, tint = tint)
-        Text(reason.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+        if (oneLine) OneLineText(reason.text, Modifier.weight(1f), MaterialTheme.pokiType.body, c.onSurfaceVariant)
+        else Text(reason.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
     }
 }
 

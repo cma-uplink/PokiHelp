@@ -101,6 +101,9 @@ import app.pokihelp.feature.dex.filterChipLabel
 import app.pokihelp.feature.dex.asButton
 import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.feature.teams.brainui.gainText
+import androidx.compose.foundation.layout.widthIn
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -110,6 +113,7 @@ import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.brainui.UNAVAILABLE
 import app.pokihelp.core.designsystem.components.choiceAction
 import kotlinx.coroutines.CancellationException
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -125,7 +129,7 @@ data class PickerSources(val doubles: Boolean = true, val usage: UsageFile? = nu
 /** The usage the picker's orders read: live ranks when shown, else the file's format. */
 internal val PickerSources.usageFormat: UsageFormat? get() = live?.format ?: if (doubles) usage?.doubles else usage?.singles
 
-private enum class PickerSheet { ORDER, FILTERS, INFO, TYPE, MOVE, ABILITY }
+private enum class PickerSheet { ORDER, FILTERS, INFO, TYPE, MOVE, ABILITY, WHY, FORMS }
 
 /** [work]'s answer, worked out off the main thread; a newer key cancels it. Null [work]: still waiting for what it needs. */
 @Composable
@@ -157,6 +161,7 @@ internal fun PokemonPicker(
     var mine by rememberSaveable { mutableStateOf(false) }
     var unrated by rememberSaveable { mutableStateOf(false) } // Win rate: also show the ones with too few teams
     var sheet by rememberSaveable { mutableStateOf<PickerSheet?>(null) }
+    var sheetFor by rememberSaveable { mutableStateOf<String?>(null) } // the row a Why or forms sheet is about
     val types = typeNames.toSet()
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -192,7 +197,7 @@ internal fun PokemonPicker(
     val hidden = if (order == PickSort.WIN_RATE && counted != null && !unrated) found.count { it.id !in numbers } else 0
     val rows = if (hidden > 0) found.filter { it.id in numbers } else found
 
-    val reasonsShown = if (LocalNarrowWindow.current) 1 else 2 // a row stays three short lines on a small phone
+    val goodShown = if (LocalNarrowWindow.current) 1 else 2 // plus a warning: a row stays short on a small phone
     val moveOn = parsed.filters.filter(FilterGroup.MOVE::has)
     val abilityOn = parsed.filters.filter(FilterGroup.ABILITY::has)
     val filterCount = pickerFilterCount(mine, typeNames.size, parsed.filters.size)
@@ -245,7 +250,10 @@ internal fun PokemonPicker(
             ) {
                 items(rows, key = { it.id }) { s ->
                     val n = numbers[s.id]
-                    PickerRow(s, n, s.id in owned, if (counted != null && n == null) missingNote(order) else null, reasonsShown) { onPick(s.id) }
+                    PickerRow(
+                        s, n, s.id in owned, if (counted != null && n == null) missingNote(order) else null, goodShown,
+                        onWhy = { sheetFor = s.id; sheet = PickerSheet.WHY }, onForms = { sheetFor = s.id; sheet = PickerSheet.FORMS },
+                    ) { onPick(s.id) }
                 }
                 if (found.isEmpty()) item(key = "empty") {
                     val onTeam = remember(roster, pool, parsed) { if (parsed.text.isBlank()) null else pickRows(roster - pool.toSet(), emptyMap(), parsed, emptySet(), null).firstOrNull() }
@@ -287,6 +295,18 @@ internal fun PokemonPicker(
         )
         PickerSheet.INFO -> PixelBottomSheet({ sheet = null }, title = "How points work") {
             Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) { FitsInfo(fits) }
+        }
+        PickerSheet.WHY -> numbers[sheetFor]?.let { n ->
+            PixelBottomSheet({ sheet = null }, title = "Why ${n.value}") {
+                Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) {
+                    WhyParts(data.speciesById[sheetFor]?.let(::displayName).orEmpty(), n.parts)
+                }
+            }
+        }
+        PickerSheet.FORMS -> numbers[sheetFor]?.let { n ->
+            ActionSheet("Choose a form", (listOfNotNull(sheetFor) + n.forms).mapNotNull { id ->
+                data.speciesById[id]?.let { f -> SheetAction(displayName(f), PixelIcons.teams, numbers[id]?.value) { onPick(id) } }
+            }) { if (sheet == PickerSheet.FORMS) sheet = null }
         }
         PickerSheet.TYPE -> TypePickerSheet(types, MAX_POKEMON_TYPES) { typeNames = it.toList(); sheet = null }
         PickerSheet.MOVE -> NameFilterSheet(
@@ -330,9 +350,13 @@ private fun OrderRow(order: PickSort, rankOnly: Boolean, onOpen: () -> Unit) {
     }
 }
 
-/** One picker row: sprite (with a check when owned), name and number, up to [reasonsShown] reasons or [missing], and the value at the end. */
+/**
+ * One picker row: sprite (with a check when owned), name and number, up to [goodShown] reasons and a warning ([pickerNotes]) or
+ * [missing], a "+2 forms" button when other forms fold into it ([onForms]), and the value at the end: a tap on it opens what it
+ * is made of ([onWhy]) when it has parts.
+ */
 @Composable
-private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: String?, reasonsShown: Int, onClick: () -> Unit) {
+private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: String?, goodShown: Int, onWhy: () -> Unit, onForms: () -> Unit, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Box(Modifier.fillMaxWidth()) {
@@ -354,15 +378,45 @@ private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: Strin
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
                 }
                 val reasons = n?.notes.orEmpty()
-                if (reasons.isNotEmpty()) reasons.take(reasonsShown).forEach { ReasonLine(it, Modifier.padding(top = Spacing.xs)) }
+                if (reasons.isNotEmpty()) pickerNotes(reasons, goodShown).forEach { ReasonLine(it, Modifier.padding(top = Spacing.xs), oneLine = true) }
                 else if (missing != null) Text(missing, style = t.body, color = c.onSurfaceVariant)
+                if (n != null && n.forms.isNotEmpty()) FormsButton(n.forms.size, onForms)
             }
-            if (n?.value != null) Text(n.value, style = t.numberMid, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
+            if (n?.value != null) {
+                val why = if (n.parts.isNotEmpty()) Modifier.pixelClickable(role = Role.Button, onClickLabel = "See why", onClick = onWhy) else Modifier
+                Box(Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).then(why), contentAlignment = Alignment.TopEnd) {
+                    Text(n.value, style = t.numberMid, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
+                }
+            }
         }
         // Last in the merged row, so TalkBack reads "..., owned".
         if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })
     }
     PixelDivider()
+}
+
+/** "+2 forms": opens the forms folded into the row, to pick one. */
+@Composable
+private fun FormsButton(count: Int, onClick: () -> Unit) = Row(
+    Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Choose a form", onClick = onClick),
+    horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+) {
+    OneLineText(formsLabel(count), Modifier.weight(1f, fill = false), MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
+    PixelIcon(PixelIcons.chevronDown, null)
+}
+
+/** The "Why +7.4" sheet's body: whose points they are, then each part of the score it changes and by how much. */
+@Composable
+private fun WhyParts(name: String, parts: List<PartDelta>) {
+    val t = MaterialTheme.pokiType
+    InfoText(whyIntro(name))
+    parts.filter { abs(it.points) >= 0.05 }.forEachIndexed { i, p -> // what would read "+0" is left out
+        if (i > 0) PixelDivider()
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            OneLineText(p.part.label, Modifier.weight(1f), t.body)
+            Text(gainText(p.points), style = t.body.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
+        }
+    }
 }
 
 @Composable
@@ -387,7 +441,7 @@ private fun SourceNote(source: String, note: String) {
 @Composable
 private fun FitsInfo(fits: Load<*>) = InfoText(
     when (fits) {
-        is Load.Ready -> "Points it adds to your team, with a typical set or your own from My Pokémon. Sorted by points. On a tie, well-played Pokémon and other ways to fill a need come first."
+        is Load.Ready -> "Points it adds to your team, with a typical set or your own from My Pokémon. Tap the points to see where they come from. Sorted by points. On a tie, well-played Pokémon and other ways to fill a need come first."
         Load.Failed -> "$UNAVAILABLE Sorted by number."
         else -> "Working out who fits your team. Sorted by number until then."
     },
