@@ -8,12 +8,20 @@ import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.ThreatLevel
 import kotlinx.coroutines.CancellationException
 
-/** [score]: the grade, null when the brain is unavailable or still on its way ([brainPending]). The three headlines come from the other tabs' parts ([headlines]), so they always agree. */
-data class SummaryPart(val score: TeamScore?, val jobs: List<Job>, val todo: List<Todo>, val brainPending: Boolean = false, val threats: BrainThreats? = null)
+/**
+ * [score]: the grade, null when the brain is unavailable or still on its way ([brainPending]). The three headlines come from the other tabs' parts ([headlines]), so they always agree.
+ * [plans] and [pilot]: "How it wins" and its Easy / Medium / Hard badge, read from the members alone ([winPlans], [pilotLevel]); null pilot for an empty team.
+ */
+data class SummaryPart(
+    val score: TeamScore?, val jobs: List<Job>, val todo: List<Todo>, val brainPending: Boolean = false, val threats: BrainThreats? = null,
+    val plans: List<WinPlan> = emptyList(), val pilot: PilotLevel? = null,
+)
 
 fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     val jobs = teamJobs(input.data, input.slots, input.doubles)
     val todo = leftToDo(input.data, input.rosterIds, input.slots)
+    val plans = winPlans(input.data, input.slots, input.doubles)
+    val pilot = pilotLevel(input.data, input.slots, input.doubles)
     checkCancel()
     val score = try {
         input.brain?.score(input.slots)
@@ -22,7 +30,7 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     } catch (e: Exception) {
         null // the grade is unavailable; what the team brings and what is left still show
     }
-    return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource())
+    return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource(), plans, pilot)
 }
 
 /** One tab in a word and a sentence; [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */
