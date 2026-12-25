@@ -79,7 +79,7 @@ class FewerTapsScanTest {
     /** Opening it must not land halfway down: the order may change only before a finger scrolls, and then it goes to the top. */
     @Test fun theTeamPickerOpensAtTheTop() {
         val s = src("feature/teams/page/PokemonPicker.kt")
-        assertTrue("DragInteraction.Start" in s && "fitsShown = fitsReady; list.scrollToItem(0)" in s)
+        assertTrue("DragInteraction.Start" in s && "LaunchedEffect(rows.firstOrNull()?.id) { if (!touched) list.scrollToItem(0) }" in s)
     }
 
     @Test fun calcPickersOfferYourTeams() {

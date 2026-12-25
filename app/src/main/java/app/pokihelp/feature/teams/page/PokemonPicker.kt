@@ -192,7 +192,7 @@ internal fun PokemonPicker(
     var touched by remember { mutableStateOf(false) }
     LaunchedEffect(list) { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) touched = true } }
     LaunchedEffect(fitsReady) {
-        if (fitsReady != null && !touched) { fitsShown = fitsReady; list.scrollToItem(0) }
+        if (fitsReady != null && !touched) fitsShown = fitsReady
     }
     val fitsScoring = fitsStillScoring(fits, fitsDone)
 
@@ -210,6 +210,8 @@ internal fun PokemonPicker(
     val found = remember(pool, numbers, parsed, typeNames, mine, owned) { pickRows(pool, numbers, parsed, types, if (mine) owned else null) }
     val hidden = if (order == PickSort.WIN_RATE && counted != null && !unrated) found.count { it.id !in numbers } else 0
     val rows = if (hidden > 0) found.filter { it.id in numbers } else found
+    // After the rows are in their new order (not before: a scroll asked for earlier lands on the old first row again).
+    LaunchedEffect(rows.firstOrNull()?.id) { if (!touched) list.scrollToItem(0) }
 
     val goodShown = if (LocalNarrowWindow.current) 1 else 2 // plus a warning: a row stays short on a small phone
     val moveOn = parsed.filters.filter(FilterGroup.MOVE::has)
