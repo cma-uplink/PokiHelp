@@ -6,6 +6,7 @@ import app.pokihelp.core.data.CollectionState
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.BestSixOptions
@@ -199,5 +200,107 @@ class BestSixViewModelTest {
         val vm = vm(broken)
         vm.build()
         assertEquals(BestSixState.Failed, withTimeout(5_000) { vm.state.first { it == BestSixState.Failed } })
+    }
+
+    // Best 6 controls (spec 2026-12-25 idea 4): Leave out, Must have and "Skip the 10 most used".
+    private val top12 = listOf("incineroar", "garchomp", "rillaboom", "amoonguss", "kingambit", "sneasler", "whimsicott", "dragonite", "gholdengo", "pelipper", "archaludon", "sinistcha")
+
+    @Test fun buildPassesLeaveOutTopTenAndMustHave() = runBlocking {
+        val slow = Slow(stub).apply { release.countDown() }
+        val vm = BestSixViewModel(flowOf(slow), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), usageIds = flowOf(top12), initialAnchor = "garchomp")
+        vm.toggleLeaveOut("tyranitar")
+        vm.toggleLeaveOut("rillaboom")
+        vm.toggleMustHave("amoonguss")
+        vm.setSkipTop(true)
+        assertEquals(listOf("tyranitar", "rillaboom"), vm.leaveOut.value)
+        assertEquals(listOf("amoonguss"), vm.mustHave.value)
+        assertEquals(true, vm.skipTop.value)
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        // exclude = leave out + top 10 - must have - anchor: the anchor and the must-have are never left out, 11th and 12th stay in.
+        val expected = (setOf("tyranitar", "rillaboom") + top12.take(10)) - setOf("amoonguss", "garchomp")
+        assertEquals(expected, slow.options?.exclude)
+        assertEquals(setOf("amoonguss"), slow.options?.mustInclude)
+        assertEquals("garchomp", slow.options?.anchor)
+        // Switch off: only the leave-outs.
+        vm.setSkipTop(false)
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(setOf("tyranitar", "rillaboom"), slow.options?.exclude)
+    }
+
+    @Test fun excludeNeverHoldsTheMegaAnchorsTeamSpecies() {
+        val baseOf = { id: String -> if (id == "charizardmegay") "charizard" else id }
+        assertEquals(setOf("incineroar"), bestSixExclude(listOf("incineroar"), true, listOf("charizard"), emptyList(), "charizardmegay", baseOf))
+        assertEquals(emptySet<String>(), bestSixExclude(emptyList(), false, top12, emptyList(), null))
+    }
+
+    @Test fun mustHaveCapsAtFiveAndNeverTheAnchor() = runBlocking {
+        val vm = BestSixViewModel(flowOf(stub), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), initialAnchor = "garchomp")
+        vm.toggleMustHave("garchomp")
+        assertEquals(emptyList<String>(), vm.mustHave.value)
+        top12.filter { it != "garchomp" }.take(7).forEach(vm::toggleMustHave)
+        assertEquals(MUST_HAVE_MAX, vm.mustHave.value.size)
+        assertEquals(5, MUST_HAVE_MAX)
+        assertEquals(listOf("incineroar", "rillaboom", "amoonguss", "kingambit", "sneasler"), vm.mustHave.value)
+        // A tap on a chosen one takes it off again.
+        vm.toggleMustHave("incineroar")
+        assertEquals(listOf("rillaboom", "amoonguss", "kingambit", "sneasler"), vm.mustHave.value)
+    }
+
+    @Test fun leaveOutAndMustHaveNeverHoldTheSamePokemon() = runBlocking {
+        val vm = vm(stub)
+        vm.toggleLeaveOut("incineroar")
+        vm.toggleMustHave("incineroar")
+        assertEquals(emptyList<String>(), vm.leaveOut.value)
+        assertEquals(listOf("incineroar"), vm.mustHave.value)
+        vm.toggleLeaveOut("incineroar")
+        assertEquals(listOf("incineroar"), vm.leaveOut.value)
+        assertEquals(emptyList<String>(), vm.mustHave.value)
+    }
+
+    @Test fun aNewAnchorLeavesTheMustHaves() = runBlocking {
+        val vm = vm(stub)
+        vm.toggleMustHave("incineroar")
+        vm.toggleLeaveOut("garchomp")
+        vm.setAnchor("incineroar")
+        assertEquals(emptyList<String>(), vm.mustHave.value)
+        vm.setAnchor("garchomp")
+        assertEquals(emptyList<String>(), vm.leaveOut.value)
+    }
+
+    @Test fun rebuildsAddToTheChoices() = runBlocking {
+        val slow = Slow(stub).apply { release.countDown() }
+        val vm = BestSixViewModel(flowOf(slow), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore()), usageIds = flowOf(top12))
+        vm.toggleLeaveOut("tyranitar")
+        vm.toggleMustHave("amoonguss")
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        vm.rebuildWithout(setOf("rillaboom"))
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(setOf("tyranitar", "rillaboom"), slow.options?.exclude)
+        assertEquals(setOf("amoonguss"), slow.options?.mustInclude)
+        // Keep… keeps the must-haves too.
+        vm.rebuildKeeping(setOf("incineroar"))
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(setOf("incineroar", "amoonguss"), slow.options?.mustInclude)
+        assertEquals(setOf("tyranitar", "rillaboom"), slow.options?.exclude)
+    }
+
+    @Test fun topUsageIdsMapsMegasToTheirTeamSpecies() {
+        val format = MetaFixtures.format(
+            MetaFixtures.mon("garchomp", 3, 0.2),
+            MetaFixtures.mon("charizardmegay", 1, 0.4, base = "charizard"),
+            MetaFixtures.mon("charizard", 2, 0.3),
+            MetaFixtures.mon("kangaskhanmega", 4, 0.1), // no base field (live ranks): the lookup maps it
+            MetaFixtures.mon("incineroar", 5, 0.1),
+        )
+        val baseOf = { id: String -> if (id == "kangaskhanmega") "kangaskhan" else id }
+        assertEquals(listOf("charizard", "garchomp", "kangaskhan", "incineroar"), topUsageIds(format, baseOf))
+        assertEquals(listOf("charizard", "garchomp"), topUsageIds(format, baseOf, n = 2))
+        assertEquals(emptyList<String>(), topUsageIds(null, baseOf))
+        // The real lookup: a Mega form's team species.
+        assertEquals("charizard", teamSpeciesOf(data, "charizardmegay"))
+        assertEquals("garchomp", teamSpeciesOf(data, "garchomp"))
     }
 }
