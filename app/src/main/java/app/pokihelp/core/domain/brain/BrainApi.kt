@@ -64,6 +64,12 @@ enum class Role(val label: String) {
     PHYSICAL("Physical attacker"), SPECIAL("Special attacker"), SUPPORT("Support"),
 }
 
+/** The label inside a sentence ("Brings spread moves"): move and ability names keep their capitals, plain words do not. */
+val Role.inSentence: String get() = when (this) {
+    Role.FAKE_OUT, Role.INTIMIDATE, Role.TAILWIND, Role.TRICK_ROOM -> label
+    else -> label.lowercase()
+}
+
 enum class BuildSource { OWNED_BUILD, TEAM_SLOT, PROPOSED }
 
 /** A Pokémon with a concrete build. [buildLabel]: the owned build's label, or null. */

@@ -28,7 +28,9 @@ class TeamJobsTest {
         assertEquals("Clefable has no attacking move", j.note)
         val two = jobs(team.map { if (it.speciesId == "whimsicott") mon("whimsicott", "tailwind", "protect", "encore", "taunt") else it }).getValue(JobKind.ATTACKS)
         assertEquals("Whimsicott and Clefable have no attacking move", two.note)
-        assertEquals(JobStatus.DONE, jobs(six(mon("kingambit", "suckerpunch", "protect", "ironhead", "kowtowcleave"))).getValue(JobKind.ATTACKS).status)
+        val done = jobs(six(mon("kingambit", "suckerpunch", "protect", "ironhead", "kowtowcleave"))).getValue(JobKind.ATTACKS)
+        assertEquals(JobStatus.DONE, done.status)
+        assertEquals("All six have an attacking move.", done.note)
         assertNull(jobs(fast).get(JobKind.ATTACKS)) // shown only once six are filled
         assertNull(jobs(team.take(5) + TeamSlot()).get(JobKind.ATTACKS))
         // A free move place could still hold an attack: Not yet, never Missing.
@@ -40,6 +42,7 @@ class TeamJobsTest {
     @Test fun trickRoomAnswer() {
         val none = jobs(fast.map { if (it.speciesId == "whimsicott") mon("whimsicott", "moonblast", "protect", "tailwind", "helpinghand") else it }).getValue(JobKind.TRICK_ROOM_ANSWER)
         assertEquals(JobStatus.MISSING, none.status) // zeroSlowIsMissing
+        assertEquals("Taunt, Imprison, your own Trick Room or two slow Pokémon answer it.", none.note)
         val one = jobs(fast + mon("kingambit", "suckerpunch", "protect", "ironhead", "kowtowcleave")).getValue(JobKind.TRICK_ROOM_ANSWER)
         assertEquals(JobStatus.PARTLY, one.status) // oneSlowIsPartly
         val two = jobs(fast + mon("kingambit", "suckerpunch", "protect", "ironhead", "kowtowcleave") + mon("torkoal", "eruption", "protect", "earthpower", "yawn")).getValue(JobKind.TRICK_ROOM_ANSWER)

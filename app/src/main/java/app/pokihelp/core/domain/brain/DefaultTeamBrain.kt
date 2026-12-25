@@ -168,7 +168,7 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         val fast = m.form.baseStats.spe >= ANCHOR_FAST
         val strengths = buildList {
             val jobs = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.TAILWIND, Role.TRICK_ROOM, Role.REDIRECTION, Role.SPREAD, Role.PRIORITY).filter { it in m.roles }
-            if (jobs.isNotEmpty()) add(Reason("anchor:roles", "Brings ${inWords(jobs.take(3).map { it.label })}", 0.0, Tone.GOOD))
+            if (jobs.isNotEmpty()) add(Reason("anchor:roles", "Brings ${inWords(jobs.take(3).map { it.inSentence })}", 0.0, Tone.GOOD))
             if (!threatSource.fromTeams && !threatSource.isSample) {
                 val place = allThreats.indexOfFirst { s -> s.speciesId?.let { anchorTarget(data, it)?.speciesId } == species.id }
                 if (place >= 0) add(Reason("anchor:usage", "#${place + 1} in use", 0.0, Tone.GOOD))
@@ -218,7 +218,7 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
             if (wins > 0) add(Reason("solo:threats", "Beats $wins of ${threats.size} threats (${threatSource.short})", wins.toDouble(), Tone.GOOD))
         }
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).filter { it in m.roles }
-        if (roles.isNotEmpty()) add(Reason("solo:roles", "Brings ${roles.joinToString(" and ") { it.label }}", 0.0, Tone.GOOD))
+        if (roles.isNotEmpty()) add(Reason("solo:roles", "Brings ${roles.joinToString(" and ") { it.inSentence }}", 0.0, Tone.GOOD))
         add(Reason("solo:bst", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO))
     }.take(3)
 }

@@ -140,7 +140,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
             if (pick == null && idle) BuildAroundRow { choosing = true }
             when {
                 // Once a team is built (or a profile fills the page) the big empty state would push it down: one line says where the six came from.
-                count == 0 && (!idle || pick != null) -> ReasonLine(Reason("none-marked", NO_OWNED_LINE))
+                count == 0 && (!idle || pick != null) -> ReasonLine(Reason("none-marked", noOwnedLine(pick != null)))
                 count == 0 -> EmptyState(BittoPose.Searching, NO_OWNED_TITLE, NO_OWNED_BODY) {
                     PixelButton("My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary, spokenText = "Open My Pokémon")
                 }
@@ -192,6 +192,10 @@ private const val BEST_SIX_INTRO = "Builds the strongest team from the Pokémon 
 internal const val NO_OWNED_TITLE = "No Pokémon marked yet"
 internal const val NO_OWNED_BODY = "Build team picks from all Pokémon for now. Mark the ones you have to build from them."
 internal const val NO_OWNED_LINE = "No Pokémon marked, so all six come from all Pokémon."
+internal const val NO_OWNED_AROUND_LINE = "No Pokémon marked, so its partners come from all Pokémon."
+
+/** The no-owned note: with an anchor the user chose one Pokémon, so only the partners come from all Pokémon. */
+internal fun noOwnedLine(around: Boolean) = if (around) NO_OWNED_AROUND_LINE else NO_OWNED_LINE
 
 /** Where Best 6 is, from the view model's state. */
 internal enum class BestSixPhase { IDLE, RUNNING, DONE, FAILED }

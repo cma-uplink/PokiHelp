@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0
+
+- Build around a Pokémon: pick your favourite and Best 6 builds the team around it. It shows what it brings, what to watch out for and what partners should bring, then picks partners that cover its weak spots. Each partner says why it was picked. The team saves as "Built around <name>".
+- Open it from Best 6 ("Build around a Pokémon") or from any Pokémon page: Stats tab, "Build a team around it".
+- Team Summary has two new checks: "Every Pokémon attacks" and, in doubles, "Answer to Trick Room" (two slow Pokémon, Taunt, Imprison or your own Trick Room).
+- The Protect check no longer asks Choice item and Assault Vest holders to carry Protect.
+- Fits my team: a Pokémon often used with your team says "Often teamed with <name>" and sorts a little higher.
+
 ## 0.26.1
 
 - Best 6: with no Pokémon marked, it now says Build team picks from all Pokémon, and the "Only my Pokémon" switch waits until you mark some.

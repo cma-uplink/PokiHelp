@@ -244,7 +244,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         // A free move place can still take an attack: "Not yet", never "Missing".
         val (open, full) = none.partition { m -> m.slot.moves.any { it == null } }
         return when {
-            none.isEmpty() -> Job(JobKind.ATTACKS, JobStatus.DONE)
+            none.isEmpty() -> Job(JobKind.ATTACKS, JobStatus.DONE, note = "All six have an attacking move.")
             full.isEmpty() -> Job(JobKind.ATTACKS, JobStatus.NOT_YET, note = "${nameList(open.map { it.name })} ${if (open.size == 1) "has" else "have"} a free move for an attack.")
             else -> Job(JobKind.ATTACKS, JobStatus.MISSING, note = "${nameList(full.map { it.name })} ${if (full.size == 1) "has" else "have"} no attacking move")
         }
@@ -260,7 +260,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
             answers.isNotEmpty() || slow.size >= 2 -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.DONE, answers + slowLine)
             slow.size == 1 -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.PARTLY, blunt + slowLine, "Only one of yours is slow.")
             blunt.isNotEmpty() -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.PARTLY, blunt, "These only slow it down for a turn.")
-            else -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.MISSING)
+            else -> Job(JobKind.TRICK_ROOM_ANSWER, JobStatus.MISSING, note = TR_MISSING_NOTE)
         }
     }
 
@@ -291,3 +291,6 @@ private val PREFERRED = listOf(
 
 /** Speed control that reaches a whole side: Tailwind, Trick Room and the spread drops. Anything else slows one foe at a time. */
 private val WHOLE_SIDE_SPEED = setOf("tailwind", "trickroom", "icywind", "electroweb", "bulldoze")
+
+/** What answers Trick Room, said when a team has none of it. */
+internal const val TR_MISSING_NOTE = "Taunt, Imprison, your own Trick Room or two slow Pokémon answer it."
