@@ -240,6 +240,12 @@ object PixelIcons {
             "######......", "######......", "............", "###.........", "###.........")
     }
 
+    /** What's new (Home's top bar): a bell, drawn 2 art px thick like search. */
+    val bell by lazy {
+        b("bell", ".....#.....", "...#####...", "..#.....#..", "..#.....#..", "..#.....#..", "..#.....#..",
+            ".#.......#.", "#.........#", "###########", "...........", "...........", "....###....")
+    }
+
     /** Action glyphs with their own colour: [PixelIcon] skips the tint for these (keeping only its alpha). */
     internal val coloured: List<ImageVector> by lazy {
         listOf(starFilled, calc, compare, swap, refresh, restore, copy, cross, plus, minus, info, check, warn, warnDouble, shield, shieldDouble, immune)
@@ -262,7 +268,7 @@ object PixelIcons {
             "cross" to cross, "info" to info, "gift" to gift, "bolt" to bolt, "chevronDown" to chevronDown,
             "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown, "download" to download, "refresh" to refresh, "restore" to restore, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
             "user" to user, "news" to news, "trophy" to trophy, "flame" to flame, "cloudOff" to cloudOff,
-            "copy" to copy, "calendar" to calendar, "card" to card, "shield" to shield, "clock" to clock, "bars" to bars,
+            "copy" to copy, "calendar" to calendar, "card" to card, "shield" to shield, "clock" to clock, "bars" to bars, "bell" to bell,
             "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune,
         )
     }

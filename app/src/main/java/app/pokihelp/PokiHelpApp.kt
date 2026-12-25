@@ -4,6 +4,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import app.pokihelp.core.data.whatsNewSeenAtStart
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.art.TypeIcons
 import android.app.Activity
@@ -33,6 +35,11 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory, Configuration.P
         container.appScope.launch(Dispatchers.IO) { runCatching { container.repository.load() } }
         // The after-update notice compares against this, so a downgrade or reinstall never posts one.
         versionBefore = container.appScope.async { container.preferences.swapLastSeenVersion(BuildConfig.VERSION_CODE) }
+        // What's new: a first install counts this version's notes as seen; an update from before the bell keeps its dot.
+        container.appScope.launch {
+            val prefs = container.preferences
+            whatsNewSeenAtStart(prefs.whatsNewSeen.first(), BuildConfig.VERSION_NAME, versionBefore.await())?.let { prefs.setWhatsNewSeen(it) }
+        }
         // Painted before the first list needs them, so scrolling never paints one.
         container.appScope.launch(Dispatchers.Default) { TypeIcons.warm(resources.displayMetrics.density, ChipSize.entries.map { it.symbol.value }) }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

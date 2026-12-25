@@ -205,6 +205,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.pokihelp.feature.update.UpdateDialogHost
+import app.pokihelp.BuildConfig
+import app.pokihelp.core.data.whatsNewDot
+import app.pokihelp.feature.home.WhatsNewBell
+import app.pokihelp.feature.home.WhatsNewHost
+import app.pokihelp.feature.settings.rememberIssueOpener
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.feature.update.rememberUpdateDialogRequests
 import androidx.compose.ui.semantics.heading
@@ -434,6 +439,9 @@ fun PokiHelpAppUi(
     SideEffect { if (step != null) onFirstRunKnown() }
     val externalNav = shouldHandleExternalNav(step)
     val snackbar = remember { SnackbarHostState() }
+    // What's new: the bell's dot until this version's notes are opened (seeded at app start, see PokiHelpApp).
+    val whatsNewSeen by prefs.whatsNewSeen.collectAsStateWithLifecycle(null)
+    var whatsNewOpen by rememberSaveable { mutableStateOf(false) }
     // The Scaffold body between the bars, in window px: the backdrop pins its sky and ground to it.
     val scope = rememberCoroutineScope()
     // Detail's "Open in calc" hands the species to the Calc tab, which may not be composed yet.
@@ -565,6 +573,8 @@ fun PokiHelpAppUi(
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                        whatsNewDot = whatsNewDot(BuildConfig.VERSION_NAME, whatsNewSeen),
+                        onWhatsNew = { whatsNewOpen = true; scope.launch { prefs.setWhatsNewSeen(BuildConfig.VERSION_NAME) } },
                         foldTitles = tabs.map { it.title }, help = topBarHelp.current, more = topBarMore.current,
                         // A tab a handoff pushed on top (Open in calc...) shows a back arrow to the screen it came from.
                         onBack = if (isPushedTabCopy(route, nav.previousBackStackEntry?.destination?.route, tabRoutes)) {
@@ -941,6 +951,9 @@ fun PokiHelpAppUi(
             if (!firstRun) data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
             // Never over first run; it opens on its own only once the data is ready, and at most once per launch.
             if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready)
+            // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
+            val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
+            if (!firstRun && whatsNewOpen) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue) { whatsNewOpen = false }
           } } }
         }
     }
@@ -993,7 +1006,7 @@ internal object TopBarGeometry {
     fun spacer(pad: Float, inset: Float = BAR_INSET) = maxOf(0f, pad - inset - M3_END)
     /** The title row puts 8dp between the title and the pill. */
     const val Spacing_SM = 8f
-    /** The title, the pill (in the title slot, not an action) and [actions] 48dp targets: two at most (search with Settings, "?" or More). */
+    /** The title, the pill (in the title slot, not an action) and [actions] 48dp targets: three at most (Home: search, the bell and Settings). */
     fun width(pad: Float, titleDp: Float, pillLabelDp: Float, actions: Int, chevron: Boolean = true) =
         TITLE_START + titleDp + Spacing_SM + pill(pillLabelDp, chevron) + TITLE_SPARE + actions * TARGET + spacer(pad) + M3_END
 }
@@ -1004,9 +1017,13 @@ internal class TopBarSpec(val titleDp: Float, val actions: Int)
 /** The five top-level tabs, in the order of the bar. */
 internal enum class BarTab { Home, Dex, Calc, Teams, Meta }
 
-/** What a tab's bar shows as actions: Home search and Settings, Teams search and More, any other tab search and (when its screen has help) "?"; never more than two besides More. */
-internal fun barActions(tab: BarTab, help: Boolean = true): List<String> = when (tab) {
-    BarTab.Home -> listOf("search", "settings")
+/**
+ * What a tab's bar shows as actions: Home search, the what's-new bell and Settings, Teams search and More, any other tab search
+ * and (when its screen has help) "?"; never more than two besides More and the bell. A [pushed] copy of Home (it has the back
+ * arrow) leaves the bell to the Home tab itself, so it still fits a 320dp bar.
+ */
+internal fun barActions(tab: BarTab, help: Boolean = true, pushed: Boolean = false): List<String> = when (tab) {
+    BarTab.Home -> listOfNotNull("search", "whatsNew".takeUnless { pushed }, "settings")
     BarTab.Teams -> listOf("search", "more")
     else -> listOfNotNull("help".takeIf { help }, "search")
 }
@@ -1016,7 +1033,10 @@ internal fun barActions(tab: BarTab, help: Boolean = true): List<String> = when 
  * [backOn] is the tab drawn as a pushed copy (a handoff put it on top): its back arrow is one more 48dp target.
  */
 internal fun topBarSpecs(tabTitles: List<String>, backOn: BarTab? = null, titleDp: (String) -> Float): List<TopBarSpec> =
-    tabTitles.mapIndexed { i, t -> TopBarSpec(titleDp(t), barActions(BarTab.entries[i]).size + (if (BarTab.entries[i] == backOn) 1 else 0)) }
+    tabTitles.mapIndexed { i, t ->
+        val pushed = BarTab.entries[i] == backOn
+        TopBarSpec(titleDp(t), barActions(BarTab.entries[i], pushed = pushed).size + (if (pushed) 1 else 0))
+    }
 
 /** The pill's text and whether it keeps its chevron, chosen once from the tightest bar so every tab reads alike. */
 internal fun pillFor(format: BattleFormat, regulation: String?, pad: Float, availableDp: Float, bars: List<TopBarSpec>, labelDp: (String) -> Float): Pair<String, Boolean> {
@@ -1044,6 +1064,8 @@ private fun MainTopBar(
     title: String, format: BattleFormat, regulation: String?,
     onSearch: () -> Unit, barTab: BarTab, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
     foldTitles: List<String>, // every tab's title, Home first: the pill is chosen from the tightest bar
+    whatsNewDot: Boolean = false, // Home's bell: this version's notes are not opened yet
+    onWhatsNew: () -> Unit = {},
     help: HelpTopic? = null,
     more: MoreAction? = null,
     onBack: (() -> Unit)? = null, // set on a pushed tab copy: draws the back arrow, counted as one more 48dp target
@@ -1063,7 +1085,7 @@ private fun MainTopBar(
         val (pillText, chevron) = remember(format, regulation, pad, maxWidth, bars, type, density, measurer) {
             pillFor(format, regulation, pad.value, maxWidth.value, bars) { textWidth(it, type.label).value }
         }
-        val drawn = barActions(barTab, help = help != null) // what this bar draws: the one list the width model counts
+        val drawn = barActions(barTab, help = help != null, pushed = onBack != null) // what this bar draws: the one list the width model counts
         PixelTopAppBar(
             title = title, help = help.takeIf { "help" in drawn },
             navigationIcon = onBack?.let { back ->
@@ -1089,6 +1111,8 @@ private fun MainTopBar(
             },
             actions = {
                 if ("search" in drawn) PixelIconButton(PixelIcons.search, "Search", onSearch, boxed = false)
+                // Home only: the bell opens this version's notes; its dot shows until they are opened.
+                if ("whatsNew" in drawn) WhatsNewBell(whatsNewDot, onWhatsNew)
                 // Home only: Settings (the sliders glyph) opens Settings.
                 if ("settings" in drawn) PixelIconButton(PixelIcons.settings, "Settings", onSettings, boxed = false)
                 // Teams only, once the screen has said what its menu holds.

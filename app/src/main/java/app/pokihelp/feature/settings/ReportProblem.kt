@@ -5,11 +5,13 @@ import java.net.URLEncoder
 internal const val ISSUES_URL = "https://github.com/cma-uplink/PokiHelp/issues/new"
 
 /**
- * A new GitHub issue for Bitto, prefilled with the app version, Android version and device model only (no personal data).
+ * A new GitHub issue, prefilled with the app version, Android version and device model only (no personal data).
  * The user reads and sends it in the browser.
  */
-fun reportProblemUrl(appVersion: String, androidVersion: String, sdk: Int, device: String): String {
-    val body = """
+fun reportProblemUrl(appVersion: String, androidVersion: String, sdk: Int, device: String): String =
+    "$ISSUES_URL?body=${enc(problemBody(appVersion, androidVersion, sdk, device))}"
+
+private fun problemBody(appVersion: String, androidVersion: String, sdk: Int, device: String): String = """
         |**What happened?**
         |
         |
@@ -24,7 +26,26 @@ fun reportProblemUrl(appVersion: String, androidVersion: String, sdk: Int, devic
         |Android: $androidVersion (API $sdk)
         |Device: $device
     """.trimMargin()
-    return "$ISSUES_URL?body=${enc(body)}"
+
+/** The three choices of the feedback sheet, each with the title prefix its GitHub issue starts with. */
+enum class FeedbackKind(val label: String, val titlePrefix: String) {
+    PROBLEM("Problem", "[Problem] "),
+    IDEA("Idea", "[Idea] "),
+    LOVE_IT("Love it", "[Love it] "),
+}
+
+/**
+ * A new GitHub issue for one feedback choice: the title starts with its prefix and the body ends with the app version. A
+ * problem also carries the Android version and phone model, as [reportProblemUrl] does; nothing personal, and the person
+ * reads and sends it in the browser.
+ */
+fun feedbackUrl(kind: FeedbackKind, appVersion: String, androidVersion: String, sdk: Int, device: String): String {
+    val body = when (kind) {
+        FeedbackKind.PROBLEM -> problemBody(appVersion, androidVersion, sdk, device)
+        FeedbackKind.IDEA -> "**What would you like the app to do?**\n\n\n**How would it help you?**\n\n\n---\nApp version: $appVersion"
+        FeedbackKind.LOVE_IT -> "**What do you like?**\n\n\n---\nApp version: $appVersion"
+    }
+    return "$ISSUES_URL?title=${enc(kind.titlePrefix)}&body=${enc(body)}"
 }
 
 // URLEncoder writes spaces as "+", which GitHub would show literally in the body.
