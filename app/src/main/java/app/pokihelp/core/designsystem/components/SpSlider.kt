@@ -82,7 +82,7 @@ private fun SpNumberBox(label: String, value: Int, max: Int, onValueChange: (Int
     // Dragging the slider (or the caller keeping a smaller number for the budget) shows here; while typing, an empty box stays empty.
     LaunchedEffect(value, focused) { if (!focused || spTyped(field.text, max) != null) field = TextFieldValue(value.toString(), if (focused) TextRange(value.toString().length) else TextRange.Zero) }
     Box(
-        Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clickable(MutableInteractionSource(), null) { focus.requestFocus() },
+        Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clickable(remember { MutableInteractionSource() }, null) { focus.requestFocus() },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.widthIn(min = 40.dp).heightIn(min = 32.dp).pixelSurface(
