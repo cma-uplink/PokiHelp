@@ -104,7 +104,7 @@ class TeamScorerTest {
         val s = b.score(six(mon("torkoal", ability = "drought"), mon("pelipper", ability = "drizzle")))
         val f = part(s, Part.FIELD)
         assertEquals(3.5 - 7.0 / 3, f.points, 1e-9)
-        assertEquals("Drought and Drizzle cancel each other", f.reasons.single { it.tone == Tone.BAD }.text)
+        assertEquals("Sun and rain setters fight each other", f.reasons.single { it.tone == Tone.BAD }.text)
         val sunUsed = b.score(six(mon("torkoal", "heatwave", ability = "drought"), mon("venusaur", "leafstorm", ability = "chlorophyll")))
         // users: Torkoal 0.5 (Fire STAB), Venusaur 1.0 -> + min(3.5, 1.75 * 1.5)
         assertEquals(3.5 + 1.75 * 1.5, part(sunUsed, Part.FIELD).points, 1e-9)

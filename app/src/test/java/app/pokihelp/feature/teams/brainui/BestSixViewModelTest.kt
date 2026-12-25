@@ -441,7 +441,7 @@ class BestSixViewModelTest {
                 assertEquals(p.speciesId, 1, slots.count { it.item in stones }) // the anchor's stone, no second Mega
                 assertTrue(p.speciesId != "incineroar")
             }
-            assertEquals(picks.sortedByDescending { it.change }, picks)
+            assertEquals(picks.sortedByDescending { it.change + it.rank }, picks) // the change moved by the pick's fit with the team
         }
     }
 }
