@@ -69,11 +69,17 @@ class Member(
     val bulk: Double = stats.hp * (stats.def + stats.spd) / 2.0 / 1000.0
     val frail: Boolean get() = bulk < 14
     val bulky: Boolean get() = bulk >= 22
-    val slow: Boolean get() = form.baseStats.spe <= SLOW_BASE_SPEED
+    /** It holds an Iron Ball: half Speed, and grounded (Ground moves hit a Flying type or a Levitate user). */
+    val ironBall: Boolean get() = slot.item == IRON_BALL
+    /** Base Speed as the speed plan reads it: the battle form's, halved by an Iron Ball. */
+    val planSpeed: Int get() = if (ironBall) form.baseStats.spe / 2 else form.baseStats.spe
+    val slow: Boolean get() = planSpeed <= SLOW_BASE_SPEED
     val scarf: Boolean get() = slot.item == "choicescarf"
-    /** Speed in battle: Choice Scarf counted. */
-    val speed: Int = effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf"))
-    val grounded: Boolean get() = "Flying" !in form.types && ability != "levitate"
+    /** Speed in battle: Choice Scarf and Iron Ball counted. */
+    val speed: Int = effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf", ironBall = slot.item == IRON_BALL))
+    val grounded: Boolean get() = ironBall || "Flying" !in form.types && ability != "levitate"
+    /** Flying type or Levitate: only an Iron Ball grounds it. */
+    val airborne: Boolean get() = "Flying" in form.types || ability == "levitate"
     val effectiveBst: Int = form.baseStats.total + (POWER_BONUS[ability] ?: 0)
     /** Effective BST as its base form (for a second Mega Stone holder, whose stone is wasted). */
     val baseEffectiveBst: Int = species.baseStats.total + (POWER_BONUS[battleAbility(slot, species)] ?: 0)

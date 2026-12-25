@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.damage.WEATHER_NEGATE
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
@@ -429,8 +430,12 @@ class BuildAdvisor(
 
     private fun abilityValue(id: String, moveIds: Set<String>, needs: TeamNeeds, form: Species): Pair<Double, String> {
         val name = data.abilitiesById[id]?.name ?: id
+        // Cloud Nine and Air Lock cancel the team's own weather; a second weather fights it (owner 2026-12-25).
+        val weathers = needs.setters.filter { it.weather }
+        if (id in WEATHER_NEGATE && weathers.isNotEmpty()) return -10.0 to "$name would cancel your ${weathers.first().label}"
         FIELD_SETTER_ABILITIES[id]?.let { f ->
             if (!f.weather) return 8.0 to "$name: sets ${f.label} on entry"
+            if (needs.abilitySetters.any { it.weather && it != f }) return -10.0 to "$name would fight your weather"
             val users = needs.fieldUsers.getValue(f)
             return if (users.isNotEmpty()) 9.0 to "$name: sets ${f.label} for ${users.joinToString(", ") { it.name }}" else 5.0 to "$name: sets ${f.label} on entry"
         }

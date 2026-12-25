@@ -28,6 +28,9 @@ const val SCARF_CREDIT = 0.3
 /** Base Speed at or below this is a slow member (Trick Room). */
 const val SLOW_BASE_SPEED = 60
 
+/** Halves Speed and grounds its holder (the calc reads the same item id). */
+const val IRON_BALL = "ironball"
+
 enum class FieldKind(val label: String, val weather: Boolean) {
     SUN("sun", true), RAIN("rain", true), SAND("sand", true), SNOW("snow", true),
     ELECTRIC("Electric Terrain", false), GRASSY("Grassy Terrain", false), PSYCHIC("Psychic Terrain", false), MISTY("Misty Terrain", false),

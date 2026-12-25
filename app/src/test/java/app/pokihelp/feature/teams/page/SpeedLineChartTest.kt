@@ -117,7 +117,7 @@ class SpeedLineChartTest {
 
     @Test fun talkBackReadsTheOrderOnce() {
         assertEquals(
-            "Speed line, moves first to last: Garchomp 169, Venusaur 132 (foe), Basculegion 130 (foe), Snorlax 75, Torkoal 36. You move first in 2 of 6 pairs.",
+            "Speed line, moves first to last: Garchomp 169, Venusaur 132 (foe), Basculegion-M 130 (foe), Snorlax 75, Torkoal 36. You move first in 2 of 6 pairs.",
             speedLineSpoken(six, trickRoom = false),
         )
         val tr = speedLineSpoken(rows(listOf(garchomp), emptyList(), SpeedSwitches(trickRoom = true)), trickRoom = true)
