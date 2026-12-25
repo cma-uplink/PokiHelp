@@ -59,7 +59,12 @@ const val BATTLE_DATA_BASE = "https://championsbattledata.com/api"
 private const val HOUR_MS = 60 * 60 * 1000L
 private const val FRESH_MS = 24 * HOUR_MS
 private const val USABLE_MS = 7 * 24 * HOUR_MS
-private const val MAX_BACKOFF_MS = 24 * HOUR_MS
+/**
+ * After a failed request: 10 min, then 20, 40, 80, at most 2 h. A blip at start (no signal yet, the site briefly down) used to
+ * wait hours on the Smogon fallback; a tap on Check now skips the wait ([liveRankings] force).
+ */
+private const val BACKOFF_BASE_MS = 10 * 60 * 1000L
+private const val MAX_BACKOFF_MS = 2 * HOUR_MS
 private const val FUTURE_SLACK_MS = HOUR_MS // phone clocks run a little off
 private const val MAX_PARALLEL = 4
 private const val MAX_UNKNOWN = 0.2
@@ -177,10 +182,10 @@ class BattleDataSource(
     /** For screens; no production caller yet (Task 2 and later read [liveRankings] through MetaRepository). */
     suspend fun rankings(doubles: Boolean): UsageFormat? = liveRankings(doubles)?.format
 
-    suspend fun liveRankings(doubles: Boolean): LiveRankings? {
+    suspend fun liveRankings(doubles: Boolean, force: Boolean = false): LiveRankings? {
         val data = gameData() ?: return null
         val format = apiFormat(doubles)
-        return cachedOrFetched("rankings-${format.lowercase()}", "$baseUrl/rankings?format=$format") { text, _ -> live(text, data, format) }
+        return cachedOrFetched("rankings-${format.lowercase()}", "$baseUrl/rankings?format=$format", force = force) { text, _ -> live(text, data, format) }
     }
 
     /** [text] as live rankings for [format], or null when it is for another format, broken, or built too long ago or ahead. */
@@ -211,18 +216,18 @@ class BattleDataSource(
         return if (clock() - at in 0 until USABLE_MS) live(text, data, apiFormat(doubles))?.format else null
     }
 
-    private suspend fun <T : Any> cachedOrFetched(key: String, url: String, fetch: Boolean = true, map: (String, Long) -> T?): T? =
+    private suspend fun <T : Any> cachedOrFetched(key: String, url: String, fetch: Boolean = true, force: Boolean = false, map: (String, Long) -> T?): T? =
         locks.getOrPut(key) { Mutex() }.withLock {
             val now = clock()
             val cached = read(key)
             val age = cached?.let { now - it.second } ?: -1L // -1: nothing cached
             cached?.takeIf { age in 0 until FRESH_MS }?.let { map(it.first, it.second) }?.let { return@withLock it }
             fun usable() = cached?.takeIf { age in 0 until USABLE_MS }?.let { map(it.first, it.second) }
-            if (!fetch || backingOff(now)) return@withLock usable()
+            if (!fetch || !force && backingOff(now)) return@withLock usable()
             // The permit covers the check, the request and recording a failure, so a request queued behind one that
             // failed sees the back-off and never goes out.
             val got = gate.withPermit {
-                if (backingOff(clock())) return@withPermit null
+                if (!force && backingOff(clock())) return@withPermit null
                 val text = try {
                     fetcher.fetch(url)
                 } catch (e: CancellationException) {
@@ -242,7 +247,7 @@ class BattleDataSource(
     private suspend fun backingOff(now: Long): Boolean = backoffLock.withLock { readBackoff()?.let { waiting(it, now) } == true }
 
     private fun waiting(last: Pair<Long, Int>, now: Long): Boolean {
-        val wait = (HOUR_MS shl (last.second - 1).coerceIn(0, 5)).coerceAtMost(MAX_BACKOFF_MS)
+        val wait = (BACKOFF_BASE_MS shl (last.second - 1).coerceIn(0, 5)).coerceAtMost(MAX_BACKOFF_MS)
         return now - last.first in 0 until wait
     }
 

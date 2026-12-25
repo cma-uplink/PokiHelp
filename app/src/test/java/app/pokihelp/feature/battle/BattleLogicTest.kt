@@ -5,6 +5,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.core.domain.brain.GridSide
 import app.pokihelp.core.domain.brain.MatchVerdict
 import app.pokihelp.core.domain.brain.MetaMatchup
 import app.pokihelp.core.domain.brain.OpponentAnswer
@@ -88,5 +89,13 @@ class BattleLogicTest {
         assertEquals(listOf(1, 2, 4, 5, 0, 3), sortedMatchups(list).map { it.index })
         assertEquals("2 good, 3 even, 1 bad", metaSummary(list))
         assertEquals("0 good, 0 even, 0 bad", metaSummary(emptyList()))
+    }
+
+    @Test fun gridSquareLines() {
+        assertEquals("You: Earthquake 85.2%–100%", gridSideLine(data, "You", GridSide("earthquake", 85.2, 101.4)))
+        assertEquals("They: Wood Hammer 40.0%–47.5%", gridSideLine(data, "They", GridSide("woodhammer", 40.0, 47.5)))
+        assertEquals("They: no damaging move", gridSideLine(data, "They", null))
+        assertEquals("Garchomp, in your 4", gridRowSpoken("Garchomp", picked = true, pickSize = 4))
+        assertEquals("Garchomp", gridRowSpoken("Garchomp", picked = false, pickSize = 4))
     }
 }

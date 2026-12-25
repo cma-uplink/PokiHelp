@@ -23,6 +23,14 @@ class SummaryPartTest {
         TeamSlot(id, ability, item, moves = moves.toList() + List(4 - moves.size) { null })
     private fun Job.text() = who.map { "${it.how}: ${it.names.joinToString(", ")}" }
 
+    @Test fun aMissingPivotSaysWhyItMatters() {
+        val full = List(6) { i -> listOf("salamence" to "intimidate", "garchomp" to null, "rillaboom" to null, "kingambit" to null, "sneasler" to null, "whimsicott" to null)[i] }
+            .map { (id, ab) -> mon(id, "protect", "tackle", "rockslide", "earthquake", ability = ab) }
+        val j = jobs(full).getValue(JobKind.PIVOT)
+        assertEquals(JobStatus.MISSING, j.status)
+        assertEquals("No switching move: one like U-turn would bring Salamence's Intimidate back each time.", j.note)
+    }
+
     @Test fun theHandWorkedTeamsJobs() {
         val j = jobs(handTeam)
         assertEquals(listOf("Tailwind: Whimsicott"), j.getValue(JobKind.SPEED).text())

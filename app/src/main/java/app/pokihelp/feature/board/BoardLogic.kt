@@ -26,10 +26,12 @@ import app.pokihelp.feature.calc.abilityOf
 import app.pokihelp.feature.calc.calcSideFromSlot
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.defenderBattler
+import app.pokihelp.feature.calc.dropBoosts
 import app.pokihelp.feature.calc.koOf
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.teams.threatSide
 import app.pokihelp.feature.teams.usageMon
+import kotlinx.serialization.Serializable
 
 /** A place on the board: two of yours and two foes (Doubles). */
 enum class Spot(val mine: Boolean) {
@@ -46,7 +48,9 @@ enum class Spot(val mine: Boolean) {
  * One Pokémon on the board. [side] is its calc side: species, nature, SP, item, ability, status, HP % and the Attack stage
  * ([Side.boost], the stage of the stat its move attacks with). [moves]: its set's moves, up to four. [speStage]: its Speed stage.
  * [move]: the move picked this turn (null: none yet, Speed alone places it). [source]: where the set came from.
+ * Saved between visits (see BoardSave.kt), so a new field needs a default.
  */
+@Serializable
 data class BoardMon(
     val side: Side,
     val moves: List<String>,
@@ -55,7 +59,11 @@ data class BoardMon(
     val source: String = "",
 )
 
-/** Weather, terrain and Trick Room for everyone; Tailwind, Reflect and Light Screen for each side. */
+/**
+ * Weather, terrain and Trick Room for everyone; Tailwind, Reflect and Light Screen for each side. [autoIntimidate]: Intimidate
+ * lowers the Attack of the Pokémon across the field from it (on by default). Saved between visits, so a new field needs a default.
+ */
+@Serializable
 data class BoardField(
     val weather: Weather = Weather.NONE,
     val terrain: Terrain = Terrain.NONE,
@@ -66,6 +74,7 @@ data class BoardField(
     val foeReflect: Boolean = false,
     val myLightScreen: Boolean = false,
     val foeLightScreen: Boolean = false,
+    val autoIntimidate: Boolean = true,
 ) {
     fun tailwind(mine: Boolean) = if (mine) myTailwind else foeTailwind
     fun reflect(mine: Boolean) = if (mine) myReflect else foeReflect
@@ -121,8 +130,8 @@ fun boardTargets(mons: Map<Spot, BoardMon>, attacker: Spot, move: Move): List<Sp
 /**
  * [attacker]'s [moveId] against each target ([boardTargets]) through the calc's own damage path ([damageOf]): screens are the
  * target's side's, Tailwind the attacker's, Trick Room for both. A spread move takes ×0.75 when it hits two or more. The attacker's
- * ally's Battery, Power Spot or Steely Spirit, the target's ally's Friend Guard, and auras and Ruins from the others on the board
- * count. A status move, an empty spot or nobody to hit: no hits.
+ * ally's Battery, Power Spot or Steely Spirit, the target's ally's Friend Guard, auras and Ruins from the others on the board, and
+ * the Intimidate the attacker faces ([intimidatesOn]) count. A status move, an empty spot or nobody to hit: no hits.
  */
 fun boardHits(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, attacker: Spot, moveId: String): List<BoardHit> {
     val user = mons[attacker] ?: return emptyList()
@@ -131,7 +140,8 @@ fun boardHits(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, atta
     val spread = move.target in SPREAD_TARGETS && targets.size >= 2
     val allyIds = ALLY_ABILITIES.mapTo(HashSet()) { it.first }
     val wideIds = FIELD_WIDE_ABILITIES.mapTo(HashSet()) { it.first }
-    val side = user.side.copy(moveId = moveId, intimidate = false)
+    // Intimidate on the board reaches the attacker through Side.intimidated: each drop as its ability takes it, on top of the stepper.
+    val side = user.side.copy(moveId = moveId, intimidate = false, intimidated = intimidatesOn(data, mons, field, attacker), snarled = 0)
     return targets.map { t ->
         val target = mons.getValue(t)
         val others = mons.keys.filter { it != attacker && it != t }
@@ -148,6 +158,30 @@ fun boardHits(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, atta
         BoardHit(t, damage, koOf(damage, target.side.item == "sitrusberry"), spread)
     }
 }
+
+private const val INTIMIDATE_ID = "intimidate"
+
+/**
+ * Intimidate on entry: how many Pokémon across the field from [spot] have Intimidate as their ability (each lowers it once);
+ * 0 with the board's switch off or nobody on [spot].
+ */
+fun intimidatesOn(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, spot: Spot): Int =
+    if (!field.autoIntimidate || spot !in mons) 0 else spot.foes.count { f -> mons[f]?.let { abilityIn(data, it) } == INTIMIDATE_ID }
+
+/**
+ * The stages the board's Intimidate leaves on [spot], as its ability takes each drop (the calc's [dropBoosts]): Clear Body, Inner
+ * Focus, Oblivious, Own Tempo, Scrappy, Hyper Cutter, White Smoke, Full Metal Body and Mirror Armor stop it; Defiant, Guard Dog and
+ * Contrary turn it into Atk +1, Simple doubles it, Competitive adds SpA +2. Empty when nothing changes.
+ */
+fun intimidateStages(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, spot: Spot): Map<Stat, Int> {
+    val mon = mons[spot] ?: return emptyMap()
+    val n = intimidatesOn(data, mons, field, spot)
+    if (n == 0) return emptyMap()
+    return dropBoosts(data, mon.side.copy(intimidated = n, snarled = 0)).mapValues { it.value.coerceIn(-6, 6) }.filterValues { it != 0 }
+}
+
+/** [mon]'s ability on the board (its set's, else the species' default). */
+internal fun boardAbility(data: GameData, mon: BoardMon): String = abilityIn(data, mon)
 
 /** The weather and terrain [mon]'s ability sets as it comes in (Drought, Grassy Surge...), on top of [field]. */
 fun withSetterOf(data: GameData, field: BoardField, mon: BoardMon): BoardField {

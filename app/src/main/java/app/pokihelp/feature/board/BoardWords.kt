@@ -1,6 +1,9 @@
 package app.pokihelp.feature.board
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Move
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
@@ -28,6 +31,46 @@ fun koWord(h: BoardHit): String = when {
     h.damage.effectiveness == 0.0 -> "No effect"
     h.ko == null -> "5+ hits"
     else -> badgeText(h.ko)
+}
+
+/** Over a one-target move's rows: each foe is shown as if aimed at, so it must not read as a spread hit. */
+const val ONE_TARGET = "One target: pick who in battle"
+
+/**
+ * The caption over a move's rows: "Hits 2: ×0.75 each" for a spread hit, [ONE_TARGET] for a one-target move shown on two or more
+ * ("One target, at random" for Outrage-style moves); null with one row (nothing to pick).
+ */
+fun hitsCaption(move: Move, hits: List<BoardHit>): String? = when {
+    hits.any { it.spread } -> "Hits ${hits.size}: ×0.75 each"
+    hits.size < 2 || move.target in SPREAD_TARGETS -> null
+    move.target == "randomNormal" -> "One target, at random"
+    else -> ONE_TARGET
+}
+
+private fun stageName(stat: Stat) = when (stat) {
+    Stat.ATK -> "Attack"
+    Stat.SPA -> "Sp. Atk"
+    Stat.DEF -> "Defense"
+    Stat.SPD -> "Sp. Def"
+    Stat.SPE -> "Speed"
+    else -> stat.name
+}
+
+/**
+ * The note on a Pokémon the board's Intimidate reaches: "Intimidate: Attack −1", "Intimidate ×2: Attack −2", "Intimidate: Attack +1
+ * (Defiant)" when its ability changes the drop, "Intimidate: blocked by Clear Body". Null when no Intimidate faces it (or it is off).
+ */
+fun intimidateNote(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, spot: Spot): String? {
+    val n = intimidatesOn(data, mons, field, spot)
+    val mon = mons[spot]
+    if (n == 0 || mon == null) return null
+    val ability = boardAbility(data, mon)
+    val abilityName = data.abilitiesById[ability]?.name ?: ability
+    val head = if (n > 1) "Intimidate ×$n" else "Intimidate"
+    val stages = intimidateStages(data, mons, field, spot)
+    if (stages.isEmpty()) return "$head: blocked by $abilityName"
+    val text = Stat.entries.filter { it in stages }.joinToString(", ") { "${stageName(it)} ${signed(stages.getValue(it))}" }
+    return "$head: $text" + if (stages != mapOf(Stat.ATK to -n)) " ($abilityName)" else ""
 }
 
 /** "38.2–45.1% · 2HKO", or just "No effect". */
@@ -73,11 +116,12 @@ fun boardOrderSummary(data: GameData, mons: Map<Spot, BoardMon>, order: List<Ord
     return "First: $who" + (moveText(data, top)?.let { ", $it" } ?: "") + if (top.tiesWith.isNotEmpty()) " · tie" else ""
 }
 
-/** "Sun, Grassy Terrain, Trick Room, your Tailwind, foe Reflect", or "Nothing set". */
+/** "Sun, Grassy Terrain, Trick Room, your Tailwind, foe Reflect", "Intimidate off" when its switch is off, or "Nothing set". */
 fun boardFieldSummary(f: BoardField): String = listOfNotNull(
     enumLabel(f.weather).takeIf { f.weather != Weather.NONE },
     "${enumLabel(f.terrain)} Terrain".takeIf { f.terrain != Terrain.NONE },
     "Trick Room".takeIf { f.trickRoom },
     "your Tailwind".takeIf { f.myTailwind }, "your Reflect".takeIf { f.myReflect }, "your Light Screen".takeIf { f.myLightScreen },
     "foe Tailwind".takeIf { f.foeTailwind }, "foe Reflect".takeIf { f.foeReflect }, "foe Light Screen".takeIf { f.foeLightScreen },
+    "Intimidate off".takeIf { !f.autoIntimidate },
 ).takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercase() } ?: "Nothing set"

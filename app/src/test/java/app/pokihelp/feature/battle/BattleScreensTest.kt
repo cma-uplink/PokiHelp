@@ -26,10 +26,20 @@ class BattleScreensTest {
 
     @Test fun battleScreensKeepEveryPart() {
         for (piece in listOf("TeamPickerRow(", "Their team", "Clear their team", "Meta team", "Load one", "theirBuildsLine(", "EmptyState(BittoPose.Thinking, PICK_THEIRS",
-            "No teams yet", "Bring ", "Lead with", "In the back", "Leave at home", "Matchups", "Other options", "SpeciesPickerSheet("))
+            "No teams yet", "Bring ", "Lead with", "In the back", "Leave at home", "Matchups", "Other options", "SpeciesPickerSheet(", "MatchupGridCard(", "matchupGrid(plan.board)"))
             assertTrue("PlannerScreen lost $piece", piece in planner)
         // The screen reads the summary from state.summary (the view model calls metaSummary), so that is what is guarded.
         for (piece in listOf("metaCheckIntro(", "SampleTag(", "Plan this battle against", "ReasonList(", "state.summary", "metaCheckTone(", "MatchupStrip("))
             assertTrue("MetaCheckScreen lost $piece", piece in metaCheck)
+    }
+
+    @Test fun theMatchupGridKeepsItsRules() {
+        val grid = code("MatchupGridCard.kt")
+        // Help is the one sentence behind a "?"; no win-rate wording; squares are buttons that speak; arrows, not colour alone.
+        assertEquals(listOf("Each square is one of yours against one of theirs, one on one: what you deal against what you take, and who moves first. A guide, not a prediction."), MATCHUP_GRID_HELP.lines)
+        for (piece in listOf("HelpButton(MATCHUP_GRID_HELP, boxed = false)", "role = Role.Button", "contentDescription = spoken", "PixelIcons.arrowUp", "PixelIcons.arrowDown", "GRID_CELL_HEIGHT = 44.dp"))
+            assertTrue("MatchupGridCard lost $piece", piece in grid)
+        for (banned in listOf("win %", "win rate", "Win rate", "PixelButtonStyle.Primary", "IntrinsicSize"))
+            assertTrue("MatchupGridCard has $banned", banned !in grid && banned !in MATCHUP_GRID_HELP.lines.joinToString())
     }
 }

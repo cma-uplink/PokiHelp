@@ -130,7 +130,7 @@ fun MetaScreen(
                     container.teamSaver.pending, container.brainHub.brains(data), container.meta::checkForUpdate, container.teams::update,
                     container.teamEdits::apply, store::seen, store::markSeen, { UUID.randomUUID().toString() },
                     shown = container.meta::shownUsage, // the Usage tab; the file above stays for Movers and the Watchlist's duels
-                    refreshLive = container.meta::refreshLive,
+                    refreshLive = { d -> container.meta.refreshLive(d, force = true) }, // Check now skips the back-off
                     liveMovers = container.meta::liveMovers,
                     watchUsage = { d -> container.meta.bestUsageFlow(data, TOP_THREATS).map { it.of(d) } },
                 )
@@ -233,6 +233,12 @@ fun metaBody(s: MetaState?, tab: Int): MetaBody = when {
     else -> MetaBody.WATCHLIST
 }
 
+/** Shown under the Usage header while Smogon's monthly list stands in for the live ranks. */
+const val LIVE_FALLBACK_NOTE = "Live ranks haven't loaded, so this is Smogon's monthly list. Tap ? then Check data to try again."
+
+/** True when the Usage tab shows Smogon's list in place of the live ranks (not for the bundled sample). */
+fun showsLiveFallbackNote(s: MetaState): Boolean = s.live == null && s.file != null && s.file.label != app.pokihelp.core.data.meta.SAMPLE_LABEL
+
 /** Why Movers shows Smogon's months while the Usage tab is live: live movers need the phone's own week of ranks. */
 const val SMOGON_MOVERS_NOTE = "Live movers start once the app has 7 days of live ranks. Until then these are Smogon's monthly changes."
 
@@ -298,6 +304,8 @@ private fun UsageTab(
         item(key = "header") {
             s.live?.let { LiveRanksHeader(it.updated, s.doubles, checking, onCheck, notes) } ?: UsageHeader(s, checking, onCheck, second = usageSecondLine(s), notes = notes)
         }
+        // Live ranks are the main source: say so whenever the Smogon fallback is on screen.
+        if (showsLiveFallbackNote(s)) item(key = "fallback") { Body(LIVE_FALLBACK_NOTE, Capped.padding(top = Spacing.xs)) }
         item(key = "view") { SegmentedControl(USAGE_VIEWS, view, onView, Capped.padding(top = Rhythm.block)) }
         if (view == TIERS_VIEW) {
             item(key = "tiers-head") { SectionLabel(TIERS_HEADING, Capped.padding(top = Rhythm.block, bottom = Rhythm.header)) }

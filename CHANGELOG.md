@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.31.0
+
+- Live ranks first, always: if the live download fails the app tries again after 10 minutes (at most 2 hours) instead of waiting hours on Smogon's list, "Check data" tries again at once, and a line says when Smogon's list is standing in.
+- Battle plan: a Matchup grid. Your six against their six, one on one: each square weighs what you deal against what you take and who moves first, from strong to weak. Your picked four are ticked; tap a square for the moves and numbers.
+- Board: kept between visits ("Clear board" starts over), Intimidate lowers the foes' Attack on its own (with the abilities that block or answer it; turn it off with "Intimidate on entry"), and one-target moves say so.
+- Team Summary, Pivoting: a missing switch move now says why it matters ("one like U-turn would bring Salamence's Intimidate back each time").
+
 ## 0.30.0
 
 - Meta, Usage: a List · Tiers switch. Tiers groups the meta by usage rank (S 1–5, A 6–15, B 16–30, C 31–50, D the rest), with ▲ and ▼ for places moved since the last month or week. Tap a sprite to open the Pokémon. "Share tiers" makes a picture of it.

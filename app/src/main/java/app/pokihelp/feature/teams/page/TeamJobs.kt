@@ -264,9 +264,9 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         }
     }
 
-    /** Whose arrival does something every time, so a pivot brings it back. */
+    /** Whose arrival does something every time, so a pivot brings it back: said as the reason a missing switch move matters. */
     private fun pivotReason(): String? = team.firstNotNullOfOrNull { m ->
-        m.ability?.takeIf { it == INTIMIDATE || it in FIELD_SETTER_ABILITIES || doubles && it == "hospitality" }?.let { "${m.name}'s ${ability(it)} works each time it comes in." }
+        m.ability?.takeIf { it == INTIMIDATE || it in FIELD_SETTER_ABILITIES || doubles && it == "hospitality" }?.let { "No switching move: one like U-turn would bring ${m.name}'s ${ability(it)} back each time." }
     }
 }
 

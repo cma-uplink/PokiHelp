@@ -7,6 +7,8 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.core.domain.brain.GridSide
+import app.pokihelp.core.designsystem.percentText
 import app.pokihelp.core.domain.brain.LEAD_DOUBLES
 import app.pokihelp.core.domain.brain.LEAD_SINGLES
 import app.pokihelp.core.domain.brain.MatchVerdict
@@ -137,3 +139,11 @@ fun metaSummary(list: List<MetaMatchup>): String {
     fun n(v: MatchVerdict) = list.count { it.verdict == v }
     return "${n(MatchVerdict.GOOD)} good, ${n(MatchVerdict.EVEN)} even, ${n(MatchVerdict.BAD)} bad"
 }
+
+/** A matchup grid square's side line: "You: Earthquake 85.2%–100%", "They: no damaging move". */
+fun gridSideLine(data: GameData, who: String, side: GridSide?): String =
+    if (side == null) "$who: no damaging move"
+    else "$who: ${data.movesById[side.moveId]?.name ?: side.moveId} ${percentText(side.minPercent)}–${percentText(side.maxPercent)}"
+
+/** What a row's sprite says aloud: "Garchomp, in your 4" for the planner's picks, else the name. */
+fun gridRowSpoken(name: String, picked: Boolean, pickSize: Int): String = if (picked) "$name, in your $pickSize" else name

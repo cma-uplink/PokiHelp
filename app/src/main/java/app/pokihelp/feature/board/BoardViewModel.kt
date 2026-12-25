@@ -38,14 +38,44 @@ fun startingBoard(data: GameData, teams: List<Team>, format: UsageFormat?, usage
     return out
 }
 
-/** What the Board is set to; kept across rotation. A side the user changed is never refilled. */
+/**
+ * What the Board is set to; kept across rotation, and between visits once [restore]d from the saved board ([saved] is what to
+ * keep). A side the user changed is never refilled.
+ */
 class BoardViewModel : ViewModel() {
     var mons by mutableStateOf<Map<Spot, BoardMon>>(emptyMap())
         private set
     var field by mutableStateOf(BoardField())
         private set
-    private val touched = HashSet<Boolean>() // sides (mine = true) the user changed
+    /** The saved board was read (or there was none): until then nothing fills and nothing is saved. */
+    var restored by mutableStateOf(false)
+        private set
+    private var touched by mutableStateOf<Set<Boolean>>(emptySet()) // sides (mine = true) the user changed; state, so a change is saved
     private val filled = HashSet<Boolean>() // sides already filled from teams or usage
+
+    /** Once: the board saved last time ([text], null when none). A side that came back with Pokémon is not filled again. */
+    fun restore(data: GameData, text: String?) {
+        if (restored) return
+        decodeBoard(text, data)?.let { b ->
+            mons = b.mons
+            field = b.field
+            touched = b.touched
+            filled += b.mons.keys.map { it.mine }
+        }
+        restored = true
+    }
+
+    /** The board to keep (see [decodeBoard]). */
+    fun saved(): String = encodeBoard(SavedBoardState(mons, field, touched))
+
+    /** Clear board: back to the starting board (your team, the two most used foes, the plain field), as on a first visit. */
+    fun clear(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String) {
+        mons = emptyMap()
+        field = BoardField()
+        touched = emptySet()
+        filled.clear()
+        fill(data, teams, format, usageSource)
+    }
 
     /** Fills each side once, when its source is there: yours from [teams], the foes from [format]. Setters set the field as they come in. */
     fun fill(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String) {
@@ -64,7 +94,7 @@ class BoardViewModel : ViewModel() {
 
     /** Puts [mon] on [spot] (null empties it); a weather or terrain setter sets the field, as on switching in. */
     fun put(data: GameData, spot: Spot, mon: BoardMon?) {
-        touched += spot.mine
+        touched = touched + spot.mine
         mons = if (mon == null) mons - spot else mons + (spot to mon)
         if (mon != null) field = withSetterOf(data, field, mon)
     }
@@ -72,7 +102,7 @@ class BoardViewModel : ViewModel() {
     /** Changes the Pokémon on [spot] (HP, stages, status). */
     fun edit(spot: Spot, change: (BoardMon) -> BoardMon) {
         val mon = mons[spot] ?: return
-        touched += spot.mine
+        touched = touched + spot.mine
         mons = mons + (spot to change(mon))
     }
 
