@@ -5,7 +5,7 @@ import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
-import app.pokihelp.core.designsystem.art.ItemIcons
+import app.pokihelp.core.designsystem.art.ItemGlyph
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.domain.damage.Status
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -401,7 +401,7 @@ private fun PinChips(m: SpeedMods, actions: SpeedActions, title: String) = FlowR
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     GroupLabel(title)
-    PixelFilterChip("Choice Scarf", m.scarf, { actions.onPinMods(m.copy(scarf = !m.scarf)) }, leading = { FieldIcon(ItemIcons.forItem("choicescarf")) })
+    PixelFilterChip("Choice Scarf", m.scarf, { actions.onPinMods(m.copy(scarf = !m.scarf)) }, leading = { ItemGlyph("choicescarf") })
     PixelFilterChip("Paralysis", m.paralyzed, { actions.onPinMods(m.copy(paralyzed = !m.paralyzed)) }, leading = { StatusIcon(Status.PARALYSIS) })
     // Label and chips stay on one line together, so "Stage" never wraps away from them.
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

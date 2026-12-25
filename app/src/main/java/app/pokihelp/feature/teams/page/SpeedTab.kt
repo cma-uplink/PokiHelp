@@ -39,7 +39,7 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
-import app.pokihelp.core.designsystem.art.ItemIcons
+import app.pokihelp.core.designsystem.art.ItemGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -132,11 +132,11 @@ private fun Switches(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) 
     val terrain = s.terrainIn(turn)
     SwitchRow("Yours") {
         PixelFilterChip("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, Modifier.spoken("Your Tailwind"), leading = { FieldIcon(FieldIcons.tailwind) })
-        PixelFilterChip("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, Modifier.spoken("Yours as if each held a Choice Scarf"), leading = { FieldIcon(ItemIcons.forItem("choicescarf")) })
+        PixelFilterChip("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, Modifier.spoken("Yours as if each held a Choice Scarf"), leading = { ItemGlyph("choicescarf") })
     }
     SwitchRow("Foes") {
         PixelFilterChip("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, Modifier.spoken("Foe Tailwind"), leading = { FieldIcon(FieldIcons.tailwind) })
-        PixelFilterChip("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, Modifier.spoken("Foes as if each held a Choice Scarf"), leading = { FieldIcon(ItemIcons.forItem("choicescarf")) })
+        PixelFilterChip("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, Modifier.spoken("Foes as if each held a Choice Scarf"), leading = { ItemGlyph("choicescarf") })
     }
     SwitchRow("Field") {
         PixelFilterChip("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) })

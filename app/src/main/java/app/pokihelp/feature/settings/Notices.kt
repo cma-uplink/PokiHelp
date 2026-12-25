@@ -11,7 +11,7 @@ fun parseNotices(json: String): List<Notice> = Json { ignoreUnknownKeys = true }
 
 fun noticesByLicense(n: List<Notice>): Map<String, List<Notice>> = n.groupBy { it.license }
 
-const val SPRITE_CREDIT = "Pokémon sprites are loaded from Pokémon Showdown."
+const val SPRITE_CREDIT = "Pokémon sprites and item icons are loaded from Pokémon Showdown."
 
 fun disclaimer(appName: String): String =
     "$appName is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company, " +
