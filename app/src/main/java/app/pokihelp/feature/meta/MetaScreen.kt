@@ -87,7 +87,6 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
 import app.pokihelp.feature.teams.share.CardShareSheet
-import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
 import kotlinx.coroutines.launch
