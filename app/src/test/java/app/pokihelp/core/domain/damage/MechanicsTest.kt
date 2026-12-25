@@ -30,6 +30,13 @@ class MechanicsTest {
     private fun dmg(a: Battler = atk, d: Battler = def, m: Move = hit, f: Field = singles) = calcDamage(a, d, m, f, chart)
     private fun data(id: String) = data.movesById.getValue(id)
 
+    @Test fun slowStartHalvesAttackButNotSpecialAttack() {
+        val slow = atk.copy(ability = "slowstart", abilityOn = true)
+        assertTrue(dmg(a = slow).max < dmg().max)
+        val special = hit.copy(category = "Special")
+        assertEquals(dmg(m = special).max, dmg(a = slow, m = special).max)
+    }
+
     @Test fun plainSetupIs39To46() {
         assertEquals(39, dmg().min)
         assertEquals(46, dmg().max)
