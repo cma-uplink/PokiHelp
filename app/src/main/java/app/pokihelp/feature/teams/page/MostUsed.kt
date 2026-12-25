@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.data.meta.liveNatures
+import app.pokihelp.core.domain.isNeutral
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
@@ -32,7 +34,7 @@ data class MostUsed(
 fun mostUsed(mon: UsageMon, data: GameData, species: Species, live: Boolean = false): MostUsed {
     val legal = abilityIds(species)
     val spreads = if (live) emptyList() else mon.spreads.sortedByDescending { it.p }.mapNotNull { s -> parseSpread(s.spread, data.rules)?.let { it to s.p } }
-    val natures = if (live) mon.natures.mapNotNull { n -> Nature.entries.firstOrNull { it.name.equals(n.id, ignoreCase = true) }?.let { it to n.p } }.sortedByDescending { it.second }
+    val natures = if (live) liveNatures(mon)
         else spreads.groupBy({ it.first.first }, { it.second }).mapValues { it.value.sum() }.toList().sortedByDescending { it.second }
     return MostUsed(
         moves = mon.moves.filter { it.id in species.learnset }.sortedByDescending { it.p }.mapNotNull { s -> data.movesById[s.id]?.let { it to s.p } },
@@ -46,13 +48,13 @@ fun mostUsed(mon: UsageMon, data: GameData, species: Species, live: Boolean = fa
 
 /**
  * [slot] with its empty parts filled, most used first; a chosen part never changes. [otherItems]: what the rest of the team holds
- * (Item Clause). Hardy with no Stat Points counts as no nature chosen. Live numbers fill only what the ladder lists: the most
+ * (Item Clause). A neutral nature (Serious, or an old Hardy) with no Stat Points counts as no nature chosen. Live numbers fill only what the ladder lists: the most
  * common nature, never a guessed Stat Point spread.
  */
 fun filledFromMostUsed(slot: TeamSlot, used: MostUsed, otherItems: Set<String>): TeamSlot {
     val spare = used.moves.map { it.first.id }.filter { it !in slot.moves }.toMutableList()
-    val spread = if (slot.sp != Stats.ZERO) null else used.spreads.firstOrNull { slot.nature == Nature.HARDY || it.first == slot.nature }
-    val liveNature = used.natures.firstOrNull()?.first?.takeIf { used.live && slot.nature == Nature.HARDY && slot.sp == Stats.ZERO }
+    val spread = if (slot.sp != Stats.ZERO) null else used.spreads.firstOrNull { slot.nature.isNeutral || it.first == slot.nature }
+    val liveNature = used.natures.firstOrNull()?.first?.takeIf { used.live && slot.nature.isNeutral && slot.sp == Stats.ZERO }
     return slot.copy(
         ability = slot.ability ?: used.abilities.firstOrNull()?.first?.id,
         item = slot.item ?: used.items.firstOrNull { it.first.id !in otherItems }?.first?.id,

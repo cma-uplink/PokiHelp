@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.isNeutral
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.add
@@ -66,13 +67,14 @@ private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 /**
  * Short content hash of a team's six slots: SHA-1 of their canonical JSON (GameJson), first 12 hex chars. Canonical = an
  * explicit projection of the build fields (species, ability, item, nature, SP, moves), so a field added to [TeamSlot] later
- * never changes the hash of a stored team. Empty slots count.
+ * never changes the hash of a stored team. Empty slots count. Every neutral nature hashes as "HARDY", the old default: teams
+ * saved before Serious replaced it (Champions has no Hardy) keep their hash.
  */
 fun teamHash(slots: List<TeamSlot>): String {
     val canonical = buildJsonArray {
         slots.forEach { s ->
             addJsonArray {
-                add(s.speciesId); add(s.ability); add(s.item); add(s.nature.name)
+                add(s.speciesId); add(s.ability); add(s.item); add(if (s.nature.isNeutral) "HARDY" else s.nature.name)
                 addJsonArray { Stat.entries.forEach { add(s.sp[it]) } }
                 addJsonArray { s.moves.forEach { add(it) } }
             }

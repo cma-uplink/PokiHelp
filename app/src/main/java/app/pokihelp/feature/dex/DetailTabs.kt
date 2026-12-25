@@ -100,13 +100,13 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
                 contentDescriptions = Stat.entries.map(::statName),
             )
             SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, Modifier.heightIn(min = 48.dp), max = state.maxSpPerStat)
-            NatureField(state.inputs.picked ?: state.nature ?: Nature.HARDY, { natureOpen = true }, bare = true)
+            NatureField(state.inputs.picked ?: state.nature ?: Nature.SERIOUS, { natureOpen = true }, bare = true)
         }
         AbilitiesTab(state.abilities, state.megaNotes, onOpenAbility)
     }
     if (natureOpen) PixelBottomSheet({ natureOpen = false }, title = "Nature") {
         NatureGrid(
-            state.inputs.picked ?: state.nature ?: Nature.HARDY, { actions.onNature(it); natureOpen = false },
+            state.inputs.picked ?: state.nature ?: Nature.SERIOUS, { actions.onNature(it); natureOpen = false },
             Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
         )
     }

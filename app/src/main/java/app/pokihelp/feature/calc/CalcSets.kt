@@ -41,7 +41,7 @@ fun calcSideFromSlot(data: GameData, slot: TeamSlot, base: Side? = null): Side? 
     val supported = moveOptions(data, species).filter { it.supported }.mapTo(HashSet()) { it.move.id }
     val keep = base?.moveId?.takeIf { it in supported && it in slot.moves }
     val ability = slot.ability?.takeIf { !species.isMega && it in data.abilitiesById }
-    return (base ?: Side(species.id, Nature.HARDY, Stats.ZERO, null, null)).copy(
+    return (base ?: Side(species.id, Nature.SERIOUS, Stats.ZERO, null, null)).copy(
         speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
         item = if (species.isMega) species.megaItem else slot.item?.takeIf { isCalcItem(data, it) },
         moveId = keep ?: slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),

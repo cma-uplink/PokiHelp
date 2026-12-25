@@ -40,7 +40,7 @@ class StubBattleEngineTest {
     @Test fun noUsageGivesOneWideSet() {
         val b = engine.prior("incineroar")
         assertTrue(b.noUsage)
-        assertEquals(Nature.HARDY, b.topGuess().nature)
+        assertEquals(Nature.SERIOUS, b.topGuess().nature)
         assertEquals(1, b.moves.size)
     }
 

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.isNeutral
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
@@ -40,8 +41,8 @@ private fun openChoices(data: GameData, i: Int, slot: TeamSlot): List<Todo> {
     return listOfNotNull(
         Todo(i, SheetField.ABILITY, "Ability", "Not chosen").takeIf { slot.ability == null },
         Todo(i, SheetField.ITEM, "Item", "Not chosen").takeIf { slot.item == null },
-        // Hardy changes nothing; with no Stat Points either, nobody chose it (as in "Fill from most used").
-        Todo(i, SheetField.NATURE, "Nature", "Not chosen").takeIf { slot.nature == Nature.HARDY && slot.sp == Stats.ZERO },
+        // A neutral nature (Serious, or an old Hardy) changes nothing; with no Stat Points either, nobody chose it (as in "Fill from most used").
+        Todo(i, SheetField.NATURE, "Nature", "Not chosen").takeIf { slot.nature.isNeutral && slot.sp == Stats.ZERO },
         Todo(i, SheetField.MOVES, "Moves", "$moves of $room").takeIf { moves < room },
         Todo(i, SheetField.STAT_POINTS, "Stat Points", "$left left").takeIf { left > 0 },
     )

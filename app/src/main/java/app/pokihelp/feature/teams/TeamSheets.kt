@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.domain.inChampions
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
@@ -198,15 +199,22 @@ internal fun AbilityField(ability: Ability, onClick: () -> Unit, modifier: Modif
         }
     }
 
-/** Shared by the team editor and the calc: natures by the stat they raise, each with its stat change and a plain hint. */
+/**
+ * Shared by the team editor and the calc: natures by the stat they raise, each with its stat change and a plain hint. The four
+ * Champions lacks are listed last, greyed with the items' "Not in Champions yet" mark, and can't be picked.
+ */
 @Composable
 internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: () -> Unit) =
-    PickSheet("Choose nature", Nature.entries, { it.name }, { it.displayName }, onDismiss, group = { natureGroups() }) { n ->
+    PickSheet("Choose nature", PICKER_NATURES, { it.name }, { it.displayName }, onDismiss, group = { natureGroups() }) { n ->
         val selected = n == current
-        PickRow(selected, { onPick(n) }) { muted ->
-            Text(n.displayName, style = MaterialTheme.pokiType.cardTitle)
-            if (n.plus != null) StatChangeLine(n, if (selected) muted else null)
-            Text(natureHint(n), style = MaterialTheme.pokiType.body, color = muted)
+        val available = n.inChampions
+        PickRow(selected, { onPick(n) }, enabled = available) { muted ->
+            Text(n.displayName, style = MaterialTheme.pokiType.cardTitle, color = if (available) Color.Unspecified else muted)
+            if (!available) NotInChampionsNote(muted)
+            else {
+                if (n.plus != null) StatChangeLine(n, if (selected) muted else null)
+                Text(natureHint(n), style = MaterialTheme.pokiType.body, color = muted)
+            }
         }
     }
 

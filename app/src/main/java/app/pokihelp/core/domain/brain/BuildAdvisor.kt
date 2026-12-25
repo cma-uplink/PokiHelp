@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.CHAMPIONS_NATURES
 import app.pokihelp.core.domain.damage.WEATHER_NEGATE
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
@@ -150,7 +151,7 @@ class BuildAdvisor(
 
     /** Most threats outspeed this form even at full Speed SP: priority is worth more. */
     private fun slowerThanThreats(form: Species): Boolean {
-        val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
+        val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.SERIOUS, data.rules.maxSpPerStat).spe
         return threats.count { it.speed > speed32 } * 2 > threats.size
     }
 
@@ -179,7 +180,7 @@ class BuildAdvisor(
      */
     fun pickMoves(form: Species, ability: String?, moves: List<Move>, needs: TeamNeeds, trTeam: Boolean, start: List<Move> = emptyList(), current: Set<String> = emptySet(), usage: SlotUsage? = null): List<Pick> {
         val picks = ArrayList<Pick>(4)
-        val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
+        val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.SERIOUS, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
         start.forEach { picks += utility(it, picks, form, ability, needs, trTeam, slower, current = current, usage = usage) }
         repeat(4 - picks.size) {
@@ -462,7 +463,7 @@ class BuildAdvisor(
         }
     }
 
-    private fun nature(plus: Stat?, minus: Stat?) = Nature.entries.first { it.plus == plus && it.minus == minus }
+    private fun nature(plus: Stat?, minus: Stat?) = CHAMPIONS_NATURES.first { it.plus == plus && it.minus == minus } // never one Champions lacks
 
     /** The old entry point: [support] reads as the Support role, with no usage. */
     fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds): Pair<Nature, List<Reason>> =
@@ -600,7 +601,7 @@ class BuildAdvisor(
         val form = battleSpecies(data, slot) ?: return 0.0
         val usage = usageOf(slot)
         val trTeam = slotTrTeam(slot, form, needs)
-        val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
+        val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.SERIOUS, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
         return utility(move, emptyList(), form, battleAbility(slot, form), needs, trTeam, slower, usage = usage).value
     }
@@ -884,7 +885,7 @@ private fun DefaultTeamBrain.finishBuild(
     )
 }
 
-private val NO_BUILD = BuildAdvice(emptyList(), emptyList(), null, emptyList(), Nature.HARDY, emptyList(), Stats.ZERO, emptyList(), null, ItemAdvice(emptyList(), null))
+private val NO_BUILD = BuildAdvice(emptyList(), emptyList(), null, emptyList(), Nature.SERIOUS, emptyList(), Stats.ZERO, emptyList(), null, ItemAdvice(emptyList(), null))
 
 /** Roles that build for bulk: HP and a defence, no attack SP. */
 private val BULKY_ROLES = setOf(SlotRole.SUPPORT, SlotRole.TRICK_ROOM_SETTER, SlotRole.TAILWIND_SETTER, SlotRole.REDIRECT)

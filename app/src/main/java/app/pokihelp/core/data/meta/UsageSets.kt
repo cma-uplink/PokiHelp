@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.meta
 
+import app.pokihelp.core.domain.natureNamed
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
@@ -15,7 +16,7 @@ import app.pokihelp.feature.teams.legalSp
 /** "Adamant:2/32/0/0/0/32" -> (ADAMANT, Stats); null when malformed, a nature is unknown or SP break the data rules. */
 fun parseSpread(s: String, rules: Rules): Pair<Nature, Stats>? {
     val (name, numbers) = s.split(':').takeIf { it.size == 2 } ?: return null
-    val nature = Nature.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) } ?: return null
+    val nature = natureNamed(name) ?: return null // a Hardy spread reads as Serious: Champions has no Hardy
     val sp = numbers.split('/').map { it.trim().toIntOrNull() ?: return null }.takeIf { it.size == 6 } ?: return null
     if (sp.any { it !in 0..rules.maxSpPerStat } || sp.sum() > rules.maxSpTotal) return null
     return nature to Stats(sp[0], sp[1], sp[2], sp[3], sp[4], sp[5])
@@ -27,7 +28,7 @@ private const val MIN_DAMAGING = 2
 /** A usage entry as a team slot: species = [UsageMon.base] ?: id; item = top item (the stone for Megas; skipped when
  *  missing from data or in notInChampionsItems); ability = top ability legal for the battle form; moves = top 4 by share,
  *  then while fewer than 2 are supported damaging moves the lowest-share status move is swapped for the next damaging one;
- *  nature + SP = top parseable spread (legalSp), else Hardy and 0 SP. Null when the species is not in [data]. */
+ *  nature + SP = top parseable spread (legalSp), else Serious and 0 SP. Null when the species is not in [data]. */
 fun topSet(mon: UsageMon, data: GameData): TeamSlot? {
     val species = data.speciesById[mon.base ?: mon.id] ?: return null
     // The first usable item by share; "" (nothing) or an unknown or not-yet-in-Champions item gives no item.
@@ -44,7 +45,7 @@ fun topSet(mon: UsageMon, data: GameData): TeamSlot? {
         val status = moves.indexOfLast { it !in damaging }.takeIf { it >= 0 } ?: break
         moves[status] = spare.removeAt(0)
     }
-    val (nature, sp) = mon.spreads.sortedByDescending { it.p }.firstNotNullOfOrNull { parseSpread(it.spread, data.rules) } ?: (Nature.HARDY to Stats.ZERO)
+    val (nature, sp) = mon.spreads.sortedByDescending { it.p }.firstNotNullOfOrNull { parseSpread(it.spread, data.rules) } ?: (Nature.SERIOUS to Stats.ZERO)
     return TeamSlot(
         speciesId = species.id, ability = ability, item = item, nature = nature, sp = legalSp(data, sp),
         moves = List(MOVES_PER_SLOT) { moves.getOrNull(it) },

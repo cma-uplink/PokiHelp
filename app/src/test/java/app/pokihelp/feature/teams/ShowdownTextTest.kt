@@ -70,7 +70,7 @@ class ShowdownTextTest {
         val s = r.slots[0]
         assertNull(s.item)
         assertNull(s.ability) // unknown: the player picks, nothing is chosen for them
-        assertEquals(Nature.HARDY, s.nature)
+        assertEquals(Nature.SERIOUS, s.nature)
         assertEquals(listOf("earthquake", null, null, null), s.moves)
         assertEquals(5, r.notes.size) // Missingno, item, ability, nature, move
     }

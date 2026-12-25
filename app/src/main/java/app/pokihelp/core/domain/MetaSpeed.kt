@@ -36,7 +36,7 @@ const val META_SPEED_TOP = 50
 object MetaSpeed {
     /**
      * Compares [speed] (a final Speed, after any modifiers the caller applies) with the [top] most used Pokémon of [usage]'s
-     * doubles or singles format. Each meta Pokémon runs its most used spread's nature and Speed SP (Hardy, 0 SP when it has
+     * doubles or singles format. Each meta Pokémon runs its most used spread's nature and Speed SP (Serious, 0 SP when it has
      * no readable spread), unmodified. Entries whose species is missing from [data] are skipped. Null when there is no usage
      * data for the format or nothing could be compared.
      */
@@ -52,7 +52,7 @@ object MetaSpeed {
         val entries = format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).asSequence().mapNotNull { mon ->
             val species = data.speciesById[mon.id] ?: data.speciesById[mon.base ?: return@mapNotNull null] ?: return@mapNotNull null
             val (nature, sp) = mon.spreads.sortedByDescending { it.p }.firstNotNullOfOrNull { parseSpread(it.spread, data.rules) }
-                ?: (Nature.HARDY to Stats.ZERO)
+                ?: (Nature.SERIOUS to Stats.ZERO)
             val spe = statsAt50(species.baseStats, Stats.ZERO.copy(spe = sp.spe), nature, data.rules.maxSpPerStat).spe
             MetaSpeedEntry(species.id, displayName(species), spe, mon.usage, species.spriteId, species.types.first(), mon.rank, format.rankOnly)
         }.take(top).toList()

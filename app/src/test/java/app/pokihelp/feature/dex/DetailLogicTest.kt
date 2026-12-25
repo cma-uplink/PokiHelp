@@ -188,7 +188,7 @@ class DetailLogicTest {
 
     @Test fun spreadWords() {
         assertEquals("Adamant · 2 HP / 32 Atk / 32 Spe", spreadText("Adamant:2/32/0/0/0/32"))
-        assertEquals("Hardy · no SP", spreadText("Hardy:0/0/0/0/0/0"))
+        assertEquals("Serious · no SP", spreadText("Hardy:0/0/0/0/0/0")) // Champions has no Hardy
         assertEquals("broken", spreadText("broken"))
     }
 

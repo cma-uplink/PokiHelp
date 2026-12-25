@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.domain.NOT_IN_CHAMPIONS_NATURES
+import app.pokihelp.core.domain.CHAMPIONS_NATURES
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -42,9 +44,15 @@ internal fun statName(stat: Stat): String = when (stat) {
 
 private val GROUP_ORDER = listOf(Stat.ATK, Stat.SPA, Stat.SPE, Stat.DEF, Stat.SPD)
 
-/** Natures grouped by the stat they raise (pickers spec §3), then "No change". */
+/** Every nature for the pickers: the 21 Champions has, then the four it lacks (listed greyed, can't be picked; [inChampions]). */
+internal val PICKER_NATURES: List<Nature> = CHAMPIONS_NATURES + NOT_IN_CHAMPIONS_NATURES
+
+/** The nature search counts only what can be picked: "Search 21 natures". */
+internal fun natureSearchHint(): String = "Search ${CHAMPIONS_NATURES.size} natures"
+
+/** Natures grouped by the stat they raise (pickers spec §3), then "No change": Serious, then the greyed ones Champions lacks. */
 internal fun natureGroups(): List<Pair<String, List<Nature>>> =
-    GROUP_ORDER.map { s -> statName(s) to Nature.entries.filter { it.plus == s } } + ("No change" to Nature.entries.filter { it.plus == null })
+    GROUP_ORDER.map { s -> statName(s) to PICKER_NATURES.filter { it.plus == s } } + ("No change" to PICKER_NATURES.filter { it.plus == null })
 
 /** What the raised stat is for. */
 private val ROLE = mapOf(

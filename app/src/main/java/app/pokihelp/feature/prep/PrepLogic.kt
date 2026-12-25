@@ -233,7 +233,7 @@ enum class Preset(val label: String, val nature: Nature, val sp: Stats) {
     MAX_ATK("Max Atk", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32)),
     MAX_SPA("Max SpA", Nature.MODEST, Stats(2, 0, 0, 32, 0, 32)),
     BULKY("Bulky", Nature.BOLD, Stats(32, 0, 32, 0, 2, 0)),
-    NONE("No SP", Nature.HARDY, Stats.ZERO),
+    NONE("No SP", Nature.SERIOUS, Stats.ZERO),
 }
 
 /**
