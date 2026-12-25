@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -57,6 +61,7 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -84,6 +89,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 
 /** The Board's "?" (spec 14). */
 val BOARD_HELP = HelpTopic(
@@ -92,7 +98,7 @@ val BOARD_HELP = HelpTopic(
         "Set the field and see who moves first and what each move does. No guessing of plays.",
         "Tap a Pokémon to change it, its HP, stages or status. Tap a move to see its damage on each target.",
         "Turn order: priority moves first, then Speed. Trick Room puts the slower first within each priority.",
-        "Intimidate lowers the Attack of both Pokémon across from it. Turn it off under Field. The board is kept until you clear it.",
+        "Intimidate lowers the Attack of both Pokémon across from it. Turn it off under Field. Pokémon you choose stay until you clear the board; the rest follow your first team and the most used.",
     ),
     "Earthquake hits both foes and your ally: each takes ×0.75.",
 )
@@ -114,11 +120,25 @@ fun BoardScreen(data: GameData) {
     // Every change is kept: the writer runs on the app scope, so leaving the screen right after a change loses nothing.
     LaunchedEffect(vm) { snapshotFlow { if (vm.restored) vm.saved() else null }.filterNotNull().distinctUntilChanged().collect(saver::save) }
     HelpInTopBar(BOARD_HELP)
-    BoardContent(
-        data, vm.mons, vm.field, teams.orEmpty(), usage,
-        onField = vm::changeField, onPut = { spot, mon -> vm.put(data, spot, mon) }, onEdit = vm::edit, onMove = vm::pickMove,
-        onClear = { vm.clear(data, teams.orEmpty(), usage?.format, source) },
-    )
+    // "Clear board" offers Undo; this route has no message bar of its own in the shell, so it hosts one (as Battle plan does).
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        BoardContent(
+            data, vm.mons, vm.field, teams.orEmpty(), usage,
+            onField = vm::changeField, onPut = { spot, mon -> vm.put(data, spot, mon) }, onEdit = vm::edit, onMove = vm::pickMove,
+            onClear = {
+                val before = vm.clear(data, teams.orEmpty(), usage?.format, source)
+                scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    if (snackbar.showSnackbar("Board cleared", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                        vm.undoClear(before)
+                    }
+                }
+            },
+        )
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
 }
 
 @Composable

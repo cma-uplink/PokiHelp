@@ -21,26 +21,46 @@ fun boardTeamPicks(data: GameData, teams: List<Team>): List<Pair<TeamPick, Board
     }
 }
 
+/** How many of the most used a foe spot may reach for when one of them is already across (a spot the user chose). */
+private const val AUTO_FOE_PICKS = 4
+
 /**
- * The board it opens on: your first team with two members that can battle (its first two), else nothing; the foes are the two most
- * used Pokémon in [format] with their most used sets. Each side stays empty when there is nothing to fill it with.
+ * Who fills a side when the user hasn't chosen, in spot order: yours ([mine]) are the members of your first team with two that can
+ * battle, else none; the foes are the most used Pokémon in [format] with their most used sets (live data first: [format] is the
+ * best usage), else none.
  */
-fun startingBoard(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String): Map<Spot, BoardMon> {
-    val out = LinkedHashMap<Spot, BoardMon>()
-    teams.asSequence().map { t -> boardTeamPicks(data, listOf(t)).map { it.second } }.firstOrNull { it.size >= 2 }?.let { mine ->
-        out[Spot.YOU_1] = mine[0]
-        out[Spot.YOU_2] = mine[1]
-    }
-    format?.pokemon.orEmpty().sortedBy { it.rank }.asSequence().mapNotNull { boardMonFor(data, it.id, format, usageSource) }.take(2).toList().let { foes ->
-        foes.getOrNull(0)?.let { out[Spot.FOE_1] = it }
-        foes.getOrNull(1)?.let { out[Spot.FOE_2] = it }
+fun autoPicks(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String, mine: Boolean): List<BoardMon> =
+    if (mine) teams.asSequence().map { t -> boardTeamPicks(data, listOf(t)).map { it.second } }.firstOrNull { it.size >= 2 }.orEmpty()
+    else format?.pokemon.orEmpty().sortedBy { it.rank }.asSequence().mapNotNull { boardMonFor(data, it.id, format, usageSource) }.take(AUTO_FOE_PICKS).toList()
+
+/**
+ * [current] with each of [side]'s spots the user didn't choose ([touched]) set from [picks]: the n-th spot takes the n-th pick, or,
+ * when that species is already on the side, the first pick that isn't. A spot with no pick left keeps what it has.
+ */
+fun autoFill(current: Map<Spot, BoardMon>, side: List<Spot>, touched: Set<Spot>, picks: List<BoardMon>): Map<Spot, BoardMon> {
+    val used = side.filter { it in touched }.mapNotNullTo(HashSet()) { current[it]?.side?.speciesId }
+    val out = LinkedHashMap(current)
+    side.forEachIndexed { i, spot ->
+        if (spot in touched) return@forEachIndexed
+        val pick = picks.getOrNull(i)?.takeIf { it.side.speciesId !in used } ?: picks.firstOrNull { it.side.speciesId !in used } ?: return@forEachIndexed
+        used += pick.side.speciesId
+        out[spot] = pick
     }
     return out
 }
 
 /**
+ * The board it opens on: your first team with two members that can battle (its first two), else nothing; the foes are the two most
+ * used Pokémon in [format] with their most used sets. Each side stays empty when there is nothing to fill it with.
+ */
+fun startingBoard(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String): Map<Spot, BoardMon> =
+    listOf(true, false).fold(emptyMap()) { board, mine ->
+        autoFill(board, Spot.entries.filter { it.mine == mine }, emptySet(), autoPicks(data, teams, format, usageSource, mine))
+    }
+
+/**
  * What the Board is set to; kept across rotation, and between visits once [restore]d from the saved board ([saved] is what to
- * keep). A side the user changed is never refilled.
+ * keep). A spot the user chose or changed is never refilled; the others follow your first team and the most used ([fill]).
  */
 class BoardViewModel : ViewModel() {
     var mons by mutableStateOf<Map<Spot, BoardMon>>(emptyMap())
@@ -50,17 +70,15 @@ class BoardViewModel : ViewModel() {
     /** The saved board was read (or there was none): until then nothing fills and nothing is saved. */
     var restored by mutableStateOf(false)
         private set
-    private var touched by mutableStateOf<Set<Boolean>>(emptySet()) // sides (mine = true) the user changed; state, so a change is saved
-    private val filled = HashSet<Boolean>() // sides already filled from teams or usage
+    private var touched by mutableStateOf<Set<Spot>>(emptySet()) // spots the user chose or changed; state, so a change is saved
 
-    /** Once: the board saved last time ([text], null when none). A side that came back with Pokémon is not filled again. */
+    /** Once: the board saved last time ([text], null when none). Its untouched spots are filled again by [fill]. */
     fun restore(data: GameData, text: String?) {
         if (restored) return
         decodeBoard(text, data)?.let { b ->
             mons = b.mons
             field = b.field
             touched = b.touched
-            filled += b.mons.keys.map { it.mine }
         }
         restored = true
     }
@@ -68,33 +86,46 @@ class BoardViewModel : ViewModel() {
     /** The board to keep (see [decodeBoard]). */
     fun saved(): String = encodeBoard(SavedBoardState(mons, field, touched))
 
-    /** Clear board: back to the starting board (your team, the two most used foes, the plain field), as on a first visit. */
-    fun clear(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String) {
+    /**
+     * Clear board: back to the starting board (your team, the two most used foes, the plain field), as on a first visit. Returns
+     * the board as it was, for [undoClear].
+     */
+    fun clear(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String): SavedBoardState {
+        val before = SavedBoardState(mons, field, touched)
         mons = emptyMap()
         field = BoardField()
         touched = emptySet()
-        filled.clear()
         fill(data, teams, format, usageSource)
+        return before
     }
 
-    /** Fills each side once, when its source is there: yours from [teams], the foes from [format]. Setters set the field as they come in. */
+    /** Undo after Clear board: [before] exactly as it was, touched spots included (and so saved again). */
+    fun undoClear(before: SavedBoardState) {
+        mons = before.mons
+        field = before.field
+        touched = before.touched
+    }
+
+    /**
+     * Fills each spot the user hasn't chosen ([autoFill]) once its source is there: yours from [teams], the foes from [format]. Runs
+     * on every visit and whenever the source changes, so those spots follow your team and the latest usage. A Pokémon that comes in
+     * (a new species on its spot) sets the field with its weather or terrain; one that stays doesn't set it again.
+     */
     fun fill(data: GameData, teams: List<Team>, format: UsageFormat?, usageSource: String) {
-        val start = startingBoard(data, teams, format, usageSource)
         var next = mons
         for (mine in listOf(true, false)) {
-            if (mine in touched || mine in filled) continue
-            val side = start.filterKeys { it.mine == mine }
-            if (side.isEmpty()) continue
-            filled += mine
-            next = next.filterKeys { it.mine != mine } + side
-            side.values.forEach { field = withSetterOf(data, field, it) }
+            val picks = autoPicks(data, teams, format, usageSource, mine)
+            if (picks.isEmpty()) continue
+            val before = next
+            next = autoFill(next, Spot.entries.filter { it.mine == mine }, touched, picks)
+            next.forEach { (spot, mon) -> if (before[spot]?.side?.speciesId != mon.side.speciesId) field = withSetterOf(data, field, mon) }
         }
         mons = next
     }
 
     /** Puts [mon] on [spot] (null empties it); a weather or terrain setter sets the field, as on switching in. */
     fun put(data: GameData, spot: Spot, mon: BoardMon?) {
-        touched = touched + spot.mine
+        touched = touched + spot
         mons = if (mon == null) mons - spot else mons + (spot to mon)
         if (mon != null) field = withSetterOf(data, field, mon)
     }
@@ -102,7 +133,7 @@ class BoardViewModel : ViewModel() {
     /** Changes the Pokémon on [spot] (HP, stages, status). */
     fun edit(spot: Spot, change: (BoardMon) -> BoardMon) {
         val mon = mons[spot] ?: return
-        touched = touched + spot.mine
+        touched = touched + spot
         mons = mons + (spot to change(mon))
     }
 
