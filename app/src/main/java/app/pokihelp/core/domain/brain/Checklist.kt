@@ -185,7 +185,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
     private fun threats(ctx: Ctx): CheckItem {
         val threats = brain.threats
         val tr = ctx.ms.any { Role.TRICK_ROOM in it.roles }
-        val answers = threats.indices.map { k -> ctx.ms.sumOf { it.cellsIn(tr).getOrElse(k) { 0.0 } } }
+        val answers = threats.indices.map { k -> ctx.ms.sumOf { it.cellsOn(ctx.ms, tr, brain.doubles).getOrElse(k) { 0.0 } } }
         val open = threats.indices.filter { answerLevel(answers[it]) < 1.0 }.sortedWith(compareBy({ answers[it] }, { it }))
         if (open.isEmpty()) return CheckItem(CheckKind.THREATS, CheckStatus.DONE, "Every threat (${brain.threatSource.short}) has 2 or more answers", emptyList())
         val fixes = open.take(3).map { Fix.OpenCounters(threats[it].id, Reason("fix:counters:${threats[it].id}", "See counters for ${threats[it].name}", 0.0, Tone.INFO)) }

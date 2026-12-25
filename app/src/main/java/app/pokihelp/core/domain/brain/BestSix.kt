@@ -2,12 +2,15 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.slotWithSpecies
 
 /** Shortlist size, beam width and per-role extras (spec 5.10); search constants live here. */
 const val SHORTLIST_TOP = 60
 const val SHORTLIST_PER_ROLE = 3
 const val BEAM_WIDTH = 12
+/** Enabler builds added to the shortlist when a must-have needs its drawback lifted. */
+const val SHORTLIST_ENABLERS = 6
 
 /**
  * Best 6 (spec 5.10): pool, precompute, shortlist, beam search, one-swap local search, then builds and items. With an anchor
@@ -53,7 +56,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
             if (i % 16 == 0) onProgress(from + (to - from) * i / list.size.coerceAtLeast(1))
             brain.member(e.candidate.slot)?.let { Entry(e, it, brain.soloValue(it)) }
         }
-        val pool = entries(base, 0f, 0.25f).toMutableList()
+        val pool = (entries(base, 0f, 0.22f) + entries(enablerVariants(mustIds, base), 0.22f, 0.25f)).toMutableList()
         if (pool.distinctBy { it.num }.size < TEAM_SIZE) {
             val nums = pool.mapTo(HashSet()) { it.num }
             val extra = entries(notOwned.filter { it !in base }, 0.25f, 0.3f).sortedWith(compareBy({ -it.solo }, { it.m.id }))
@@ -70,6 +73,9 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM)
         roles.forEach { r -> short += bySolo.filter { r in it.m.roles }.take(SHORTLIST_PER_ROLE) }
         FieldKind.entries.forEach { f -> short += bySolo.filter { f in it.m.sets }.take(SHORTLIST_PER_ROLE) }
+        if (brain.doubles && bySolo.any { it.m.id in mustIds && it.m.drawback?.liftable == true }) {
+            short += bySolo.filter { it.m.enabler != null && it.m.id !in mustIds }.take(SHORTLIST_ENABLERS)
+        }
         anchor = target?.let { t -> anchorEntry(t, bySolo) }
         val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id } }).distinctBy { it.num }.take(TEAM_SIZE)
         short += must
@@ -136,14 +142,41 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val finalMembers = withItems.map { brain.member(it)!! }
         val score = scorer.score(finalMembers)
         val plan = speedPlan(finalMembers)
+        val scoreLines = score.parts.flatMap { it.reasons }
         val picks = team.indices.map { i ->
+            val m = finalMembers[i]
             val without = scorer.score(finalMembers.filterIndexed { j, _ -> j != i })
-            val reasons = (diffReasons(without, score, 3).ifEmpty { brain.highlights(finalMembers[i]) } + team[i].e.notes + itemNotes[i].orEmpty()).take(3)
-            val withAnchor = if (anchorAt >= 0 && i != anchorAt) anchorReasons(finalMembers[anchorAt], finalMembers[i], plan, brain.doubles) else emptyList()
+            val withAnchor = if (anchorAt >= 0 && i != anchorAt) anchorReasons(finalMembers[anchorAt], m, plan, brain.doubles) else emptyList()
+            // Its own drawback line, or the drawback it lifts (once: the anchor reasons may already say it), stand in for the
+            // Power lines the diff would show for them.
+            val own = activeDrawback(m, finalMembers, brain.doubles)?.let { d -> scoreLines.firstOrNull { it.key == "drawback:${m.id}:${d.ability}" } }
+            val lifts = enablerReasons(m, finalMembers, brain.doubles).filter { withAnchor.none { a -> a.key == "anchor:enabler" } }
+            val diff = diffReasons(without, score, 3).filterNot { it.key.startsWith("drawback:") }
+            val reasons = (listOfNotNull(own) + lifts + diff.ifEmpty { brain.highlights(m) } + team[i].e.notes + itemNotes[i].orEmpty()).take(3)
             MemberPick(i, team[i].e.candidate.copy(slot = withItems[i]), reasons, withAnchor)
         }
         onProgress(1f)
         return BestTeam(withItems, score, picks, picks.count { !it.candidate.owned }, timedOut, evaluated)
+    }
+
+    /**
+     * Doubles, when a must-have species can only have a liftable drawback (Slow Start, Truant): one proposed build per other pool
+     * species that learns an [ENABLER_MOVES] move, made beside that member so the move is in it. The context-free builds rarely
+     * carry one, and without these the search could never lift the drawback. Built before the search clock starts.
+     */
+    private fun enablerVariants(mustIds: Collection<String>, base: List<PoolEntry>): List<PoolEntry> {
+        if (!brain.doubles) return emptyList()
+        val mate = mustIds.firstNotNullOfOrNull { id ->
+            val species = data.speciesById[id] ?: return@firstNotNullOfOrNull null
+            if (abilityIds(species).all { drawbackOf(it)?.liftable == true }) brain.member(brain.proposed(species)) else null
+        } ?: return emptyList()
+        val owned = brain.ownedIds
+        return base.map { it.candidate.speciesId }.distinct().filter { it !in mustIds }.mapNotNull { id ->
+            val species = data.speciesById[id] ?: return@mapNotNull null
+            if (ENABLER_MOVES.none { it in species.learnset }) return@mapNotNull null
+            val slot = brain.builds.propose(slotWithSpecies(TeamSlot(), species), listOf(mate)).slot
+            if (slot.moves.none { it in ENABLER_MOVES }) null else PoolEntry(Candidate(slot, id in owned, BuildSource.PROPOSED), emptyList())
+        }
     }
 
     /**
