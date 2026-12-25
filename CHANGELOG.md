@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0
+- Fits my team reads your team: on a Trick Room team slow picks rise ("Slow: moves first under Trick Room"), fast ones get a warning, and Icy Wind, Tailwind or Choice Scarf no longer count as speed control there. Tailwind teams get the mirror.
+- Fits my team names switch-ins ("Takes Fire and Ground for 3 of your team") and your coverage gaps ("Hits Electric and Flying, your two gaps"), shows one row per Pokémon with "+2 forms", and tapping the points shows where they come from.
+- The team page can check against the Top 10, 20, 30, 40 or 50 (Top 20 at first) on Threats, Speed and Damage.
+- Choose move shows Coverage at the top, pinned: what your other moves hit hard and what is missing, with a count. Each move shows the types it adds as icons, and there is a new Coverage order.
+- Shiny Farigiraf shows its shiny colours.
+- Back swipe works on screens opened from a sheet, such as Vs the meta from a team slot.
+
 ## 0.25.0
 - Calc is calmer: the sides and the Field sit on the page under small headings instead of in boxes, Field opens from one row that shows what is set, and the presets are one row with a "+N" to see the rest.
 - Calc shows the data source once at the bottom of the Damage tab, the Meta set button only shows when it can change something, and the footnote moved behind the ? in the top bar.
