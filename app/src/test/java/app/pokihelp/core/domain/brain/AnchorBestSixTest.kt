@@ -1,0 +1,92 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.OwnedBuild
+import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.BrainFixtures.data
+import app.pokihelp.core.domain.brain.BrainFixtures.mon
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Best 6 with an anchor (spec 2026-12-25 "Engine" and review focus 1-4). Tests pin direction, not exact picks. */
+class AnchorBestSixTest {
+    private val brain = BrainFixtures.brain()
+    private val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
+    private fun around(id: String, owned: List<OwnedEntry> = emptyList(), ownedOnly: Boolean = false, exclude: Set<String> = emptySet()) =
+        (if (owned.isEmpty()) brain else BrainFixtures.fresh(owned = owned)).bestSix(BestSixOptions(ownedOnly = ownedOnly, exclude = exclude, anchor = id))
+
+    @Test fun anchorIsAlwaysInTheResult() {
+        for (id in listOf("torkoal", "garchomp", "charizardmegay")) {
+            val best = around(id, exclude = setOf(id))
+            val base = anchorTarget(data, id)!!.speciesId
+            assertEquals(id, base, best.slots[0].speciesId)
+            assertEquals(6, best.slots.count { it.speciesId != null })
+            val nums = best.slots.map { data.speciesById.getValue(it.speciesId!!).num }
+            assertEquals(nums.distinct(), nums)
+            val items = best.slots.mapNotNull { it.item }
+            assertEquals(items.distinct(), items)
+            assertTrue(best.members[0].anchorReasons.isEmpty())
+            assertTrue(best.members.all { it.anchorReasons.size <= 2 && it.anchorReasons.all { r -> r.tone == Tone.GOOD } })
+        }
+        assertNull(anchorTarget(data, "nosuchmon"))
+    }
+
+    @Test fun megaAnchorHoldsItsStoneAndNoOtherMega() {
+        assertEquals(AnchorTarget("charizard", "charizarditey"), anchorTarget(data, "charizardmegay"))
+        assertEquals(AnchorTarget("charizard", null), anchorTarget(data, "charizard"))
+        val best = around("charizardmegay")
+        assertEquals("charizard", best.slots[0].speciesId)
+        assertEquals("charizarditey", best.slots[0].item)
+        assertEquals(1, best.slots.count { it.item in stones })
+        assertEquals(1, best.slots.count { s -> brain.member(s)!!.isMega })
+    }
+
+    @Test fun slowAnchorGetsATrickRoomSetterWhenOneIsInThePool() {
+        val best = around("torkoal")
+        val members = brain.membersOf(best.slots)
+        assertTrue(best.slots.toString(), members.drop(1).any { Role.TRICK_ROOM in it.roles })
+        assertTrue(best.members.any { p -> p.anchorReasons.any { it.text == "Sets Trick Room for it" } })
+    }
+
+    @Test fun iceWeakAnchorGetsAnIceResistPartnerAndReason() {
+        val best = around("garchomp")
+        val members = brain.membersOf(best.slots)
+        val covers = (1 until 6).filter { members[it].takesFrom("Ice") <= 0.5 }
+        assertTrue(best.slots.toString(), covers.isNotEmpty())
+        assertTrue(covers.any { i -> best.members[i].anchorReasons.any { it.text == "Covers its Ice weakness" } })
+        // Only partners that do resist Ice say so.
+        best.members.filter { p -> p.anchorReasons.any { it.text == "Covers its Ice weakness" } }.forEach { assertTrue(it.slotIndex in covers) }
+    }
+
+    @Test fun ownedAnchorBuildIsKept() {
+        val build = mon("garchomp", "earthquake", "rockslide", "protect", "stompingtantrum", item = "choicescarf", nature = Nature.JOLLY, ability = "roughskin")
+        val owned = listOf(OwnedEntry("garchomp", listOf(OwnedBuild("b", "Scarf", build))), OwnedEntry("incineroar"), OwnedEntry("metagross"))
+        val best = around("garchomp", owned = owned, ownedOnly = true)
+        assertEquals(build, best.slots[0])
+        assertEquals(BuildSource.OWNED_BUILD, best.members[0].candidate.source)
+        assertEquals(6, best.slots.count { it.speciesId != null })
+    }
+
+    @Test fun profileListsLimitsAndNeeds() {
+        val chomp = brain.anchorProfile("garchomp")
+        assertNotNull(chomp)
+        chomp!!
+        assertEquals("garchomp", chomp.speciesId)
+        assertNull(chomp.megaStone)
+        assertTrue(chomp.limits.toString(), chomp.limits.any { "Ice" in it.text })
+        assertTrue(chomp.limits.size <= 4 && chomp.strengths.size <= 4)
+        assertTrue(chomp.limits.all { it.tone == Tone.WARN } && chomp.strengths.all { it.tone == Tone.GOOD })
+        assertTrue(chomp.needs.toString(), chomp.needs.any { "Ice" in it })
+        val slow = brain.anchorProfile("torkoal")!!
+        assertTrue(slow.needs.toString(), slow.needs.any { "Trick Room" in it })
+        assertTrue(slow.strengths.toString(), slow.strengths.any { "Trick Room" in it.text })
+        val mega = brain.anchorProfile("charizardmegay")!!
+        assertEquals("charizard", mega.speciesId)
+        assertEquals("charizarditey", mega.megaStone)
+        assertTrue(mega.limits.toString(), mega.limits.any { "Mega Stone" in it.text })
+        assertNull(brain.anchorProfile("nosuchmon"))
+    }
+}

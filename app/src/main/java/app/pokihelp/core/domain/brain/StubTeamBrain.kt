@@ -182,6 +182,8 @@ class StubTeamBrain(override val context: BrainContext) : TeamBrain {
         MetaMatchup(i, t, MatchVerdict.EVEN, 0.5, listOf(info("meta")), bringFour(slots, t.slots))
     }
 
+    override fun anchorProfile(speciesId: String): AnchorProfile? = null
+
     override fun strongPicks(limit: Int, checkCancel: () -> Unit): List<Suggestion> =
         roster.filter { it.id !in ownedIds }.sortedWith(compareBy({ -it.baseStats.total }, { it.id })).take(limit).map {
             Suggestion(Candidate(slotWithSpecies(TeamSlot(), it), false, BuildSource.PROPOSED), 0.0, listOf(info("bst", "Base stats ${it.baseStats.total}")))
