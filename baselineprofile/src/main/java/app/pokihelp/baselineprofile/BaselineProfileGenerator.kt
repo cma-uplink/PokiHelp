@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -97,11 +98,20 @@ class BaselineProfileGenerator {
         waitForIdle()
     }
 
+    /** Flings the screen's list down and back. Compose rebuilds the node as it scrolls, so it is found again before each fling. */
     private fun UiDevice.scrollList() {
-        val list = waitFor(By.scrollable(true)) ?: return
-        list.setGestureMargin(displayWidth / 10)
-        repeat(3) { list.fling(Direction.DOWN); waitForIdle() }
-        repeat(3) { list.fling(Direction.UP); waitForIdle() }
+        fun fling(direction: Direction) {
+            try {
+                val list = waitFor(By.scrollable(true), 1_000) ?: return
+                list.setGestureMargin(displayWidth / 10)
+                list.fling(direction)
+            } catch (_: StaleObjectException) {
+                // The list moved under us: the next fling finds it again.
+            }
+            waitForIdle()
+        }
+        repeat(3) { fling(Direction.DOWN) }
+        repeat(3) { fling(Direction.UP) }
     }
 
     private companion object {
