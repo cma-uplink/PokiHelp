@@ -45,6 +45,9 @@ internal class Sprite(val bitmap: Bitmap, val pixel: Boolean)
 /** A slow network never holds the card back: a sprite not loaded by then draws the silhouette. */
 internal const val SPRITE_TIMEOUT_MS = 4_000L
 
+/** One sprite a card draws; a [CardOp.Sprite]'s member index points into the card's list of these. */
+data class CardSprite(val spriteId: String, val shiny: Boolean = false)
+
 /**
  * The team as a 1080 px wide card in the light or [dark] theme, [subLine] under the title (see [cardSubLine]). Off the main
  * thread; a missing sprite draws the silhouette. All placement and colour comes from [cardLayout]: this only draws its ops.
@@ -52,28 +55,38 @@ internal const val SPRITE_TIMEOUT_MS = 4_000L
  */
 suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: Boolean, subLine: String): Bitmap {
     val members = cardMembers(team, data)
-    val sprites = withContext(Dispatchers.IO) {
-        coroutineScope { members.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId, it.shiny) } } }.awaitAll() }
-    }
-    return withContext(Dispatchers.Default) {
+    return renderCard(context, members.map { CardSprite(it.spriteId, it.shiny) }) { measure ->
         // A team too big for a QR code just leaves it off the card.
         val qr = try { QrCode.encode(encodeTeamCode(team, data)) } catch (e: IllegalArgumentException) { null }
+        cardLayout(CardInput(team.name, members, subLine, dark, qr), measure)
+    }
+}
+
+/**
+ * Any card: loads [sprites] (a slow one draws the silhouette), lays the card out with [layout] (given the real text
+ * measure) and draws its ops, off the main thread. Throws [IllegalStateException] when the bitmap can't be made (out of memory).
+ */
+suspend fun renderCard(context: Context, sprites: List<CardSprite>, layout: (CardMeasure) -> CardPage): Bitmap {
+    val loaded = withContext(Dispatchers.IO) {
+        coroutineScope { sprites.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId, it.shiny) } } }.awaitAll() }
+    }
+    return withContext(Dispatchers.Default) {
         val pixel = Paint().apply { typeface = context.resources.getFont(R.font.app_pixel); isAntiAlias = false }
         val sans = Paint().apply { typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); isAntiAlias = true }
         fun paint(style: CardText) = if (style.pixel) pixel else sans
-        val layout = cardLayout(CardInput(team.name, members, subLine, dark, qr)) { t, style -> paint(style).run { textSize = style.px.toFloat(); measureText(t) } }
+        val page = layout { t, style -> paint(style).run { textSize = style.px.toFloat(); measureText(t) } }
         val bmp = try {
-            Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+            Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
         } catch (e: OutOfMemoryError) {
             throw IllegalStateException("not enough memory for the card", e)
         }
         val c = Canvas(bmp)
         val fill = Paint()
-        for (op in layout.ops) when (op) {
+        for (op in page.ops) when (op) {
             is CardOp.Box -> steppedBox(c, fill, op)
             is CardOp.Fill -> { fill.color = op.color; c.drawRect(op.r.toRect(), fill) }
             is CardOp.Pixels -> drawPixels(c, op.argb, op.w, op.h, op.r, tint = null)
-            is CardOp.Sprite -> drawSprite(c, op.r, sprites[op.member], op.silhouette)
+            is CardOp.Sprite -> drawSprite(c, op.r, loaded.getOrNull(op.member), op.silhouette)
             is CardOp.Qr -> drawQr(c, fill, op)
             is CardOp.Text -> {
                 val p = paint(op.style)
@@ -218,13 +231,14 @@ suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String, choos
 }
 
 /**
- * Debug builds only: the last card drawn, as `cacheDir/debug/team-card.png`, so it can be pulled without opening the share
- * sheet (`adb exec-out run-as <application id> cat cache/debug/team-card.png > card.png`). Not under `shared/`, so no other app can read it.
+ * Debug builds only: the last card drawn, as `cacheDir/debug/<name>` (team-card.png, meta-week-card.png, around-card.png), so it can
+ * be pulled without opening the share sheet (`adb exec-out run-as <application id> cat cache/debug/team-card.png > card.png`). Not under
+ * `shared/`, so no other app can read it.
  */
-suspend fun writeDebugCard(context: Context, bitmap: Bitmap) {
+suspend fun writeDebugCard(context: Context, bitmap: Bitmap, name: String = "team-card.png") {
     if (!BuildConfig.DEBUG) return
     withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "debug").apply { mkdirs() }
-        FileOutputStream(File(dir, "team-card.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        FileOutputStream(File(dir, name)).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
