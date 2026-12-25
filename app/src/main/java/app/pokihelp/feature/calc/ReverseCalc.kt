@@ -182,8 +182,8 @@ internal fun closestOf(
 fun reverseStatus(r: ReverseResult, move: String, maxPer: Int, maxTotal: Int): String = when {
     r.immune -> "No effect."
     r.stat == null -> "$move uses the target's Attack: your SP can't change it."
-    r.alreadyMet && r.goal == ReverseGoal.SURVIVE -> "Already survives. The fewest SP that still do:"
-    r.alreadyMet -> "Already KOs. The fewest SP that still do:"
+    r.alreadyMet && r.goal == ReverseGoal.SURVIVE -> "Survives already with this spread. Fewest SP that still survive:"
+    r.alreadyMet -> "KOs already with this spread. Fewest SP that still KO:"
     r.plans.isEmpty() -> "Not possible within $maxPer SP per stat and $maxTotal in total."
     r.goal == ReverseGoal.SURVIVE -> "Fewest SP to survive:"
     else -> "Fewest SP to KO:"
