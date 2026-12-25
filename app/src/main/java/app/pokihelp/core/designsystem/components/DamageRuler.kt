@@ -67,14 +67,29 @@ fun rulerSlots(values: List<Double>, maxPct: Double = RULER_MAX_PCT, lanes: Int,
         .filter { (_, v) -> v.isFinite() && v > 0.0 }
         .map { (i, v) -> Triple(i, v.coerceAtMost(maxPct), v >= 100.0) }
         .sortedWith(compareBy({ it.second }, { it.first }))
+    val laneOf = stackLanes(placed.map { it.second }, lanes, gap)
+    return placed.mapIndexed { k, (i, v, ko) -> RulerSpot(i, v / maxPct, laneOf[k], ko) }
+}
+
+/**
+ * The lane of each of [values] (one per value, in the order given) on a line where values closer than [gap] would overlap: lowest
+ * value first and, on a tie, the earlier one lower, each goes to the lowest of [lanes] lanes whose last value is at least [gap]
+ * behind it. A tie always stacks. When every lane is taken it joins the lane whose last value is furthest back. Shared by the damage
+ * ruler and the Speed line. No lanes: an empty list.
+ */
+fun stackLanes(values: List<Double>, lanes: Int, gap: Double = 0.0): List<Int> {
+    if (lanes <= 0) return emptyList()
     val laneEnd = DoubleArray(lanes) { Double.NEGATIVE_INFINITY }
-    return placed.map { (i, v, ko) ->
+    val out = IntArray(values.size)
+    values.indices.sortedWith(compareBy({ values[it] }, { it })).forEach { k ->
+        val v = values[k]
         // A tie always stacks, even with no gap asked for.
         val free = (0 until lanes).firstOrNull { l -> laneEnd[l] == Double.NEGATIVE_INFINITY || (v - laneEnd[l] >= gap && v != laneEnd[l]) }
         val lane = free ?: (0 until lanes).minBy { laneEnd[it] }
         laneEnd[lane] = v
-        RulerSpot(i, v / maxPct, lane, ko)
+        out[k] = lane
     }
+    return out.toList()
 }
 
 /** The summary's three counts: KO in one hit, in two, and three or more (no KO within the calc's hits counts here too). */
@@ -96,9 +111,16 @@ fun rulerSpoken(side: String, c: RulerCounts): String =
 @Immutable
 data class RulerMark(val key: String, val name: String, val spriteId: String?, val primaryType: String, val maxPercent: Double, val koHits: Int?)
 
-private val LANE_STEP = 2.dp
-private val TRACK_HEIGHT = 6.dp
-private val TICK_DROP = 3.dp
+/** The ruler family's sizes, so the Speed line reads as the same kind of chart: the gap between stacked sprites, the line's height, a tick's drop. */
+internal object RulerLook {
+    val laneStep = 2.dp
+    val track = 6.dp
+    val tickDrop = 3.dp
+}
+
+private val LANE_STEP = RulerLook.laneStep
+private val TRACK_HEIGHT = RulerLook.track
+private val TICK_DROP = RulerLook.tickDrop
 private val DITHER = 2.dp
 private val TICKS = listOf(0.0, 50.0, 100.0)
 

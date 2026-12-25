@@ -85,6 +85,20 @@ class BattleViewModelTest {
         assertEquals("a deleted team falls back to the first", "a", s.team!!.id)
     }
 
+    /** Wisp idea 7: "Plan against this team" opens the planner with a tournament team as their team, named, on the first of mine. */
+    @Test fun plannerLoadsATournamentTeamAsTheirs() = runTest {
+        val foe = app.pokihelp.core.data.sample.MetaTeam("1st · Cup n", meta[3].slots.take(5))
+        val vm = PlannerViewModel(data, teams, MutableStateFlow(brain()), null, null, loadFoe = { foe }, work = Dispatchers.Unconfined)
+        val s = vm.until { it.plan != null }
+        assertEquals(sixSlots(foe.slots), s.opponents)
+        assertEquals("1st · Cup n", s.foeName)
+        assertEquals("first team when none is given", "a", s.team!!.id)
+        vm.onClearOpponent(0) // once their team changes, it is no longer that team
+        assertNull(vm.until { it.opponents[0].speciesId == null }.foeName)
+        val none = PlannerViewModel(data, teams, MutableStateFlow(brain()), "a", null, loadFoe = { null }, work = Dispatchers.Unconfined)
+        assertEquals(PICK_THEIRS, none.until { true }.message) // a team the file no longer has loads nothing
+    }
+
     @Test fun plannerNeedsEnoughMembersAndRecomputesOnFormatChange() = runTest {
         val brains = MutableStateFlow(brain())
         val vm = PlannerViewModel(data, teams, brains, "b", 0, work = Dispatchers.Unconfined)

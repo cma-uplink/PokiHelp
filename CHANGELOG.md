@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.29.0
+
+- Team Speed tab: a new Speed line. Your six sit above the line and the foes below, placed by real Speed, and whoever moves first is on the right. It flips under Trick Room and follows the Tailwind, Scarf and other switches. Tap one of yours to edit it.
+- Improve team (team menu): tries swaps, sets and items and keeps only what raises the team score. Untick any change you don't want; Apply is one Undo step.
+- Team Summary: "How it wins" lists the team's plans (Trick Room, Tailwind, weather, setup, walls, spread pressure), with an Easy / Medium / Hard badge that says why.
+- Meta, Teams: a tournament library of every Reg M-D top team with placing, record and date, filtered "With…" or "Without…" a Pokémon. Copy a team or plan against it: Battle plan opens with it as the foe and picks your 4.
+- Team codes: "Copy team code" in the team menu, and Paste team accepts a code.
+- Other picks read the team's speed plan: on a Trick Room team slow Pokémon rank higher ("Slow: moves first under Trick Room") and fast ones say "Fast: for when Trick Room ends". On a Tailwind team fast Pokémon fit and a Trick Room setter clashes.
+- Best 6: a fast member on a Trick Room team says "Fast: for when Trick Room ends".
+
 ## 0.28.0
 
 - Best 6 and Build around know about abilities: Slow Start (Regigigas) and Truant count as weaknesses unless a teammate can remove them with Skill Swap, Entrainment, Worry Seed, Simple Beam or Gastro Acid. That teammate says so ("Removes Regigigas's Slow Start (Skill Swap)"). Pokémon seen often in real battles get a small lift.

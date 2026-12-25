@@ -49,6 +49,23 @@ class SummaryLayoutTest {
         assertFalse(mega, "PixelCard" in mega)
     }
 
+    /** Wisp ideas 6 and 8: How it wins sits after What your team brings, on the page; the badge opens its reasons; one "?". */
+    @Test fun howItWinsFollowsTheJobsWithItsBadgeAndHelp() {
+        val body = src.substringAfter("internal fun SummaryTab(").substringBefore("\n}")
+        val at = listOf("JobsSection(", "WinPlansSection(", "TodoSection(").map { body.indexOf(it) }
+        assertTrue(at.toString(), at.all { it >= 0 } && at == at.sorted())
+        val section = src.substringAfter("private fun WinPlansSection(").substringBefore("\n}")
+        assertTrue(section, "SectionLabel(\"How it wins\")" in section)
+        assertFalse(section, "PixelCard" in section)
+        assertTrue(section, "PilotBadge(" in section && "HelpButton(PILOT_HELP" in section && "PixelBottomSheet(" in section)
+        assertTrue(section, "winPlansFooter(plans)" in section && "PILOT_GUIDE" in section)
+        // Every line is one line that shrinks, then ends in an ellipsis.
+        assertFalse(section, Regex("""\bText\(""").containsMatchIn(section))
+        val badge = src.substringAfter("private fun PilotBadge(").substringBefore("\n}")
+        assertTrue(badge, "heightIn(min = 48.dp)" in badge && "StatusBadge(" in badge)
+        listOf("win %", "win rate", "Win rate").forEach { assertFalse(it, it in src) }
+    }
+
     private val live = Foes.Top(listOf("garchomp"), BATTLE_DATA_NAME, updated = "2026-12-22")
     private fun brain(updated: String?) = BrainThreats(emptyList(), "Battle Data top 12", "line", isSample = false, liveUpdated = updated)
 

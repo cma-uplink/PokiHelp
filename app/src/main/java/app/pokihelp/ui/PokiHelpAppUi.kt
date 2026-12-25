@@ -297,8 +297,9 @@ object Routes {
     fun matchFinder(types: List<String>, mode: String? = null, team: String? = null, advanced: Boolean = false): String = query(
         "matchfinder", "types" to types.joinToString(",").ifEmpty { null }, "mode" to mode, "team" to team, "advanced" to if (advanced) "1" else null,
     )
-    const val PLANNER = "planner?team={team}&meta={meta}"
-    fun planner(team: String? = null, meta: Int? = null) = query("planner", "team" to team, "meta" to meta?.toString())
+    const val PLANNER = "planner?team={team}&meta={meta}&foe={foe}"
+    /** [foe]: a Meta library team ([app.pokihelp.feature.meta.foeKey]) loaded as their team. */
+    fun planner(team: String? = null, meta: Int? = null, foe: String? = null) = query("planner", "team" to team, "meta" to meta?.toString(), "foe" to foe)
     const val META_CHECK = "metacheck/{team}"
     fun metaCheck(team: String) = "metacheck/$team"
     const val TEAM_HISTORY = "teamhistory/{id}"
@@ -726,6 +727,7 @@ fun PokiHelpAppUi(
                                 if (META_READY && d != null) MetaScreen(
                                     d, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onOpenTournament = { id -> open(entry, Routes.tournament(id)) },
                                     onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
+                                    onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
                                     scrollToTop = remember(reselects) { reselects.of(Routes.META) },
                                 ) else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
                             } }
@@ -834,8 +836,8 @@ fun PokiHelpAppUi(
                                     MatchFinderScreen(it, Routes.typesArg(entry.arg("types")), entry.arg("mode"), entry.arg("team"), entry.arg("advanced"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) })
                                 } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.PLANNER, arguments = listOf(optional("team"), optional("meta"))) { entry -> Dissolving {
-                                data?.let { PlannerScreen(it, entry.arg("team"), entry.arg("meta")?.toIntOrNull()) } ?: LoadingSkeleton()
+                            composable(Routes.PLANNER, arguments = listOf(optional("team"), optional("meta"), optional("foe"))) { entry -> Dissolving {
+                                data?.let { PlannerScreen(it, entry.arg("team"), entry.arg("meta")?.toIntOrNull(), entry.arg("foe")) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.META_CHECK, arguments = listOf(str("team"))) { entry -> Dissolving {
                                 data?.let { MetaCheckScreen(it, entry.arg("team").orEmpty(), onPlan = { team, i -> open(entry, Routes.planner(team, i)) }) } ?: LoadingSkeleton()

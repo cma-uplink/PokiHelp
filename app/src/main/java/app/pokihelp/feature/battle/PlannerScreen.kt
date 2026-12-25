@@ -86,18 +86,28 @@ import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.feature.meta.tourFoe
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Gates the bring-4 planner and meta check (H13). SP5 sets it to true in its last commit. */
 const val BATTLE_READY = true
 
-/** H13, route PLANNER; the editor's "Battle plan" card. */
+/** H13, route PLANNER; the editor's "Battle plan" card. [foe]: a Meta library team's key ([foeKey]), loaded as their team. */
 @Composable
-fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?) {
+fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?, foe: String? = null) {
     val container = LocalAppContainer.current
     val vm: PlannerViewModel = viewModel(
-        key = "planner-$teamId-$metaIndex-${data.dataVersion}",
+        key = "planner-$teamId-$metaIndex-$foe-${data.dataVersion}",
         factory = viewModelFactory {
-            initializer { PlannerViewModel(data, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), teamId, metaIndex) }
+            initializer {
+                PlannerViewModel(
+                    data, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), teamId, metaIndex,
+                    // After process death the file may still be loading: wait a little for it, never forever.
+                    loadFoe = { foe?.let { key -> tourFoe(withTimeoutOrNull(10_000) { container.meta.tournaments.filterNotNull().first() }, key) } },
+                )
+            }
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
@@ -146,7 +156,7 @@ fun PlannerContent(
         // The meta team and where its builds come from sit under the card, not in it (frame 115).
         val source = LocalMetaSource.current
         fun metaName(i: Int) = state.metaTeams[i].name + if (source.isSample) " · Sample" else ""
-        if (state.metaTeams.isNotEmpty()) PickerField("Meta team", state.loadedSample?.takeIf { it in state.metaTeams.indices }?.let(::metaName) ?: "Load one", { loading = true })
+        if (state.metaTeams.isNotEmpty()) PickerField("Meta team", state.loadedSample?.takeIf { it in state.metaTeams.indices }?.let(::metaName) ?: state.foeName ?: "Load one", { loading = true })
         if (loading) ActionSheet("Load a meta team", state.metaTeams.indices.map { i ->
             choiceAction(metaName(i), state.loadedSample == i) { actions.onLoadSample(i) }
         }) { loading = false }

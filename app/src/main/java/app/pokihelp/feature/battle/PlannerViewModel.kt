@@ -41,6 +41,8 @@ data class PlannerUiState(
     val message: String?,
     val plan: BringPlan?,
     val opponentIndex: List<Int> = emptyList(),
+    /** The tournament team the route loaded ("1st · <Event>") while their team is still exactly it; else null. */
+    val foeName: String? = null,
 ) {
     /** The sample team the opponents match exactly, for the chip's selected state. */
     val loadedSample: Int get() = metaTeams.indexOfFirst { sixSlots(it.slots) == opponents }
@@ -65,25 +67,33 @@ interface PlannerActions {
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlannerViewModel(
     private val data: GameData, teams: Flow<List<Team>>, private val brains: Flow<TeamBrain>, teamId: String?, metaIndex: Int?,
+    /** A tournament team from the route (Meta, Teams: "Plan against this team"); null when there is none or it is gone. */
+    loadFoe: suspend () -> MetaTeam? = { null },
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), PlannerActions {
     val roster: List<Species> by lazy { teamRoster(data) }
     private val chosen = MutableStateFlow(teamId)
     private val opponents = MutableStateFlow(EMPTY_SIX)
+    private val foe = MutableStateFlow<MetaTeam?>(null)
 
     init {
+        // Their team from the route, as the sample preset below; a pick made meanwhile wins.
+        viewModelScope.launch {
+            loadFoe()?.let { t -> foe.value = t; opponents.compareAndSet(EMPTY_SIX, sixSlots(t.slots)) }
+        }
         // The sample preset from the route; an out-of-range index loads nothing. A pick made meanwhile wins.
         if (metaIndex != null) viewModelScope.launch {
             samplePreset(brains.first().context.metaTeams, metaIndex)?.let { opponents.compareAndSet(EMPTY_SIX, it) }
         }
     }
 
-    val state: StateFlow<PlannerUiState?> = combine(chosen, opponents, teams, brains) { id, opp, ts, brain -> Inputs(id, opp, ts, brain) }
-        .mapLatest { (id, opp, ts, brain) ->
+    val state: StateFlow<PlannerUiState?> = combine(chosen, opponents, teams, brains, foe) { id, opp, ts, brain, f -> Inputs(id, opp, ts, brain, f) }
+        .mapLatest { (id, opp, ts, brain, f) ->
             val team = ts.firstOrNull { it.id == id } ?: ts.firstOrNull()
             val doubles = brain.context.doubles
-            val base = PlannerUiState(ts, team, opp, brain.context.metaTeams, doubles, null, null)
+            val foeName = f?.takeIf { sixSlots(it.slots) == opp }?.name
+            val base = PlannerUiState(ts, team, opp, brain.context.metaTeams, doubles, null, null, foeName = foeName)
             when {
                 team == null -> base
                 filledCount(team.slots) < pickCount(doubles) -> base.copy(message = tooFewMessage(doubles))
@@ -103,7 +113,7 @@ class PlannerViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private data class Inputs(val id: String?, val opp: List<TeamSlot>, val teams: List<Team>, val brain: TeamBrain)
+    private data class Inputs(val id: String?, val opp: List<TeamSlot>, val teams: List<Team>, val brain: TeamBrain, val foe: MetaTeam?)
 
     override fun onTeam(id: String) { chosen.value = id }
 

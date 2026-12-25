@@ -33,8 +33,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.feature.ranked.OneLineText
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
@@ -99,6 +105,7 @@ internal fun SummaryTab(
     // Its own plain note under the checks, never in Left to do: two Megas are legal and cost no grade.
     data?.let { megaInfo(it, state.team.slots) }?.let { ReasonLine(Reason("mega:info", it, 0.0, Tone.INFO)) }
     if (part.jobs.isNotEmpty()) JobsSection(part.jobs, analysis, data, state, actions, nav)
+    part.pilot?.let { WinPlansSection(part.plans, it) } // none for an empty team
     TodoSection(part.todo, data, state, actions, nav, onEdit)
     part.score?.let { ScoreDetailsCard(it, part.threats) }
     // The one footer: the checks' foes and the grade's live data, as at the end of the slot editor.
@@ -154,6 +161,49 @@ private fun JobsSection(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?
         }
     }
 }
+
+/**
+ * "How it wins": a page section, as What your team brings. Each plan is one line; the footer says whether foes need one answer
+ * or several. The label ends in the Easy / Medium / Hard badge, which opens its reasons, and the section's one "?".
+ */
+@Composable
+private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel) {
+    var why by rememberSaveable { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    PixelDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+        SectionLabel("How it wins") {
+            PilotBadge(pilot) { why = true }
+            HelpButton(PILOT_HELP, boxed = false)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (plans.isEmpty()) OneLineText(NO_PLAN_YET, style = MaterialTheme.pokiType.body, color = muted)
+            plans.forEach { OneLineText(it.text, Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body) }
+            winPlansFooter(plans)?.let { OneLineText(it, Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body, color = muted) }
+        }
+    }
+    if (why) PixelBottomSheet(onDismissRequest = { why = false }, title = "${pilot.level.label} to play") {
+        // The sheet's content has no side padding of its own: the screen's, as Improve team does.
+        Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                pilot.reasons.forEach { ReasonLine(Reason("pilot:$it", it), oneLine = true) }
+            }
+            OneLineText(PILOT_GUIDE, style = MaterialTheme.pokiType.body, color = muted)
+        }
+    }
+}
+
+/** Members but no plan the section can name yet. */
+internal const val NO_PLAN_YET = "No clear plan yet."
+
+/** The badge, with a 48dp target, read as "Medium to play". */
+@Composable
+private fun PilotBadge(pilot: PilotLevel, onOpen: () -> Unit) = Box(
+    Modifier.heightIn(min = 48.dp)
+        .pixelClickable(role = Role.Button, onClickLabel = "Show why", onClick = onOpen)
+        .semantics(mergeDescendants = true) { contentDescription = "${pilot.level.label} to play" },
+    contentAlignment = Alignment.Center,
+) { StatusBadge(pilot.level.label, toneIcon(pilot.level.tone), pilot.level.tone) }
 
 /** A missing job that doesn't matter for this team stays grey: the word says it, without an alarm. */
 private fun jobTone(job: Job): StatusTone = when (job.status) {

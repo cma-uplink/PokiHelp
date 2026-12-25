@@ -61,7 +61,9 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.MemberPick
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.pokiColors
@@ -97,9 +99,21 @@ internal fun needsLine(needs: List<String>): String {
 
 private const val COVERS = "Covers "
 
-/** A partner's reasons: why it was picked for the anchor first, then the team reasons, three at most and no text twice. */
-internal fun memberReasons(pick: MemberPick, max: Int = 3): List<Reason> =
-    (pick.anchorReasons + pick.reasons).distinctBy { it.text }.take(max)
+/**
+ * A partner's reasons: why it was picked for the anchor first, then the team reasons, three at most and no text twice. A [note]
+ * (a clash with the team's speed plan, [speedNote]) always shows, last, so a fast pick on a Trick Room team says why it is there.
+ */
+internal fun memberReasons(pick: MemberPick, note: Reason? = null, max: Int = 3): List<Reason> {
+    val all = (pick.anchorReasons + pick.reasons).distinctBy { it.text }.filter { it.text != note?.text }
+    return if (note == null) all.take(max) else all.take(max - 1) + note
+}
+
+/** The speed-plan note a Best 6 member card shows: only a clash (a fast member on a Trick Room team), read against the other five. */
+internal fun memberSpeedNote(data: GameData, slots: List<TeamSlot>, index: Int): Reason? {
+    val slot = slots.getOrNull(index)?.takeIf { it.speciesId != null } ?: return null
+    val others = slots.filterIndexed { i, s -> i != index && s.speciesId != null }
+    return speedNote(data, pickPlan(others), slot).takeIf { it.rank < 0 }?.note
+}
 
 /** Best 6 idle, no anchor: opens the species picker. One 48 dp card with the teams icon and a chevron. */
 @Composable
@@ -275,7 +289,7 @@ internal fun OtherPicks(data: GameData, name: String, team: BestTeam, alternativ
     }
 }
 
-/** One replacement: sprite, name and its reason on one line each, the change word at the end; the whole row swaps it in. */
+/** One replacement: sprite, name, its reason and its speed-plan note on one line each, the change word at the end; the whole row swaps it in. */
 @Composable
 private fun OtherPickRow(data: GameData, pick: OtherPick, onSwap: () -> Unit) {
     val species = data.speciesById[pick.speciesId] ?: return
@@ -289,13 +303,21 @@ private fun OtherPickRow(data: GameData, pick: OtherPick, onSwap: () -> Unit) {
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Swap in", onClick = onSwap)
-            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull("Swap in $name", "team score $word", pick.reason?.text).joinToString(", ") },
+            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull("Swap in $name", "team score $word", pick.reason?.text, pick.note?.text).joinToString(", ") },
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             pick.reason?.let { Text(it.text, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            pick.note?.let { n ->
+                val c = when (n.tone) {
+                    Tone.GOOD -> MaterialTheme.pokiColors.success
+                    Tone.WARN, Tone.BAD -> MaterialTheme.pokiColors.warning
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Text(n.text, style = t.body, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Text(word, style = t.body, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
     }
