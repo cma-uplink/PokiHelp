@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.34.0
+
+- Suggestions on a Trick Room team can offer a fast Pokémon with an Iron Ball, when that beats the naturally slow picks on the team score: "Iron Ball halves its Speed for Trick Room". Flying types and Levitate get a warning that the ball grounds them. It never replaces a Mega Stone, Choice item or Focus Sash.
+- Each suggestion shows its set (item, nature, moves) on one line.
+- Choose Pokémon: rows below the top show their score and reasons as soon as they are worked out, even after you scroll (no more grey bars). "Best fit" only re-sorts.
+- Stat Points: tap the number beside the slider and type the value.
+
 ## 0.33.0
 
 - Best 6 and Build around a Pokémon pick a team that plays one way: a slow anchor gets a Trick Room team with setters and slow partners, a fast one gets a Tailwind team. A fast member only stays on a Trick Room team as the plan for when Trick Room ends, or with an Iron Ball that halves its Speed.

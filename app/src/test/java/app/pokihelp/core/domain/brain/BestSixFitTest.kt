@@ -134,9 +134,11 @@ class BestSixFitTest {
             val slots = core + mon("talonflame", "bravebird", "flareblitz", "protect", "uturn", item = item)
             assertNull(item, search.ironBall(slots, emptySet()))
         }
-        val fixed = core + mon("talonflame", "bravebird", "flareblitz", "protect", "uturn", item = "sharpbeak")
+        // Paldean Tauros, not Talonflame: grounded, Talonflame turns weak to Ground and its grade drops past the slack.
+        val fixed = core + mon("taurospaldeacombat", "closecombat", "rockslide", "protect", "bulkup", item = "blackbelt", ability = "intimidate")
         assertNull(search.ironBall(fixed, setOf(5))) // a saved build's item stays
         assertEquals(5, search.ironBall(fixed, emptySet())) // a plain power item gives way
+        assertNull(search.ironBall(core + mon("talonflame", "bravebird", "flareblitz", "protect", "uturn", item = "sharpbeak"), emptySet()))
         // With Tailwind on the team it is a dual team: the fast member is the fast option, no Iron Ball.
         val dual = core.take(4) + mon("whimsicott", "tailwind", "moonblast", "protect", item = "focussash", ability = "prankster") + fixed[5]
         assertNull(search.ironBall(dual, emptySet()))

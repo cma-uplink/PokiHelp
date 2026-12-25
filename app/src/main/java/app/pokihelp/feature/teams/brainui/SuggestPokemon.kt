@@ -45,6 +45,7 @@ import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.oneFormEach
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.feature.ranked.OneLineText
 
 /** H8, an empty slot's action under "Choose Pokémon": opens "Suggested for slot n" (spec 8.2). "Left to do" shows the outcome. */
 @Composable
@@ -96,7 +97,7 @@ private fun SuggestSheet(
     }
 }
 
-/** Sprite, name, tags, build label, gain, up to 3 reasons and an Add button. */
+/** Sprite, name, tags, build label, the set (item first), gain, up to 3 reasons and an Add button. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SuggestionRow(s: Suggestion, data: GameData, onAdd: () -> Unit) {
@@ -111,6 +112,8 @@ internal fun SuggestionRow(s: Suggestion, data: GameData, onAdd: () -> Unit) {
                     if (!s.candidate.owned) NotOwnedTag()
                 }
                 s.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                // The set "Add" puts in, item first, as a Best 6 member card shows it: an Iron Ball pick shows its ball here.
+                OneLineText(buildSummary(s.candidate.slot, data), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(gainText(s.gain), style = t.numberDense)
         }

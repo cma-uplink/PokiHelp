@@ -187,8 +187,10 @@ class FitsMyTeamTest {
         val fill = brain.fillGaps(owner, limit = Int.MAX_VALUE).let { it.owned + it.notOwned }.associateBy { it.candidate.speciesId }
         fun member(id: String) = memberFacts(data, fill.getValue(id).candidate.slot)!!
         // No speed-control line under Trick Room but the plan's own ("Icy Wind: your first spread move" is a spread move, and stays).
+        // A fast pick the brain gives an Iron Ball (owner 2026-12-25) says so.
         val speedLines = fits.values.flatMap { it.notes }.filter { it.key.startsWith("speed") }.map { it.text }.toSet()
-        assertTrue(speedLines.toString(), speedLines.all { it in setOf("Slow: moves first under Trick Room", "Too fast for Trick Room", "Backup Trick Room") })
+        val planLines = setOf("Slow: moves first under Trick Room", "Too fast for Trick Room", "Backup Trick Room", "Iron Ball halves its Speed for Trick Room")
+        assertTrue(speedLines.toString(), speedLines.all { it in planLines })
         // Icy Wind users: Tatsugiri (82) gets no Speed control points; Spiritomb (35) only the slow fit.
         assertTrue(fits.getValue("tatsugiri").parts.none { it.part == Part.SPEED_CONTROL })
         assertEquals(3.0, fits.getValue("spiritomb").parts.first { it.part == Part.SPEED_CONTROL }.points, 1e-9)

@@ -84,9 +84,20 @@ class Member(
     /** Effective BST as its base form (for a second Mega Stone holder, whose stone is wasted). */
     val baseEffectiveBst: Int = species.baseStats.total + (POWER_BONUS[battleAbility(slot, species)] ?: 0)
     val isMega: Boolean get() = form.isMega
-    /** Multiplier taken from each of [ALL_TYPES], ability counted; [typeOnly] without the ability. */
-    val typeOnly: DoubleArray = DoubleArray(ALL_TYPES.size) { multiplier(data.typeChart, ALL_TYPES[it], form.types) }
-    val takes: DoubleArray = DoubleArray(ALL_TYPES.size) { typeOnly[it] * (abilityTypeModifier(ability, ALL_TYPES[it]) ?: 1.0) }
+    /**
+     * Multiplier taken from each of [ALL_TYPES], ability counted; [typeOnly] without the ability. An Iron Ball grounds it, as the
+     * calc does: Ground hits a Flying type as its other type, and Levitate stops nothing.
+     */
+    val typeOnly: DoubleArray = DoubleArray(ALL_TYPES.size) {
+        val type = ALL_TYPES[it]
+        val types = if (ironBall && type == "Ground") form.types - "Flying" else form.types
+        if (types.isEmpty()) 1.0 else multiplier(data.typeChart, type, types)
+    }
+    val takes: DoubleArray = DoubleArray(ALL_TYPES.size) {
+        val type = ALL_TYPES[it]
+        val mod = if (ironBall && type == "Ground" && ability in FLOAT_ABILITIES) null else abilityTypeModifier(ability, type)
+        typeOnly[it] * (mod ?: 1.0)
+    }
     /** Best multiplier of [coverage] against each single type; empty when it has no damaging move. */
     val offense: DoubleArray = if (coverage.isEmpty()) DoubleArray(0)
     else DoubleArray(ALL_TYPES.size) { t -> coverage.maxOf { multiplier(data.typeChart, it.type, listOf(ALL_TYPES[t])) } }
