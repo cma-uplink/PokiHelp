@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.30.0
+
+- Meta, Usage: a List · Tiers switch. Tiers groups the meta by usage rank (S 1–5, A 6–15, B 16–30, C 31–50, D the rest), with ▲ and ▼ for places moved since the last month or week. Tap a sprite to open the Pokémon. "Share tiers" makes a picture of it.
+- Rank arrows on the Usage list too, and the Smogon header says how many battles the numbers come from.
+- Share cards in our own style: "Meta this week" (or "this month" on Smogon numbers) from Movers, and "Built around <Pokémon>" from a Best 6 result with the grade and why each partner is there.
+- Board (All tools, Battle): two of yours against two foes on a field you set. Tap a move to see the damage on everyone it hits (spread moves ×0.75), and the turn order on a speed line with priority, Trick Room and Tailwind.
+- What's new: a bell on Home opens the notes for this version and older ones. A dot shows once after each update.
+- Send feedback (Settings and What's new): Problem, Idea or Love it, through a GitHub issue.
+- Share pictures draw a Mega's base form when there is no picture for the Mega yet (Mega Raichu X and Y, Mega Staraptor).
+
 ## 0.29.0
 
 - Team Speed tab: a new Speed line. Your six sit above the line and the foes below, placed by real Speed, and whoever moves first is on the right. It flips under Trick Room and follows the Tailwind, Scarf and other switches. Tap one of yours to edit it.
