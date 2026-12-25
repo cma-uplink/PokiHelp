@@ -12,6 +12,8 @@ import app.pokihelp.core.data.NoTeamHistory
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TEAM_FOE_COUNTS
+import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.TeamSaver
@@ -19,6 +21,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.data.meta.MetaRepository
+import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.TeamBrain
@@ -148,14 +151,15 @@ interface TeamEditorActions {
 }
 
 /**
- * The team page's foesRefresh: emits when either format's top list changes (ids, source, top sets), and when live ranks
- * arrive or are rebuilt. The ranks term matters: ranks with no sets yet leave the list on Smogon, and only this emission
- * makes the page ask for their sets again. A set merged for another species (a Pokémon page visit) emits nothing.
+ * The team page's foesRefresh: emits when either format's top list of the chosen size ([count]) changes (ids, source, top sets),
+ * and when live ranks arrive or are rebuilt. The ranks term matters: ranks with no sets yet leave the list on Smogon, and only
+ * this emission makes the page ask for their sets again. A set merged for another species (a Pokémon page visit) emits nothing.
+ * The list goes live only once all of its [count] have sets, so the size is read here too, not only by topFoes.
  */
-fun threatsRefresh(meta: MetaRepository, data: GameData, samples: SampleRepository): Flow<Any?> =
-    combine(meta.usage, meta.liveChanges) { _, _ ->
+fun threatsRefresh(meta: MetaRepository, data: GameData, samples: SampleRepository, count: Flow<Int> = flowOf(TOP_THREATS)): Flow<Any?> =
+    combine(meta.usage, meta.liveChanges, count) { _, _, n ->
         listOf(true, false).map { d ->
-            meta.topThreats(d, data, samples).let { t -> listOf(t.ids, t.label, t.updated, t.ids.map { usageMon(t.format, it) }, meta.liveNow(d)?.updated) }
+            meta.topThreats(d, data, samples, n).let { t -> listOf(n, t.ids, t.label, t.updated, t.ids.map { usageMon(t.format, it) }, meta.liveNow(d)?.updated) }
         }
     }.distinctUntilChanged()
 
@@ -185,10 +189,14 @@ class TeamEditorViewModel(
     format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
     private val history: TeamHistoryRecorder = NoTeamHistory,
     edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
-    private val topFoes: (doubles: Boolean) -> Foes.Top = { Foes.Top(emptyList()) }, // real usage order per format, else the samples
+    private val topFoes: (doubles: Boolean, n: Int) -> Foes.Top = { _, _ -> Foes.Top(emptyList()) }, // the top n: real usage order per format, else the samples
     foesRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file, live sets arriving) re-reads topFoes
-    /** MetaRepository.loadLiveSets: the live top list's sets, asked once per format while the page shows the top list; false: no live ranks yet. */
-    private val loadThreats: suspend (doubles: Boolean) -> Boolean = { true },
+    /** MetaRepository.loadLiveSets: the live top n's sets, asked once per format and size while the page shows the top list; false: no live ranks yet. */
+    private val loadThreats: suspend (doubles: Boolean, n: Int) -> Boolean = { _, _ -> true },
+    /** Preferences.teamFoeCount: how many top Pokémon Threats, Speed and Damage check against (TEAM_FOE_COUNTS). */
+    foesCount: Flow<Int> = flowOf(TEAM_FOE_COUNT_DEFAULT),
+    /** Preferences.setTeamFoeCount. */
+    private val saveFoesCount: suspend (Int) -> Unit = {},
     brains: Flow<TeamBrain?> = flowOf(null),
     runner: AnalysisRunner = AnalysisRunner(),
     private val tabs: TeamTabMemory = NoTabMemory,
@@ -209,7 +217,11 @@ class TeamEditorViewModel(
     val tab: StateFlow<TeamTab> = _tab.asStateFlow()
     private val foeTeam = MutableStateFlow<Foes.Team?>(null)
     private val foeEdits = MutableStateFlow<Map<String, TeamSlot>>(emptyMap())
-    private val threatsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>() // formats whose live sets were asked for
+    private val threatsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Boolean, Int>>() // formats and sizes whose live sets were asked for
+    private val counts = foesCount.map { it.takeIf { n -> n in TEAM_FOE_COUNTS } ?: TEAM_FOE_COUNT_DEFAULT }.catch { emit(TEAM_FOE_COUNT_DEFAULT) }.distinctUntilChanged()
+
+    /** How many top Pokémon the top list holds, for the Check against sheet. */
+    val foeCount: StateFlow<Int> = counts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TEAM_FOE_COUNT_DEFAULT)
     private val _pair = MutableStateFlow(DamagePair())
     /** What Damage was asked to show. It is kept here, so quick choices add up and the member follows its card. */
     val pair: StateFlow<DamagePair> = _pair.asStateFlow()
@@ -218,12 +230,12 @@ class TeamEditorViewModel(
     val analysis: StateFlow<TeamAnalysis?> = runner.run(
         combine(
             _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged(),
-            combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam, foeEdits) { f, _, team, edits ->
+            combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam, foeEdits, counts) { f, _, team, edits, n ->
                 (f == BattleFormat.DOUBLES).let { doubles ->
-                    if (team == null) askThreats(doubles)
-                    doubles to (team ?: topFoes(doubles)).withEdits(edits)
+                    if (team == null) askThreats(doubles, n)
+                    doubles to (team ?: topFoes(doubles, n)).withEdits(edits)
                 }
-            }.flowOn(work), // the sample list may be read from a file
+            }.flowOn(work), // the sample list may be read from a file; 50 foes' sets are built here too, never on the main thread
             // Off the main thread, and nobody waits for it: until the first brain comes the grade is "on its way".
             brains.catch { emit(null) }.map { it to false }.onStart { emit(null to true) }.flowOn(work),
             _pair,
@@ -232,15 +244,17 @@ class TeamEditorViewModel(
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
-     * Asks for the live top list's sets once per format for this page, outside the analysis so a tab switch or an edit never
-     * cancels or repeats it; the answer comes back through foesRefresh.
+     * Asks for the live top [n]'s sets once per format and size for this page, outside the analysis so a tab switch or an edit
+     * never cancels or repeats it; the answer comes back through foesRefresh. A bigger size asks for the ones still missing; a
+     * smaller one is a prefix of a list already asked for, so nothing new goes out.
      */
-    private fun askThreats(doubles: Boolean) {
-        if (!threatsAsked.add(doubles)) return
+    private fun askThreats(doubles: Boolean, n: Int) {
+        val key = doubles to n
+        if (!threatsAsked.add(key)) return
         (appScope ?: viewModelScope).launch {
             // No live ranks yet (app start, offline): asked again on the next refresh, which the ranks' arrival sends.
-            val had = try { loadThreats(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { true } // the Smogon list stays
-            if (!had) threatsAsked.remove(doubles)
+            val had = try { loadThreats(doubles, n) } catch (e: CancellationException) { throw e } catch (e: Exception) { true } // the Smogon list stays
+            if (!had) threatsAsked.remove(key)
         }
     }
 
@@ -274,6 +288,16 @@ class TeamEditorViewModel(
         foeEdits.value = emptyMap()
         foeTeam.value = team
         _pair.update { it.copy(foe = null) }
+    }
+
+    /**
+     * The top list's size, one of [TEAM_FOE_COUNTS], saved for every team page. It also switches to the top list when a team was
+     * chosen; on the top list, Damage keeps its foe and changed sets (a smaller list is a prefix of the bigger one).
+     */
+    fun onFoesCount(n: Int) {
+        if (n !in TEAM_FOE_COUNTS) return
+        if (foeTeam.value != null) onFoes(null)
+        (appScope ?: viewModelScope).launch { saveFoesCount(n) } // a page closed right after still saves it
     }
 
     /** [key]: a [app.pokihelp.feature.teams.page.Foe.key]. */
