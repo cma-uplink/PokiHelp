@@ -33,11 +33,15 @@ import app.pokihelp.core.designsystem.pokiType
 /**
  * One row of an [ActionSheet]: icon, label and an optional one-line explanation; [selected] when the rows are choices.
  * [opensList] adds a chevron; [destructive] rows are drawn in the error colour and go last (see [menuOrder]).
+ * [below]: a control drawn under the row (see [withBelow]).
  */
 class SheetAction private constructor(
     val label: String, val icon: ImageVector, val detail: String?, val selected: Boolean?, val opensList: Boolean, val destructive: Boolean,
-    val onClick: () -> Unit, val meaning: IconMeaning?,
+    val onClick: () -> Unit, val meaning: IconMeaning?, val below: (@Composable () -> Unit)? = null,
 ) {
+    /** This row with [content] under it, lined up with the label. Tapping [content] does not close the sheet; it closes it itself if it should. */
+    fun withBelow(content: @Composable () -> Unit) = SheetAction(label, icon, detail, selected, opensList, destructive, onClick, meaning, content)
+
     constructor(label: String, icon: ImageVector, detail: String?, selected: Boolean?, opensList: Boolean = false, destructive: Boolean = false, onClick: () -> Unit) :
         this(label, icon, detail, selected, opensList, destructive, onClick, null)
     constructor(label: String, icon: ImageVector, detail: String? = null, onClick: () -> Unit) : this(label, icon, detail, null, false, false, onClick, null)
@@ -78,6 +82,8 @@ fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: () -> Unit
                 }
                 if (a.opensList) PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
             }
+            // Lined up with the label: the row's 8dp padding, the icon and the 12dp gap.
+            a.below?.let { below -> Box(Modifier.fillMaxWidth().padding(start = 8.dp + AppIconSize.menu + 12.dp, end = 8.dp, bottom = 8.dp)) { below() } }
         }
     }
 }

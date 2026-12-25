@@ -46,6 +46,15 @@ data class UpdatePromptPrefs(val lastPrompt: Long?, val skippedCode: Int?, val l
 /** What a restore added to the settings file. */
 data class SettingsAdded(val favorites: Int, val settings: Int, val shiny: Int = 0)
 
+/** How many top Pokémon a team page can check against (Threats, Speed and Damage share it). */
+val TEAM_FOE_COUNTS = listOf(10, 20, 30, 40, 50)
+
+/** The team page's top list until the player picks another size. */
+const val TEAM_FOE_COUNT_DEFAULT = 20
+
+/** A stored team page count, or the default when none is stored or it is not one of [TEAM_FOE_COUNTS]. */
+fun teamFoeCountOf(raw: Int?): Int = raw?.takeIf { it in TEAM_FOE_COUNTS } ?: TEAM_FOE_COUNT_DEFAULT
+
 /** Settings keys no screen reads any more: [Preferences.dropRetiredKeys] removes them. */
 internal val RETIRED_KEYS = listOf(stringPreferencesKey("showdown_name"), booleanPreferencesKey("vs_meta_guide_closed"))
 
@@ -90,6 +99,7 @@ class Preferences(
     private val notifyTeamsKey = booleanPreferencesKey("notify_teams")
     private val notifyAskedKey = booleanPreferencesKey("notify_asked")
     private val lastSeenVersionKey = intPreferencesKey("last_seen_version_code")
+    private val teamFoeCountKey = intPreferencesKey("team_foe_count")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -137,6 +147,12 @@ class Preferences(
     /** Pro tools' dense layout and switch bar (pro spec 4.2); off by default. */
     val proMode: Flow<Boolean> = data.map { it[proModeKey] ?: false }.distinctUntilChanged()
     suspend fun setProMode(v: Boolean) = edit { it[proModeKey] = v }
+
+    /** How many top Pokémon the team page checks against, one of [TEAM_FOE_COUNTS]; Top 20 by default. Per phone, not backed up. */
+    val teamFoeCount: Flow<Int> = data.map { teamFoeCountOf(it[teamFoeCountKey]) }.distinctUntilChanged()
+
+    /** Saves [n] when it is one of [TEAM_FOE_COUNTS]; false when it is not, or nothing was saved. */
+    suspend fun setTeamFoeCount(n: Int): Boolean = n in TEAM_FOE_COUNTS && edit { it[teamFoeCountKey] = n }
 
     /** The team page's open tab per team, as "id=TAB" lines, newest first. */
     suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')

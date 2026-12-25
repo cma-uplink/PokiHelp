@@ -177,6 +177,20 @@ class MetaRepositoryTest {
         assertEquals(samples.threatIds().take(TOP_THREATS), r.threatIds(false, data, samples)) // no Singles format: the sample order
     }
 
+    @Test fun threatListsTakeTheTeamPagesChosenSize() = runTest {
+        val data = RealData.data
+        val r = repo().apply { load() }
+        assertEquals(samples.threatIds().take(10), r.threatIds(true, data, samples, 10))
+        val ids = data.speciesById.keys.sorted().take(60)
+        served["usage.json"] = usageText(usageFile(version = 2, doubles = format(*ids.mapIndexed { i, id -> mon(id, i + 1, 0.5 - i * 0.001) }.toTypedArray())))
+        r.checkForUpdate()
+        assertEquals(ids.take(50), r.threatIds(true, data, samples, 50))
+        assertEquals(ids.take(TOP_THREATS), r.threatIds(true, data, samples)) // other screens keep the top 20
+        assertEquals(ids.take(30), r.topThreats(true, data, samples, 30).ids)
+        assertEquals(ids.take(10), r.topThreats(true, data, samples, 10).ids)
+        assertEquals(ids.take(TOP_THREATS), r.topThreats(true, data, samples).ids)
+    }
+
     @Test fun anyRealPipelineFileBeatsTheBundledSampleFixtures() = runTest {
         // PT0's Sample fixtures (kept as test resources): version 0, so the pipeline's first file (version >= 1) replaces them.
         bundledUsage = File("src/test/resources/meta/sample_usage.json").readText()

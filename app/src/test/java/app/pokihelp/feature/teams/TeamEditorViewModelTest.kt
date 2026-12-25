@@ -160,7 +160,7 @@ class TeamEditorViewModelTest {
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         val asked = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
         val vm = TeamEditorViewModel(
-            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") }, loadThreats = { asked += it; true },
+            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { _, _ -> Foes.Top(listOf("garchomp"), "Smogon") }, loadThreats = { d, _ -> asked += d; true },
             work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
         )
         assertTrue(asked.isEmpty()) // nothing is asked until a tab shows the analysis
@@ -173,6 +173,33 @@ class TeamEditorViewModelTest {
         saved(store, vm)
     }
 
+    @Test fun theChosenSizeReachesTheTopListAndAsksForItsSets() = runBlocking<Unit> {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val pool = listOf("garchomp", "incineroar", "snorlax", "weavile", "kingambit")
+        val count = kotlinx.coroutines.flow.MutableStateFlow(app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT)
+        val asked = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val saves = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val vm = TeamEditorViewModel(
+            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES),
+            topFoes = { _, n -> Foes.Top(pool.take(n / 10), "Smogon") }, loadThreats = { _, n -> asked += n; true },
+            foesCount = count, saveFoesCount = { saves += it; count.value = it },
+            work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
+        )
+        assertEquals(2, part(vm) { a -> a.threats?.rows?.size?.takeIf { a.pending.isEmpty() } }) // Top 20 by default
+        vm.onFoesCount(50)
+        assertEquals(5, part(vm) { a -> a.threats?.rows?.size?.takeIf { a.pending.isEmpty() && it == 5 } })
+        vm.onFoesCount(25) // not a choice: ignored
+        vm.onFoes(Foes.Team("Rival", teamOf(snorlaxSlot).slots))
+        assertEquals(1, part(vm) { a -> a.threats?.rows?.size?.takeIf { a.pending.isEmpty() && a.input.foes is Foes.Team } })
+        vm.onFoesCount(10) // a size switches back to the top list
+        assertEquals(1, part(vm) { a -> a.threats?.rows?.size?.takeIf { a.pending.isEmpty() && a.input.foes is Foes.Top && it == 1 } })
+        assertEquals(listOf(50, 10), saves.toList())
+        assertEquals(listOf(20, 50, 10), asked.toList()) // each new size asks once for its live sets
+        saved(store, vm)
+    }
+
     @Test fun aFormatWithoutLiveRanksIsAskedAgainOnTheNextRefresh() = runBlocking<Unit> {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
@@ -181,8 +208,8 @@ class TeamEditorViewModelTest {
         val refresh = kotlinx.coroutines.flow.MutableStateFlow(0)
         var ranks = false // no live ranks yet: the first ask finds nothing to ask for
         val vm = TeamEditorViewModel(
-            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") },
-            foesRefresh = refresh, loadThreats = { asked += it; ranks },
+            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { _, _ -> Foes.Top(listOf("garchomp"), "Smogon") },
+            foesRefresh = refresh, loadThreats = { d, _ -> asked += d; ranks },
             work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
         )
         part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
@@ -224,8 +251,8 @@ class TeamEditorViewModelTest {
             val answers = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
             val vm = TeamEditorViewModel(
                 data, store, saver, "a", format = flowOf(BattleFormat.DOUBLES),
-                topFoes = { d -> meta.topThreats(d, data, samples).asFoes() },
-                foesRefresh = threatsRefresh(meta, data, samples), loadThreats = { d -> meta.loadLiveSets(d, data).also { answers += it } },
+                topFoes = { d, n -> meta.topThreats(d, data, samples, n).asFoes() },
+                foesRefresh = threatsRefresh(meta, data, samples), loadThreats = { d, n -> meta.loadLiveSets(d, data, n).also { answers += it } },
                 work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
             )
             part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
@@ -246,7 +273,7 @@ class TeamEditorViewModelTest {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
-        val vm = TeamEditorViewModel(data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") }, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
+        val vm = TeamEditorViewModel(data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { _, _ -> Foes.Top(listOf("garchomp"), "Smogon") }, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
         assertNull(vm.analysis.value) // loading
         val first = part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
         assertFalse(first.input.doubles)
