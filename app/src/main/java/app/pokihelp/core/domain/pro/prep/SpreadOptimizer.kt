@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.pro.prep
 
+import app.pokihelp.core.domain.CHAMPIONS_NATURES
+import app.pokihelp.core.domain.isNeutral
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
@@ -47,7 +49,7 @@ private fun effectOf(n: Nature, s: Stat) = when (s) { n.plus -> Effect.PLUS; n.m
 
 /** A nature with exactly [e] on [s] (the other stat it touches does not matter to a goal on [s]). */
 private fun natureFor(s: Stat, e: Effect): Nature = when (e) {
-    Effect.NEUTRAL -> Nature.HARDY
+    Effect.NEUTRAL -> Nature.SERIOUS
     Effect.PLUS -> Nature.entries.first { it.plus == s }
     Effect.MINUS -> Nature.entries.first { it.minus == s }
 }
@@ -139,9 +141,9 @@ fun optimizeSpread(data: GameData, me: Side, goals: List<Goal>, leftoverOrder: L
     // Ties: keep the current nature, then lower the weaker attacking stat (Jolly, not Timid, on a physical attacker), then by id.
     val weaker = if (base.atk <= base.spa) Stat.ATK else Stat.SPA
     val comparator = compareByDescending<Candidate> { it.met }.thenBy { it.used }.thenBy { it.nature != me.nature }
-        .thenBy { it.nature.minus != null && it.nature.minus != weaker }.thenBy { it.nature.ordinal }
+        .thenBy { it.nature.minus != null && it.nature.minus != weaker }.thenBy { if (it.nature.isNeutral) -1 else it.nature.ordinal } // neutral first, as Hardy (ordinal 0) was
     val mustMask = goals.indices.filter { goals[it].must }.fold(0) { m, i -> m or (1 shl i) }
-    val natures = listOf(Nature.HARDY) + Nature.entries.filter { it.plus != null }
+    val natures = listOf(Nature.SERIOUS) + CHAMPIONS_NATURES.filter { it.plus != null }
     var best: Candidate? = null
     val bestByNature = HashMap<Nature, Candidate>()
     val bestByMask = HashMap<Int, Candidate>()

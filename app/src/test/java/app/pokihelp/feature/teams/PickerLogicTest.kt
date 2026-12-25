@@ -73,7 +73,7 @@ class PickerLogicTest {
         assertEquals(listOf("Attack", "Sp. Atk", "Speed", "Defense", "Sp. Def", "No change"), groups.map { it.first })
         assertTrue(groups.all { it.second.size == 4 || it.first == "No change" })
         assertEquals(Nature.entries.toSet(), groups.flatMap { it.second }.toSet())
-        assertEquals(listOf(Nature.HARDY, Nature.DOCILE, Nature.SERIOUS, Nature.BASHFUL, Nature.QUIRKY), groups.last().second)
+        assertEquals(listOf(Nature.SERIOUS, Nature.HARDY, Nature.DOCILE, Nature.BASHFUL, Nature.QUIRKY), groups.last().second) // the four Champions lacks last
         assertTrue(groups.first().second.all { it.plus == Stat.ATK })
     }
 

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.natureNamed
 import app.pokihelp.core.designsystem.components.BarSegment
 import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.designsystem.components.statBarSegments
@@ -247,7 +248,7 @@ fun spreadText(spread: String): String {
     val (nature, numbers) = spread.split(':').takeIf { it.size == 2 } ?: return spread
     val sp = numbers.split('/').map { it.trim().toIntOrNull() ?: return spread }.takeIf { it.size == 6 } ?: return spread
     val parts = Stat.entries.zip(sp).filter { it.second > 0 }.joinToString(" / ") { (st, v) -> "$v ${st.short}" }
-    return "${nature.trim()} · ${parts.ifEmpty { "no SP" }}"
+    return "${natureNamed(nature)?.displayName ?: nature.trim()} · ${parts.ifEmpty { "no SP" }}" // a Hardy spread shows as Serious
 }
 
 /** Tournament teams using [species]: a base counts every slot of its species, a Mega only the slots holding its stone. Null without a tournament file. */

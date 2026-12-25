@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.domain.natureNamed
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
@@ -152,8 +153,8 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
             line.startsWith("EVs:") -> slot = slot.copy(sp = parseSp(line.removePrefix("EVs:"), data) { notes += "${displayName(species)}: $it" })
             line.endsWith(" Nature") -> {
                 val word = line.removeSuffix(" Nature").trim()
-                val nature = Nature.entries.firstOrNull { it.name.equals(word, ignoreCase = true) }
-                if (nature == null) notes += "${displayName(species)}: unknown nature \"$word\"; kept Hardy." else slot = slot.copy(nature = nature)
+                val nature = natureNamed(word) // "Hardy Nature" reads as Serious: Champions has no Hardy, and the stats are the same
+                if (nature == null) notes += "${displayName(species)}: unknown nature \"$word\"; kept Serious." else slot = slot.copy(nature = nature)
             }
             line.startsWith("-") || line.startsWith("~") -> {
                 val m = line.drop(1).trim()

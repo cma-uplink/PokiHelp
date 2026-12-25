@@ -223,7 +223,7 @@ private fun changesBetween(data: GameData, start: List<TeamSlot>, end: List<Team
 
 private fun itemName(data: GameData, id: String?) = id?.let { data.itemsById[it]?.name ?: it } ?: "No item"
 
-/** "Hardy · Bite → Adamant · Extreme Speed": only the parts of the set that changed, old on the left, new on the right. */
+/** "Serious · Bite → Adamant · Extreme Speed": only the parts of the set that changed, old on the left, new on the right. */
 private fun setChange(data: GameData, i: Int, who: String, a: TeamSlot, b: TeamSlot): Change {
     val old = ArrayList<String>()
     val new = ArrayList<String>()

@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.meta
 
+import app.pokihelp.core.domain.natureNamed
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
@@ -85,11 +86,19 @@ fun liveSetMon(mon: UsageMon, smogon: UsageMon?, data: GameData): UsageMon {
 
 /** [mon]'s most common nature and most common SP spread, paired (a guess, see [liveSetMon]); null when either is missing or the SP break the rules. */
 private fun pairedSpread(mon: UsageMon, data: GameData): SpreadShare? {
-    val nature = mon.natures.maxByOrNull { it.p }?.let { n -> Nature.entries.firstOrNull { it.name.equals(n.id, ignoreCase = true) }?.let { it to n.p } }
+    val nature = liveNatures(mon).firstOrNull()
     val sp = mon.statPoints.maxByOrNull { it.p }
     val paired = if (nature != null && sp != null) SpreadShare("${nature.first.name}:${sp.sp.joinToString("/")}", minOf(nature.second, sp.p)) else null
     return paired?.takeIf { parseSpread(it.spread, data.rules) != null }
 }
+
+/**
+ * [mon]'s live nature shares, most used first. A ladder row for a nature Champions lacks (Hardy...) counts as Serious, the one
+ * neutral nature it has, and adds to Serious's share; unknown ids are skipped.
+ */
+fun liveNatures(mon: UsageMon): List<Pair<Nature, Double>> =
+    mon.natures.mapNotNull { n -> natureNamed(n.id)?.let { it to n.p } }.groupBy({ it.first }, { it.second })
+        .map { (n, p) -> n to p.sum() }.sortedByDescending { it.second }
 
 /** True when [mon]'s live set takes its nature and SP from the ladder's own rows; false when [liveSetMon] fell back to a Smogon or default spread. */
 fun liveSpreadPaired(mon: UsageMon, data: GameData): Boolean = pairedSpread(mon, data) != null

@@ -92,6 +92,14 @@ class AdvisorTest {
         assertEquals("Trick Room: slower moves first", advice.natureReasons.first().text)
     }
 
+    /** Champions has 21 natures: the brain never suggests Hardy, Docile, Bashful or Quirky, whatever it builds. */
+    @Test fun buildsNeverPickANatureChampionsLacks() {
+        listOf("garchomp", "incineroar", "torkoal", "hatterene", "snorlax", "amoonguss", "dragapult", "kingambit", "pelipper", "sneasler").forEach { id ->
+            val a = b.buildFor(six(TeamSlot(id), mon("hatterene", "trickroom", "protect")), 0)
+            assertTrue("$id: ${a.nature}", a.nature in app.pokihelp.core.domain.CHAMPIONS_NATURES)
+        }
+    }
+
     @Test fun buildForGivesChangesWithReplaceIndices() {
         val slot = mon("garchomp", "earthquake", "dragontail")
         val team = six(slot, mon("incineroar", "fakeout", "flareblitz", ability = "intimidate"))

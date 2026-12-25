@@ -206,7 +206,7 @@ fun defaultMoveId(data: GameData, species: Species): String? {
 
 fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
     speciesId = species.id,
-    nature = Nature.HARDY, // the old build was tuned for the old species
+    nature = Nature.SERIOUS, // the old build was tuned for the old species
     sp = Stats.ZERO,
     moveId = defaultMoveId(data, species),
     item = when {

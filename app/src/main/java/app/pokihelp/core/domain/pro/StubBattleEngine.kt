@@ -38,7 +38,7 @@ class StubBattleEngine(private val data: GameData, private val usage: UsageForma
         val group = usage?.let { u -> previewGroup(u, speciesId).filter { !u.rankOnly || hasSets(it) } }.orEmpty()
         if (group.isEmpty()) {
             val species = data.speciesById[speciesId]
-            val set = SetGuess(speciesId, null, species?.abilities?.slot0.orEmpty(), Nature.HARDY, Stats.ZERO, synthetic = true)
+            val set = SetGuess(speciesId, null, species?.abilities?.slot0.orEmpty(), Nature.SERIOUS, Stats.ZERO, synthetic = true)
             val move = species?.let { defaultMoveId(data, it) }
             return Belief(speciesId, listOf(Weighted(set, 1.0)), listOfNotNull(move).map { MoveGuess(it, 1.0, false) }, emptyList(), noUsage = true)
         }
@@ -51,7 +51,7 @@ class StubBattleEngine(private val data: GameData, private val usage: UsageForma
             val items = f.items.sortedByDescending { it.p }.take(3).map { (it.id.ifEmpty { null }) to it.p }.ifEmpty { listOf(null to 1.0) }
             val ability = f.abilities.maxByOrNull { it.p }?.let { it.id to it.p } ?: ((data.speciesById[f.id]?.abilities?.slot0.orEmpty()) to 1.0)
             val spreads = f.spreads.sortedByDescending { it.p }.mapNotNull { s -> parseSpread(s.spread, data.rules)?.let { it to s.p } }.take(3)
-                .ifEmpty { listOf((Nature.HARDY to Stats.ZERO) to 1.0) }
+                .ifEmpty { listOf((Nature.SERIOUS to Stats.ZERO) to 1.0) }
             items.flatMap { (item, pi) ->
                 spreads.map { (ns, ps) -> Weighted(SetGuess(f.id, item, ability.first, ns.first, ns.second, synthetic = false), w * pi * ability.second * ps) }
             }

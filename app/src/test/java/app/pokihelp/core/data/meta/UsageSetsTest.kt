@@ -52,7 +52,7 @@ class UsageSetsTest {
         val slot = topSet(m, data)!!
         assertEquals(listOf("protect", "swordsdance", "dragonclaw", "earthquake"), slot.moves)
         assertEquals("roughskin", slot.ability)
-        assertEquals(Nature.HARDY, slot.nature) // no spread
+        assertEquals(Nature.SERIOUS, slot.nature) // no spread: Champions' one neutral nature
         assertEquals(Stats.ZERO, slot.sp)
     }
 

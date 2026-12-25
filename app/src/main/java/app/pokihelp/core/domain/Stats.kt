@@ -1,11 +1,14 @@
 package app.pokihelp.core.domain
 
 import app.pokihelp.core.data.Stats
+import kotlinx.serialization.Serializable
 
 enum class Stat(val short: String) {
     HP("HP"), ATK("Atk"), DEF("Def"), SPA("SpA"), SPD("SpD"), SPE("Spe")
 }
 
+/** All 25 main-series natures; Champions has 21 of them (see [CHAMPIONS_NATURES]). Saved by name through [NatureSerializer]. */
+@Serializable(with = NatureSerializer::class)
 enum class Nature(val plus: Stat?, val minus: Stat?) {
     HARDY(null, null), LONELY(Stat.ATK, Stat.DEF), BRAVE(Stat.ATK, Stat.SPE), ADAMANT(Stat.ATK, Stat.SPA),
     NAUGHTY(Stat.ATK, Stat.SPD), BOLD(Stat.DEF, Stat.ATK), DOCILE(null, null), RELAXED(Stat.DEF, Stat.SPE),
@@ -22,7 +25,7 @@ enum class Nature(val plus: Stat?, val minus: Stat?) {
 fun spTotal(sp: Stats): Int = sp.total
 
 /** Champions level-50 stats (Showdown champions/scripts.ts): IVs fixed, SP replaces EVs. */
-fun statsAt50(base: Stats, sp: Stats = Stats.ZERO, nature: Nature = Nature.HARDY, maxSpPerStat: Int = 32): Stats =
+fun statsAt50(base: Stats, sp: Stats = Stats.ZERO, nature: Nature = DEFAULT_NATURE, maxSpPerStat: Int = 32): Stats =
     statsAt50(base, sp, nature.plus, nature.minus, maxSpPerStat)
 
 /** Same formula with the +10% and −10% stats given directly; the detail SP preview can set one without the other. */

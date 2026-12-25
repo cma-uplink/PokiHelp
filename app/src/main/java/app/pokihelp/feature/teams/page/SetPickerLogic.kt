@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.inChampions
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
@@ -84,7 +85,7 @@ internal fun natureOrder(usage: SlotUsage?, roles: Set<SlotRole>, trMember: Bool
     if (roles.any { it == SlotRole.SUPPORT || it == SlotRole.TRICK_ROOM_SETTER || it == SlotRole.TAILWIND_SETTER || it == SlotRole.REDIRECT }) {
         out += if (trMember) listOf(Nature.RELAXED, Nature.SASSY) else if (SlotRole.PHYSICAL in roles) listOf(Nature.IMPISH, Nature.CAREFUL) else listOf(Nature.BOLD, Nature.CALM)
     }
-    return out.take(4)
+    return out.filter { it.inChampions }.take(4) // never one of the four Champions lacks
 }
 
 /** A slow [form] on a team where some slot has Trick Room (set builder plan 2's rule). */

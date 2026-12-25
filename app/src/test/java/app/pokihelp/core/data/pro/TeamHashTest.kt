@@ -24,6 +24,15 @@ class TeamHashTest {
         assertEquals(PINNED, teamHash(listOf(chomp, incin)))
     }
 
+    /** Champions has no Hardy: an old Hardy team now loads as Serious and must keep its hash, empty slots included. */
+    @Test fun neutralNaturesHashAsTheOldHardy() {
+        val hardy = """{"speciesId":"snorlax","nature":"HARDY"}"""
+        val loaded = kotlinx.serialization.json.Json.decodeFromString(TeamSlot.serializer(), hardy)
+        assertEquals(Nature.SERIOUS, loaded.nature)
+        assertEquals(teamHash(listOf(chomp, incin, TeamSlot("snorlax", nature = Nature.HARDY))), teamHash(listOf(chomp, incin, loaded)))
+        assertEquals(teamHash(listOf(TeamSlot(nature = Nature.HARDY))), teamHash(listOf(TeamSlot())))
+    }
+
     @Test fun orderAndContentChangeTheHash() {
         val h = teamHash(listOf(chomp, incin))
         assertNotEquals(h, teamHash(listOf(incin, chomp)))
