@@ -12,16 +12,17 @@ import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.Routes
 
-enum class TeamMenuPick { REDO, RENAME, SHARE, NOTES, HISTORY, TOOLS, FOLDER, PRINT, DELETE }
+enum class TeamMenuPick { REDO, IMPROVE, RENAME, SHARE, NOTES, HISTORY, TOOLS, FOLDER, PRINT, DELETE }
 
-/** The bar's one menu. Undo has its own button beside it. */
-internal fun teamMenu(canRedo: Boolean, note: String, folder: String?, onPick: (TeamMenuPick) -> Unit): List<SheetAction> {
+/** The bar's one menu. Undo has its own button beside it. [canImprove]: the team brain is ready and the team has a Pokémon. */
+internal fun teamMenu(canRedo: Boolean, note: String, folder: String?, canImprove: Boolean = false, onPick: (TeamMenuPick) -> Unit): List<SheetAction> {
     fun row(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, detail: String?, pick: TeamMenuPick, opensList: Boolean = false, destructive: Boolean = false) =
         SheetAction(label, icon, detail, null, opensList, destructive) { onPick(pick) }
     fun drawn(label: String, meaning: IconMeaning, detail: String?, pick: TeamMenuPick, opensList: Boolean = false) =
         SheetAction(label, meaning, detail, opensList) { onPick(pick) }
     return listOfNotNull(
         if (canRedo) row("Redo", PixelIcons.refresh, "Bring back what you undid", TeamMenuPick.REDO) else null,
+        if (canImprove) row(IMPROVE_TITLE, PixelIcons.arrowUp, "Swaps, sets and items that raise the team score", TeamMenuPick.IMPROVE) else null,
         row("Rename", ShareIcons.rename, null, TeamMenuPick.RENAME),
         row("Share", ShareIcons.share, "Text, picture or QR code", TeamMenuPick.SHARE),
         row("Notes", PixelIcons.news, note.lineSequence().firstOrNull { it.isNotBlank() }?.take(60) ?: "Game plan, leads, what to bring", TeamMenuPick.NOTES),

@@ -98,7 +98,7 @@ class TeamPageMenu(
     val onDelete: () -> Unit = {},
 )
 
-private enum class PageSheet { POKEMON, PICK, MENU, TOOLS, SHARE, NOTES, RENAME, FOLDER }
+private enum class PageSheet { POKEMON, PICK, MENU, TOOLS, SHARE, NOTES, RENAME, FOLDER, IMPROVE }
 
 /**
  * The team page (spec 1): bar, the six, the tabs and the open tab. [analysis] is null until its first part is ready. Each tab,
@@ -189,6 +189,7 @@ fun TeamPage(
     }
 
     val close = { sheet = null }
+    val brain = analysis?.input?.brain
     when (sheet) {
         // An empty slot has no sheet. Right after a pick the new team can arrive a frame later; after an Undo it stays empty, so it closes.
         PageSheet.POKEMON -> if (state.slots[slot].species == null) LaunchedEffect(Unit) { delay(500); close() }
@@ -206,13 +207,14 @@ fun TeamPage(
         )
         // Picking goes on to the new Pokémon's own sheet, where its build starts.
         PageSheet.PICK -> if (data != null) PokemonPicker(
-            state.roster, owned, data, state.team.slots, slot, analysis?.input?.brain, picker, { actions.onSpecies(slot, it); field = null; sheet = PageSheet.POKEMON }, close,
+            state.roster, owned, data, state.team.slots, slot, brain, picker, { actions.onSpecies(slot, it); field = null; sheet = PageSheet.POKEMON }, close,
         )
         PageSheet.MENU -> ActionSheet(
             teamTitle(state.team.name),
-            teamMenu(canRedo, state.team.note, menu.folders.current) { pick ->
+            teamMenu(canRedo, state.team.note, menu.folders.current, canImprove = brain != null && data != null && state.team.slots.any { it.speciesId != null }) { pick ->
                 when (pick) {
                     TeamMenuPick.REDO -> actions.onRedo()
+                    TeamMenuPick.IMPROVE -> sheet = PageSheet.IMPROVE
                     TeamMenuPick.RENAME -> sheet = PageSheet.RENAME
                     TeamMenuPick.SHARE -> sheet = PageSheet.SHARE
                     TeamMenuPick.NOTES -> sheet = PageSheet.NOTES
@@ -232,6 +234,9 @@ fun TeamPage(
         }
         PageSheet.RENAME -> RenameSheet(state.team.name, { actions.onRename(it); close() }, close)
         PageSheet.FOLDER -> MoveToFolderSheet(teamTitle(state.team.name), menu.folders.current, menu.folders.all, { menu.onMoveToFolder(it); close() }, close)
+        // The whole team in one edit, so one Undo takes every applied change back.
+        PageSheet.IMPROVE -> if (brain == null || data == null) LaunchedEffect(Unit) { close() }
+        else ImproveSheet(brain, data, state.team.slots, state.team.name, { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }, close)
         null -> {}
     }
 }
