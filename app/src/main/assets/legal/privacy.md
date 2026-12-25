@@ -19,6 +19,7 @@ Wardeko talks to the hosts below and to no others. It sends no personal data, no
 - championsbattledata.com (Pokémon Champions Battle Data): ladder usage. The app fetches it and keeps a copy on your device.
 - play.limitlesstcg.com (Limitless): tournament data reaches the app only through our own data files, never straight from your phone. The app opens a Limitless page only when you tap a link to it.
 - www.smogon.com (Smogon): usage statistics also reach the app through our data files. The app opens a Smogon page only when you tap a link to it.
+- www.serebii.net, www.pikalytics.com and victoryroad.pro: sources for the Rules guide. The app opens one of these pages only when you tap a source link.
 - pokepast.es: only when you open a paste link.
 
 ## Camera and QR codes

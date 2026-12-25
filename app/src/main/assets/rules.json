@@ -56,7 +56,7 @@
       "numbers": ["5 turns", "3 turns", "8 in all"],
       "moves": ["sunnyday", "raindance", "sandstorm", "snowscape"],
       "abilities": ["drought", "drizzle", "sandstream", "snowwarning"],
-      "sources": ["https://www.serebii.net/attackdex-champions/sunnyday.shtml", "https://serebii.net/pokemonchampions/items.shtml"]
+      "sources": ["https://www.serebii.net/attackdex-champions/sunnyday.shtml", "https://www.serebii.net/pokemonchampions/items.shtml"]
     },
     {
       "id": "terrain",
@@ -73,7 +73,7 @@
       "body": "Reflect weakens physical moves and Light Screen weakens special moves that hit your side, for 5 turns. Aurora Veil does both at once but can only be used in snow. In doubles a screen cuts the damage by about a third (in singles, by half). A Light Clay on the user makes them last 8 turns. Critical hits ignore screens.",
       "numbers": ["5 turns", "8 turns"],
       "moves": ["reflect", "lightscreen", "auroraveil"],
-      "sources": ["https://www.serebii.net/attackdex-champions/reflect.shtml", "https://www.serebii.net/attackdex-champions/lightscreen.shtml", "https://www.serebii.net/attackdex-champions/auroraveil.shtml", "https://serebii.net/pokemonchampions/items.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/moves.ts"]
+      "sources": ["https://www.serebii.net/attackdex-champions/reflect.shtml", "https://www.serebii.net/attackdex-champions/lightscreen.shtml", "https://www.serebii.net/attackdex-champions/auroraveil.shtml", "https://www.serebii.net/pokemonchampions/items.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/moves.ts"]
     },
     {
       "id": "priority",
@@ -97,7 +97,7 @@
       "body": "A burned Pokémon loses 1/16 of its max HP at the end of every turn, and its physical moves do half damage. Special moves are not weakened. Fire types cannot be burned, and Guts ignores the damage cut. Pokémon Champions changed sleep, paralysis and freeze, but burn works as in the main games.",
       "numbers": ["1/16"],
       "moves": ["willowisp"],
-      "sources": ["https://serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
+      "sources": ["https://www.serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
     },
     {
       "id": "paralysis",
@@ -105,7 +105,7 @@
       "body": "In Pokémon Champions a paralyzed Pokémon is fully paralyzed only 12.5% of the time (1 in 8), down from 25% in the main games. Its Speed is still cut in half. Electric types cannot be paralyzed, and Ground types are immune to Thunder Wave.",
       "numbers": ["12.5%", "1 in 8", "25%"],
       "moves": ["thunderwave", "nuzzle", "glare", "stunspore"],
-      "sources": ["https://serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
+      "sources": ["https://www.serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
     },
     {
       "id": "sleep",
@@ -113,14 +113,14 @@
       "body": "Sleep is shorter in Pokémon Champions. A sleeping Pokémon always misses its first turn. On its second turn it has a 1 in 3 chance to wake up and move, and on its third turn it always wakes up and moves, so it loses one or two turns. Grass types ignore powder moves such as Spore and Sleep Powder, and Electric Terrain stops grounded Pokémon from falling asleep.",
       "numbers": ["1 in 3"],
       "moves": ["spore", "sleeppowder", "hypnosis", "yawn"],
-      "sources": ["https://serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
+      "sources": ["https://www.serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
     },
     {
       "id": "freeze",
       "title": "Freeze",
       "body": "Freeze has a limit in Pokémon Champions. Each time a frozen Pokémon tries to move it has a 25% chance to thaw out (20% in the main games), and it always thaws on its third try, so it loses at most two turns. Ice types cannot be frozen.",
       "numbers": ["25%", "20%"],
-      "sources": ["https://serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
+      "sources": ["https://www.serebii.net/pokemonchampions/statusconditions.shtml", "https://github.com/smogon/pokemon-showdown/blob/master/data/mods/champions/conditions.ts"]
     },
     {
       "id": "helping-hand",
@@ -164,7 +164,7 @@
       "body": "Choice Band, Choice Specs and Choice Scarf raise Attack, Sp. Atk or Speed by 50%. The catch: the holder can only use the first move it picks until it switches out, so it cannot switch between Protect and its attacks.",
       "numbers": ["50%"],
       "items": ["choiceband", "choicespecs", "choicescarf"],
-      "sources": ["https://serebii.net/pokemonchampions/items.shtml"]
+      "sources": ["https://www.serebii.net/pokemonchampions/items.shtml"]
     },
     {
       "id": "assault-vest",
@@ -172,7 +172,7 @@
       "body": "Assault Vest raises Sp. Def by 50%, but the holder cannot use status moves, Protect included. It suits bulky attackers that want to hit every turn.",
       "numbers": ["50%"],
       "items": ["assaultvest"],
-      "sources": ["https://serebii.net/pokemonchampions/items.shtml"]
+      "sources": ["https://www.serebii.net/pokemonchampions/items.shtml"]
     },
     {
       "id": "focus-sash",
@@ -180,7 +180,7 @@
       "body": "At full HP, a Focus Sash lets the holder survive a hit that would knock it out, left with 1 HP. It works once. It only works from full HP, so any damage first (sand, a Fake Out, the first hit of a multi-hit move) gets around it.",
       "numbers": ["1 HP"],
       "items": ["focussash"],
-      "sources": ["https://serebii.net/pokemonchampions/items.shtml"]
+      "sources": ["https://www.serebii.net/pokemonchampions/items.shtml"]
     },
     {
       "id": "stat-points",
