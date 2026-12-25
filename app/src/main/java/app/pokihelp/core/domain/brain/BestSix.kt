@@ -139,11 +139,16 @@ class BestSix(private val brain: DefaultTeamBrain) {
             if (c.source != BuildSource.PROPOSED) c.slot
             else brain.builds.propose(slotWithSpecies(TeamSlot(item = stone.takeIf { i == anchorAt }), team[i].m.species), members.filterIndexed { j, _ -> j != i }).slot.also { s -> brain.member(s)?.let { members[i] = it } }
         }
-        // Owned-build items are fixed; so is a Mega anchor's stone, and then no other slot keeps a Mega Stone.
+        // Owned-build items are fixed; so is a Mega anchor's stone, and then no other slot keeps a Mega Stone. The Megas are the
+        // ones the search scored: a member it scored as a Mega keeps that stone, and no other member gets one.
         val fixed = team.indices.filter { team[it].e.candidate.source == BuildSource.OWNED_BUILD || (it == anchorAt && stone != null) }
             .mapNotNull { i -> slots[i].item?.let { i to it } }
             .filterNot { (i, item) -> stone != null && i != anchorAt && item in brain.megaStones }.toMap()
-        val (withItems, itemNotes) = brain.items.assign(slots, fixed)
+        val megaStone = team.indices.firstOrNull { team[it].m.isMega && it !in fixed }?.let { i ->
+            team[i].e.candidate.slot.item?.takeIf { it in brain.megaStones && fixed.values.none { v -> v in brain.megaStones } }?.let { i to it }
+        }
+        val noStone = team.indices.filterTo(HashSet()) { !team[it].m.isMega }
+        val (withItems, itemNotes) = brain.items.assign(slots, fixed + listOfNotNull(megaStone), noStone)
         val finalMembers = withItems.map { brain.member(it)!! }
         val score = scorer.score(finalMembers)
         val plan = speedPlan(finalMembers)

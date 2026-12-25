@@ -177,7 +177,7 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
             s < 1.0 -> {
                 val tr = sources.maxBy { it.second.second }.second.first.trickRoom && slow < 2
                 val text = when {
-                    tr -> "Trick Room with only $slow slow member${if (slow == 1) "" else "s"}"
+                    tr -> if (slow == 0) "Trick Room with no slow members" else "Trick Room with only $slow slow member${if (slow == 1) "" else "s"}"
                     sources.size == 1 -> "Only one way to control speed"
                     else -> "Only light speed control"
                 }

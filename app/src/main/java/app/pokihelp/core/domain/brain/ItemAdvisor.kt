@@ -160,10 +160,11 @@ class ItemAdvisor(
 
     /**
      * Items for a whole team (spec 5.7 assignItems): [fixed] (owned-build items, by slot) first, a clash keeping the earlier
-     * slot; then greedy over every (slot, item, value), highest first, at most one Mega Stone. Returns the slots and a reason
-     * per reassigned slot.
+     * slot; then greedy over every (slot, item, value), highest first, at most one Mega Stone, and none for a slot in [noStone]
+     * (Best 6 passes the members it scored as non-Mega: a stone there changes the ability, Intimidate included, and the grade).
+     * Returns the slots and a reason per reassigned slot.
      */
-    fun assign(slots: List<TeamSlot>, fixed: Map<Int, String>): Pair<List<TeamSlot>, Map<Int, List<Reason>>> {
+    fun assign(slots: List<TeamSlot>, fixed: Map<Int, String>, noStone: Set<Int> = emptySet()): Pair<List<TeamSlot>, Map<Int, List<Reason>>> {
         val out = slots.toMutableList()
         val notes = HashMap<Int, MutableList<Reason>>()
         val taken = HashMap<String, Int>()
@@ -185,7 +186,7 @@ class ItemAdvisor(
         for ((i, s, _) in options) {
             if (i in done || s.itemId in taken) continue
             val isStone = s.itemId in stones
-            if (isStone && mega) continue
+            if (isStone && (mega || i in noStone)) continue
             taken[s.itemId] = i
             done += i
             if (isStone) mega = true

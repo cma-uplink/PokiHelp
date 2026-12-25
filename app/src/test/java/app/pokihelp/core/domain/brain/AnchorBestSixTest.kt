@@ -100,6 +100,18 @@ class AnchorBestSixTest {
         assertTrue(gigas.slots.toString(), brain.membersOf(gigas.slots).drop(1).any { it.enabler != null })
     }
 
+    // The item step keeps the search's Megas: a stone on a member scored as non-Mega changes its ability (Mega Salamence loses
+    // Intimidate) and drops the grade below the team the search chose.
+    @Test fun itemsNeverMakeAMegaTheSearchDidNotScore() {
+        val slots = BrainFixtures.six(mon("salamence", "dragonclaw", "protect"), mon("garchomp", "earthquake", "protect"))
+        val (out, _) = brain.items.assign(slots, emptyMap(), noStone = setOf(0, 1))
+        assertTrue(out.toString(), out.none { it.item in stones })
+        for (anchor in listOf<String?>(null, "regigigas")) {
+            val best = brain.bestSix(BestSixOptions(anchor = anchor))
+            best.slots.forEachIndexed { i, s -> if (s.item in stones) assertTrue(s.toString(), brain.membersOf(best.slots)[i].isMega) }
+        }
+    }
+
     @Test fun fewOwnedAllMakeTheTeamAndTheSearchFillsTheRest() {
         val owned = listOf("incineroar", "pelipper").map { OwnedEntry(it) }
         val fresh = BrainFixtures.fresh(owned = owned)
