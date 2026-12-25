@@ -108,6 +108,8 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
             // With nothing marked the switch has nothing to limit, so it waits until there is.
             if (count != 0) OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
             when {
+                // Once a team is built the big empty state would push it down: one line says where the six came from.
+                count == 0 && phase != BestSixPhase.IDLE && phase != BestSixPhase.FAILED -> ReasonLine(Reason("none-marked", NO_OWNED_LINE))
                 count == 0 -> EmptyState(BittoPose.Searching, NO_OWNED_TITLE, NO_OWNED_BODY) {
                     PixelButton("My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary, spokenText = "Open My Pokémon")
                 }
@@ -153,6 +155,7 @@ private enum class PickMode { WITHOUT, KEEP }
 private const val BEST_SIX_INTRO = "Builds the strongest team from the Pokémon you have, and says why."
 internal const val NO_OWNED_TITLE = "No Pokémon marked yet"
 internal const val NO_OWNED_BODY = "Build team picks from all Pokémon for now. Mark the ones you have to build from them."
+internal const val NO_OWNED_LINE = "No Pokémon marked, so all six come from all Pokémon."
 
 /** Where Best 6 is, from the view model's state. */
 internal enum class BestSixPhase { IDLE, RUNNING, DONE, FAILED }
