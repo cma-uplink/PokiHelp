@@ -19,6 +19,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,10 +75,16 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BestSixOptions
+import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.feature.teams.share.CardShareSheet
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.feature.teams.share.cardDate
+import app.pokihelp.feature.teams.share.cardSubLine
+import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -126,6 +133,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     // The switch names where "most used" comes from; no usage, no switch.
     val usageSource = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES })?.let(::bestShortSource)?.takeIf { topUsage.isNotEmpty() }
     var choice by rememberSaveable { mutableStateOf<String?>(null) } // LEAVE_OUT or MUST_HAVE while its sheet is open
+    var sharing by rememberSaveable { mutableStateOf(false) } // the Built around card's sheet
     var barHeight by remember { mutableIntStateOf(0) } // the pinned bar's measured height, so the page never hides under it
     val phase = when (state) {
         is BestSixState.Idle -> BestSixPhase.IDLE
@@ -180,7 +188,11 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 }
                 else -> {
                     if (s is BestSixState.Failed) BrainUnavailable()
-                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it })
+                    if (s is BestSixState.Done) Result(
+                        s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it },
+                        // Wisp idea 16: a team built around a Pokémon shares as a card. Secondary: Save team stays the gold action.
+                        onShare = if (anchor != null) ({ sharing = true }) else null,
+                    )
                 }
             }
         }
@@ -197,6 +209,8 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
         }
     }
     val done = (state as? BestSixState.Done)?.team
+    val shareAnchor = anchor
+    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format) { sharing = false }
     val mode = picking
     if (mode != null && done != null) MemberPickSheet(mode, done, data, anchored = anchor != null, onDismiss = { picking = null }) { ids ->
         picking = null
@@ -260,6 +274,7 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = Sectio
 private fun Result(
     team: BestTeam, data: GameData, saveFailed: Boolean, anchored: Boolean, swapped: Set<Int>,
     alternatives: (Int) -> StateFlow<Load<List<OtherPick>>>, onSwap: (Int, OtherPick) -> Unit, onPick: (PickMode) -> Unit,
+    onShare: (() -> Unit)? = null,
 ) {
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
@@ -282,7 +297,23 @@ private fun Result(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         PixelButton("Try without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"), spokenText = "Try again without…")
         PixelButton("Keep…", { onPick(PickMode.KEEP) }, style = PixelButtonStyle.Secondary, spokenText = "Keep and rebuild")
+        if (onShare != null) PixelButton(AROUND_SHARE, onShare, style = PixelButtonStyle.Secondary, icon = ShareIcons.image, spokenText = "Share as a picture")
     }
+}
+
+/** The Built around card in the share sheet: "Built around <Name>", the six, the grade and each partner's first reason. */
+@Composable
+private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val name = displayName(data, anchor)
+    val card = remember(team, data, name, profile, format) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate())) }
+    if (card == null) { LaunchedEffect(Unit) { onDismiss() }; return }
+    val spoken = remember(card) { card.title + ": " + card.partners.joinToString(", ") { it.name } + ", grade " + card.grade }
+    CardShareSheet(
+        "Share as image", spoken, card, { dark -> renderAroundCard(context, card, dark) }, card.title, "Share team picture", "around-card.png",
+        // No snackbar on this screen: a failed share shows as a note in the sheet.
+        onMessage = null, onDismiss = onDismiss, aspect = 0.72f,
+    )
 }
 
 /** The default budget from [BestSixOptions]. */

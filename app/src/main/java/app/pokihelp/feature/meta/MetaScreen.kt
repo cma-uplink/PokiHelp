@@ -80,6 +80,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
+import app.pokihelp.feature.teams.share.CardShareSheet
+import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -294,7 +296,12 @@ private fun UsageTab(
 /** Frame 51 over Smogon's months: the top riser as the hero (never repeated below), then Rising, Falling and New. */
 @Composable
 private fun MoversTab(s: MetaState, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
-    s.liveMovers?.let { return LiveMoversTab(it, s.doubles, list, contentDp, fontScale, checking, onCheck, onOpen) }
+    // Wisp idea 15: "Share this week" draws what this tab shows as a picture card; nothing moved, nothing to share.
+    val week = remember(s.liveMovers, s.movers, s.file, s.format, s.doubles) { metaWeekOf(s) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    if (sharing && week != null) MetaWeekSheet(week) { sharing = false }
+    val onShare = if (week != null) ({ sharing = true }) else null
+    s.liveMovers?.let { return LiveMoversTab(it, s.doubles, list, contentDp, fontScale, checking, onCheck, onOpen, onShare) }
     val f = s.format!!
     val m = s.movers
     val hero = remember(m) { heroOf(m) }
@@ -303,6 +310,7 @@ private fun MoversTab(s: MetaState, list: LazyListState, contentDp: Float, fontS
         item(key = "header") { UsageHeader(s, checking, onCheck, second = compareMonth(f) ?: "Only one month of numbers so far.") }
         compareNote(f)?.let { note -> item(key = "compare") { Body(note, Capped) } }
         if (s.live != null) item(key = "why-smogon") { Body(SMOGON_MOVERS_NOTE, Capped) }
+        onShare?.let { item(key = "share") { ShareWeekButton(it) } }
         if (m.isEmpty) item(key = "flat") { Body("No big changes since last month.", Capped) }
         else {
             hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = false, { onOpen(h.row.id) }, Capped) } }
@@ -318,6 +326,7 @@ private fun MoversTab(s: MetaState, list: LazyListState, contentDp: Float, fontS
 @Composable
 private fun LiveMoversTab(
     m: LiveMoverState, doubles: Boolean, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
+    onShare: (() -> Unit)?,
 ) {
     val sections = m.sections
     val hero = remember(sections) { heroOf(sections) }
@@ -325,6 +334,7 @@ private fun LiveMoversTab(
     MetaList(list) {
         item(key = "header") { LiveRanksHeader(m.updated, doubles, checking, onCheck) }
         item(key = "compare") { Body(liveCompareText(m.since), Capped) }
+        onShare?.let { item(key = "share") { ShareWeekButton(it) } }
         if (sections.isEmpty) item(key = "flat") { Body("No big changes on the ladder since then.", Capped) }
         else {
             hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = true, { onOpen(h.row.id) }, Capped) } }
@@ -337,6 +347,24 @@ private fun LiveMoversTab(
 }
 
 private const val LIVE_NONE = "None since then."
+
+/** Movers' one share action: secondary, so the tab keeps no gold button of its own. */
+@Composable
+private fun ShareWeekButton(onClick: () -> Unit) = Box(Capped) {
+    PixelButton(SHARE_THIS_WEEK, onClick, style = PixelButtonStyle.Secondary, icon = ShareIcons.image, spokenText = "Share this week as a picture")
+}
+
+/** The Meta this week card in the share sheet, drawn in the app's theme. */
+@Composable
+private fun MetaWeekSheet(week: MetaWeek, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val spoken = remember(week) { META_WEEK_TITLE + ": " + week.sections.joinToString("; ") { sec -> sec.title + " " + sec.entries.joinToString(", ") { it.name } } }
+    CardShareSheet(
+        SHARE_THIS_WEEK, spoken, week, { dark -> renderMetaWeekCard(context, week, dark) }, META_WEEK_TITLE, "Share meta picture", "meta-week-card.png",
+        // The tab's snackbar sits under the sheet: a failed share shows as a note in the sheet.
+        onMessage = null, onDismiss = onDismiss, aspect = 0.72f,
+    )
+}
 
 /**
  * Wisp idea 12, the tournament library: the source header, the With/Without filter line, then one row per team (event, placing,

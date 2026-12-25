@@ -102,11 +102,18 @@ sealed interface CardOp {
 /** [item]: where the item icon goes, null when the Pokémon holds nothing. [chips] are the type badges, [pills] the moves in order. */
 data class CardPanel(val member: Int, val box: CardRect, val sprite: CardRect, val item: CardRect?, val chips: List<CardRect>, val pills: List<CardRect>)
 
-data class CardLayout(
-    val width: Int, val height: Int, val dark: Boolean, val header: CardRect, val panels: List<CardPanel>, val qr: CardRect?, val ops: List<CardOp>,
-) {
+/** Any card the renderer draws: its size in px and its ops in order. The team card, Meta this week and Built around are all one. */
+interface CardPage {
+    val width: Int
+    val height: Int
+    val ops: List<CardOp>
     val lines: List<CardOp.Text> get() = ops.filterIsInstance<CardOp.Text>()
 }
+
+data class CardLayout(
+    override val width: Int, override val height: Int, val dark: Boolean, val header: CardRect, val panels: List<CardPanel>, val qr: CardRect?,
+    override val ops: List<CardOp>,
+) : CardPage
 
 /** What the card shows: [subLine] from [cardSubLine]; [qr] the team code's QR, null when it couldn't be made. */
 data class CardInput(val teamName: String, val members: List<CardMember>, val subLine: String, val dark: Boolean, val qr: QrCode? = null)
@@ -268,6 +275,92 @@ internal fun fitMoveName(name: String, maxPx: Float, measure: CardMeasure): Pair
 /** The title never takes more than two lines. */
 const val TITLE_MAX_LINES = 2
 
+/**
+ * [text] on one line in [maxPx] (the app's one-line rule on a card): in [big] when it fits, else in the label face (the floor),
+ * else cut by graphemes in the label face and ended in "…".
+ */
+internal fun fitOneLine(text: String, maxPx: Float, measure: CardMeasure, big: CardText = CardText.Name): Pair<String, CardText> {
+    if (measure(text, big) <= maxPx) return text to big
+    val label = CardText.Label
+    return ellipsize(text, maxPx) { measure(it, label) } to label
+}
+
+/**
+ * The header band every card starts with, at the top margin: the Lantern glow tile, [title] in the title face (at most
+ * [TITLE_MAX_LINES] lines) and [sub] under it. Its ops go into [ops]; returns its frame.
+ */
+internal fun cardHeader(ops: MutableList<CardOp>, pal: CardPalette, measure: CardMeasure, title: String, sub: String?): CardRect {
+    val s = CardSpec
+    val label = CardText.Label
+    val lh = label.lineHeight
+    val labelFits = { t: String -> measure(t, label) }
+    fun text(t: String, x: Int, y: Int, style: CardText, color: Color) { ops += CardOp.Text(t, x, y, style, color.toArgb()) }
+    val x = s.MARGIN
+    val y = s.MARGIN
+    val w = s.WIDTH - 2 * s.MARGIN
+    val inset = s.BORDER + s.HEADER_PAD
+    val tile = s.APP_ICON + 2 * s.FRAME
+    val textX = x + inset + tile + s.HEADER_PAD
+    val textW = (x + w - inset - textX).toFloat()
+    val titleFits = { t: String -> measure(t, CardText.Title) }
+    val lines = capLines(wrap(title, textW, titleFits), TITLE_MAX_LINES, textW, titleFits)
+    val subLine = sub?.takeIf { it.isNotBlank() }?.let { ellipsize(it, textW, labelFits) }
+    val textH = lines.size * CardText.Title.lineHeight + (if (subLine != null) 4 + lh else 0)
+    val content = maxOf(tile, textH)
+    // The bottom row inside the border is a gold trim, like the edge under the app's parchment bar.
+    val h = 2 * inset + content + s.BORDER
+    val r = CardRect(x, y, w, h)
+    ops += CardOp.Box(r, pal.header.toArgb(), pal.edge.toArgb(), s.BORDER, s.SHADOW, pal.shadow.toArgb())
+    ops += CardOp.Fill(CardRect(x + 2 * s.BORDER, r.bottom - 2 * s.BORDER, w - 4 * s.BORDER, s.BORDER), pal.trim.toArgb())
+    val top = y + inset
+    val tileR = CardRect(x + inset, top + (content - tile) / 2, tile, tile)
+    ops += CardOp.Box(tileR, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
+    val k = s.APP_ICON / LanternGlowArt.SIZE
+    ops += CardOp.Pixels(CardRect(tileR.x + s.FRAME, tileR.y + s.FRAME, LanternGlowArt.SIZE * k, LanternGlowArt.SIZE * k), LanternGlowArt.SIZE, LanternGlowArt.SIZE, LanternGlowArt.pixels)
+    var ty = top + (content - textH) / 2
+    for (t in lines) { text(t, textX, ty, CardText.Title, pal.headerText); ty += CardText.Title.lineHeight }
+    if (subLine != null) text(subLine, textX, ty + 4, label, pal.headerSub)
+    return r
+}
+
+/**
+ * The footer every card ends with, from [top]: the lantern and "Made with", and [code]'s QR with its caption when the code is
+ * small enough. Its ops go into [ops]; returns the QR's frame (null without one) and the card's height.
+ */
+internal fun cardFooter(ops: MutableList<CardOp>, pal: CardPalette, measure: CardMeasure, top: Int, code: QrCode?): Pair<CardRect?, Int> {
+    val s = CardSpec
+    val label = CardText.Label
+    val lh = label.lineHeight
+    val labelFits = { t: String -> measure(t, label) }
+    fun text(t: String, x: Int, y: Int, style: CardText, color: Color) { ops += CardOp.Text(t, x, y, style, color.toArgb()) }
+    val cell = code?.let { qrCell(it.size) }
+    val right = s.WIDTH - s.MARGIN
+    val qrSide = if (code != null && cell != null) cell * (code.size + 2 * s.QR_QUIET) else 0
+    val qrTile = if (qrSide > 0) qrSide + 2 * s.FRAME else 0
+    val iconTile = s.FOOTER_ICON + 2 * s.FRAME
+    val textX = s.MARGIN + iconTile + 16
+    val textW = (if (qrTile > 0) right - qrTile - s.GAP else right) - textX
+    val made = ellipsize(s.FOOTER, textW.toFloat()) { measure(it, CardText.Name) }
+    val caption = if (qrTile > 0) capLines(wrap(s.QR_CAPTION, textW.toFloat(), labelFits), 2, textW.toFloat(), labelFits) else emptyList()
+    val textH = CardText.Name.lineHeight + caption.size * lh
+    val h = maxOf(iconTile, textH, qrTile)
+    val iconR = CardRect(s.MARGIN, top + (h - iconTile) / 2, iconTile, iconTile)
+    ops += CardOp.Box(iconR, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
+    val k = s.FOOTER_ICON / LanternGlowArt.SIZE
+    ops += CardOp.Pixels(CardRect(iconR.x + s.FRAME, iconR.y + s.FRAME, LanternGlowArt.SIZE * k, LanternGlowArt.SIZE * k), LanternGlowArt.SIZE, LanternGlowArt.SIZE, LanternGlowArt.pixels)
+    var ty = top + (h - textH) / 2
+    text(made, textX, ty, CardText.Name, pal.text); ty += CardText.Name.lineHeight
+    for (t in caption) { text(t, textX, ty, label, pal.muted); ty += lh }
+    var qr: CardRect? = null
+    if (code != null && cell != null) {
+        val tile = CardRect(right - qrTile, top + (h - qrTile) / 2, qrTile, qrTile)
+        ops += CardOp.Box(tile, pal.qrLight.toArgb(), pal.edge.toArgb(), s.FRAME, s.SHADOW, pal.shadow.toArgb())
+        qr = CardRect(tile.x + s.FRAME, tile.y + s.FRAME, qrSide, qrSide)
+        ops += CardOp.Qr(qr, code, cell, pal.qrLight.toArgb(), pal.qrDark.toArgb())
+    }
+    return qr to top + h + s.SHADOW + s.MARGIN
+}
+
 // Painted art is the same every time: keep it for the next card.
 private val art = ConcurrentHashMap<String, IntArray>()
 
@@ -331,33 +424,7 @@ private class CardBuilder(val input: CardInput, val measure: CardMeasure) {
         return CardLayout(s.WIDTH, height, dark, header, panels, qr, ops.toList())
     }
 
-    fun header(): CardRect {
-        val x = s.MARGIN
-        val y = s.MARGIN
-        val w = s.WIDTH - 2 * s.MARGIN
-        val inset = s.BORDER + s.HEADER_PAD
-        val tile = s.APP_ICON + 2 * s.FRAME
-        val textX = x + inset + tile + s.HEADER_PAD
-        val textW = (x + w - inset - textX).toFloat()
-        val titleFits = { t: String -> w(t, CardText.Title) }
-        val title = capLines(wrap(input.teamName.trim().ifEmpty { "Untitled team" }, textW, titleFits), TITLE_MAX_LINES, textW, titleFits)
-        val sub = input.subLine.takeIf { it.isNotBlank() }?.let { ellipsize(it, textW, labelFits) }
-        val textH = title.size * CardText.Title.lineHeight + (if (sub != null) 4 + lh else 0)
-        val content = maxOf(tile, textH)
-        // The bottom row inside the border is a gold trim, like the edge under the app's parchment bar.
-        val h = 2 * inset + content + s.BORDER
-        val r = CardRect(x, y, w, h)
-        ops += CardOp.Box(r, pal.header.toArgb(), pal.edge.toArgb(), s.BORDER, s.SHADOW, pal.shadow.toArgb())
-        ops += CardOp.Fill(CardRect(x + 2 * s.BORDER, r.bottom - 2 * s.BORDER, w - 4 * s.BORDER, s.BORDER), pal.trim.toArgb())
-        val top = y + inset
-        val tileR = CardRect(x + inset, top + (content - tile) / 2, tile, tile)
-        ops += CardOp.Box(tileR, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
-        pixels(ops, tileR.x + s.FRAME, tileR.y + s.FRAME, LanternGlowArt.SIZE, LanternGlowArt.SIZE, s.APP_ICON / LanternGlowArt.SIZE, LanternGlowArt.pixels)
-        var ty = top + (content - textH) / 2
-        for (t in title) { text(ops, t, textX, ty, CardText.Title, pal.headerText); ty += CardText.Title.lineHeight }
-        if (sub != null) text(ops, sub, textX, ty + 4, label, pal.headerSub)
-        return r
-    }
+    fun header(): CardRect = cardHeader(ops, pal, measure, input.teamName.trim().ifEmpty { "Untitled team" }, input.subLine)
 
     /** Lays out member [index] at ([x], [y]) into [out]; [rowH] is the row's height, null to measure the panel's own. */
     fun panel(index: Int, x: Int, y: Int, rowH: Int?, out: MutableList<CardOp>): CardPanel {
@@ -478,34 +545,7 @@ private class CardBuilder(val input: CardInput, val measure: CardMeasure) {
     }
 
     /** The footer from [top]: the lantern and "Made with", and the team's QR with its caption when the code is small enough. Returns the QR and the card's height. */
-    fun footer(top: Int): Pair<CardRect?, Int> {
-        val code = input.qr
-        val cell = code?.let { qrCell(it.size) }
-        val right = s.WIDTH - s.MARGIN
-        val qrSide = if (code != null && cell != null) cell * (code.size + 2 * s.QR_QUIET) else 0
-        val qrTile = if (qrSide > 0) qrSide + 2 * s.FRAME else 0
-        val iconTile = s.FOOTER_ICON + 2 * s.FRAME
-        val textX = s.MARGIN + iconTile + 16
-        val textW = (if (qrTile > 0) right - qrTile - s.GAP else right) - textX
-        val made = ellipsize(s.FOOTER, textW.toFloat()) { w(it, CardText.Name) }
-        val caption = if (qrTile > 0) labelLines(s.QR_CAPTION, textW) else emptyList()
-        val textH = CardText.Name.lineHeight + caption.size * lh
-        val h = maxOf(iconTile, textH, qrTile)
-        val iconR = CardRect(s.MARGIN, top + (h - iconTile) / 2, iconTile, iconTile)
-        ops += CardOp.Box(iconR, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
-        pixels(ops, iconR.x + s.FRAME, iconR.y + s.FRAME, LanternGlowArt.SIZE, LanternGlowArt.SIZE, s.FOOTER_ICON / LanternGlowArt.SIZE, LanternGlowArt.pixels)
-        var ty = top + (h - textH) / 2
-        text(ops, made, textX, ty, CardText.Name, pal.text); ty += CardText.Name.lineHeight
-        for (t in caption) { text(ops, t, textX, ty, label, pal.muted); ty += lh }
-        var qr: CardRect? = null
-        if (code != null && cell != null) {
-            val tile = CardRect(right - qrTile, top + (h - qrTile) / 2, qrTile, qrTile)
-            ops += CardOp.Box(tile, pal.qrLight.toArgb(), pal.edge.toArgb(), s.FRAME, s.SHADOW, pal.shadow.toArgb())
-            qr = CardRect(tile.x + s.FRAME, tile.y + s.FRAME, qrSide, qrSide)
-            ops += CardOp.Qr(qr, code, cell, pal.qrLight.toArgb(), pal.qrDark.toArgb())
-        }
-        return qr to top + h + s.SHADOW + s.MARGIN
-    }
+    fun footer(top: Int): Pair<CardRect?, Int> = cardFooter(ops, pal, measure, top, input.qr)
 }
 
 /** ARGB pixels, row by row, of a [app.pokihelp.core.designsystem.art.PixelArt.grid] vector: one rect per run (MoveTo, then a positive relative H). */

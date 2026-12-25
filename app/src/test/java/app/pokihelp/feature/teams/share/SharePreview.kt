@@ -9,7 +9,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /**
- * Draws a [cardLayout] with AWT, op for op as ShareCardRenderer does on Android, so the card can be looked at without a phone.
+ * Draws a [cardLayout] (or any [CardPage]) with AWT, op for op as ShareCardRenderer does on Android, so the card can be looked at without a phone.
  * Stand-ins: the silhouette for every sprite (no network) and a narrowed SansSerif bold for the phone's condensed sans.
  */
 internal class SharePreview {
@@ -23,8 +23,10 @@ internal class SharePreview {
 
     val measure: CardMeasure = { t, style -> font(style).getStringBounds(t, g0.fontRenderContext).width.toFloat() }
 
-    fun draw(input: CardInput, file: String): CardLayout {
-        val l = cardLayout(input, measure)
+    fun draw(input: CardInput, file: String): CardLayout = cardLayout(input, measure).also { drawPage(it, file) }
+
+    /** Any card (Meta this week, Built around) to build/art-preview/[file]. */
+    fun drawPage(l: CardPage, file: String) {
         val img = BufferedImage(l.width, l.height, BufferedImage.TYPE_INT_ARGB)
         val g = img.createGraphics()
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
@@ -69,6 +71,5 @@ internal class SharePreview {
         g.dispose()
         File("build/art-preview").mkdirs()
         ImageIO.write(img, "png", File("build/art-preview/$file"))
-        return l
     }
 }
