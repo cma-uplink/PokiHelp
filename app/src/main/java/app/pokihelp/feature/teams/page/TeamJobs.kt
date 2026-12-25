@@ -240,9 +240,14 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
     }
 
     private fun attacks(): Job {
-        val none = team.filter { it.coverage.isEmpty() }.map { it.name }
-        return if (none.isEmpty()) Job(JobKind.ATTACKS, JobStatus.DONE)
-        else Job(JobKind.ATTACKS, JobStatus.MISSING, note = "${nameList(none)} ${if (none.size == 1) "has" else "have"} no attacking move")
+        val none = team.filter { it.coverage.isEmpty() }
+        // A free move place can still take an attack: "Not yet", never "Missing".
+        val (open, full) = none.partition { m -> m.slot.moves.any { it == null } }
+        return when {
+            none.isEmpty() -> Job(JobKind.ATTACKS, JobStatus.DONE)
+            full.isEmpty() -> Job(JobKind.ATTACKS, JobStatus.NOT_YET, note = "${nameList(open.map { it.name })} ${if (open.size == 1) "has" else "have"} a free move for an attack.")
+            else -> Job(JobKind.ATTACKS, JobStatus.MISSING, note = "${nameList(full.map { it.name })} ${if (full.size == 1) "has" else "have"} no attacking move")
+        }
     }
 
     /** Doubles only. Taunt, Imprison or a Trick Room of your own beats it; so do two slow members; Roar, Whirlwind and Encore only blunt it. */

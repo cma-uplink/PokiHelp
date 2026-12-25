@@ -31,6 +31,10 @@ class TeamJobsTest {
         assertEquals(JobStatus.DONE, jobs(six(mon("kingambit", "suckerpunch", "protect", "ironhead", "kowtowcleave"))).getValue(JobKind.ATTACKS).status)
         assertNull(jobs(fast).get(JobKind.ATTACKS)) // shown only once six are filled
         assertNull(jobs(team.take(5) + TeamSlot()).get(JobKind.ATTACKS))
+        // A free move place could still hold an attack: Not yet, never Missing.
+        val open = jobs(six(mon("clefable", "softboiled", "protect"))).getValue(JobKind.ATTACKS)
+        assertEquals(JobStatus.NOT_YET, open.status)
+        assertEquals("Clefable has a free move for an attack.", open.note)
     }
 
     @Test fun trickRoomAnswer() {
