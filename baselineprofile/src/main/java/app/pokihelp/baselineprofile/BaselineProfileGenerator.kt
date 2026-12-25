@@ -50,10 +50,10 @@ class BaselineProfileGenerator {
     private fun UiDevice.teamTools() {
         waitFor(By.descStartsWith("More"))?.click() ?: return
         waitForIdle()
-        waitFor(By.text("Best 6"))?.click() ?: return pressBack()
+        waitFor(By.text("Best 6"))?.click() ?: run { pressBack(); return }
         waitForIdle()
         waitFor(By.text("Build team"))?.click()
-        waitFor(By.text("Save team"), 30_000)?.click() ?: return pressBack()
+        waitFor(By.text("Save team"), 30_000)?.click() ?: run { pressBack(); return }
         waitForIdle()
         listOf("Defense", "Offense", "Threats", "Speed", "Damage", "Summary").forEach { tab ->
             waitFor(By.text(tab))?.click()
