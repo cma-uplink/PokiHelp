@@ -55,6 +55,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.MoveRow
+import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -107,9 +108,11 @@ private fun <T> PickSheet(
     // Full height from the start so the results stay visible above the keyboard.
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
+                clear?.let { (label, action) -> SheetClearAction(label, action) }
+            }
             if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint)
-            clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
         }
         LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
             // Suggestions above the list, hidden while searching (spec 8.4).
