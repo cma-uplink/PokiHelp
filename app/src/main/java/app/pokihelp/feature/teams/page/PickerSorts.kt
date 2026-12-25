@@ -21,6 +21,13 @@ import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.partMax
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.SPEED_CONTROL
+import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
+import app.pokihelp.core.domain.brain.SpeedPlan
+import app.pokihelp.core.domain.brain.TAILWIND_FAST
+import app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST
+import app.pokihelp.core.domain.brain.Role
+import app.pokihelp.core.domain.brain.speedPlan
+import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.diffReasons
 import app.pokihelp.core.domain.isDirect
@@ -29,6 +36,7 @@ import app.pokihelp.feature.meta.liveHeaderLines
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.brainui.gainText
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /** The picker's orders (team page spec 5). The last three are facts about what others play, never advice. */
@@ -44,8 +52,15 @@ fun PickSort.detailFor(rankOnly: Boolean): String = if (this == PickSort.USED &&
 
 const val LIVE_USED_DETAIL = "Rank on the live ladder"
 
-/** What one row shows in an order: the [value] column and up to two [notes] under the types. */
-data class PickNumber(val value: String, val notes: List<Reason> = emptyList())
+/**
+ * What one row shows in an order: the [value] column and up to three [notes] under the types. "Fits my team" also gives the
+ * [parts] behind the value (its "Why +7.4" sheet), the other [forms] folded into the row ("+2 forms"), and on a folded form the
+ * row it went [foldedInto].
+ */
+data class PickNumber(
+    val value: String, val notes: List<Reason> = emptyList(), val parts: List<PartDelta> = emptyList(),
+    val forms: List<String> = emptyList(), val foldedInto: String? = null,
+)
 
 /** The Pokémon a slot may take: none that shares a dex number with one on the team, this slot's own included (Species Clause). */
 fun pickable(roster: List<Species>, slots: List<TeamSlot>): List<Species> {
@@ -56,26 +71,30 @@ fun pickable(roster: List<Species>, slots: List<TeamSlot>): List<Species> {
 
 /**
  * [pool] in the order of [numbers] (its keys, best first), then the ones it has nothing on, in their own order. [parsed] and
- * [mine] narrow it; a name that only matches as a typo comes last.
+ * [mine] narrow it; a name that only matches as a typo comes last. A form folded into another row ([PickNumber.foldedInto]) is
+ * left out while that row is in the list.
  */
 fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: ParsedQuery, types: Set<String>, mine: Set<String>?): List<Species> {
     val rank = numbers.keys.withIndex().associate { (i, id) -> id to i }
     val narrowed = pool.filter { it.types.containsAll(types) && (mine == null || it.id in mine) }.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
-    return matchSpecies(narrowed, parsed).sortedBy { (_, r) -> if (isDirect(r)) 0 else r }.map { it.first }
+    val found = matchSpecies(narrowed, parsed).sortedBy { (_, r) -> if (isDirect(r)) 0 else r }.map { it.first }
+    val ids = found.mapTo(HashSet()) { it.id }
+    return found.filter { s -> numbers[s.id]?.foldedInto?.let { it in ids } != true }
 }
 
 /**
- * Every Pokémon that can fill slot [index], the one the team needs most first, with the points it adds and up to two plain reasons:
- * what it brings, then a cost (always, for a third shared weakness). Two corrections to the grade, so the order reads right to a
- * Doubles player: every extra shared weakness costs, also past the point where the grade's Type balance part is already at zero
- * (a third member weak to one type pays [THIRD_WEAK_COST] more, twice for 4×, and its notes say so), and Trick Room counts only
- * when the other five already have two slow Pokémon (the grade lets the setter itself be the second, and a fast team gains
- * nothing from it).
+ * Every Pokémon that can fill slot [index], the one the team needs most first, with the points it adds, where they come from
+ * ([PickNumber.parts], per part of the grade) and up to three plain reasons: the two strongest things it brings, then its worst
+ * cost. The grade is read the way a Doubles player reads a team ("Fits my team" 2.0, spec 2026-12-24, see [FitContext.row]):
+ * the speed plan of the other five decides which speed control counts, and how fast the Pokémon itself is; a switch-in for the
+ * types that hit the team earns its keep, a third weak member costs [THIRD_WEAK_COST] (twice for 4×); a move that hits the
+ * team's gaps is named, with a same-type move worth more.
  * The order follows the points shown ([shownPoints]), so a row never sits above one that shows more (0.18.0). Only rows that
  * show the same points are ordered by more ([fitOrder]): being played (a Pokémon that fills a need gets up to half its points
  * again from its ladder [usage] share, 8 × the square root of the share) and variety (after two rows whose main reason is the
- * same need, each further one ranks 8 points lower per row already shown for it), then first forms before other forms of the
- * same Pokémon. [limit] works out only that many of My Pokémon and of the others, the likely best ones: about a tenth of the time.
+ * same need, each further one ranks 8 points lower per row already shown for it). Forms of one Pokémon that read the same fold
+ * into the best one ([foldForms]); folded rows come last and carry [PickNumber.foldedInto].
+ * [limit] works out only that many of My Pokémon and of the others, the likely best ones: about a tenth of the time.
  * CPU work: call it off the main thread.
  */
 fun fitNumbers(
@@ -84,31 +103,186 @@ fun fitNumbers(
     val data = brain.context.data
     val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s } // a swap is judged by what the other five need
     val fill = brain.fillGaps(open, limit = limit, checkCancel = checkCancel)
-    val before = brain.score(open)
-    val others = open.mapNotNull { memberFacts(data, it) }
-    val scorer = TeamScorer(data, brain.context.doubles, emptyList()) // only its type and speed rules are used
-    val typeMax = partMax(Part.TYPE_BALANCE, brain.context.doubles, hasThreats = true)
-    val slowOthers = others.count { it.slow }
-    fun part(t: TeamScore, p: Part) = t.parts.firstOrNull { it.part == p }?.points ?: 0.0
+    val fit = FitContext(data, brain.context.doubles, open.mapNotNull { memberFacts(data, it) }, brain.score(open))
     val rows = (fill.owned + fill.notOwned).mapNotNull { s ->
         checkCancel()
         val m = memberFacts(data, s.candidate.slot) ?: return@mapNotNull null
-        val after = brain.score(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o })
-        val typeCost = (scorer.typePenalty(others + m) - scorer.typePenalty(others)) * typeMax / TYPE_POINTS
-        val trickRoomOnly = scorer.speedCredit(m, slowOthers + if (m.slow) 1 else 0)?.first?.trickRoom == true && slowOthers < 2
-        val speed = part(after, Part.SPEED_CONTROL) - part(before, Part.SPEED_CONTROL)
+        fit.row(m, brain.score(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o }), usage[m.species.id] ?: 0.0)
+    }
+    val folds = foldForms(rows)
+    val folded = rows.filter { it.species.id in folds.into }.sortedWith(compareBy({ -it.shown }, { -it.rank }, { it.species.id }))
+    return (fitOrder(rows.filter { it.species.id !in folds.into }) + folded).associate { r ->
+        r.species.id to PickNumber(gainText(r.gain), r.reasons, r.parts, folds.forms[r.species.id].orEmpty(), folds.into[r.species.id])
+    }
+}
+
+/**
+ * What "Fits my team" knows about the other five ([others]) before a candidate is tried: their grade [before], their speed [plan],
+ * and the grade rules it reads. [row] turns one candidate's grade into its row.
+ */
+internal class FitContext(private val data: GameData, doubles: Boolean, val others: List<Member>, private val before: TeamScore) {
+    private val scorer = TeamScorer(data, doubles, emptyList()) // only its type and speed rules are used
+    private val typeMax = partMax(Part.TYPE_BALANCE, doubles, hasThreats = true)
+    private val typeBefore = scorer.typePenalty(others)
+    val plan = speedPlan(others)
+    private val slowOthers = others.count { it.slow }
+    private val stacked = stackedTypes(others)
+
+    /**
+     * [m]'s row from the grade with it ([after]). Each part's points are the grade's change, except three, read for the picker:
+     * - Type balance: the change past the grade's floor, less [sharedWeakCost], plus [switchIn].
+     * - Speed control: by [plan] ([speedFit]); with no plan, Trick Room counts only when the other five already have two slow
+     *   Pokémon (the grade lets the setter itself be the second, and a fast team gains nothing from it).
+     * - Coverage: each gap it fills is worth [GAP_POINTS] times its weight ([gapHits]) instead of the grade's share.
+     * [share]: its ladder usage share, for the tie-break.
+     */
+    fun row(m: Member, after: TeamScore, share: Double): FitRow {
+        val delta = Part.entries.associateWithTo(LinkedHashMap()) { after.points(it) - before.points(it) }
         val sharedWeak = sharedWeakCost(m, others)
-        val gain = s.gain - (part(after, Part.TYPE_BALANCE) - part(before, Part.TYPE_BALANCE)) - typeCost - sharedWeak - if (trickRoomOnly) speed else 0.0
-        val brings = diffReasons(before, after, Int.MAX_VALUE).filter { it.points > 0 }.sortedByDescending { it.points }
+        val switch = switchIn(m, others)
+        delta[Part.TYPE_BALANCE] = -(scorer.typePenalty(others + m) - typeBefore) * typeMax / TYPE_POINTS - sharedWeak + switch.first
+        val speed = if (plan == SpeedPlan.NONE) null else speedFit(m, others, plan, scorer, before.max(Part.SPEED_CONTROL))
+        if (speed != null) delta[Part.SPEED_CONTROL] = speed.points
+        else if (scorer.speedCredit(m, slowOthers + if (m.slow) 1 else 0)?.first?.trickRoom == true && slowOthers < 2) delta[Part.SPEED_CONTROL] = 0.0
+        val gaps = gapHits(m, others, data, before.max(Part.COVERAGE))
+        delta[Part.COVERAGE] = (delta[Part.COVERAGE] ?: 0.0) - gaps.gradeShare + gaps.points
+        val gain = delta.values.sum()
+
+        val brings = diffReasons(before, after, Int.MAX_VALUE).filter { it.points > 0 && keepGradeLine(it.key) }.sortedByDescending { it.points }
             .mapNotNull { needMet(it, m, others, data) }
             .fold(emptyList<Reason>()) { kept, r -> if (kept.any { r.text.substringBefore(':') in it.text }) kept else kept + r } // one line per move
-        val head = brings.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }
-        val reasons = (head.take(if (sharedWeak > 0) 1 else 2) + listOfNotNull(costOf(m, others))).take(2) // a third weakness always says so
-        val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(usage[m.species.id] ?: 0.0)) else 0.0
-        FitRow(m.species, gain, gain + proven, reasons)
+        val good = (brings + speed?.good.orEmpty() + listOfNotNull(switch.second, gaps.reason)).sortedByDescending { it.points }
+        val head = good.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }
+        val warn = listOfNotNull(costOf(m, others), speed?.warn).minByOrNull { it.points }
+        val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(share)) else 0.0
+        val parts = delta.filterValues { abs(it) > 1e-9 }.entries.sortedByDescending { abs(it.value) }.map { PartDelta(it.key, it.value) }
+        return FitRow(m.species, gain, gain + proven, head.take(2) + listOfNotNull(warn), parts, m.form.isMega)
     }
-    return fitOrder(rows).associate { r -> r.species.id to PickNumber(gainText(r.gain), r.reasons) }
+
+    /** A grade line the picker words itself is left out: speed under a plan, a switch-in type, coverage gaps. */
+    private fun keepGradeLine(key: String): Boolean {
+        val p = key.split(':')
+        return when (p[0]) {
+            "speed" -> plan == SpeedPlan.NONE
+            "weak" -> ALL_TYPES.indexOf(p.getOrElse(1) { "" }) !in stacked
+            "gap", "resisted" -> false
+            else -> true
+        }
+    }
 }
+
+private fun TeamScore.points(p: Part): Double = parts.firstOrNull { it.part == p }?.points ?: 0.0
+private fun TeamScore.max(p: Part): Double = parts.firstOrNull { it.part == p }?.max ?: 0.0
+
+/** One line of a row's "Why +7.4" sheet: a part of the grade and what the Pokémon changes in it. */
+data class PartDelta(val part: Part, val points: Double)
+
+/**
+ * Types that hit the team hard: 2 or more of [others] weak to it, or one of them 4× weak. A Pokémon that takes them is a
+ * switch-in ([switchIn]); one also weak to them says so ([costOf]).
+ */
+internal fun stackedTypes(others: List<Member>): List<Int> =
+    ALL_TYPES.indices.filter { t -> others.count { it.takes[t] > 1.0 } >= 2 || others.any { it.takes[t] >= 4.0 } }
+
+/** How well a Pokémon taking [x] answers the type, as the grade counts it ([TeamScorer.typeNet]): immune 1, 4× resist 0.75, resist 0.5. */
+private fun answerWeight(x: Double): Double = when {
+    x == 0.0 -> 1.0
+    x <= 0.25 -> 0.75
+    x < 1.0 -> 0.5
+    else -> 0.0
+}
+
+/**
+ * What [m] earns as a switch-in for [others]: for each [stackedTypes] type it resists or is immune to (ability immunities count,
+ * as in [Member.takes]), [SWITCH_IN_POINTS] × its answer weight × the members weak to it. The line names the top two types and
+ * the members helped: "Takes Fire and Ground for 3 of your team". Nothing when it takes none of them.
+ */
+internal fun switchIn(m: Member, others: List<Member>): Pair<Double, Reason?> {
+    val taken = stackedTypes(others).mapNotNull { t ->
+        val a = answerWeight(m.takes[t])
+        if (a == 0.0) null else Triple(t, a, others.filter { it.takes[t] > 1.0 })
+    }
+    if (taken.isEmpty()) return 0.0 to null
+    val credit = SWITCH_IN_POINTS * taken.sumOf { (_, a, weak) -> a * weak.size }
+    val top = taken.sortedWith(compareBy({ -it.second * it.third.size }, { it.first })).take(2).map { ALL_TYPES[it.first] }
+    val helped = taken.flatMap { it.third }.distinct().size
+    return credit to Reason("weak:${top[0]}:switch", "Takes ${top.joinToString(" and ")} for $helped of your team", credit, Tone.GOOD)
+}
+
+/** A [gapHits] answer: the picker's [points] for the gaps filled, the grade's own [gradeShare] for them, and its line. */
+internal class GapHits(val points: Double, val gradeShare: Double, val reason: Reason?) {
+    companion object { val NONE = GapHits(0.0, 0.0, null) }
+}
+
+/**
+ * The team's gaps (types nothing in [others] hits super-effectively) that [m]'s moves hit super-effectively. Each is worth
+ * [GAP_POINTS] × [STAB_GAP] when one of its same-type moves does it, else × [COVERAGE_GAP]; [GapHits.gradeShare] is what the
+ * grade's Coverage part ([coverageMax]) gave for the same types, which these points replace. The line names them, same-type
+ * first: "Hits Electric and Flying, your two gaps". Nothing while the others have no damaging move (every type would be a gap).
+ */
+internal fun gapHits(m: Member, others: List<Member>, data: GameData, coverageMax: Double): GapHits {
+    val attackers = others.filter { it.offense.isNotEmpty() }
+    if (attackers.isEmpty() || m.offense.isEmpty()) return GapHits.NONE
+    val hit = ALL_TYPES.indices.mapNotNull { t ->
+        val best = attackers.maxOf { it.offense[t] }
+        if (best > 1.0 || m.offense[t] <= 1.0) return@mapNotNull null
+        val stab = m.coverage.any { it.type in m.types && multiplier(data.typeChart, it.type, listOf(ALL_TYPES[t])) > 1.0 }
+        Triple(t, if (stab) STAB_GAP else COVERAGE_GAP, coverageMax / ALL_TYPES.size * (if (best >= 1.0) 0.5 else 1.0))
+    }.sortedWith(compareBy({ -it.second }, { it.first }))
+    if (hit.isEmpty()) return GapHits.NONE
+    val points = GAP_POINTS * hit.sumOf { it.second }
+    val names = hit.map { ALL_TYPES[it.first] }
+    val text = when (names.size) {
+        1 -> "Hits ${names[0]}, your gap"
+        2 -> "Hits ${names[0]} and ${names[1]}, your two gaps"
+        else -> "Hits ${names[0]}, ${names[1]} and ${names.size - 2} more of your gaps"
+    }
+    return GapHits(points, hit.sumOf { it.third }, Reason("gap:${names[0]}", text, points, Tone.GOOD))
+}
+
+/** A [speedFit] answer: Speed control [points], the [good] lines and a [warn]ing. */
+internal class SpeedFit(val points: Double, val good: List<Reason>, val warn: Reason?)
+
+/**
+ * What [m] brings to the speed [plan] of [others] (not [SpeedPlan.NONE]): the sources that help the plan, read by the grade's rule
+ * ([TeamScorer.speedScore]), so a second setter is the backup and Icy Wind earns nothing under Trick Room; plus a speed fit worth
+ * [SPEED_FIT_SHARE] of the part's [max]: base Speed up to [SLOW_BASE_SPEED] under Trick Room, from [TAILWIND_FAST] under Tailwind.
+ * From [TRICK_ROOM_TOO_FAST] under Trick Room, or with Trick Room under Tailwind, it gets a warning and no credit.
+ */
+internal fun speedFit(m: Member, others: List<Member>, plan: SpeedPlan, scorer: TeamScorer, max: Double): SpeedFit {
+    val fit = SPEED_FIT_SHARE * max
+    val sources = max * (scorer.speedScore(others + m, plan) - scorer.speedScore(others, plan))
+    val spe = m.form.baseStats.spe
+    val good = ArrayList<Reason>(2)
+    var points = sources
+    var warn: Reason? = null
+    when (plan) {
+        SpeedPlan.TRICK_ROOM -> {
+            if (sources > 0) good += Reason("speed:backup", "Backup Trick Room", sources, Tone.GOOD)
+            if (spe <= SLOW_BASE_SPEED) { points += fit; good += Reason("speed:slow", "Slow: moves first under Trick Room", fit, Tone.GOOD) }
+            else if (spe >= TRICK_ROOM_TOO_FAST) warn = Reason("speed:toofast", "Too fast for Trick Room", -fit, Tone.WARN)
+        }
+        SpeedPlan.TAILWIND -> {
+            if (sources > 0) good += if (Role.TAILWIND in m.roles) Reason("speed:backup", "Backup Tailwind", sources, Tone.GOOD)
+            else Reason("speed:more", "Brings speed control: ${scorer.speedCredit(m, 0, plan)?.first?.label}", sources, Tone.GOOD)
+            if (spe >= TAILWIND_FAST) { points += fit; good += Reason("speed:fast", "Fast: makes the most of Tailwind", fit, Tone.GOOD) }
+            if (Role.TRICK_ROOM in m.roles) warn = Reason("speed:clash", "Trick Room clashes with Tailwind", -fit, Tone.WARN)
+        }
+        SpeedPlan.NONE -> {}
+    }
+    return SpeedFit(points, good, warn)
+}
+
+/** One switch-in answer per member helped: a Pokémon immune to a type that hits 3 of the team earns 3 points. */
+internal const val SWITCH_IN_POINTS = 1.0
+
+/** Points per gap a same-type move fills ([STAB_GAP]); a coverage move's ([COVERAGE_GAP]) are worth less. */
+internal const val GAP_POINTS = 1.5
+internal const val STAB_GAP = 1.0
+internal const val COVERAGE_GAP = 0.6
+
+/** The speed fit (slow under Trick Room, fast under Tailwind): a quarter of Speed control, what a backup setter adds to one. */
+internal const val SPEED_FIT_SHARE = 0.25
 
 /**
  * [rows] in the order "Fits my team" shows them: by the points they show ([shownPoints]); among rows that show the same, by
@@ -124,11 +298,34 @@ internal fun fitOrder(rows: List<FitRow>): List<FitRow> {
 /** The points a row shows ([gainText]) as a number, so rows that read the same are equal: "+7.5" is 7.5, "−1" is −1. */
 internal fun shownPoints(gain: Double): Double = gainText(gain).replace('−', '-').removePrefix("+").toDouble()
 
-/** One "Fits my team" row: the [gain] it shows, the [rank] that breaks ties (gain plus the proven bonus) and its [reasons]. */
-internal class FitRow(val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>) {
+/**
+ * One "Fits my team" row: the [gain] it shows, the [rank] that breaks ties (gain plus the proven bonus), its [reasons], the
+ * [parts] its gain comes from, and [mega] when its build is a Mega (a Mega never folds with a base form, [foldForms]).
+ */
+internal class FitRow(
+    val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>, val parts: List<PartDelta> = emptyList(), val mega: Boolean = false,
+) {
     /** The need its main reason fills: "speed" for any speed control, "weak:Ground", "fakeout"... */
     val need: String = reasons.first().key.split(':').let { p -> if (p[0] in SUBJECT_NEEDS) "${p[0]}:${p.getOrElse(1) { "" }}" else p[0] }
     val shown = shownPoints(gain)
+}
+
+/** Folded forms: the other [forms] each kept row lists ("+2 forms"), and the row each folded form went [into]. */
+internal class Folds(val forms: Map<String, List<String>>, val into: Map<String, String>)
+
+/**
+ * Forms of one Pokémon (same base species) whose reasons read the same fold into the best-scoring one (spec 2026-12-24): Tatsugiri,
+ * -Droopy and -Stretchy take one row. A Mega build never folds with a base form: it is a different pick.
+ */
+internal fun foldForms(rows: List<FitRow>): Folds {
+    val kept = HashMap<Triple<String, Boolean, List<String>>, FitRow>()
+    val forms = HashMap<String, MutableList<String>>()
+    val into = HashMap<String, String>()
+    for (r in rows.sortedWith(compareBy({ -it.shown }, { -it.rank }, { it.species.id }))) {
+        val first = kept.getOrPut(Triple(r.species.baseSpecies, r.mega, r.reasons.map { it.text })) { r }
+        if (first !== r) { forms.getOrPut(first.species.id) { ArrayList() } += r.species.id; into[r.species.id] = first.species.id }
+    }
+    return Folds(forms, into)
 }
 
 /** Reasons whose subject is part of the need: another weakness or another threat is another need. */
@@ -197,14 +394,20 @@ internal fun sharedWeakCost(m: Member, others: List<Member>): Double = ALL_TYPES
     .filter { t -> m.takes[t] > 1.0 && others.count { it.takes[t] > 1.0 } >= 2 }
     .sumOf { t -> if (m.takes[t] >= 4.0) 2 * THIRD_WEAK_COST else THIRD_WEAK_COST }
 
-/** The worst weakness [m] shares with at least two of [others]: "Weak to Ice, like 2 of yours". */
-internal fun costOf(m: Member, others: List<Member>): Reason? = ALL_TYPES.indices
-    .filter { t -> m.takes[t] > 1.0 }.map { t -> t to others.count { it.takes[t] > 1.0 } }.filter { it.second >= 2 }
-    .maxByOrNull { it.second }?.let { (t, n) -> Reason("cost:${ALL_TYPES[t]}", "Weak to ${ALL_TYPES[t]}, like $n of yours", -1.0, Tone.WARN) }
+/**
+ * The worst of [stackedTypes] that [m] is weak to too, most weak members first: "Also weak to Ground (4 of 6)", counting [m] in
+ * both numbers. Its points are what it costs ([THIRD_WEAK_COST], twice for 4×), or 1 for a type only one member is 4× weak to.
+ */
+internal fun costOf(m: Member, others: List<Member>): Reason? = stackedTypes(others)
+    .filter { t -> m.takes[t] > 1.0 }.map { t -> t to others.count { it.takes[t] > 1.0 } }
+    .maxWithOrNull(compareBy({ it.second }, { m.takes[it.first] }))?.let { (t, n) ->
+        val cost = if (n >= 2) (if (m.takes[t] >= 4.0) 2 * THIRD_WEAK_COST else THIRD_WEAK_COST) else 1.0
+        Reason("cost:${ALL_TYPES[t]}", "Also weak to ${ALL_TYPES[t]} (${n + 1} of ${others.size + 1})", -cost, Tone.WARN)
+    }
 
 /**
  * A gain the grade found, as what [m] brings to [others]: "Immune to Ground, which hits 2 of yours". Null when it is not worth a
- * line: a field nobody else uses, a gain the reason can't name.
+ * line: a field nobody else uses, a gain the reason can't name. Coverage gaps are named by [gapHits] instead.
  */
 internal fun needMet(r: Reason, m: Member, others: List<Member>, data: GameData): Reason? {
     val parts = r.key.split(':')
@@ -234,7 +437,6 @@ internal fun needMet(r: Reason, m: Member, others: List<Member>, data: GameData)
                 else -> null
             }
         }
-        "gap" -> subject.takeIf { it in ALL_TYPES }?.let { "Hits $it super effectively" }
         else -> null
     } ?: return null
     return r.copy(text = text, tone = Tone.GOOD)

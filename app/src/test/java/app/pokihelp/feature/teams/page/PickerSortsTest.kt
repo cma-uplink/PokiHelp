@@ -60,12 +60,13 @@ class PickerSortsTest {
         val brain = BrainFactory.create(BrainContext(data, true, listOf(OwnedEntry("incineroar")), emptyList()))
         val fits = fitNumbers(brain, slots, 2) {}
         assertEquals(pickable(roster, slots).map { it.id }.toSet(), fits.keys)
-        assertTrue(fits.values.all { it.notes.size in 1..2 && it.notes.first().points >= 0 })
-        // 0.18.0 B4: sorted by the points shown; first forms come first only among rows that show the same points.
-        val shown = fits.values.map { it.value.replace('−', '-').removePrefix("+").toDouble() }
+        // Spec 2026-12-24: up to three lines (two good, then a warning), where 0.18 kept two.
+        assertTrue(fits.values.all { it.notes.size in 1..3 && it.notes.first().points >= 0 })
+        // 0.18.0 B4: sorted by the points shown. Folded forms (2026-12-24) are hidden behind their row, so only shown rows count.
+        val shown = fits.values.filter { it.foldedInto == null }.map { it.value.replace('−', '-').removePrefix("+").toDouble() }
         assertEquals(shown.sortedDescending(), shown)
-        // The quick answer is part of the full one.
-        fitNumbers(brain, slots, 2, limit = 5) {}.forEach { (id, n) -> assertEquals(fits[id], n) }
+        // The quick answer is part of the full one: the same points, lines and parts (it may fold fewer forms, having worked out fewer).
+        fitNumbers(brain, slots, 2, limit = 5) {}.forEach { (id, n) -> val f = fits.getValue(id); assertEquals(Triple(f.value, f.notes, f.parts), Triple(n.value, n.notes, n.parts)) }
         // A swap is judged by the other five, so a full team gets an order too.
         assertFalse("snorlax" in fitNumbers(brain, slots, 0) {})
         assertTrue("weavile" in fitNumbers(brain, slots, 0) {})
@@ -91,7 +92,8 @@ class PickerSortsTest {
         assertEquals("Answers Kingambit", text(garchomp, "threat:kingambit:0"))
         assertEquals("A second answer to Kingambit", text(garchomp, "threat:kingambit:1"))
         assertNull(text(garchomp, "protect:1/3"))
-        assertEquals("Weak to Ice, like 2 of yours", costOf(mon("dragonite", "multiscale", "outrage"), listOf(garchomp, rillaboom, basculegion))?.text)
+        // Spec 2026-12-24 wording: was "Weak to Ice, like 2 of yours"; now the count of weak members with it, of the team with it.
+        assertEquals("Also weak to Ice (3 of 4)", costOf(mon("dragonite", "multiscale", "outrage"), listOf(garchomp, rillaboom, basculegion))?.text)
         assertNull(costOf(pelipper, listOf(garchomp, basculegion)))
     }
 
@@ -158,8 +160,18 @@ class PickerSortsTest {
         val tenC = top(c.slots, c.slots.indexOfFirst { it.speciesId == "salamence" })
         tenC.forEach { (id, n) -> println("C $id ${n.value} ${n.notes.map { it.text }}") }
         val idsC = tenC.map { it.first }
-        assertTrue(idsC.toString(), idsC.indexOf("sinistcha") < idsC.indexOf("sinistchamasterpiece")) // both +12.3: the first form first
-        assertTrue(idsC.toString(), listOf("gourgeistlarge", "gourgeistsmall").all { idsC.indexOf("gourgeist") < idsC.indexOf(it) }) // all +12.1
+        // Spec 2026-12-24: forms that read the same fold into the best one ("+N forms"), where 0.18.0 listed them side by side,
+        // the first form first (Sinistcha, then Sinistcha-Masterpiece, both +12.3; Gourgeist before its other sizes).
+        val fitsC = fitNumbers(brain, c.slots, c.slots.indexOfFirst { it.speciesId == "salamence" }, usage = shares) {}
+        assertEquals("sinistcha", fitsC.getValue("sinistchamasterpiece").foldedInto)
+        assertEquals(listOf("sinistchamasterpiece"), fitsC.getValue("sinistcha").forms)
+        assertTrue(idsC.toString(), "sinistcha" in idsC && "sinistchamasterpiece" !in idsC)
+        for (fits in listOf(fitsC, fitNumbers(brain, team.slots, gone, usage = shares) {})) {
+            val shown = fits.filterValues { it.foldedInto == null }
+            val alike = shown.keys.groupBy { data.speciesById.getValue(it).baseSpecies to shown.getValue(it).notes.map { r -> r.text } }.values.filter { it.size > 1 }
+            assertTrue(alike.toString(), alike.isEmpty()) // no two shown forms of one Pokémon read the same
+            fits.forEach { (id, n) -> n.foldedInto?.let { k -> assertTrue(id in fits.getValue(k).forms) } }
+        }
     }
 
     @Test fun fitsOrderFollowsThePointsItShows() { // 0.18.0 B4: usage, variety and forms only break ties
@@ -174,7 +186,7 @@ class PickerSortsTest {
             listOf("salamence", "rillaboom", "heatran", "raichu", "incineroar", "primarina"),            // C
         ).map { ids -> all.first { t -> t.slots.map { it.speciesId }.containsAll(ids) } }
         for (team in teams) for (at in 0..5) {
-            val shown = fitNumbers(brain, team.slots, at, usage = shares) {}.values.map { points(it.value) }
+            val shown = fitNumbers(brain, team.slots, at, usage = shares) {}.values.filter { it.foldedInto == null }.map { points(it.value) } // folded forms hide
             assertEquals("team ${team.slots.map { it.speciesId }} slot $at", shown.sortedDescending(), shown)
         }
     }

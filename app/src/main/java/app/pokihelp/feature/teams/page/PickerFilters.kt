@@ -29,6 +29,8 @@ import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Tone
 
 /** The head of the picker's value column: what the number at the end of each row is, per order. [rankOnly]: live ranks, no shares. */
 internal fun pickerValueHead(order: PickSort, rankOnly: Boolean = false): String = when (order) {
@@ -43,6 +45,18 @@ internal fun bestFitShown(fitsOrder: Boolean, ready: Boolean, shownIsReady: Bool
 
 /** How many filters are on: My Pokémon, the types, and the filters typed into the search. */
 internal fun pickerFilterCount(mine: Boolean, types: Int, queryFilters: Int): Int = (if (mine) 1 else 0) + types + queryFilters
+
+/** A row's notes as shown: the first [good] that are not warnings, then the first warning (WARN or BAD tone), if any. */
+internal fun pickerNotes(notes: List<Reason>, good: Int): List<Reason> {
+    val (warn, rest) = notes.partition { it.tone == Tone.WARN || it.tone == Tone.BAD }
+    return rest.take(good) + warn.take(1)
+}
+
+/** "+1 form", "+2 forms". */
+internal fun formsLabel(count: Int): String = "+$count form${if (count == 1) "" else "s"}"
+
+/** The first line of a row's "Why +7.4" sheet. */
+internal fun whyIntro(name: String): String = "What $name changes in your team's score, part by part."
 
 /** The order, My Pokémon and the type, move and ability filters in one sheet. [onClear] is null while no filter is on. [rankOnly]: live ranks. */
 @Composable
