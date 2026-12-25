@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.Surface
 import androidx.compose.ui.tooling.preview.Preview
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -37,6 +42,9 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.art.typeIconSide
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.MoveListHeader
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -59,8 +67,8 @@ private val moveFiltersSaver = listSaver<MoveFilters, List<String>>(
 )
 
 /**
- * The team editor's move picker (spec 24–27): every move the Pokémon learns, searchable by name and effect, sortable (usage, power,
- * accuracy, name), filterable (category, type, marks, kind), each row marked with why it fits. A move already in another place
+ * The team editor's move picker (spec 24–27): every move the Pokémon learns, searchable by name and effect, sortable (usage, coverage,
+ * power, accuracy, name), filterable (category, type, marks, kind), each row marked with why it fits. A move already in another place
  * can't be picked. [doubles]: whether "hits your partner" is worth saying.
  */
 @Composable
@@ -72,7 +80,7 @@ internal fun SetMoveSheet(moves: List<Move>, ctx: MovePickContext, hasMove: Bool
     var choosingOrder by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     val sort = MoveSort.valueOf(sortName).takeIf { it != MoveSort.USAGE || !ctx.usage?.moves.isNullOrEmpty() } ?: defaultMoveSort(ctx.usage)
-    val shown = remember(moves, query, filters, sort, ctx) { sortMoves(filterMoves(searchMoves(moves, query), filters, ctx), sort, ctx.usage) }
+    val shown = remember(moves, query, filters, sort, ctx) { sortMoves(filterMoves(searchMoves(moves, query), filters, ctx), sort, ctx.usage, ctx) }
     // The hint counts what the filters leave, so it matches the list the search runs over.
     val pool = remember(moves, filters, ctx) { if (filters.count == 0) moves.size else filterMoves(moves, filters, ctx).size }
     val controls = PickerControls(
@@ -83,7 +91,7 @@ internal fun SetMoveSheet(moves: List<Move>, ctx: MovePickContext, hasMove: Bool
         "Choose move", controls, listOf<Pair<String?, List<Move>>>(null to shown), { it.id }, noMatchText("move", filters.count > 0), onDismiss,
         clear = if (hasMove) "Remove move" to { onPick(null) } else null,
         onClearFilters = if (filters.count > 0) ({ filters = MoveFilters() }) else null,
-        top = { CoverageStrip(ctx) },
+        pinned = { CoverageBlock(ctx) },
     ) { m ->
         MoveOption(m, ctx, m.id in open, doubles, { open = if (m.id in open) open - m.id else open + m.id }) { onPick(m.id) }
     }
@@ -119,6 +127,7 @@ private fun MoveOption(m: Move, ctx: MovePickContext, open: Boolean, doubles: Bo
                                 Text(w, style = t.caption, color = c.onSurfaceVariant)
                             }
                             w.endsWith("%") && w.first().isDigit() -> Text(w, style = t.numberDense, color = MaterialTheme.pokiColors.value)
+                            w.startsWith("Adds ") -> AddsMark(marks.adds, w)
                             w.startsWith("On ") || w.startsWith("Weaker") -> Text(w, style = t.caption, color = c.onSurfaceVariant)
                             else -> Text(w, style = t.caption, color = c.onSurface)
                         }
@@ -135,18 +144,69 @@ private fun MoveOption(m: Move, ctx: MovePickContext, open: Boolean, doubles: Bo
     }
 }
 
-/** What the other places hit super-effectively: 18 type marks, the covered ones at full strength. Only when another place holds an attack. */
-@OptIn(ExperimentalLayoutApi::class)
+/** "+N" in the success colour, then the types the move newly hits; spoken [spoken] ("Adds Fighting, Poison"). */
 @Composable
-private fun CoverageStrip(ctx: MovePickContext) {
-    if (ctx.current.withIndex().none { (i, m) -> i != ctx.place && m != null && m.category != "Status" }) return
+private fun AddsMark(adds: List<String>, spoken: String) {
+    Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("+${adds.size}", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.pokiColors.success, maxLines = 1)
+        // A type hits at most 5 types super-effectively; the count above always says the whole number.
+        adds.take(ADDS_ICONS).forEach { TypeIcon(it, size = 16.dp) }
+    }
+}
+
+private const val ADDS_ICONS = 5
+private val COVERAGE_ICON_SIZES = listOf(20.dp, 18.dp, 16.dp)
+private val COVERAGE_ICON_GAP = 4.dp
+
+/**
+ * What the other places hit super-effectively, pinned over the move list: "Coverage" with its count, then a "Hits hard" line
+ * of the covered types and a "Missing" line of the rest, each one line. Every type covered: "Hits all 18 types". Only when
+ * another place holds an attack.
+ */
+@Composable
+private fun CoverageBlock(ctx: MovePickContext) {
+    if (!showsCoverage(ctx)) return
     val covered = coveredTypes(ctx)
+    val hit = ALL_TYPES.filter { it in covered }
+    val missing = ALL_TYPES.filter { it !in covered }
     val t = MaterialTheme.pokiType
-    val spoken = "Your other moves hit hard: ${ALL_TYPES.filter { it in covered }.joinToString(", ").ifEmpty { "nothing yet" }}. Not yet: ${ALL_TYPES.filter { it !in covered }.joinToString(", ").ifEmpty { "nothing" }}."
-    Column(Modifier.padding(top = 12.dp).clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Your other moves hit ${covered.size} of 18 types super-effectively", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ALL_TYPES.forEach { TypeIcon(it, Modifier.alpha(if (it in covered) 1f else 0.3f), size = 20.dp) }
+    val success = MaterialTheme.pokiColors.success
+    Column(Modifier.padding(top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionLabel("Coverage") {
+            PixelText(coverageCount(covered), style = t.numberDense, color = if (missing.isEmpty()) success else MaterialTheme.colorScheme.onSurface, spokenText = coverageCountSpoken(covered))
+        }
+        Column(Modifier.clearAndSetSemantics { contentDescription = coverageSpoken(covered) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (missing.isEmpty()) Text(COVERS_ALL, style = t.caption, color = success, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else {
+                // Both labels take the wider one's width, so the two icon lines start together.
+                val measurer = rememberTextMeasurer()
+                val labelWidth = with(LocalDensity.current) { listOf("Hits hard", "Missing").maxOf { measurer.measure(it, t.caption).size.width }.toDp() }
+                CoverageLine("Hits hard", hit, 1f, labelWidth)
+                CoverageLine("Missing", missing, 0.5f, labelWidth)
+            }
+        }
+    }
+}
+
+/** One Coverage line: [label], then [types] on one line, shrunk to the floor size and then cut with "+N". */
+@Composable
+private fun CoverageLine(label: String, types: List<String>, alpha: Float, labelWidth: Dp) {
+    val t = MaterialTheme.pokiType
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(labelWidth), style = t.caption, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (types.isEmpty()) Text("Nothing yet", Modifier.weight(1f), style = t.caption, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else BoxWithConstraints(Modifier.weight(1f)) {
+            val sides = COVERAGE_ICON_SIZES.map { typeIconSide(it) }
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val fit = with(density) {
+                iconLineFit(types.size, sides.map { it.roundToPx() }, COVERAGE_ICON_GAP.roundToPx(), constraints.maxWidth, measurer.measure("+${types.size}", t.caption).size.width)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(COVERAGE_ICON_GAP), verticalAlignment = Alignment.CenterVertically) {
+                types.take(fit.shown).forEach { TypeIcon(it, Modifier.alpha(alpha), size = COVERAGE_ICON_SIZES[fit.side]) }
+                if (fit.shown < types.size) Text("+${types.size - fit.shown}", style = t.caption, color = ink, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
@@ -198,7 +258,7 @@ private fun MovePickerPreview(dark: Boolean, speciesId: String, current: List<St
         val moves = d.moves
         val controls = PickerControls("", {}, "Search ${moves.size} moves", filters = 1, order = "Name", columns = { MoveListHeader(Modifier.padding(end = 52.dp)) })
         Column(Modifier.height(640.dp)) {
-            PickerSheetBody(controls, listOf<Pair<String?, List<Move>>>(null to moves), { it.id }, "No move matches", top = { CoverageStrip(ctx) }) { m ->
+            PickerSheetBody(controls, listOf<Pair<String?, List<Move>>>(null to moves), { it.id }, "No move matches", pinned = { CoverageBlock(ctx) }) { m ->
                 MoveOption(m, ctx, m.id == "fakeout", true, {}) {}
             }
         }

@@ -57,7 +57,31 @@ import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.CoroutineScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import kotlinx.coroutines.launch
+
+/**
+ * Whether a sheet may show for its screen's [state], given whether it [wasShown] already. A sheet is a window of its own: drawn
+ * on a screen that predictive Back is only revealing, it took the gesture and Back was cancelled (Vs the meta opened from a slot
+ * sheet could not be swiped back). So it shows once its screen is resumed, stays through a pause (a system dialog, split
+ * screen), and goes when the screen is covered or stopped.
+ */
+internal fun sheetShown(state: Lifecycle.State, wasShown: Boolean): Boolean = when {
+    state.isAtLeast(Lifecycle.State.RESUMED) -> true
+    state.isAtLeast(Lifecycle.State.STARTED) -> wasShown
+    else -> false
+}
+
+/** [sheetShown] for the screen the sheet sits on. */
+@Composable
+private fun rememberSheetShown(): Boolean {
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val last = remember { BooleanArray(1) } // not state: it only follows [state], which already recomposes this
+    last[0] = sheetShown(state, last[0])
+    return last[0]
+}
 
 /**
  * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, 55% scrim, 3-dash handle.
@@ -78,6 +102,7 @@ fun PixelBottomSheet(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (!rememberSheetShown()) return
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val dismissOnce = rememberDismissOnce(onDismissRequest)

@@ -79,10 +79,13 @@ fun TeamEditorScreen(
                 TeamEditorViewModel(
                     newestData, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
                     // Live ladder ranks once all their sets are in, else Smogon's ranks, else the sample order; a broken sample file only leaves the list empty.
-                    topFoes = { doubles -> meta.topThreats(doubles, newestData, container.samples).asFoes() },
+                    // The top n is the player's chosen size (Top 20 by default), for Threats, Speed and Damage alike.
+                    topFoes = { doubles, n -> meta.topThreats(doubles, newestData, container.samples, n).asFoes() },
                     // Only a change to either top list, or live ranks arriving, re-reads it: a set merged for another species does not.
-                    foesRefresh = threatsRefresh(meta, newestData, container.samples),
-                    loadThreats = { doubles -> meta.loadLiveSets(doubles, newestData) }, brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
+                    foesRefresh = threatsRefresh(meta, newestData, container.samples, container.preferences.teamFoeCount),
+                    loadThreats = { doubles, n -> meta.loadLiveSets(doubles, newestData, n) },
+                    foesCount = container.preferences.teamFoeCount, saveFoesCount = { container.preferences.setTeamFoeCount(it) },
+                    brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },
@@ -94,6 +97,7 @@ fun TeamEditorScreen(
     val tab by vm.tab.collectAsStateWithLifecycle()
     val jumpedFrom by vm.jumpedFrom.collectAsStateWithLifecycle()
     val pair by vm.pair.collectAsStateWithLifecycle()
+    val foeCount by vm.foeCount.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
@@ -147,6 +151,7 @@ fun TeamEditorScreen(
                     pair = pair, damage = remember(vm) { DamageActions(vm::onMine, vm::onFoe, vm::onConditions, vm::onFoeSet) },
                     choices = FoeChoices(
                         saved = saved.filter { it.id != teamId && it.slots.any { s -> s.speciesId != null } }, onFoes = vm::onFoes,
+                        count = foeCount, onCount = vm::onFoesCount,
                         onPaste = { scope.launch { importer.handle(clipboardText(clipboard, context), data) } },
                         onScan = { activity?.let { startTeamScan(it, importer.scanned, onMessage) } },
                     ),

@@ -287,28 +287,29 @@ class MetaRepository(
     }
 
     /**
-     * The threat list, on [bestUsage]: the live ladder's top [TOP_THREATS] when live, else the Smogon list as [threatIds] gives
-     * it, under the Smogon file's label (null for the sample file). Never a request.
+     * The threat list, on [bestUsage]: the live ladder's top [n] when live (all [n] with sets), else the Smogon list as [threatIds]
+     * gives it, under the Smogon file's label (null for the sample file). Never a request. The team page passes its chosen size.
      */
-    fun topThreats(doubles: Boolean, data: GameData, samples: SampleRepository): TopThreats = threatsOf(bestUsage(doubles, data), doubles, data, samples)
+    fun topThreats(doubles: Boolean, data: GameData, samples: SampleRepository, n: Int = TOP_THREATS): TopThreats =
+        threatsOf(bestUsage(doubles, data, n), doubles, data, samples, n)
 
     /** For Home's grade: the live threat list from sets already cached, with no request; null when it is not live. */
-    suspend fun cachedLiveThreats(doubles: Boolean, data: GameData): TopThreats? =
-        cachedBestUsage(doubles, data).takeIf { it.live }?.let { threatsOf(it, doubles, data, null) }
+    suspend fun cachedLiveThreats(doubles: Boolean, data: GameData, n: Int = TOP_THREATS): TopThreats? =
+        cachedBestUsage(doubles, data, n).takeIf { it.live }?.let { threatsOf(it, doubles, data, null, n) }
 
-    private fun threatsOf(best: BestUsage, doubles: Boolean, data: GameData, samples: SampleRepository?): TopThreats = when {
-        best.live -> TopThreats(liveThreatIds(best.format!!, data), best.format, best.label, best.updated)
-        else -> TopThreats(samples?.let { threatIds(doubles, data, it) }.orEmpty(), best.format, best.label.takeIf { it != SAMPLE_LABEL && best.format != null })
+    private fun threatsOf(best: BestUsage, doubles: Boolean, data: GameData, samples: SampleRepository?, n: Int): TopThreats = when {
+        best.live -> TopThreats(liveThreatIds(best.format!!, data, n), best.format, best.label, best.updated)
+        else -> TopThreats(samples?.let { threatIds(doubles, data, it, n) }.orEmpty(), best.format, best.label.takeIf { it != SAMPLE_LABEL && best.format != null })
     }
 
-    /** The Smogon threat list ([topThreats] without live data): usage ids by rank (the first [TOP_THREATS], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
-    fun threatIds(doubles: Boolean, data: GameData, samples: SampleRepository): List<String> {
+    /** The Smogon threat list ([topThreats] without live data): usage ids by rank (the first [n], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
+    fun threatIds(doubles: Boolean, data: GameData, samples: SampleRepository, n: Int = TOP_THREATS): List<String> {
         val f = usage.value?.takeIf { it.label != SAMPLE_LABEL }
         val format = if (doubles) f?.doubles else f?.singles
         if (format != null) {
-            return liveThreatIds(format, data)
+            return liveThreatIds(format, data, n)
         }
-        return runCatching { samples.threatIds().take(TOP_THREATS) }.getOrDefault(emptyList()) // a broken sample file only hides the threats
+        return runCatching { samples.threatIds().take(n) }.getOrDefault(emptyList()) // a broken sample file only hides the threats
     }
 
     /**

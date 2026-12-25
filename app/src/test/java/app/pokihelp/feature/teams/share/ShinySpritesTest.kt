@@ -20,6 +20,8 @@ class ShinySpritesTest {
     @Test fun shareCardAsksForTheShinyFiles() {
         assertTrue(shareSpriteUrls("garchomp", true).all { "-shiny/" in it })
         assertTrue(shareSpriteUrls("garchomp", false).none { "shiny" in it })
+        // Farigiraf's gen5-shiny is the plain sprite, so a shiny card goes straight to the HOME shiny picture.
+        assertEquals(listOf(app.pokihelp.core.domain.Sprites.home("farigiraf", true)), shareSpriteUrls("farigiraf", true))
     }
 
     @Test fun shinyCardFallsBackToPlainFiles() {

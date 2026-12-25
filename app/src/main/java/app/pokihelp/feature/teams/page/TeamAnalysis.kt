@@ -168,7 +168,7 @@ class AnalysisCache {
         return pairs[key] as T? ?: work().also { pairs[key] = it }
     }
 
-    private companion object { const val MAX_PAIRS = 600 } // five versions of a team against twenty foes
+    private companion object { const val MAX_PAIRS = 1_500 } // five versions of a team (six members) against the biggest top list, fifty foes
 }
 
 /**

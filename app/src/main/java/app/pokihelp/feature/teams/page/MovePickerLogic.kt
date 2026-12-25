@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.components.chipsThatFit
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.brain.AbilityEffects
@@ -75,6 +76,39 @@ internal fun superEffective(move: Move, abilityId: String?, chart: TypeChart): L
 internal fun coveredTypes(ctx: MovePickContext): Set<String> =
     ctx.current.withIndex().filter { (i, m) -> i != ctx.place && m != null }.flatMapTo(HashSet()) { (_, m) -> superEffective(m!!, ctx.abilityId, ctx.chart) }
 
+/** The Coverage block shows only when another place holds an attack. */
+internal fun showsCoverage(ctx: MovePickContext): Boolean = ctx.current.withIndex().any { (i, m) -> i != ctx.place && m != null && m.category != "Status" }
+
+/** The Coverage block's line when the other moves hit every type. */
+internal const val COVERS_ALL = "Hits all 18 types"
+
+/** The Coverage label's count: "5/18". */
+internal fun coverageCount(covered: Set<String>): String = "${covered.size}/${ALL_TYPES.size}"
+
+/** The count, spoken: "5 of 18 types". */
+internal fun coverageCountSpoken(covered: Set<String>): String = "${covered.size} of ${ALL_TYPES.size} types"
+
+/** The Coverage block's two lines, spoken: "Hits hard: Fire, Rock. Missing: …", or "Hits all 18 types." */
+internal fun coverageSpoken(covered: Set<String>): String {
+    val missing = ALL_TYPES.filter { it !in covered }
+    if (missing.isEmpty()) return "$COVERS_ALL."
+    return "Hits hard: ${ALL_TYPES.filter { it in covered }.joinToString(", ").ifEmpty { "nothing yet" }}. Missing: ${missing.joinToString(", ")}."
+}
+
+/** How a line of type icons fits: the index of the side used and how many show (the rest are counted "+N"). */
+internal data class IconLineFit(val side: Int, val shown: Int)
+
+/**
+ * [count] icons on one line of [available] with [gap] between them: the largest of [sides] (largest first) at which all fit;
+ * else at the last side (the floor), as many as fit with room for a "+N" of [more] width. All sizes in the same unit.
+ */
+internal fun iconLineFit(count: Int, sides: List<Int>, gap: Int, available: Int, more: Int): IconLineFit {
+    if (count == 0) return IconLineFit(0, 0)
+    sides.forEachIndexed { i, side -> if (count * side + (count - 1) * gap <= available) return IconLineFit(i, count) }
+    val floor = sides.lastIndex
+    return IconLineFit(floor, chipsThatFit(List(count) { sides[floor] }, gap, available, more))
+}
+
 internal enum class MoveMark(val label: String) { STAB("STAB"), BOOSTED("Ability boost"), POPULAR("Popular"), SPREAD("Spread"), PRIORITY("Priority") }
 
 /** The "Kind" chips: a move's own flags. */
@@ -120,14 +154,19 @@ internal fun searchMoves(moves: List<Move>, query: String): List<Move> {
     return byName + moves.filter { it.id !in seen && q in normalizeForSearch(it.desc) }
 }
 
-internal enum class MoveSort(val label: String) { USAGE("Usage"), POWER("Power"), ACCURACY("Accuracy"), NAME("Name") }
+internal enum class MoveSort(val label: String) { USAGE("Usage"), COVERAGE("Coverage"), POWER("Power"), ACCURACY("Accuracy"), NAME("Name") }
 
 internal fun defaultMoveSort(usage: SlotUsage?): MoveSort = if (usage?.moves.isNullOrEmpty()) MoveSort.NAME else MoveSort.USAGE
 
-internal fun sortMoves(moves: List<Move>, sort: MoveSort, usage: SlotUsage?): List<Move> = when (sort) {
+/** [ctx] is needed only for [MoveSort.COVERAGE]: most newly hit types first, ties in usage order. */
+internal fun sortMoves(moves: List<Move>, sort: MoveSort, usage: SlotUsage?, ctx: MovePickContext? = null): List<Move> = when (sort) {
     MoveSort.USAGE -> {
         val share = usage?.moves.orEmpty().associate { it.first.id to it.second }
         moves.sortedWith(compareBy<Move> { if (it.id in share) 0 else 1 }.thenByDescending { share[it.id] ?: 0.0 }.thenBy { it.name })
+    }
+    MoveSort.COVERAGE -> {
+        val covered = ctx?.let(::coveredTypes).orEmpty()
+        sortMoves(moves, MoveSort.USAGE, usage).sortedByDescending { m -> ctx?.let { c -> superEffective(m, c.abilityId, c.chart).count { it !in covered } } ?: 0 }
     }
     MoveSort.POWER -> moves.sortedWith(compareBy<Move> { if (it.category == "Status") 1 else 0 }.thenByDescending { it.power }.thenBy { it.name })
     MoveSort.ACCURACY -> moves.sortedWith(compareByDescending<Move> { it.accuracy ?: 101 }.thenByDescending { it.power }.thenBy { it.name })

@@ -1,6 +1,10 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -8,9 +12,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TEAM_FOE_COUNTS
+import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
@@ -18,7 +27,10 @@ import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.liveSpreadPaired
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.core.designsystem.components.ActionSheet
@@ -40,7 +52,27 @@ class FoeChoices(
     val onFoes: (Foes.Team?) -> Unit = {}, // null: the top list
     val onPaste: () -> Unit = {},
     val onScan: () -> Unit = {},
+    val count: Int = TEAM_FOE_COUNT_DEFAULT, // how many top Pokémon, one of TEAM_FOE_COUNTS
+    val onCount: (Int) -> Unit = {}, // a new size; it also switches to the top list
 )
+
+/** The top list's sizes as the Check against sheet shows them, after a "Top" label: "10" to "50". */
+internal fun foeCountLabels(): List<String> = TEAM_FOE_COUNTS.map { "$it" }
+
+/** The size segment shown selected for [count]: its own, else the default's. */
+internal fun foeCountIndex(count: Int): Int = TEAM_FOE_COUNTS.indexOf(count).takeIf { it >= 0 } ?: TEAM_FOE_COUNTS.indexOf(TEAM_FOE_COUNT_DEFAULT)
+
+/** "Top" and a 10 · 20 · 30 · 40 · 50 segmented control, under the sheet's Top Pokémon row. Each segment is a 48dp target and says "Top 30" to TalkBack. */
+@Composable
+private fun FoeCountPicker(count: Int, onCount: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Top", Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+        )
+        SegmentedControl(foeCountLabels(), foeCountIndex(count), { i -> onCount(TEAM_FOE_COUNTS[i]) }, Modifier.weight(1f), contentDescriptions = TEAM_FOE_COUNTS.map { "Top $it" })
+    }
+}
 
 /** "Top 20 · Pokémon Champions Battle Data, updated 22 Dec 2026", "Top 20 · Smogon, Nov 2026", "Top 20 · Sample", or the team's name. */
 internal fun foesLabel(foes: Foes): String = when (foes) {
@@ -101,7 +133,8 @@ internal fun FoesControl(data: GameData, foes: Foes, tournament: List<MetaTeam>,
     val close = { sheet = null }
     when (sheet) {
         FoeSheet.SOURCE -> ActionSheet("Check against", listOfNotNull(
-            choiceAction("Top Pokémon", foes is Foes.Top, PixelIcons.meta, "The most used in this format") { choices.onFoes(null) },
+            choiceAction("Top Pokémon", foes is Foes.Top, PixelIcons.meta, "The most used in this format") { choices.onFoes(null) }
+                .withBelow { FoeCountPicker(choices.count) { n -> choices.onCount(n); close() } },
             SheetAction(if (sample) "A sample team" else "A tournament team", PixelIcons.teams, if (sample) "Examples, not real results" else "Top placings, with their sets") { sheet = FoeSheet.TOURNAMENT }
                 .takeIf { tournament.isNotEmpty() },
             SheetAction("One of my teams", PixelIcons.teams) { sheet = FoeSheet.SAVED }.takeIf { choices.saved.isNotEmpty() },
