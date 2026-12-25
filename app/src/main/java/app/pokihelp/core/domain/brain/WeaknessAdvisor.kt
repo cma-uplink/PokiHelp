@@ -64,7 +64,7 @@ class WeaknessAdvisor(private val brain: DefaultTeamBrain) {
         // Into the first empty slot; a full team tries them in place of its most exposed member (highest multiplier, earliest
         // slot, even when nobody is weak): the same rule as the screen's mostExposed, so the gain shown is for the member swapped out.
         val target = if (empty >= 0) empty else filled.minWith(compareBy({ -it.second.takes[t] }, { it.first })).first
-        val (owned, notOwned) = filler.rank(slots, target, resists, 5, pass2 = 5, checkCancel = checkCancel)
+        val (owned, notOwned) = filler.rank(slots, target, resists, 5, pass2 = 5, checkCancel = checkCancel).let { (o, n) -> o.oneFormEach(data) to n.oneFormEach(data) }
 
         val held = slots.mapNotNull { it.item }.toSet()
         val berry = RESIST_BERRY[type]

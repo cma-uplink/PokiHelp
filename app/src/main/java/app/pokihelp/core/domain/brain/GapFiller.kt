@@ -11,8 +11,9 @@ class GapFiller(private val brain: DefaultTeamBrain) {
     private val data = brain.data
 
     /**
-     * The top [limit] owned and not-owned suggestions for [target], best gain first, one per species. [keep] filters by the
-     * candidate's facts (role, resistance). [pass2] candidates per group get team-context builds.
+     * The top [limit] owned and not-owned suggestions for [target], one per species ([oneFormEach] keeps one of a male and female form).
+     * [keep] filters by the candidate's facts (role, resistance). [pass2] candidates per group get team-context builds. Order: the
+     * gain moved by the pick's fit with the team ([pickFit]: speed plan, Iron Ball, weather), whose notes join the reasons.
      */
     fun rank(
         slots: List<TeamSlot>, target: Int, keep: (Member) -> Boolean, limit: Int, pass2: Int = 20, checkCancel: () -> Unit = {},
@@ -23,6 +24,8 @@ class GapFiller(private val brain: DefaultTeamBrain) {
         val nums = (others + listOfNotNull(slots.getOrNull(target)?.let(brain::member))).mapTo(HashSet()) { it.species.num }
         val before = brain.scorer.score(brain.membersOf(slots))
         val beforeFast = before.total
+        val plan = pickPlan(others)
+        fun fit(m: Member) = pickFit(data, others, m, plan)
 
         fun firstPass(pool: List<PoolEntry>): List<Pair<PoolEntry, Double>> = pool.mapNotNull { e ->
             checkCancel()
@@ -30,7 +33,7 @@ class GapFiller(private val brain: DefaultTeamBrain) {
             if (species.num in nums) return@mapNotNull null
             val m = brain.member(e.candidate.slot) ?: return@mapNotNull null
             if (!keep(m)) return@mapNotNull null
-            e to brain.scorer.score(others + m, explain = false).total - beforeFast
+            e to brain.scorer.score(others + m, explain = false).total - beforeFast + fit(m).rank
         }.sortedWith(compareBy({ -it.second }, { it.first.candidate.speciesId }, { it.first.candidate.buildLabel ?: "" }))
             .distinctBy { it.first.candidate.speciesId }
 
@@ -47,9 +50,11 @@ class GapFiller(private val brain: DefaultTeamBrain) {
                 if (brain.member(built)?.let(keep) == true) slot = built
             }
             if (slot.item == null || slot.item in heldBy) slot = withBestItem(slot, others, needs, heldBy, otherMega, keep)
-            val after = brain.scorer.score(others + brain.member(slot)!!)
-            Suggestion(c.copy(slot = slot), after.total - before.total, reasonsFor(before, after, e.notes, brain.member(slot)!!))
-        }.sortedWith(compareBy({ -it.gain }, { it.candidate.speciesId })).take(limit)
+            val m = brain.member(slot)!!
+            val after = brain.scorer.score(others + m)
+            val f = fit(m)
+            Suggestion(c.copy(slot = slot), after.total - before.total, withFit(reasonsFor(before, after, e.notes, m), f)) to f.rank
+        }.sortedWith(compareBy({ -(it.first.gain + it.second) }, { it.first.candidate.speciesId })).take(limit).map { it.first }
 
         return secondPass(firstPass(brain.ownedPool)) to secondPass(firstPass(brain.notOwnedPool))
     }

@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,7 +41,7 @@ class BoardSaveTest {
             Spot.FOE_2 to ttar,
         ),
         field = BoardField(weather = Weather.SAND, terrain = Terrain.GRASSY, trickRoom = true, foeReflect = true, autoIntimidate = false),
-        touched = setOf(true),
+        touched = setOf(Spot.YOU_1, Spot.FOE_2),
     )
 
     @Test fun aBoardComesBackAsItWasSaved() {
@@ -51,6 +53,8 @@ class BoardSaveTest {
         val back = decodeBoard(text, data)!!
         assertEquals(setOf(Spot.YOU_1, Spot.FOE_1), back.mons.keys)
         assertEquals(board.field, back.field)
+        // The dropped spot counts as untouched again, so the board refills it.
+        assertEquals(setOf(Spot.YOU_1), back.touched)
     }
 
     @Test fun goneMovesItemsAndUnknownSpotsAreDropped() {
@@ -88,15 +92,69 @@ class BoardSaveTest {
     private fun slot(id: String, moves: List<String>) = TeamSlot(speciesId = id, nature = Nature.ADAMANT, moves = moves + List(4 - moves.size) { null })
     private val teams = listOf(Team(id = "b", name = "Two", slots = listOf(slot("incineroar", listOf("fakeout")), slot("rillaboom", listOf("fakeout")))))
 
-    @Test fun aRestoredBoardIsNotRefilled() {
+    @Test fun aRestoredBoardWithNothingNewToFillComesBackAsSaved() {
         val vm = BoardViewModel()
         vm.restore(data, encodeBoard(board))
         assertTrue(vm.restored)
-        vm.fill(data, teams, null, "")
-        // Your side came back with one Pokémon and was touched: the team doesn't replace it.
+        vm.fill(data, emptyList(), null, "")
         assertEquals(board.mons, vm.mons)
         assertEquals(board.field, vm.field)
         assertEquals(board, decodeBoard(vm.saved(), data))
+    }
+
+    // The most used now: Garchomp, then Tyranitar, then Rillaboom (no sets: typical builds).
+    private val usage = MetaFixtures.format(MetaFixtures.mon("garchomp", 1, 0.3), MetaFixtures.mon("tyranitar", 2, 0.2), MetaFixtures.mon("amoonguss", 3, 0.1))
+
+    @Test fun untouchedSlotsRefreshAndTouchedOnesStay() {
+        // Saved: you chose Garchomp on YOU_1 and Tyranitar on FOE_2; FOE_1 is last time's top pick; YOU_2 was never filled.
+        val vm = BoardViewModel()
+        vm.restore(data, encodeBoard(SavedBoardState(mapOf(Spot.YOU_1 to chomp, Spot.FOE_1 to roar, Spot.FOE_2 to ttar), BoardField(), setOf(Spot.YOU_1, Spot.FOE_2))))
+        vm.fill(data, teams, usage, "Live")
+        assertEquals(chomp, vm.mons[Spot.YOU_1])
+        assertEquals("rillaboom", vm.mons[Spot.YOU_2]?.side?.speciesId) // your team's second, in its own slot
+        assertEquals("garchomp", vm.mons[Spot.FOE_1]?.side?.speciesId) // today's most used replaces last time's
+        assertEquals(ttar, vm.mons[Spot.FOE_2])
+        // Only a Pokémon that changed comes in: Rillaboom's Grassy Surge; the kept Tyranitar sets no sand again.
+        assertEquals(BoardField(terrain = Terrain.GRASSY), vm.field)
+        assertEquals(setOf(Spot.YOU_1, Spot.FOE_2), decodeBoard(vm.saved(), data)!!.touched)
+    }
+
+    @Test fun anUntouchedFoeSkipsTheOneYouAlreadyChose() {
+        val vm = BoardViewModel()
+        val garchomp = boardMonFor(data, "garchomp", null, "")!!
+        vm.restore(data, encodeBoard(SavedBoardState(mapOf(Spot.FOE_1 to roar, Spot.FOE_2 to garchomp), BoardField(), setOf(Spot.FOE_2))))
+        vm.fill(data, emptyList(), usage, "Live")
+        assertEquals("tyranitar", vm.mons[Spot.FOE_1]?.side?.speciesId) // Garchomp is already across: the next most used
+        assertEquals(garchomp, vm.mons[Spot.FOE_2])
+    }
+
+    @Test fun anUntouchedSlotWhoseSpeciesStaysKeepsTheField() {
+        // Sand was turned off by hand; Tyranitar is still the most used: it is refreshed but does not set sand again.
+        val vm = BoardViewModel()
+        val top = MetaFixtures.format(MetaFixtures.mon("tyranitar", 1, 0.3), MetaFixtures.mon("garchomp", 2, 0.2))
+        vm.restore(data, encodeBoard(SavedBoardState(mapOf(Spot.FOE_1 to ttar), BoardField(), emptySet())))
+        vm.fill(data, emptyList(), top, "Live")
+        assertEquals("tyranitar", vm.mons[Spot.FOE_1]?.side?.speciesId)
+        assertEquals("garchomp", vm.mons[Spot.FOE_2]?.side?.speciesId)
+        assertEquals(Weather.NONE, vm.field.weather)
+    }
+
+    @Test fun aSaveFromBeforeSlotFlagsCountsFoesUntouchedAndYourSideTouched() {
+        // Before 0.32 one flag per side was saved; here it says the foes were changed, which no longer keeps them.
+        val old = Regex(""",\"touchedSpots\":\[[^\]]*\]""").replace(encodeBoard(board), "").replace("\"touched\":[false,true]", "\"touched\":[false]")
+        assertFalse("touchedSpots" in old)
+        // Your side's saved Pokémon count as chosen; the foes count as the old starting pair, so they refresh.
+        assertEquals(setOf(Spot.YOU_1), decodeBoard(old, data)!!.touched)
+        val vm = BoardViewModel()
+        vm.restore(data, old)
+        vm.fill(data, teams, usage, "Live")
+        assertEquals(board.mons[Spot.YOU_1], vm.mons[Spot.YOU_1])
+        assertEquals("rillaboom", vm.mons[Spot.YOU_2]?.side?.speciesId) // empty and never chosen: filled from your team
+        assertEquals(listOf("garchomp", "tyranitar"), listOf(Spot.FOE_1, Spot.FOE_2).map { vm.mons[it]?.side?.speciesId })
+        // An old save whose side flag says you changed your side keeps both of your spots, empty or not.
+        val sideTouched = old.replace("\"touched\":[false]", "\"touched\":[true]")
+        assertTrue("\"touched\":[true]" in sideTouched)
+        assertEquals(setOf(Spot.YOU_1, Spot.YOU_2), decodeBoard(sideTouched, data)!!.touched)
     }
 
     @Test fun anEmptyUntouchedSideStillFillsAfterARestore() {
@@ -130,6 +188,19 @@ class BoardSaveTest {
         // The plain field, then Rillaboom's Grassy Surge as it comes in; the Intimidate switch is back on.
         assertEquals(BoardField(terrain = Terrain.GRASSY), vm.field)
         assertEquals(SavedBoardState(vm.mons, vm.field, emptySet()), decodeBoard(vm.saved(), data))
+    }
+
+    @Test fun undoAfterClearBringsBackTheBoardExactly() {
+        val vm = BoardViewModel()
+        vm.restore(data, encodeBoard(board))
+        val text = vm.saved()
+        val before = vm.clear(data, teams, null, "")
+        assertNotEquals(text, vm.saved())
+        vm.undoClear(before)
+        assertEquals(board.mons, vm.mons)
+        assertEquals(board.field, vm.field)
+        assertEquals(text, vm.saved()) // the same board is saved again, touched slots included
+        assertEquals(board, decodeBoard(vm.saved(), data))
     }
 
     // --- Writer ---

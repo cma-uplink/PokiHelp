@@ -9,8 +9,13 @@ private const val MIN_TAIL = 3
 private val HYPHEN = Regex("-")
 private val NAME_WORD_SPLIT = Regex("(?<=-)|\\s+")
 
-/** True when [tail] is a final segment too short to stand alone on a line ("Z" in "Garchomp-Mega-Z"). */
-private fun isShortTail(tail: String) = tail.length < MIN_TAIL && tail.none { it == '-' || it.isWhitespace() }
+/**
+ * True when [tail] is a final segment too short to stand alone on a line ("Z" in "Garchomp-Mega-Z"). A gender letter is not: at 2x
+ * text "Basculegion-M" is wider than a 360 dp row, so "M" may wrap alone rather than the name break mid-word.
+ */
+private fun isShortTail(tail: String) = tail.length < MIN_TAIL && tail.none { it == '-' || it.isWhitespace() } && tail !in GENDER_TAILS
+
+private val GENDER_TAILS = setOf("M", "F")
 
 /**
  * Display-only: lets a name wrap after each hyphen and never before it, except that a final segment under 3 characters
@@ -48,7 +53,7 @@ internal fun pickNamePlacement(widestWordPx: List<Int>, besidePx: Int, belowPx: 
 internal fun nameWords(name: String): List<String> {
     val words = name.split(NAME_WORD_SPLIT).filter { it.isNotEmpty() }.ifEmpty { listOf("") }
     // Same rule as breakAfterHyphen: a short final segment is glued to the hyphenated word before it.
-    if (words.size >= 2 && words.last().length < MIN_TAIL && words[words.size - 2].endsWith("-"))
+    if (words.size >= 2 && isShortTail(words.last()) && words[words.size - 2].endsWith("-"))
         return words.dropLast(2) + (words[words.size - 2] + words.last())
     return words
 }

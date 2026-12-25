@@ -102,13 +102,17 @@ class BoardScreenTest {
         assertTrue(m.moves.all { data.movesById.getValue(it).category != "Status" })
     }
 
-    @Test fun aSideTheUserChangedIsNeverRefilled() {
+    @Test fun aSlotTheUserChoseIsNeverRefilled() {
         val vm = BoardViewModel()
         val teams = listOf(Team(id = "b", name = "Two", slots = listOf(slot("incineroar", listOf("fakeout")), slot("rillaboom", listOf("fakeout")))))
         vm.put(data, Spot.YOU_1, boardMonFor(data, "garchomp", null, ""))
+        vm.put(data, Spot.FOE_1, null) // emptied by hand: stays empty
         vm.fill(data, teams, null, "")
         assertEquals("garchomp", vm.mons[Spot.YOU_1]?.side?.speciesId)
-        assertFalse(Spot.YOU_2 in vm.mons)
+        assertEquals("rillaboom", vm.mons[Spot.YOU_2]?.side?.speciesId) // never chosen: your team's second
+        vm.fill(data, teams, null, "")
+        assertEquals("garchomp", vm.mons[Spot.YOU_1]?.side?.speciesId)
+        assertFalse(Spot.FOE_1 in vm.mons)
     }
 
     @Test fun aSetterSetsTheFieldAndAMoveToggles() {
@@ -147,6 +151,8 @@ class BoardScreenTest {
         assertTrue("SpeedLineChart(" in screen) // the Speed line's look for the order
         // Saved between visits, cleared by a Secondary action; the Intimidate switch; the one-target caption over the rows.
         assertTrue("\"Clear board\"" in screen && "\"Intimidate on entry\"" in screen && "hitsCaption(" in screen && "boardSaver" in screen)
+        // Clear board offers Undo through the screen's own message bar, as Battle plan's Clear does.
+        assertTrue("\"Board cleared\"" in screen && "actionLabel = \"Undo\"" in screen && "PixelSnackbarHost(" in screen && "vm.undoClear(" in screen)
         // At most one gold action: the screen's buttons are all Secondary.
         assertEquals(Regex("PixelButton\\(").findAll(screen).count(), Regex("PixelButtonStyle.Secondary").findAll(screen).count())
     }

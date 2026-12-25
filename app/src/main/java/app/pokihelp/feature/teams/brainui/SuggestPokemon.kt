@@ -42,6 +42,7 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Suggestion
+import app.pokihelp.core.domain.brain.oneFormEach
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 
@@ -75,7 +76,7 @@ private fun SuggestSheet(
             Load.Loading -> Column(pad) { BrainLoading(4) }
             Load.Failed -> Column(pad) { BrainUnavailable() }
             is Load.Ready -> LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = 24.dp)) {
-                val g = l.value
+                val g = l.value.let { it.copy(owned = it.owned.oneFormEach(data), notOwned = it.notOwned.oneFormEach(data)) }
                 item(key = "h:owned") { SectionHeader("From My Pokémon") }
                 if (g.ownedCount == 0) item(key = "none") {
                     Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

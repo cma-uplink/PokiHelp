@@ -187,14 +187,19 @@ private fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: Do
 /**
  * Partners for slot [i] (empty or a swap), best first: owned ones, or all Pokémon when no collection is marked. Each comes with its
  * team-context build and best free item. The real brain's gap filler is asked directly, with fewer builds per run; another brain
- * goes through [TeamBrain.fillGaps] on the team with that slot emptied.
+ * goes through [TeamBrain.fillGaps] on the team with that slot emptied. A partner that clashes with the rest ([PickFit.clashes]: too fast
+ * for Trick Room, Cloud Nine on a rain team, a second weather) is never tried.
  */
 private fun partners(brain: TeamBrain, team: List<TeamSlot>, i: Int, tick: () -> Unit): List<TeamSlot> {
     val (owned, notOwned) = if (brain is DefaultTeamBrain) GapFiller(brain).rank(team, i, { true }, SWAP_TRIES, SWAP_BUILDS, tick)
     else brain.fillGaps(team.toMutableList().also { it[i] = TeamSlot() }, null, SWAP_TRIES, tick).let { it.owned to it.notOwned }
     val pick = if (brain.context.owned.isEmpty()) notOwned else owned
     val held = team.withIndex().filter { it.index != i }.mapNotNullTo(HashSet()) { it.value.item }
+    val data = brain.context.data
+    val others = team.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNull { memberFacts(data, it) }
+    val plan = pickPlan(others)
     return pick.map { s -> s.candidate.slot.let { c -> if (c.item in held) c.copy(item = null) else c } }
+        .filter { c -> memberFacts(data, c)?.let { !pickFit(data, others, it, plan).clashes } ?: true }
 }
 
 /** Slot by slot, what changed from [start] to [end]: one row for a new Pokémon, else a set row and an item row. Reasons come later. */

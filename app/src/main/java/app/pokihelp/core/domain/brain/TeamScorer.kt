@@ -2,6 +2,7 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.damage.WEATHER_NEGATE
 import app.pokihelp.feature.teams.TypeCoverage
 import app.pokihelp.feature.teams.coverageSentence
 import app.pokihelp.feature.teams.legalSp
@@ -230,17 +231,21 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         return points
     }
 
-    /** The ability or move that sets [f] on [m], for reason text. */
-    private fun setterLabel(m: Member, f: FieldKind): String =
-        if (FIELD_SETTER_ABILITIES[m.ability] == f) data.abilitiesById[m.ability]?.name ?: f.label
-        else m.moves.firstOrNull { FIELD_SETTER_MOVES[it.id] == f }?.name ?: f.label
-
     private fun field(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
         var points = max / 2
         val set = ms.flatMap { it.sets.keys }.distinct()
         if (set.isEmpty()) r?.add(Reason("field:none", "No weather or terrain: neutral", 0.0, Tone.INFO))
+        // Cloud Nine and Air Lock cancel every weather while their holder is in battle (owner 2026-12-25).
+        val negator = ms.firstOrNull { it.ability in WEATHER_NEGATE }
+        var negated = false
         for (group in listOf(set.filter { it.weather }, set.filter { !it.weather })) {
             when {
+                group.size == 1 && group[0].weather && negator != null -> {
+                    negated = true
+                    points -= max / 3
+                    val name = data.abilitiesById[negator.ability]?.name ?: "Cloud Nine"
+                    r?.add(Reason("field:${group[0].name}:negated", "$name cancels your ${group[0].label}", -max / 3, Tone.BAD))
+                }
                 group.size == 1 -> {
                     val f = group[0]
                     val users = ms.sumOf { it.uses[f] ?: 0.0 }
@@ -256,13 +261,12 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
                 }
                 group.size >= 2 -> {
                     points -= max / 3
-                    r?.add(Reason("field:clash:${group.joinToString("+") { it.name }}",
-                        "${group.joinToString(" and ") { f -> setterLabel(ms.first { f in it.sets }, f) }} cancel each other", -max / 3, Tone.BAD))
+                    r?.add(Reason("field:clash:${group.joinToString("+") { it.name }}", weatherFightText(*group.toTypedArray()), -max / 3, Tone.BAD))
                 }
             }
         }
-        val hasSun = FieldKind.SUN in set && set.count { it.weather } == 1
-        val hasRain = FieldKind.RAIN in set && set.count { it.weather } == 1
+        val hasSun = FieldKind.SUN in set && set.count { it.weather } == 1 && !negated
+        val hasRain = FieldKind.RAIN in set && set.count { it.weather } == 1 && !negated
         fun attackers(type: String) = ms.count { m -> m.coverage.any { it.type == type } }
         if (hasSun && attackers("Water") >= 2) { points -= 1; r?.add(Reason("field:sun:water", "Sun weakens your Water attackers", -1.0, Tone.WARN)) }
         if (hasRain && attackers("Fire") >= 2) { points -= 1; r?.add(Reason("field:rain:fire", "Rain weakens your Fire attackers", -1.0, Tone.WARN)) }

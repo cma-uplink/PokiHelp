@@ -27,6 +27,9 @@ import app.pokihelp.core.domain.brain.TAILWIND_FAST
 import app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.speedPlan
+import app.pokihelp.core.domain.brain.pickFit
+import app.pokihelp.core.domain.brain.WEATHER_CANCEL_RANK
+import app.pokihelp.core.domain.brain.WEATHER_FIGHT_RANK
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.diffReasons
@@ -159,10 +162,13 @@ internal class FitContext(
         val mates = teammateReason(m)
         val good = (brings + speed?.good.orEmpty() + listOfNotNull(switch.second, gaps.reason)).sortedByDescending { it.points } + listOfNotNull(mates?.second) // lowest priority
         val head = good.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }
-        val warn = listOfNotNull(costOf(m, others), speed?.warn).minByOrNull { it.points }
+        // Cloud Nine on a weather team, or a weather setter that fights the team's own (owner 2026-12-25): a warning and a lower place.
+        val weather = pickFit(data, others, m, plan).notes.firstOrNull { it.key in WEATHER_FIT_KEYS }
+        val weatherRank = if (weather == null) 0.0 else if (weather.key == "fit:negate") WEATHER_CANCEL_RANK else WEATHER_FIGHT_RANK
+        val warn = listOfNotNull(costOf(m, others), speed?.warn, weather?.copy(points = weatherRank)).minByOrNull { it.points }
         val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(share)) else 0.0
         val parts = delta.filterValues { abs(it) > 1e-9 }.entries.sortedByDescending { abs(it.value) }.map { PartDelta(it.key, it.value) }
-        return FitRow(m.species, gain, gain + proven + (mates?.first ?: 0.0), head.take(2) + listOfNotNull(warn), parts, m.form.isMega)
+        return FitRow(m.species, gain, gain + proven + (mates?.first ?: 0.0) + weatherRank, head.take(2) + listOfNotNull(warn), parts, m.form.isMega)
     }
 
     /** Often teamed with the team's Pokémon, by the Smogon file: a rank bonus (not shown points) and its reason; null with no data. */
@@ -186,6 +192,9 @@ internal class FitContext(
         }
     }
 }
+
+/** The weather notes of [pickFit] the picker shows as its warning. */
+private val WEATHER_FIT_KEYS = setOf("fit:negate", "fit:negated", "fit:weather")
 
 /** Rank bonus per teammate pair in the Smogon teammates lists. */
 private const val TEAMMATE_BONUS = 0.5
@@ -279,23 +288,24 @@ internal class SpeedFit(val points: Double, val good: List<Reason>, val warn: Re
 internal fun speedFit(m: Member, others: List<Member>, plan: SpeedPlan, scorer: TeamScorer, max: Double): SpeedFit {
     val fit = SPEED_FIT_SHARE * max
     val sources = max * (scorer.speedScore(others + m, plan) - scorer.speedScore(others, plan))
-    val spe = m.form.baseStats.spe
+    val spe = m.planSpeed // an Iron Ball halves it
     val good = ArrayList<Reason>(2)
     var points = sources
     var warn: Reason? = null
     when (plan) {
         SpeedPlan.TRICK_ROOM -> {
             if (sources > 0) good += Reason("speed:backup", "Backup Trick Room", sources, Tone.GOOD)
-            if (spe <= SLOW_BASE_SPEED) { points += fit; good += Reason("speed:slow", "Slow: moves first under Trick Room", fit, Tone.GOOD) }
+            val ball = m.ironBall && m.form.baseStats.spe > SLOW_BASE_SPEED
+            if (spe <= SLOW_BASE_SPEED) { points += fit; good += Reason("speed:slow", if (ball) "Iron Ball halves its Speed for Trick Room" else "Slow: moves first under Trick Room", fit, Tone.GOOD) }
             else if (spe >= TRICK_ROOM_TOO_FAST) warn = Reason("speed:toofast", "Too fast for Trick Room", -fit, Tone.WARN)
         }
-        SpeedPlan.TAILWIND -> {
+        SpeedPlan.TAILWIND, SpeedPlan.FAST -> {
             if (sources > 0) good += if (Role.TAILWIND in m.roles) Reason("speed:backup", "Backup Tailwind", sources, Tone.GOOD)
             else Reason("speed:more", "Brings speed control: ${scorer.speedCredit(m, 0, plan)?.first?.label}", sources, Tone.GOOD)
             if (spe >= TAILWIND_FAST) { points += fit; good += Reason("speed:fast", "Fast: makes the most of Tailwind", fit, Tone.GOOD) }
             if (Role.TRICK_ROOM in m.roles) warn = Reason("speed:clash", "Trick Room clashes with Tailwind", -fit, Tone.WARN)
         }
-        SpeedPlan.NONE -> {}
+        SpeedPlan.NONE, SpeedPlan.DUAL -> {}
     }
     return SpeedFit(points, good, warn)
 }

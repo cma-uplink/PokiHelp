@@ -106,7 +106,7 @@ class PickerSortsTest {
         assertEquals("Brings speed control: Tailwind", text(pelipper, "speed:none"))
         assertEquals("Immune to Ground, which hits 1 of yours", text(pelipper, "weak:Ground:1.0", mon("incineroar", "intimidate", "fakeout"), basculegion))
         assertEquals("Resists Grass, which hits 1 of yours", text(mon("incineroar", "intimidate", "fakeout"), "weak:Grass:1.0", basculegion, rillaboom))
-        assertEquals("Sets rain for Basculegion", text(pelipper, "field:RAIN", basculegion, garchomp))
+        assertEquals("Sets rain for Basculegion-M", text(pelipper, "field:RAIN", basculegion, garchomp))
         assertNull(text(pelipper, "field:RAIN", garchomp)) // nobody else gains: not a reason
         assertEquals("Uses your rain", text(basculegion, "field:RAIN", pelipper))
         assertEquals("Icy Wind: your first spread move", text(pelipper, "spread:0"))

@@ -16,8 +16,10 @@ import app.pokihelp.BuildConfig
 import app.pokihelp.R
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.designsystem.art.ItemSheet
 import app.pokihelp.core.designsystem.art.OwnSprites
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
+import app.pokihelp.core.domain.ItemSprites
 import app.pokihelp.core.domain.Sprites
 import app.pokihelp.core.qr.QrCode
 import coil3.SingletonImageLoader
@@ -55,7 +57,7 @@ data class CardSprite(val spriteId: String, val shiny: Boolean = false)
  */
 suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: Boolean, subLine: String): Bitmap {
     val members = cardMembers(team, data)
-    return renderCard(context, members.map { CardSprite(it.spriteId, it.shiny) }) { measure ->
+    return renderCard(context, members.map { CardSprite(it.spriteId, it.shiny) }, items = true) { measure ->
         // A team too big for a QR code just leaves it off the card.
         val qr = try { QrCode.encode(encodeTeamCode(team, data)) } catch (e: IllegalArgumentException) { null }
         cardLayout(CardInput(team.name, members, subLine, dark, qr), measure)
@@ -64,11 +66,16 @@ suspend fun renderTeamCard(context: Context, team: Team, data: GameData, dark: B
 
 /**
  * Any card: loads [sprites] (a slow one draws the silhouette), lays the card out with [layout] (given the real text
- * measure) and draws its ops, off the main thread. Throws [IllegalStateException] when the bitmap can't be made (out of memory).
+ * measure) and draws its ops, off the main thread. With [items] it also loads Showdown's item sheet alongside the sprites, so
+ * item art draws as the game's icons (the own art when the sheet doesn't come in time). Throws [IllegalStateException] when
+ * the bitmap can't be made (out of memory).
  */
-suspend fun renderCard(context: Context, sprites: List<CardSprite>, layout: (CardMeasure) -> CardPage): Bitmap {
-    val loaded = withContext(Dispatchers.IO) {
-        coroutineScope { sprites.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId, it.shiny) } } }.awaitAll() }
+suspend fun renderCard(context: Context, sprites: List<CardSprite>, items: Boolean = false, layout: (CardMeasure) -> CardPage): Bitmap {
+    val (loaded, sheet) = withContext(Dispatchers.IO) {
+        coroutineScope {
+            val sheet = if (items) async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { ItemSheet.await(context) } } else null
+            sprites.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId, it.shiny) } } }.awaitAll() to sheet?.await()
+        }
     }
     return withContext(Dispatchers.Default) {
         val pixel = Paint().apply { typeface = context.resources.getFont(R.font.app_pixel); isAntiAlias = false }
@@ -85,7 +92,7 @@ suspend fun renderCard(context: Context, sprites: List<CardSprite>, layout: (Car
         for (op in page.ops) when (op) {
             is CardOp.Box -> steppedBox(c, fill, op)
             is CardOp.Fill -> { fill.color = op.color; c.drawRect(op.r.toRect(), fill) }
-            is CardOp.Pixels -> drawPixels(c, op.argb, op.w, op.h, op.r, tint = null)
+            is CardOp.Pixels -> if (!drawItemCell(c, sheet, op.itemId, op.r)) drawPixels(c, op.argb, op.w, op.h, op.r, tint = null)
             is CardOp.Sprite -> drawSprite(c, op.r, loaded.getOrNull(op.member), op.silhouette)
             is CardOp.Qr -> drawQr(c, fill, op)
             is CardOp.Text -> {
@@ -182,6 +189,22 @@ internal fun drawSprite(c: Canvas, box: CardRect, sprite: Sprite?, silhouetteTin
     c.clipRect(inner)
     c.drawBitmap(b, null, Rect(left, top, left + w, top + h), Paint().apply { isFilterBitmap = !sprite.pixel })
     c.restore()
+}
+
+/**
+ * Item [itemId]'s cell from Showdown's [sheet] in [box] at the largest whole-number scale that fits, unfiltered, centred.
+ * False, with nothing drawn, when there is no sheet, no item or no cell for it: the caller draws the own art.
+ */
+internal fun drawItemCell(c: Canvas, sheet: Bitmap?, itemId: String?, box: CardRect): Boolean {
+    if (sheet == null || itemId == null) return false
+    val n = ItemSprites.cell(itemId)?.takeIf { ItemSprites.fits(it, sheet.width, sheet.height) } ?: return false
+    val (x, y) = ItemSprites.origin(n)
+    val side = ItemSprites.CELL_PX * ItemSprites.scale(minOf(box.w, box.h).toFloat(), overhang = false)
+    val left = box.x + (box.w - side) / 2
+    val top = box.y + (box.h - side) / 2
+    val src = Rect(x, y, x + ItemSprites.CELL_PX, y + ItemSprites.CELL_PX)
+    c.drawBitmap(sheet, src, Rect(left, top, left + side, top + side), Paint().apply { isFilterBitmap = false })
+    return true
 }
 
 /** [w] x [h] ARGB art drawn into [box] at the largest whole-number scale that fits, unfiltered, centred; [tint] recolours single-colour art. */

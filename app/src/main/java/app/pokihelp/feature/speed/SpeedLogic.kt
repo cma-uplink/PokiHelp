@@ -60,15 +60,15 @@ fun statValue(base: Stats, kind: StatKind, sp: Int, nature: SpeedNature): Int {
 @Serializable
 data class SpeedMods(
     val stage: Int = 0, val tailwind: Boolean = false, val scarf: Boolean = false, val paralyzed: Boolean = false,
-    val weatherAbility: Boolean = false,
+    val weatherAbility: Boolean = false, val ironBall: Boolean = false,
 )
 
 /**
- * The calc's finalSpeed order, with its own helpers: stage first (floored), then Tailwind, the weather ability and Scarf chained
- * in 4096ths and applied once (half rounds down), then paralysis halves the result (floored). Scarf + paralysis on 169 = 126.
+ * The calc's finalSpeed order, with its own helpers: stage first (floored), then Tailwind, the weather ability, Scarf and Iron Ball
+ * (×0.5) chained in 4096ths and applied once (half rounds down), then paralysis halves the result (floored). Scarf + paralysis on 169 = 126.
  */
 fun effectiveSpeed(speed: Int, mods: SpeedMods): Int {
-    val m = chain(listOfNotNull(8192.takeIf { mods.tailwind }, 8192.takeIf { mods.weatherAbility }, 6144.takeIf { mods.scarf }))
+    val m = chain(listOfNotNull(8192.takeIf { mods.tailwind }, 8192.takeIf { mods.weatherAbility }, 6144.takeIf { mods.scarf }, 2048.takeIf { mods.ironBall }))
     val s = modify(applyStage(speed, mods.stage), m)
     return if (mods.paralyzed) s * 50 / 100 else s
 }

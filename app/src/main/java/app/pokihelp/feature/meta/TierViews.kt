@@ -25,8 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.ItemIcons
-import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.art.ItemArt
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pixelClickable
@@ -83,7 +82,7 @@ private fun TierTile(row: UsageRow, data: GameData, megaTypes: Map<String, List<
     ) {
         Box {
             SpriteSlot(row.species.spriteId, row.species.types.first(), TIER_SPRITE, contentDescription = null)
-            if (item != null) PixelImage(ItemIcons.forItem(item, megaTypes[item]), 16.dp, null, Modifier.align(Alignment.BottomEnd))
+            if (item != null) ItemArt(item, megaTypes[item], 16.dp, Modifier.align(Alignment.BottomEnd), overhang = true)
         }
         shownArrow(row)?.let { RankArrowText(it) }
     }

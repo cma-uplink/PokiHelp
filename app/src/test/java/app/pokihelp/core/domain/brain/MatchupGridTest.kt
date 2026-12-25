@@ -3,10 +3,13 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BrainFixtures.brain
 import app.pokihelp.core.domain.brain.BrainFixtures.meta
+import app.pokihelp.core.domain.brain.BrainFixtures.mon
+import app.pokihelp.core.domain.brain.BrainFixtures.six
 import app.pokihelp.core.domain.brain.BrainFixtures.sun
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.Matchup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -150,6 +153,42 @@ class MatchupGridTest {
             if (h.uses == 1) assertTrue("${h.moveId} ${h.maxPercent}", h.maxPercent >= 100.0)
         }
         assertTrue(p.alternatives.all { it.board == null })
+    }
+
+    @Test fun underTrickRoomEverySquareFlipsWhoMovesFirst() {
+        val board = brain().bringFour(sun, meta[1].slots).board!!
+        val plain = matchupGrid(board)!!
+        val tr = matchupGrid(board, trickRoom = true)!!
+        var flipped = 0
+        board.cells.forEachIndexed { r, row ->
+            row.forEachIndexed { c, d ->
+                // Same priority on both best moves: Speed decides, and Trick Room reverses it (a tie stays a tie).
+                if ((d.mine?.priority ?: 0) != (d.theirs?.priority ?: 0)) return@forEachIndexed
+                val want = when (plain.cells[r][c].order) { Order.FIRST -> Order.LAST; Order.LAST -> Order.FIRST; Order.TIE -> Order.TIE }
+                assertEquals("square $r,$c", want, tr.cells[r][c].order)
+                if (want != Order.TIE) flipped++
+                assertEquals(gridTone(tr.cells[r][c].mine?.maxPercent ?: 0.0, tr.cells[r][c].theirs?.maxPercent ?: 0.0, want), tr.cells[r][c].tone)
+            }
+        }
+        assertTrue(flipped > 0)
+    }
+
+    private val trickRoomFour = listOf(
+        mon("hatterene", "trickroom", "dazzlinggleam", "psychic", "protect"),
+        mon("torkoal", "eruption", "heatwave", "protect", ability = "drought"),
+        mon("incineroar", "fakeout", "flareblitz", "knockoff", "protect"),
+        mon("rillaboom", "fakeout", "woodhammer", "protect"),
+    )
+
+    @Test fun aBringBuiltForTrickRoomOpensTheGridUnderIt() {
+        // A Trick Room setter and two or more slow members in the bring: the team's speed plan is Trick Room.
+        assertTrue(brain().bringFour(six(*trickRoomFour.toTypedArray()), meta[1].slots).trickRoom)
+        // No setter, or a setter with one slow partner: the grid opens with Speed as it is.
+        val noSetter = trickRoomFour.mapIndexed { i, s -> if (i == 0) mon("hatterene", "dazzlinggleam", "psychic", "protect") else s }
+        assertFalse(brain().bringFour(six(*noSetter.toTypedArray()), meta[1].slots).trickRoom)
+        val fast = listOf(trickRoomFour[0], mon("garchomp", "earthquake", "dragonclaw", "protect"), mon("dragapult", "dragondarts", "protect"), trickRoomFour[3])
+        assertFalse(brain().bringFour(six(*fast.toTypedArray()), meta[1].slots).trickRoom)
+        assertFalse(brain().bringFour(sun, meta[1].slots).trickRoom)
     }
 
     @Test fun fewerFoesShrinkTheGrid() {
