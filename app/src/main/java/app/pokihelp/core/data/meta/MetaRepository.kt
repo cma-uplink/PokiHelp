@@ -182,10 +182,10 @@ class MetaRepository(
      * Live rankings for one format (BattleDataSource's cache and load limits apply); null live data shows the Smogon file again.
      * Sets already merged by [liveDetails] stay. Never throws (but cancellation). True when live data is shown afterwards.
      */
-    suspend fun refreshLive(doubles: Boolean): Boolean {
+    suspend fun refreshLive(doubles: Boolean, force: Boolean = false): Boolean {
         val source = live ?: return false
         val before = withContext(Dispatchers.IO) { source.cachedLiveRankings(doubles) }?.builtAt
-        val fresh = withContext(Dispatchers.IO) { source.liveRankings(doubles) }
+        val fresh = withContext(Dispatchers.IO) { source.liveRankings(doubles, force) }
         fresh?.let { snapshots?.record(doubles, it) } // today's ranks, kept on the phone for the movers
         liveRankings.getValue(doubles).update { old ->
             val sets = old?.format?.pokemon.orEmpty().associateBy { it.id }

@@ -93,6 +93,12 @@ class LiveUsageScreensTest {
         assertNull(buildMetaState(data, smogon, null, doubles = true, shown = ShownUsage(smogon.doubles, live = false, updated = null)).live)
     }
 
+    @Test fun theSmogonFallbackSaysLiveRanksDidNotLoad() {
+        assertFalse(showsLiveFallbackNote(buildMetaState(data, smogon, null, doubles = true, shown = live)))
+        assertTrue(showsLiveFallbackNote(buildMetaState(data, smogon, null, doubles = true, shown = ShownUsage(smogon.doubles, live = false, updated = null))))
+        assertTrue("Smogon" in LIVE_FALLBACK_NOTE && "Check data" in LIVE_FALLBACK_NOTE)
+    }
+
     @Test fun liveHeaderShowsTheVerbatimCredit() {
         assertEquals(LiveSourceLines("Battle data provided by Pokémon Champions Battle Data", "Doubles · updated 22 Dec 2026"), liveHeaderLines("2026-12-22", doubles = true))
         assertEquals("Singles · updated 22 Dec 2026", liveHeaderLines("2026-12-22", doubles = false).detail)

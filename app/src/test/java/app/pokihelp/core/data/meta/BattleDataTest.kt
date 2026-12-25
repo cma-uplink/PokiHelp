@@ -288,7 +288,7 @@ class BattleDataTest {
         coroutineScope { ids.map { async { src.details(true, it) } }.awaitAll() }
         assertTrue("${calls.get()} requests", calls.get() <= 4) // the queued 6 see the failure and stay quiet
         val before = calls.get()
-        clock += 61 * MINUTE_MS // one burst is one failure: an hour's wait, not a doubled one
+        clock += 11 * MINUTE_MS // one burst is one failure: a 10 min wait, not a doubled one
         src.details(true, ids.first())
         assertEquals(before + 1, calls.get())
     }
@@ -296,23 +296,42 @@ class BattleDataTest {
     @Test fun backsOffAfterFailure() = runTest {
         val src = source()
         assertNull(src.rankings(true))
-        clock += 30 * MINUTE_MS
+        clock += 5 * MINUTE_MS
         served[rankingsUrl] = rankings
         assertNull(src.rankings(true))
-        assertEquals(1, fetched.size) // inside the hour: no request
+        assertEquals(1, fetched.size) // inside the 10 min: no request
         served[rankingsUrl] = null
-        clock += 31 * MINUTE_MS
+        clock += 6 * MINUTE_MS
         src.rankings(true)
         assertEquals(2, fetched.size)
-        clock += 90 * MINUTE_MS // a second failure doubles the wait to 2 h
+        clock += 15 * MINUTE_MS // a second failure doubles the wait to 20 min
         src.rankings(true)
         assertEquals(2, fetched.size)
         assertNull(source().rankings(true)) // the wait survives a restart
         assertEquals(2, fetched.size)
-        clock += 31 * MINUTE_MS
+        clock += 6 * MINUTE_MS
         served[rankingsUrl] = rankings
         assertNotNull(src.rankings(true))
         assertEquals(3, fetched.size)
+    }
+
+    @Test fun theWaitNeverPassesTwoHours() = runTest {
+        val src = source()
+        repeat(8) { clock += 3 * HOUR_MS; assertNull(src.rankings(true)) } // eight failures in a row
+        val before = fetched.size
+        clock += 2 * HOUR_MS + MINUTE_MS
+        served[rankingsUrl] = rankings
+        assertNotNull(src.rankings(true))
+        assertEquals(before + 1, fetched.size)
+    }
+
+    @Test fun checkNowSkipsTheWait() = runTest {
+        val src = source()
+        assertNull(src.rankings(true))
+        served[rankingsUrl] = rankings
+        clock += MINUTE_MS
+        assertNull(src.liveRankings(true)) // the automatic refresh waits
+        assertNotNull(src.liveRankings(true, force = true)) // a tap on Check now asks again
     }
 
     @Test fun liveDetailsFillTheirSpecies() = runTest {
