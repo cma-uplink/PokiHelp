@@ -61,6 +61,7 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.MemberPick
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.displayName
@@ -98,9 +99,21 @@ internal fun needsLine(needs: List<String>): String {
 
 private const val COVERS = "Covers "
 
-/** A partner's reasons: why it was picked for the anchor first, then the team reasons, three at most and no text twice. */
-internal fun memberReasons(pick: MemberPick, max: Int = 3): List<Reason> =
-    (pick.anchorReasons + pick.reasons).distinctBy { it.text }.take(max)
+/**
+ * A partner's reasons: why it was picked for the anchor first, then the team reasons, three at most and no text twice. A [note]
+ * (a clash with the team's speed plan, [speedNote]) always shows, last, so a fast pick on a Trick Room team says why it is there.
+ */
+internal fun memberReasons(pick: MemberPick, note: Reason? = null, max: Int = 3): List<Reason> {
+    val all = (pick.anchorReasons + pick.reasons).distinctBy { it.text }.filter { it.text != note?.text }
+    return if (note == null) all.take(max) else all.take(max - 1) + note
+}
+
+/** The speed-plan note a Best 6 member card shows: only a clash (a fast member on a Trick Room team), read against the other five. */
+internal fun memberSpeedNote(data: GameData, slots: List<TeamSlot>, index: Int): Reason? {
+    val slot = slots.getOrNull(index)?.takeIf { it.speciesId != null } ?: return null
+    val others = slots.filterIndexed { i, s -> i != index && s.speciesId != null }
+    return speedNote(data, pickPlan(others), slot).takeIf { it.rank < 0 }?.note
+}
 
 /** Best 6 idle, no anchor: opens the species picker. One 48 dp card with the teams icon and a chevron. */
 @Composable

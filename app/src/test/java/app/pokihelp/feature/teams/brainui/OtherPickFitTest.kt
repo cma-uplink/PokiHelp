@@ -40,6 +40,17 @@ class OtherPickFitTest {
         assertEquals(PLAN_CLASH_RANK, clash.rank)
     }
 
+    @Test fun aFastMemberOnATrickRoomTeamSaysWhyItIsThere() {
+        val slots = listOf(mon("torkoal", "eruption"), mon("salamence", "dragonclaw"), hatterene)
+        val note = memberSpeedNote(data, slots, 1)
+        assertEquals("Fast: for when Trick Room ends", note?.text)
+        assertNull(memberSpeedNote(data, slots, 0)) // slow fits: no extra line on the card
+        val pick = app.pokihelp.core.domain.brain.MemberPick(1, app.pokihelp.core.domain.brain.Candidate(slots[1], false, app.pokihelp.core.domain.brain.BuildSource.PROPOSED),
+            listOf("a", "b", "c").map { app.pokihelp.core.domain.brain.Reason(it, it, 0.0, app.pokihelp.core.domain.brain.Tone.GOOD) })
+        assertEquals(listOf("a", "b", "Fast: for when Trick Room ends"), memberReasons(pick, note).map { it.text })
+        assertEquals(listOf("a", "b", "c"), memberReasons(pick).map { it.text })
+    }
+
     @Test fun onATrickRoomTeamAFastPickOnlyLeadsWhenItScoresClearlyHigher() {
         val brain = BrainFixtures.brain()
         val best = brain.bestSix(BestSixOptions(ownedOnly = false, anchor = "torkoal"))

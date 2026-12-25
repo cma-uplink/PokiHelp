@@ -315,7 +315,7 @@ private fun MemberCard(
         }
         Text(buildSummary(slot, data), style = t.body)
         // A partner says first why it suits the anchor ("Covers its Ice weakness"), then what it adds to the team.
-        ReasonList(memberReasons(pick), max = 3)
+        ReasonList(memberReasons(pick, memberSpeedNote(data, team.slots, pick.slotIndex)), max = 3)
         // Other Pokémon that could take this slot; the anchor stays, so its card has none.
         if (!(anchored && pick.slotIndex == 0)) OtherPicks(data, displayName(species), team, alternatives, onSwap)
     }
