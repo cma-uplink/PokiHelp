@@ -99,12 +99,19 @@ internal fun needsLine(needs: List<String>): String {
 
 private const val COVERS = "Covers "
 
+/** Anchor reasons that already name the team's speed mode. */
+private val SPEED_ANCHOR_KEYS = setOf("anchor:trickroom", "anchor:tailwind")
+
 /**
- * A partner's reasons: why it was picked for the anchor first, then the team reasons, three at most and no text twice. A [note]
- * (its fit with the team, [memberFitNote]) always shows, last, so a fast pick on a Trick Room team says why it is there.
+ * A partner's reasons: why it was picked for the anchor first, then the team reasons, three at most and no text twice. A speed-mode
+ * line the search gave it ("Slow: moves first under Trick Room", key `fit:`) goes first unless an anchor reason already names the
+ * speed mode ("Sets Trick Room for it"), so the one-line Built around card says it too. A [note] (its fit with the team,
+ * [memberFitNote]) always shows, last, so a fast pick on a Trick Room team says why it is there.
  */
 internal fun memberReasons(pick: MemberPick, note: Reason? = null, max: Int = 3): List<Reason> {
-    val all = (pick.anchorReasons + pick.reasons).distinctBy { it.text }.filter { it.text != note?.text }
+    val speedAnchor = pick.anchorReasons.any { it.key in SPEED_ANCHOR_KEYS }
+    val fit = if (speedAnchor) emptyList() else pick.reasons.filter { it.key.startsWith("fit:") }
+    val all = (fit + pick.anchorReasons + pick.reasons).distinctBy { it.text }.filter { it.text != note?.text }
     return if (note == null) all.take(max) else all.take(max - 1) + note
 }
 
