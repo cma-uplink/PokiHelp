@@ -89,6 +89,9 @@ fun skippedSpeciesNames(text: String, data: GameData): List<String> =
 
 fun readShowdownTeam(text: String, data: GameData): ImportResult? = parseShowdownTeam(text, data).takeIf { it.slots.isNotEmpty() }
 
+/** What "Paste team" reads: a team code (unpacked first) or Showdown text; null when it holds no Pokémon we know. */
+fun readPastedTeam(raw: String, data: GameData): ImportResult? = decodeTeamCode(raw)?.let { readShowdownTeam(it, data) }
+
 /** A new team from a parsed paste: its own name unless taken ("copy" then), else "Team N"; empty slots fill it to six. */
 fun teamFromImport(result: ImportResult, id: String, names: List<String>): Team {
     val name = result.name?.takeIf { it !in names } ?: result.name?.let { copyName(it, names) } ?: newTeamName(names)
