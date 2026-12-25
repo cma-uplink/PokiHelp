@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -79,6 +80,10 @@ import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.teams.page.LocalSlotShiny
 import app.pokihelp.feature.teams.page.SpeedLineChart
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.firstOrNull
 
 /** The Board's "?" (spec 14). */
 val BOARD_HELP = HelpTopic(
@@ -87,6 +92,7 @@ val BOARD_HELP = HelpTopic(
         "Set the field and see who moves first and what each move does. No guessing of plays.",
         "Tap a Pokémon to change it, its HP, stages or status. Tap a move to see its damage on each target.",
         "Turn order: priority moves first, then Speed. Trick Room puts the slower first within each priority.",
+        "Intimidate lowers the Attack of both Pokémon across from it. Turn it off under Field. The board is kept until you clear it.",
     ),
     "Earthquake hits both foes and your ally: each takes ×0.75.",
 )
@@ -99,11 +105,19 @@ fun BoardScreen(data: GameData) {
     val teams by remember(container) { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(null)
     val usage = rememberBestUsage(data, doubles = true, fetch = true)
     val source = usage?.let(::bestShortSource).orEmpty()
-    LaunchedEffect(teams, usage?.format, source) { teams?.let { vm.fill(data, it, usage?.format, source) } }
+    val saver = container.boardSaver
+    // The board left last time: the writer's newest copy first (it may not be on disk yet), else the saved one.
+    LaunchedEffect(vm) {
+        if (!vm.restored) vm.restore(data, saver.pending ?: container.preferences.lastBoard.catch { emit(null) }.firstOrNull())
+    }
+    LaunchedEffect(vm.restored, teams, usage?.format, source) { if (vm.restored) teams?.let { vm.fill(data, it, usage?.format, source) } }
+    // Every change is kept: the writer runs on the app scope, so leaving the screen right after a change loses nothing.
+    LaunchedEffect(vm) { snapshotFlow { if (vm.restored) vm.saved() else null }.filterNotNull().distinctUntilChanged().collect(saver::save) }
     HelpInTopBar(BOARD_HELP)
     BoardContent(
         data, vm.mons, vm.field, teams.orEmpty(), usage,
         onField = vm::changeField, onPut = { spot, mon -> vm.put(data, spot, mon) }, onEdit = vm::edit, onMove = vm::pickMove,
+        onClear = { vm.clear(data, teams.orEmpty(), usage?.format, source) },
     )
 }
 
@@ -111,7 +125,7 @@ fun BoardScreen(data: GameData) {
 internal fun BoardContent(
     data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, teams: List<Team>, usage: BestUsage?,
     onField: (BoardField) -> Unit, onPut: (Spot, BoardMon?) -> Unit, onEdit: (Spot, (BoardMon) -> BoardMon) -> Unit, onMove: (Spot, String) -> Unit,
-    modifier: Modifier = Modifier,
+    onClear: () -> Unit, modifier: Modifier = Modifier,
 ) {
     var editing by rememberSaveable { mutableStateOf<Spot?>(null) }
     var picking by rememberSaveable { mutableStateOf<Spot?>(null) }
@@ -127,6 +141,8 @@ internal fun BoardContent(
         }
         TurnOrderCard(data, mons, order, field.trickRoom) { spot -> editing = spot }
         if (usage?.format != null && mons.values.any { it.source.startsWith(MOST_USED) }) BestSourceLine(usage)
+        // Secondary, at the end: the board is kept between visits, and this is the way back to the start.
+        if (mons.isNotEmpty() || field != BoardField()) PixelButton("Clear board", onClear, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
     }
     editing?.let { spot ->
         val mon = mons[spot]
@@ -188,6 +204,7 @@ private fun BoardFieldCard(field: BoardField, onField: (BoardField) -> Unit) {
             }
             ChipRow(null) {
                 FieldChip("Trick Room", field.trickRoom, FieldIcons.trickRoom) { onField(field.copy(trickRoom = !field.trickRoom)) }
+                FieldChip("Intimidate on entry", field.autoIntimidate, null) { onField(field.copy(autoIntimidate = !field.autoIntimidate)) }
             }
             listOf(true, false).forEach { mine ->
                 ChipRow(sideName(mine)) {
@@ -204,7 +221,9 @@ private fun BoardFieldCard(field: BoardField, onField: (BoardField) -> Unit) {
                     }
                 }
             }
-            if (field != BoardField()) PixelButton("Clear field", { onField(BoardField()) }, style = PixelButtonStyle.Secondary)
+            // Clear field leaves the Intimidate switch as it is: it is how the board works, not part of the field.
+            val plain = BoardField(autoIntimidate = field.autoIntimidate)
+            if (field != plain) PixelButton("Clear field", { onField(plain) }, style = PixelButtonStyle.Secondary)
         }
     }
 }
@@ -255,16 +274,18 @@ private fun MonBlock(data: GameData, mons: Map<Spot, BoardMon>, field: BoardFiel
     val c = MaterialTheme.colorScheme
     val name = displayName(species)
     val state = monStateText(mon)
+    val intimidate = remember(data, mons, field, spot) { runCatching { intimidateNote(data, mons, field, spot) }.getOrNull() }
     Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Change $name", onClick = onOpen)
-                .clearAndSetSemantics { contentDescription = listOfNotNull(name, state).joinToString(", ") },
+                .clearAndSetSemantics { contentDescription = listOfNotNull(name, state, intimidate).joinToString(", ") },
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
         ) {
             SpriteSlot(species.spriteId, species.types.first(), Sprites.row, shiny = mon.side.shiny, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 FitText(name, MaterialTheme.pokiType.cardTitle)
                 if (state != null) FitText(state, MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+                if (intimidate != null) FitText(intimidate, MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
             }
             PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
         }
@@ -289,7 +310,8 @@ private fun MonBlock(data: GameData, mons: Map<Spot, BoardMon>, field: BoardFiel
                 hits == null || !calcSupports(picked) -> Text("The calc can't work this move out.", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                 hits.isEmpty() -> Text("Nobody to hit: add a foe.", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                 else -> {
-                    if (hits.any { it.spread }) Text("Hits ${hits.size}: ×0.75 each", style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // A spread hit, or a one-target move shown on each foe as if aimed at it (it saves a tap, but must not read as a spread).
+                    hitsCaption(picked, hits)?.let { Text(it, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     hits.forEach { h -> HitLine(data, mons, h) }
                 }
             }

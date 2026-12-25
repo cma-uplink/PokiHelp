@@ -81,6 +81,7 @@ class Preferences(
     private val shinyKey = stringSetPreferencesKey("shiny_species")
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
+    private val lastBoardKey = stringPreferencesKey("last_board")
     private val savedCalcsKey = stringPreferencesKey("saved_calcs")
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
@@ -127,6 +128,9 @@ class Preferences(
 
     /** The last damage calc as JSON (see feature/calc/LastCalc.kt); null when none was saved. */
     val lastCalc: Flow<String?> = data.map { it[lastCalcKey] }.distinctUntilChanged()
+
+    /** The Board as last left, as JSON (see feature/board/BoardSave.kt); null when none was saved. */
+    val lastBoard: Flow<String?> = data.map { it[lastBoardKey] }.distinctUntilChanged()
 
     /** Saved calcs and calc history as JSON arrays (see feature/calc/SavedCalcs.kt); null when none. */
     val savedCalcs: Flow<String?> = data.map { it[savedCalcsKey] }.distinctUntilChanged()
@@ -266,6 +270,8 @@ class Preferences(
     suspend fun addRecent(id: String) = edit { p -> p[recentKey] = pushRecent(splitIds(p[recentKey]), id).joinToString(",") }
 
     suspend fun setLastCalc(json: String) = edit { it[lastCalcKey] = json }
+
+    suspend fun setLastBoard(json: String) = edit { it[lastBoardKey] = json }
 
     /** Read-change-write in one edit, so two quick saves never lose one. [change] returns null to leave the value alone. */
     suspend fun updateSavedCalcs(change: (String?) -> String?) { store.editFully { p -> change(p[savedCalcsKey])?.let { p[savedCalcsKey] = it } } }

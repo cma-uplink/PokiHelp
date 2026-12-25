@@ -136,6 +136,8 @@ class AppContainer(context: Context) {
         appScope.launch(quiet) { sprites.runInBackground(repository.data, appOpen) }
     }
     val teamSaver = TeamSaver(teams, appScope)
+    /** The Board's one writer: the newest board goes to settings, so it comes back on the next visit. */
+    val boardSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setLastBoard(it) } }
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
     val collection = CollectionStore(context.collectionDataStore, StoreFile(context, "collection"))
     val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope) { teamsFile.keepLostVersions() }

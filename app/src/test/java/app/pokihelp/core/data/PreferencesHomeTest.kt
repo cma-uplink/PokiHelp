@@ -47,6 +47,13 @@ class PreferencesHomeTest {
         assertEquals("{\"a\":1}", p.lastCalc.first())
     }
 
+    @Test fun lastBoardStartsEmptyAndPersists() = runBlocking {
+        val p = Preferences(MemoryPrefsStore())
+        assertNull(p.lastBoard.first())
+        p.setLastBoard("{\"mons\":[]}")
+        assertEquals("{\"mons\":[]}", p.lastBoard.first())
+    }
+
     @Test fun eachTeamKeepsItsOwnTab() = runBlocking {
         val p = Preferences(MemoryPrefsStore())
         assertNull(p.teamTab("a"))
