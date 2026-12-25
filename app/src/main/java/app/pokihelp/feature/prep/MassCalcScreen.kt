@@ -179,6 +179,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     var theirSpaDrop by rememberSaveable { mutableStateOf(false) }
     var byTrouble by rememberSaveable { mutableStateOf(false) }
     var rulerTake by rememberSaveable { mutableStateOf(false) } // the ruler shows what you take, else what you deal
+    var rulerOpen by rememberSaveable { mutableStateOf(false) } // the ruler opened big, every threat in its own lane
     var onlyName by rememberSaveable { mutableStateOf<String?>(null) } // a Verdict name while a summary count is tapped
     val only = onlyName?.let { n -> Verdict.entries.firstOrNull { it.name == n } }
     var noteOpen by rememberSaveable { mutableStateOf(false) }
@@ -231,6 +232,12 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val reduced = rememberReducedMotion()
+    // A ruler sprite, or "Show its card" in the big line: scroll to that threat's card.
+    val showRow: (String) -> Unit = { key ->
+        chunkItemIndex(rowPairs, ROWS_FIRST_ITEM) { vsMetaRowKey(it) == key }?.let { i ->
+            scope.launch { if (reduced) listState.scrollToItem(i) else listState.animateScrollToItem(i) }
+        }
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = listState,
@@ -268,11 +275,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             val marks = remember(shown, take, data) { shown.orEmpty().map { rulerMark(data, it, take) } }
             SectionCard(null) {
                 SegmentedControl(RULER_SIDES, if (take) 1 else 0, { rulerTake = it == 1 })
-                DamageRuler(marks, RULER_SIDES[if (take) 1 else 0], onMarkClick = { m ->
-                    chunkItemIndex(rowPairs, ROWS_FIRST_ITEM) { vsMetaRowKey(it) == m.key }?.let { i ->
-                        scope.launch { if (reduced) listState.scrollToItem(i) else listState.animateScrollToItem(i) }
-                    }
-                })
+                DamageRuler(marks, RULER_SIDES[if (take) 1 else 0], onMarkClick = { m -> showRow(m.key) }, onExpand = { rulerOpen = true })
             }
         }
         item {
@@ -321,6 +324,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
         }
     }
     if (guideOpen) VsMetaGuideSheet { guideOpen = false }
+    if (rulerOpen && hasRows) VsMetaLineSheet(data, shown.orEmpty(), rulerTake, usage?.format?.rankOnly == true, onShowRow = { showRow(vsMetaRowKey(it)) }) { rulerOpen = false }
     if (settingsOpen) TestAgainstSheet(onDismiss = { settingsOpen = false }) {
         SegmentedControl(TOPS.map { "Top $it" }, top, { top = it })
         SwitchRow("Their top 3 spreads", "Average their 3 most used spreads instead of only the top one.", spreads == 3, oneLineTitle = true) { spreads = if (it) 3 else 1 }

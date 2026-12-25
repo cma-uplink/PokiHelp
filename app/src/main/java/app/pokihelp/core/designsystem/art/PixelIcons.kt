@@ -231,6 +231,13 @@ object PixelIcons {
     val shieldDouble by lazy { StatusArt.shieldDouble(16) }
     /** Immune: purple shield with a null sign. */
     val immune by lazy { StatusArt.immune(16) }
+    /** Expand: four corner arrows pointing out, "open this bigger". */
+    val expand by lazy {
+        b("expand", shape(11, 11) { x, y ->
+            val u = minOf(x, 10 - x); val v = minOf(y, 10 - y)
+            (u == 0 && v <= 2) || (v == 0 && u <= 2) || (u == v && u <= 3)
+        })
+    }
     val clock by lazy {
         val r = ring(13, 6.4, 5.2)
         b("clock", shape(13, 13) { x, y -> r(x, y) || (x == 6 && y in 3..6) || (y == 6 && x in 6..8) })
@@ -269,7 +276,7 @@ object PixelIcons {
             "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown, "download" to download, "refresh" to refresh, "restore" to restore, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
             "user" to user, "news" to news, "trophy" to trophy, "flame" to flame, "cloudOff" to cloudOff,
             "copy" to copy, "calendar" to calendar, "card" to card, "shield" to shield, "clock" to clock, "bars" to bars, "bell" to bell,
-            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune,
+            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune, "expand" to expand,
         )
     }
 }
