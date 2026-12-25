@@ -62,6 +62,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.pokiColors
@@ -275,7 +276,7 @@ internal fun OtherPicks(data: GameData, name: String, team: BestTeam, alternativ
     }
 }
 
-/** One replacement: sprite, name and its reason on one line each, the change word at the end; the whole row swaps it in. */
+/** One replacement: sprite, name, its reason and its speed-plan note on one line each, the change word at the end; the whole row swaps it in. */
 @Composable
 private fun OtherPickRow(data: GameData, pick: OtherPick, onSwap: () -> Unit) {
     val species = data.speciesById[pick.speciesId] ?: return
@@ -289,13 +290,21 @@ private fun OtherPickRow(data: GameData, pick: OtherPick, onSwap: () -> Unit) {
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Swap in", onClick = onSwap)
-            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull("Swap in $name", "team score $word", pick.reason?.text).joinToString(", ") },
+            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull("Swap in $name", "team score $word", pick.reason?.text, pick.note?.text).joinToString(", ") },
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             pick.reason?.let { Text(it.text, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            pick.note?.let { n ->
+                val c = when (n.tone) {
+                    Tone.GOOD -> MaterialTheme.pokiColors.success
+                    Tone.WARN, Tone.BAD -> MaterialTheme.pokiColors.warning
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Text(n.text, style = t.body, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Text(word, style = t.body, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1)
     }

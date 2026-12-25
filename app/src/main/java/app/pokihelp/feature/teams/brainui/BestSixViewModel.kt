@@ -86,8 +86,11 @@ internal fun bestSixExclude(
 /** The most "Other picks" one member card offers (spec 2026-12-25 idea 13). */
 const val OTHER_PICKS_MAX = 4
 
-/** One "Other picks" row: [candidate] with its build for this team, the team score [change] it makes (rounded) and one [reason]. */
-data class OtherPick(val candidate: Candidate, val change: Int, val reason: Reason?) {
+/**
+ * One "Other picks" row: [candidate] with its build for this team, the team score [change] it makes (rounded) and one [reason];
+ * [note], its fit with the team's speed plan ([speedNote]), and [rank], how far that moves it in the list.
+ */
+data class OtherPick(val candidate: Candidate, val change: Int, val reason: Reason?, val note: Reason? = null, val rank: Int = 0) {
     val speciesId: String get() = candidate.speciesId
 }
 
@@ -102,7 +105,8 @@ fun changeWord(change: Int): String = when {
  * Up to [limit] replacements for [team]'s slot [index]: the engine ranks partners for the team with that slot emptied
  * ([TeamBrain.fillGaps]), then the Species Clause leaves out all six (forms too), [exclude] drops left-out species and a Mega
  * Stone never joins another one. An item another slot holds gives way to the best free one (Item Clause). With [ownedOnly]
- * owned picks come first; then the biggest team score change. CPU work: call it off the main thread.
+ * owned picks come first; then the biggest team score change, moved by the pick's fit with the other five's speed plan
+ * ([speedNote]: a fast pick on a Trick Room team drops 3 places' worth). CPU work: call it off the main thread.
  */
 internal fun otherPicks(
     brain: TeamBrain, team: BestTeam, index: Int, exclude: Set<String>, ownedOnly: Boolean, limit: Int = OTHER_PICKS_MAX, checkCancel: () -> Unit = {},
@@ -115,6 +119,7 @@ internal fun otherPicks(
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val held = open.mapNotNullTo(HashSet()) { it.item }
     val otherStone = held.any { it in stones }
+    val plan = pickPlan(open.filter { it.speciesId != null })
     return (fill.owned + fill.notOwned).asSequence()
         .filter { s ->
             val id = s.candidate.slot.speciesId
@@ -130,10 +135,11 @@ internal fun otherPicks(
                 slot = slot.copy(item = brain.itemsFor(trial, index, 1).suggested.firstOrNull { it.itemId !in held && (!otherStone || it.itemId !in stones) }?.itemId)
             }
             val after = brain.score(open.mapIndexed { i, o -> if (i == index) slot else o }).total
-            OtherPick(s.candidate.copy(slot = slot), (after - team.score.total).roundToInt(), s.reasons.firstOrNull())
+            val fit = speedNote(data, plan, slot)
+            OtherPick(s.candidate.copy(slot = slot), (after - team.score.total).roundToInt(), s.reasons.firstOrNull { it.text != fit.note?.text }, fit.note, fit.rank)
         }
         .toList()
-        .sortedWith(compareBy({ ownedOnly && !it.candidate.owned }, { -it.change }, { it.speciesId }))
+        .sortedWith(compareBy({ ownedOnly && !it.candidate.owned }, { -(it.change + it.rank) }, { -it.change }, { it.speciesId }))
         .take(limit)
 }
 
