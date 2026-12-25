@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0
+
+- Items show the game's own item icons (loaded from Pokémon Showdown like the sprites), so a Life Orb looks like a Life Orb. The app's own drawings stand in while offline before the icons first load.
+- Picks fit how the team plays: Trick Room, fast, or both. A fast Pokémon on a Trick Room team ranks low unless it holds an Iron Ball (which halves its Speed and grounds Flying types) or is the plan for when Trick Room ends. Cloud Nine and Air Lock say they cancel your weather, and two weather setters that fight each other are flagged.
+- Gender forms are named: "Indeedee-M" and "Indeedee-F" (also Meowstic and Basculegion), and picks choose the form that fits the role.
+- Battle plan, Matchup grid: a Trick Room switch flips who moves first in every square. It starts on when your four include a Trick Room setter and slow Pokémon.
+- Board: foes you didn't choose follow the current most used Pokémon each time you open it, and "Clear board" can be undone.
+
 ## 0.31.0
 
 - Live ranks first, always: if the live download fails the app tries again after 10 minutes (at most 2 hours) instead of waiting hours on Smogon's list, "Check data" tries again at once, and a line says when Smogon's list is standing in.
