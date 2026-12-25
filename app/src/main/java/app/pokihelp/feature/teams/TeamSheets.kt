@@ -77,8 +77,7 @@ import app.pokihelp.core.domain.rankByName
 
 /** Search-as-you-type over [items] by name; the whole list when the query is blank. */
 internal fun <T> filterByName(items: List<T>, query: String, name: (T) -> String): List<T> {
-    val q = normalizeForSearch(query)
-    return if (q.isEmpty()) items else rankByName(items, q, items.size, name)
+    return if (normalizeForSearch(query).isEmpty()) items else rankByName(items, query, items.size, name)
 }
 
 /** Twelve rows or fewer (the calc's five items) fit without help: one flat list, no search bar, no section headers. */

@@ -12,6 +12,26 @@ private val MARKS = Regex("\\p{M}+")
 fun normalizeForSearch(s: String): String =
     Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase().filter { it.isLetterOrDigit() }
 
+private val APOSTROPHES = Regex("['\u2019]")
+
+/**
+ * The words of [s] for search: accents and case dropped, apostrophes removed inside a word ("Farfetch'd" is one word), any
+ * other mark (space, hyphen, dot) splits. Joined, they equal [normalizeForSearch].
+ */
+fun searchWords(s: String): List<String> =
+    Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").replace(APOSTROPHES, "").lowercase()
+        .splitWhere { !it.isLetterOrDigit() }
+
+private inline fun String.splitWhere(isBreak: (Char) -> Boolean): List<String> {
+    val out = ArrayList<String>(4)
+    var start = -1
+    for (i in indices) {
+        if (isBreak(this[i])) { if (start >= 0) { out += substring(start, i); start = -1 } } else if (start < 0) start = i
+    }
+    if (start >= 0) out += substring(start)
+    return out
+}
+
 data class SearchResults(
     val species: List<Species>,
     val moves: List<Move>,
@@ -27,12 +47,17 @@ data class SearchResults(
     val isEmpty: Boolean get() = species.isEmpty() && moves.isEmpty() && abilities.isEmpty() && items.isEmpty()
 }
 
-/** Exact, then prefix, then substring, then typo matches (fewest edits first); ties by name. */
-internal fun <T> rankByName(items: List<T>, q: String, limit: Int, name: (T) -> String): List<T> =
-    items.mapNotNull { item ->
-        val n = normalizedName(name(item))
-        matchRank(n, q)?.let { Triple(it, n, item) }
+/**
+ * [query] as typed. Exact, prefix, word start, substring, nickname, then typo matches (fewest edits first); ties by name.
+ * Typo matches only fill what is left under [limit].
+ */
+internal fun <T> rankByName(items: List<T>, query: String, limit: Int, name: (T) -> String): List<T> {
+    val q = SearchQuery.of(query)
+    return items.mapNotNull { item ->
+        val key = searchKey(name(item))
+        q.rank(key)?.let { Triple(it, key.text, item) }
     }.sortedWith(compareBy({ it.first }, { it.second })).take(limit).map { it.third }
+}
 
 /**
  * [query] may hold filters (see [parseQuery]). Filters are about Pokémon, so a filtered search shows only the Pokémon the Dex
@@ -51,10 +76,10 @@ fun search(query: String, data: GameData, limitPerGroup: Int = 20): SearchResult
         return SearchResults(sorted.take(limitPerGroup), emptyList(), emptyList(), emptyList(), parsed.filters, speciesTotal = sorted.size)
     }
     return SearchResults(
-        species = rankByName(data.species, q, limitPerGroup) { it.name },
-        moves = rankByName(data.moves, q, limitPerGroup) { it.name },
-        abilities = rankByName(data.abilities, q, limitPerGroup) { it.name },
-        items = rankByName(data.items, q, limitPerGroup) { it.name },
+        species = rankByName(data.species, parsed.text, limitPerGroup) { it.name },
+        moves = rankByName(data.moves, parsed.text, limitPerGroup) { it.name },
+        abilities = rankByName(data.abilities, parsed.text, limitPerGroup) { it.name },
+        items = rankByName(data.items, parsed.text, limitPerGroup) { it.name },
         filters = parsed.filters,
     )
 }

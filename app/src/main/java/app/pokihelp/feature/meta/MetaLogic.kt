@@ -22,7 +22,9 @@ import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.meta.liveSourceLines
 import app.pokihelp.core.data.meta.usableMetaTeam
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.domain.SearchQuery
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.usageRegulationNote
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
@@ -64,11 +66,16 @@ fun usageRows(format: UsageFormat, data: GameData, arrows: Map<String, RankArrow
 /** The trend from the first month a Pokémon was used; a later missing month (under the cutoff) counts as 0. Null under two months. */
 fun trendPoints(trend: List<Double?>): List<Double>? = trend.dropWhile { it == null }.map { it ?: 0.0 }.takeIf { it.size >= 2 }
 
-/** Rows whose name or id contains [query] (case and spaces ignored); a blank query keeps them all. */
+/**
+ * Rows whose name or id matches [query] by the shared search ([SearchQuery]: typos and short names forgiven); a blank query
+ * keeps them all. Real matches keep the usage order; typo matches follow, closest first.
+ */
 fun filterRows(rows: List<UsageRow>, query: String): List<UsageRow> {
-    val q = query.lowercase().filter { it.isLetterOrDigit() }
-    if (q.isEmpty()) return rows
-    return rows.filter { r -> q in r.name.lowercase().filter { it.isLetterOrDigit() } || q in r.id }
+    val q = SearchQuery.of(query)
+    if (q.isEmpty) return rows
+    return rows.mapNotNull { r ->
+        listOfNotNull(q.rank(r.name), q.rank(r.id)).minOrNull()?.let { r to if (isDirect(it)) 0 else it }
+    }.sortedBy { it.second }.map { it.first }
 }
 
 /** The three Movers cards, each with only the entries that resolve in the data. */

@@ -14,9 +14,10 @@ data class DexFilter(
 enum class DexSort { NUMBER, NAME, BST, SPEED }
 
 fun dexList(data: GameData, filter: DexFilter, sort: DexSort, favorites: Set<String> = emptySet()): List<Species> {
-    val q = normalizeForSearch(filter.query)
+    val q = SearchQuery.of(filter.query)
+    val ranks = HashMap<String, Int>()
     val filtered = data.species.filter { s ->
-        (q.isEmpty() || normalizeForSearch(s.name).contains(q)) &&
+        (q.isEmpty || q.rank(s.name)?.also { ranks[s.id] = it } != null) &&
             s.types.containsAll(filter.types) &&
             (!filter.megaOnly || s.isMega) &&
             (!filter.upcomingOnly || s.isUpcoming) &&
@@ -30,5 +31,5 @@ fun dexList(data: GameData, filter: DexFilter, sort: DexSort, favorites: Set<Str
             DexSort.BST -> compareByDescending<Species> { it.baseStats.total }.then(byNumber)
             DexSort.SPEED -> compareByDescending<Species> { it.baseStats.spe }.then(byNumber)
         }
-    )
+    ).sortedBy { ranks[it.id]?.takeIf { r -> !isDirect(r) } ?: 0 } // typo matches after the real ones, closest first
 }

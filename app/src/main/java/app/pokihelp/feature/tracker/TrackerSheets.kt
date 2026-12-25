@@ -125,8 +125,7 @@ private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> 
  * name, then small typos, accents ignored), at most [limit]; nothing until something is typed.
  */
 internal fun trackerMatches(names: List<Pair<String, String>>, query: String, limit: Int = 30): List<Pair<String, String>> {
-    val q = normalizeForSearch(query)
-    return if (q.isEmpty()) emptyList() else rankByName(names, q, limit) { it.second }
+    return if (normalizeForSearch(query).isEmpty()) emptyList() else rankByName(names, query, limit) { it.second }
 }
 
 /** A search over [names] (id to name); shows matches only once something is typed. */

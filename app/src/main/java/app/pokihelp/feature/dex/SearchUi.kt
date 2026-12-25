@@ -317,7 +317,7 @@ fun NameFilterSheet(
         PixelSearchBar(query, { query = it }, placeholder, onClear = { query = "" }, focusRequester = focus)
         val q = normalizeForSearch(query)
         val skip = remember(on) { on.mapNotNullTo(HashSet()) { (it as? QueryFilter.Learns)?.move?.id ?: (it as? QueryFilter.HasAbility)?.ability?.id } }
-        val matches = remember(q, options, popular, skip) { if (q.isEmpty()) nameFilterStart(options, popular, skip) else rankByName(options, q, 6) { it.second } }
+        val matches = remember(query, options, popular, skip) { if (q.isEmpty()) nameFilterStart(options, popular, skip) else rankByName(options, query, 6) { it.second } }
         if (q.isEmpty() && matches.isNotEmpty()) {
             Text(if (popular.any { id -> options.any { it.first == id } }) "Most used" else "A to Z", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -16,8 +16,7 @@ import app.pokihelp.core.domain.rankByName
 
 /** Same ranking as global search: exact, then prefix, then substring, then small typos; accent-insensitive. */
 fun filterRoster(roster: List<Species>, query: String): List<Species> {
-    val q = normalizeForSearch(query)
-    return if (q.isEmpty()) roster else rankByName(roster, q, roster.size) { it.name }
+    return if (normalizeForSearch(query).isEmpty()) roster else rankByName(roster, query, roster.size) { it.name }
 }
 
 /** "100 BP · spread" (Doubles only: Singles has no spread penalty); unsupported moves (basePower 0, special formulas) read "Not supported yet". */
