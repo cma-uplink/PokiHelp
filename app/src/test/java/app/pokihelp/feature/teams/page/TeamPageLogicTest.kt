@@ -91,8 +91,8 @@ class TeamPageLogicTest {
     /** Spec section 7: nothing the old editor held may become unreachable. The tabs hold the rest. */
     @Test fun everythingTheOldEditorHeldIsInAMenu() {
         val opened = mutableListOf<String>()
-        val menu = teamMenu(canRedo = true, note = "", folder = null) { opened += it.name }
-        assertEquals(listOf("Redo", "Rename", "Share", "Notes", "History", "Tools", "Move to folder", "Print", "Delete"), menu.map { it.label })
+        val menu = teamMenu(canRedo = true, note = "", folder = null, canImprove = true) { opened += it.name }
+        assertEquals(listOf("Redo", "Improve team", "Rename", "Share", "Notes", "History", "Tools", "Move to folder", "Print", "Delete"), menu.map { it.label })
         menu.forEach { it.onClick() }
         assertEquals(TeamMenuPick.entries.map { it.name }, opened)
         assertEquals("Rename", teamMenu(canRedo = false, note = "", folder = null) {}.first().label)
