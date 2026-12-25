@@ -211,6 +211,8 @@ data class OpponentAnswer(val opponent: Int, val bestSlot: Int?, val outcome: Ma
 data class BringPlan(
     val bring: List<Int>, val lead: List<Int>, val back: List<Int>, val value: Double,
     val reasons: List<Reason>, val answers: List<OpponentAnswer>, val alternatives: List<BringPlan>,
+    /** Every duel behind the plan, for the matchup grid; null on [alternatives]. */
+    val board: DuelBoard? = null,
 )
 
 enum class MatchVerdict(val label: String) { GOOD("Good"), EVEN("Even"), BAD("Bad") }

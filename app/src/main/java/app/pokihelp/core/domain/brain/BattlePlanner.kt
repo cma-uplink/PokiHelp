@@ -113,7 +113,8 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         if (b.mine.isEmpty()) return BringPlan(emptyList(), emptyList(), emptyList(), 0.0, emptyList(), emptyList(), emptyList())
         val sets = ranked(b)
         val alternatives = sets.drop(1).take(2).map { (set, v) -> plan(b, set, v, emptyList()) }
-        return plan(b, sets[0].first, sets[0].second, alternatives)
+        val board = DuelBoard(b.mine.map { it.first }, b.opp.map { it.first }, b.cells.map { it.toList() })
+        return plan(b, sets[0].first, sets[0].second, alternatives).copy(board = board)
     }
 
     fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit): BringPlan = bring(board(slots, opponents, checkCancel))
