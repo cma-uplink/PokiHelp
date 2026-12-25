@@ -9,7 +9,11 @@ const val SHORTLIST_TOP = 60
 const val SHORTLIST_PER_ROLE = 3
 const val BEAM_WIDTH = 12
 
-/** Best 6 (spec 5.10): pool, precompute, shortlist, beam search, one-swap local search, then builds and items. */
+/**
+ * Best 6 (spec 5.10): pool, precompute, shortlist, beam search, one-swap local search, then builds and items. With an anchor
+ * (spec 2026-12-25) the anchor is always in, at slot 0, and the search maximises the grade plus [ANCHOR_WEIGHT] × [anchorSupport];
+ * the result's score stays the plain grade.
+ */
 class BestSix(private val brain: DefaultTeamBrain) {
     private val data = brain.data
     private val scorer = brain.scorer
@@ -25,13 +29,23 @@ class BestSix(private val brain: DefaultTeamBrain) {
         fun timeUp() = System.nanoTime() > deadline
         var timedOut = false
         var evaluated = 0
-        fun total(team: List<Entry>): Double { evaluated++; return scorer.score(team.map { it.m }, explain = false).total }
+        val target = options.anchor?.let { anchorTarget(data, it) }
+        var anchor: Entry? = null
+        fun total(team: List<Entry>): Double {
+            evaluated++
+            val ms = team.map { it.m }
+            val plain = scorer.score(ms, explain = false).total
+            val a = anchor ?: return plain
+            val partners = team.filter { it !== a }.map { it.m }
+            return plain + ANCHOR_WEIGHT * anchorSupport(a.m, partners, speedPlan(ms), data.typeChart, brain.doubles)
+        }
+        val mustIds = options.mustInclude + listOfNotNull(target?.speciesId)
 
         // 1. Pool
-        fun allowed(e: PoolEntry) = e.candidate.speciesId !in options.exclude || e.candidate.speciesId in options.mustInclude
+        fun allowed(e: PoolEntry) = e.candidate.speciesId !in options.exclude || e.candidate.speciesId in mustIds
         val owned = brain.ownedPool.filter(::allowed)
         val notOwned = brain.notOwnedPool.filter(::allowed)
-        val base = if (options.ownedOnly) owned + notOwned.filter { it.candidate.speciesId in options.mustInclude } else owned + notOwned
+        val base = if (options.ownedOnly) owned + notOwned.filter { it.candidate.speciesId in mustIds } else owned + notOwned
 
         // 2. Precompute facts and threat duels
         fun entries(list: List<PoolEntry>, from: Float, to: Float): List<Entry> = list.mapIndexedNotNull { i, e ->
@@ -56,7 +70,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM)
         roles.forEach { r -> short += bySolo.filter { r in it.m.roles }.take(SHORTLIST_PER_ROLE) }
         FieldKind.entries.forEach { f -> short += bySolo.filter { f in it.m.sets }.take(SHORTLIST_PER_ROLE) }
-        val must = options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id } }.distinctBy { it.num }.take(TEAM_SIZE)
+        anchor = target?.let { t -> anchorEntry(t, bySolo) }
+        val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id } }).distinctBy { it.num }.take(TEAM_SIZE)
         short += must
         val list = short.toList()
         val index = list.withIndex().associate { it.value to it.index }
@@ -106,21 +121,41 @@ class BestSix(private val brain: DefaultTeamBrain) {
 
         // 6. Builds in team context, items, final score and member reasons
         val members = team.map { it.m }.toMutableList()
+        val anchorAt = anchor?.let { a -> team.indexOfFirst { it === a } } ?: -1
+        val stone = target?.megaStone?.takeIf { anchorAt >= 0 }
         val slots = team.indices.map { i ->
             val c = team[i].e.candidate
             if (c.source != BuildSource.PROPOSED) c.slot
-            else brain.builds.propose(slotWithSpecies(TeamSlot(), team[i].m.species), members.filterIndexed { j, _ -> j != i }).slot.also { s -> brain.member(s)?.let { members[i] = it } }
+            else brain.builds.propose(slotWithSpecies(TeamSlot(item = stone.takeIf { i == anchorAt }), team[i].m.species), members.filterIndexed { j, _ -> j != i }).slot.also { s -> brain.member(s)?.let { members[i] = it } }
         }
-        val fixed = team.indices.filter { team[it].e.candidate.source == BuildSource.OWNED_BUILD }.mapNotNull { i -> slots[i].item?.let { i to it } }.toMap()
+        // Owned-build items are fixed; so is a Mega anchor's stone, and then no other slot keeps a Mega Stone.
+        val fixed = team.indices.filter { team[it].e.candidate.source == BuildSource.OWNED_BUILD || (it == anchorAt && stone != null) }
+            .mapNotNull { i -> slots[i].item?.let { i to it } }
+            .filterNot { (i, item) -> stone != null && i != anchorAt && item in brain.megaStones }.toMap()
         val (withItems, itemNotes) = brain.items.assign(slots, fixed)
         val finalMembers = withItems.map { brain.member(it)!! }
         val score = scorer.score(finalMembers)
+        val plan = speedPlan(finalMembers)
         val picks = team.indices.map { i ->
             val without = scorer.score(finalMembers.filterIndexed { j, _ -> j != i })
             val reasons = (diffReasons(without, score, 3).ifEmpty { brain.highlights(finalMembers[i]) } + team[i].e.notes + itemNotes[i].orEmpty()).take(3)
-            MemberPick(i, team[i].e.candidate.copy(slot = withItems[i]), reasons)
+            val withAnchor = if (anchorAt >= 0 && i != anchorAt) anchorReasons(finalMembers[anchorAt], finalMembers[i], plan, brain.doubles) else emptyList()
+            MemberPick(i, team[i].e.candidate.copy(slot = withItems[i]), reasons, withAnchor)
         }
         onProgress(1f)
         return BestTeam(withItems, score, picks, picks.count { !it.candidate.owned }, timedOut, evaluated)
+    }
+
+    /**
+     * The pool entry the team is built around: the best-solo build of its species (an owned build when owned, kept as saved),
+     * one already holding the stone first for a Mega anchor; otherwise that build with the stone put on. Null when not in the pool.
+     */
+    private fun anchorEntry(t: AnchorTarget, bySolo: List<Entry>): Entry? {
+        val all = bySolo.filter { it.m.id == t.speciesId }
+        val pick = all.firstOrNull { t.megaStone != null && it.e.candidate.slot.item == t.megaStone } ?: all.firstOrNull() ?: return null
+        if (t.megaStone == null || pick.e.candidate.slot.item == t.megaStone) return pick
+        val slot = pick.e.candidate.slot.copy(item = t.megaStone)
+        val m = brain.member(slot) ?: return pick
+        return Entry(PoolEntry(pick.e.candidate.copy(slot = slot), pick.e.notes), m, brain.soloValue(m))
     }
 }

@@ -153,6 +153,56 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         return scored.take(limit).map { (c, m, v) -> Suggestion(c, v, highlights(m)) }
     }
 
+    /**
+     * [speciesId] as the centre of a team (spec 2026-12-25): its best owned build by solo value (else the proposed build), with
+     * its stone for a Mega form. Strengths: its jobs, its usage place (usage threats only), its speed tier, a same-type attack
+     * that hits top threats hard. Limits: its weak types, the threats it loses to, the stone. Needs: [anchorNeeds] and covers.
+     */
+    override fun anchorProfile(speciesId: String): AnchorProfile? {
+        val t = anchorTarget(data, speciesId) ?: return null
+        val species = data.speciesById[t.speciesId]?.takeIf { it.id in rosterIds } ?: return null
+        val saved = ownedPool.filter { it.candidate.speciesId == species.id && it.candidate.source == BuildSource.OWNED_BUILD }
+            .mapNotNull { e -> member(e.candidate.slot)?.let { e.candidate.slot to soloValue(it) } }.maxByOrNull { it.second }?.first
+        val slot = (saved ?: proposed(species)).let { s -> if (t.megaStone != null) s.copy(item = t.megaStone) else s }
+        val m = member(slot) ?: return null
+        val fast = m.form.baseStats.spe >= ANCHOR_FAST
+        val strengths = buildList {
+            val jobs = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.TAILWIND, Role.TRICK_ROOM, Role.REDIRECTION, Role.SPREAD, Role.PRIORITY).filter { it in m.roles }
+            if (jobs.isNotEmpty()) add(Reason("anchor:roles", "Brings ${inWords(jobs.take(3).map { it.label })}", 0.0, Tone.GOOD))
+            if (!threatSource.fromTeams && !threatSource.isSample) {
+                val place = allThreats.indexOfFirst { s -> s.speciesId?.let { anchorTarget(data, it)?.speciesId } == species.id }
+                if (place >= 0) add(Reason("anchor:usage", "#${place + 1} in use", 0.0, Tone.GOOD))
+            }
+            if (fast) add(Reason("anchor:speed", "Faster than most", 0.0, Tone.GOOD))
+            else if (m.slow) add(Reason("anchor:speed", "Slow: suits Trick Room", 0.0, Tone.GOOD))
+            val stab = m.types.filter { ty -> m.coverage.any { it.type == ty } }
+                .map { ty -> ty to threats.count { th -> th.id != m.id && th.takesFrom(ty) > 1.0 } }.maxByOrNull { it.second }
+            if (stab != null && stab.second >= 2) add(Reason("anchor:stab", "Its ${stab.first} attacks hit ${stab.second} top threats hard", 0.0, Tone.GOOD))
+        }.take(4)
+        val weak = anchorWeakTypes(m)
+        val x4 = weak.filter { m.takesFrom(it) >= 4.0 }
+        val x2 = weak - x4.toSet()
+        val limits = buildList {
+            if (x4.isNotEmpty()) add(Reason("anchor:weak4", "Weak to ${inWords(x4)} ×4", 0.0, Tone.WARN))
+            if (x2.isNotEmpty()) add(Reason("anchor:weak2", "Weak to ${inWords(x2)}", 0.0, Tone.WARN))
+            val losses = threats.indices.filter { m.cells.getOrNull(it) == 0.0 && threats[it].id != m.id }.map { threats[it].name }.distinct()
+            if (losses.isNotEmpty()) {
+                val named = if (losses.size <= 2) inWords(losses) else "${losses.take(2).joinToString()} and ${losses.size - 2} more"
+                add(Reason("anchor:loses", "Loses to $named", 0.0, Tone.WARN))
+            }
+            if (t.megaStone != null) add(Reason("anchor:mega", "Needs a Mega Stone, so no other item", 0.0, Tone.WARN))
+        }.take(4)
+        val needs = anchorNeeds(m, doubles).map { n ->
+            when (n) {
+                AnchorNeed.SPEED -> if (m.slow) "Trick Room" else if (fast) "Tailwind" else "Trick Room or Tailwind"
+                AnchorNeed.FAKE_OUT -> "Fake Out"
+                AnchorNeed.INTIMIDATE -> "Intimidate"
+                AnchorNeed.REDIRECTION -> "Redirection"
+            }
+        } + weak.map { "Covers $it" }
+        return AnchorProfile(species.id, t.megaStone, strengths, limits, needs)
+    }
+
     /** Solo value for shortlists (5.10): Power part credit + role credits + threat wins share. */
     internal fun soloValue(m: Member): Double {
         val power = ((m.effectiveBst - 400) / 200.0).coerceIn(0.0, 1.0)
