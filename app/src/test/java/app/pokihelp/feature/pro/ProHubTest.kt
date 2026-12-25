@@ -12,13 +12,13 @@ class ProHubTest {
         val all = proHubSections(ProFlags(tracker = true, prep = true, sheet = true, ranked = true, drills = true))
         assertEquals(listOf("Basics", "Battle", "Prep", "Ranked", "Practice"), all.map { it.title })
         assertEquals(
-            listOf(ProTool.TRACKER, ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS, ProTool.TEAM_SHEET, ProTool.MATCH_LOG, ProTool.SEASONS, ProTool.DRILLS),
+            listOf(ProTool.TRACKER, ProTool.BOARD, ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS, ProTool.TEAM_SHEET, ProTool.MATCH_LOG, ProTool.SEASONS, ProTool.DRILLS),
             all.drop(1).flatMap { it.tools },
         )
     }
 
     @Test fun rowsFollowTheirFlagsAndEmptySectionsHide() {
-        assertEquals(listOf("Basics"), proHubSections(off).map { it.title })
+        assertEquals(listOf("Basics", "Battle"), proHubSections(off).map { it.title }) // the Board has no flag
         val sheetOnly = proHubSections(off.copy(sheet = true))
         assertEquals(ProSection("Prep", listOf(ProTool.TEAM_SHEET)), sheetOnly.last())
         assertEquals(listOf("Basics", "Battle"), proHubSections(off.copy(tracker = true)).map { it.title })

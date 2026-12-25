@@ -139,13 +139,17 @@ fun speedLineSpoken(rows: List<SpeedRow>, trickRoom: Boolean): String {
  * ([speedLineSpoken]); the rows below stay the full-size way in.
  */
 @Composable
-internal fun SpeedLineChart(rows: List<SpeedRow>, trickRoom: Boolean, onEdit: (slot: Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun SpeedLineChart(
+    rows: List<SpeedRow>, trickRoom: Boolean, onEdit: (slot: Int) -> Unit, modifier: Modifier = Modifier,
+    summaryText: String? = null, // the Board's own line (priority can put a slower one first); null: [speedLineSummary]
+) {
     if (rows.isEmpty()) return
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     val caption = MaterialTheme.pokiType.caption
     val anyFoe = rows.any { it.line.slot == null }
     val spoken = remember(rows, trickRoom) { speedLineSpoken(rows, trickRoom) }
-    val summary = remember(rows, trickRoom) { speedLineSummary(rows, trickRoom) }
+    val bySpeed = remember(rows, trickRoom) { speedLineSummary(rows, trickRoom) }
+    val summary = summaryText ?: bySpeed
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         // One face: the sides on the left, the direction at the right end.
         Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
