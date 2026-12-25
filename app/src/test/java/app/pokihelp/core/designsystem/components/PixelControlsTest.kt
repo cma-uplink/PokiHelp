@@ -37,6 +37,12 @@ class PixelControlsTest {
         assertEquals(0, progressChunkStart(5, 2))
     }
 
+    @Test fun reducedMotionStillStepsTheChunkJustSlower() {
+        // Parked in the middle, the update's Installing bar looked frozen on phones with animations off.
+        assertEquals(120L, progressFrameMs(reduced = false))
+        assertEquals(500L, progressFrameMs(reduced = true))
+    }
+
     @Test fun arrowsStepByOneAndPagesByFour() {
         assertEquals(11, sliderKeyValue(Key.DirectionRight, 10, 32, rtl = false))
         assertEquals(9, sliderKeyValue(Key.DirectionLeft, 10, 32, rtl = false))
