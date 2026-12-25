@@ -134,6 +134,8 @@ class Member(
     val support: Boolean get() = Role.SUPPORT in roles
     /** Its ability's drawback (Slow Start, Truant, Defeatist), or null. */
     val drawback: Drawback? = drawbackOf(ability)
+    /** Its part of a team's fit ([pickPlan], [teamWeather]), worked out once: the picks and Best 6 read it for every team they weigh. */
+    val fitPart: FitPart by lazy(LazyThreadSafetyMode.PUBLICATION) { fitPartOf(this) }
     /** Its first move that removes an ally's ability ([ENABLER_MOVES] order), or null. */
     val enabler: Move? = ENABLER_MOVES.firstNotNullOfOrNull { id -> moves.firstOrNull { it.id == id } }
 

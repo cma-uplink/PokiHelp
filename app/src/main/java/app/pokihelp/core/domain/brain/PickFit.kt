@@ -46,17 +46,34 @@ const val WEATHER_FIGHT_RANK = -4.0
  * halving it), is [SpeedPlan.DUAL]. With no Trick Room: Tailwind is [SpeedPlan.TAILWIND]; three fast members, or two with Icy Wind
  * style speed drops or a Choice Scarf, are [SpeedPlan.FAST]. Anything else: [SpeedPlan.NONE].
  */
-fun pickPlan(others: List<Member>): SpeedPlan {
-    val trickRoom = others.any { Role.TRICK_ROOM in it.roles }
-    val tailwind = others.any { Role.TAILWIND in it.roles }
-    val fast = others.count { it.planSpeed >= TRICK_ROOM_TOO_FAST }
-    val fastControl = others.any { it.scarf || Role.SPEED_DROP in it.roles }
-    return when {
-        trickRoom && (tailwind || fast >= 2) -> SpeedPlan.DUAL
-        trickRoom -> SpeedPlan.TRICK_ROOM
-        tailwind -> SpeedPlan.TAILWIND
-        fast >= 3 || fast >= 2 && fastControl -> SpeedPlan.FAST
-        else -> SpeedPlan.NONE
+fun pickPlan(others: List<Member>): SpeedPlan = PlanCounts.of(others).plan
+
+/**
+ * What [pickPlan] reads from a team, as counts packed one per byte: members that set Trick Room, set Tailwind, are fast
+ * ([Member.planSpeed] at or above [TRICK_ROOM_TOO_FAST]) and bring fast-mode speed control (Choice Scarf, Icy Wind style drops).
+ * [minus] takes one member out, so the Best 6 search reads each member's plan from the team's counts with no list per member.
+ */
+@JvmInline
+value class PlanCounts private constructor(private val packed: Int) {
+    private fun count(field: Int) = (packed shr (field * 8)) and 0xFF
+
+    val plan: SpeedPlan get() {
+        val trickRoom = count(0) > 0
+        val tailwind = count(1) > 0
+        val fast = count(2)
+        return when {
+            trickRoom && (tailwind || fast >= 2) -> SpeedPlan.DUAL
+            trickRoom -> SpeedPlan.TRICK_ROOM
+            tailwind -> SpeedPlan.TAILWIND
+            fast >= 3 || fast >= 2 && count(3) > 0 -> SpeedPlan.FAST
+            else -> SpeedPlan.NONE
+        }
+    }
+
+    operator fun minus(m: Member) = PlanCounts(packed - m.fitPart.plan)
+
+    companion object {
+        fun of(ms: List<Member>) = PlanCounts(ms.sumOf { it.fitPart.plan })
     }
 }
 
@@ -69,9 +86,16 @@ fun pickFit(data: GameData, others: List<Member>, pick: Member, plan: SpeedPlan 
     return PickFit(notes, (weather?.second ?: 0.0) + speed.rank)
 }
 
-/** [pick]'s Speed against [plan], by its base Speed ([Member.planSpeed]: an Iron Ball halves it). */
-private fun speedFit(plan: SpeedPlan, pick: Member): PickFit {
-    val spe = pick.planSpeed
+/**
+ * [pickFit]'s rank in its two parts, for the Best 6 search, which weighs thousands of teams: the speed part reads only the plan and
+ * the pick, so the search keeps it per plan; the weather part reads the other members (0 for a [weatherNeutral] pick).
+ */
+fun speedFitRank(plan: SpeedPlan, pick: Member, spe: Int = pick.planSpeed): Double = speedFit(plan, pick, spe).rank
+
+fun weatherFitRank(data: GameData, others: List<Member>, pick: Member): Double = weatherFit(data, others, pick)?.second ?: 0.0
+
+/** [pick]'s Speed against [plan], by its base Speed [spe] ([Member.planSpeed]: an Iron Ball halves it). */
+private fun speedFit(plan: SpeedPlan, pick: Member, spe: Int = pick.planSpeed): PickFit {
     // A redirector goes first anyway; on a fast team a Tailwind setter makes its own speed.
     val share = when {
         plan.fastMode && Role.TAILWIND in pick.roles -> 0.0
@@ -120,14 +144,33 @@ private fun speedFit(plan: SpeedPlan, pick: Member): PickFit {
  * Chlorophyll, Sand Rush, Slush Rush, Solar Power...), then moves that lean on it. Empty with no weather.
  */
 fun teamWeather(others: List<Member>): List<FieldKind> {
-    val abilitySet = others.mapNotNull { m -> FIELD_SETTER_ABILITIES[m.ability]?.takeIf { it.weather } }
-    val moveSet = others.flatMap { m -> m.sets.keys.filter { it.weather } }
-    val needs = others.mapNotNull { m -> FIELD_USER_ABILITIES[m.ability]?.takeIf { (f, w) -> f.weather && w >= 1.0 }?.first }
+    val abilitySet = others.mapNotNull { it.fitPart.sets }
+    val moveSet = others.flatMap { it.fitPart.moveSets }
+    val needs = others.mapNotNull { it.fitPart.needs }
     // Moves that lean on one weather (Thunder, Hurricane, Solar Beam, Blizzard), two or more across the team; Weather Ball fits any.
-    val moveNeeds = FieldKind.entries.filter { f ->
-        f.weather && others.sumOf { m -> m.moves.sumOf { mv -> if (mv.id == "weatherball") 0.0 else FIELD_USER_MOVES[mv.id]?.firstOrNull { it.first == f }?.second ?: 0.0 } } >= 1.0
-    }
+    val moveNeeds = FieldKind.entries.filter { f -> f.weather && others.sumOf { it.fitPart.lean[f.ordinal] } >= 1.0 }
     return (abilitySet + moveSet + needs + moveNeeds).distinct()
+}
+
+/**
+ * One member's part of a team's fit, worked out once per member (the Best 6 search reads it for every team it weighs): [plan], its
+ * [PlanCounts] (sets Trick Room, sets Tailwind, fast, fast-mode speed control; one per byte), and its part of [teamWeather]: the
+ * weather its ability sets, the weathers its moves set, the weather its ability needs, and per [FieldKind] how far its moves lean on
+ * that weather (Weather Ball fits any, so it counts for none). [neutral]: see [weatherNeutral].
+ */
+class FitPart(val plan: Int, val sets: FieldKind?, val moveSets: List<FieldKind>, val needs: FieldKind?, val lean: DoubleArray, val neutral: Boolean)
+
+internal fun fitPartOf(m: Member): FitPart {
+    fun bit(b: Boolean) = if (b) 1 else 0
+    val plan = bit(Role.TRICK_ROOM in m.roles) or (bit(Role.TAILWIND in m.roles) shl 8) or (bit(m.planSpeed >= TRICK_ROOM_TOO_FAST) shl 16) or
+        (bit(m.scarf || Role.SPEED_DROP in m.roles) shl 24)
+    val sets = FIELD_SETTER_ABILITIES[m.ability]?.takeIf { it.weather }
+    val needs = FIELD_USER_ABILITIES[m.ability]?.takeIf { (f, w) -> f.weather && w >= 1.0 }?.first
+    val lean = DoubleArray(FieldKind.entries.size) { i ->
+        val f = FieldKind.entries[i]
+        if (!f.weather) 0.0 else m.moves.sumOf { mv -> if (mv.id == "weatherball") 0.0 else FIELD_USER_MOVES[mv.id]?.firstOrNull { it.first == f }?.second ?: 0.0 }
+    }
+    return FitPart(plan, sets, m.sets.keys.filter { it.weather }, needs, lean, m.ability !in WEATHER_NEGATE && sets == null && needs == null)
 }
 
 /**
@@ -135,22 +178,28 @@ fun teamWeather(others: List<Member>): List<FieldKind> {
  * one ("Your Cloud Nine cancels its rain"), and a setter whose weather fights the team's own ("Rain and sun setters fight each other").
  */
 private fun weatherFit(data: GameData, others: List<Member>, pick: Member): Pair<Reason, Double>? {
+    if (pick.weatherNeutral) return null
     fun abilityName(id: String?) = id?.let { data.abilitiesById[it]?.name } ?: "Cloud Nine"
-    val weather = teamWeather(others)
-    if (pick.ability in WEATHER_NEGATE && weather.isNotEmpty()) {
-        return Reason("fit:negate", "${abilityName(pick.ability)} cancels your ${weather.first().label}", 0.0, Tone.BAD) to WEATHER_CANCEL_RANK
+    if (pick.ability in WEATHER_NEGATE) {
+        val weather = teamWeather(others)
+        if (weather.isNotEmpty()) return Reason("fit:negate", "${abilityName(pick.ability)} cancels your ${weather.first().label}", 0.0, Tone.BAD) to WEATHER_CANCEL_RANK
     }
-    val sets = FIELD_SETTER_ABILITIES[pick.ability]?.takeIf { it.weather }
-    val needs = FIELD_USER_ABILITIES[pick.ability]?.takeIf { (f, w) -> f.weather && w >= 1.0 }?.first
-    val own = sets ?: needs
+    val sets = pick.fitPart.sets
+    val own = sets ?: pick.fitPart.needs ?: return null
     val negator = others.firstOrNull { it.ability in WEATHER_NEGATE }
-    if (own != null && negator != null) {
+    if (negator != null) {
         return Reason("fit:negated", "Your ${abilityName(negator.ability)} cancels its ${own.label}", 0.0, Tone.WARN) to WEATHER_FIGHT_RANK
     }
-    val rival = others.mapNotNull { m -> FIELD_SETTER_ABILITIES[m.ability]?.takeIf { it.weather && it != sets } }.firstOrNull()
+    val rival = others.firstNotNullOfOrNull { m -> m.fitPart.sets?.takeIf { it != sets } }
     if (sets != null && rival != null) return Reason("fit:weather", weatherFightText(rival, sets), 0.0, Tone.BAD) to WEATHER_FIGHT_RANK
     return null
 }
+
+/**
+ * No weather note can touch it: no Cloud Nine or Air Lock, and its ability neither sets nor needs a weather. Its [pickFit] rank then
+ * reads only the plan, so the Best 6 search keeps one per plan.
+ */
+val Member.weatherNeutral: Boolean get() = fitPart.neutral
 
 /** "Rain and sun setters fight each other": the team's weather first. Also the grade's line for two weathers. */
 fun weatherFightText(vararg kinds: FieldKind): String =
