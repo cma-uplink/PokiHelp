@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0
+
+- Best 6 and Build around a Pokémon pick a team that plays one way: a slow anchor gets a Trick Room team with setters and slow partners, a fast one gets a Tailwind team. A fast member only stays on a Trick Room team as the plan for when Trick Room ends, or with an Iron Ball that halves its Speed.
+- Weather teams keep their weather: no Cloud Nine or Air Lock, and no setter of a rival weather.
+- Each member's reasons say when its Speed is why it is there ("Slow: moves first under Trick Room"), on the result and on the share card. The "Other picks" for a Trick Room team fit Trick Room too.
+- Slow Start counts as half Speed until a partner removes it.
+
 ## 0.32.0
 
 - Items show the game's own item icons (loaded from Pokémon Showdown like the sprites), so a Life Orb looks like a Life Orb. The app's own drawings stand in while offline before the icons first load.
