@@ -64,9 +64,12 @@ class ItemNaturePickerTest {
     }
 
     // Gate finding: at 360 dp x 1.3 the line wrapped and left "→" at a line end; it shrinks to the caption size, then ends in "…".
+    // Every row shares one size (commonLineSize), so a long row such as Careful no longer looks smaller than the rest.
     @Test fun theStatChangeLineStaysOnOneLine() {
-        val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/NaturePicker.kt").readText()
-        assertTrue("FitText(d.joinToString(\" · \", transform = ::deltaText), t.numberDense)" in src)
+        val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/NaturePicker.kt").readText().replace("\r\n", "\n")
+        assertTrue("style = t.numberDense.copy(fontSize = lineSize), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis" in src)
+        assertTrue("commonLineSize(lines, t0.numberDense.fontSize.value, t0.caption.fontSize.value)" in src)
+        assertFalse("FitText(" in src) // no row shrinks on its own any more
     }
 
     @Test fun aSlowPokemonOnATrickRoomTeamIsAMember() {
