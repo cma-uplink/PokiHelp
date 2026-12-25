@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
@@ -19,14 +20,31 @@ enum class FixKind(val label: String) { MOVE("Change a move"), ITEM("Change item
  */
 data class GapFix(val kind: FixKind, val line: String, val why: String, val gain: Double, val change: Change)
 
-/** One real gap: a one-line [title] ("Weak to Fairy: 4 of 6"), how much it costs the team score ([severity]) and up to 3 fixes. */
-data class TeamGap(val key: String, val title: String, val severity: Double, val fixes: List<GapFix>)
+/** How far Check gaps got with one gap: its own fixes (move, item, ability, nature) not looked for yet, its swaps not looked for yet, or done. */
+enum class GapStage { OWN, SWAPS, DONE }
 
-/** Check gaps' answer: the team score now, the gaps most serious first (none: the team has no big gap), and whether time ran out. */
-data class GapReport(val before: Double, val gaps: List<TeamGap>, val timedOut: Boolean = false)
+/**
+ * One real gap: a one-line [title] ("Weak to Fairy: 4 of 6"), how much it costs the team score ([severity]), up to 3 fixes and how far
+ * the search for them got ([stage]). [why]: when the search is done and found no fix, one sentence on why ("None of your six learns
+ * Fake Out."); null when the gap has no words of its own.
+ */
+data class TeamGap(
+    val key: String, val title: String, val severity: Double, val fixes: List<GapFix>,
+    val stage: GapStage = GapStage.DONE, val why: String? = null,
+)
 
-/** Check gaps runs at most this long (wall clock); CheckGapsTest measures the JVM time. */
+/**
+ * Check gaps' answer: the team score now, the gaps most serious first (none: the team has no big gap), and whether time ran out.
+ * [searching]: some gap is not done yet (out of time, or only its own fixes were asked for).
+ */
+data class GapReport(val before: Double, val gaps: List<TeamGap>, val timedOut: Boolean = false) {
+    val searching: Boolean get() = gaps.any { it.stage != GapStage.DONE }
+}
+
+/** Own fixes (move, item, ability, nature) run at most this long (wall clock); the sheet shows them, then looks for swaps. */
 const val GAP_BUDGET_MS = 2500L
+/** The whole check, swaps included, runs at most about this long; "Check again" gets this much more. CheckGapsTest measures the JVM time. */
+const val GAP_TOTAL_MS = 8000L
 /** Gaps shown at most, most serious first. */
 const val MAX_GAPS = 6
 /** Fixes shown per gap at most. */
@@ -39,7 +57,7 @@ private const val MIN_FIX_GAIN = 0.05
 private const val MOVES_PER_MEMBER = 6
 /** Move changes per gap scored in full (12 duels each), best first by the cheap cut. */
 private const val FULL_MOVES_PER_GAP = 5
-/** Members whose swap is tried: the weakest ones. */
+/** Members whose swap is tried for any gap: the weakest ones. A weak spot or a threat also tries the members it is about. */
 private const val SWAP_SLOTS = 2
 /** Severity of a speed-plan clash (too fast for Trick Room, a weather fight) and of a member not slowed for Trick Room. */
 private const val CLASH_SEVERITY = 2.0
@@ -61,17 +79,56 @@ private class GapTimeUp : RuntimeException(null, null, false, false)
  * the team score rises, that each really close or shrink it: a move ([FitRules]: learnable, on its side, no new rule break), the item,
  * the ability, the nature; a swap ([partners], as Improve team) only when fewer than three of those exist, and only with time left.
  * Kept move places never change; the [anchor]'s slot (a "Built around" team) is never swapped out. Team rules ([improveClash]) hold.
+ * Both steps in one budget; the sheet runs them one after the other with [GapCheck].
  */
-fun checkGaps(brain: TeamBrain, slots: List<TeamSlot>, anchor: String? = null, budgetMs: Long = GAP_BUDGET_MS, checkCancel: () -> Unit = {}): GapReport {
-    val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
-    val b = brain as? DefaultTeamBrain ?: return GapReport(brain.score(team).total, emptyList())
-    return GapSearch(b, team, anchor, budgetMs, checkCancel).run()
+fun checkGaps(brain: TeamBrain, slots: List<TeamSlot>, anchor: String? = null, budgetMs: Long = GAP_TOTAL_MS, checkCancel: () -> Unit = {}): GapReport =
+    GapCheck.fresh(brain, slots, anchor).swaps(budgetMs, checkCancel)
+
+/**
+ * One team's Check gaps in two steps that share their caches (owner 2026-12-25): [own] finds the gaps and their own fixes, [swaps]
+ * then looks for swaps where a gap has fewer than [FIXES_PER_GAP] (finishing the own fixes first if [own] ran out of time). Each step
+ * stops at its budget and the next call carries on where it stopped, so "Check again" is quick. [of] keeps the last few checks for
+ * the same brain, so reopening the sheet or undoing a fix gives the answer at once. Calls on one check run one at a time.
+ */
+class GapCheck private constructor(private val brain: TeamBrain, private val team: List<TeamSlot>, private val anchor: String?) {
+    private val search: GapSearch? by lazy { (brain as? DefaultTeamBrain)?.let { GapSearch(it, team, anchor) } }
+
+    /** The gaps and their own fixes; a gap that may still get a swap is [GapStage.SWAPS]. */
+    fun own(budgetMs: Long = GAP_BUDGET_MS, checkCancel: () -> Unit = {}): GapReport = run(false, budgetMs, checkCancel)
+
+    /** The own fixes still missing, then the swaps. */
+    fun swaps(budgetMs: Long = GAP_TOTAL_MS, checkCancel: () -> Unit = {}): GapReport = run(true, budgetMs, checkCancel)
+
+    private fun run(swaps: Boolean, budgetMs: Long, checkCancel: () -> Unit): GapReport =
+        search?.run(swaps, budgetMs, checkCancel) ?: GapReport(brain.score(team).total, emptyList())
+
+    companion object {
+        /** Checks kept, most recent last. */
+        private const val KEPT = 4
+        private val recent = LinkedHashMap<Pair<List<TeamSlot>, String?>, GapCheck>()
+
+        private fun padded(slots: List<TeamSlot>) = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
+
+        /** The check for this team, kept from before when the brain is the same (a new brain drops the old ones). */
+        fun of(brain: TeamBrain, slots: List<TeamSlot>, anchor: String? = null): GapCheck = synchronized(recent) {
+            val team = padded(slots)
+            recent.values.removeAll { it.brain !== brain }
+            val key = team to anchor
+            val check = recent.remove(key) ?: GapCheck(brain, team, anchor)
+            recent[key] = check
+            while (recent.size > KEPT) recent.remove(recent.keys.first())
+            check
+        }
+
+        /** A check of its own: nothing shared but the brain's own caches. */
+        fun fresh(brain: TeamBrain, slots: List<TeamSlot>, anchor: String? = null) = GapCheck(brain, padded(slots), anchor)
+    }
 }
 
 /** A changed team as a fix check reads it: the slots, the members (the changed one may lack its duels) and the score. */
 private class Eval(val slots: List<TeamSlot>, val members: List<Member>, val score: TeamScore)
 
-private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anchor: String?, budgetMs: Long, val checkCancel: () -> Unit) {
+private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anchor: String?) {
     val data = b.data
     val score = b.score(team)
     val before = score.total
@@ -81,8 +138,9 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     val rules: Map<Int, FitRules> = filled.mapNotNull { i -> b.fitRules(team, i)?.let { i to it } }.toMap()
     val frozen = anchorSlot(data, team, anchor)
     val trickRoom = ms.any { Role.TRICK_ROOM in it.roles }
-    private val deadline = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
-    var timedOut = false
+    /** The running step's clock and cancel check ([run] sets them). */
+    private var deadline = 0L
+    private var checkCancel: () -> Unit = {}
 
     fun tick() { checkCancel(); if (System.nanoTime() > deadline) throw GapTimeUp() }
     fun with(i: Int, s: TeamSlot) = team.toMutableList().also { it[i] = s }
@@ -123,7 +181,9 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     /**
      * One gap as found. [fixed] tells whether a changed team closes or shrinks it; [cheapFixed] is the same check on a cheap [Eval]
      * when it can tell (null: only a full score can, as for a threat). [moveFits] picks the moves worth trying for it; [moveFirst]
-     * ranks move changes before the full score (default: the cheap gain).
+     * ranks move changes before the full score (default: the cheap gain). [swapFrom]: members a swap is tried for besides the weakest
+     * (the ones weak to the type, the ones that lose to the threat); [swapKeep] keeps the partners for them that can help (not weak to
+     * it, better against it). [explain]: the sentence shown when the gap gets no fix.
      */
     inner class Gap(
         val key: String, val title: String, val severity: Double,
@@ -137,7 +197,13 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val slots: Set<Int>? = null, // only these members' changes count (a speed-plan problem is one member's)
         val minGain: Double = MIN_FIX_GAIN, // a slower nature for Trick Room may only hold the score: the duels may not tell
         val swaps: Boolean = true,
-    )
+        val swapFrom: List<Int> = emptyList(),
+        val swapKeep: ((Int, Member) -> Boolean)? = null,
+        val explain: (Gap) -> String? = { null },
+    ) {
+        /** Members with a legal move change for this gap (some came up, none raised the score): read by [explain]. */
+        val fitting = HashSet<Int>()
+    }
 
     fun gaps(): List<Gap> = buildList {
         val n = ms.size
@@ -150,7 +216,9 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
             val penalty = b.scorer.typePenalty(ms, t)
             add(Gap("weak:$type", "Weak to $type: $weak of $n", maxOf(cost, 1.0), fixed = { e ->
                 b.scorer.typeNet(e.members, t).second < weak || b.scorer.typePenalty(e.members, t) < penalty
-            }, items = { i -> listOfNotNull(RESIST_BERRY[type]?.takeIf { (members[i]?.takes?.get(t) ?: 0.0) > 1.0 }) }))
+            }, items = { i -> listOfNotNull(RESIST_BERRY[type]?.takeIf { (members[i]?.takes?.get(t) ?: 0.0) > 1.0 }) },
+                swapFrom = filled.filter { members[it]!!.takes[t] > 1.0 }, swapKeep = { _, m -> m.takes[t] <= 1.0 },
+                explain = { weakSpotWhy(b, team, type) }))
         }
         // Threats with no answer, or one.
         score.parts.firstOrNull { it.part == Part.THREATS }?.reasons.orEmpty().filter { it.points < 0 }.forEach { r ->
@@ -158,6 +226,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
             val k = b.threats.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@forEach
             val threat = b.threats[k]
             val had = answers(ms, k)
+            fun cell(i: Int) = members[i]!!.cellsOn(ms, trickRoom, b.doubles).getOrElse(k) { 0.0 }
             val title = when {
                 r.key.endsWith(":0") -> "No answer to ${threat.name}"
                 r.text.startsWith("Thin") -> "Thin answers to ${threat.name}"
@@ -171,26 +240,31 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                     val m = bare(s) ?: return@Gap null
                     val d = duel(data, m, threat, b.doubles)
                     val now = if (trickRoom && m.slow) d.trValue else d.value
-                    val was = members[i]!!.cellsOn(ms, trickRoom, b.doubles).getOrElse(k) { 0.0 }
+                    val was = cell(i)
                     if (now > was) now - was else null
-                }, natures = true))
+                },
+                natures = true,
+                // The members that do worst against it, swapped for partners that do better.
+                swapFrom = filled.sortedBy(::cell).take(SWAP_SLOTS + 1),
+                swapKeep = { i, m -> (if (trickRoom && m.slow) m.cellsTr else m.cells).getOrElse(k) { 0.0 } > cell(i) }))
         }
         // Missing jobs.
-        fun job(p: Part, key: String, title: String, why: String, fits: (Move) -> Boolean, natures: Boolean = false) {
+        fun job(p: Part, key: String, title: String, why: String, fits: (Move) -> Boolean, natures: Boolean = false, explain: (Gap) -> String? = { null }) {
             val was = part(score, p)
             val lost = b.scorer.max(p) - was
             if (lost < MIN_SEVERITY) return
             add(Gap(key, title, lost, fixed = { e -> part(e.score, p) > was + 1e-9 }, moveFits = { _, m -> fits(m) },
-                moveWhy = { _, m -> why.ifEmpty { "adds ${m.name}" } }, natures = natures))
+                moveWhy = { _, m -> why.ifEmpty { "adds ${m.name}" } }, natures = natures, explain = explain))
         }
         fun firstBad(p: Part) = score.parts.firstOrNull { it.part == p }?.reasons?.firstOrNull { it.points < 0 }?.text
-        job(Part.FAKE_OUT, "fakeout", "No Fake Out", "brings Fake Out", { it.id == FAKE_OUT })
+        job(Part.FAKE_OUT, "fakeout", "No Fake Out", "brings Fake Out", { it.id == FAKE_OUT }, explain = { g -> learnsWhy(data, team, listOf(FAKE_OUT), g.fitting) })
         job(Part.SPEED_CONTROL, "speed", firstBad(Part.SPEED_CONTROL) ?: "Little speed control", "", { m ->
             val k = MoveKinds.of(m)
             MoveKind.SPEED_CONTROL in k || MoveKind.TRICK_ROOM in k || MoveKind.TAILWIND in k
         }, natures = true)
-        job(Part.INTIMIDATE, "intimidate", "No Intimidate", "", { false })
-        job(Part.REDIRECTION, "redirect", firstBad(Part.REDIRECTION) ?: "No redirection", "brings redirection", { it.id in REDIRECT_MOVES })
+        job(Part.INTIMIDATE, "intimidate", "No Intimidate", "", { false }, explain = { intimidateWhy(data, team) })
+        job(Part.REDIRECTION, "redirect", firstBad(Part.REDIRECTION) ?: "No redirection", "brings redirection", { it.id in REDIRECT_MOVES },
+            explain = { g -> learnsWhy(data, team, REDIRECT_MOVES, g.fitting) })
         job(Part.PROTECT, "protect", firstBad(Part.PROTECT) ?: "Few can Protect", "adds Protect", { it.id in PROTECT_MOVES })
         // Offense holes.
         val holes = score.parts.firstOrNull { it.part == Part.COVERAGE }?.reasons.orEmpty()
@@ -242,13 +316,17 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 val species = data.speciesById[s.speciesId] ?: continue
                 val needs = b.builds.needs(ms.filter { it !== members[i] })
                 // A move on the set's own side: a special set (Timid Draco Meteor, Hurricane) gets no physical attack, and the other way.
+                // Fake Out fits any set ([FitRules.onSide]): its flinch is the point, not its damage.
                 val kinds = s.moves.mapNotNull { id -> id?.let(data.movesById::get)?.category?.takeIf { it != "Status" } }.toSet()
-                val pool = b.builds.learnable(species).filter { it.id !in s.moves && r.moveAllowed(it) && fits(i, it) && (it.category == "Status" || kinds.size != 1 || it.category in kinds) }
+                val pool = b.builds.learnable(species).filter {
+                    it.id !in s.moves && r.moveAllowed(it) && fits(i, it) && (it.category == "Status" || it.id == FAKE_OUT || kinds.size != 1 || it.category in kinds)
+                }
                     .map { it to b.builds.valueOnSlot(s, it, needs) }.sortedByDescending { it.second }.take(MOVES_PER_MEMBER).map { it.first }
                 for (m in pool) for (p in s.moves.indices) {
                     if (p in s.keep) continue
                     val next = s.copy(moves = s.moves.toMutableList().also { it[p] = m.id })
                     if (!ruleOk(i, next) || improveClash(data, with(i, next), team) != null) continue
+                    g.fitting += i
                     tick()
                     val rank = g.moveFirst?.invoke(i, next) ?: cheap(i, next)?.let { e ->
                         if (g.cheapFixed?.invoke(e) == false) null else cheapGain(i, e).takeIf { it > MIN_FIX_GAIN }
@@ -294,19 +372,41 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         if (gain <= g.minGain || !g.fixed(e)) null else f to gain
     }.sortedByDescending { it.second }.distinctBy { it.first.slot to it.first.next }
 
-    val swaps: List<Pair<Int, TeamSlot>> by lazy {
-        val order = filled.filter { it != frozen && team[it].keep.isEmpty() }.sortedBy { contribution(b, team, it, before) }.take(SWAP_SLOTS)
-        order.flatMap { i -> partners(b, team, i, ::tick).map { i to it } }
+    /** Members a swap may take out: never the anchor, never one with kept moves. */
+    val open = filled.filter { it != frozen && team[it].keep.isEmpty() }
+
+    /** How much the team score drops without member [i], cached: the cheapest cuts are swapped first. */
+    private val worthCache = HashMap<Int, Double>()
+    fun worth(i: Int) = worthCache.getOrPut(i) { tick(); contribution(b, team, i, before) }
+
+    /** Partners for slot [i], cached: the generic ones (any gap), or [g]'s own ones for a member it is about ([Gap.swapKeep]). */
+    private val partnerCache = HashMap<Pair<String, Int>, List<TeamSlot>>()
+    fun partnersFor(g: Gap, i: Int): List<TeamSlot> {
+        val keep = g.swapKeep?.takeIf { i in g.swapFrom }
+        return partnerCache.getOrPut((if (keep == null) "" else g.key) to i) {
+            partners(b, team, i, ::tick) { m -> keep?.invoke(i, m) ?: true }
+        }
     }
 
-    /** Swaps for [g] (the last resort), best first. */
-    fun swapFixes(g: Gap): List<Pair<Option, Double>> = if (!g.swaps) emptyList() else swaps.filter { (i, _) -> g.slots == null || i in g.slots }.mapNotNull { (i, s) ->
-        if (improveClash(data, with(i, s), team) != null) return@mapNotNull null
+    /**
+     * Swaps for [g] (the last resort), best first: for the weakest members, the members [g] is about ([Gap.swapFrom]) or a speed-plan
+     * problem's own member, cheapest cut first. A swap the cheap check already rules out is never scored in full.
+     */
+    fun swapFixes(g: Gap): List<Pair<Option, Double>> {
+        if (!g.swaps) return emptyList()
+        val from = if (g.slots != null) open.filter { it in g.slots } else (g.swapFrom.filter { it in open } + open.sortedBy(::worth).take(SWAP_SLOTS)).distinct()
+        return from.sortedBy(::worth).flatMap { i -> partnersFor(g, i).mapNotNull { s -> swapOption(g, i, s) } }
+            .sortedByDescending { it.second }.distinctBy { it.first.next.speciesId }
+    }
+
+    fun swapOption(g: Gap, i: Int, s: TeamSlot): Pair<Option, Double>? {
+        if (improveClash(data, with(i, s), team) != null) return null
+        g.cheapFixed?.let { closes -> tick(); cheap(i, s)?.let { if (!closes(it)) return null } }
         val e = full(i, s)
         val gain = e.score.total - before
         val why = if (g.key.startsWith("plan:")) "${displayName(data, s.speciesId!!)} fits your speed plan" else ""
-        if (gain <= MIN_FIX_GAIN || !g.fixed(e)) null else Option(FixKind.SWAP, i, s, why) to gain
-    }.sortedByDescending { it.second }.distinctBy { it.first.next.speciesId }
+        return if (gain <= MIN_FIX_GAIN || !g.fixed(e)) null else Option(FixKind.SWAP, i, s, why) to gain
+    }
 
     /** "hits Fairy super effectively; Garchomp keeps its Ground and Dragon STAB": the gap's own words, then the STAB it keeps. */
     fun moveWhy(g: Gap, i: Int, m: Move, place: Int, next: TeamSlot): String {
@@ -367,24 +467,115 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         else -> ""
     }
 
-    fun run(): GapReport {
-        if (filled.isEmpty()) return GapReport(before, emptyList())
-        val found = gaps().filter { it.severity >= MIN_SEVERITY }.sortedByDescending { it.severity }.take(MAX_GAPS)
-        val fixes = HashMap<String, List<GapFix>>()
-        // A change shows once, under the most serious gap it fixes: the next gap gets its own rows or none.
-        val shown = HashSet<Pair<Int, TeamSlot>>()
-        fun take(g: Gap, ranked: List<Pair<Option, Double>>, room: Int) = ranked.filter { (f, _) -> (f.slot to f.next) !in shown }.take(room)
-            .map { (f, gain) -> shown += f.slot to f.next; fix(g, f.kind, f.slot, f.next, f.why, gain) }
+    val found: List<Gap> by lazy {
+        if (filled.isEmpty()) emptyList() else gaps().filter { it.severity >= MIN_SEVERITY }.sortedByDescending { it.severity }.take(MAX_GAPS)
+    }
+    private val fixes = HashMap<String, List<GapFix>>()
+    /** A change shows once, under the most serious gap it fixes (its line kept): the next gap gets its own rows or none. */
+    private val shown = HashMap<Pair<Int, TeamSlot>, String>()
+    /** A gap's best fix that already shows under a more serious gap: its line. */
+    private val shownAbove = HashMap<String, String>()
+    private val ownDone = HashSet<String>()
+    private val swapsDone = HashSet<String>()
+
+    fun take(g: Gap, ranked: List<Pair<Option, Double>>, room: Int): List<GapFix> {
+        ranked.firstOrNull { (f, _) -> (f.slot to f.next) in shown }?.let { (f, _) -> shownAbove.putIfAbsent(g.key, shown.getValue(f.slot to f.next)) }
+        return ranked.filter { (f, _) -> (f.slot to f.next) !in shown }.take(room)
+            .map { (f, gain) -> fix(g, f.kind, f.slot, f.next, f.why, gain).also { shown[f.slot to f.next] = it.line } }
+    }
+
+    /** No fix of its own: the one above that helps here too ("Baxcalibur → Tinkaton above also helps here."), else the gap's own words. */
+    fun noFixWhy(g: Gap): String? = shownAbove[g.key]?.let { "$it above also helps here." } ?: g.explain(g)
+
+    /**
+     * One step within [budgetMs]: the own fixes of every gap not done yet, then with [swapsToo] the swaps where a gap has fewer than
+     * [FIXES_PER_GAP]. Gaps are done in order, most serious first, and a gap's rows are set only once its step is complete, so a step
+     * cut short by the clock or [checkCancel] leaves nothing half done: the next call does it again from the caches.
+     */
+    @Synchronized
+    fun run(swapsToo: Boolean, budgetMs: Long, checkCancel: () -> Unit): GapReport {
+        this.checkCancel = checkCancel
+        deadline = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
+        var timedOut = false
         try {
             // Own fixes for every gap first, so each gap has its rows even when the swaps run out of time.
-            for (g in found) fixes[g.key] = take(g, ownFixes(g), FIXES_PER_GAP)
-            for (g in found) {
+            for (g in found) if (g.key !in ownDone) {
+                fixes[g.key] = take(g, ownFixes(g), FIXES_PER_GAP)
+                ownDone += g.key
+            }
+            if (swapsToo) for (g in found) if (g.key !in swapsDone) {
                 val have = fixes[g.key].orEmpty()
                 if (have.size < FIXES_PER_GAP) fixes[g.key] = have + take(g, swapFixes(g), FIXES_PER_GAP - have.size)
+                swapsDone += g.key
             }
         } catch (_: GapTimeUp) {
             timedOut = true
         }
-        return GapReport(before, found.map { TeamGap(it.key, it.title, it.severity, fixes[it.key].orEmpty()) }, timedOut)
+        return GapReport(before, found.map { g ->
+            val rows = fixes[g.key].orEmpty()
+            val stage = when {
+                g.key !in ownDone -> GapStage.OWN
+                g.key in swapsDone || !g.swaps || rows.size >= FIXES_PER_GAP -> GapStage.DONE
+                else -> GapStage.SWAPS
+            }
+            TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null)
+        }, timedOut)
     }
+}
+
+/** "Garchomp", "Garchomp and Salamence", "Garchomp, Salamence and Regidrago" ([last]: "or" for a choice). */
+internal fun wordList(items: List<String>, last: String = "and"): String = when (items.size) {
+    0 -> ""
+    1 -> items[0]
+    else -> items.dropLast(1).joinToString(", ") + " $last " + items.last()
+}
+
+/** "six" for a full team. */
+private fun teamCount(n: Int) = listOf("zero", "one", "two", "three", "four", "five", "six").getOrElse(n) { n.toString() }
+
+/**
+ * Why a weak spot has no fix, in one sentence: who is weak, who resists it (or none) and the types that would take it, from the
+ * type chart. "Garchomp, Salamence, Regidrago and Baxcalibur are weak to Dragon and none resists it; a Steel or Fairy type would take it."
+ */
+internal fun weakSpotWhy(b: DefaultTeamBrain, team: List<TeamSlot>, type: String): String {
+    val t = ALL_TYPES.indexOf(type)
+    val named = team.mapNotNull { s -> b.member(s)?.let { displayName(b.data, s.speciesId!!) to it.takes[t] } }
+    val weak = named.filter { it.second > 1.0 }.map { it.first }
+    val resist = named.filter { it.second < 1.0 }.map { it.first }
+    val takers = ALL_TYPES.filter { b.mult(type, listOf(it)) < 1.0 }
+    val verb = if (weak.size == 1) "is" else "are"
+    val resists = when (resist.size) {
+        0 -> "none resists it"
+        1 -> "only ${resist[0]} resists it"
+        else -> "only ${wordList(resist)} resist it"
+    }
+    val tail = if (takers.isEmpty()) "" else "; a ${wordList(takers, "or")} type would take it"
+    return "${wordList(weak)} $verb weak to $type and $resists$tail."
+}
+
+/**
+ * Why no fix brings one of [moveIds] (Fake Out; Follow Me or Rage Powder), in one sentence: "None of your six learns Fake Out." only
+ * when none of the team can learn it; else who could and that the change doesn't raise the team score ([fitting]: members with a legal
+ * change), or that it doesn't fit their sets. Null when the moves are not in the data.
+ */
+internal fun learnsWhy(data: GameData, team: List<TeamSlot>, moveIds: List<String>, fitting: Set<Int>): String? {
+    val moves = wordList(moveIds.mapNotNull { data.movesById[it]?.name }, "or").ifEmpty { return null }
+    val filled = team.indices.filter { team[it].speciesId != null }
+    val learners = filled.filter { i -> data.speciesById[team[i].speciesId]?.learnset?.let { l -> moveIds.any { it in l } } == true }
+    fun names(l: List<Int>) = wordList(l.map { displayName(data, team[it].speciesId!!) })
+    val tried = learners.filter { it in fitting }
+    return when {
+        learners.isEmpty() -> "None of your ${teamCount(filled.size)} learns $moves."
+        tried.isNotEmpty() -> "${names(tried)} could learn $moves, but the change doesn't raise the team score."
+        learners.size == 1 -> "${names(learners)} learns $moves, but it doesn't fit its set."
+        else -> "${names(learners)} learn $moves, but it doesn't fit their sets."
+    }
+}
+
+/** "None of your six can have Intimidate." when that is true; null otherwise (the general line). */
+private fun intimidateWhy(data: GameData, team: List<TeamSlot>): String? {
+    val filled = team.filter { it.speciesId != null }
+    val any = filled.any { s -> data.speciesById[s.speciesId]?.let { "intimidate" in abilityIds(it) } == true }
+    val name = data.abilitiesById["intimidate"]?.name ?: return null
+    return if (any) null else "None of your ${teamCount(filled.size)} can have $name."
 }
