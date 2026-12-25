@@ -228,7 +228,7 @@ private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, 
             .semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
         shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp, pressed = pressed,
     ) {
-        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null)
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null, peekable = false)
         else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = Dense.glyphButton)
     }
 }

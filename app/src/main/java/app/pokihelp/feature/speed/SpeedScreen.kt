@@ -525,7 +525,7 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         edge = null,
         rank = { Text("$rank", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) },
-        sprite = { SpriteSlot(s.spriteId, s.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null) },
+        sprite = { SpriteSlot(s.spriteId, s.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null, peekable = false) }, // long press: Compare as You
         name = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
