@@ -29,6 +29,14 @@ class SpritesTest {
         assertEquals(2, Sprites.pixelScale(96, 200))
     }
 
+    @Test fun farigirafShinyGen5IsAPlainCopySoItCountsAsMissing() {
+        assertEquals(false, Sprites.hasGen5Shiny("farigiraf"))
+        assertEquals(true, Sprites.hasGen5Shiny("garchomp"))
+        assertEquals(true, Sprites.isGen5Missing(Sprites.gen5("farigiraf", shiny = true)))
+        assertEquals(false, Sprites.isGen5Missing(Sprites.gen5("farigiraf", shiny = false)))
+        assertEquals(false, Sprites.isGen5Missing(Sprites.gen5("garchomp", shiny = true)))
+    }
+
     @Test fun missingGen5Set() {
         val u = Sprites.gen5("mega-z-test", shiny = false)
         assertEquals(false, Sprites.isGen5Missing(u))

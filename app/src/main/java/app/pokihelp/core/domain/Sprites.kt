@@ -14,6 +14,14 @@ object Sprites {
     private val HOME_PLACEHOLDERS = setOf("floette-eternal")
     fun hasHome(spriteId: String): Boolean = spriteId !in HOME_PLACEHOLDERS
 
+    /**
+     * Showdown's gen5-shiny file for these is a byte copy of the plain gen5 one (farigiraf: both MD5 3cc58b24...), so a shiny
+     * slot would show the plain colours. Their ani-shiny and HOME shiny pictures are real. Checked against every sprite id on
+     * 2026-12-24; drop an id once it's fixed.
+     */
+    private val GEN5_SHINY_COPIES = setOf("farigiraf")
+    fun hasGen5Shiny(spriteId: String): Boolean = spriteId !in GEN5_SHINY_COPIES
+
     /** Largest whole-number scale of a [sourcePx] sprite that fits [boxPx]; never below 1 (a smaller box just crops the empty margin). */
     fun integerScale(sourcePx: Int, boxPx: Int): Int = (boxPx / sourcePx).coerceAtLeast(1)
 
@@ -25,7 +33,11 @@ object Sprites {
 
     /** Gen5 and ani URLs that answered 404 (new Champions forms) and until when, so lists don't re-request them on every scroll-back. */
     private val missingUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    fun isGen5Missing(url: String, now: Long = System.currentTimeMillis()): Boolean = (missingUntil[url] ?: 0L) > now
+    fun isGen5Missing(url: String, now: Long = System.currentTimeMillis()): Boolean = (missingUntil[url] ?: 0L) > now || isShinyCopy(url)
+
+    /** A gen5-shiny URL whose file is the plain sprite ([hasGen5Shiny] false): always missing, so the slot shows a real shiny picture. */
+    private fun isShinyCopy(url: String): Boolean =
+        url.startsWith("$BASE/gen5-shiny/") && !hasGen5Shiny(url.substringAfterLast('/').substringBeforeLast('.'))
     fun markGen5Missing(url: String, until: Long = System.currentTimeMillis() + LIVE_404_MS) { missingUntil.merge(url, until, ::maxOf) }
     fun clearGen5Missing(url: String) { missingUntil.remove(url) }
 

@@ -114,7 +114,9 @@ fun SpriteSlot(
         // 404s are remembered for gen5 and ani only: the HOME picture is asked for wherever one shows.
         if ((e.result.throwable as? HttpException)?.response?.code != 404) passing = true else if (!url.startsWith("${Sprites.BASE}/home")) Sprites.markGen5Missing(url)
     }
-    var stage by remember(ownUrl, attempt) { mutableIntStateOf(standInStage(base != null, ownUrl?.let(Sprites::isGen5Missing) == true, aniUrl?.let(Sprites::isGen5Missing) == true)) }
+    // A shiny form whose gen5-shiny file is only the plain sprite (Sprites.hasGen5Shiny) stands in with its own ani-shiny still.
+    val shinyCopy = shiny && spriteId != null && !Sprites.hasGen5Shiny(spriteId)
+    var stage by remember(ownUrl, attempt) { mutableIntStateOf(standInStage(base != null || shinyCopy, ownUrl?.let(Sprites::isGen5Missing) == true, aniUrl?.let(Sprites::isGen5Missing) == true)) }
     val ownFailed = { stage = standInStage(true, gen5Missing = true, aniMissing = aniUrl?.let(Sprites::isGen5Missing) == true) }
     val id = if (stage == STAGE_BASE && base != null) base else spriteId
     val url = id?.let { Sprites.gen5(it, shiny) }
@@ -148,7 +150,7 @@ fun SpriteSlot(
         Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).then(clip), contentAlignment = Alignment.BottomCenter) {
             if (spriteId == null || id == null || url == null) { silhouette(); return@Box }
             if (stage == STAGE_ANI && aniUrl != null) {
-                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, loading = silhouette, onError = { failed(aniUrl, it); stage = STAGE_BASE }) }
+                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, loading = silhouette, onError = { failed(aniUrl, it); stage = if (base != null) STAGE_BASE else STAGE_OWN }) }
                 return@Box
             }
             val homeUrl = Sprites.home(id, shiny)

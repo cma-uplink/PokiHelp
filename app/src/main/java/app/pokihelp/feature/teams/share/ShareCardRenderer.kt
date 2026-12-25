@@ -121,7 +121,7 @@ private fun drawQr(c: Canvas, p: Paint, q: CardOp.Qr) {
 
 /** The files a card asks for, in order: gen5, then HOME when there is one (the shiny folders for a shiny slot). */
 internal fun shareSpriteUrls(spriteId: String, shiny: Boolean): List<String> =
-    listOf(Sprites.gen5(spriteId, shiny)) + if (Sprites.hasHome(spriteId)) listOf(Sprites.home(spriteId, shiny)) else emptyList()
+    listOfNotNull(Sprites.gen5(spriteId, shiny).takeUnless { shiny && !Sprites.hasGen5Shiny(spriteId) }) + if (Sprites.hasHome(spriteId)) listOf(Sprites.home(spriteId, shiny)) else emptyList()
 
 /** Shiny files first; when they fail (offline, 404) the plain ones, so the card never falls back to the silhouette for a shiny slot. */
 internal fun shareSpriteTries(spriteId: String, shiny: Boolean): List<String> =
