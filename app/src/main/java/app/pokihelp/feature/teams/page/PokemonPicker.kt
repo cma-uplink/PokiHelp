@@ -191,15 +191,21 @@ internal fun PokemonPicker(
         if (brain != null && scoreKey != null) (value as? Load.Ready)?.let { PickerScores.cacheFor(brain).put(scoreKey, it.value) }
         fitsDone = brain != null
     }
-    // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.
+    // Each pass that finishes takes over the order, scrolled or not (see below).
     var fitsShown by remember { mutableStateOf(cached) }
     val fitsReady = (fits as? Load.Ready)?.value
     // Only a finger on the list counts as scrolled: when the order changes, the list keeps its top row in place, which would
     // otherwise carry the view halfway down (the row that was first is now below the best picks).
     var touched by remember { mutableStateOf(false) }
     LaunchedEffect(list) { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) touched = true } }
+    // The owner (2026-12-25): "Fits my team" always reads highest points first, so a finished pass takes over the order at once,
+    // even when the list was scrolled during the quick pass; the list then goes back to its top, where the best rows now are.
     LaunchedEffect(fitsReady) {
-        if (fitsReady != null && !touched) fitsShown = fitsReady
+        if (takesFitsOrder(fitsShown, fitsReady)) {
+            val wasScrolled = touched
+            fitsShown = fitsReady
+            if (wasScrolled) { touched = false; list.scrollToItem(0) }
+        }
     }
     val fitsScoring = fitsStillScoring(fits, fitsDone)
 
@@ -272,7 +278,7 @@ internal fun PokemonPicker(
                 // B29: in the Fits order, the best three for this slot get their own group at the top; the rest follow under one header.
                 val split = pinnedPickCount(order == PickSort.FITS, fitsShown != null, filterCount + if (query.isBlank()) 0 else 1, rows.size)
                 val row: @Composable (Species) -> Unit = { s ->
-                    // The order waits for a tap while scrolled, but a row's own number shows as soon as it is worked out.
+                    // A quick-pass order shown while scrolled still shows each row's own number as soon as it is worked out.
                     val n = if (order == PickSort.FITS) fitNumberFor(s.id, fitsShown, fitsReady) else numbers[s.id]
                     PickerRow(
                         s, n, s.id in owned, if (counted != null && n == null) missingNote(order) else null, goodShown,
@@ -372,6 +378,9 @@ internal fun pinnedPickCount(fitsOrder: Boolean, scored: Boolean, filters: Int, 
 internal fun fitsStillScoring(fits: Load<*>, done: Boolean): Boolean = fits !is Load.Failed && !done
 
 /** A row's fit number: the one in the order shown, else the newest worked out (the order itself only changes at the top or on "Best fit"). */
+/** Whether a finished "Fits my team" pass ([ready]) should replace the order on screen ([shown]): always, once it is new. */
+internal fun takesFitsOrder(shown: Map<String, PickNumber>?, ready: Map<String, PickNumber>?): Boolean = ready != null && shown !== ready
+
 internal fun fitNumberFor(id: String, shown: Map<String, PickNumber>?, latest: Map<String, PickNumber>?): PickNumber? = shown?.get(id) ?: latest?.get(id)
 
 private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
