@@ -26,7 +26,10 @@ import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.IconMeaning
 
-/** Section header in the eyebrow style (caps) on a PixelCard. */
+/**
+ * Section header in the eyebrow style (caps) on a PixelCard. [footer] (UI audit A4) is the card's quiet last line, under a
+ * hairline: the place for a [DataSourceLine] so the card's answer comes first.
+ */
 @Composable
 fun SectionCard(
     title: String?,
@@ -35,11 +38,16 @@ fun SectionCard(
     trailing: (@Composable () -> Unit)? = null,
     hero: Boolean = false,
     band: Color = Color.Unspecified,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     PixelCard(modifier, kind = if (hero) CardKind.Hero else CardKind.Flat, band = band) {
         if (title != null || trailing != null) HeaderRow(title, icon, Modifier, trailing?.let { t -> { t() } })
         content()
+        if (footer != null) {
+            PixelDivider()
+            footer()
+        }
     }
 }
 

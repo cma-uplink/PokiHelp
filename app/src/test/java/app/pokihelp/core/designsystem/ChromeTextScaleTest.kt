@@ -25,6 +25,7 @@ class ChromeTextScaleTest {
         assertEquals(15f * k, t.label.lineHeight.value, 1e-4f)
         assertEquals(13f * k, t.tag.fontSize.value, 1e-4f)
         assertEquals(15f * k, t.tag.lineHeight.value, 1e-4f)
+        assertEquals(13f * k, t.pixelTag.fontSize.value, 1e-4f)
         assertEquals(d.eyebrow, t.eyebrow) // eyebrow has its own 1.3x rule (eyebrowStyle)
         assertEquals(17f * k, t.title.fontSize.value, 1e-4f)
         assertEquals(22f * k, t.title.lineHeight.value, 1e-4f)
@@ -49,7 +50,7 @@ class ChromeTextScaleTest {
 
     /** Spec F3: tab labels follow the scale to 1.3x; at or below 1.15x the pixel face as written, above it Inter 600 caps. */
     @Test fun tabLabelsSwitchToInterCapsAboveTheChromeCap() {
-        val l = PokiTypography.Default.tag
+        val l = PokiTypography.Default.pixelTag
         for (fs in listOf(1.0f, 1.15f)) {
             val (text, style) = tabLabel(fs, l, "Stats")
             assertEquals("Stats", text)
@@ -65,6 +66,17 @@ class ChromeTextScaleTest {
         assertEquals(l.fontSize.value * 1.3f, tabLabel(2.0f, l, "Stats").second.fontSize.value * 2.0f, 0.01f)
         // A label too long for the pixel face is Inter at every scale.
         assertEquals(AppFont.Body, tabLabel(1.0f, l, "Most used moves").second.fontFamily)
+    }
+
+    /** UI audit A2: the tab row's own tag is the body face, so tabs are the words as written at every scale (no caps). */
+    @Test fun bodyTabLabelsStayAsWritten() {
+        val l = PokiTypography.Default.tag
+        for (fs in listOf(1.0f, 1.15f, 1.3f, 2.0f)) {
+            val (text, style) = tabLabel(fs, l, "Stats")
+            assertEquals("Stats", text)
+            assertEquals(AppFont.Body, style.fontFamily)
+        }
+        assertEquals(l.fontSize.value * 1.3f, tabLabel(2.0f, l, "Stats").second.fontSize.value * 2.0f, 0.01f)
     }
 
     /** Up to the cap the eyebrow is the body face unless [PixelChrome] keeps it pixel; above the cap it is always the body face 600. */

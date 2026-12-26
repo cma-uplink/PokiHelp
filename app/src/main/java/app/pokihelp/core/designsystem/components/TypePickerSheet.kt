@@ -44,6 +44,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.ALL_TYPES
 
 /**
@@ -122,7 +123,7 @@ private fun TypeTile(type: String, on: Boolean, enabled: Boolean, modifier: Modi
 @Composable
 internal fun BoxScope.CheckBadge() = PixelSurface(
     Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp), shape = PixelShapes.c2,
-    color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, role = null, feedback = null,
+    color = MaterialTheme.selection.fill, contentColor = MaterialTheme.selection.content, role = null, feedback = null,
 ) { PixelIcon(PixelIcons.check, null, Modifier.padding(1.dp), size = 14.dp) }
 
 /**
@@ -132,12 +133,14 @@ internal fun BoxScope.CheckBadge() = PixelSurface(
 @Composable
 fun TypeFilterButton(selected: Set<String>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     val on = selected.isNotEmpty()
+    // UI audit A1: a set filter is the selection ink with its notch, not gold.
     PixelSurface(
-        modifier, shape = PixelShapes.c2, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = LocalDenseTokens.current.chipTile,
+        modifier, shape = PixelShapes.c2, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (on) pick.content else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
-        if (on) SelectedEdge(PixelShapes.c2)
+        if (on) SelectedNotch(pick.notch)
         Row(
             // Intrinsic width first: in a lazy or scrolling row the width is unbounded, and a weighted label would get 0dp
             // (one letter per line). Bounded parents still cap it, and then the label wraps at spaces.

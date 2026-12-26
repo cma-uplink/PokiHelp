@@ -54,6 +54,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.WardekoIcons
+import app.pokihelp.core.designsystem.selection
 
 enum class PixelButtonStyle { Primary, Secondary }
 
@@ -73,7 +74,10 @@ fun buttonColors(style: PixelButtonStyle, enabled: Boolean, scheme: ColorScheme,
 internal fun buttonSpokenLabel(spoken: String, enabled: Boolean, disabledReason: String?): String =
     if (!enabled && disabledReason != null) "$spoken. $disabledReason" else spoken
 
-/** The 2dp edge of a gold selection: the ink on gold, so it shows on the fill in both themes. */
+/**
+ * The 2dp edge of a gold selection: the ink on gold, so it shows on the fill in both themes. Kept for screens that still draw a
+ * gold selection; shared controls use the ink selection and [SelectedNotch] (UI audit A1).
+ */
 @Composable
 internal fun BoxScope.SelectedEdge(shape: PixelCornerShape) {
     Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer, shape = shape))
@@ -163,7 +167,9 @@ fun PixelButton(
 }
 
 /**
- * 48dp (Pro 36dp) c4 tile, 24dp glyph, 2dp slab depth (Low). Selected = gold with the 2dp ink edge; the default tile is neutral.
+ * 48dp (Pro 36dp) c4 tile, 24dp glyph, 2dp slab depth (Low). Selected = the selection ink with a corner notch (UI audit A1);
+ * the default tile is neutral. A close or dismiss cross ([PixelIcons.cross]) is drawn as the ink [PixelIcons.close] (A7: red
+ * is only for destructive actions, which are labelled buttons or sheet rows, never a bare cross).
  * [feedback] fires once per click on both the boxed tile and the bar glyph; null when the caller fires its own (a toggle).
  */
 @Composable
@@ -179,22 +185,25 @@ fun PixelIconButton(
     boxed: Boolean = true,
     feedback: Feedback? = Feedback.Tap,
 ) {
+    val glyph = closeGlyph(icon)
+    val pick = MaterialTheme.selection
     if (!boxed) { // the design's "Icon, bar": no tile, the glyph centred in the 48dp target
         val bar = MaterialTheme.colorScheme
         val interaction = remember { MutableInteractionSource() }
         val down = pressed || rememberPixelPressed(interaction)
         // Same Tap the boxed tile gets from PixelSurface: through rememberFeedback, so the Haptics/Sounds settings apply.
         val fire = rememberFeedback()
-        // Selected: the gold fill and 2dp ink edge of the boxed tile. Pressed: the glyph drops by the slab edge, as boxed content does.
+        // Selected: the selection fill and notch of the boxed tile. Pressed: the glyph drops by the slab edge, as boxed content does.
         Box(
             modifier.size(48.dp).clickable(interaction, indication = null, enabled = enabled, role = Role.Button) { feedback?.let(fire); onClick() }
                 .semantics { this.contentDescription = contentDescription; if (selected) this.selected = true }
-                .then(if (selected) Modifier.background(bar.primaryContainer, PixelShapes.c4) else Modifier),
+                .then(if (selected) Modifier.background(pick.fill, PixelShapes.c4) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) SelectedEdge(PixelShapes.c4)
-            val ink = if (!enabled) bar.onSurfaceVariant else if (selected) bar.onPrimaryContainer else LocalContentColor.current
-            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { PixelIcon(icon, null, size = Dense.glyphButton, tint = ink) }
+            if (selected) SelectedNotch(pick.notch)
+            // Disabled bar glyph (UI audit A7, e.g. Undo with nothing to undo): the faint glyph at 38%, no box; a coloured glyph keeps only that alpha.
+            val ink = if (!enabled) bar.onSurface.copy(alpha = 0.38f) else if (selected) pick.content else LocalContentColor.current
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { PixelIcon(glyph, null, size = Dense.glyphButton, tint = ink) }
         }
         return
     }
@@ -202,15 +211,18 @@ fun PixelIconButton(
     PixelSurface(
         // Selected only when it is: an always-set false reads as "not checked" on Back, Close and Clear.
         modifier.semantics { this.contentDescription = contentDescription; if (selected) this.selected = true },
-        shape = PixelShapes.c4, color = if (selected) c.primaryContainer else container,
-        contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
+        shape = PixelShapes.c4, color = if (selected) pick.fill else container,
+        contentColor = if (selected) pick.content else c.onSurface,
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, feedback = feedback,
         tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
-        if (selected) SelectedEdge(PixelShapes.c4)
-        Box(Modifier.align(Alignment.Center)) { PixelIcon(icon, null, size = Dense.glyphButton) }
+        if (selected && enabled) SelectedNotch(pick.notch)
+        Box(Modifier.align(Alignment.Center)) { PixelIcon(glyph, null, size = Dense.glyphButton) }
     }
 }
+
+/** A bare icon button's cross is a dismiss, so it draws as the ink [PixelIcons.close]; every other glyph is unchanged. */
+internal fun closeGlyph(icon: ImageVector): ImageVector = if (icon === PixelIcons.cross) PixelIcons.close else icon
 
 @Composable
 internal fun PixelButtonSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {

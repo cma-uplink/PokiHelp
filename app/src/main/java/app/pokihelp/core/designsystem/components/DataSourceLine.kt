@@ -55,6 +55,35 @@ internal fun sourceTextIsBody(warn: Boolean, open: Boolean, live: Boolean = fals
 val LocalFormatName = staticCompositionLocalOf<String?> { null }
 
 /**
+ * Where a source line sits. [Inline] is the line as it always was, under a control or a card header. [Footer] (UI audit A4/A8)
+ * is the quiet end of a tab or screen: a hairline above, a little air, and the same words, so the answer comes first and the
+ * credit is said once at the bottom. The credit text itself never changes.
+ */
+enum class SourceLineStyle { Inline, Footer }
+
+/** A footer line's chrome: a 1dp outlineVariant hairline and [FOOTER_TOP] of air above the line. */
+internal val FOOTER_TOP = 8.dp
+
+@Composable
+private fun FooterChrome(style: SourceLineStyle, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+    if (style == SourceLineStyle.Inline) { content(modifier); return }
+    Column(modifier.fillMaxWidth().padding(top = FOOTER_TOP)) {
+        PixelDivider()
+        content(Modifier.padding(top = 4.dp))
+    }
+}
+
+/**
+ * [DataSourceLine] as a quiet footer ([SourceLineStyle.Footer]): put it last on a tab or screen, once. Same arguments and
+ * the same words as the inline line.
+ */
+@Composable
+fun DataSourceFooter(
+    source: String, dataRegulation: String?, selectedRegulation: String?, modifier: Modifier = Modifier, url: String? = null,
+    collapsed: String? = null, details: List<String> = emptyList(), label: String? = null, format: String? = LocalFormatName.current,
+) = DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed, details, label, format, style = SourceLineStyle.Footer)
+
+/**
  * The live source block: the credit (underlined) over the format and date, beside the link glyph. The whole block is one link to
  * [BATTLE_DATA_SITE]; TalkBack hears both lines and [BATTLE_DATA_LINK_LABEL].
  */
@@ -87,6 +116,13 @@ internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifi
 fun DataSourceLine(
     source: String, dataRegulation: String?, selectedRegulation: String?, modifier: Modifier = Modifier, url: String? = null,
     collapsed: String? = null, details: List<String> = emptyList(), label: String? = null, format: String? = LocalFormatName.current,
+    style: SourceLineStyle = SourceLineStyle.Inline,
+) = FooterChrome(style, modifier) { m -> SourceLineBody(source, dataRegulation, selectedRegulation, m, url, collapsed, details, label, format) }
+
+@Composable
+private fun SourceLineBody(
+    source: String, dataRegulation: String?, selectedRegulation: String?, modifier: Modifier, url: String?,
+    collapsed: String?, details: List<String>, label: String?, format: String?,
 ) {
     // Live data is the credit link plus its own second line; the separate "Source" link goes (the block is the link).
     liveSourceLines(source, format)?.let { LiveSourceBlock(it, modifier); return }
