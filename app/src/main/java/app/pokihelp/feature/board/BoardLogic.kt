@@ -17,7 +17,9 @@ import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.finalSpeed
-import app.pokihelp.core.domain.pro.priorityOf
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
+import app.pokihelp.core.domain.damage.effectivePriority
+import app.pokihelp.core.domain.damage.isGrounded
 import app.pokihelp.feature.calc.ALLY_ABILITIES
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.FIELD_WIDE_ABILITIES
@@ -100,7 +102,8 @@ fun boardSpeed(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, spo
 /** The bracket [mon]'s picked move goes in: its priority with Prankster, Gale Wings, Triage and Grassy Glide; 0 with no move. */
 fun boardPriority(data: GameData, mon: BoardMon, terrain: Terrain): Int {
     val move = mon.move?.let(data.movesById::get) ?: return 0
-    return priorityOf(move, abilityIn(data, mon), mon.side.hpPercent.toDouble(), terrain)
+    val b = defenderBattler(data, mon.side)
+    return effectivePriority(move, abilityIn(data, mon), mon.side.hpPercent.toDouble(), terrain, isGrounded(b, b.ability, b.item)) // Grassy Glide: grounded users only
 }
 
 /**
@@ -153,7 +156,9 @@ fun boardHits(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, atta
             reflect = field.reflect(t.mine), lightScreen = field.lightScreen(t.mine), friendGuard = friendGuard,
             spreadHitsMultiple = spread, fieldAbilities = fieldAbilities,
         )
-        val inputs = CalcInputs(side, target.side.copy(intimidate = false), f, tailwind = field.tailwind(attacker.mine), trickRoom = field.trickRoom)
+        // The target's partner's Armor Tail, Queenly Majesty or Dazzling stops priority moves into it (never the attacker's own ally).
+        val guard = t.ally.takeIf { it != attacker }?.let(mons::get)?.let { abilityIn(data, it) }?.takeIf { it in PRIORITY_BLOCKERS }
+        val inputs = CalcInputs(side, target.side.copy(intimidate = false, allyAbility = guard), f, tailwind = field.tailwind(attacker.mine), trickRoom = field.trickRoom)
         val damage = damageOf(data, inputs)
         BoardHit(t, damage, koOf(damage, target.side.item == "sitrusberry"), spread)
     }

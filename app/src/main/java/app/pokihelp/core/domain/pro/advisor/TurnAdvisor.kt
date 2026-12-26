@@ -1,5 +1,8 @@
 package app.pokihelp.core.domain.pro.advisor
 
+import app.pokihelp.core.domain.damage.PRANKSTER_DARK_BLOCK
+import app.pokihelp.core.domain.damage.PSYCHIC_TERRAIN_BLOCK
+import app.pokihelp.core.domain.damage.allyBlocker
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.brain.Reason
@@ -223,6 +226,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
                 Kind.PROTECT -> protectValue(c, plan, v)
                 Kind.FAKE_OUT -> {
                     val f = foeAt(c.target!!) ?: continue
+                    priorityBlockOn(c.me, c.move!!, f)?.let { by -> v.lines += Reason("advisor:fakeout:${f.pos}", "Fake Out fails on ${foeName(f)}: ${blockWords(by)}", 0.0, Tone.WARN) }
                     val worth = if (fakeOutWorks(c.me, c.move!!, f) > 0.0 && innerFocus(f) < INNER_FOCUS_P) W_FAKE_OUT * actionOf(f).threat * pAct else 0.0
                     v.score += worth
                     if (worth > 0) v.lines += Reason("advisor:fakeout:${f.pos}", "Fake Out on ${foeName(f)}: it can't attack this turn", worth, Tone.GOOD)
@@ -230,6 +234,12 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
                 Kind.SPEED -> speedValue(c, pAct, v)
                 Kind.ATTACK, Kind.SPREAD -> if (c.move!!.id in SPEED_DROP_MOVES) speedValue(c, pAct, v)
                 Kind.STATUS -> {
+                    val f = c.target?.let { foeAt(it) }
+                    val by = f?.let { priorityBlockOn(c.me, c.move!!, it) }
+                    if (f != null && by != null) {
+                        v.lines += Reason("advisor:status:${c.me.pos}", "${c.move!!.name} fails on ${foeName(f)}: ${blockWords(by)}", 0.0, Tone.WARN)
+                        continue
+                    }
                     v.score += W_STATUS * pAct
                     v.lines += Reason("advisor:status:${c.me.pos}", "${c.move!!.name}: support move", W_STATUS * pAct, Tone.INFO)
                 }
@@ -241,6 +251,16 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         if (loss >= LOW_RISK_BELOW) riskLine(plan, land, loss, penalty)?.let { v.lines += it }
         val reasons = v.lines.distinctBy { it.key }.withIndex().sortedWith(compareBy({ -kotlin.math.abs(it.value.points) }, { it.index })).take(3).map { it.value }
         return TurnIdea(plan.map { it.action }, v.score, riskOf(loss), loss, reasons, share)
+    }
+
+    /** Why my [move] fails on [f] for its priority, judged on its likeliest set; null when it lands. */
+    private fun priorityBlockOn(m: Me, move: Move, f: Foe): String? = f.sets.maxByOrNull { it.p }?.let { ctx.myPriorityBlock(m, move, it) }
+
+    /** "Armor Tail blocks priority", "its partner's Armor Tail blocks priority", "Psychic Terrain blocks priority", "Dark types ignore Prankster moves". */
+    private fun blockWords(by: String): String = when (by) {
+        PRANKSTER_DARK_BLOCK -> "Dark types ignore Prankster moves"
+        PSYCHIC_TERRAIN_BLOCK -> "Psychic Terrain blocks priority"
+        else -> allyBlocker(by)?.let { "its partner's ${data.abilitiesById[it]?.name ?: it} blocks priority" } ?: "${data.abilitiesById[by]?.name ?: by} blocks priority"
     }
 
     /** 1 when my Fake Out can make [f] flinch (it hits, no Inner Focus), else the chance it has no Inner Focus; 0 when immune. */
@@ -370,6 +390,11 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
                 // Electric types can't be paralysed and Ground types are immune to Thunder Wave.
                 if (target.mon.state.paralyzed || target.sets.first().form.types.any { it == "Electric" || it == "Ground" }) {
                     v.lines += Reason("advisor:speed:${c.me.pos}:${move.id}", "${move.name} can't paralyse ${foeName(target)}", 0.0, Tone.WARN)
+                    return
+                }
+                // A Prankster Thunder Wave meets Armor Tail and the like, Psychic Terrain and Dark types.
+                priorityBlockOn(c.me, move, target)?.let { by ->
+                    v.lines += Reason("advisor:speed:${c.me.pos}:${move.id}", "${move.name} fails on ${foeName(target)}: ${blockWords(by)}", 0.0, Tone.WARN)
                     return
                 }
                 pairs.map { (m, f) ->
