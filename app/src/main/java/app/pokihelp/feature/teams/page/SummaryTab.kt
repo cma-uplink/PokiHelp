@@ -71,6 +71,9 @@ import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.statusIcon
 import app.pokihelp.feature.teams.brainui.ExpandHeader
+import app.pokihelp.feature.teams.brainui.StatusGlyph
+import app.pokihelp.feature.teams.brainui.toneInk
+import androidx.compose.ui.text.style.TextOverflow
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.core.domain.brain.Reason
@@ -199,7 +202,7 @@ private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
 ) {
     Column(Modifier.weight(1f)) {
         Text(h.tab.label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
-        Muted(h.text)
+        OneLineText(h.text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) // wave 3 item 8: one line
     }
     StatusBadge(h.word, h.tone)
     PixelIcon(PixelIcons.chevronRight, null)
@@ -259,7 +262,7 @@ private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel) {
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         SectionLabel("How it wins") {
-            PilotBadge(pilot) { why = true }
+            if (plans.isNotEmpty()) PilotBadge(pilot) { why = true } // "Easy" beside "No clear plan yet" read as a contradiction
             HelpButton(PILOT_HELP, boxed = false)
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -297,6 +300,11 @@ private fun PilotBadge(pilot: PilotLevel, onOpen: () -> Unit) = Box(
 /** A job's word beside its glyph: "Covered" for a done job (A5), else the status's own word. */
 internal fun jobWord(status: JobStatus): String = if (status == JobStatus.DONE) "Covered" else status.label
 
+/** The word a job row shows (wave 3 item 7): a missing job that doesn't matter here is a quiet "None", never a second "Missing". */
+internal fun jobWord(job: Job): String = if (job.status == JobStatus.MISSING && job.note == null) JOB_NONE else jobWord(job.status)
+
+internal const val JOB_NONE = "None"
+
 /** A missing job that doesn't matter for this team stays grey: the word says it, without an alarm. */
 private fun jobTone(job: Job): StatusTone = when (job.status) {
     JobStatus.DONE -> StatusTone.GOOD
@@ -309,14 +317,7 @@ private fun jobTone(job: Job): StatusTone = when (job.status) {
 private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     val tone = jobTone(job)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val ink = when (tone) {
-        StatusTone.GOOD -> MaterialTheme.pokiColors.success
-        StatusTone.WARN -> MaterialTheme.pokiColors.warning
-        StatusTone.BAD -> MaterialTheme.colorScheme.error
-        StatusTone.NEUTRAL -> muted
-    }
-    // The status system's glyphs; a job that doesn't matter here keeps the quiet minus.
-    val glyph = if (tone == StatusTone.NEUTRAL) PixelIcons.minus else statusIcon(tone)
+    val ink = toneInk(tone)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 36.dp).semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top,
@@ -324,8 +325,8 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(job.kind.label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
             job.who.forEach { line ->
-                // "Fake Out: Incineroar" under "Fake Out" would say it twice.
-                Text(
+                // "Fake Out: Incineroar" under "Fake Out" would say it twice. Wave 3 item 8: one line, shrinking, then an ellipsis.
+                OneLineText(
                     buildAnnotatedString {
                         if (line.how != job.kind.label) withStyle(SpanStyle(color = muted)) { append("${line.how}: ") }
                         append(nameList(line.names))
@@ -333,13 +334,16 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
                     style = MaterialTheme.pokiType.body,
                 )
             }
-            // "Nobody" only fits a job the team lacks: a Done job with no names never says it.
-            (job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() && job.status != JobStatus.DONE })?.let { Muted(it) }
+            // "Nobody" only fits a job the team lacks and that matters: a Done job never says it, and "None" already does for the rest.
+            val note = job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() && job.status != JobStatus.DONE && tone != StatusTone.NEUTRAL }
+            note?.let { Text(it, style = MaterialTheme.pokiType.body, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
-        Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            PixelIcon(glyph, null, tint = ink)
+        // Level with the title's line, so a one-line row ("Priority ... None") keeps its word beside its title.
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Wave 3 item 7: the status system's glyph (check, "!", triangle); a job that doesn't matter here has none.
+            StatusGlyph(tone)
             // A5: a done job is a green check and a muted "Covered", never green words that read like a button.
-            Text(jobWord(job.status), style = MaterialTheme.pokiType.body, color = if (job.status == JobStatus.DONE) muted else ink)
+            Text(jobWord(job), style = MaterialTheme.pokiType.body, color = if (job.status == JobStatus.DONE || tone == StatusTone.NEUTRAL) muted else ink)
         }
     }
     if (onFix != null) PixelButton("Find fixes", onFix, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = fixWords(job.kind))

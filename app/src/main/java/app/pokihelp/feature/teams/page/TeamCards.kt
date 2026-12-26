@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.components.StatusGlyphs
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
@@ -233,7 +234,7 @@ internal fun TeamStrip(
                             Modifier.align(Alignment.TopStart).offset(x = (-4).dp, y = (-4).dp).size(18.dp)
                                 .pixelSurface(PixelShapes.c2, MaterialTheme.pokiColors.warningContainer),
                             contentAlignment = Alignment.Center,
-                        ) { PixelIcon(PixelIcons.warn, null, tint = MaterialTheme.pokiColors.onWarningContainer) }
+                        ) { PixelIcon(StatusGlyphs.watch, null, size = 12.dp, tint = MaterialTheme.pokiColors.onWarningContainer) } // Watch: the status system's "!"
                     }
                     // One line, never wrapped or cut: when the longest name would not fit, no names show at all.
                     if (showNames) Text(names[i], style = nameStyle, color = if (species == null) c.onSurfaceVariant else c.onSurface, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)

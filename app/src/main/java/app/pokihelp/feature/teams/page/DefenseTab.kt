@@ -43,6 +43,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -50,26 +51,33 @@ import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.weakness.exposureTone
 import app.pokihelp.feature.teams.weakness.timesText
 
-/** A type tile's edge (B20): red when two or more are weak, teal when two or more resist (and fewer than two are weak), else plain. */
-internal enum class TileEdge { WEAK, RESISTED, PLAIN }
-
+/** A Defense tile's edge (B20): open when two or more are weak, solid when two or more resist (and fewer than two are weak), else plain. */
 internal fun tileEdge(tile: DefenseTile): TileEdge = when {
-    tile.counts.weak >= 2 -> TileEdge.WEAK
-    tile.resists >= 2 -> TileEdge.RESISTED
+    tile.counts.weak >= 2 -> TileEdge.OPEN
+    tile.resists >= 2 -> TileEdge.SOLID
     else -> TileEdge.PLAIN
 }
 
-/** The grid's legend, in words (A3): what the number and the two edges mean. */
-internal const val DEFENSE_LEGEND = "Number: how many are weak. Red edge: 2 or more weak. Teal edge: 2 or more resist."
+/** What the grid's numbers and edges mean, behind the tab's "?" (wave 3 item 6). */
+internal val DEFENSE_HELP = HelpTopic(
+    "Defense",
+    listOf(
+        "Each tile is an attacking type. The number is how many of your team are weak to it.",
+        "Red edge: two or more are weak. Teal edge: two or more resist it.",
+        "Open to (at the top): two or more are weak and fewer resist.",
+        "Abilities and held items count. Tap a type to see who is weak, neutral or resists, and to find fixes.",
+    ),
+)
 
 /** The grid's tiles in type order, so a type is always in the same place. */
 internal fun gridTiles(part: DefensePart): List<DefenseTile> = ALL_TYPES.mapNotNull { t -> part.types.firstOrNull { it.type == t } }
 
-/** A tile's narrowest width in dp: the type symbol, a type name and the count stay whole at 1.3x. */
-private const val TILE_MIN = 96f
-
-/** Tiles to a row: six where six tiles of [min] dp still fit, else three (the audit's 6 by 3 grid, turned on phones). */
-internal fun typeGridColumns(width: Float, gap: Float, min: Float = TILE_MIN): Int = if ((width - gap * 5) / 6 >= min) 6 else 3
+/** A Defense tile as the shared grid shows it: how many are weak, its edge, and the counts in words for TalkBack. */
+internal fun defenseCell(tile: DefenseTile): GridCell {
+    val edge = tileEdge(tile)
+    val spoken = "${tile.type}: ${defenseCounts(tile)}" + when (edge) { TileEdge.OPEN -> ". Two or more weak"; TileEdge.SOLID -> ". Two or more resist"; TileEdge.PLAIN -> "" }
+    return GridCell(tile.type, tile.counts.weak, "weak", edge, spoken)
+}
 
 /** One opened tile's members in three groups, weak first, each with its members; an empty group is left out. */
 internal fun exposureGroups(tile: DefenseTile): List<Pair<String, List<Exposure>>> = listOf(
@@ -79,9 +87,9 @@ internal fun exposureGroups(tile: DefenseTile): List<Pair<String, List<Exposure>
 ).filter { it.second.isNotEmpty() }
 
 /**
- * The open types first, each a full row (B20 keeps them above), then all 18 types as a grid of tiles: the type symbol, its name and
- * how many are weak, the edge saying a shared weakness (red) or a shared resist (teal); the legend says so in words. A row or a tile
- * opens a sheet with who is weak, neutral or resists; from there the weakness screen has fixes and who walls it.
+ * The open types first, each a full row (B20 keeps them above), then all 18 types as the grid Offense shares ([TypeCountGrid]): the
+ * type symbol, its name and how many are weak, the edge saying a shared weakness (red) or a shared resist (teal); the "?" says so in
+ * words. A row or a tile opens a sheet with who is weak, neutral or resists; from there the weakness screen has fixes and who walls it.
  */
 @Composable
 internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (type: String) -> Unit) {
@@ -97,14 +105,16 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (t
         Text(if (open.isEmpty()) "No shared weak spot" else "Open to", Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
         StatusBadge(defenseWord(open.size), if (open.isEmpty()) StatusTone.GOOD else if (open.size >= 3) StatusTone.BAD else StatusTone.WARN)
     }
-    if (open.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
-        open.forEach { tile -> OpenRow(tile) { opened = tile.type } }
+    // Up to SUMMARY_ROWS_MAX open types get a row; past that the grid's red tiles say which, as on Offense.
+    if (open.isNotEmpty() && open.size <= SUMMARY_ROWS_MAX) Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
+        open.forEach { tile ->
+            val (weak, neutral, resist) = openCounts(tile)
+            ProblemTypeRow(tile.type, weak, "· $neutral · $resist", "${tile.type}: ${defenseCounts(tile)}. Open") { opened = tile.type }
+        }
     }
-    Text("All types", Modifier.padding(top = 8.dp).semantics { heading() }, style = t.cardTitle)
-    Muted(DEFENSE_LEGEND)
-    TypeGrid(gridTiles(part)) { opened = it.type }
-    if (part.noAbility.isNotEmpty()) NoteRow("${nameList(part.noAbility)}: no ability chosen yet, so only types are counted.")
-    Muted("Open: two or more are weak and fewer resist. Abilities and held items count.")
+    GridHeader("All types", DEFENSE_HELP)
+    TypeCountGrid(gridTiles(part).map(::defenseCell)) { type -> opened = type }
+    if (part.noAbility.isNotEmpty()) NoteRow("${nameList(part.noAbility)}: no ability chosen yet, so only types are counted.", tone = StatusTone.WARN)
 
     part.types.firstOrNull { it.type == opened }?.let { tile ->
         TypeSheet(tile.type, "${tile.type} attacks", { opened = null }) {
@@ -123,87 +133,5 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (t
     }
 }
 
-private val CELL_GAP = 6.dp
-private val CELL_PAD = 8.dp
-
-private fun cardName(t: PokiTypography) = t.body.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.01).em)
-
 /** An open row's counts in words: "2 weak", "3 neutral", "1 resist". */
 internal fun openCounts(tile: DefenseTile): Triple<String, String, String> = Triple("${tile.counts.weak} weak", "${tile.neutral} neutral", "${tile.resists} resist")
-
-/** An open type as a full row: symbol and name, then its counts in words (the weak count in the error ink); the error edge says it is open. */
-@Composable
-private fun OpenRow(tile: DefenseTile, onOpen: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val t = MaterialTheme.pokiType
-    val words = "${tile.type}: ${defenseCounts(tile)}. Open"
-    PixelSurface(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick("Show the team") { onOpen(); true } },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, border = c.error, onClick = onOpen,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = CELL_PAD),
-            horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TypeIcon(tile.type, size = 24.dp)
-            FitText(tile.type, cardName(t), Modifier.weight(1f))
-            val (weak, neutral, resist) = openCounts(tile)
-            Text(weak, style = t.body.copy(fontWeight = FontWeight.Bold), color = c.error, maxLines = 1, softWrap = false)
-            Text("· $neutral · $resist", style = t.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
-        }
-    }
-}
-
-/** All 18 tiles, [typeGridColumns] to a row; each tile is at least 56dp tall on its own, never stretched to its neighbour. */
-@Composable
-private fun TypeGrid(tiles: List<DefenseTile>, onOpen: (DefenseTile) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val columns = typeGridColumns(maxWidth.value, CELL_GAP.value)
-    Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
-                row.forEach { tile -> TypeTile(tile, Modifier.weight(1f)) { onOpen(tile) } }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-/** The edge's colour: error for a shared weakness, the teal value colour for a shared resist, else the quiet outline. */
-@Composable
-private fun edgeColour(edge: TileEdge): Color = when (edge) {
-    TileEdge.WEAK -> MaterialTheme.colorScheme.error
-    TileEdge.RESISTED -> MaterialTheme.pokiColors.value
-    TileEdge.PLAIN -> MaterialTheme.colorScheme.outlineVariant
-}
-
-private val TYPE_EDGE = 4.dp
-
-/** A cream tile with a 4dp type-colour strip at its left: the symbol and name on top, the weak count big under them, in ink. */
-@Composable
-private fun TypeTile(tile: DefenseTile, modifier: Modifier, onOpen: () -> Unit) {
-    val strip = LocalPokiTypeColors.current[tile.type].tint
-    val c = MaterialTheme.colorScheme
-    val t = MaterialTheme.pokiType
-    val edge = tileEdge(tile)
-    val words = "${tile.type}: ${defenseCounts(tile)}" + when (edge) { TileEdge.WEAK -> ". Two or more weak"; TileEdge.RESISTED -> ". Two or more resist"; TileEdge.PLAIN -> "" }
-    PixelSurface(
-        modifier.clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick("Show the team") { onOpen(); true } },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, border = edgeColour(edge), onClick = onOpen,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .drawBehind { drawRect(strip, size = Size(TYPE_EDGE.toPx(), size.height)) }
-                .padding(start = TYPE_EDGE + 6.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TypeIcon(tile.type, size = 20.dp)
-                FitText(tile.type, t.caption, Modifier.weight(1f))
-            }
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${tile.counts.weak}", style = t.numberMid, color = if (edge == TileEdge.WEAK) c.error else c.onSurface, maxLines = 1, softWrap = false)
-                Text("weak", Modifier.padding(bottom = 2.dp), style = t.caption, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
-            }
-        }
-    }
-}

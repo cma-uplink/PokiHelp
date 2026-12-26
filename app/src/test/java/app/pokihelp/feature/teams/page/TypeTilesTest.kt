@@ -12,9 +12,20 @@ class TypeTilesTest {
         assertEquals(4, defenseColumns(800f, 180f, 6f))
     }
 
-    @Test fun stepsAreAlwaysSix() {
-        val dragon = offensePart(pageInput(listOf(TeamSlot("garchomp"), handTeam[2]))).types.single { it.type == "Dragon" }
-        assertEquals(listOf(Step.Hit, Step.Guess, Step.None, Step.None, Step.None, Step.None), hitSteps(dragon))
+    // Wave 3 item 12: Offense uses Defense's grid; the edge is red for a gap, teal for two or more, the count is who hits it hard.
+    @Test fun offenseTilesShareTheDefenseGrid() {
+        val part = offensePart(pageInput(listOf(TeamSlot("garchomp"), handTeam[2])))
+        val grid = gridOffense(part)
+        assertEquals(18, grid.size)
+        assertEquals("Normal", grid.first().type) // type order, as on Defense
+        grid.forEach { tile ->
+            val cell = offenseCell(tile)
+            assertEquals(tile.hard, cell.count)
+            assertEquals(when { tile.gap -> TileEdge.OPEN; tile.hard >= 2 -> TileEdge.SOLID; else -> TileEdge.PLAIN }, cell.edge)
+            assertEquals(offenseWords(tile), cell.spoken)
+        }
+        val dragon = grid.single { it.type == "Dragon" }
+        assertEquals(TileEdge.SOLID, offenseEdge(dragon))
     }
 
     @Test fun movesOpenAtTheOneThatIsWrong() {

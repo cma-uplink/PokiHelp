@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusName
+import app.pokihelp.feature.teams.brainui.StatusGlyph
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
@@ -412,9 +415,9 @@ internal fun ImportNotesSheet(notes: List<String>, onOpen: () -> Unit, onDismiss
 
 /** Warn icon + sentence: every warning reads as an icon and words, never color alone. */
 @Composable
-internal fun NoteRow(text: String, modifier: Modifier = Modifier) {
+internal fun NoteRow(text: String, modifier: Modifier = Modifier, tone: StatusTone = StatusTone.BAD) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        PixelIcon(PixelIcons.warn, "Warning", tint = MaterialTheme.colorScheme.error)
+        StatusGlyph(tone, Modifier.padding(top = 1.dp), spoken = statusName(tone) ?: "Note")
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }
 }

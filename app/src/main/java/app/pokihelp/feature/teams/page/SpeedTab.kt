@@ -24,6 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.core.designsystem.components.HelpTopic
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,10 +82,12 @@ internal fun SpeedTab(
             Text("Speed order", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
             UpdatingText(updating)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { against() } // the chip shrinks to an ellipsis before it pushes the title
+            HelpButton(remember(part.foesNote) { speedHelp(part.foesNote) }, boxed = false)
         }
-        val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
-            priorityNote(part.turnOne, switches.terrainIn(part.turnOne))
-        Text(order + part.foesNote, Modifier.padding(bottom = 4.dp), style = MaterialTheme.pokiType.body, color = muted)
+        // Wave 3 item 6: how to read the order is behind the "?"; only what is in force now stays on the page.
+        speedNote(switches.trickRoom, priorityNote(part.turnOne, switches.terrainIn(part.turnOne)))?.let {
+            Text(it, Modifier.padding(bottom = 4.dp), style = MaterialTheme.pokiType.body, color = muted)
+        }
         val foeCount = rows.count { it.line.slot == null }
         SpeedLineChart(rows, switches.trickRoom, onEdit, Modifier.padding(top = 4.dp, bottom = 8.dp),
             expand = SpeedLineMore(speedFoesWord(part.foes, foeCount), speedFoeSource(part.foes, guess = false), speedFoeSource(part.foes, guess = true), switches.summary(part.turnOne)),
@@ -109,6 +114,21 @@ internal fun SpeedTab(
     }
     FoesSource(part.foes)
 }
+
+/** What is in force above the order, or null: Trick Room's reversed order and the priority notes. */
+internal fun speedNote(trickRoom: Boolean, priority: String): String? =
+    ((if (trickRoom) "Trick Room: the slowest moves first." else "") + priority).trim().ifEmpty { null }
+
+/** How to read Speed order, behind its "?"; [foesNote] says which sets the foes use. */
+internal fun speedHelp(foesNote: String): HelpTopic = HelpTopic(
+    "Speed order",
+    listOfNotNull(
+        "The fastest moves first; under Trick Room, the slowest.",
+        foesNote.trim().takeIf { it.isNotEmpty() },
+        "Conditions above switch Tailwind, Choice Scarf, weather and terrain on and off.",
+        "Tap one of yours to change its Stat Points or nature.",
+    ),
+)
 
 /** "Jolly" and what it raises and lowers, with arrows and words. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -209,7 +229,7 @@ internal fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit, onTap: (() -> Unit
             Text(breakAfterHyphen(displayName(species)), style = t.body.copy(fontWeight = FontWeight.SemiBold), color = fg)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (slot != null) PixelIcon(PixelIcons.user, null, Modifier.padding(top = 2.dp), tint = fg)
-                Text(speedRowWho(r), style = t.body, color = muted)
+                OneLineText(speedRowWho(r), Modifier.weight(1f, fill = false), style = t.body, color = muted) // wave 3 item 8: one line
             }
         }
         Column(horizontalAlignment = Alignment.End) {
