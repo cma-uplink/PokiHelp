@@ -142,9 +142,9 @@ class UxTeamWaveTest {
 
     // B30 + A8: Check gaps.
     @Test fun checkGapsSortsByGainAndNamesTheBestFix() {
-        val tinkaton = fix("Baxcalibur → Tinkaton", 13.2, "No Fake Out → fixed")
+        val tinkaton = fix("Baxcalibur → Tinkaton", 13.2, "Adds Fake Out")
         val raichu = fix("Baxcalibur → Raichu", 10.5)
-        val mime = fix("Salamence → Mr. Mime", 3.7, "Dragon: 4 weak → 3 weak · 1 immune")
+        val mime = fix("Salamence → Mr. Mime", 3.7, "Dragon: 3\u00A0weak now (was 4)")
         val ice = fix("Regidrago → Raichu", 15.0)
         val report = GapReport(
             88.0,
@@ -172,7 +172,7 @@ class UxTeamWaveTest {
         assertEquals("Score 72 → 78", beforeAfter(72.0, fix("x", 6.0), 5)) // no grade before six
         assertEquals("Score 90 → 92", beforeAfter(90.0, fix("x", 2.0), 6)) // same grade: not repeated
         assertNull(shownWhy(tinkaton)) // only restates the gap's title
-        assertEquals("Dragon: 4 weak → 3 weak · 1 immune", shownWhy(mime))
+        assertEquals("Dragon: 3\u00A0weak now (was 4)", shownWhy(mime))
         assertEquals("Raichu", gapShortName(TeamGap("threat:raichu", "No answer to Raichu", 1.0, emptyList())))
         assertEquals("No redirection", gapShortName(TeamGap("redirect", "No redirection", 1.0, emptyList())))
         // One gold at a time: the best fix's Apply, or Check again when no fix is.
