@@ -85,6 +85,7 @@ import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.Routes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.pokihelp.core.designsystem.components.ActionSheet
@@ -115,6 +116,7 @@ fun TeamsScreen(
     data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String) -> Unit, modifier: Modifier = Modifier,
     onOpenCollection: () -> Unit = {}, onOpenBestSix: () -> Unit = {},
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: the Teams tab tapped again
+    onOpenRoute: ((String) -> Unit)? = null, // wave 2: the long press's battle tools (Battle plan, Meta check, Compare teams)
 ) {
     val container = LocalAppContainer.current
     val grid = rememberLazyGridState()
@@ -209,6 +211,9 @@ fun TeamsScreen(
         onOpenCollection = onOpenCollection.takeIf { COLLECTION_READY },
         onOpenBestSix = onOpenBestSix.takeIf { EDITOR_BRAIN_READY },
         grid = grid,
+        battleActions = { id ->
+            onOpenRoute?.let { open -> app.pokihelp.feature.teams.page.battleActions(id, { open(Routes.planner(id)) }, { open(Routes.metaCheck(id)) }, open) }.orEmpty()
+        },
     )
     moving?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         MoveToFolderSheet(team.name.ifBlank { "team" }, team.folder, folderNames(list), { vm.moveToFolder(team.id, it); moving = null }, { moving = null })
@@ -249,6 +254,7 @@ fun TeamsContent(
     onOpenBestSix: (() -> Unit)? = null,
     grid: LazyGridState = rememberLazyGridState(),
     onExport: (String) -> Unit = {},
+    battleActions: (teamId: String) -> List<SheetAction> = { emptyList() }, // wave 2: after Export on the long press
 ) {
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
@@ -278,6 +284,7 @@ fun TeamsContent(
         ActionSheet(t.name, listOf(
             SheetAction("Duplicate", PixelIcons.copy) { onDuplicate(t.id) },
             SheetAction("Export", ShareIcons.share, "Copy as Showdown text") { onExport(t.id) },
+        ) + battleActions(t.id) + listOf(
             SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
             SheetAction("Move to folder", ShareIcons.folder) { onMove(t.id) },
             SheetAction("Delete", PixelIcons.cross, "You can undo it right after.", null, destructive = true) { onDelete(t.id) },

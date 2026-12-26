@@ -98,9 +98,10 @@ class TeamPageLogicTest {
         assertEquals("Rename", teamMenu(canRedo = false, note = "", folder = null) {}.first().label)
         val routes = mutableListOf<String>()
         val tools = toolsMenu("t1", onPlan = { routes += "plan" }, onMetaCheck = { routes += "meta" }, onOpen = { routes += it })
-        assertEquals(listOf("Battle plan", "Meta check", "Team sheet", "Track a battle", "Match stats"), tools.map { it.label })
+        assertEquals(listOf("Battle plan", "Meta check", "Compare teams", "Team sheet", "Track a battle", "Match stats"), tools.map { it.label })
         tools.forEach { it.onClick() }
-        assertEquals(5, routes.distinct().size)
+        assertEquals(6, routes.distinct().size)
+        assertTrue("compare opens with this team", "teamcompare?a=t1" in routes)
         assertEquals(listOf("Optimize SP", "Vs the meta", "Remove"), slotMenu("t1", 2, {}, {}).map { it.label })
     }
 

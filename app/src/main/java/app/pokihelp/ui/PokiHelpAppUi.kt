@@ -40,6 +40,7 @@ import app.pokihelp.feature.dex.AbilityPage
 import app.pokihelp.feature.dex.ItemPage
 import app.pokihelp.feature.dex.MovePage
 import app.pokihelp.feature.dex.CompareScreen
+import app.pokihelp.feature.battle.CompareTeamsScreen
 import app.pokihelp.feature.battle.MetaCheckScreen
 import app.pokihelp.feature.battle.PlannerScreen
 import app.pokihelp.feature.collection.BulkAddScreen
@@ -309,6 +310,9 @@ object Routes {
     fun planner(team: String? = null, meta: Int? = null, foe: String? = null) = query("planner", "team" to team, "meta" to meta?.toString(), "foe" to foe)
     const val META_CHECK = "metacheck/{team}"
     fun metaCheck(team: String) = "metacheck/$team"
+    /** Wave 2: two teams side by side; [b] null picks another team. */
+    const val TEAM_COMPARE = "teamcompare?a={a}&b={b}"
+    fun teamCompare(a: String? = null, b: String? = null) = query("teamcompare", "a" to a, "b" to b)
     const val TEAM_HISTORY = "teamhistory/{id}"
     fun teamHistory(id: String) = "teamhistory/$id"
     const val TEAM_DIFF = "teamdiff/{id}/{a}/{b}"
@@ -603,6 +607,7 @@ fun PokiHelpAppUi(
                             Routes.MATCH_FINDER -> "Find by matchup"
                             Routes.PLANNER -> "Battle plan"
                             Routes.META_CHECK -> "Meta check"
+                            Routes.TEAM_COMPARE -> "Compare teams"
                             Routes.TEAM_HISTORY -> "History"
                             Routes.TEAM_DIFF -> "Compare versions"
                             Routes.PRO -> "All tools"
@@ -704,7 +709,7 @@ fun PokiHelpAppUi(
                                     TeamsScreen(it, snackbar, onOpenTeam = { id -> // a double tap must not push two editors
                                         if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id))
                                     }, onOpenCollection = { open(entry, Routes.COLLECTION) }, onOpenBestSix = { open(entry, Routes.bestSix()) },
-                                        scrollToTop = remember(reselects) { reselects.of(Routes.TEAMS) })
+                                        scrollToTop = remember(reselects) { reselects.of(Routes.TEAMS) }, onOpenRoute = { r -> open(entry, r) })
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TEAM, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
@@ -856,7 +861,15 @@ fun PokiHelpAppUi(
                                 data?.let { PlannerScreen(it, entry.arg("team"), entry.arg("meta")?.toIntOrNull(), entry.arg("foe")) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.META_CHECK, arguments = listOf(str("team"))) { entry -> Dissolving {
-                                data?.let { MetaCheckScreen(it, entry.arg("team").orEmpty(), onPlan = { team, i -> open(entry, Routes.planner(team, i)) }) } ?: LoadingSkeleton()
+                                data?.let {
+                                    MetaCheckScreen(
+                                        it, entry.arg("team").orEmpty(), onPlan = { team, i -> open(entry, Routes.planner(team, i)) },
+                                        onPlanFoe = { team, foe -> open(entry, Routes.planner(team, foe = foe)) },
+                                    )
+                                } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.TEAM_COMPARE, arguments = listOf(optional("a"), optional("b"))) { entry -> Dissolving {
+                                data?.let { CompareTeamsScreen(it, entry.arg("a"), entry.arg("b")) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TEAM_HISTORY, arguments = listOf(str("id"))) { entry -> Dissolving {
                                 data?.let { d ->
