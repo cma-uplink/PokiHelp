@@ -61,10 +61,7 @@ import kotlin.math.round
 
 /** Bar content height; the navigation-bar inset is added below it. */
 private val BAR_HEIGHT = 64.dp
-/** From the top: 2dp gold trim, 1dp dark trim. */
-private val TRIM_GOLD = 2.dp
-private val TRIM_DARK = 1.dp
-/** The rail's content edge: one ink rule (wave 3 item 9). */
+/** The edge that touches the content, on the bar (top) and the rail (side): one ink rule, not gold (wave 3 item 9). */
 private val RAIL_RULE = 1.dp
 /** The lighter upper half of the bar runs down to here. */
 private val TOP_HALF = 32.dp
@@ -111,21 +108,21 @@ private val NAV_LABEL_GAP = 4.dp
 /** Index of the first label size whose widest word fits [slotPx] (slot already less the gaps); the smallest when none does. */
 internal fun navLabelStep(widestPx: List<Int>, slotPx: Int): Int = firstFitting(widestPx, slotPx).let { if (it >= 0) it else widestPx.lastIndex }
 
-/** Bottom bar: 64dp of parchment (light) / indigo (dark) with gold trim; the bar colour also fills the nav-bar inset below. */
+/** Bottom bar: 64dp of parchment (light) / indigo (dark) under a 1dp ink rule; the bar colour also fills the nav-bar inset below. */
 @Composable
 fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
+    val ruleInk = MaterialTheme.colorScheme.outline
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val base = MaterialTheme.pokiType.pixelTag
     val styles = remember(base) { NAV_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     BoxWithConstraints(
         modifier.fillMaxWidth().drawBehind {
-            val gold = round(TRIM_GOLD.toPx()); val dark = round(TRIM_DARK.toPx())
+            val rule = round(RAIL_RULE.toPx()).coerceAtLeast(1f)
             drawRect(n.navBottom)
             drawRect(n.navTop, Offset.Zero, Size(size.width, round(TOP_HALF.toPx())))
-            drawRect(n.navTrim, Offset.Zero, Size(size.width, gold))
-            drawRect(n.navTrimDark, Offset(0f, gold), Size(size.width, dark))
+            drawRect(ruleInk, Offset.Zero, Size(size.width, rule)) // gold is kept for the one primary action
         }.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
     ) {
         // Same style and text as rendered; measured in remember with every input as a key.
