@@ -11,6 +11,7 @@ import app.pokihelp.core.domain.brain.GapStage
 import app.pokihelp.core.domain.brain.TeamGap
 import app.pokihelp.feature.teams.page.GapsSheet
 import app.pokihelp.feature.teams.page.GapsUi
+import app.pokihelp.feature.teams.page.AbilityPickerPreview
 import app.pokihelp.feature.teams.page.ItemPickerPreview
 import app.pokihelp.feature.teams.page.MovePickerPreview
 import app.pokihelp.feature.teams.page.MoveFilters
@@ -24,6 +25,7 @@ class PickerScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun movePicker() = snap("picker_move") { MovePickerPreview(look.dark) }
     @Test fun movePickerFilters() = snap("picker_move_filters") { MovePickerPreview(look.dark, filtersOpen = true, filters = MoveFilters(category = "Physical", marks = setOf(MoveMark.STAB))) }
     @Test fun naturePicker() = snap("picker_nature") { NaturePickerPreview(look.dark) }
+    @Test fun abilityPicker() = snap("picker_ability") { AbilityPickerPreview(look.dark) }
 
     @Test fun checkGaps() {
         val slots: List<TeamSlot> = BrainFixtures.sun

@@ -1,139 +1,214 @@
 package app.pokihelp.feature.teams.page
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.domain.Stat
-import app.pokihelp.feature.teams.natureSpoken
-import app.pokihelp.feature.teams.NotInChampionsNote
-import app.pokihelp.core.domain.inChampions
-import app.pokihelp.feature.teams.natureSearchHint
-import app.pokihelp.feature.teams.PICKER_NATURES
-import app.pokihelp.feature.pro.previewUsageFormat
-import app.pokihelp.feature.pro.shortSource
-import app.pokihelp.feature.pro.usageSourceText
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.ui.tooling.preview.Preview
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.padding
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PinnedChoice
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import app.pokihelp.core.designsystem.components.longPressAction
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.domain.DEFAULT_NATURE
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.inChampions
+import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.brain.SlotUsage
-import app.pokihelp.feature.teams.PickRow
+import app.pokihelp.feature.calc.FitText
+import app.pokihelp.feature.pro.previewUsageFormat
+import app.pokihelp.feature.pro.shortSource
+import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.feature.teams.PICKER_NATURES
+import app.pokihelp.feature.teams.natureSearchHint
 import app.pokihelp.feature.teams.valueInk
-import app.pokihelp.feature.teams.natureHint
 
 /**
- * The team editor's nature picker (spec 30, B29): [FOR_THIS_SLOT] first (the current nature, then the first three [recommended]:
- * what players use, then what its role wants), then the rest by the stat they raise. Each row is two lines: the name with its
- * raised and lowered stats (and its share of the Pokémon's sets, right), then the one level-50 change that matters for this
- * set ([keyDelta]; [unused] is the attacking stat it never uses). Its arrow opens the whole change and when to pick it. The
- * search reads stat words too ("+spe", "-atk", "speed"). The share header names its source; the credit sits at the list's end.
+ * The nature picker (wave 4, pattern 3): the search, the current nature pinned with its real effect for this Pokémon and a × that
+ * resets it to Serious (the neutral default; one undo step), then a two-column grid of compact tiles: [FOR_THIS_SLOT] (what players
+ * run on it, with its share, then what its role wants), then all 21 by the stat they raise, then "No change" (Serious, and the four
+ * Champions lacks, greyed). A tile is the name over "▲Spe ▼SpA"; a long press shows what it does to this Pokémon under its row
+ * ("Spe 154 → 169 · SpA 90 → 81"), and TalkBack reads the same numbers in the tile's one sentence. [effect] gives those numbers:
+ * null where the caller has no Pokémon stats (the calc and other screens), and then the lines say what the nature is for instead.
+ * The search reads stat words too ("+spe", "-atk", "speed"). The share header names its source; the credit sits at the list's end.
  */
 @Composable
 internal fun SetNatureSheet(
-    current: Nature, recommended: List<Nature>, usage: SlotUsage?, deltas: (Nature) -> List<StatDelta>, onPick: (Nature) -> Unit, onDismiss: () -> Unit,
-    unused: Stat? = null,
-) = PixelBottomSheet(onDismiss, title = "Choose nature") { SetNatureBody(current, recommended, usage, deltas, onPick, unused) }
+    current: Nature, recommended: List<Nature>, usage: SlotUsage?, effect: ((Nature) -> List<StatDelta>)?, onPick: (Nature) -> Unit, onDismiss: () -> Unit,
+) = PixelBottomSheet(onDismiss, title = "Choose nature") { SetNatureBody(current, recommended, usage, effect, onPick) }
+
+/** What the tiles' long press is called in TalkBack. */
+internal const val SHOW_NATURE_EFFECT = "Show the stat changes"
 
 @Composable
-private fun ColumnScope.SetNatureBody(current: Nature, recommended: List<Nature>, usage: SlotUsage?, deltas: (Nature) -> List<StatDelta>, onPick: (Nature) -> Unit, unused: Stat?) {
+internal fun ColumnScope.SetNatureBody(
+    current: Nature, recommended: List<Nature>, usage: SlotUsage?, effect: ((Nature) -> List<StatDelta>)?, onPick: (Nature) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
     var query by rememberSaveable { mutableStateOf("") }
-    var open by rememberSaveable { mutableStateOf(emptyList<Nature>()) }
-    val sections = remember(query, recommended, current) {
-        if (query.isBlank()) natureSections(current, recommended).map { it.first as String? to it.second }
+    var peek by rememberSaveable { mutableStateOf<String?>(null) } // "section:NATURE": the tile a long press opened
+    val sections = remember(query, recommended) {
+        if (normalizeForSearch(query).isEmpty()) natureGridSections(recommended).map { it.first as String? to it.second }
         else listOf<Pair<String?, List<Nature>>>(null to searchNatures(PICKER_NATURES, query))
     }
     val share = remember(usage) { usage?.natures.orEmpty().associate { it.first to it.second } }
-    // Every row's stat line at one size: the size the longest line (of the whole list, searched or not) needs in a row.
-    val t0 = MaterialTheme.pokiType
-    val lines = remember(current) { PICKER_NATURES.filter { it != current && it.inChampions }.map { deltas(it).joinToString(" · ", transform = ::deltaText) }.filter { it.isNotEmpty() } }
-    var lineWidth by remember { mutableIntStateOf(0) } // the narrowest row's room for the line, in px
-    val measurer = rememberTextMeasurer()
-    val lineSize = remember(lines, lineWidth, t0.numberDense, measurer) {
-        if (lineWidth <= 0) t0.numberDense.fontSize
-        else commonLineSize(lines, t0.numberDense.fontSize.value, t0.caption.fontSize.value) { text, sp -> measurer.measure(text, t0.numberDense.copy(fontSize = sp.sp), maxLines = 1, softWrap = false).size.width <= lineWidth }.sp
+    val effects = remember(effect) { if (effect == null) emptyMap() else PICKER_NATURES.associateWith(effect) }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PixelSearchBar(query, { query = it }, natureSearchHint())
+        ChosenNature(current, effects[current], share[current], if (current != DEFAULT_NATURE) { { onPick(DEFAULT_NATURE) } } else null, Modifier.padding(bottom = 8.dp))
     }
-    PickerSheetBody(
-        PickerControls(query, { query = it }, natureSearchHint()), sections, { it.name }, noMatchText("nature", false),
-        note = { header -> if (header == FOR_THIS_SLOT && usage != null && sections.firstOrNull()?.second.orEmpty().any { it in share }) ShareCaption(shareLabel(usage.live, usage.source, atLeast = !usage.live), Modifier.padding(bottom = 4.dp)) },
-        footer = { if (usage != null && share.isNotEmpty()) UsageSourceLine(usage.live, usage.source, Modifier.padding(top = 16.dp)) },
-    ) { n ->
-        val t = MaterialTheme.pokiType
-        val selected = n == current
-        val available = n.inChampions // the four Champions lacks: greyed, the items' "Not in Champions yet" mark, can't be picked
-        val expanded = n in open
-        PickRow(
-            selected, { onPick(n) }, enabled = available,
-            trailing = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    share[n]?.let { s -> Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onSelection = selected), maxLines = 1, softWrap = false) }
-                    if (available && n.plus != null) PixelIconButton(
-                        if (expanded) PixelIcons.chevronUp else PixelIcons.chevronDown, if (expanded) "Hide ${n.displayName}'s details" else "${n.displayName}: all changes",
-                        { open = if (expanded) open - n else open + n }, Modifier.expandState(expanded), boxed = false,
-                    )
+    LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        item(key = "nature:line") { Box(Modifier.fillMaxWidth().height(1.dp).background(c.outline)) }
+        sections.forEach { (header, list) ->
+            if (header != null && list.isNotEmpty()) item(key = "header:$header") {
+                Column {
+                    SectionHeader(header, Modifier.padding(top = 12.dp))
+                    if (header == FOR_THIS_SLOT && usage != null && list.any { it in share }) {
+                        ShareCaption(shareLabel(usage.live, usage.source, atLeast = !usage.live), Modifier.padding(bottom = 4.dp))
+                    }
                 }
-            },
-        ) { muted ->
-            // Line 1: "Timid ▲Spe ▼Atk", one line in the body face.
-            NatureNameLine(n, if (available) null else muted, if (selected) muted else null)
-            if (!available) NotInChampionsNote(muted)
-            else if (n != current) {
-                val all = deltas(n)
-                // Line 2: the one change that matters here; open, the whole line (one size in every row) and when to pick it.
-                if (!expanded) keyDelta(all, n, unused)?.let { d -> Text(deltaText(d), style = t.numberDense, color = muted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                else {
-                    if (all.isNotEmpty()) Text(
-                        all.joinToString(" · ", transform = ::deltaText), Modifier.fillMaxWidth().onSizeChanged { if (lineWidth == 0 || it.width < lineWidth) lineWidth = it.width },
-                        style = t.numberDense.copy(fontSize = lineSize), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(natureHint(n), style = t.body, color = muted)
+            }
+            items(list.chunked(2), key = { pair -> "${header ?: "found"}:${pair.joinToString { it.name }}" }) { pair ->
+                val peeked = pair.firstOrNull { "${header ?: "found"}:${it.name}" == peek }
+                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pair.forEach { n ->
+                            val key = "${header ?: "found"}:${n.name}"
+                            NatureTile(
+                                n, n == current, share[n].takeIf { header == FOR_THIS_SLOT || header == null }, effects[n], { onPick(n) },
+                                { peek = if (peek == key) null else key }, Modifier.weight(1f), suggested = header == FOR_THIS_SLOT,
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                    peeked?.let { n -> NaturePeekLine(n, effects[n]) }
                 }
-            } else Text(if (expanded) natureHint(n) else CURRENT_NATURE, style = t.body, color = muted, maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (normalizeForSearch(query).isEmpty()) item(key = "nature:greyed") {
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.cross, null, size = 16.dp, tint = c.onSurfaceVariant)
+                Text(GREYED_NATURES_LINE, Modifier.weight(1f), style = t.caption, color = c.onSurfaceVariant) // a note: it may wrap, never cut a name
+            }
+        }
+        if (sections.all { it.second.isEmpty() }) item(key = "nature:empty") {
+            Text(noMatchText("nature", false), Modifier.padding(top = 16.dp), style = t.body, color = c.onSurfaceVariant)
+        }
+        item(key = "nature:footer") { if (usage != null && share.isNotEmpty()) UsageSourceLine(usage.live, usage.source, Modifier.padding(top = 16.dp)) }
+    }
+}
+
+/**
+ * One compact nature tile, 48 dp tall: the name (and its [share], right) over "▲Spe ▼SpA", "Neutral" or "Not in Champions yet".
+ * Selected: the selection ink and its notch. The four Champions lacks are greyed and can't be picked. A long press calls [onPeek].
+ * TalkBack reads one sentence ([natureTileSpoken]).
+ */
+@Composable
+internal fun NatureTile(
+    n: Nature, selected: Boolean, share: Double?, effect: List<StatDelta>?, onPick: () -> Unit, onPeek: () -> Unit, modifier: Modifier = Modifier,
+    suggested: Boolean = false,
+) {
+    val t = MaterialTheme.pokiType
+    val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
+    val available = n.inChampions
+    val spoken = natureTileSpoken(n, effect, share, suggested)
+    val muted = if (selected) pick.content.copy(alpha = 0.8f) else c.onSurfaceVariant
+    PixelSurface(
+        modifier.heightIn(min = 48.dp)
+            .then(if (available) Modifier.longPressAction(SHOW_NATURE_EFFECT, onPeek) else Modifier)
+            .semantics { contentDescription = spoken; this.selected = selected },
+        shape = PixelShapes.c4,
+        color = if (selected) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (selected) pick.content else c.onSurface,
+        shadow = if (selected || !available) 0.dp else 2.dp,
+        onClick = onPick, enabled = available, role = Role.RadioButton,
+    ) {
+        if (selected) SelectedNotch(pick.notch)
+        Column(
+            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 8.dp, vertical = 4.dp).clearAndSetSemantics {},
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FitText(n.displayName, t.body, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                share?.takeIf { available }?.let { Text("${sharePercent(it)}%", style = t.numberDense, color = valueInk(onSelection = selected), maxLines = 1, softWrap = false) }
+            }
+            when {
+                !available -> FitText(NOT_IN_CHAMPIONS, t.caption, color = muted)
+                n.plus == null -> FitText(NEUTRAL_NATURE, t.body, color = muted)
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+                    NatureChange(n, t.body, if (selected) pick.content else null)
+                }
+            }
         }
     }
 }
 
-/** The current nature's second line: nothing changes if it stays. */
-internal const val CURRENT_NATURE = "Current nature"
-
-/** "Timid ▲Spe ▼Atk": the name, then the raised stat in the success colour and the lowered one in the error colour (both [tint] on a selected row). */
+/** Under a tile's row after a long press: "Adamant: Atk 182 → 200 · SpA 90 → 81" (or what it is for, without numbers). */
 @Composable
-private fun NatureNameLine(n: Nature, nameTint: Color?, tint: Color?) {
+private fun NaturePeekLine(n: Nature, effect: List<StatDelta>?) =
+    FitText("${n.displayName}: ${natureEffectLine(n, effect)}", MaterialTheme.pokiType.numberDense, Modifier.fillMaxWidth().padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/**
+ * The slot's nature, pinned over the grid: the [app.pokihelp.core.designsystem.components.CHOSEN_EYEBROW] block with the name and
+ * "▲Spe ▼SpA", then its effect for this Pokémon on one line ([natureEffectLine]). Its × ([onClear]) resets to Serious; none
+ * when Serious is already chosen.
+ */
+@Composable
+internal fun ChosenNature(current: Nature, effect: List<StatDelta>?, share: Double?, onClear: (() -> Unit)?, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
-    val spoken = natureSpoken(n)
-    Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(n.displayName, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.SemiBold, color = nameTint ?: Color.Unspecified, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        NatureChange(n, t.body, tint)
+    PinnedChoice(
+        "Chosen: " + natureTileSpoken(current, effect, share), modifier, onClear, clearSpoken = "Reset to ${DEFAULT_NATURE.displayName}, no stat change",
+    ) { muted ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+                FitText(current.displayName, t.body, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold)
+                NatureChange(current, t.body, MaterialTheme.selection.content)
+            }
+            share?.let { Text("${sharePercent(it)}%", style = t.numberMid, color = valueInk(onSelection = true), maxLines = 1, softWrap = false) }
+        }
+        FitText(natureEffectLine(current, effect), t.numberDense, color = muted)
     }
 }
 
@@ -166,25 +241,18 @@ private fun ArrowStat(arrow: androidx.compose.ui.graphics.vector.ImageVector, wo
         Text(word, style = style, color = colour, maxLines = 1, softWrap = false)
     }
 
-/**
- * The one size, in sp, for a list of one-line texts: the largest from [maxSp] down in [stepSp] steps at which every text
- * [fits]; [floorSp] when even that is too big (the longest then ends in an ellipsis).
- */
-internal fun commonLineSize(texts: List<String>, maxSp: Float, floorSp: Float, stepSp: Float = 0.5f, fits: (String, Float) -> Boolean): Float {
-    var sp = maxSp
-    while (sp > floorSp) {
-        if (texts.all { fits(it, sp) }) return sp
-        sp -= stepSp
-    }
-    return floorSp
-}
-
 @Composable
 internal fun NaturePickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     Surface {
-        val usage = SlotUsage(emptyList(), emptyList(), emptyList(), listOf(Nature.CAREFUL to 0.4), emptyList(), live = false, source = shortSource(usageSourceText("Smogon", previewUsageFormat)), pairingGuessed = false)
-        Column(Modifier.height(520.dp)) {
-            SetNatureBody(Nature.JOLLY, listOf(Nature.CAREFUL, Nature.IMPISH), usage, { listOf(StatDelta(app.pokihelp.core.domain.Stat.ATK, 100, 110)) }, {}, null)
+        val usage = SlotUsage(
+            emptyList(), emptyList(), emptyList(), listOf(Nature.JOLLY to 0.52, Nature.ADAMANT to 0.31), emptyList(), live = false,
+            source = shortSource(usageSourceText("Smogon", previewUsageFormat)), pairingGuessed = false,
+        )
+        // Garchomp with 32 Atk and 32 Spe SP: Jolly reads "Spe 154 → 169 · SpA 100 → 90".
+        val base = Stats(108, 130, 95, 80, 85, 102)
+        val sp = Stats(2, 32, 0, 0, 0, 32)
+        Column(Modifier.height(900.dp)) {
+            SetNatureBody(Nature.JOLLY, listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL), usage, { natureEffect(base, sp, it, 32) }, {})
         }
     }
 }
