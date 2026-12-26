@@ -60,11 +60,15 @@ fun wholeFit(
     if (filled.size < 2) return null
     val team = start.toMutableList()
     var changed = 0
+    var total = b.score(team).total
     filled.forEachIndexed { n, i ->
         checkCancel()
         onMember(n + 1, filled.size)
         val r = fitTeam(b, team, i, budgetMs, checkCancel) ?: return@forEachIndexed
-        if (r.slot != team[i]) { team[i] = r.slot; changed++ }
+        if (r.slot == team[i]) return@forEachIndexed
+        // Kept only when the team as a whole scores higher: a member's fit starts from a fresh set and may land below what it had.
+        val next = b.score(team.toMutableList().also { it[i] = r.slot }).total
+        if (next > total + FIT_MIN_GAIN) { team[i] = r.slot; total = next; changed++ }
     }
     val before = b.score(start)
     val after = b.score(team)

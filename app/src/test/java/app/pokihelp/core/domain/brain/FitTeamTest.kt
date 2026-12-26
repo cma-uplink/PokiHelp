@@ -151,6 +151,7 @@ class FitTeamTest {
         assertEquals(r.changed, (0 until 3).count { r.slots[it] != team[it] })
         assertEquals(brain.score(r.slots).total, r.after, 1e-6)
         assertTrue(r.after >= r.before - 1e-6)
+        if (r.changed > 0) assertTrue("a change must raise the team score", r.after > r.before) // the phone saw 91 -> 90 before the guard
         assertTrue(r.reasons.size <= 2)
         println(wholeFitLine(r))
         assertNull(wholeFit(brain, six(farigiraf)))
