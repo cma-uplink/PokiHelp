@@ -129,7 +129,7 @@ fun SearchFilterChips(filters: List<QueryFilter>, onRemove: (QueryFilter) -> Uni
                 val unknown = f is QueryFilter.Unknown
                 PixelFilterChip(
                     f.label, false, { onRemove(f) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f) },
-                    leading = { PixelIcon(if (unknown) PixelIcons.warn else PixelIcons.cross, null) },
+                    leading = { PixelIcon(if (unknown) PixelIcons.warn else PixelIcons.close, null) },
                 )
             }
         }
@@ -209,7 +209,7 @@ private fun OnNow(on: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, onClea
         }
         PixelDivider()
     }
-    if (on.size > 1) PixelButton("Remove all", onClear, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+    if (on.size > 1) PixelButton("Remove all", onClear, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.close)
 }
 
 /**

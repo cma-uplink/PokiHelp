@@ -16,6 +16,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import app.pokihelp.core.designsystem.Dense
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.components.TypeNameTip
+import app.pokihelp.core.designsystem.components.longPressReveal
 import app.pokihelp.core.domain.ALL_TYPES
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
@@ -293,11 +301,23 @@ internal fun typeIconSide(size: Dp): Dp {
 /**
  * [type]'s symbol at a whole-number scale close to [size] (see [TypeIcons.fit]), pixel for pixel: one shared bitmap, never
  * filtered, and never squeezed by its parent. Decorative: the type's name must be shown or spoken beside it.
+ * UI audit A3: a long press shows the type's name in a small tip ([TypeNameTip]); a short tap still goes to the parent.
+ * [nameOnLongPress] false leaves it out where the name is already written beside the symbol (a full type chip).
  */
 @Composable
-fun TypeIcon(type: String, modifier: Modifier = Modifier, size: Dp = Dense.glyph) {
+fun TypeIcon(type: String, modifier: Modifier = Modifier, size: Dp = Dense.glyph, nameOnLongPress: Boolean = true) {
     val density = LocalDensity.current.density
     val art = remember(type, size, density) { TypeIcons.fit(size.value, density).let { (grid, k) -> TypeIcons.bitmap(type, grid, k) } }
     val px = IntSize(art.width, art.height)
-    Spacer(modifier.requiredSize(typeIconSide(size)).drawBehind { drawImage(art, dstSize = px, filterQuality = FilterQuality.None) })
+    val draw = Modifier.drawBehind { drawImage(art, dstSize = px, filterQuality = FilterQuality.None) }
+    if (!nameOnLongPress) {
+        Spacer(modifier.requiredSize(typeIconSide(size)).then(draw))
+        return
+    }
+    var tip by remember { mutableStateOf(false) }
+    val fire = rememberFeedback()
+    // One node either way: the tip's popup is a child of the icon's own box, so layouts that count their children are unchanged.
+    Box(modifier.requiredSize(typeIconSide(size)).longPressReveal { fire(Feedback.LongPress); tip = true }.then(draw)) {
+        if (tip) TypeNameTip(type) { tip = false }
+    }
 }

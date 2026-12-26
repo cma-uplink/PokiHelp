@@ -28,6 +28,7 @@ import app.pokihelp.feature.meta.LADDER_NOTE
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.usageRegulationNote
 import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.meta.trendOf
 import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.feature.pro.usageSourceText
@@ -40,7 +41,6 @@ import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.core.domain.weaknessGroups
 import app.pokihelp.feature.teams.page.MEGA_ABILITY_LEAD
 import app.pokihelp.feature.teams.page.megaAbilityLabel
-import java.util.Locale
 
 enum class DetailTab(val label: String) {
     STATS("Stats"), USAGE("Usage"), MATCHUPS("Matchups"), MOVES("Moves"),
@@ -84,7 +84,69 @@ data class UsageView(
     val formatName: String, val label: String, val source: String, val url: String, val updated: String, val regulationNote: String?,
     val entry: UsageEntry?, val tour: TourPresence?, val rankOnly: Boolean = false,
     val notInLiveList: Boolean = false, // live ranks are shown and do not list this Pokémon: say so under the live credit, not Smogon's file
+    val shortSource: String = "", // A10: the source and date on each section header, "live 25 Dec" or "Smogon Nov 2026"
 )
+
+/** A10: what a Usage section's header says after its title: what the percent is a share of, then the source and date. */
+internal fun shareHeaderTag(teammates: Boolean, shortSource: String): String =
+    (if (teammates) "share of its teams" else "share of its sets") + shortSource.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+
+/** How many rows a Usage section shows before "Show all N" (B11). */
+internal const val USAGE_TOP_ROWS = 3
+
+/** B11: the rows a Usage section shows: the top [USAGE_TOP_ROWS] until opened, every row once opened. */
+internal fun <T> usageRowsShown(rows: List<T>, open: Boolean): List<T> = if (open) rows else rows.take(USAGE_TOP_ROWS)
+
+/** B11: the opener under a cut Usage section, "Show all 7"; null when nothing is cut. */
+internal fun showAllText(total: Int): String? = if (total > USAGE_TOP_ROWS) "Show all $total" else null
+
+/**
+ * B12: one meta Pokémon that hits the page's Pokémon super-effectively with a type of its own: its usage [rank] (a rank only, never
+ * a share) and the [hits] types, its own, that hit for ×2 or more.
+ */
+data class MetaAttacker(val id: String, val name: String, val spriteId: String, val type: String, val rank: Int, val hits: List<String>)
+
+/** B12: the attackers and where their ranks come from, for the Matchups footer. */
+data class MetaAttackers(val list: List<MetaAttacker>, val label: String, val source: String, val url: String)
+
+/**
+ * The most used Pokémon (the top [top] of the usage list the app shows) that hit [species] for ×2 or more with one of their own
+ * types (the ability rule of [damageTaken]), most used first, at most [take]. Its own species and forms are left out. Null without
+ * a usage list.
+ */
+fun metaAttackers(meta: DetailMeta, species: Species, data: GameData, top: Int = 40, take: Int = 5): MetaAttackers? {
+    val source = dexRankSource(meta.shown, meta.usage) ?: return null
+    val f = meta.shown?.format ?: return null
+    val list = f.pokemon.sortedBy { it.rank }.take(top).mapNotNull { m ->
+        val s = data.speciesById[m.id]?.takeIf { it.num != species.num } ?: return@mapNotNull null
+        val hits = s.types.filter { damageTaken(data.typeChart, species, it) >= 2.0 }
+        if (hits.isEmpty()) null else MetaAttacker(s.id, displayName(s), s.spriteId, s.types.first(), m.rank, hits)
+    }.distinctBy { it.id }.take(take)
+    return MetaAttackers(list, source.label, source.source, source.url)
+}
+
+/** B13: the Moves tab's orders. [label] on the Sort button. */
+enum class MoveSort(val label: String, val spoken: String) {
+    POWER("Power", "Power, damaging and same-type first"), NAME("Name", "Name"), ACCURACY("Accuracy", "Accuracy"), COMMON("Common first", "Common moves first"),
+}
+
+/** How many of its most used moves get the "Common" tag (B13). */
+internal const val COMMON_MOVES = 8
+
+/** B13: the ids of the moves its usage sets carry most, [COMMON_MOVES] at most; empty without usage numbers. */
+fun commonMoveIds(usage: UsageView?): Set<String> = usage?.entry?.moves.orEmpty().sortedByDescending { it.p }.take(COMMON_MOVES).mapTo(LinkedHashSet()) { it.id }
+
+/** B13: [moves] (already in [learnsetMoves] order) matching [query] by name, in [sort] order; stable, so a tie keeps the power order. */
+fun sortAndSearchMoves(moves: List<Move>, query: String, sort: MoveSort, common: Set<String>): List<Move> {
+    val q = query.trim().replace(" ", "")
+    val found = if (q.isEmpty()) moves else moves.filter { it.name.replace(" ", "").contains(q, ignoreCase = true) }
+    return when (sort) {
+        MoveSort.POWER -> found
+        MoveSort.NAME -> found.sortedBy { it.name }
+        MoveSort.ACCURACY -> found.sortedByDescending { it.accuracy ?: 101 } // never-miss moves first
+        MoveSort.COMMON -> found.sortedBy { if (it.id in common) 0 else 1 }
+    }
+}
 
 /** What the Usage tab's shares mean, one sentence each; with the live list it is the live wording, and nothing about shares when none follow. */
 internal fun usageNotes(usage: UsageView): List<String> = when {
@@ -127,6 +189,8 @@ data class DetailInputs(
     val categories: Set<String> = emptySet(),
     val kinds: Set<MoveKind> = emptySet(),
     val openedId: String = speciesId, // shared-element key: stays the opened species while the form changes
+    val moveQuery: String = "", // B13: the Moves tab's search
+    val moveSort: MoveSort = MoveSort.POWER, // B13: the Moves tab's order
 )
 
 data class DetailUiState(
@@ -151,6 +215,8 @@ data class DetailUiState(
     val favorite: Boolean,
     val usageLoading: Boolean = false, // true until the meta files and the format have been read once
     val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the Kind sheet: counts over the Type and Category result
+    val commonMoves: Set<String> = emptySet(), // B13: the moves tagged "Common"
+    val attackers: MetaAttackers? = null, // B12: top meta attackers that hit it super-effectively
 ) {
     /** The base form's id: favourites and the form switcher hang off it. */
     val rootId: String get() = group.first().id
@@ -170,7 +236,8 @@ fun canBuildAround(species: Species): Boolean = species.status == "legal" && !sp
 
 fun formLabel(species: Species): String = if (!species.isMega) "Base" else species.forme.orEmpty().replace('-', ' ')
 
-fun dexNumber(num: Int): String = String.format(Locale.ROOT, "#%04d", num)
+/** "#445", "#3": no leading zeros (B7). */
+fun dexNumber(num: Int): String = "#$num"
 
 /** The real nature for a +/− pair, or null while only one side is set. */
 fun natureOf(plus: Stat?, minus: Stat?): Nature? =
@@ -308,6 +375,7 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
         formatName = if (meta.doubles) "Doubles" else "Singles", label = file.label, source = usageSourceText(file.label, f), url = file.sourceUrl,
         updated = file.generatedAt, regulationNote = usageRegulationNote(f.regulation, data.regulation),
         entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null,
+        shortSource = if (file.label == SAMPLE_LABEL) SAMPLE_LABEL else "${file.label} ${monthText(f.month)}",
     )
 }
 
@@ -319,6 +387,7 @@ private fun liveView(meta: DetailMeta, species: Species, data: GameData, shown: 
         source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
         updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
         entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null, rankOnly = f.rankOnly, notInLiveList = notInLiveList,
+        shortSource = "live ${dateText(shown.updated.orEmpty())}",
     )
 }
 
@@ -335,6 +404,8 @@ fun buildDetail(
     val moves = learnsetMoves(data, species)
     // Type and Category first, once: the shown list narrows it by kind, and the kind chips count within it.
     val typed = filterMoves(moves, inputs.moveType, inputs.categories)
+    val usageView = usage(species)
+    val common = commonMoveIds(usageView)
     return DetailUiState(
         inputs = inputs,
         species = species,
@@ -348,14 +419,16 @@ fun buildDetail(
         maxSpTotal = data.rules.maxSpTotal,
         matchups = matchupGroups(data.typeChart, species),
         moves = moves,
-        shownMoves = filterKinds(typed, inputs.kinds),
+        shownMoves = sortAndSearchMoves(filterKinds(typed, inputs.kinds), inputs.moveQuery, inputs.moveSort, common),
         kindChips = kindChips(typed, inputs.kinds, meta.doubles),
         moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),
-        usage = usage(species),
+        usage = usageView,
         canOpenInCalc = species.id in calcAttackers,
         favorite = group.first().id in favorites,
+        commonMoves = common,
+        attackers = metaAttackers(meta, species, data),
     )
 }
 

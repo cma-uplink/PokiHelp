@@ -104,20 +104,41 @@ fun glanceSourceKind(g: TeamGlance): GlanceSourceKind? = when {
 const val FINE = "No open weakness, answers all top threats"
 const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
 
+/** Types the merged weak-spot line names before it ends in "+N more". */
+internal const val MAX_OPEN_TYPES = 3
+
 /**
- * At most [MAX_ATTENTION] lines, worst first: a type half the team or more is weak to, the most used Pokémon nobody beats,
- * empty slots, a smaller weak spot, then further ones of each. [defense] and [unanswered] come worst first.
+ * Every weak spot in one line, worst first: one type "Open to Ice (2 of 5)" ([filled] Pokémon on the team), several with one
+ * count "Open to Ground, Rock (2 each)", else "Open to Rock (3), Ice (2)"; past [MAX_OPEN_TYPES] types, "+N more". Null when there is none.
+ */
+fun openToLine(weak: List<TypeCoverage>, filled: Int): String? {
+    if (weak.isEmpty()) return null
+    val shown = weak.take(MAX_OPEN_TYPES)
+    val more = (weak.size - shown.size).takeIf { it > 0 }?.let { " +$it more" }.orEmpty()
+    val names = when {
+        shown.size == 1 -> "${shown[0].type} (${shown[0].weak} of $filled)"
+        shown.map { it.weak }.distinct().size == 1 -> shown.joinToString { it.type } + " (${shown[0].weak} each)"
+        else -> shown.joinToString { "${it.type} (${it.weak})" }
+    }
+    return "Open to $names$more"
+}
+
+/**
+ * At most [MAX_ATTENTION] lines, worst first: the team's weak spots merged into one "Open to …" line (first when half the team
+ * or more is weak to one of them), the most used Pokémon nobody beats, empty slots, then further unanswered threats.
+ * [defense] and [unanswered] come worst first.
  */
 fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, unanswered: List<Species>): List<Attention> {
     val empty = TEAM_SIZE - filled
     val slots = Attention(if (empty == 1) "1 slot empty" else "$empty slots empty", Routes.team(teamId)).takeIf { empty > 0 }
     if (filled == 0) return listOfNotNull(slots)
-    val weak = defense.filter { it.weakSpot }
-    fun line(w: TypeCoverage) = Attention("Weak to ${w.type}: ${w.weak} of $filled", Routes.weakness(teamId, w.type))
+    val (big, small) = defense.filter { it.weakSpot }.partition { it.weak * 2 >= TEAM_SIZE }
+    val weak = big + small
+    // One line for every weak spot; it opens the Defense view of the worst one.
+    val open = openToLine(weak, filled)?.let { Attention(it, Routes.weakness(teamId, weak.first().type)) }
     val threats = unanswered.map { Attention("No answer to ${it.name}", Routes.counters(it.id, teamId)) }
-    val (big, small) = weak.partition { it.weak * 2 >= TEAM_SIZE }
-    return (listOfNotNull(big.firstOrNull()?.let(::line), threats.firstOrNull(), slots) + small.map(::line) + big.drop(1).map(::line) + threats.drop(1))
-        .take(MAX_ATTENTION)
+    val lead = if (big.isNotEmpty()) listOfNotNull(open, threats.firstOrNull(), slots) else listOfNotNull(threats.firstOrNull(), slots, open)
+    return (lead + threats.drop(1)).take(MAX_ATTENTION)
 }
 
 /** How many of the most used Pokémon Home checks a team against: a glance, lighter than the team page's full list. */

@@ -65,14 +65,25 @@ class HomeLogicTest {
 
     @Test fun worstComesFirstAndOnlyTwoShow() {
         val lines = attentionLines("t", 5, listOf(rock3, ice2, fire4), listOf(chomp, incin))
-        assertEquals(listOf("Weak to Rock: 3 of 5", "No answer to Garchomp"), lines.map { it.text })
+        assertEquals(listOf("Open to Rock (3), Ice (2)", "No answer to Garchomp"), lines.map { it.text })
         assertEquals(listOf(Routes.weakness("t", "Rock"), Routes.counters("garchomp", "t")), lines.map { it.route })
     }
 
     @Test fun emptySlotsComeBeforeASmallWeakSpot() {
         assertEquals(listOf("No answer to Garchomp", "2 slots empty"), attentionLines("t", 4, listOf(ice2), listOf(chomp)).map { it.text })
-        assertEquals(listOf("1 slot empty", "Weak to Ice: 2 of 5"), attentionLines("t", 5, listOf(ice2), emptyList()).map { it.text })
+        assertEquals(listOf("1 slot empty", "Open to Ice (2 of 5)"), attentionLines("t", 5, listOf(ice2), emptyList()).map { it.text })
         assertEquals(Routes.team("t"), attentionLines("t", 5, emptyList(), emptyList()).single().route)
+    }
+
+    @Test fun weakSpotsMergeIntoOneOpenToLine() {
+        val ground2 = TypeCoverage("Ground", 2, 0, 0)
+        val rock2 = TypeCoverage("Rock", 2, 0, 0)
+        assertEquals("Open to Ground, Rock (2 each)", openToLine(listOf(ground2, rock2), 6))
+        assertEquals("Open to Rock (3), Ice (2)", openToLine(listOf(rock3, ice2), 6))
+        assertEquals("Open to Rock (3), Ice (2), Ground (2) +1 more", openToLine(listOf(rock3, ice2, ground2, rock2.copy(type = "Steel")), 6))
+        assertEquals(null, openToLine(emptyList(), 6))
+        // Two weak spots of two each are one line, so a threat still gets the second line.
+        assertEquals(listOf("No answer to Garchomp", "Open to Ground, Rock (2 each)"), attentionLines("t", 6, listOf(ground2, rock2), listOf(chomp)).map { it.text })
     }
 
     @Test fun moreOfAKindFillsTheSecondLine() =
@@ -98,7 +109,7 @@ class HomeLogicTest {
         val g = teamGlance(team("charizard", "talonflame", "pelipper", "volcarona", "garchomp", "incineroar"), data, true, brain, listOf("garchomp", "missingno"))
         assertNotNull(g.grade)
         assertEquals("Grade", g.grade!!.headline.substringBefore(' '))
-        assertEquals("Weak to Rock: 5 of 6", g.attention.first().text)
+        assertTrue(g.attention.first().text, g.attention.first().text.startsWith("Open to Rock (5"))
     }
 
     @Test fun aTeamWithNoMovesHasNoAnswers() {

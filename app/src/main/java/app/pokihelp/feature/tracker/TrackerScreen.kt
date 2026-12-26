@@ -100,6 +100,7 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.feature.battle.filledCount
@@ -447,13 +448,14 @@ private fun PickHeader(hint: String, vararg columns: String) = Row(Modifier.fill
     columns.forEach { Text(it, Modifier.width(PICK_COLUMN).clearAndSetSemantics {}, style = MaterialTheme.pokiType.body, textAlign = TextAlign.Center, softWrap = false, overflow = TextOverflow.Visible) }
 }
 
-/** A checkbox in a pick column: an empty tile, or a gold one with a check. Its 48dp target is [PICK_COLUMN] wide. */
+/** A checkbox in a pick column: an empty tile, or the selection ink with a check (UI audit A1, not gold). Its 48dp target is [PICK_COLUMN] wide. */
 @Composable
 private fun PickBox(picked: Boolean, spoken: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     PixelSurface(
         Modifier.semantics { contentDescription = spoken }, shape = PixelShapes.c2,
-        color = if (picked) c.primaryContainer else MaterialTheme.pokiColors.raisedFill, contentColor = if (picked) c.onPrimaryContainer else c.onSurface,
+        color = if (picked) pick.fill else MaterialTheme.pokiColors.raisedFill, contentColor = if (picked) pick.content else c.onSurface,
         shadow = 2.dp, onClick = onClick, role = Role.Checkbox, tileHeight = PICK_TILE, tileWidth = PICK_TILE,
         toggleState = ToggleableState(picked), feedback = Feedback.Select,
     ) { if (picked) PixelIcon(PixelIcons.check, null, Modifier.align(Alignment.Center)) }

@@ -2,7 +2,6 @@ package app.pokihelp.feature.dex
 
 import androidx.lifecycle.SavedStateHandle
 import app.pokihelp.RealData
-import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.releaseMain
@@ -44,11 +43,11 @@ class DexOffMainTest {
         val cases = listOf(
             DexFilters(),
             DexFilters(query = "garchmp"),
-            DexFilters(query = "type:fire spe>100", sort = DexSort.SPEED),
+            DexFilters(query = "type:fire spe>100", sort = DexOrder.SPEED),
             DexFilters(query = "move:earthqake"),
             DexFilters(query = "spe >"),
             DexFilters(ownedOnly = true),
-            DexFilters(favouritesOnly = true, sort = DexSort.NAME),
+            DexFilters(favouritesOnly = true, sort = DexOrder.NAME),
             DexFilters(tab = DexTab.MOVES, query = "earthqake", categories = setOf("Physical")),
             DexFilters(tab = DexTab.ABILITIES, query = "intim"),
             DexFilters(tab = DexTab.ITEMS, query = "choice"),
@@ -98,14 +97,14 @@ class DexOffMainTest {
         val s = DexSources(data, emptySet(), emptySet())
         assertEquals(0L, dexRowsDelay(null, DexFilters(query = "g") to s, 150))
         assertEquals(150L, dexRowsDelay(DexFilters(query = "g") to s, DexFilters(query = "ga") to s, 150))
-        assertEquals(0L, dexRowsDelay(DexFilters(query = "g") to s, DexFilters(query = "ga", sort = DexSort.NAME) to s, 150))
+        assertEquals(0L, dexRowsDelay(DexFilters(query = "g") to s, DexFilters(query = "ga", sort = DexOrder.NAME) to s, 150))
         assertEquals(0L, dexRowsDelay(DexFilters(query = "g") to s, DexFilters(query = "ga") to s.copy(owned = setOf("garchomp")), 150))
     }
 
     @Test fun searchFiltersAndTabComeBackAfterProcessDeath() {
         val handle = SavedStateHandle()
         val vm = vm(handle)
-        vm.onQuery("gar spe>90"); vm.onTypes(setOf("Dragon")); vm.onFavouritesOnly(); vm.onSort(DexSort.SPEED)
+        vm.onQuery("gar spe>90"); vm.onTypes(setOf("Dragon")); vm.onFavouritesOnly(); vm.onSort(DexOrder.SPEED)
         vm.onTab(DexTab.MOVES); vm.onQuery("quake"); vm.onCategory("Physical"); vm.onKind(MoveKind.CONTACT)
         val restored = vm(SavedStateHandle(mapOf<String, Any?>("dex-filters" to handle.get<String>("dex-filters"))))
         assertEquals(vm.filters.value, restored.filters.value)

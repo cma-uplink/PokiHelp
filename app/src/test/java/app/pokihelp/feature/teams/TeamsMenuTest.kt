@@ -8,7 +8,7 @@ class TeamsMenuTest {
     @Test fun eachRowRunsItsOwnAction() {
         val ran = mutableListOf<String>()
         val menu = teamsMenu({ ran += "best" }, { ran += "paste" }, { ran += "scan" }, { ran += "mine" }, { ran += "backup" }, { ran += "restore" })
-        assertEquals(listOf("Best 6", "Paste team", "Scan QR", "My Pokémon", "Back up", "Restore"), menu.map { it.label })
+        assertEquals(listOf("Auto-build (Best 6)", "Paste team", "Scan QR", "My Pokémon", "Back up", "Restore"), menu.map { it.label })
         menu.forEach { it.onClick() }
         assertEquals(listOf("best", "paste", "scan", "mine", "backup", "restore"), ran)
     }

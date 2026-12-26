@@ -64,7 +64,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import androidx.compose.runtime.mutableLongStateOf
+import app.pokihelp.feature.teams.brainui.GradeSquare
+import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.IconMeaning
@@ -86,14 +90,25 @@ import kotlinx.coroutines.launch
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.SheetAction
 
-/** What a TeamCard needs: empty slots show as "+" tiles. */
-data class TeamListItem(val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null)
+/**
+ * What a TeamCard needs: empty slots show as "+" tiles. UI wave B18: [grade] for the tile (null: not worked out, or no Pokémon),
+ * [lines] the line under the name, longest wording first ([teamCardLines]).
+ */
+data class TeamListItem(
+    val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null,
+    val grade: GradeView? = null, val lines: List<String> = emptyList(),
+)
 
-fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams.map { t ->
+fun teamListItems(
+    teams: List<Team>, data: GameData, grades: Map<String, GradeView> = emptyMap(), lines: (Team) -> List<String> = { emptyList() },
+): List<TeamListItem> = teams.map { t ->
     TeamListItem(t.id, t.name.ifBlank { "Untitled team" }, t.slots.map { s ->
         s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name, s.shiny) } ?: TeamMember(null, "normal", EMPTY_SLOT_NAME)
-    }, t.folder)
+    }, t.folder, grades[t.id], lines(t))
 }
+
+/** The top button's words (UI wave B18): "Best 6" was also the name of the team it saves, so the button says what it does. */
+const val AUTO_BUILD = "Auto-build (Best 6)"
 
 @Composable
 fun TeamsScreen(
@@ -106,9 +121,17 @@ fun TeamsScreen(
     ScrollToTopOn(scrollToTop, grid)
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
-        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores) } },
+        factory = viewModelFactory {
+            initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores, brains = container.brainHub.brains(data)) }
+        },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
+    val grades by vm.grades.collectAsStateWithLifecycle()
+    val edited by vm.edited.collectAsStateWithLifecycle()
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    // "edited 2 h ago" moves on by itself: the clock is read again each minute while the list shows.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000) } }
     val imported by vm.imported.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
@@ -140,8 +163,12 @@ fun TeamsScreen(
         return
     }
     val list = s.teams
+    val formatWord = format?.let { if (it == BattleFormat.DOUBLES) "Doubles" else "Singles" }
+    val regulation = data.regulation.removePrefix("Reg ").ifBlank { null }
     TeamsContent(
-        items = remember(list, data) { teamListItems(list, data) },
+        items = remember(list, data, grades, edited, formatWord, now) {
+            teamListItems(list, data, grades) { t -> teamCardLines(formatWord, regulation, edited[t.id], now) }
+        },
         unreadable = s.unreadable,
         onNew = { vm.create(onOpenTeam) },
         onImport = {
@@ -154,6 +181,16 @@ fun TeamsScreen(
         onOpen = onOpenTeam,
         onRename = { renaming = it },
         onDuplicate = vm::duplicate,
+        // The team page's own Copy as Showdown text, offered on the card's long press too.
+        onExport = { id ->
+            list.firstOrNull { it.id == id }?.let { team ->
+                scope.launch {
+                    val text = formatShowdownTeam(team, data)
+                    if (text.isBlank()) snackbar.showResult("Add a Pokémon to export this team", ResultKind.Failure)
+                    else { copyText(clipboard, team.name, text); snackbar.showResult("Team copied as Showdown text", ResultKind.Success) }
+                }
+            }
+        },
         onDelete = { id -> vm.delete(id) { showUndo("Deleted ${it.team.name.ifBlank { "team" }}", it) } },
         modifier = modifier,
         onMove = { moving = it },
@@ -211,6 +248,7 @@ fun TeamsContent(
     onOpenCollection: (() -> Unit)? = null,
     onOpenBestSix: (() -> Unit)? = null,
     grid: LazyGridState = rememberLazyGridState(),
+    onExport: (String) -> Unit = {},
 ) {
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
@@ -225,7 +263,10 @@ fun TeamsContent(
             PixelButton("New team", onNew, Modifier.weight(1f).heightIn(min = 48.dp), icon = PixelIcons.plus, shorter = listOf("New"))
             onOpenBestSix?.let { best ->
                 if (none) PixelButton("Paste", onImport, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-                else PixelButton("Best 6", best, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
+                else PixelButton(
+                    AUTO_BUILD, best, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix),
+                    shorter = listOf("Auto-build", "Best 6"), spokenText = "Auto-build the best 6",
+                )
             }
         }
     }
@@ -233,9 +274,11 @@ fun TeamsContent(
     MoreInTopBar(MoreAction("More: " + menu.joinToString { it.label }) { more = true }) // the header's More; the same sheet opens
     if (more) ActionSheet("More", menu) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
+        // UI wave B18: Duplicate, Export and Delete (with Undo) lead the long press; Rename and Move stay.
         ActionSheet(t.name, listOf(
-            SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
             SheetAction("Duplicate", PixelIcons.copy) { onDuplicate(t.id) },
+            SheetAction("Export", ShareIcons.share, "Copy as Showdown text") { onExport(t.id) },
+            SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
             SheetAction("Move to folder", ShareIcons.folder) { onMove(t.id) },
             SheetAction("Delete", PixelIcons.cross, "You can undo it right after.", null, destructive = true) { onDelete(t.id) },
         )) { teamOptions = null }
@@ -278,6 +321,7 @@ fun TeamsContent(
             TeamCard(
                 t.name, null, t.members, Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut).padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) },
                 onLongClick = { teamOptions = t.id }, onLongClickLabel = "Options",
+                leading = t.grade?.let { g -> { GradeSquare(g) } }, subtitle = t.lines, leadingSpoken = t.grade?.spoken,
             ) {
                 // Unboxed, its 48dp target reaching into the card padding; the title row is as tall as the button.
                 PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id }, Modifier.offset(x = 12.dp), boxed = false)
@@ -293,7 +337,7 @@ private val ACTIONS_MAX = 420.dp
 internal fun teamsMenu(
     onBestSix: (() -> Unit)?, onImport: (() -> Unit)?, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
 ): List<SheetAction> = listOfNotNull(
-    onBestSix?.let { SheetAction("Best 6", IconMeaning.BestSix, "The strongest six for you", it) },
+    onBestSix?.let { SheetAction(AUTO_BUILD, IconMeaning.BestSix, "The strongest six for you", it) },
     onImport?.let { SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text or a team code", it) },
     SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
     onOpenCollection?.let { SheetAction("My Pokémon", IconMeaning.Collection, "The Pokémon you own", it) },

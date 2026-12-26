@@ -32,11 +32,12 @@ enum class GapStage { OWN, SWAPS, DONE }
 /**
  * One real gap: a one-line [title] ("Weak to Fairy: 4 of 6"), how much it costs the team score ([severity]), up to 3 fixes and how far
  * the search for them got ([stage]). [why]: when the search is done and found no fix, one sentence on why ("None of your six learns
- * Fake Out."); null when the gap has no words of its own.
+ * Fake Out."); null when the gap has no words of its own. [fixedAbove]: the [GapFix.line] of a fix shown under a more serious gap
+ * that closes this one too (its best one), so the sheet can say "Also fixes" under that fix; null when none does.
  */
 data class TeamGap(
     val key: String, val title: String, val severity: Double, val fixes: List<GapFix>,
-    val stage: GapStage = GapStage.DONE, val why: String? = null,
+    val stage: GapStage = GapStage.DONE, val why: String? = null, val fixedAbove: String? = null,
 )
 
 /**
@@ -546,7 +547,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 g.key in swapsDone || !g.swaps || rows.size >= FIXES_PER_GAP -> GapStage.DONE
                 else -> GapStage.SWAPS
             }
-            TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null)
+            TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null, shownAbove[g.key])
         }, timedOut, cover)
     }
 }

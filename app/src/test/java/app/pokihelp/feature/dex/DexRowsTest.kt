@@ -4,21 +4,22 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.components.dexNumberCellWidth
 import app.pokihelp.core.designsystem.components.RowSize
-import app.pokihelp.core.domain.DexSort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DexRowsTest {
-    @Test fun speedSortNamesItsColumnSpe() {
-        assertEquals("Spe", dexValueHead(DexSort.SPEED))
-        for (s in DexSort.entries - DexSort.SPEED) assertEquals("BST", dexValueHead(s))
+    @Test fun theHeadNamesThePickedColumn() {
+        assertEquals("Spe", dexValueHead(DexColumn.SPE))
+        assertEquals(listOf("BST", "Spe", "Atk", "SpA", "Rank"), DexColumn.entries.map(::dexValueHead))
     }
 
     @Test fun rowsStillSpeakTheirValueLabel() {
-        assertEquals("BST 525", dexValueSpoken(DexSort.BST, "525"))
-        assertEquals("Speed 102", dexValueSpoken(DexSort.SPEED, "102"))
+        assertEquals("BST 525", dexColumnSpoken(DexColumn.BST, "525"))
+        assertEquals("Speed 102", dexColumnSpoken(DexColumn.SPE, "102"))
+        assertEquals("Usage rank 4", dexColumnSpoken(DexColumn.RANK, "#4"))
+        assertEquals("Usage rank none", dexColumnSpoken(DexColumn.RANK, "\u2014"))
     }
 
     @Test fun headsPinOnceTheirRowLeavesTheTop() {

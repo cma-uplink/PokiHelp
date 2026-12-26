@@ -19,7 +19,8 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * A picker's "Remove move" / "No item": a small red word with a minus in the sheet's title row, never a full-width button of its own.
+ * A picker's "Remove move" / "No item": a small word with a cross in the sheet's title row, never a full-width button of its own.
+ * The ink, not red (UI audit A7: red is only for destructive actions; clearing a slot is undone by picking again).
  * Visually one text line; the touch area is still 48 dp tall.
  */
 @Composable
@@ -27,7 +28,7 @@ fun SheetClearAction(label: String, onClick: () -> Unit, modifier: Modifier = Mo
     modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(horizontal = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    val ink = MaterialTheme.colorScheme.error
-    PixelIcon(PixelIcons.minus, null, size = 16.dp, tint = ink)
+    val ink = MaterialTheme.colorScheme.onSurface
+    PixelIcon(PixelIcons.close, null, size = 16.dp, tint = ink) // the red minus keeps its own colour, so the ink cross
     Text(label, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }

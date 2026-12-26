@@ -18,7 +18,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.transformLatest
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.feature.teams.brainui.GradeView
+import app.pokihelp.feature.teams.brainui.gradeView
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -41,6 +54,39 @@ fun restoredTo(list: List<Team>, removed: RemovedTeam): List<Team> =
     if (list.any { it.id == removed.team.id }) list
     else list.toMutableList().apply { add(removed.index.coerceAtMost(size), removed.team) }
 
+/**
+ * UI wave B18: "edited 2 h ago" for a team last changed at [at] (epoch ms), seen at [now]: just now, minutes, hours, yesterday,
+ * days, then the date ("edited 12 Nov", with the year when it is not this year's).
+ */
+fun editedAgo(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val mins = (now - at).coerceAtLeast(0) / 60_000
+    val then = Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    return "edited " + when {
+        mins < 1 -> "just now"
+        mins < 60 -> "$mins min ago"
+        mins < 24 * 60 -> "${mins / 60} h ago"
+        then == today.minusDays(1) || mins < 48 * 60 -> "yesterday"
+        mins < 7 * 24 * 60 -> "${mins / (24 * 60)} d ago"
+        then.year == today.year -> then.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
+        else -> then.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+    }
+}
+
+/**
+ * A team card's line under the name, longest first so the card shows the first that fits: "Doubles · M-D · edited 2 h ago",
+ * "Doubles · edited 2 h ago", "edited 2 h ago". [format] is the pill's text (the grade is for that format); no stamp shows the format alone.
+ */
+fun teamCardLines(format: String?, regulation: String?, editedAt: Long?, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<String> {
+    val edited = editedAt?.let { editedAgo(it, now, zone) }
+    val full = listOfNotNull(format, regulation).joinToString(" · ").ifEmpty { null }
+    return listOfNotNull(
+        listOfNotNull(full, edited).joinToString(" · ").ifEmpty { null },
+        if (regulation != null && format != null) listOfNotNull(format, edited).joinToString(" · ") else null,
+        edited,
+    ).distinct()
+}
+
 /** An import that changed or dropped something: the saved team and what to tell the user. */
 data class ImportedTeam(val id: String, val notes: List<String>)
 
@@ -56,9 +102,32 @@ class TeamsViewModel(
     private val extras: BackupStores? = null,
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    /** The team brain for the format in Settings; null (tests, previews) leaves the cards without a grade. */
+    brains: Flow<TeamBrain>? = null,
 ) : ViewModel() {
     /** Null until the store has been read once. */
     val teams: StateFlow<TeamsState?> = store.teams.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** UI wave B18: when each team last changed, for "edited 2 h ago". */
+    val edited: StateFlow<Map<String, Long>> = store.edited.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /**
+     * UI wave B18: each team's grade tile, by id, worked out one team after the other off the main thread (as Home does); a team
+     * whose six didn't change keeps its grade until the brain (the format) changes. Empty teams have none.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val grades: StateFlow<Map<String, GradeView>> = (brains?.let { b ->
+        var cache: Pair<TeamBrain, MutableMap<List<TeamSlot>, GradeView?>>? = null
+        combine(store.teams, b) { t, brain -> t.teams to brain }.transformLatest { (list, brain) ->
+            val known = cache?.takeIf { it.first === brain }?.second ?: HashMap<List<TeamSlot>, GradeView?>().also { cache = brain to it }
+            fun shown() = list.mapNotNull { t -> known[t.slots]?.let { t.id to it } }.toMap()
+            emit(shown())
+            list.filter { t -> t.slots.any { it.speciesId != null } && t.slots !in known }.forEach { t ->
+                known[t.slots] = try { gradeView(brain.score(t.slots)) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                emit(shown())
+            }
+        }.flowOn(work).catch { }
+    } ?: flowOf(emptyMap())).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages: Flow<String> = _messages.receiveAsFlow()

@@ -20,6 +20,7 @@ import app.pokihelp.core.designsystem.components.HelpQuestion
 import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -190,15 +191,21 @@ internal fun PokemonPicker(
         if (brain != null && scoreKey != null) (value as? Load.Ready)?.let { PickerScores.cacheFor(brain).put(scoreKey, it.value) }
         fitsDone = brain != null
     }
-    // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.
+    // Each pass that finishes takes over the order, scrolled or not (see below).
     var fitsShown by remember { mutableStateOf(cached) }
     val fitsReady = (fits as? Load.Ready)?.value
     // Only a finger on the list counts as scrolled: when the order changes, the list keeps its top row in place, which would
     // otherwise carry the view halfway down (the row that was first is now below the best picks).
     var touched by remember { mutableStateOf(false) }
     LaunchedEffect(list) { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) touched = true } }
+    // The owner (2026-12-25): "Fits my team" always reads highest points first, so a finished pass takes over the order at once,
+    // even when the list was scrolled during the quick pass; the list then goes back to its top, where the best rows now are.
     LaunchedEffect(fitsReady) {
-        if (fitsReady != null && !touched) fitsShown = fitsReady
+        if (takesFitsOrder(fitsShown, fitsReady)) {
+            val wasScrolled = touched
+            fitsShown = fitsReady
+            if (wasScrolled) { touched = false; list.scrollToItem(0) }
+        }
     }
     val fitsScoring = fitsStillScoring(fits, fitsDone)
 
@@ -268,8 +275,10 @@ internal fun PokemonPicker(
                 Modifier.fillMaxSize().hideKeyboardOnDrag(), list,
                 PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl + if (bestFit) with(density) { barPx.toDp() } else 0.dp),
             ) {
-                items(rows, key = { it.id }) { s ->
-                    // The order waits for a tap while scrolled, but a row's own number shows as soon as it is worked out.
+                // B29: in the Fits order, the best three for this slot get their own group at the top; the rest follow under one header.
+                val split = pinnedPickCount(order == PickSort.FITS, fitsShown != null, filterCount + if (query.isBlank()) 0 else 1, rows.size)
+                val row: @Composable (Species) -> Unit = { s ->
+                    // A quick-pass order shown while scrolled still shows each row's own number as soon as it is worked out.
                     val n = if (order == PickSort.FITS) fitNumberFor(s.id, fitsShown, fitsReady) else numbers[s.id]
                     PickerRow(
                         s, n, s.id in owned, if (counted != null && n == null) missingNote(order) else null, goodShown,
@@ -277,6 +286,12 @@ internal fun PokemonPicker(
                         onWhy = { sheetFor = s.id; sheet = PickerSheet.WHY }, onForms = { sheetFor = s.id; sheet = PickerSheet.FORMS },
                     ) { onPick(s.id) }
                 }
+                if (split > 0) {
+                    item(key = "header:pinned") { SectionHeader(FOR_THIS_SLOT) }
+                    items(rows.take(split), key = { it.id }) { row(it) }
+                    item(key = "header:rest") { SectionHeader(EVERYONE_ELSE, Modifier.padding(top = Rhythm.block)) }
+                    items(rows.drop(split), key = { it.id }) { row(it) }
+                } else items(rows, key = { it.id }) { row(it) }
                 if (found.isEmpty()) item(key = "empty") {
                     val onTeam = remember(roster, pool, parsed) { if (parsed.text.isBlank()) null else pickRows(roster - pool.toSet(), emptyMap(), parsed, emptySet(), null).firstOrNull() }
                     EmptyState(
@@ -288,6 +303,10 @@ internal fun PokemonPicker(
                             else -> "Check the spelling, or show all to clear the filters."
                         },
                     )
+                }
+                // A4/A8: the live ladder's credit ends the list, once, under the numbers it is for.
+                if (order == PickSort.USED) (pickerUsedNote(sources) as? UsedNote.Live)?.let { note ->
+                    item(key = "credit") { Column(Modifier.padding(top = Rhythm.block)) { LiveSourceBlock(note.lines) } }
                 }
                 if (hidden > 0) item(key = "unrated") {
                     Column(Modifier.padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
@@ -345,10 +364,23 @@ internal fun PokemonPicker(
     }
 }
 
+/** The header over the rest of the list when the best three have their own group. */
+internal const val EVERYONE_ELSE = "Everyone else"
+
+/**
+ * How many rows the Pokémon picker's "For this slot" group holds (B29): the best three in the Fits order once its points are
+ * shown, with no search or filter on and more rows than that; else 0 (one plain list).
+ */
+internal fun pinnedPickCount(fitsOrder: Boolean, scored: Boolean, filters: Int, rows: Int): Int =
+    if (fitsOrder && scored && filters == 0 && rows > PINNED_TOP) PINNED_TOP else 0
+
 /** Rows without a number still wait for Fits my team: until both passes are done and the final numbers are the ones shown. */
 internal fun fitsStillScoring(fits: Load<*>, done: Boolean): Boolean = fits !is Load.Failed && !done
 
 /** A row's fit number: the one in the order shown, else the newest worked out (the order itself only changes at the top or on "Best fit"). */
+/** Whether a finished "Fits my team" pass ([ready]) should replace the order on screen ([shown]): always, once it is new. */
+internal fun takesFitsOrder(shown: Map<String, PickNumber>?, ready: Map<String, PickNumber>?): Boolean = ready != null && shown !== ready
+
 internal fun fitNumberFor(id: String, shown: Map<String, PickNumber>?, latest: Map<String, PickNumber>?): PickNumber? = shown?.get(id) ?: latest?.get(id)
 
 private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
@@ -356,7 +388,7 @@ private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too 
 /** An active filter, removed by a tap: a cross and its name. */
 @Composable
 private fun RemovableChip(label: String, onRemove: () -> Unit) =
-    PixelFilterChip(label, false, onRemove, Modifier.asButton("Remove filter: $label", onRemove), leading = { PixelIcon(PixelIcons.cross, null) })
+    PixelFilterChip(label, false, onRemove, Modifier.asButton("Remove filter: $label", onRemove), leading = { PixelIcon(PixelIcons.close, null) })
 
 /** "Order", the current order as a 48 dp button that opens the list of orders, and what the number at the end of each row is. */
 @Composable
@@ -485,7 +517,7 @@ private fun FitsStatus(fits: Load<*>) { if (fits !is Load.Ready) FitsInfo(fits) 
 private fun UsedInfo(sources: PickerSources, regulation: String) {
     when (val note = pickerUsedNote(sources)) {
         // Live ranks: the exact credit, linked to their site, and no regulation beside it (Q16).
-        is UsedNote.Live -> { InfoText(note.text); LiveSourceBlock(note.lines) }
+        is UsedNote.Live -> InfoText(note.text) // its credit ends the list (see the list's "credit" item)
         is UsedNote.File -> { InfoText(note.text); regulationNote(note.format, regulation)?.let { InfoText(it) } }
         UsedNote.Sample -> SampleTag(label = SAMPLE_LABEL)
         is UsedNote.None -> InfoText(note.text)

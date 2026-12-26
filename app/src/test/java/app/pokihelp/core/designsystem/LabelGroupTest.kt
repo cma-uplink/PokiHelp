@@ -14,7 +14,7 @@ import org.junit.Test
  * label needs the body face, the whole group uses it.
  */
 class LabelGroupTest {
-    private val tag = PokiTypography.Default.tag
+    private val tag = PokiTypography.Default.pixelTag // the face-picking rules apply to the pixel face
 
     @Test fun aGroupIsPixelOnlyWhenEveryLabelFits() {
         assertTrue(labelsFitPixel(listOf("Tailwind", "Trick Room", "Choice Scarf")))
@@ -73,7 +73,7 @@ class LabelGroupTest {
     /** The bottom bar and the wide window's rail draw their words in the same face. */
     @Test fun barAndRailShareOneFace() {
         val src = File("src/main/java/app/pokihelp/core/designsystem/components/PixelNavigationBar.kt").readText()
-        assertTrue("Modifier.fillMaxWidth(), MaterialTheme.pokiType.tag)" in src) // the rail's keys
-        assertTrue("val base = MaterialTheme.pokiType.tag" in src) // the bar's steps
+        assertTrue("Modifier.fillMaxWidth(), MaterialTheme.pokiType.pixelTag)" in src) // the rail's keys
+        assertTrue("val base = MaterialTheme.pokiType.pixelTag" in src) // the bar's steps
     }
 }

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.animation.core.Animatable
@@ -135,8 +137,12 @@ fun PixelBottomSheet(
                 // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally)) { SheetHandle() }
-            if (title != null) SheetTitle(title, close, titleAction)
+            // UI audit A7: with a title, the handle and the title row are one header at least 48dp tall, so the whole row is the
+            // place to grab (M3 drags the sheet from anything that does not scroll itself), not only the dashes.
+            if (title != null) Column(Modifier.fillMaxWidth()) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SheetHandle(top = 8.dp, bottom = 0.dp) }
+                SheetTitle(title, close, titleAction)
+            } else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SheetHandle() }
             content()
         }
     }
@@ -227,14 +233,14 @@ private fun rememberSheetSlide(dismiss: () -> Unit, reduced: Boolean): SheetSlid
     return slide
 }
 
-/** The titled sheet's header: the title in `title` style, an optional small [action], and a bare close X. */
+/** The titled sheet's header: the title in `title` style, an optional small [action], and a bare close X in the ink (A7: red is for destructive actions only). */
 @Composable
 private fun SheetTitle(title: String, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) = Row(
-    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
     action?.invoke()
-    PixelIconButton(PixelIcons.cross, "Close", onClick = onClose, boxed = false)
+    PixelIconButton(PixelIcons.close, "Close", onClick = onClose, boxed = false)
 }
 
 /**
@@ -272,7 +278,7 @@ private fun rememberDismissOnce(onDismissRequest: () -> Unit): () -> Unit {
 }
 
 @Composable
-private fun SheetHandle() = Row(Modifier.padding(vertical = 12.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun SheetHandle(top: Dp = 12.dp, bottom: Dp = 12.dp) = Row(Modifier.padding(top = top, bottom = bottom).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     repeat(3) { Box(Modifier.size(8.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant)) }
 }
 

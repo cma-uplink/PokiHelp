@@ -1,5 +1,18 @@
 package app.pokihelp.feature.meta
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.showResult
 import androidx.compose.foundation.layout.width
 import app.pokihelp.core.designsystem.rememberOnline
@@ -159,6 +172,8 @@ fun MetaScreen(
     var usageQuery by rememberSaveable { mutableStateOf("") }
     // Wisp idea 9: List or Tiers, kept here for the same reason.
     var usageView by rememberSaveable { mutableStateOf(0) }
+    // UI wave B32: the Tiers view's "Names" switch (names under the sprites, 5 columns), kept for the same reason.
+    var tierNames by rememberSaveable { mutableStateOf(false) }
     val say = { text: String -> scope.launch { snackbar.showResult(text, ResultKind.Failure) }; Unit }
     // Wisp idea 12: the Teams tab's With/Without filters, kept here for the same reason.
     var tourFilter by rememberSaveable(stateSaver = TourFilterSaver) { mutableStateOf(TourFilter()) }
@@ -182,8 +197,11 @@ fun MetaScreen(
                     ) { scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) } }
                     MetaBody.LOAD_PROBLEM -> LoadProblem(lists[tab], checking, vm::onCheck)
                     MetaBody.NO_MONTHLY -> NoMonthly(lists[tab])
-                    MetaBody.USAGE -> UsageTab(s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage, usageQuery, { usageQuery = it }, usageView, { usageView = it }, say)
-                    MetaBody.MOVERS -> MoversTab(s!!, lists[1], moverContent, fontScale, checking, vm::onCheck, openUsage)
+                    MetaBody.USAGE -> UsageTab(
+                        s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage, usageQuery, { usageQuery = it }, usageView, { usageView = it }, say,
+                        tierNames, { tierNames = it },
+                    )
+                    MetaBody.MOVERS -> MoversTab(s!!, lists[1], moverContent, fontScale, checking, vm::onCheck, openUsage, data.regulation)
                     MetaBody.WATCHLIST -> WatchlistTab(vm, s!!, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
                 }
             }
@@ -206,17 +224,25 @@ internal val Capped = Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()
 @Composable
 internal fun UsageHeader(
     s: MetaState, checking: Boolean, onCheck: () -> Unit,
-    second: String? = s.file?.let { "Updated ${dateText(it.generatedAt)}" }, notes: List<String> = emptyList(),
+    second: String? = s.file?.let { "Updated ${dateText(it.generatedAt)}" }, notes: List<String> = emptyList(), help: Boolean = true,
 ) {
     val f = s.format ?: return
     val file = s.file ?: return
-    FileMetaHeader(file.label, usageSourceShorts(file.label, f), second, usageInfo(s, notes) ?: return, checking, onCheck, Capped)
+    FileMetaHeader(file.label, usageSourceShorts(file.label, f), second, usageInfo(s, notes) ?: return, checking, onCheck, Capped, help = help)
 }
 
 /** The live credit header for a tab built on live ranks built on [updated] (Usage, live Movers, a live Watchlist). */
 @Composable
-internal fun LiveRanksHeader(updated: String, doubles: Boolean, checking: Boolean, onCheck: () -> Unit, notes: List<String> = emptyList()) =
-    LiveMetaHeader(liveHeaderLines(updated, doubles), liveInfo(notes), checking, onCheck, Capped)
+internal fun LiveRanksHeader(updated: String, doubles: Boolean, checking: Boolean, onCheck: () -> Unit, notes: List<String> = emptyList(), help: Boolean = true) =
+    LiveMetaHeader(liveHeaderLines(updated, doubles), liveInfo(notes), checking, onCheck, Capped, help = help)
+
+/** UI wave A4/A8: a Meta tab's source credit, once, as a quiet footer at the end of the tab ([content]: the credit without its "?"). */
+internal fun LazyListScope.creditFooter(content: @Composable () -> Unit) = item(key = "credit") {
+    Box(Capped.padding(top = Rhythm.section)) { content() }
+}
+
+/** What a usage tab's "?" opens: the live rank note while live ranks show, else the Smogon or sample source; null without either. */
+internal fun usageTabInfo(s: MetaState, notes: List<String>): SourceInfo? = if (s.live != null) liveInfo(notes) else usageInfo(s, notes)
 
 /** What a Meta tab shows for [s]; [tab] is the index in [META_TABS]. */
 enum class MetaBody { LOADING, TEAMS, LOAD_PROBLEM, NO_MONTHLY, USAGE, MOVERS, WATCHLIST }
@@ -290,6 +316,7 @@ internal fun MetaLoadProblem(checking: Boolean, onCheck: () -> Unit, modifier: M
 private fun UsageTab(
     s: MetaState, data: GameData, list: LazyListState, fit: UsageRowFit, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
     query: String, onQuery: (String) -> Unit, view: Int, onView: (Int) -> Unit, onMessage: (String) -> Unit,
+    names: Boolean = false, onNames: (Boolean) -> Unit = {},
 ) {
     AskForTopSets(data, s.doubles)
     val rows = s.live?.rows ?: s.rows
@@ -299,20 +326,35 @@ private fun UsageTab(
     var sharing by rememberSaveable { mutableStateOf(false) }
     // The arrows' base goes in the "?" sheet, so the rows stay one line.
     val notes = listOfNotNull(arrowSince(s)?.let(::arrowNote))
+    val info = usageTabInfo(s, notes)
     MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
-        // The live credit their API rules ask for, in full, linked to their site; else the Smogon or Sample lines in the same spot.
-        item(key = "header") {
-            s.live?.let { LiveRanksHeader(it.updated, s.doubles, checking, onCheck, notes) } ?: UsageHeader(s, checking, onCheck, second = usageSecondLine(s), notes = notes)
+        // UI wave A4: the List · Tiers switch first, the "?" beside it; the source credit moves to the foot of the tab.
+        item(key = "view") {
+            Row(Capped, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SegmentedControl(USAGE_VIEWS, view, onView, Modifier.weight(1f))
+                info?.let { MetaHelp(it, checking, onCheck) }
+            }
         }
         // Live ranks are the main source: say so whenever the Smogon fallback is on screen.
         if (showsLiveFallbackNote(s)) item(key = "fallback") { Body(LIVE_FALLBACK_NOTE, Capped.padding(top = Spacing.xs)) }
-        item(key = "view") { SegmentedControl(USAGE_VIEWS, view, onView, Capped.padding(top = Rhythm.block)) }
+        // The live credit their API rules ask for, in full, linked to their site; else the Smogon or Sample lines in the same spot.
+        val footer: LazyListScope.() -> Unit = {
+            creditFooter {
+                s.live?.let { LiveRanksHeader(it.updated, s.doubles, checking, onCheck, notes, help = false) }
+                    ?: UsageHeader(s, checking, onCheck, second = usageSecondLine(s), notes = notes, help = false)
+            }
+        }
         if (view == TIERS_VIEW) {
-            item(key = "tiers-head") { SectionLabel(TIERS_HEADING, Capped.padding(top = Rhythm.block, bottom = Rhythm.header)) }
-            items(tiers, key = { "tier-${it.name}" }) { t -> TierRow(t, data, megaTypes, onOpen, Capped.padding(bottom = Spacing.sm)) }
+            item(key = "tiers-head") {
+                SectionLabel(TIERS_HEADING, Capped.padding(top = Rhythm.block, bottom = Rhythm.header)) {
+                    PixelFilterChip(TIER_NAMES_CHIP, names, { onNames(!names) })
+                }
+            }
+            items(tiers, key = { "tier-${it.name}" }) { t -> TierRow(t, data, megaTypes, onOpen, Capped.padding(bottom = Spacing.sm), names = names) }
             if (tiers.isNotEmpty()) item(key = "tiers-share") {
                 PixelButton(SHARE_TIERS, { sharing = true }, Capped.padding(top = Rhythm.block), icon = ShareIcons.image)
             }
+            footer()
             return@MetaList
         }
         item(key = "search") {
@@ -325,36 +367,71 @@ private fun UsageTab(
                 MetaUsageRow(r, usageSetLine(r.mon, data), fit, { onOpen(r.id) })
             }
         }
+        footer()
     }
     if (sharing) TierShareSheet(s, tiers, onMessage) { sharing = false }
 }
 
-/** Frame 51 over Smogon's months: the top riser as the hero (never repeated below), then Rising, Falling and New. */
+/**
+ * Frame 51 over Smogon's months: the top riser as the hero (never repeated below), then Rising, Falling and New. UI wave A4/B33:
+ * the page opens on what it compares with, Share as an icon and the "?" (the explainers live there); an amber notice when the
+ * months shown are an older regulation than the app's [appRegulation]; the source credit last.
+ */
 @Composable
-private fun MoversTab(s: MetaState, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+private fun MoversTab(
+    s: MetaState, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
+    appRegulation: String = "",
+) {
     // Wisp idea 15: "Share this week" draws what this tab shows as a picture card; nothing moved, nothing to share.
     val week = remember(s.liveMovers, s.movers, s.file, s.format, s.doubles) { metaWeekOf(s) }
     var sharing by rememberSaveable { mutableStateOf(false) }
     if (sharing && week != null) MetaWeekSheet(week) { sharing = false }
     val onShare = if (week != null) ({ sharing = true }) else null
-    s.liveMovers?.let { return LiveMoversTab(it, s.doubles, list, contentDp, fontScale, checking, onCheck, onOpen, onShare) }
+    s.liveMovers?.let { return LiveMoversTab(it, s.doubles, list, contentDp, fontScale, checking, onCheck, onOpen, onShare, week?.shareLabel ?: SHARE_THIS_WEEK) }
     val f = s.format!!
     val m = s.movers
     val hero = remember(m) { heroOf(m) }
     val rest = hero?.rest ?: m
+    // The explainers go behind the "?": the cross-regulation note, and why Smogon's months stand in for live movers.
+    val notes = listOfNotNull(compareNote(f), SMOGON_MOVERS_NOTE.takeIf { s.live != null })
+    val older = olderMoversNotice(f.regulation, appRegulation, live = s.live != null)
     MetaList(list) {
-        item(key = "header") { UsageHeader(s, checking, onCheck, second = compareMonth(f) ?: "Only one month of numbers so far.") }
-        compareNote(f)?.let { note -> item(key = "compare") { Body(note, Capped) } }
-        if (s.live != null) item(key = "why-smogon") { Body(SMOGON_MOVERS_NOTE, Capped) }
-        onShare?.let { item(key = "share") { ShareWeekButton(week!!.shareLabel, it) } }
+        older?.let { text -> item(key = "older") { AmberNotice(text, Capped) } }
+        item(key = "top") {
+            MoversTopRow(compareMonth(f) ?: "Only one month of numbers so far.", week?.shareLabel, onShare, usageInfo(s, notes), checking, onCheck)
+        }
         if (m.isEmpty) item(key = "flat") { Body("No big changes since last month.", Capped) }
         else {
-            hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = false, { onOpen(h.row.id) }, Capped) } }
+            hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = false, { onOpen(h.row.id) }, Capped, months = f.months) } }
             // Rising and Falling go by the change, so a usage rank beside them read as an unsorted list; New goes by rank and keeps it.
-            moverSection("rising", "Rising", rest.rising, false, showRank = false, none = if (hero != null) null else "None this month.", contentDp, fontScale, onOpen)
-            moverSection("falling", "Falling", rest.falling, false, showRank = false, none = "None this month.", contentDp, fontScale, onOpen)
-            moverSection("new", "New", rest.new, false, showRank = true, none = "None this month.", contentDp, fontScale, onOpen)
+            moverSection("rising", "Rising", rest.rising, false, showRank = false, none = if (hero != null) null else "None this month.", contentDp, fontScale, onOpen, f.months)
+            moverSection("falling", "Falling", rest.falling, false, showRank = false, none = "None this month.", contentDp, fontScale, onOpen, f.months)
+            moverSection("new", "New", rest.new, false, showRank = true, none = "None this month.", contentDp, fontScale, onOpen, f.months)
         }
+        creditFooter { UsageHeader(s, checking, onCheck, notes = notes, help = false) }
+    }
+}
+
+/** Movers' first row: what the numbers compare with, then Share as an icon (Wisp idea 15) and the "?" ([info] null: none). */
+@Composable
+private fun MoversTopRow(compare: String, shareLabel: String?, onShare: (() -> Unit)?, info: SourceInfo?, checking: Boolean, onCheck: () -> Unit) =
+    Row(Capped.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(compare, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Secondary: the tab keeps no gold button of its own.
+        if (onShare != null && shareLabel != null) PixelIconButton(ShareIcons.image, "$shareLabel as a picture", onShare, boxed = false)
+        info?.let { MetaHelp(it, checking, onCheck) }
+    }
+
+/** UI wave B33: an amber line when what a tab shows is not what the format pill says. Icon and words, never colour alone. */
+@Composable
+internal fun AmberNotice(text: String, modifier: Modifier = Modifier) {
+    val x = MaterialTheme.pokiColors
+    Row(
+        modifier.pixelSurface(shape = PixelShapes.c4, fill = x.warningContainer).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        PixelIcon(PixelIcons.warn, null, Modifier.padding(top = 2.dp), size = Dense.glyph, tint = x.onWarningContainer)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = x.onWarningContainer)
     }
 }
 
@@ -362,15 +439,13 @@ private fun MoversTab(s: MetaState, list: LazyListState, contentDp: Float, fontS
 @Composable
 private fun LiveMoversTab(
     m: LiveMoverState, doubles: Boolean, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
-    onShare: (() -> Unit)?,
+    onShare: (() -> Unit)?, shareLabel: String = SHARE_THIS_WEEK,
 ) {
     val sections = m.sections
     val hero = remember(sections) { heroOf(sections) }
     val rest = hero?.rest ?: sections
     MetaList(list) {
-        item(key = "header") { LiveRanksHeader(m.updated, doubles, checking, onCheck) }
-        item(key = "compare") { Body(liveCompareText(m.since), Capped) }
-        onShare?.let { item(key = "share") { ShareWeekButton(SHARE_THIS_WEEK, it) } }
+        item(key = "top") { MoversTopRow(liveCompareText(m.since), shareLabel, onShare, liveInfo(), checking, onCheck) }
         if (sections.isEmpty) item(key = "flat") { Body("No big changes on the ladder since then.", Capped) }
         else {
             hero?.let { h -> item(key = "hero") { TopRiserHero(h.row, live = true, { onOpen(h.row.id) }, Capped) } }
@@ -379,16 +454,11 @@ private fun LiveMoversTab(
             moverSection("falling", "Falling", rest.falling, true, showRank = false, none = LIVE_NONE, contentDp, fontScale, onOpen)
             moverSection("new", "New", rest.new, true, showRank = true, none = LIVE_NONE, contentDp, fontScale, onOpen)
         }
+        creditFooter { LiveRanksHeader(m.updated, doubles, checking, onCheck, help = false) }
     }
 }
 
 private const val LIVE_NONE = "None since then."
-
-/** Movers' one share action: secondary, so the tab keeps no gold button of its own. */
-@Composable
-private fun ShareWeekButton(label: String, onClick: () -> Unit) = Box(Capped) {
-    PixelButton(label, onClick, style = PixelButtonStyle.Secondary, icon = ShareIcons.image, spokenText = "$label as a picture")
-}
 
 /** The Meta this week card in the share sheet, drawn in the app's theme. */
 @Composable
@@ -403,10 +473,11 @@ private fun MetaWeekSheet(week: MetaWeek, onDismiss: () -> Unit) {
 }
 
 /**
- * Wisp idea 12, the tournament library: the source header, the With/Without filter line, then one row per team (event, placing,
- * record, date, six sprites) touching with a line between, and the source line last. A tap on a row offers "Copy to my teams",
- * "Plan against this team" and the tournament page. No player names: the data has none.
+ * Wisp idea 12, the tournament library: the Has/Excludes filter line, then the teams grouped under one sticky header per event
+ * (UI wave A8: name, date, players; each row "1st · 11–1" and six sprites) touching with a line between, and the source last.
+ * A tap on a row offers "Copy to my teams", "Plan against this team" and the tournament page. No player names: the data has none.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TeamsTab(
     s: MetaState, data: GameData, list: LazyListState, checking: Boolean, onCheck: () -> Unit,
@@ -418,7 +489,7 @@ private fun TeamsTab(
     val library = remember(events, data) { libraryTeams(events, data) }
     val shown = remember(library, filter, data) { filterLibrary(library, filter, data) }
     val choices = remember(library, data) { libraryChoices(library, data) }
-    var picking by rememberSaveable { mutableStateOf<Boolean?>(null) } // true: With…, false: Without…
+    var picking by rememberSaveable { mutableStateOf<Boolean?>(null) } // true: Has, false: Excludes
     var chosen by rememberSaveable { mutableStateOf<String?>(null) } // the [foeKey] of the row whose actions are open
     val sprites = tourSprites(tourSpriteRoom(contentDp))
     MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
@@ -431,23 +502,33 @@ private fun TeamsTab(
             item { MetaLoadProblem(checking, onCheck) }
             return@MetaList
         }
-        item(key = "header") { TournamentHeader(file, events.size, checking, onCheck) }
         item(key = "filters") {
-            LibraryFilters(filter, data, { picking = it }, { onFilter(filter.removed(it)) }, Capped.padding(top = Rhythm.block, bottom = Rhythm.header))
+            Row(Capped.padding(bottom = Rhythm.header), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                LibraryFilters(filter, data, { picking = it }, { onFilter(filter.removed(it)) }, Modifier.weight(1f))
+                MetaHelp(tournamentInfo(file, events.size).let { it.copy(notes = it.notes + LIBRARY_HELP) }, checking, onCheck)
+            }
         }
         if (shown.isEmpty()) item(key = "none") {
             EmptyState(BittoPose.Thinking, NO_TEAMS_MATCH, null, Capped) {
                 PixelButton(CLEAR_FILTERS, { onFilter(TourFilter()) }, style = PixelButtonStyle.Secondary)
             }
         }
-        itemsIndexed(shown, key = { _, t -> foeKey(t) }) { i, t ->
-            Column(Capped) {
-                if (i > 0) PixelDivider()
-                LibraryRow(t, data, sprites) { chosen = foeKey(t) }
+        libraryGroups(shown).forEachIndexed { g, group ->
+            stickyHeader(key = "event-${group.tournament.id}") { EventHeader(group.tournament, Capped, first = g == 0) }
+            itemsIndexed(group.teams, key = { _, t -> foeKey(t) }) { i, t ->
+                Column(Capped) {
+                    if (i > 0) PixelDivider()
+                    LibraryRow(t, data, sprites) { chosen = foeKey(t) }
+                }
             }
         }
         hiddenTeamsNote(hiddenLibraryTeams(events, library))?.let { note -> item(key = "hidden") { Body(note, Capped.padding(top = Rhythm.block)) } }
-        item(key = "source") { SourceLine(file.label, file.source, file.sourceUrl, Capped.padding(top = Rhythm.block)) }
+        creditFooter {
+            Column {
+                TournamentHeader(file, events.size, checking, onCheck, help = false)
+                SourceLine(file.label, file.source, file.sourceUrl, Modifier.fillMaxWidth())
+            }
+        }
     }
     picking?.let { with ->
         SpeciesPickerSheet(choices, { id -> onFilter(if (with) filter.with(id, data) else filter.without(id, data)); picking = null }, { picking = null })
@@ -466,10 +547,25 @@ private fun TeamsTab(
 
 /** Short: "Limitless · M-D · 18 events"; the sheet adds the Stat Points warning and how the library works. */
 @Composable
-private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolean, onCheck: () -> Unit) = FileMetaHeader(
+private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolean, onCheck: () -> Unit, help: Boolean = true) = FileMetaHeader(
     file.label, listOf("${file.label} · ${file.regulation.removePrefix("Reg ")} · $events events", "${file.label} · $events events"),
-    "Updated ${dateText(file.generatedAt)}", tournamentInfo(file, events).let { it.copy(notes = it.notes + LIBRARY_HELP) }, checking, onCheck, Capped,
+    "Updated ${dateText(file.generatedAt)}", tournamentInfo(file, events).let { it.copy(notes = it.notes + LIBRARY_HELP) }, checking, onCheck, Capped, help = help,
 )
+
+/** UI wave A8: one event's sticky header in the library, its name (two lines at most) over "21 Dec · 101 players"; opaque, as rows pass under it. */
+@Composable
+private fun EventHeader(t: Tournament, modifier: Modifier, first: Boolean) {
+    val tt = MaterialTheme.pokiType
+    Column(
+        modifier.background(MaterialTheme.colorScheme.background).padding(top = if (first) 0.dp else Rhythm.section, bottom = Spacing.xs)
+            .semantics(mergeDescendants = true) { heading() },
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(t.name, style = tt.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(eventLine(t), style = tt.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PixelDivider(Modifier.padding(top = Spacing.xs))
+    }
+}
 
 @Composable
 internal fun Body(text: String, modifier: Modifier = Modifier) =

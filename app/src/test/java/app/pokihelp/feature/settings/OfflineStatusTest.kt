@@ -36,9 +36,9 @@ class OfflineStatusTest {
         assertEquals("Download now uses mobile data.", s.note)
     }
 
-    @Test fun theLargePicturesNoteSaysMobileDataWhenMetered() = assertEquals(
-        "Download now adds the large pictures, about 16 MB, over mobile data.",
-        offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 800 * HOME_AVG_BYTES, metered = true)).note,
+    @Test fun theLargePicturesRowSaysMobileDataWhenMetered() = assertEquals(
+        "Large pictures · 16 MB · mobile data",
+        offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 800 * HOME_AVG_BYTES, metered = true)).large,
     )
 
     @Test fun stopWhileThePassForTheLargePicturesRuns() {
@@ -60,7 +60,7 @@ class OfflineStatusTest {
 
     /** The measured sizes: 1.3 MB of pixel sprites, 16.4 MB more behind Download now. */
     @Test fun pixelSpritesSavedOffersTheLargePicturesWithTheirSize() = assertEquals(
-        OfflineStatus(OfflineIcon.Saved, "Pixel sprites saved · 2 MB", canDownload = true, note = "Download now adds the large pictures, about 16 MB."),
+        OfflineStatus(OfflineIcon.Saved, "Pixel sprites saved · 2 MB", canDownload = true, large = "Large pictures · 16 MB"),
         offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 800 * HOME_AVG_BYTES)),
     )
 

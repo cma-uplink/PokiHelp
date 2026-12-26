@@ -42,6 +42,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -67,7 +68,20 @@ import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamFolderState
 import app.pokihelp.feature.teams.TeamNoteCard
 import app.pokihelp.feature.teams.brainui.Fixes
-import app.pokihelp.feature.teams.history.UndoButton
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.HistoryIcons
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.feature.teams.previewEditorState
 import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
@@ -98,7 +112,7 @@ class TeamPageMenu(
     val onDelete: () -> Unit = {},
 )
 
-private enum class PageSheet { POKEMON, PICK, MENU, TOOLS, SHARE, NOTES, RENAME, FOLDER, IMPROVE }
+private enum class PageSheet { POKEMON, PICK, MENU, TOOLS, SHARE, NOTES, RENAME, FOLDER, IMPROVE, AROUND }
 
 /**
  * The team page (spec 1): bar, the six, the tabs and the open tab. [analysis] is null until its first part is ready. Each tab,
@@ -153,10 +167,14 @@ fun TeamPage(
     var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // above the fade, so another tab's visit keeps them
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
+    // A9: an empty team has nothing to analyse, so it shows no tabs, only the ways to start.
+    val empty = teamIsEmpty(state.slots.map { it.species?.id })
 
-    Column(modifier.fillMaxSize()) {
+    // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
+    if (sheet != PageSheet.POKEMON || state.slots[slot].species == null) Column(modifier.fillMaxSize()) {
         TeamBar(state.team.name, nav.onBack, { titleCut = it }) {
-            UndoButton(canUndo, actions::onUndo)
+            // A6: while the header is shrunk, Undo sits at the end of the mini strip instead.
+            if (!compact) TeamUndo(canUndo, actions::onUndo)
             PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp), boxed = false)
         }
         // The bar's title ends in an ellipsis when long; the whole name goes right under it, as plain text (the bar already speaks it).
@@ -168,8 +186,11 @@ fun TeamPage(
             Modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else tween(Motion.glideMs))
                 .onSizeChanged { if (compact) compactHeight = it.height else fullHeight = it.height },
         ) {
-            TeamStrip(state.slots, state.rules, state.megaTypes, compact, { edit(it, null) }, actions::onSwap)
-            TeamTabs(tab, onTab)
+            TeamStrip(
+                state.slots, state.rules, state.megaTypes, compact, { edit(it, null) }, actions::onSwap,
+                trailing = if (compact) { { TeamUndo(canUndo, actions::onUndo) } } else null,
+            )
+            if (!empty) TeamTabs(tab, onTab)
         }
         val tabMotion = rememberTabMotion(tab.ordinal)
         Column(
@@ -182,7 +203,12 @@ fun TeamPage(
                     Modifier.tabContent(tabMotion).padding(horizontal = screenPadding()).padding(top = Rhythm.block),
                     verticalArrangement = Arrangement.spacedBy(Rhythm.block),
                 ) {
-                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches) { speedSwitches = it }
+                    if (empty) EmptyTeam(
+                        onAdd = { edit(0, null) },
+                        onAround = if (data != null) { { sheet = PageSheet.AROUND } } else null,
+                        onBestSix = { nav.onOpenTool(Routes.bestSix()) },
+                    )
+                    else OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches) { speedSwitches = it }
                 }
             }
         }
@@ -193,7 +219,7 @@ fun TeamPage(
     when (sheet) {
         // An empty slot has no sheet. Right after a pick the new team can arrive a frame later; after an Undo it stays empty, so it closes.
         PageSheet.POKEMON -> if (state.slots[slot].species == null) LaunchedEffect(Unit) { delay(500); close() }
-        else PokemonSheet(
+        else SlotEditorPage(
             state, slot, actions, data, remember(state.slots[slot].slot.speciesId, state.slots[slot].slot.item, mostUsed) { mostUsed(state.slots[slot].slot) }, nav,
             onChange = { sheet = PageSheet.PICK },
             onRemove = {
@@ -237,11 +263,53 @@ fun TeamPage(
         // The whole team in one edit, so one Undo takes every applied change back.
         PageSheet.IMPROVE -> if (brain == null || data == null) LaunchedEffect(Unit) { close() }
         else ImproveSheet(brain, data, state.team.slots, state.team.name, { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }, close)
+        // "Build around a Pokémon" from the empty team: the usual picker, then Best 6 built around the pick.
+        PageSheet.AROUND -> if (data == null) LaunchedEffect(Unit) { close() }
+        else PokemonPicker(state.roster, owned, data, state.team.slots, 0, brain, picker, { id -> close(); nav.onOpenTool(Routes.bestSix(id)) }, close)
         null -> {}
     }
 }
 
 private fun teamTitle(name: String) = name.trim().ifEmpty { "Untitled team" }
+
+/** No Pokémon in any slot: the page shows the ways to start instead of the tabs (A9). */
+internal fun teamIsEmpty(species: List<String?>): Boolean = species.all { it == null }
+
+internal const val EMPTY_TEAM_TITLE = "Start your team"
+internal const val EMPTY_TEAM_ADD = "Add first Pokémon"
+internal const val EMPTY_TEAM_AROUND = "Build around a Pokémon"
+internal const val EMPTY_TEAM_BEST_SIX = "Let Best 6 pick"
+
+/**
+ * The empty team (A9): the mascot, "Start your team", the one gold "Add first Pokémon" (the picker for slot 1), then two outlined
+ * ways to start: Build around a Pokémon ([onAround]: pick one, then Best 6 builds around it; null without the game data) and Let
+ * Best 6 pick. The tabs come back with the first member.
+ */
+@Composable
+private fun EmptyTeam(onAdd: () -> Unit, onAround: (() -> Unit)?, onBestSix: () -> Unit) =
+    EmptyState(BittoPose.Wave, EMPTY_TEAM_TITLE, "Pick one Pokémon and the checks start, or let the app build a team.") {
+        Column(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PixelButton(EMPTY_TEAM_ADD, onAdd, Modifier.fillMaxWidth(), style = PixelButtonStyle.Primary, icon = PixelIcons.plus)
+            if (onAround != null) PixelButton(EMPTY_TEAM_AROUND, onAround, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.star)
+            PixelButton(EMPTY_TEAM_BEST_SIX, onBestSix, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+        }
+    }
+
+/**
+ * Undo as a bare 48dp icon (A7): the art at full strength when there is something to undo, else a faint outline at 38% with no box,
+ * so it reads as unavailable rather than broken.
+ */
+@Composable
+internal fun TeamUndo(canUndo: Boolean, onUndo: () -> Unit) = Box(
+    Modifier.size(48.dp).pixelClickable(enabled = canUndo, role = Role.Button, onClick = onUndo)
+        .semantics { contentDescription = if (canUndo) "Undo" else "Undo, unavailable" },
+    contentAlignment = Alignment.Center,
+) {
+    Image(rememberVectorPainter(HistoryIcons.undo), null, Modifier.size(Dense.glyphButton).alpha(undoAlpha(canUndo)))
+}
+
+/** Undo's art alpha: full when it can undo, 38% when it can't (A7). */
+internal fun undoAlpha(canUndo: Boolean): Float = if (canUndo) 1f else 0.38f
 
 /** The whole name, shown under the bar only when the bar had to cut it. */
 internal fun fullNameLine(name: String, titleCut: Boolean): String? = if (titleCut) teamTitle(name) else null
@@ -263,15 +331,17 @@ private fun OpenTab(
     speedSwitches: SpeedSwitches, onSpeedSwitches: (SpeedSwitches) -> Unit,
 ) {
     val updating = analysis != null && tab in analysis.pending
-    // The foes the rows are about: each tab places this control where it belongs.
-    val against: @Composable () -> Unit = {
-        if (analysis != null && data != null) when (tab) {
-            TeamTab.THREATS -> analysis.threats?.foes
-            TeamTab.SPEED -> analysis.speed?.foes
-            TeamTab.DAMAGE -> analysis.damage?.foes
-            else -> null
-        }?.let { FoesControl(data, it, analysis.input.brain?.context?.metaTeams.orEmpty(), choices) }
+    // The foes the rows are about: Threats and Speed place the "vs Top 20" chip in their own card (B22); Damage opens the same
+    // sheets from its foe picker (B23). Each tab puts the source line at its end.
+    val foes = if (analysis == null) null else when (tab) {
+        TeamTab.THREATS -> analysis.threats?.foes
+        TeamTab.SPEED -> analysis.speed?.foes
+        TeamTab.DAMAGE -> analysis.damage?.foes
+        else -> null
     }
+    val tournament = analysis?.input?.brain?.context?.metaTeams.orEmpty()
+    val against: @Composable () -> Unit = { if (data != null && foes != null) FoesChip(data, foes, tournament, choices) }
+    val againstSheet: @Composable (Boolean, () -> Unit) -> Unit = { open, onClose -> if (data != null && foes != null) FoesSheets(data, foes, tournament, choices, open, onClose) }
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
         analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
@@ -288,7 +358,7 @@ private fun OpenTab(
             }
             TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating, against) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, onSpeedSwitches, against) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, against)
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet)
         }
     }
 }

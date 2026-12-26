@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -67,9 +68,12 @@ fun statBarSegments(zero: Int, withSp: Int, now: Int, max: Int = 255): List<BarS
     return out
 }
 
-/** Stat bar with its parts coloured: [base] teal, Stat Points green, a nature raise gold, a nature drop as a hatched red stretch. */
+/**
+ * Stat bar with its parts coloured: [base] teal, Stat Points green, a nature raise gold, a nature drop as a hatched red stretch.
+ * [baseColor], when given, paints the base part instead of teal (the Pokémon page's stat tiers, B9).
+ */
 @Composable
-fun StatBar(segments: List<BarSegment>, modifier: Modifier = Modifier) {
+fun StatBar(segments: List<BarSegment>, modifier: Modifier = Modifier, baseColor: Color = Color.Unspecified) {
     val c = MaterialTheme.colorScheme
     val p = MaterialTheme.pokiColors
     // Item 12: the whole bar fills block by block to its end, and on a change stretches from the old end to the new one.
@@ -87,7 +91,7 @@ fun StatBar(segments: List<BarSegment>, modifier: Modifier = Modifier) {
             val x1 = b + minOf(w, maxOf(round(w * s.to * k), x0 - b + 1f))
             if (x1 <= x0) return@forEach
             val color = when (s.kind) {
-                BarSegmentKind.BASE -> p.value
+                BarSegmentKind.BASE -> if (baseColor.isSpecified) baseColor else p.value
                 BarSegmentKind.SP -> p.success
                 BarSegmentKind.NATURE_UP -> p.accentStep
                 BarSegmentKind.NATURE_DOWN -> c.error

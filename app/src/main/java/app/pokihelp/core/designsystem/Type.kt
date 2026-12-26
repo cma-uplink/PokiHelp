@@ -16,10 +16,14 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pokihelp.R
 
-/** Body and numbers use the phone's own fonts (nothing third-party is bundled); only the pixel face is ours. */
+/**
+ * Body and numbers use the phone's own fonts (nothing third-party is bundled); only the pixel face is ours. UI audit A2
+ * (2026-12-25): numbers are the body face with tabular figures, not monospace, so a decimal point is not as wide as a digit
+ * ("+0.8", not "+0 . 8") while columns of digits still line up.
+ */
 object AppFont {
     val Pixel = FontFamily(Font(R.font.app_pixel, FontWeight.Normal))
-    val Numbers: FontFamily = FontFamily.Monospace
+    val Numbers: FontFamily = FontFamily.Default
     val Body: FontFamily = FontFamily.Default
 }
 
@@ -42,18 +46,19 @@ private fun bodyFace(w: Int, size: Int, lh: Int) = TextStyle(
 )
 
 /**
- * Owner's type choice (2026-12-22): false (version A) keeps the pixel face only on [PokiTypography.tag] (nav, tabs,
- * segmented controls, short chips and tags); label (buttons, badges) and eyebrow (section headers) are the body face 600.
- * true (version B) keeps the pixel face on label and eyebrow too. Both versions use the same reduced sizes.
+ * Owner's type choice (2026-12-22): false (version A) keeps the pixel face only on [PokiTypography.pixelTag] (nav labels, type
+ * chips); label (buttons, badges), tag (tabs, segments, chips, since UI audit A2) and eyebrow (section headers) are the body
+ * face 600. true (version B) keeps the pixel face on label and eyebrow too. Both versions use the same reduced sizes.
  */
 const val PixelChrome = false
 
 /**
- * HD type roles (spec H1 §1): [label] for buttons, badges and short labels; [tag] for the pixel-face chrome (nav, tabs,
- * segmented controls, short chips); [eyebrow] for section headers (callers show it in caps); [title] for top bar, sheet and
+ * HD type roles (spec H1 §1): [label] for buttons, badges and short labels; [tag] for control labels (tabs, segmented controls,
+ * chips; UI audit A2: the body face 600 with tabular figures); [pixelTag] for the chrome that stays in the pixel face (bottom-nav
+ * labels, type chips); [eyebrow] for section headers (callers show it in caps); [title] for top bar, sheet and
  * screen headings; [headline] and [display]. Type scale pass (2026-12-22): every role one step smaller than the density pass,
- * headings the body face 600. Numbers are one face, monospace tnum: [numberDense] 13sp, [numberMid] 18sp and [numberHero] 24sp.
- * Body is 13sp.
+ * headings the body face 600. Numbers are one face, the body face with tabular figures: [numberDense] 13sp, [numberMid] 18sp
+ * and [numberHero] 24sp. Body is 13sp.
  */
 @Immutable
 data class PokiTypography(
@@ -62,13 +67,15 @@ data class PokiTypography(
     /** Long-text pages (Terms, Privacy, notices): body 16/24 and heading 18/24. */
     val textBody: TextStyle, val textHeading: TextStyle,
     val cardTitle: TextStyle, val bodyLarge: TextStyle, val body: TextStyle, val caption: TextStyle,
+    /** The pixel face at the tag size (13/15, slight tracking): bottom-nav labels and type chips only (UI audit A2). */
+    val pixelTag: TextStyle = departure(LabelSp.toInt(), lineHeight = 15).copy(letterSpacing = 0.01.em),
 ) {
     companion object {
         private val pixelLabel = departure(LabelSp.toInt(), lineHeight = 15).copy(letterSpacing = 0.01.em)
 
         val Default = PokiTypography(
             label = if (PixelChrome) pixelLabel else bodyFace(600, LabelSp.toInt(), 15),
-            tag = pixelLabel,
+            tag = bodyFace(600, LabelSp.toInt(), 15),
             eyebrow = if (PixelChrome) departure(11, lineHeight = 14).copy(letterSpacing = 0.06.em)
             else bodyFace(600, 11, 14).copy(letterSpacing = 0.04.em),
             title = bodyFace(600, TitleSp.toInt(), 22), headline = bodyFace(600, 20, 24), display = bodyFace(600, 26, 32),
@@ -76,6 +83,7 @@ data class PokiTypography(
             textBody = bodyFace(400, 16, 24), textHeading = bodyFace(600, 18, 24),
             cardTitle = bodyFace(600, 14, 18), bodyLarge = bodyFace(400, 14, 20), body = bodyFace(400, 13, 18),
             caption = bodyFace(500, 11, 14),
+            pixelTag = pixelLabel,
         )
     }
 }
@@ -92,11 +100,11 @@ fun chromeTextScale(fontScale: Float, max: Float = ChromeMaxFontScale): Float = 
 /** This style at [f] times its size and line height (used to step labels down when a word does not fit). */
 fun TextStyle.scaledBy(f: Float): TextStyle = copy(fontSize = fontSize * f, lineHeight = lineHeight * f)
 
-/** The chrome roles (label, tag, title) scaled by [k] (see [chromeTextScale]); the eyebrow has its own cap ([eyebrowStyle]). */
+/** The chrome roles (label, tag, pixelTag, title) scaled by [k] (see [chromeTextScale]); the eyebrow has its own cap ([eyebrowStyle]). */
 fun PokiTypography.withChromeScale(k: Float): PokiTypography {
     if (k == 1f) return this
     fun TextStyle.k() = copy(fontSize = fontSize * k, lineHeight = lineHeight * k)
-    return copy(label = label.k(), tag = tag.k(), title = title.k())
+    return copy(label = label.k(), tag = tag.k(), title = title.k(), pixelTag = pixelTag.k())
 }
 
 /** Largest font scale the eyebrow follows: section headers grow with the setting, but stop here. */
@@ -115,11 +123,14 @@ fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
 
 /**
  * A tab's text and style at [fontScale] from [base], the unscaled tag (spec F3): tabs follow the scale to 1.3x like the
- * eyebrow. At or below 1.15x it is the pixel face as written; above, the pixel face is too rough, so Inter 600 caps.
+ * eyebrow. The body-face tag (UI audit A2) shows the words as written at every scale. A pixel-face [base]: at or below 1.15x
+ * the pixel face as written; above, the pixel face is too rough, so Inter 600 caps.
  */
-fun tabLabel(fontScale: Float, base: TextStyle, text: String, groupPixel: Boolean? = null): Pair<String, TextStyle> =
-    if (fontScale <= ChromeMaxFontScale) text to eyebrowStyle(fontScale, base.forLabel(text, groupPixel))
-    else text.uppercase() to eyebrowStyle(fontScale, base).copy(letterSpacing = TextUnit.Unspecified)
+fun tabLabel(fontScale: Float, base: TextStyle, text: String, groupPixel: Boolean? = null): Pair<String, TextStyle> = when {
+    base.fontFamily != AppFont.Pixel -> text to eyebrowStyle(fontScale, base)
+    fontScale <= ChromeMaxFontScale -> text to eyebrowStyle(fontScale, base.forLabel(text, groupPixel))
+    else -> text.uppercase() to eyebrowStyle(fontScale, base).copy(letterSpacing = TextUnit.Unspecified)
+}
 
 /** The eyebrow for the current font scale. */
 val PokiTypography.eyebrowNow: TextStyle @Composable get() = eyebrowStyle(LocalDensity.current.fontScale, eyebrow)
@@ -177,5 +188,5 @@ fun pokiM3Typography(p: PokiTypography): Typography =
         labelLarge = p.label, labelMedium = p.label, labelSmall = p.label,
     )
 
-/** The phone's monospace face, tabular, for every stat and number; merged into existing styles for the font only. */
+/** The body face with tabular figures, for every stat and number; merged into existing styles for the font only. */
 val NumberStyle = TextStyle(fontFamily = AppFont.Numbers, fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None)

@@ -9,6 +9,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -52,11 +55,16 @@ internal fun teamSlotDp(innerDp: Float): Int = minOf(44, floor((innerDp - 40) / 
 internal fun cardSlots(members: List<TeamMember>): List<TeamMember?> =
     List(6) { i -> members.getOrNull(i)?.takeUnless { it.spriteId == null && it.name == EMPTY_SLOT_NAME } }
 
-/** Card with the team name (Inter 600 15), score (Departure Mono 18) and six tiles: a sprite or, for a free slot, a "+" (frame 30). */
+/**
+ * Card with the team name (Inter 600 15), score (Departure Mono 18) and six tiles: a sprite or, for a free slot, a "+" (frame 30).
+ * UI wave B18/A9: [leading] (a grade tile) starts the title row, [subtitle] sits under the name on one line (its wordings longest
+ * first, "Doubles · M-D · edited 2 h ago" then shorter; the first that fits shows), and the six tiles spread over the full width.
+ */
 @Composable
 fun TeamCard(
     name: String, score: Int?, members: List<TeamMember>, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null, // a long press (with onClick) and its TalkBack action name
+    leading: (@Composable () -> Unit)? = null, subtitle: List<String> = emptyList(), leadingSpoken: String? = null, // leadingSpoken: what the tile says ("Grade S, 91 of 100")
     trailing: (@Composable () -> Unit)? = null, // e.g. an options button at the end of the title row
 ) {
     val c = MaterialTheme.colorScheme
@@ -75,22 +83,35 @@ fun TeamCard(
                 onLongClick = { fire(Feedback.Select); onLongClick() },
             ) { fire(Feedback.Tap); onClick() },
         )
-            .semantics(mergeDescendants = true) { contentDescription = "$name${score?.let { ", score $it" } ?: ""}, " + members.joinToString { it.name } }
+            .semantics(mergeDescendants = true) {
+                contentDescription = listOfNotNull(name, score?.let { "score $it" }, leadingSpoken, subtitle.firstOrNull()).joinToString(", ") + ", " + members.joinToString { it.name }
+            }
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (leading != null) { Box(Modifier.clearAndSetSemantics {}) { leading() }; Spacer(Modifier.width(8.dp)) }
             // At most two lines, so cards side by side stay alike; the placing ("· 1st") is kept and the name before it shortened.
             // The card speaks the full name.
             val style = MaterialTheme.pokiType.cardTitle
             // The app's shared measurer (one per list, not one per card); a card outside the theme makes its own.
             val measurer = rowMetrics().measurer ?: rememberTextMeasurer()
-            BoxWithConstraints(Modifier.weight(1f)) {
-                val w = constraints.maxWidth
-                val shown = remember(name, style, w, measurer) {
-                    shortenKeepingTail(name) { measurer.measure(it, style, constraints = Constraints(maxWidth = w)).lineCount <= 2 }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val w = constraints.maxWidth
+                    val shown = remember(name, style, w, measurer) {
+                        shortenKeepingTail(name) { measurer.measure(it, style, constraints = Constraints(maxWidth = w)).lineCount <= 2 }
+                    }
+                    Text(shown, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Text(shown, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitle.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val sub = MaterialTheme.pokiType.body
+                    val w = constraints.maxWidth
+                    val shown = remember(subtitle, sub, w, measurer) {
+                        subtitle.firstOrNull { measurer.measure(it, sub, maxLines = 1, softWrap = false).size.width <= w } ?: subtitle.last()
+                    }
+                    Text(shown, style = sub, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (score != null) Text(score.toString(), style = MaterialTheme.pokiType.numberDense)
             trailing?.invoke()
@@ -98,7 +119,8 @@ fun TeamCard(
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Square whole-dp tiles, at most 44, so six always fit (the row is about 304dp on a 360dp phone).
             val slot = teamSlotDp(maxWidth.value).dp
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Spread over the full width (the tiles stop at 44 dp, so a wide card no longer leaves a blank end).
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 cardSlots(members).forEach { m ->
                     if (m != null) SpriteSlot(m.spriteId, m.primaryType, slot, shiny = m.shiny, contentDescription = null, peekable = false)
                     else FreeSlotTile(slot)

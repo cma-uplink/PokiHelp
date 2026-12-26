@@ -114,12 +114,13 @@ fun Team.withSlotsSwapped(a: Int, b: Int): Team =
 
 /**
  * The six as one row of members: sprite, held item, a to-do mark and (when the longest name fits) the name. [compact]: the header
- * shrunk by a scroll, sprites at 40 dp and no names or items. Tap opens [onOpen]; hold and drag (or TalkBack's "Move to slot") moves one with [onSwap].
+ * shrunk by a scroll, a 40 dp strip of mini sprites with no names or items (A6). Tap opens [onOpen]; hold and drag (or TalkBack's
+ * "Move to slot") moves one with [onSwap]. [trailing]: a 48dp action at the row's end (the shrunk header's Undo).
  */
 @Composable
 internal fun TeamStrip(
     slots: List<SlotView>, rules: Rules, megaTypes: Map<String, List<String>>, compact: Boolean, onOpen: (Int) -> Unit, onSwap: (Int, Int) -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     var dragged by remember { mutableStateOf<Int?>(null) }
@@ -147,15 +148,16 @@ internal fun TeamStrip(
     val names = slots.map { it.species?.let(::displayName) ?: "Add" }
     BoxWithConstraints(modifier.fillMaxWidth().background(c.background), contentAlignment = Alignment.TopCenter) {
         val rowWidth = minOf(maxWidth, 560.dp)
-        val cellPx = with(density) { ((rowWidth - STRIP_SIDE * 2 - STRIP_GAP * (TEAM_SIZE - 1)) / TEAM_SIZE).toPx() }
+        val endRoom = if (trailing != null) TRAILING + STRIP_GAP else 0.dp
+        val cellPx = with(density) { ((rowWidth - STRIP_SIDE * 2 - endRoom - STRIP_GAP * (TEAM_SIZE - 1)) / TEAM_SIZE).toPx() }
         val gapPx = with(density) { STRIP_GAP.toPx() }
         val showNames = !compact && remember(names, nameStyle, measurer, density) {
             names.maxOf { measurer.measure(it, nameStyle, softWrap = false, maxLines = 1).size.width }.toFloat()
         }.let { stripShowsNames(it, cellPx) }
         val sprite = if (compact) 40.dp else 48.dp
         Row(
-            Modifier.width(rowWidth).padding(start = STRIP_SIDE, end = STRIP_SIDE, top = 4.dp, bottom = if (compact) 8.dp else 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(STRIP_GAP),
+            Modifier.width(rowWidth).padding(start = STRIP_SIDE, end = if (trailing != null) STRIP_SIDE - 8.dp else STRIP_SIDE, top = 4.dp, bottom = if (compact) 8.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(STRIP_GAP), verticalAlignment = Alignment.CenterVertically,
         ) {
             slots.forEachIndexed { i, v ->
                 val species = v.species
@@ -237,6 +239,10 @@ internal fun TeamStrip(
                     if (showNames) Text(names[i], style = nameStyle, color = if (species == null) c.onSurfaceVariant else c.onSurface, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }
+            trailing?.invoke()
         }
     }
 }
+
+/** The trailing action's width in the strip: one 48dp target. */
+private val TRAILING = 48.dp

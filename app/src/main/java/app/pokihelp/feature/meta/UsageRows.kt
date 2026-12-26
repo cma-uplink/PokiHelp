@@ -45,14 +45,21 @@ import app.pokihelp.feature.pro.PercentText
 import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.feature.pro.percentText
 import app.pokihelp.ui.LocalAppContainer
+import kotlin.math.roundToInt
 
-/** The row's second line: the top item and its share, then the top move ("Sitrus Berry 50.0% · Fake Out"). Null when the sets are not loaded. */
+/**
+ * The row's second line (UI wave A10): the top item and its share, labelled as a share of that Pokémon's sets ("Sitrus Berry 50% of
+ * its sets"), so it never reads as usage; the top move only when no item is known (it fits one line; the Pokémon page lists both).
+ * Null when the sets are not loaded.
+ */
 internal fun usageSetLine(m: UsageMon, data: GameData): String? {
     val item = m.items.filter { it.id.isNotEmpty() }.maxByOrNull { it.p }
-        ?.let { "${data.itemsById[it.id]?.name ?: it.id} ${percentText(it.p)}" }
-    val move = m.moves.maxByOrNull { it.p }?.let { data.movesById[it.id]?.name ?: it.id }
-    return listOfNotNull(item, move).joinToString(" · ").ifEmpty { null }
+        ?.let { "${data.itemsById[it.id]?.name ?: it.id} ${setShareText(it.p)}" }
+    return item ?: m.moves.maxByOrNull { it.p }?.let { "${data.movesById[it.id]?.name ?: it.id} ${setShareText(it.p)}" }
 }
+
+/** "78% of its sets": a share of one Pokémon's sets, whole percent ("<1%" under one). */
+internal fun setShareText(p: Double): String = (if (p > 0 && p < 0.005) "<1%" else "${(p * 100).roundToInt()}%") + " of its sets"
 
 /** The stacked row's rank, before the name on the name line: "#12". */
 internal fun stackedRankText(row: UsageRow): String = "#${row.mon.rank}"

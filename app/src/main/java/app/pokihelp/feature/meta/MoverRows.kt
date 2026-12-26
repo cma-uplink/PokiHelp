@@ -19,14 +19,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.components.CardKind
-import app.pokihelp.core.designsystem.components.DeltaText
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -35,10 +37,12 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.pro.TrendWord
+import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.pro.trendSpoken
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import java.util.Locale
 
 internal enum class MoverLayout { COLUMNS, END, UNDER }
 internal data class MoverRowFit(val layout: MoverLayout, val spark: Boolean)
@@ -85,6 +89,32 @@ internal fun liveHeroLine(row: UsageRow): String {
 /** The hero's trend line (sprite 56, line 84, three 12dp gaps; the name 112 and the big percent 60 sp) needs this much room. */
 internal fun heroSparkFits(innerDp: Float, fontScale: Float): Boolean = innerDp >= 176 + 172 * fontScale
 
+/** "Oct" for "2026-10": a trend label's short month. Anything [monthText] can't read stays as it is. */
+internal fun shortMonth(month: String): String = monthText(month).substringBefore(' ')
+
+/**
+ * UI wave B33: the first and last month a trend line draws ([trendPoints] starts at the first month used), as short months
+ * ("Jun" to "Nov"); null when no line is drawn or [months] doesn't match the trend.
+ */
+internal fun sparkMonths(trend: List<Double?>, months: List<String>): Pair<String, String>? {
+    if (trendPoints(trend) == null || months.size != trend.size) return null
+    val first = trend.indexOfFirst { it != null }
+    return shortMonth(months[first]) to shortMonth(months.last())
+}
+
+/** A Movers card's trend column heading, "Jun–Nov": only when every row's line covers the same months (else the label would lie for some). */
+internal fun sectionSparkRange(rows: List<UsageRow>, months: List<String>): String? {
+    val ranges = rows.map { sparkMonths(it.mon.trend, months) ?: return null }.distinct()
+    return ranges.singleOrNull()?.let { "${it.first}–${it.second}" }
+}
+
+/** The Smogon top riser's line: "33.5% usage · ▲ +6.8 pts vs Oct" ([delta] in share, 0.068 = 6.8 points); no month, no "vs". */
+internal fun heroUsageLine(usage: Double, delta: Double, prevMonth: String?): Pair<String, String> {
+    val pts = String.format(Locale.ROOT, "%.1f", abs(delta) * 100)
+    val change = (if (delta >= 0) "▲ +" else "▼ −") + "$pts pts" + (prevMonth?.let { " vs ${shortMonth(it)}" } ?: "")
+    return "${percentText(usage)} usage · " to change
+}
+
 /** One row of a Movers card (frame 51): rank (New only), sprite, name, trend line, number and change; the numbers move under the name when tight. */
 @Composable
 internal fun MoverRowItem(row: UsageRow, fit: MoverRowFit, showRank: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -126,9 +156,12 @@ internal fun MoverRowItem(row: UsageRow, fit: MoverRowFit, showRank: Boolean, on
     }
 }
 
-/** The page's top riser (Q92–Q94): Smogon shows its change, trend line and share; live shows its rank and places only. */
+/**
+ * The page's top riser (Q92–Q94): Smogon shows its change, trend line and share; live shows its rank and places only. UI wave B33:
+ * the Smogon line reads "33.5% usage · ▲ +6.8 pts vs Oct" and the trend line names its first and last month ([months]: the file's).
+ */
 @Composable
-internal fun TopRiserHero(row: UsageRow, live: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TopRiserHero(row: UsageRow, live: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, months: List<String> = emptyList()) {
     val t = MaterialTheme.pokiType
     val fontScale = LocalDensity.current.fontScale
     val spoken = if (live) "Top riser, ${row.name}, Rank ${row.mon.rank}, " + trendSpoken(row.mover!!.kind, row.mover.delta, places = true) else "Top riser, ${row.spoken}"
@@ -141,11 +174,28 @@ internal fun TopRiserHero(row: UsageRow, live: Boolean, onClick: () -> Unit, mod
                     Text("Top riser", style = t.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(breakAfterHyphen(glueShortTail(row.name)), Modifier.realName(row.name), style = t.cardTitle)
                     if (live) Text(liveHeroLine(row), style = t.numberDense, fontWeight = FontWeight.SemiBold, color = MaterialTheme.pokiColors.success)
-                    else DeltaText(row.mover!!.delta * 100)
+                    else {
+                        val (usage, change) = heroUsageLine(row.mon.usage, row.mover!!.delta, months.dropLast(1).lastOrNull())
+                        val up = MaterialTheme.pokiColors.success
+                        val down = MaterialTheme.colorScheme.error
+                        Text(
+                            buildAnnotatedString {
+                                append(usage)
+                                withStyle(SpanStyle(color = if (row.mover.delta >= 0) up else down, fontWeight = FontWeight.SemiBold)) { append(change.substringBefore(" vs ")) }
+                                if (" vs " in change) append(" vs " + change.substringAfter(" vs "))
+                            },
+                            style = t.numberDense,
+                        )
+                    }
                 }
-                if (!live) {
-                    if (heroSparkFits(inner, fontScale)) TrendLine(row.mon.trend, width = 84.dp, height = 36.dp)
-                    Text(percentText(row.mon.usage), style = t.numberMid, maxLines = 1, softWrap = false)
+                if (!live && heroSparkFits(inner, fontScale)) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    TrendLine(row.mon.trend, width = 84.dp, height = 36.dp)
+                    sparkMonths(row.mon.trend, months)?.let { (from, to) ->
+                        Row(Modifier.width(84.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(from, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                            Text(to, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                        }
+                    }
                 }
             }
         }
@@ -155,6 +205,7 @@ internal fun TopRiserHero(row: UsageRow, live: Boolean, onClick: () -> Unit, mod
 /** One Movers card: its title, the column labels in COLUMNS layout, then [rows]. [none] null with no rows draws nothing (the hero emptied it). */
 internal fun LazyListScope.moverSection(
     key: String, title: String, rows: List<UsageRow>, live: Boolean, showRank: Boolean, none: String?, contentDp: Float, fontScale: Float, onOpen: (String) -> Unit,
+    months: List<String> = emptyList(), // UI wave B33: the trend column says which months its lines cover
 ) {
     if (rows.isEmpty() && none == null) return
     item(key = key) {
@@ -166,6 +217,9 @@ internal fun LazyListScope.moverSection(
             Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, Modifier.weight(1f), style = t.eyebrow, color = muted)
                 if (rows.isNotEmpty() && fit.layout == MoverLayout.COLUMNS) {
+                    if (fit.spark) sectionSparkRange(rows, months)?.let { range ->
+                        Text(range, Modifier.width(56.dp), style = t.caption, color = muted, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
                     Text(if (live) "Rank" else "Usage", Modifier.width(with(density) { 46.sp.toDp() }), style = t.caption, color = muted, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     Text("Change", Modifier.width(with(density) { 56.sp.toDp() }), style = t.caption, color = muted, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }

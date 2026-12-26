@@ -113,6 +113,17 @@ fun regulationNote(format: UsageFormat, appRegulation: String): String? = usageR
 fun compareNote(format: UsageFormat): String? =
     if (format.month in format.regChanges) "Last month was a different regulation, so these changes compare across regulations." else null
 
+/**
+ * UI wave B33: the amber notice when Movers shows an older regulation's months than the app's [appRegulation] ("Showing M-C (last
+ * month with data). M-D movers start after 7 days of live ranks."); null when they match or the app's is not known yet.
+ */
+fun olderMoversNotice(dataRegulation: String, appRegulation: String, live: Boolean): String? {
+    if (appRegulation.isBlank() || usageRegulationNote(dataRegulation, appRegulation) == null) return null
+    val app = appRegulation.removePrefix("Reg ")
+    return "Showing ${dataRegulation.removePrefix("Reg ")} (last month with data). " +
+        if (live) "$app movers start after 7 days of live ranks." else "$app has no monthly numbers yet."
+}
+
 /** "Compared with Oct 2026" for the Movers cards; null when there is only one month. */
 fun compareMonth(format: UsageFormat): String? = format.months.dropLast(1).lastOrNull()?.let { "Compared with ${monthText(it)}" }
 

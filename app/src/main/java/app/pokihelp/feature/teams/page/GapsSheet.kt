@@ -49,6 +49,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.FIXES_PER_GAP
+import app.pokihelp.core.domain.brain.isFixedLine
 import app.pokihelp.core.domain.brain.GAP_BUDGET_MS
 import app.pokihelp.core.domain.brain.GAP_TOTAL_MS
 import app.pokihelp.core.domain.brain.GapFix
@@ -60,7 +61,22 @@ import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.feature.teams.brainui.ActionRow
+import app.pokihelp.core.domain.brain.FixKind
+import app.pokihelp.core.domain.brain.gradeOf
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.roundToInt
 import app.pokihelp.feature.teams.brainui.gradedAgainst
 import java.util.Locale
 import app.pokihelp.core.designsystem.Feedback
@@ -81,7 +97,8 @@ internal const val GAPS_AGAIN_NOTE = "Not every fix was checked."
 internal const val GAPS_AGAIN_SPOKEN = "Check again to keep looking for fixes"
 internal val GAPS_HELP_LINES = listOf(
     "Where your team is weak, most serious first.",
-    "Each fix is one change. The number is how much the team score rises (±0.0: it holds).",
+    "Each fix is one change. The number is the team score after it; tap a fix to see before and after.",
+    "The best fix is gold. A fix that also closes another gap says so.",
     "Swaps come last and can take a few seconds.",
     "Apply makes the change. Undo takes it back.",
 )
@@ -164,6 +181,56 @@ internal fun checkAgainShown(report: GapReport, running: Boolean): Boolean = !ru
 /** "Apply: Garchomp: Dragon Claw → Iron Head, +3.2 points". */
 internal fun applySpoken(fix: GapFix): String = "Apply: ${fix.line}, ${fixGain(fix.gain)} points"
 
+/** A fix's score as the row shows it (B30): the team score after it, "→ 92", in place of a unitless "+0.8". */
+internal fun newScoreText(before: Double, fix: GapFix): String = "→ ${(before + fix.gain).roundToInt()}"
+
+/** The expanded row's before and after: "Score 88 → 92 · Grade A → S" (the grade only for a full team, and only when it changes). */
+internal fun beforeAfter(before: Double, fix: GapFix, filled: Int): String {
+    val after = before + fix.gain
+    val score = "Score ${before.roundToInt()} → ${after.roundToInt()}"
+    val was = gradeOf(before, filled)
+    val now = gradeOf(after, filled)
+    return if (was == null || now == null || was == now) score else "$score · Grade ${was.label} → ${now.label}"
+}
+
+/**
+ * A gap's short name for "Also fixes" (A8): a threat by its Pokémon ("No answer to Raichu" is "Raichu"), anything else by its title
+ * before the count ("Weak to Fairy: 4 of 6" is "Weak to Fairy").
+ */
+internal fun gapShortName(gap: TeamGap): String =
+    if (gap.key.startsWith("threat:") && " to " in gap.title) gap.title.substringAfter(" to ") else gap.title.substringBefore(":")
+
+/** The other gaps [fix] closes too, by short name: those whose best fix is this one, shown under a more serious gap. */
+internal fun alsoFixes(fix: GapFix, report: GapReport, gap: TeamGap): List<String> =
+    report.gaps.filter { it.key != gap.key && it.fixedAbove == fix.line }.map(::gapShortName)
+
+/** The footnote under a fix, only when it closes a second gap: "Also fixes: Raichu". */
+internal fun alsoFixesLine(names: List<String>): String? = names.takeIf { it.isNotEmpty() }?.let { "Also fixes: ${it.joinToString(", ")}" }
+
+/**
+ * A fix's why, unless it only says the gap is fixed ("Adds Fake Out", "Fixes: Poison weakness"), which the gap's own title above
+ * it already says. The expanded row shows it.
+ */
+internal fun shownWhy(fix: GapFix): String? = fix.why.takeUnless { it.isBlank() || isFixedLine(it) }
+
+/**
+ * The gaps as the sheet shows them (B30, A8): each gap's fixes best first; a finished gap whose only fix is one shown under another
+ * gap folds into that fix's "Also fixes" line; then the gaps with fixes, the one with the best fix first, and after them the gaps
+ * still searching or with no single fix, most serious first.
+ */
+internal fun shownGaps(report: GapReport): List<TeamGap> {
+    val lines = report.gaps.flatMap { g -> g.fixes.map { it.line } }.toSet()
+    return report.gaps
+        .filterNot { it.fixes.isEmpty() && it.stage == GapStage.DONE && it.fixedAbove != null && it.fixedAbove in lines }
+        .map { it.copy(fixes = it.fixes.sortedByDescending(GapFix::gain)) }
+        .sortedByDescending { g -> g.fixes.firstOrNull()?.gain ?: Double.NEGATIVE_INFINITY }
+}
+
+/** The one fix that gets the gold Apply and the "Best fix" tag: the biggest rise of all, when any fix raises the score. */
+internal fun bestFix(gaps: List<TeamGap>): GapFix? = gaps.flatMap { it.fixes }.filter { it.gain >= 0.05 }.maxByOrNull { it.gain }
+
+internal const val BEST_FIX = "Best fix"
+
 /**
  * Check gaps' sheet ("Gaps and fixes"). The work is [GapsRunner]'s, started when the Summary showed: the gaps and their own fixes
  * within [GAP_BUDGET_MS], then swaps until about [GAP_TOTAL_MS], with "Looking for swaps…" under a gap that still lacks fixes. The sheet
@@ -192,25 +259,34 @@ internal fun GapsSheet(ui: GapsUi, brain: TeamBrain, data: GameData, slots: List
                 GapsView.EMPTY -> EmptyState(BittoPose.Proud, GAPS_EMPTY_TITLE, GAPS_EMPTY_BODY)
                 GapsView.GAPS -> {
                     val done = u as GapsUi.Done
-                    if (checkAgainShown(done.report, done.running)) CheckAgainRow(onAgain)
-                    if (done.report.cover.isNotEmpty()) CoverRow(done.report.cover)
-                    done.report.gaps.forEachIndexed { i, g ->
-                        if (i > 0 || done.report.cover.isNotEmpty()) PixelDivider()
-                        GapSection(g, done.running, data, slots) { fix -> onApply(applyChanges(slots, listOf(fix.change))) }
+                    val report = done.report
+                    val shown = remember(report) { shownGaps(report) }
+                    val best = remember(shown) { bestFix(shown) }
+                    val filled = slots.count { it.speciesId != null }
+                    // Check again is gold only while no fix is: one gold action per state.
+                    if (checkAgainShown(report, done.running)) CheckAgainRow(onAgain, gold = best == null)
+                    if (report.cover.isNotEmpty()) CoverRow(report.cover)
+                    shown.forEachIndexed { i, g ->
+                        if (i > 0 || report.cover.isNotEmpty()) PixelDivider()
+                        GapSection(g, done.running, data, slots, FixContext(report, best, filled)) { fix -> onApply(applyChanges(slots, listOf(fix.change))) }
                     }
                 }
             }
-            Text(source, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // The footer wraps rather than ending in an ellipsis, so the source is always read whole.
+            Text(source, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/** Out of time: what happened on one line and the one gold action, "Check again", which carries on where the search stopped. */
+/** Out of time: what happened on one line and "Check again", which carries on where the search stopped; gold when no fix is ([gold]). */
 @Composable
-private fun CheckAgainRow(onClick: () -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+private fun CheckAgainRow(onClick: () -> Unit, gold: Boolean) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
     OneLineText(GAPS_AGAIN_NOTE, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    PixelButton(GAPS_AGAIN, onClick, style = PixelButtonStyle.Primary, spokenText = GAPS_AGAIN_SPOKEN)
+    PixelButton(GAPS_AGAIN, onClick, style = if (gold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, spokenText = GAPS_AGAIN_SPOKEN)
 }
+
+/** What a fix row needs besides its fix: the report (for "Also fixes" and the score before), the best fix and how many are on the team. */
+private class FixContext(val report: GapReport, val best: GapFix?, val filled: Int)
 
 /**
  * What a team with an empty slot should look for next: the label on its own line, then one line of type badges (at most
@@ -259,11 +335,11 @@ private fun GapTitle(gap: TeamGap) = Row(
  * change closes it. Status lines are one line; a why sentence may wrap.
  */
 @Composable
-private fun GapSection(gap: TeamGap, running: Boolean, data: GameData, slots: List<TeamSlot>, onApply: (GapFix) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+private fun GapSection(gap: TeamGap, running: Boolean, data: GameData, slots: List<TeamSlot>, context: FixContext, onApply: (GapFix) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     GapTitle(gap)
-    gap.fixes.forEach { FixRow(it, data, slots) { onApply(it) } }
+    gap.fixes.forEach { FixRow(it, gap, data, slots, context) { onApply(it) } }
     gapLine(gap, running)?.let { line ->
         if (line == gap.why) Text(line, Modifier.fillMaxWidth(), style = t.body, color = muted, maxLines = 4, overflow = TextOverflow.Ellipsis)
         else OneLineText(line, Modifier.fillMaxWidth(), style = t.body, color = muted)
@@ -271,31 +347,59 @@ private fun GapSection(gap: TeamGap, running: Boolean, data: GameData, slots: Li
 }
 
 /**
- * One fix: the Pokémon it is about (a swap: the one going out, then the one coming in), what kind, "Garchomp: Dragon Claw → Iron
- * Head", the score it adds and Apply on one row; why under it. Each line is one line; sprites load from Showdown at run time.
+ * One fix (B30): the Pokémon it is about (a swap: the one going out, greyed, a pixel arrow, then the one coming in), "Ninetales →
+ * Floette-Eternal" (another kind: its kind over "Garchomp: Dragon Claw → Iron Head"), the team score after it ("→ 92") and Apply,
+ * gold only on the best fix, which is also tagged "Best fix". "Also fixes: Raichu" shows only when it closes a second gap. A tap on
+ * the row (not Apply) opens the before and after and the why. Each line is one line; sprites load from Showdown at run time.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FixRow(fix: GapFix, data: GameData, slots: List<TeamSlot>, onApply: () -> Unit) {
+private fun FixRow(fix: GapFix, gap: TeamGap, data: GameData, slots: List<TeamSlot>, context: FixContext, onApply: () -> Unit) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    ActionRow(
-        "Apply", onApply, spokenButton = applySpoken(fix), feedback = Feedback.Success,
-        below = { OneLineText(fix.why, Modifier.fillMaxWidth(), style = t.caption, color = muted) },
-    ) {
-        FixSprite(data, slots.getOrNull(fix.change.slot))
-        fix.swapIn?.let { Spacer(Modifier.width(Spacing.xs)); FixSprite(data, it) }
-        Spacer(Modifier.width(Spacing.sm))
-        Column(Modifier.weight(1f)) {
-            OneLineText(fix.kind.label, style = t.caption, color = muted)
-            OneLineText(fix.line, style = t.body)
+    val best = fix == context.best
+    val also = alsoFixesLine(alsoFixes(fix, context.report, gap))
+    var open by rememberSaveable(fix.line) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+                    .pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide before and after" else "Show before and after") { open = !open },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val swap = fix.swapIn
+                FixSprite(data, slots.getOrNull(fix.change.slot), greyed = swap != null)
+                if (swap != null) {
+                    PixelIcon(PixelIcons.chevronRight, null, Modifier.padding(horizontal = 2.dp), size = Dense.glyph, tint = muted)
+                    FixSprite(data, swap)
+                }
+                Spacer(Modifier.width(Spacing.sm))
+                Column(Modifier.weight(1f)) {
+                    if (fix.kind != FixKind.SWAP) OneLineText(fix.kind.label, style = t.caption, color = muted)
+                    OneLineText(fix.line, style = t.body)
+                }
+                Text(newScoreText(context.report.before, fix), Modifier.padding(start = Spacing.xs), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            }
+            PixelButton(
+                "Apply", onApply, style = if (best) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
+                spokenText = applySpoken(fix), feedback = Feedback.Success,
+            )
         }
-        Text(fixGain(fix.gain), Modifier.padding(start = Spacing.xs), style = t.numberDense, maxLines = 1, softWrap = false)
+        if (best || also != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+            if (best) StatusBadge(BEST_FIX, PixelIcons.star, StatusTone.GOOD)
+            also?.let { Text(it, style = t.caption, color = muted) }
+        }
+        if (open) Column(Modifier.fillMaxWidth().padding(start = Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(beforeAfter(context.report.before, fix, context.filled), style = t.body)
+            shownWhy(fix)?.let { Text(it, style = t.caption, color = muted) }
+        }
     }
 }
 
-/** A fix row's small sprite (the battle form: a Mega shows as one), or nothing for an empty slot. Decorative: the line names it. */
+/** A fix row's small sprite (the battle form: a Mega shows as one), or nothing for an empty slot. Decorative: the line names it. [greyed]: the one a swap takes out. */
 @Composable
-private fun FixSprite(data: GameData, slot: TeamSlot?) {
+private fun FixSprite(data: GameData, slot: TeamSlot?, greyed: Boolean = false) {
     val form = slot?.let { battleSpecies(data, it) } ?: return
-    SpriteSlot(form.spriteId, form.types.first(), Sprites.inline, shiny = slot.shiny, contentDescription = null)
+    SpriteSlot(form.spriteId, form.types.first(), Sprites.inline, Modifier.alpha(if (greyed) 0.45f else 1f), shiny = slot.shiny, contentDescription = null)
 }

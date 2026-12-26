@@ -1,6 +1,24 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.core.designsystem.pixelClickable
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.appIconVector
+import app.pokihelp.core.designsystem.components.buttonColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,11 +55,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -126,6 +142,8 @@ internal fun HeroHeader(
     onCompare: () -> Unit,
     onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onAddToTeam: () -> Unit = {}, // A3: the labelled row's gold "Add" (to a team)
+    canAdd: Boolean = true, // false: no team can hold it (upcoming); "Add" fades and says why
     onViewer: () -> Unit,
 ) {
     val s = state.species
@@ -150,10 +168,9 @@ internal fun HeroHeader(
         ) {
             BoxWithConstraints(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) {
                 val width = maxWidth.value
-                // The owned button hides itself for upcoming species, so it only takes room when it draws.
-                val buttons = 4 + if (COLLECTION_READY && !s.isUpcoming) 1 else 0
-                val fit = remember(state.name, number, width, buttons, t, measurer) {
-                    heroTitleFit(width - ROW_PAD_DP * 2 - ICON_BUTTON_DP * buttons, widthDp(state.name, t.title), widthDp(state.name, cardTitle), widthDp(number, numberStyle))
+                // A3: the actions moved to their own labelled row, so the title's row holds only the back arrow.
+                val fit = remember(state.name, number, width, t, measurer) {
+                    heroTitleFit(width - ROW_PAD_DP * 2 - ICON_BUTTON_DP, widthDp(state.name, t.title), widthDp(state.name, cardTitle), widthDp(number, numberStyle))
                 }
                 val forms = state.group.size >= 2
                 val beside = remember(state.group, width, t, measurer) {
@@ -178,7 +195,6 @@ internal fun HeroHeader(
                             )
                             if (fit.numberInTitle) Text(number, Modifier.padding(start = 8.dp).alignByBaseline(), style = numberStyle, color = numberColor)
                         }
-                        HeaderActions(state, actions, onOpenInCalc, onCompare, onMessage, tint.onTint)
                     }
                     if (fit.ownLine) Text(
                         breakAfterHyphen(state.name),
@@ -213,6 +229,10 @@ internal fun HeroHeader(
                         FormControl(state, actions, Modifier.weight(1f))
                         if (beside) ShinyToggle(state, actions)
                     }
+                    ActionRow(
+                        state, actions, onAddToTeam, canAdd, onCompare, onOpenInCalc, onMessage, tint.onTint,
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    )
                 }
             }
         }
@@ -233,7 +253,10 @@ private fun LegalLine(upcoming: Boolean, number: String?, numberStyle: TextStyle
         }
     }
 
-/** One row over the list once the hero has left (D12): back, a small sprite, the name and number, the four actions. */
+/**
+ * A6: one 56 dp row over the list once the hero has left (D12): back, a 32 dp sprite, the name, its type icons and ⋯, which holds
+ * the page's actions (Add to team, Save, Compare, Calc). The forms switch and Shiny scroll away with the hero.
+ */
 @Composable
 internal fun CollapsedHeader(
     state: DetailUiState,
@@ -241,17 +264,15 @@ internal fun CollapsedHeader(
     onBack: () -> Unit,
     onOpenInCalc: () -> Unit,
     onCompare: () -> Unit,
-    onMessage: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onAddToTeam: () -> Unit = {},
 ) {
     val s = state.species
     val tint = headerTint(state)
     val t = MaterialTheme.pokiType
     val number = dexNumber(s.num)
-    val numberSpan = t.numberDense.copy(fontWeight = FontWeight.Normal, color = tint.onTint.copy(alpha = 0.7f)).toSpanStyle()
-    val title = remember(state.name, number, numberSpan) {
-        buildAnnotatedString { append(state.name); append(" "); withStyle(numberSpan) { append(number) } }
-    }
+    var menu by rememberSaveable { mutableStateOf(false) }
     CompositionLocalProvider(LocalContentColor provides tint.onTint) {
         Box(
             modifier.fillMaxWidth().background(tint.tint)
@@ -266,30 +287,76 @@ internal fun CollapsedHeader(
                 // No shared-element key: the hero keeps the only ones, so the push from the Dex list lands there.
                 SpriteSlot(s.spriteId, s.types.first(), COLLAPSED_SPRITE, shiny = state.inputs.shiny, contentDescription = null, peekable = false)
                 Text(
-                    title, Modifier.weight(1f).padding(start = 8.dp).clearAndSetSemantics { heading(); text = AnnotatedString("${state.name}, $number") },
+                    state.name, Modifier.weight(1f).padding(start = 8.dp).clearAndSetSemantics { heading(); text = AnnotatedString("${state.name}, $number") },
                     style = t.cardTitle.copy(letterSpacing = (-0.02).em), color = tint.onTint, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                HeaderActions(state, actions, onOpenInCalc, onCompare, onMessage, tint.onTint)
+                Row(Modifier.padding(start = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
+                PixelIconButton(PixelIcons.more, "More actions", { menu = true }, boxed = false)
             }
         }
     }
+    if (menu) ActionSheet(state.name, collapsedMenu(state, onAddToTeam, { actions.onFavorite() }, onCompare, onOpenInCalc)) { menu = false }
 }
 
-/** Owned (H4), favourite, compare and calc, in that order, in the header's ink. */
+/** A6: what the collapsed bar's ⋯ holds: the labelled row's actions (My Pokémon stays on the row, a scroll up away). */
+internal fun collapsedMenu(state: DetailUiState, onAdd: () -> Unit, onFavorite: () -> Unit, onCompare: () -> Unit, onCalc: () -> Unit): List<SheetAction> = listOf(
+    SheetAction("Add to team", PixelIcons.plus, "Put ${state.name} on one of your teams", onClick = onAdd),
+    SheetAction(if (state.favorite) "Saved" else "Save", if (state.favorite) PixelIcons.starFilled else PixelIcons.star, if (state.favorite) "Tap to unsave" else "Keep it under Favourites in the Dex", onClick = onFavorite),
+    SheetAction("Compare", PixelIcons.compare, "Side by side with another Pokémon", onClick = onCompare),
+    SheetAction("Calc", PixelIcons.calc, if (state.canOpenInCalc) "Open it in the damage calc" else "The damage calc can't take it yet", onClick = onCalc),
+)
+
+/**
+ * A3: the page's actions as one row of labelled tiles under the hero, icon over a 12 sp body-font label: Add (to a team, the
+ * page's one gold action), Save (favourite), Have it (My Pokémon, H4), Compare and Calc. Every tile is a 48 dp target.
+ */
 @Composable
-private fun HeaderActions(
-    state: DetailUiState, actions: DetailActions, onOpenInCalc: () -> Unit, onCompare: () -> Unit, onMessage: (String) -> Unit, ink: Color,
+private fun ActionRow(
+    state: DetailUiState, actions: DetailActions, onAddToTeam: () -> Unit, canAdd: Boolean, onCompare: () -> Unit, onOpenInCalc: () -> Unit,
+    onMessage: (String) -> Unit, ink: Color, modifier: Modifier = Modifier,
 ) {
     val fire = rememberFeedback()
-    if (COLLECTION_READY) OwnedToggleButton(state.species, ink, onMessage) // H4
-    PixelIconButton(
-        if (state.favorite) PixelIcons.starFilled else PixelIcons.star, if (state.favorite) "Unfavourite" else "Favourite",
-        { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, boxed = false, feedback = null,
-    )
-    PixelIconButton(PixelIcons.compare, "Compare", onCompare, boxed = false)
-    // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.
-    CompositionLocalProvider(LocalContentColor provides ink.copy(alpha = if (state.canOpenInCalc) 1f else 0.38f)) {
-        PixelIconButton(PixelIcons.calc, if (state.canOpenInCalc) "Open in calc" else "Open in calc, unavailable", onOpenInCalc, boxed = false)
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val cell = Modifier.weight(1f)
+        ActionTile(PixelIcons.plus, "Add", if (canAdd) "Add ${state.name} to a team" else "Add to team, unavailable", onAddToTeam, cell, primary = true, faded = !canAdd)
+        ActionTile(
+            if (state.favorite) PixelIcons.starFilled else PixelIcons.star, if (state.favorite) "Saved" else "Save",
+            if (state.favorite) "Saved to favourites. Unsave" else "Save to favourites", { fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, cell,
+            feedback = null,
+        )
+        if (COLLECTION_READY && !state.species.isUpcoming) OwnedToggleButton(state.species, ink, onMessage) { owned, ready, spoken, click -> // H4
+            ActionTile(if (owned) PixelIcons.check else appIconVector(IconMeaning.Collection), if (owned) "Owned" else "Have it", spoken, click, cell, enabled = ready)
+        }
+        ActionTile(PixelIcons.compare, "Compare", "Compare", onCompare, cell)
+        // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.
+        ActionTile(PixelIcons.calc, "Calc", if (state.canOpenInCalc) "Open in calc" else "Open in calc, unavailable", onOpenInCalc, cell, faded = !state.canOpenInCalc)
+    }
+}
+
+/** One labelled action: icon over its one-line label (shrinks to 9 sp, then "…"), in a raised tile; [primary] is the gold one. */
+@Composable
+private fun ActionTile(
+    icon: ImageVector, label: String, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    primary: Boolean = false, enabled: Boolean = true, faded: Boolean = false, feedback: Feedback? = Feedback.Tap,
+) {
+    val colors = buttonColors(if (primary) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
+    val body = MaterialTheme.pokiType.body
+    PixelSurface(
+        modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = spoken; if (!enabled) disabled() },
+        shape = PixelShapes.c4, color = colors.fill, contentColor = colors.ink, border = colors.border, shadow = 2.dp,
+        onClick = if (enabled) onClick else null, feedback = feedback,
+    ) {
+        Column(
+            Modifier.align(Alignment.Center).padding(horizontal = 2.dp, vertical = 4.dp).clearAndSetSemantics {},
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            val ink = LocalContentColor.current.let { if (faded) it.copy(alpha = 0.38f) else it }
+            PixelIcon(icon, null, size = 20.dp, tint = ink)
+            Text(
+                label, style = body.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
+            )
+        }
     }
 }
 

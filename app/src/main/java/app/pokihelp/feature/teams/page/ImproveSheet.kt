@@ -164,7 +164,7 @@ private fun ChangeRow(change: Change, checked: Boolean, onToggle: (Boolean) -> U
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Checkbox, onValueChange = onToggle),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(24.dp).pixelBorder(color = if (checked) c.primary else c.outline, shape = PixelShapes.c4), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(24.dp).pixelBorder(color = if (checked) c.onSurface else c.outline, shape = PixelShapes.c4), contentAlignment = Alignment.Center) {
             if (checked) PixelIcon(PixelIcons.check, null, tint = c.primary)
         }
         Column(Modifier.weight(1f)) {

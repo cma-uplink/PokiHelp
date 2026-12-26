@@ -30,9 +30,12 @@ import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.TeamEditorUiState
 
-/** H9, the top of the item sheet; the sheet shows it only while its search is empty (spec 8.4). [skip]: items the sheet lists itself above. */
+/**
+ * H9, the top of the item sheet; the sheet shows it only while its search is empty (spec 8.4). [skip]: items the sheet lists itself
+ * above. [showSource]: false when the sheet ends in the same source's credit already (A8: once per screen).
+ */
 @Composable
-fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: Int, skip: Set<String> = emptySet(), onPick: (String) -> Unit) {
+fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: Int, skip: Set<String> = emptySet(), showSource: Boolean = true, onPick: (String) -> Unit) {
     val vm = rememberEditorBrain(data, state)
     val load by remember(vm, index) { vm.items(index) }.collectAsStateWithLifecycle(Load.Loading)
     // The same usage row the items came from: its source names the shares shown.
@@ -55,7 +58,7 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
                 ) {
                     ItemTile(r.id, state.megaTypes[r.id])
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(r.usage?.let { "${r.name} ${Math.round(it * 100)}%" } ?: r.name, style = MaterialTheme.pokiType.cardTitle)
+                        Text(r.usage?.let { "${r.name} ${Math.round(it * 100)}% of its sets" } ?: r.name, style = MaterialTheme.pokiType.cardTitle)
                         if (anyUsage && r.usage == null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 GuessTag()
@@ -70,7 +73,7 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
             }
             taken?.let { ReasonLine(Reason("taken", it), Modifier.padding(vertical = Spacing.sm)) }
             val usage = (popular as? Load.Ready)?.value?.usage
-            if (anyUsage && usage != null) {
+            if (anyUsage && usage != null && showSource) {
                 if (usage.live) DataSourceLine(usage.source, null, null, Modifier.padding(vertical = Spacing.sm), url = BATTLE_DATA_SITE)
                 else Text(usage.source, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

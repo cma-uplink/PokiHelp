@@ -4,7 +4,6 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material3.LocalContentColor
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.ordinal
@@ -19,6 +18,7 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.meta.copySpoken
 import app.pokihelp.feature.meta.recordText
+import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.teamSpecies
 import app.pokihelp.feature.meta.teamSpoken
 import app.pokihelp.feature.pro.TrendWord
@@ -111,7 +111,6 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.chipsThatFit
 import app.pokihelp.core.designsystem.components.firstFitting
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pixelSurface
@@ -124,11 +123,17 @@ import app.pokihelp.feature.ranked.headerText
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.countingGrade
+import app.pokihelp.feature.teams.brainui.gradeScore
+import app.pokihelp.core.designsystem.AppFont
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotState
+import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.unit.sp
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -167,7 +172,10 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, onOpenUpdate: () -> U
 /** Under the update button, on Home and in Settings. */
 const val UPDATE_HOW_TO = "It downloads here, then ${AppIdentity.APP_NAME} restarts on the new version. Your teams stay."
 
-private val GRADE_TILE = 48.dp
+/** The grade tile: the letter fills it (A5), the score sits beside it. */
+private val GRADE_TILE = 64.dp
+/** The letter's size inside [GRADE_TILE], in dp so a large font setting never pushes it out of the tile. */
+private val GRADE_LETTER = 44.dp
 private val LINE = 48.dp
 
 /** What TalkBack reads for a team's card: "Team 2 of 4: Rain. Grade B, 68 of 100. Pelipper, ... Weak to Rock: 3 of 6." */
@@ -177,7 +185,11 @@ fun teamCardSpoken(team: HomeTeam, at: Int, of: Int, glance: TeamGlance?): Strin
     team.item.members.filter { it.spriteId != null }.joinToString { it.name }.ifEmpty { null },
 ).plus(glance?.let { g -> g.attention.map { it.text }.ifEmpty { listOf(g.fine) } }.orEmpty()).joinToString(". ") + "."
 
-/** Under the name: the grade, or how much of the team is there. */
+/** The score beside the tile ("91" then a muted "/100"): a full team's graded score; null shows [teamSubline] instead. */
+fun homeScore(view: GradeView, team: HomeTeam): Int? =
+    if (team.item.members.count { it.spriteId != null } == TEAM_SIZE && view.tone != StatusTone.NEUTRAL) gradeScore(view) else null
+
+/** Under the name when there is no score to show beside the tile: the grade's words, or how much of the team is there. */
 fun teamSubline(team: HomeTeam, glance: TeamGlance?): String {
     val filled = team.item.members.count { it.spriteId != null }
     return glance?.grade?.takeIf { filled == TEAM_SIZE }?.headline ?: "$filled of $TEAM_SIZE Pokémon"
@@ -199,7 +211,7 @@ internal fun teamPagerHeight(heights: Map<Int, Int>, page: Int, offset: Float, m
  * tall as its lines; going from one to two eases the height (at once under reduced motion).
  */
 @Composable
-fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen: (String) -> Unit, pad: Dp) {
+fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen: (String) -> Unit, pad: Dp, mascot: HomeMascot? = null) {
     val shown = teams.take(MAX_HOME_TEAMS)
     val rest = teams.drop(MAX_HOME_TEAMS)
     val count = shown.size + if (rest.isEmpty()) 0 else 1
@@ -232,7 +244,8 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
         val slabPx = with(LocalDensity.current) { slabRoom.roundToPx() }
         Box(Modifier.onSizeChanged { heights[i] = it.height + slabPx }) {
             if (team == null) AllTeamsCard(rest, teams.size, paging, onOpen, count, pips)
-            else YourTeamCard(team, glances[team], teamCardSpoken(team, i, count, glances[team]), paging, onOpen, count, pips)
+            // The mascot docks on the first card only, so a swipe never shows two of it.
+            else YourTeamCard(team, glances[team], teamCardSpoken(team, i, count, glances[team]), paging, onOpen, count, pips, mascot.takeIf { i == 0 })
         }
     }
 }
@@ -246,8 +259,8 @@ private fun Pips(at: Int, count: Int, onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the next team", onClick = onNext)
-            .semantics { contentDescription = "Page ${at + 1} of $count" }.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(PIP_GAP, Alignment.End),
+            .semantics { contentDescription = "Page ${at + 1} of $count" },
+        horizontalArrangement = Arrangement.spacedBy(PIP_GAP, Alignment.End), verticalAlignment = Alignment.CenterVertically,
     ) {
         // The current page is ink, not gold: gold is for the one main action (H7).
         repeat(count) { i -> Box(Modifier.size(PIP).then(if (i == at) Modifier.background(c.onSurface) else Modifier.border(1.dp, c.onSurfaceVariant))) }
@@ -268,41 +281,59 @@ internal fun teamSpriteDp(rowDp: Float): Float = min(46f, floor((rowDp - 5 * 6f)
 /** One of the winner's six sprites in [rowDp] (the row less the copy button and its gap): 28 to 40dp, so the six stay on one row. */
 internal fun winnerSpriteDp(rowDp: Float): Float = floor((rowDp - 5 * 6f) / 6).coerceIn(28f, 40f)
 
-/** The parts of a page: one button that opens the team (tile, name and [sub], sprites) with the [pages] marks over its corner, then [lines] and [buttons]. */
+/** Home's mascot, docked in the first team card's corner (A8): what it shows, its state, and the spot's "shown" report. */
+class HomeMascot(val cue: MascotCue, val state: MascotState, val onShown: (MascotCue) -> Unit)
+
+/**
+ * The parts of a page: the header (tile, name and [sub] or the [score]) that opens the team, with [mascot] docked at its end and
+ * its bubble under it, the sprites, then [lines], and [buttons] with the [pages] marks at the row's end.
+ */
 @Composable
 private fun TeamPage(
     spoken: String, openLabel: String, paging: List<CustomAccessibilityAction>, onOpen: () -> Unit, tile: @Composable () -> Unit, name: String, sub: String,
-    pages: Int, pips: @Composable () -> Unit, members: List<TeamMember>, band: Color, lines: @Composable ColumnScope.() -> Unit, buttons: @Composable RowScope.() -> Unit,
+    pages: Int, pips: @Composable () -> Unit, members: List<TeamMember>, band: Color, lines: @Composable ColumnScope.() -> Unit,
+    score: Int? = null, mascot: HomeMascot? = null, buttons: @Composable RowScope.() -> Unit,
 ) = PixelCard(kind = CardKind.Hero, band = band) {
     val t = MaterialTheme.pokiType
-    // The marks' touch box is at least 48dp each way; the name and the line under it leave that room, so it never covers them.
-    val pipsWidth = if (pages > 1) maxOf(48.dp, (PIP + PIP_GAP) * pages) else 0.dp
-    Box(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.fillMaxWidth().pixelClickable(role = Role.Button, onClick = onOpen)
+    // The header is the card's one TalkBack button; the sprites under it open the team too, by touch only, so it isn't read twice.
+    val header: @Composable RowScope.() -> Unit = {
+        Row(
+            Modifier.weight(1f).heightIn(min = GRADE_TILE).pixelClickable(role = Role.Button, onClick = onOpen)
                 .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick(openLabel) { onOpen(); true }; customActions = paging },
-            verticalArrangement = Arrangement.spacedBy(Rhythm.item),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.fillMaxWidth().heightIn(min = if (pages > 1) LINE else GRADE_TILE), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                tile()
-                Column(Modifier.weight(1f).padding(end = pipsWidth)) {
-                    // Only the user's own name may end early, after two lines.
-                    Text(breakAfterHyphen(name), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(sub, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                val slot = teamSpriteDp(maxWidth.value).dp
-                // Six reach both edges of the card.
-                Row(Modifier.fillMaxWidth().heightIn(min = slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(6.dp)) {
-                    members.take(TEAM_SIZE).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, shiny = it.shiny, contentDescription = null) }
-                }
+            tile()
+            Column(Modifier.weight(1f)) {
+                // Only the user's own name may end early, after two lines.
+                Text(breakAfterHyphen(name), style = t.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (score != null) ScoreLine(score) else Text(sub, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Box(Modifier.align(Alignment.TopEnd)) { pips() } // after the column: its own target, not part of the card's
+    }
+    if (mascot != null) MascotRow(mascot.cue, mascot.state, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, onSpotShown = mascot.onShown, content = header)
+    else Row(Modifier.fillMaxWidth(), content = header)
+    BoxWithConstraints(Modifier.fillMaxWidth().pixelClickable(onClick = onOpen).clearAndSetSemantics { }) {
+        val slot = teamSpriteDp(maxWidth.value).dp
+        // Six reach both edges of the card.
+        Row(Modifier.fillMaxWidth().heightIn(min = slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(6.dp)) {
+            members.take(TEAM_SIZE).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, shiny = it.shiny, contentDescription = null) }
+        }
     }
     Column(Modifier.fillMaxWidth(), content = lines)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.item), content = buttons)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
+        buttons()
+        if (pages > 1) pips() // its own 48dp target at the end of the button row
+    }
+}
+
+/** "91 /100": the score in the body face at 24sp, "/100" muted beside it, on one baseline (A5). */
+@Composable
+private fun ScoreLine(score: Int) {
+    val t = MaterialTheme.pokiType
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text("$score", Modifier.alignByBaseline(), style = t.body.copy(fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+        Text("/100", Modifier.alignByBaseline(), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
 }
 
 /** A whole-width 48dp button: glyph, text, chevron. A long team name may end after two lines; what the app writes is shorter. */
@@ -318,13 +349,17 @@ private fun LinkLine(text: String, icon: ImageVector?, onClick: () -> Unit, tint
 
 /** One team's page: grade, sprites, what needs a look, and Open team, the one gold action. Where its threats come from is in Home's credit footer. */
 @Composable
-private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) {
+private fun YourTeamCard(
+    team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit,
+    mascot: HomeMascot?,
+) {
     val band = glance?.grade?.let { gradeBandOf(it.tone) }?.let { MaterialTheme.scales.ko.getValue(it).band } ?: noGradeBand()
-    val grade = countingGrade(glance?.grade) // the score under the name counts up (item 12)
+    val grade = countingGrade(glance?.grade) // the score beside the tile counts up (item 12)
     TeamPage(
         spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
         tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it) } },
         name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), pages = pages, pips = pips, members = team.item.members, band = band,
+        score = grade?.let { homeScore(it, team) }, mascot = mascot,
         lines = {
             when {
                 glance == null -> repeat(MAX_ATTENTION) { i ->
@@ -349,7 +384,7 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
 @Composable
 private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) = TeamPage(
     "All teams, $total saved.", "Open all teams", paging, { onOpen(Routes.TEAMS) },
-    tile = { Box(Modifier.defaultMinSize(GRADE_TILE, GRADE_TILE), contentAlignment = Alignment.Center) { AppIcon(IconMeaning.Teams, null, size = AppIconSize.header) } },
+    tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { AppIcon(IconMeaning.Teams, null, size = AppIconSize.header) } },
     name = "All teams", sub = "$total saved", pages = pages, pips = pips,
     members = rest.mapNotNull { t -> t.item.members.firstOrNull { it.spriteId != null } }, band = noGradeBand(),
     lines = {
@@ -360,7 +395,7 @@ private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAc
     },
 ) { PixelButton("All teams", { onOpen(Routes.TEAMS) }, Modifier.weight(1f)) }
 
-/** The grade letter ("4/6" while the team isn't full) in the grade's colours; the card says it in words beside it. */
+/** The grade letter ("4/6" while the team isn't full) in the grade's colours, the pixel letter filling the tile (A5); the score sits beside it. */
 @Composable
 private fun GradeTile(view: GradeView) {
     val c = MaterialTheme.colorScheme
@@ -372,8 +407,10 @@ private fun GradeTile(view: GradeView) {
         StatusTone.BAD -> c.errorContainer to c.onErrorContainer
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
-    Box(Modifier.defaultMinSize(GRADE_TILE, GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg, borderColor = c.outline), contentAlignment = Alignment.Center) {
-        Text(view.square, style = if (view.square.length == 1) t.headline else t.label, color = ink, maxLines = 1, softWrap = false)
+    val letterSp = with(LocalDensity.current) { GRADE_LETTER.toSp() }
+    val letter = TextStyle(fontFamily = AppFont.Pixel, fontSize = letterSp, lineHeight = letterSp, fontSynthesis = FontSynthesis.None)
+    Box(Modifier.size(GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg, borderColor = c.outline), contentAlignment = Alignment.Center) {
+        Text(view.square, style = if (view.square.length == 1) letter else t.label, color = ink, maxLines = 1, softWrap = false)
     }
 }
 
@@ -428,7 +465,7 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
 /** One Tools tile; [label] is short and whole, [spoken] is what TalkBack reads. */
 class HomeTool(val label: String, val spoken: String, val icon: IconMeaning, val route: String)
 
-/** Home's tiles, in order; as many as fit show. Calc is in the nav bar, and the Tools header opens All tools, the hub that lists everything. */
+/** Home's tiles, in order, all shown. Calc is in the nav bar, and the Tools header's "All tools" opens the hub that lists everything. */
 val HOME_TOOLS: List<HomeTool> = listOf(
     HomeTool("Stat tiers", "Stat tiers", IconMeaning.StatTiers, Routes.SPEED),
     HomeTool("Type chart", "Type chart", IconMeaning.TypeChart, Routes.TYPE_CHART),
@@ -438,35 +475,47 @@ val HOME_TOOLS: List<HomeTool> = listOf(
 /** Gap between tiles. */
 internal const val TOOL_GAP_DP = 8f
 /** A tile's padding on each side of its label; the 24dp icon above is narrower than every label. */
-internal const val TOOL_PAD_DP = 8f
+internal const val TOOL_PAD_DP = 4f
 
 /** A tile's width for a label [labelDp] wide. */
 internal fun toolTileDp(labelDp: Float): Float = labelDp + 2 * TOOL_PAD_DP
 
-/** How many tiles, with labels [labelDps] wide, the one row [rowDp] wide shows: the row's own sum ([chipsThatFit], no arrow). */
-internal fun homeToolsThatFit(labelDps: List<Float>, rowDp: Float): Int =
-    chipsThatFit(labelDps.map { ceil(toolTileDp(it)).toInt() }, TOOL_GAP_DP.toInt(), floor(rowDp).toInt(), arrow = 0)
+/**
+ * Columns of the equal Tools grid (B2) in a row [rowDp] wide: [labelDps].size when every label fits its equal share whole on one
+ * line, else half as many (two rows), else one.
+ */
+internal fun homeToolColumns(labelDps: List<Float>, rowDp: Float): Int {
+    val widest = toolTileDp(labelDps.maxOrNull() ?: 0f)
+    fun fits(cols: Int) = cols >= 1 && widest <= (rowDp - TOOL_GAP_DP * (cols - 1)) / cols
+    val all = labelDps.size.coerceAtLeast(1)
+    return listOf(all, (all + 1) / 2).firstOrNull(::fits) ?: 1
+}
 
 /**
- * Tools: a header that opens All tools, then one row of tiles, icon over a whole one-line label. As many as fit show, in
- * order ([chipsThatFit]); the rest are behind the header. The shown tiles share the row's spare width and one height.
+ * Tools: a header whose "All tools" opens the hub, then an equal grid of tiles, icon over a whole one-line label: one row of four,
+ * or two rows of two when a label would not fit a quarter of the row ([homeToolColumns]). Every tile in a row shares one height.
  */
 @Composable
 fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: List<HomeTool> = HOME_TOOLS) = Column(modifier.fillMaxWidth()) {
-    LinkHeader("Tools", IconMeaning.AllTools, "Open all tools", { onOpen(Routes.PRO) })
+    LinkHeader("Tools", IconMeaning.AllTools, "Open all tools", { onOpen(Routes.PRO) }, caption = "All tools")
     val label = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
     Layout({ tools.forEach { ToolTile(it, label) { onOpen(it.route) } } }, Modifier.fillMaxWidth()) { measurables, constraints ->
         val gap = TOOL_GAP_DP.dp.roundToPx()
         val avail = constraints.maxWidth
-        val natural = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        val fit = chipsThatFit(natural, gap, avail, arrow = 0).coerceAtLeast(1)
-        val spare = (avail - natural.take(fit).sum() - gap * (fit - 1)).coerceAtLeast(0)
-        val widths = List(fit) { i -> (natural[i] + spare / fit + if (i < spare % fit) 1 else 0).coerceAtMost(avail) }
-        val h = List(fit) { i -> measurables[i].maxIntrinsicHeight(widths[i]) }.max()
-        val places = List(fit) { i -> measurables[i].measure(Constraints.fixed(widths[i], h)) }
-        layout(avail, h) {
-            var x = 0
-            places.forEach { it.placeRelative(x, 0); x += it.width + gap }
+        val labels = measurables.map { (it.maxIntrinsicWidth(Constraints.Infinity) - 2 * TOOL_PAD_DP.dp.roundToPx()).toDp().value }
+        val cols = homeToolColumns(labels, avail.toDp().value)
+        val w = ((avail - gap * (cols - 1)) / cols).coerceAtLeast(0)
+        val rows = measurables.chunked(cols).map { row ->
+            val h = row.maxOf { it.maxIntrinsicHeight(w) }
+            row.map { it.measure(Constraints.fixed(w, h)) }
+        }
+        val height = rows.sumOf { r -> r.first().height } + gap * (rows.size - 1).coerceAtLeast(0)
+        layout(avail, height) {
+            var y = 0
+            rows.forEach { r ->
+                r.forEachIndexed { i, p -> p.placeRelative(i * (w + gap), y) }
+                y += r.first().height + gap
+            }
         }
     }
 }
@@ -544,30 +593,36 @@ private fun LadderRow(r: UsageRow, open: () -> Unit) {
     }
 }
 
-/** The newest tournament's winning team: its name (opens it), place and record, the six sprites and a copy button. */
+/** The winner card's one meta line (B3): "1st · 11-1 · 21 Dec" (the tournament's [isoDate] without the year; left out when unreadable). */
+internal fun winnerMetaLine(team: TourTeam, isoDate: String): String {
+    val date = dateText(isoDate).split(' ').takeIf { it.size == 3 }?.take(2)?.joinToString(" ")
+    return listOfNotNull(ordinal(team.placing), recordText(team), date).joinToString(" · ")
+}
+
+/**
+ * The newest tournament's winning team (B3): the whole card opens the tournament; its name on one line, one "1st · 11-1 · 21 Dec"
+ * line, the six sprites spread across the card, and a labelled "Copy team" button.
+ */
 @Composable
 fun WinnerCard(
     t: Tournament, team: TourTeam, data: GameData, copying: Boolean, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier,
-) = PixelCard(modifier) {
+) = PixelCard(modifier, onClick = { onOpenTournament(t.id) }) {
     val tp = MaterialTheme.pokiType
-    Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
-        contentAlignment = Alignment.CenterStart,
-    ) { Text(t.name, style = tp.cardTitle) }
-    Row(Modifier.heightIn(min = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(ordinal(team.placing), style = tp.body, fontWeight = FontWeight.SemiBold)
-        Text(recordText(team), style = tp.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(t.name, Modifier.realName(t.name), style = tp.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(winnerMetaLine(team, t.date), style = tp.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Less the copy button's 48dp and the 8dp before it, so the six stay on one row.
-        val sprite = winnerSpriteDp(maxWidth.value - 48f - 8f).dp
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                teamSpecies(team, data).take(TEAM_SIZE).forEach { (s, _) -> SpriteSlot(s.spriteId, s.types.first(), sprite, contentDescription = null) }
-            }
-            PixelIconButton(PixelIcons.copy, copySpoken(t, team), { onCopy(t, team) }, enabled = !copying, boxed = false, feedback = null) // the result bar blips
+        val sprite = winnerSpriteDp(maxWidth.value).dp
+        // Six spread evenly from edge to edge.
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, horizontalArrangement = Arrangement.SpaceBetween) {
+            teamSpecies(team, data).take(TEAM_SIZE).forEach { (s, _) -> SpriteSlot(s.spriteId, s.types.first(), sprite, contentDescription = null) }
         }
     }
+    PixelButton(
+        "Copy team", { onCopy(t, team) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = PixelIcons.copy,
+        enabled = !copying, spokenText = copySpoken(t, team), feedback = null, // the result bar blips
+    )
 }
 
 /**

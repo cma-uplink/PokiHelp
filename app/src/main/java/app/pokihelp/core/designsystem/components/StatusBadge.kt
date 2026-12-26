@@ -15,11 +15,47 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.ScaleStep
+import app.pokihelp.core.designsystem.art.PixelArt
+import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 
 enum class StatusTone { GOOD, WARN, BAD, NEUTRAL }
+
+/**
+ * The one status system (UI audit A5): Good is a check in green, Watch a "!" in amber, Problem a triangle in red. The shape always
+ * comes with the colour, so the state never rests on colour alone; a neutral note ("Not yet", "Checking") gets the info glyph.
+ */
+fun statusIcon(tone: StatusTone): ImageVector = when (tone) {
+    StatusTone.GOOD -> PixelIcons.check
+    StatusTone.WARN -> StatusGlyphs.watch
+    StatusTone.BAD -> PixelIcons.warn
+    StatusTone.NEUTRAL -> PixelIcons.info
+}
+
+/** The status system's names for the three tones, as help text says them; neutral has none. */
+fun statusName(tone: StatusTone): String? = when (tone) {
+    StatusTone.GOOD -> "Good"
+    StatusTone.WARN -> "Watch"
+    StatusTone.BAD -> "Problem"
+    StatusTone.NEUTRAL -> null
+}
+
+/** Glyphs the status system needs that the shared icon set lacks. */
+object StatusGlyphs {
+    /** Watch: a bold "!" (the bar, a gap, the dot), tinted by the badge. */
+    val watch: ImageVector by lazy {
+        PixelArt.icon(
+            "status-watch",
+            listOf("..####..", "..####..", "..####..", "..####..", "..####..", "..####..", "..####..", "...##...", "........", "........", "..####..", "..####.."),
+        )
+    }
+}
+
+/** The badge with its tone's own glyph ([statusIcon]): the form the team tabs and the grade use. */
+@Composable
+fun StatusBadge(text: String, tone: StatusTone, modifier: Modifier = Modifier) = StatusBadge(text, statusIcon(tone), tone, modifier)
 
 /** Icon + word on a container colour (plan ruling 14): the shape of the "Weak spot" tag, for every verdict in the team tools. Flat c2, 1dp outline, 28dp at least. */
 @Composable

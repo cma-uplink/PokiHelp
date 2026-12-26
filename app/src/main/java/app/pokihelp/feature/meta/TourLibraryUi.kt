@@ -43,8 +43,8 @@ internal val TourFilterSaver = listSaver<TourFilter, ArrayList<String>>(
 )
 
 /**
- * The filter line (compact look): "With…" and "Without…" open the Pokémon picker, then one chip per chosen Pokémon (a tap takes
- * it off), all on one row; when they don't fit, the "+N" arrow opens them wrapped.
+ * The filter line (compact look): "Has ▾" and "Excludes ▾" open the Pokémon picker, then one chip per chosen Pokémon with its
+ * mini sprite (a tap takes it off), all on one row; when they don't fit, the "+N" arrow opens them wrapped.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -54,7 +54,15 @@ internal fun LibraryFilters(filter: TourFilter, data: GameData, onPick: (with: B
     val content: @Composable () -> Unit = {
         PixelFilterChip(WITH_CHIP, false, { onPick(true) }, opensList = true, role = Role.Button)
         PixelFilterChip(WITHOUT_CHIP, false, { onPick(false) }, opensList = true, role = Role.Button)
-        chips.forEach { c -> PixelFilterChip(c.label, true, { onRemove(c.id) }, leading = { PixelIcon(PixelIcons.cross, null) }) }
+        chips.forEach { c ->
+            val sp = data.speciesById[c.id]
+            PixelFilterChip(c.label, true, { onRemove(c.id) }, leading = {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.close, null)
+                    if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 20.dp, contentDescription = null, peekable = false)
+                }
+            })
+        }
     }
     if (open && chips.isNotEmpty()) {
         FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -65,8 +73,8 @@ internal fun LibraryFilters(filter: TourFilter, data: GameData, onPick: (with: B
 }
 
 /**
- * One library team: "1st · <Event>", then "5–1 · 14 Dec", then the six sprites. The whole row is one 48dp tap that opens the
- * team's actions; no gold here, the screen keeps one gold action.
+ * One library team under its event's header: "1st · 5–1", then the six sprites, the ⋯ at the top right on the placing line. The
+ * whole row is one 48dp tap that opens the team's actions; no gold here, the screen keeps one gold action.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -78,11 +86,10 @@ internal fun LibraryRow(t: LibraryTeam, data: GameData, sprites: TourSprites, on
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(onClickLabel = "Options", role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = spoken }.padding(vertical = Rhythm.item),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            FitText(libraryTitle(t), tt.body, fontWeight = FontWeight.SemiBold)
-            FitText(libraryLine(t), tt.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FitText(libraryRowTitle(t), tt.body, fontWeight = FontWeight.SemiBold)
             val art: @Composable () -> Unit = {
                 mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), sprites.size.dp, contentDescription = null) }
             }

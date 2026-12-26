@@ -36,6 +36,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Shadow
+import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -93,7 +96,7 @@ internal fun railTrimEdge(rtl: Boolean): HorizontalEdge = if (rtl) HorizontalEdg
 @Composable
 private fun labelSizes(items: List<PixelNavItem>): List<IntSize> {
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.pokiType.tag
+    val style = MaterialTheme.pokiType.pixelTag
     return items.map { measurer.measure(it.label, style, maxLines = 1).size }
 }
 
@@ -110,7 +113,7 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.pokiType.tag
+    val base = MaterialTheme.pokiType.pixelTag
     val styles = remember(base) { NAV_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     BoxWithConstraints(
         modifier.fillMaxWidth().drawBehind {
@@ -167,15 +170,17 @@ fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int
                 .padding(vertical = 8.dp).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // The bar's face (the tag), as measured above: the rail and the bar never differ.
-            items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, Modifier.fillMaxWidth(), MaterialTheme.pokiType.tag) }
+            // The bar's face (the pixel tag), as measured above: the rail and the bar never differ.
+            items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, Modifier.fillMaxWidth(), MaterialTheme.pokiType.pixelTag) }
         }
     }
 }
 
 /**
- * One tab, shared by the bar and the rail: the 16-px icon at 32dp (lit or unlit), a 30x4dp bar, the word. Lit: gold bar
- * and word; unlit: quiet bar and word. No pedestal, hop or fade. No ripple.
+ * One tab, shared by the bar and the rail: the 16-px icon at 32dp (lit or unlit), a 30x4dp bar, the word. Lit (UI audit A7): a
+ * 64x32dp pixel-cornered pill behind the icon (the pedestal fill with a 1dp edge in the active word's colour, M3's active
+ * indicator in pixel form), the gold bar and the word in pixel bold ([navBoldShadow]); unlit: quiet bar and word. No hop or
+ * fade. No ripple.
  */
 @Composable
 fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, labelStyle: TextStyle = MaterialTheme.pokiType.label) {
@@ -187,7 +192,11 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
         },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
     ) {
-        PixelImage(WardekoIcons.nav(item.meaning, lit = on, lightBar = n.navBarIsLight), ICON, null)
+        Box(contentAlignment = Alignment.Center) {
+            // The pill: as wide as the column allows (a narrow column clamps it), the icon's height.
+            if (on) Box(Modifier.width(PILL_W).height(ICON).background(n.navPedestal, PILL_SHAPE).pixelBorder(color = n.navLabelActive, shape = PILL_SHAPE))
+            PixelImage(WardekoIcons.nav(item.meaning, lit = on, lightBar = n.navBarIsLight), ICON, null)
+        }
         Spacer(Modifier.height(3.dp))
         // 1dp of layout; the 4dp bar is pulled up 3dp so it sits right under the icon.
         Spacer(
@@ -195,9 +204,24 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
                 .background(if (on) n.navIndicator else n.navPedestal, PixelCornerShape(1.dp, 1)),
         )
         Spacer(Modifier.height(3.dp))
-        PixelText(item.label, style = labelStyle, color = if (on) n.navLabelActive else n.navLabel)
+        val ink = if (on) n.navLabelActive else n.navLabel
+        val px = with(LocalDensity.current) { labelStyle.fontSize.toPx() }
+        PixelText(item.label, style = if (on) labelStyle.copy(shadow = navBoldShadow(ink, px)) else labelStyle, color = ink)
     }
 }
+
+/** The active nav pill (UI audit A7, after M3's 64x32dp active indicator) and its pixel corners. */
+private val PILL_W = 64.dp
+private val PILL_SHAPE get() = PixelShapes.c6
+
+/**
+ * Pixel bold for the active word: the pixel face has one weight, so the word is drawn again one font pixel to the right (an
+ * em is 11 font pixels), as pixel fonts are emboldened by hand. [fontPx] is the label's size in px.
+ */
+internal fun navBoldShadow(ink: Color, fontPx: Float): Shadow = Shadow(ink, Offset(navBoldOffsetPx(fontPx), 0f), 0f)
+
+/** One font pixel at [fontPx]: an em of the pixel face is 11 of them; never under 1px. */
+internal fun navBoldOffsetPx(fontPx: Float): Float = round(fontPx / 11f).coerceAtLeast(1f)
 
 private val sampleItems by lazy {
     listOf(

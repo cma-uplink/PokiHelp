@@ -51,7 +51,7 @@ class DetailLogicTest {
         assertEquals("Base", formLabel(sp("garchomp")))
         assertEquals("Mega", formLabel(sp("garchompmega")))
         assertEquals("Mega Z", formLabel(sp("garchompmegaz")))
-        assertEquals("#0445", dexNumber(445))
+        assertEquals("#445", dexNumber(445))
     }
 
     @Test fun statRowsMatchTheHandoffAndMocks() {

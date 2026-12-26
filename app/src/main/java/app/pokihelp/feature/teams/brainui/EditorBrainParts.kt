@@ -30,6 +30,11 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.unit.sp
+import app.pokihelp.core.designsystem.AppFont
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.mascot.MascotCue
@@ -123,7 +128,17 @@ internal fun CheckStatusTag(status: CheckStatus) = StatusBadge(
     statusTone(status),
 )
 
-/** The 56dp stepped grade square ("B" or "4/6") in the grade's container colour; grows rather than clip at large fonts. */
+/** The grade box's side: the letter fills it. */
+internal val GRADE_BOX = 64.dp
+
+/** The letter's share of the box: a 64dp box holds a 46dp pixel letter, so it reads as the anchor (A5). */
+private const val LETTER_FILL = 0.72f
+
+/**
+ * The stepped grade box in the grade's container colour (A5): a full grade's letter in the pixel face, sized to the box rather than
+ * the font scale so it always fills it; a team without a grade shows "4/6" in the number face, growing rather than clipping at large
+ * fonts. Decorative to TalkBack: the score beside it speaks the whole grade.
+ */
 @Composable
 internal fun GradeSquare(view: GradeView) {
     val c = MaterialTheme.colorScheme
@@ -134,21 +149,49 @@ internal fun GradeSquare(view: GradeView) {
         StatusTone.BAD -> c.errorContainer to c.onErrorContainer
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
+    val letter = view.square.length == 1
+    val size = with(LocalDensity.current) { (GRADE_BOX * LETTER_FILL).toSp() }
     Box(
-        Modifier.sizeIn(minWidth = 56.dp, minHeight = 56.dp).pixelSurface(shape = PixelShapes.c4, fill = bg)
+        Modifier.sizeIn(minWidth = GRADE_BOX, minHeight = GRADE_BOX).pixelSurface(shape = PixelShapes.c4, fill = bg)
             .padding(horizontal = Spacing.xs).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
-    ) { Text(view.square, style = MaterialTheme.pokiType.numberDense, color = fg, maxLines = 1, softWrap = false) }
+    ) {
+        if (letter) Text(view.square, style = TextStyle(fontFamily = AppFont.Pixel, fontSize = size, lineHeight = size, fontSynthesis = FontSynthesis.None), color = fg, maxLines = 1, softWrap = false)
+        else Text(view.square, style = MaterialTheme.pokiType.numberMid, color = fg, maxLines = 1, softWrap = false)
+    }
 }
 
-/** Grade square beside the headline and up to two highlight lines; one spoken sentence for the pair. [mascot]: the host keeps a mascot spot at the row's end, showing [cue] once it is not null. */
+/** The score beside a full grade's letter: "91" in the body face at 24sp. */
+@Composable
+internal fun gradeScoreStyle(): TextStyle = MaterialTheme.pokiType.display.copy(fontSize = 24.sp, lineHeight = 28.sp)
+
+/**
+ * Beside the grade box (A5): "91" big with a muted "/100", or for a team without a grade its whole headline. Spoken as the whole
+ * grade ([GradeView.spoken]); [counted] is the view whose score is counting up. [trailing]: what follows the score (the change arrow).
+ */
+@Composable
+internal fun GradeScoreLine(view: GradeView, counted: GradeView, heading: Boolean = false, trailing: @Composable () -> Unit = {}) =
+    Row(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = view.spoken; if (heading) heading() },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val score = heroScore(counted)
+        if (score != null) Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.Bottom) {
+            Text(score, style = gradeScoreStyle(), maxLines = 1, softWrap = false)
+            Text("/100", Modifier.padding(start = 2.dp, bottom = 3.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        }
+        else Text(counted.headline, Modifier.weight(1f, fill = false).clearAndSetSemantics {}, style = MaterialTheme.pokiType.cardTitle)
+        trailing()
+    }
+
+/** Grade box beside the score and up to two highlight lines; one spoken sentence for the pair. [mascot]: the host keeps a mascot spot at the row's end, showing [cue] once it is not null. */
 @Composable
 internal fun GradeBlock(view: GradeView, highlights: List<Reason>, cue: MascotCue? = null, mascot: MascotState? = null) {
     val counted = countingGrade(view) ?: view
     val block: @Composable RowScope.() -> Unit = {
         GradeSquare(view)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(counted.headline, Modifier.semantics { contentDescription = view.spoken }, style = MaterialTheme.pokiType.cardTitle)
+            GradeScoreLine(view, counted)
             ReasonList(highlights)
         }
     }

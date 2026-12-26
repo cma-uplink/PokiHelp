@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -34,7 +36,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
@@ -52,11 +53,11 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.StatChangeLine
-import app.pokihelp.feature.teams.brainui.ExpandHeader
 
 /**
- * The turn order of the six and the foes under [switches], then each member's stat block. One of yours opens that Pokémon.
- * [switches] live in the page, so they survive a look at another tab. [updating]: newer numbers are on their way.
+ * The Conditions row (closed at first, the same row as Damage's), the turn order of the six and the foes under [switches] with the
+ * "vs Top 20" chip ([against]) in its header, then each member's stat block and the source as the footer (A4). One of yours opens
+ * that Pokémon. [switches] live in the page, so they survive a look at another tab. [updating]: newer numbers are on their way.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,18 +65,20 @@ internal fun SpeedTab(
     part: SpeedPart, updating: Boolean, level: Int, maxSp: Int, switches: SpeedSwitches, onSwitches: (SpeedSwitches) -> Unit,
     against: @Composable () -> Unit, onEdit: (slot: Int) -> Unit,
 ) {
-    against()
     if (part.members.isEmpty()) {
+        against()
         PixelCard { Text("Add Pokémon to see who moves first.", style = MaterialTheme.pokiType.body) }
+        FoesSource(part.foes)
         return
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val rows = remember(part, switches) { speedOrder(part.lines, switches, part.turnOne) }
-    PixelCard(contentPadding = PaddingValues(start = 12.dp, top = 0.dp, end = 12.dp, bottom = 12.dp), contentGap = 8.dp) { Conditions(switches, part.turnOne, onSwitches) }
+    Conditions(switches, part.turnOne, onSwitches)
     PixelCard(contentPadding = PaddingValues(horizontal = 12.dp), contentGap = 0.dp) {
-        Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text("Speed order", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
             UpdatingText(updating)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { against() } // the chip shrinks to an ellipsis before it pushes the title
         }
         val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
             if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""
@@ -104,6 +107,7 @@ internal fun SpeedTab(
             movesBeforeText(rows, m.slot, switches.trickRoom)?.let { Text(it, style = MaterialTheme.pokiType.body) }
         }
     }
+    FoesSource(part.foes)
 }
 
 /** "Jolly" and what it raises and lowers, with arrows and words. */
@@ -115,18 +119,22 @@ private fun NatureLine(m: SpeedMember) = FlowRow(horizontalArrangement = Arrange
     StatChangeLine(nature, null)
 }
 
-/** One line that says what is on; the switches open under it, so the list stays in view. Open at first where there is room. */
+/**
+ * The Conditions row Damage also uses ([ConditionsField]): one line that says what is on, closed at first so the order shows right
+ * under it (A4). A tap opens the switches under it, with what turn 1 sets; a second tap closes them.
+ */
 @Composable
 private fun Conditions(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) -> Unit) {
-    val narrow = LocalNarrowWindow.current
-    var open by rememberSaveable { mutableStateOf(!narrow) }
-    ExpandHeader("Conditions", s.summary(turn) ?: "None on", open, inline = true) { open = !open }
-    turn.line?.let { Text(it, style = MaterialTheme.pokiType.body) }
-    turn.notes.forEach { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    ConditionsField(s.summary(turn) ?: "None on", conditionIcons(s.weatherIn(turn), s.terrainIn(turn)), { open = !open }, Modifier.semantics { stateDescription = if (open) "Expanded" else "Collapsed" })
     if (!open) return
-    // No gaps: every switch already has a 48dp target.
-    Column { Switches(s, turn, onChange) }
-    if (s.myScarf || s.foeScarf) Text("Scarf on: each one as if it held a Choice Scarf. Megas keep their stone.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    PixelCard(contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 12.dp), contentGap = 8.dp) {
+        turn.line?.let { Text(it, style = MaterialTheme.pokiType.body) }
+        turn.notes.forEach { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // No gaps: every switch already has a 48dp target.
+        Column { Switches(s, turn, onChange) }
+        if (s.myScarf || s.foeScarf) Text("Scarf on: each one as if it held a Choice Scarf. Megas keep their stone.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable

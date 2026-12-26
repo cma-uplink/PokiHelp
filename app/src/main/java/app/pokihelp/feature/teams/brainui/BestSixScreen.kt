@@ -86,6 +86,7 @@ import app.pokihelp.feature.teams.share.cardDate
 import app.pokihelp.feature.teams.share.cardSubLine
 import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
+import java.text.NumberFormat
 import kotlin.math.roundToInt
 
 /**
@@ -184,7 +185,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 is BestSixState.Running -> Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelProgressBar(s.progress)
                     Text("Checking teams… ${(s.progress * 100).roundToInt()}%", style = MaterialTheme.pokiType.body)
-                    PixelButton("Cancel", vm::cancel, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+                    PixelButton("Cancel", vm::cancel, style = PixelButtonStyle.Secondary, icon = PixelIcons.close)
                 }
                 else -> {
                     if (s is BestSixState.Failed) BrainUnavailable()
@@ -201,10 +202,10 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
             val saved = savedId
             if (phase == BestSixPhase.DONE && saved != null) {
                 PixelButton("Open team", { onOpenTeam(saved) }, Modifier.weight(1f), icon = PixelIcons.teams, shorter = listOf("Open"), spokenText = "Open the saved team")
-                PixelButton("Build again", vm::build, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = "Build again")
+                PixelButton("Build again", vm::build, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Build again")
             } else if (phase == BestSixPhase.DONE) {
                 PixelButton("Save team", { vm.save(onOpenTeam) }, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Save"), spokenText = "Save as new team")
-                PixelButton("Build again", vm::build, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = "Build again")
+                PixelButton("Build again", vm::build, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Build again")
             } else PixelButton("Build team", vm::build, Modifier.weight(1f), icon = PixelIcons.sparkle, spokenText = "Build my team")
         }
     }
@@ -245,6 +246,16 @@ internal const val NO_OWNED_AROUND_LINE = "No Pokémon marked, so its partners c
 /** The no-owned note: with an anchor the user chose one Pokémon, so only the partners come from all Pokémon. */
 internal fun noOwnedLine(around: Boolean) = if (around) NO_OWNED_AROUND_LINE else NO_OWNED_LINE
 
+/**
+ * UI wave B31: the result card's one info line, "Checked 4,391 teams · none owned" ("3 of 6 owned"; nothing when all six are
+ * owned); [timedOutAfter] ("2.0") says the search stopped at its time limit.
+ */
+internal fun bestSixInfoLine(evaluated: Int, notOwned: Int, timedOutAfter: String? = null): String = listOfNotNull(
+    "Checked ${NumberFormat.getIntegerInstance(Locale.US).format(evaluated)} teams",
+    timedOutAfter?.let { "stopped at $it s" },
+    when (notOwned) { 0 -> null; 6 -> "none owned"; else -> "${6 - notOwned} of 6 owned" },
+).joinToString(" · ")
+
 /** Where Best 6 is, from the view model's state. */
 internal enum class BestSixPhase { IDLE, RUNNING, DONE, FAILED }
 
@@ -278,9 +289,11 @@ private fun Result(
 ) {
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
-        if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
-        if (team.timedOut) ReasonLine(Reason("timeout", "Timed out: best found in ${seconds(BEST_SIX_BUDGET_MS)} s"))
-        ReasonLine(Reason("evaluated", "Checked ${team.evaluated} teams"))
+        // UI wave B31: one muted line, no glyph ("Checked 4,391 teams · none owned").
+        Text(
+            bestSixInfoLine(team.evaluated, team.notOwnedCount, if (team.timedOut) seconds(BEST_SIX_BUDGET_MS) else null),
+            Modifier.padding(top = Spacing.xs), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     val members = team.members.sortedBy { it.slotIndex }
     @Composable fun Card(pick: MemberPick, modifier: Modifier = Modifier) =

@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.ALL_TYPES
-import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.parseQuery
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,16 +24,16 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** What the Dex list is built from besides the filters: the game data, My Pokémon ids and the starred ids. */
-data class DexSources(val data: GameData, val owned: Set<String>, val favourites: Set<String>)
+/** What the Dex list is built from besides the filters: the game data, My Pokémon ids, the starred ids and the usage ranks (B6). */
+data class DexSources(val data: GameData, val owned: Set<String>, val favourites: Set<String>, val ranks: Map<String, Int> = emptyMap())
 
 /** The parsed query and the rows for [filters], worked out together so they always agree. */
 data class DexResults(val filters: DexFilters, val parsed: ParsedQuery, val rows: DexRows)
 
 /** The Dex list for [f]: only the Pokémon tab understands query filters. What DexContent used to work out on every keystroke. */
-fun dexResults(data: GameData, f: DexFilters, owned: Set<String> = emptySet(), favourites: Set<String> = emptySet()): DexResults {
+fun dexResults(data: GameData, f: DexFilters, owned: Set<String> = emptySet(), favourites: Set<String> = emptySet(), ranks: Map<String, Int> = emptyMap()): DexResults {
     val parsed = if (f.tab == DexTab.POKEMON) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList())
-    return DexResults(f, parsed, dexRows(data, f, parsed, owned, favourites))
+    return DexResults(f, parsed, dexRows(data, f, parsed, owned, favourites, ranks))
 }
 
 /** One key added or removed: typing, which waits for a pause. A paste, a recent search or a filter chip changes more at once. */
@@ -74,8 +73,8 @@ class DexViewModel(
 
     /** The screen hands over what the rows also depend on; the first call starts the work (so a bare view model starts none). */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun setSources(data: GameData, owned: Set<String>, favourites: Set<String>) {
-        sources.value = DexSources(data, owned, favourites)
+    fun setSources(data: GameData, owned: Set<String>, favourites: Set<String>, ranks: Map<String, Int> = emptyMap()) {
+        sources.value = DexSources(data, owned, favourites, ranks)
         if (job != null) return
         var last: Pair<DexFilters, DexSources>? = null
         job = viewModelScope.launch {
@@ -83,7 +82,7 @@ class DexViewModel(
                 val wait = dexRowsDelay(last, key, typingMs)
                 last = key
                 if (wait > 0) delay(wait) // a newer key cancels this one, so only the pause after the last key is worked out
-                withContext(work) { dexResults(key.second.data, key.first, key.second.owned, key.second.favourites) }
+                withContext(work) { dexResults(key.second.data, key.first, key.second.owned, key.second.favourites, key.second.ranks) }
             }.collect { _results.value = it }
         }
     }
@@ -102,7 +101,10 @@ class DexViewModel(
     fun onQuery(q: String) = change { it.copy(query = q) }
     /** Home's "Open in Dex": the Pokémon tab with that query, and no type chips left over to narrow it further. */
     fun openSearch(q: String) = change { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList(), ownedOnly = false, favouritesOnly = false, savedQueries = it.savedQueries - DexTab.POKEMON) }
-    fun onSort(s: DexSort) = change { it.copy(sort = s) }
+    /** B6: a stat or usage order shows that value in the right column too. */
+    fun onSort(s: DexOrder) = change { it.copy(sort = s, column = s.column ?: it.column) }
+    fun onColumn(c: DexColumn) = change { it.copy(column = c) }
+    fun onShowForms() = change { it.copy(showForms = !it.showForms) }
     // Each tab keeps its own type filter, so nothing invisible carries over. The type picker caps Pokémon at two.
     fun onTypes(types: Set<String>) = change {
         if (it.tab == DexTab.POKEMON) it.copy(pokemonTypes = ALL_TYPES.filter(types::contains).take(MAX_POKEMON_TYPES)) else it.copy(moveTypes = types)
@@ -126,14 +128,14 @@ class DexViewModel(
 private data class SavedDexFilters(
     val tab: String, val query: String, val sort: String, val pokemonTypes: List<String>, val moveTypes: List<String>,
     val categories: List<String>, val kinds: List<String>, val ownedOnly: Boolean, val favouritesOnly: Boolean,
-    val savedQueries: Map<String, String>,
+    val savedQueries: Map<String, String>, val column: String = DexColumn.BST.name, val showForms: Boolean = false,
 )
 
 internal fun saveFilters(f: DexFilters): String = Json.encodeToString(
     SavedDexFilters.serializer(),
     SavedDexFilters(
         f.tab.name, f.query, f.sort.name, f.pokemonTypes, f.moveTypes.toList(), f.categories.toList(), f.kinds.map { it.name },
-        f.ownedOnly, f.favouritesOnly, f.savedQueries.mapKeys { it.key.name },
+        f.ownedOnly, f.favouritesOnly, f.savedQueries.mapKeys { it.key.name }, f.column.name, f.showForms,
     ),
 )
 
@@ -142,7 +144,8 @@ internal fun restoreFilters(raw: String?): DexFilters? {
     val s = raw?.let { runCatching { Json.decodeFromString(SavedDexFilters.serializer(), it) }.getOrNull() } ?: return null
     fun tab(n: String) = DexTab.entries.firstOrNull { it.name == n }
     return DexFilters(
-        tab = tab(s.tab) ?: DexTab.POKEMON, query = s.query, sort = DexSort.entries.firstOrNull { it.name == s.sort } ?: DexSort.NUMBER,
+        tab = tab(s.tab) ?: DexTab.POKEMON, query = s.query, sort = DexOrder.entries.firstOrNull { it.name == s.sort } ?: DexOrder.NUMBER,
+        column = DexColumn.entries.firstOrNull { it.name == s.column } ?: DexColumn.BST, showForms = s.showForms,
         pokemonTypes = s.pokemonTypes.filter { it in ALL_TYPES }.take(MAX_POKEMON_TYPES), moveTypes = s.moveTypes.filter { it in ALL_TYPES }.toSet(),
         categories = s.categories.toSet(), kinds = s.kinds.mapNotNull { n -> MoveKind.entries.firstOrNull { it.name == n } }.toSet(),
         ownedOnly = s.ownedOnly, favouritesOnly = s.favouritesOnly,

@@ -62,7 +62,10 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.SelectedEdge
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.PokiDarkExtended
+import app.pokihelp.core.designsystem.bestContrast
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.realName
@@ -218,8 +221,8 @@ internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: (
     }
 
 /**
- * One pick-sheet row, at least 56dp. Selected: the gold selected surface (night glow) and the 2dp selected edge, like a selected chip;
- * [content] gets the secondary text colour that reads on the row.
+ * One pick-sheet row, at least 56dp. Selected: the selection ink with cream words and the corner notch, like a selected chip
+ * (UI audit A1: gold is the primary button only); [content] gets the secondary text colour that reads on the row.
  */
 @Composable
 internal fun PickRow(
@@ -227,6 +230,7 @@ internal fun PickRow(
     trailing: (@Composable () -> Unit)? = null, minHeight: Dp = 56.dp, role: Role = Role.Button, content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     val body: @Composable () -> Unit = {
         Row(
             Modifier.fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 8.dp, vertical = 8.dp),
@@ -234,7 +238,7 @@ internal fun PickRow(
         ) {
             leading?.invoke()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                content(if (selected) c.onPrimaryContainer else c.onSurfaceVariant)
+                content(if (selected) pick.content else c.onSurfaceVariant)
             }
             trailing?.invoke()
         }
@@ -244,15 +248,18 @@ internal fun PickRow(
     if (!enabled) {
         Box(m.semantics { disabled() }) { body() }
     } else if (selected) {
-        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = role) { SelectedEdge(PixelShapes.c4); body() }
+        PixelSurface(m, shape = PixelShapes.c4, color = pick.fill, contentColor = pick.content, shadow = 2.dp, onClick = onClick, role = role) { SelectedNotch(pick.notch); body() }
     } else {
         Box(m.pixelClickable(role = role, onClick = onClick)) { body() }
     }
 }
 
-/** A set value's teal; on a selected row's gold (both themes share it) the light theme's teal, as the night one fades there. */
+/** A set value's teal; on a selected row's selection fill (ink by day, cream by night) the theme teal that reads there. */
 @Composable
-internal fun valueInk(onGold: Boolean): Color = if (onGold) PokiLightExtended.value else MaterialTheme.pokiColors.value
+internal fun valueInk(onSelection: Boolean): Color = if (onSelection) valueOnSelection(MaterialTheme.selection.fill) else MaterialTheme.pokiColors.value
+
+/** Of the two themes' teals, the one that reads on a selected row's [fill]: the pale night teal on the day ink, the deep day teal on the night cream. */
+internal fun valueOnSelection(fill: Color): Color = bestContrast(fill, PokiLightExtended.value, PokiDarkExtended.value)
 
 /** Light in both themes, so the ink outline of dark art (Colbur Berry, Iron Ball) reads on a night sheet too. */
 private val ItemTileFill = PokiLightColors.surfaceContainerLowest

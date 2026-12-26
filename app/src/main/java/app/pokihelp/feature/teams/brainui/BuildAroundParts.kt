@@ -111,6 +111,7 @@ private val SPEED_ANCHOR_KEYS = setOf("anchor:trickroom", "anchor:tailwind")
 internal fun memberReasons(pick: MemberPick, note: Reason? = null, max: Int = 3): List<Reason> {
     val speedAnchor = pick.anchorReasons.any { it.key in SPEED_ANCHOR_KEYS }
     val fit = if (speedAnchor) emptyList() else pick.reasons.filter { it.key.startsWith("fit:") }
+    // UI wave B31: the score diff already words each reason short ("Answers Basculegion-M", "Fixes: Poison weakness"); repeats dropped.
     val all = (fit + pick.anchorReasons + pick.reasons).distinctBy { it.text }.filter { it.text != note?.text }
     return if (note == null) all.take(max) else all.take(max - 1) + note
 }

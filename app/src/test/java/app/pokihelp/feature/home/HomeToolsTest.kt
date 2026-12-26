@@ -17,16 +17,18 @@ class HomeToolsTest {
         assertTrue(Routes.CALC !in HOME_TOOLS.map { it.route } && Routes.PRO !in HOME_TOOLS.map { it.route })
     }
 
-    @Test fun oneRowShowsWholeLabelsOrFewerTiles() {
-        // The tiles draw body 600 (13sp since the type scale pass), whole, on one line: a tile that doesn't fit is left out.
+    @Test fun anEqualGridOfFourOrTwoByTwoAndEveryToolShows() {
+        // The tiles draw body 600 (13sp since the type scale pass), whole, on one line: four equal columns, or two rows of two.
         fun labels(scale: Float) = HOME_TOOLS.map { AppFonts.roboto(it.label, PokiTypography.Default.body.fontSize.value, scale) }
-        assertEquals(4, homeToolsThatFit(labels(1f), 411f - 32f))
-        assertEquals(4, homeToolsThatFit(labels(1f), 360f - 32f))
-        assertEquals(3, homeToolsThatFit(labels(1.3f), 360f - 32f))
-        assertEquals(3, homeToolsThatFit(labels(1.3f), 320f - 20f))
-        // The fitting rule itself: every whole tile and its gaps within the row.
-        assertEquals(2, homeToolsThatFit(listOf(40f, 40f, 40f), 2 * toolTileDp(40f) + 2 * TOOL_GAP_DP))
-        assertEquals(3, homeToolsThatFit(listOf(40f, 40f, 40f), 3 * toolTileDp(40f) + 2 * TOOL_GAP_DP))
+        assertEquals(4, homeToolColumns(labels(1f), 411f - 32f))
+        assertEquals(4, homeToolColumns(labels(1f), 360f - 32f))
+        assertEquals(2, homeToolColumns(labels(1.3f), 360f - 32f))
+        assertEquals(2, homeToolColumns(labels(1.3f), 320f - 20f))
+        // The rule itself: the widest tile within an equal share of the row, gaps counted.
+        val quarter = 4 * toolTileDp(40f) + 3 * TOOL_GAP_DP
+        assertEquals(4, homeToolColumns(List(4) { 40f }, quarter))
+        assertEquals(2, homeToolColumns(List(4) { 40f }, quarter - 1f))
+        assertEquals(1, homeToolColumns(List(4) { 40f }, toolTileDp(40f) + 1f))
     }
 
     @Test fun navLabelStepPicksFirstFitOrSmallest() {

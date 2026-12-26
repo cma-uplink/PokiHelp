@@ -61,22 +61,23 @@ internal class PickerControls(
  * The frame of the team editor's pickers (html 137, 137b): search and Filters on one row, the Order row (hidden while the list is
  * scrolled), an optional clear action, then the list in [sections] under their headers. [top] shows first while the query is blank; [note] sits under a section's header.
  * [pinned] sits between the controls and the list and stays in view while the list scrolls (the list's top line is its divider).
+ * [footer] ends the list: where its numbers come from, once per picker (A4/A8).
  */
 @Composable
 internal fun <T> SetPickerSheet(
     title: String, controls: PickerControls, sections: List<Pair<String?, List<T>>>, key: (T) -> String, empty: String, onDismiss: () -> Unit,
     clear: Pair<String, () -> Unit>? = null, onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {},
-    pinned: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
+    pinned: @Composable ColumnScope.() -> Unit = {}, footer: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
 ) = PixelBottomSheet(
     onDismiss, title = title, titleAction = clear?.let { (label, action) -> { SheetClearAction(label, action) } },
-) { PickerSheetBody(controls, sections, key, empty, onClearFilters = onClearFilters, top = top, note = note, pinned = pinned, row = row) }
+) { PickerSheetBody(controls, sections, key, empty, onClearFilters = onClearFilters, top = top, note = note, pinned = pinned, footer = footer, row = row) }
 
 /** The sheet's content without the sheet, so a preview can show it. */
 @Composable
 internal fun <T> ColumnScope.PickerSheetBody(
     controls: PickerControls, sections: List<Pair<String?, List<T>>>, key: (T) -> String, empty: String,
     onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {},
-    pinned: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
+    pinned: @Composable ColumnScope.() -> Unit = {}, footer: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -128,6 +129,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
                 onClearFilters?.let { PixelButton("Clear filters", it, style = PixelButtonStyle.Secondary) }
             }
         }
+        item(key = "picker:footer") { Column(content = footer) }
     }
 }
 

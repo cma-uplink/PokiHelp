@@ -2,6 +2,15 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.movableContentOf
+import app.pokihelp.core.designsystem.SafeBarsInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -42,7 +51,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
@@ -77,10 +85,6 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
-import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.statMark
-import app.pokihelp.feature.dex.StatBlock
-import app.pokihelp.feature.dex.statName
 import app.pokihelp.feature.dex.statRows
 import app.pokihelp.feature.dex.spSpent
 import app.pokihelp.core.domain.brain.Reason
@@ -159,6 +163,25 @@ internal fun PokemonSheet(
     }
 }
 
+/**
+ * The slot editor as a page of its own (B27): the team page draws it in its place, with a back arrow in the header. System Back
+ * and the arrow both call [onDismiss], which returns to the team. Everything the sheet had is here (the content is shared).
+ */
+@Composable
+internal fun SlotEditorPage(
+    state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
+    doubles: Boolean = true, brain: TeamBrain? = null,
+) {
+    BackHandler(onBack = onDismiss)
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding(),
+    ) {
+        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own = true, doubles = doubles, brain = brain, page = true)
+    }
+}
+
 internal const val FIT_TEAM = "Fit team"
 internal const val FIT_WORKING = "Fitting…"
 internal const val FIT_SPOKEN = "Fill this Pokémon for your team"
@@ -169,6 +192,7 @@ internal const val AUTOFILL_SPOKEN = "Fill the empty parts from most used"
 internal const val RESET_MOST_USED = "Reset to most used"
 internal const val RESET_SHORT = "Most used"
 internal const val RESET_SPOKEN = "Reset moves, item, ability and nature to the most used set"
+internal const val RESET_DETAIL = "Moves, item, ability and nature; Stat Points stay"
 
 /** Fit team shows once slot [index] has at least one teammate: with none there is no team to fit, and Autofill stays the gold action. */
 internal fun fitTeamShown(slots: List<TeamSlot>, index: Int): Boolean =
@@ -180,7 +204,7 @@ internal fun fitTeamShown(slots: List<TeamSlot>, index: Int): Boolean =
 internal fun ColumnScope.PokemonSheetContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
-    scroll: ScrollState = rememberScrollState(), doubles: Boolean = true, brain: TeamBrain? = null,
+    scroll: ScrollState = rememberScrollState(), doubles: Boolean = true, brain: TeamBrain? = null, page: Boolean = false,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -217,73 +241,79 @@ internal fun ColumnScope.PokemonSheetContent(
         snapshotFlow { compactHeader(scroll.value, scroll.maxValue, compact, startPx, savedHeight(fullHeight, compactHeight, estimatePx)) }
             .collect { compact = it }
     }
-    Box(Modifier.padding(horizontal = screenPadding()).padding(bottom = Spacing.sm).onSizeChanged { if (compact) compactHeight = it.height else fullHeight = it.height }) {
+    Box(Modifier.padding(start = if (page) screenPadding() - 10.dp else screenPadding(), end = screenPadding()).padding(bottom = Spacing.sm).onSizeChanged { if (compact) compactHeight = it.height else fullHeight = it.height }) {
         SheetHeader(
             view, look, compact, own, state.megaTypes, canUndo, actions::onUndo, { actions.onItem(index, it) }, { actions.onShiny(index, it) }, { picker = Picker.MORE },
             stoneName = { id -> data?.itemsById?.get(id)?.name ?: id },
             megaName = { id -> "Mega " + (data?.species?.firstOrNull { it.megaItem == id }?.let { displayName(it).removePrefix("Mega ") } ?: "form") },
             baseName = displayName(species),
             onOpenPage = { onDismiss(); nav.onOpenPokemon(form.id) }, // the form shown: Mega Meganium opens Mega Meganium
+            onBack = if (page) onDismiss else null,
+            // B24: the two ways out are quiet header actions, so the one gold button below is Fit team.
+            onChange = if (own) onChange else null,
+            onCalc = { onDismiss(); nav.onOpenInCalc(slot) },
         )
     }
+    val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
+    val filled = used?.let { u -> remember(slot, u, others) { autofillFor(slot, u.first, others) } }
+    // A full set gets "Reset to most used" in the menu; it does not show once the set is the most used one.
+    val reset = if (filled != null) null else used?.let { u -> remember(slot, u, others) { resetToMostUsed(slot, u.first, others) } }
+    val fit = own && brain != null && data != null && fitTeamShown(state.team.slots, index)
+    var fitting by remember(index) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val fire = rememberFeedback()
     Column(
         Modifier.weight(1f).verticalScroll(scroll).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-    // The two ways out as one quiet row. Then the fills side by side: Fit team (gold, once there are teammates) builds the set for the
-    // team; Autofill fills the empty parts from most used, gold only when Fit team has no team to fit.
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${displayName(species)}")
-            PixelButton("Open calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"), spokenText = "Open in calc")
-        }
-        val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
-        val filled = used?.let { u -> remember(slot, u, others) { autofillFor(slot, u.first, others) } }
-        // A full set gets "Reset to most used" in Autofill's place; neither shows once the set is the most used one.
-        val reset = if (filled != null) null else used?.let { u -> remember(slot, u, others) { resetToMostUsed(slot, u.first, others) } }
-        val fit = own && brain != null && data != null && fitTeamShown(state.team.slots, index)
-        var fitting by remember(index) { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
-        val fire = rememberFeedback()
-        if (fit || filled != null || reset != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            if (fit) PixelButton(
-                if (fitting) FIT_WORKING else FIT_TEAM,
-                {
-                    fitting = true
-                    val team = state.team.slots
-                    scope.launch {
-                        val result = try {
-                            withContext(Dispatchers.Default) { fitTeam(brain!!, team, index) { ensureActive() } }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            null
-                        }
-                        fitting = false
-                        message = when {
-                            result == null -> { fire(Feedback.Reject); FIT_FAILED }
-                            result.slot == team[index] -> fitLine(result, team[index])
-                            else -> { actions.onApplySlot(index, result.slot); fire(Feedback.Success); fitLine(result, team[index]) }
-                        }
+    // B24: one gold full-width Fit team (once there are teammates), which builds the set for the team. Autofill fills the empty
+    // parts from most used: gold only when Fit team has no team to fit, else a quiet full-width button under it. "Reset to most
+    // used" lives in the ⋯ menu with its ↺ (see the menu below).
+    if (fit || filled != null || message != null) Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (fit) PixelButton(
+            if (fitting) FIT_WORKING else FIT_TEAM,
+            {
+                fitting = true
+                val team = state.team.slots
+                scope.launch {
+                    val result = try {
+                        withContext(Dispatchers.Default) { fitTeam(brain!!, team, index) { ensureActive() } }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
                     }
-                },
-                Modifier.weight(1f), icon = PixelIcons.star, enabled = !fitting, spokenText = FIT_SPOKEN, disabledReason = FIT_WORKING,
-            )
-            if (filled != null) PixelButton(
-                AUTOFILL, { actions.onApplySlot(index, filled) }, Modifier.weight(1f), style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
-                icon = PixelIcons.sparkle, spokenText = AUTOFILL_SPOKEN, feedback = Feedback.Success,
-            )
-            // One Undo step, like Autofill: the whole most used set at once.
-            else if (reset != null) PixelButton(
-                RESET_MOST_USED, { actions.onApplySlot(index, reset) }, Modifier.weight(1f), style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
-                icon = PixelIcons.sparkle, shorter = listOf(RESET_SHORT), spokenText = RESET_SPOKEN, feedback = Feedback.Success,
-            )
-        }
+                    fitting = false
+                    message = when {
+                        result == null -> { fire(Feedback.Reject); FIT_FAILED }
+                        result.slot == team[index] -> fitLine(result, team[index])
+                        else -> { actions.onApplySlot(index, result.slot); fire(Feedback.Success); fitLine(result, team[index]) }
+                    }
+                }
+            },
+            Modifier.fillMaxWidth(), icon = PixelIcons.star, enabled = !fitting, spokenText = FIT_SPOKEN, disabledReason = FIT_WORKING,
+        )
+        if (filled != null) PixelButton(
+            AUTOFILL, { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
+            icon = PixelIcons.sparkle, spokenText = AUTOFILL_SPOKEN, feedback = Feedback.Success,
+        )
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
     }
+    // B28: the tips come up here, under the header, once there is a tip; until then (and with none) they stay at the bottom.
+    // One card, moved whole: it keeps its state and its brain work when it changes place.
+    var tipsOnTop by rememberSaveable(index) { mutableStateOf(false) }
+    val pageCredit = used?.first?.live == true // the footer below carries the live credit, so the tips card leaves its own out
+    val tipsCard = remember(index) {
+        movableContentOf { d: GameData, s: TeamEditorUiState, a: TeamEditorActions, credit: Boolean ->
+            SlotTipsCard(d, s, index, a, footerCredit = credit, onTips = { n -> if (n > 0) tipsOnTop = true })
+        }
+    }
+    val tipsShown = EDITOR_BRAIN_READY && data != null
+    if (tipsShown && tipsOnTop) tipsCard(data!!, state, actions, pageCredit)
     // Ability, Item and Nature sit on the sheet itself: their rows and fields are boxes already, so no card around boxes.
+    val share = used?.let { shareLabel(it.first.live, it.second) }
     Column(Modifier.bringIntoViewRequester(abilityCard), verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-        SectionLabel("Ability")
+        SectionLabel("Ability") { if (share != null && used.first.abilities.isNotEmpty()) ShareCaption(share) }
         view.megaAbility?.let {
             // The Mega's ability is fixed while the stone is held; the base choice below is kept for when it goes.
             val line = megaAbilityLabel(it)
@@ -298,8 +328,8 @@ internal fun ColumnScope.PokemonSheetContent(
         else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
             LabelGroup(pixel = false) { // the editor's option chips are all the body face (see MostUsedChips)
                 view.abilities.forEach { a ->
-                    val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
-                    PixelFilterChip(optionLabel(a.name, share), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
+                    val abilityShare = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
+                    PixelFilterChip(optionLabel(a.name, abilityShare), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
                 }
             }
         }
@@ -312,14 +342,17 @@ internal fun ColumnScope.PokemonSheetContent(
         SectionLabel("Item")
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM }, bare = true)
         view.stoneNote?.let { NoteRow(it) }
-        MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> MostUsedOption(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
+        MostUsedChips("items", share, used?.first?.items?.take(most)?.map { (item, p) -> MostUsedOption(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
     }
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         SectionLabel("Nature")
         NatureField(slot.nature, { picker = Picker.NATURE }, bare = true)
-        // Live shares are the ladder's own; Smogon's are summed from the top spreads, so at least that much.
-        MostUsedChips("natures", used?.first?.natures?.take(most)?.map { (n, p) -> MostUsedOption(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = used?.first?.live != true)
+        // Live shares are the ladder's own; Smogon's are summed from the top spreads, so at least that much: the caption says so.
+        MostUsedChips(
+            "natures", used?.let { shareLabel(it.first.live, it.second, atLeast = !it.first.live) },
+            used?.first?.natures?.take(most)?.map { (n, p) -> MostUsedOption(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } },
+        )
     }
     PixelCard {
         SectionLabel("Moves")
@@ -328,31 +361,20 @@ internal fun ColumnScope.PokemonSheetContent(
         val placed = remember(data, rosterIds, state.team.slots, index) {
             data?.let { d -> placeMoveBreaks(d, slot, breaksIn(d, rosterIds, state.team.slots, index, SheetField.MOVES)) } ?: MoveBreaks(emptyMap(), emptyList())
         }
-        // One width for the whole list: the Keep chip sits beside every move or below every move, so the column heads line up.
+        // B25: one line per move, the lock at its end. Narrow and large text drop PP, then accuracy, before a name is cut (moveColumns).
         BoxWithConstraints {
-            val beside = own && keepBesideMove(maxWidth, LocalDensity.current.fontScale)
-            // The numbers drop under the name for all four rows when one name would be cut beside them.
-            val stacked = moveListStacked(
-                maxWidth - if (beside) KEEP_SLOT + Spacing.sm else 0.dp, LocalDensity.current.fontScale, view.moves.mapNotNull { it?.name },
-                t.bodyLarge.fontSize.value, t.caption.fontSize.value,
-            )
+            val lockRoom = if (own) LOCK_SLOT else 0.dp
+            val columns = moveColumns(maxWidth - lockRoom, LocalDensity.current.fontScale, view.moves.mapNotNull { it?.name }, t.bodyLarge.fontSize.value, t.caption.fontSize.value)
             Column {
-                MoveListHeader(Modifier.padding(end = if (beside) KEEP_SLOT else 0.dp))
+                MoveListHeader(Modifier.padding(end = lockRoom), columns = columns)
                 view.moves.forEachIndexed { i, m ->
                     if (i > 0) PixelDivider()
-                    if (m != null) {
-                        val open = { moveIndex = i; picker = Picker.MOVE }
-                        // Foes have no locks. The chip is only its own target; too narrow for it beside the name, it goes below.
-                        val keep: @Composable () -> Unit = {
+                    if (m != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LOCK_GAP)) {
+                        MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f), onClick = { moveIndex = i; picker = Picker.MOVE }, columns = columns)
+                        // Foes have no locks.
+                        if (own) {
                             val kept = i in slot.keep
-                            PixelFilterChip("Keep", kept, { actions.onKeep(index, i, !kept) }, Modifier.semantics { contentDescription = "Keep ${m.name}: tips won't change it" }, role = Role.Checkbox)
-                        }
-                        if (!own || beside) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f), onClick = open, stacked = stacked)
-                            if (own) keep()
-                        } else Column {
-                            MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = open, stacked = stacked)
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { keep() }
+                            LockToggle(kept, m.name, { actions.onKeep(index, i, it) })
                         }
                     }
                     else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
@@ -361,7 +383,7 @@ internal fun ColumnScope.PokemonSheetContent(
             }
         }
         placed.rest.forEach { NoteRow(it) }
-        MostUsedChips("moves", used?.first?.moves?.take(most * 2)?.map { (m, p) ->
+        MostUsedChips("moves", share, used?.first?.moves?.take(most * 2)?.map { (m, p) ->
             val at = slot.moves.indexOf(m.id)
             MostUsedOption(m.name, p, at >= 0) {
                 val free = slot.moves.indexOf(null)
@@ -373,29 +395,25 @@ internal fun ColumnScope.PokemonSheetContent(
             }
         }, Role.Checkbox)
     }
-    // The Pokémon page's stat block (base, Stat Points, nature up and down in colour), then one slider for the stat picked above it.
+    // The Pokémon page's stat block (base, Stat Points, nature up and down in colour); tap a stat and its slider opens under it (B26).
     PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
         SectionLabel("Stat Points") { Text(spSpent(slot.sp.total, state.rules.maxSpTotal), style = t.numberDense) }
-        StatBlock(statRows(view.form ?: species, slot.sp, slot.nature.plus, slot.nature.minus, state.rules.maxSpPerStat))
         var spStat by rememberSaveable(index) { mutableStateOf(Stat.HP) }
-        SegmentedControl(
-            Stat.entries.map { it.short + statMark(it, slot.nature.plus, slot.nature.minus) }, spStat.ordinal, { spStat = Stat.entries[it] }, Modifier.fillMaxWidth(),
-            contentDescriptions = Stat.entries.map(::statName),
-        )
-        SpSlider("SP", slot.sp[spStat], { actions.onSp(index, spStat, it) }, Modifier.heightIn(min = 48.dp), max = state.rules.maxSpPerStat)
+        SlotStatBlock(statRows(view.form ?: species, slot.sp, slot.nature.plus, slot.nature.minus, state.rules.maxSpPerStat), spStat, { spStat = it }) { stat ->
+            SpSlider("${stat.short} SP", slot.sp[stat], { actions.onSp(index, stat, it) }, Modifier.heightIn(min = 48.dp), max = state.rules.maxSpPerStat)
+        }
         // Where this Speed sits in the meta, and the SP to survive the most used threat that KOs it now ("Apply" is one undo step).
         if (own && data != null) SlotHintLines(data, state.team.slots, index, doubles, used?.second) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)) }
     }
-    if (EDITOR_BRAIN_READY && data != null) SlotTipsCard(data, state, index, actions)
-    // One footer for where the numbers come from. Live numbers: their credit in full, with the link to their site; Smogon and
-    // Sample name themselves. No numbers: why the lists sort by name.
+    if (tipsShown && !tipsOnTop) tipsCard(data!!, state, actions, pageCredit)
+    // One footer for where the numbers come from, once on the page. Live numbers: their credit in full, with the link to their site;
+    // Smogon and Sample name themselves. No numbers: why the lists sort by name.
     if (used != null) UsageSourceLine(used.first.live, used.second)
     else if (own) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         ReasonLine(Reason("usage:none", NO_USAGE_TEXT, tone = Tone.INFO))
         Text(noUsageWhy(LocalFormatName.current ?: "Doubles"), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     }
-
     // Its builds in My Pokémon, then the prep tools and Remove. Composed outside the menu: these rows open a picker of their own.
     val builds = if (COLLECTION_READY && data != null) ownedBuildActions(slot, data, { actions.onApplySlot(index, it) }, { message = it }) else emptyList()
     val close = { picker = null }
@@ -403,13 +421,16 @@ internal fun ColumnScope.PokemonSheetContent(
         Picker.ITEM -> if (data != null) SetItemSheet(
             itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, usage, { heldBy(it, state.team.slots, index, data) },
             state.notInChampionsItems, state.megaTypes.keys, { actions.onItem(index, it); close() }, close,
-            suggested = { if (EDITOR_BRAIN_READY) SuggestedItems(data, state, index, skip = usage?.items.orEmpty().mapTo(HashSet()) { it.first.id }) { actions.onItem(index, it); close() } },
+            suggested = {
+                if (EDITOR_BRAIN_READY) SuggestedItems(data, state, index, skip = usage?.items.orEmpty().mapTo(HashSet()) { it.first.id }, showSource = usage?.items.isNullOrEmpty()) { actions.onItem(index, it); close() }
+            },
         ) else ItemSheet(
             itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
         )
         Picker.NATURE -> if (data != null) SetNatureSheet(
             slot.nature, natureOrder(usage, roleOf(battleMoves, form, usage, doubles), trickRoomMember(state.team.slots, form, data)), usage,
             { natureDeltas(form.baseStats, legalSp(data, slot.sp), slot.nature, it, state.rules.maxSpPerStat) }, { actions.onNature(index, it); close() }, close,
+            unused = unusedAttackStat(battleMoves),
         ) else NatureSheet(slot.nature, { actions.onNature(index, it); close() }, close)
         Picker.MOVE -> if (data != null) {
             val teammates = state.slots.filterIndexed { i, v -> i != index && v.species != null }.map { v -> displayName(v.species!!) to v.slot.moves }
@@ -421,7 +442,13 @@ internal fun ColumnScope.PokemonSheetContent(
         Picker.REPLACE -> ActionSheet("Replace which move?", view.moves.mapIndexed { i, m ->
             SheetAction(m?.name ?: "Move ${i + 1}", PixelIcons.swap) { actions.onMove(index, i, replacement) }
         }, close)
-        Picker.MORE -> ActionSheet(displayName(species), builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove), close)
+        Picker.MORE -> ActionSheet(
+            displayName(species),
+            // B24: Reset to most used moved here from beside Fit team, with its own ↺ (one Undo step, like Autofill).
+            listOfNotNull(reset?.let { r -> SheetAction(RESET_MOST_USED, PixelIcons.restore, RESET_DETAIL) { actions.onApplySlot(index, r) } }) +
+                builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove),
+            close,
+        )
         null -> {}
     }
 }
@@ -437,21 +464,22 @@ private fun optionLabel(name: String, share: Double?): String = if (share == nul
 
 /**
  * One-tap choices under their field; nothing when there are no numbers. Only [shownOptions]: no "0%" chips, the current pick
- * always. [atLeast]: the real share is higher, shown as "12%+". The "Most used" caption sits tight on its chips.
+ * always. [caption] (A10) says what the numbers are and where they come from ("Share of its sets · live"; Smogon's natures,
+ * a lower bound, say "at least"), tight on its chips; it is "Most used" when there is no source to name.
  * Collapsed (the default) it is one line: as many chips as fit, in order, then a "+N" arrow chip ([OneRowChips]); the arrow
  * opens every chip in wrapped rows, with an up arrow at the end. Open or shut is kept per field, through rotation.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MostUsedChips(what: String, options: List<MostUsedOption>?, role: Role = Role.RadioButton, atLeast: Boolean = false) {
+private fun MostUsedChips(what: String, caption: String?, options: List<MostUsedOption>?, role: Role = Role.RadioButton) {
     val shown = remember(options) { shownOptions(options.orEmpty()) }
     if (shown.isEmpty()) return
     var open by rememberSaveable(what) { mutableStateOf(false) }
     val chips: @Composable () -> Unit = {
-        shown.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share) + if (atLeast) "+" else "", o.on, o.onPick, role = role) }
+        shown.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share), o.on, o.onPick, role = role) }
     }
     Column {
-        PixelText("Most used", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "Most used $what")
+        ShareCaption(caption ?: "Most used", spoken = "Most used $what. ${caption ?: ""}".trim())
         // One face for every option chip in the editor (owner ruling, final gate): item names rarely fit the pixel face, so the
         // items, natures, abilities and moves all use the body face, and a short "Leftovers 3%" never sits beside a long name in another.
         LabelGroup(pixel = false) {
@@ -464,20 +492,31 @@ private fun MostUsedChips(what: String, options: List<MostUsedOption>?, role: Ro
 }
 
 /**
- * The Keep chip sits beside a move when the name keeps [KEEP_NAME_MIN] (scaled with the text) after the row's fixed parts
- * (category tile, type mark, the three 36dp numbers, gaps: about 208dp) and the chip (64dp). At 360dp the name was
- * squeezed to a letter a line ("Drai/n/Pun/ch"), so there the chip goes below the move.
+ * What a set-share number means, said once over its numbers (A10): "Share of its sets · live", "· Smogon" or "· Sample".
+ * [atLeast]: Smogon's natures are summed from its top spreads only, so the real share is at least the number shown.
  */
-internal fun keepBesideMove(width: Dp, fontScale: Float): Boolean = width - 208.dp - 64.dp >= KEEP_NAME_MIN * fontScale
+internal fun shareLabel(live: Boolean, source: String, atLeast: Boolean = false): String {
+    val from = if (live) "live" else usedSource(false, source).label
+    return (if (atLeast) "Share of its sets, at least" else "Share of its sets") + " · " + from
+}
 
-/** 72dp of name at 1x text: a two-word name wraps between its words, as on a 411dp phone ("High / Horsepower"). */
-private val KEEP_NAME_MIN = 72.dp
+/** The muted one-line caption for [shareLabel] (shrinks to the floor, then ends in "…"). */
+@Composable
+internal fun ShareCaption(text: String, modifier: Modifier = Modifier, spoken: String = text) {
+    val t = MaterialTheme.pokiType
+    Text(
+        text, modifier.semantics { contentDescription = spoken }, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = t.caption.fontSize * 0.9f, maxFontSize = t.caption.fontSize, stepSize = 0.5.sp),
+    )
+}
 
 /** The editor's compact header before it is measured: the 48dp row and the 8dp under it. */
 internal val COMPACT_SHEET_HEADER_ESTIMATE = 56.dp
 
-/** The Keep chip's room beside a move: its 64dp and the gap. */
-private val KEEP_SLOT = 72.dp
+/** The lock's room beside a move: its 48dp target and the gap. */
+internal val LOCK_SLOT = 52.dp
+private val LOCK_GAP = 4.dp
 
 /** A rule break under its move: the warning glyph, then the sentence, in line with the move's name. */
 @Composable
