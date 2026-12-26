@@ -189,7 +189,7 @@ private fun WatchRowItem(
     val (answer, tone) = answerText(row.answers)
     val bad = tone == StatusTone.BAD
     Row(
-        modifier.heightIn(min = dense.spriteRowMin) // owner rule: 56 dp, it was 72 for two lines
+        modifier.heightIn(min = maxOf(56.dp, dense.spriteRowMin)) // owner rule: 56 dp (72 before), the floor in Pro mode too
             .pixelClickable(role = Role.Button, onClickLabel = "Fixes for ${c.threat.label}", onClick = onFixes).peekOnRow(species?.spriteId),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
