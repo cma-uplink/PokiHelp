@@ -21,6 +21,8 @@ import app.pokihelp.core.domain.brain.BrainHub
 import app.pokihelp.core.domain.brain.UsageInputs
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.OkHttpFetcher
+import app.pokihelp.feature.tracker.TrackerStore
+import app.pokihelp.feature.tracker.trackerDataStore
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
@@ -166,7 +168,11 @@ class AppContainer(context: Context) {
     val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory)
     init {
         appScope.launch(Dispatchers.IO) { combine(preferences.themeMode, preferences.format, ::StartupLook).collect { look.value = it } }
-        appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
+        // The meta files are the biggest parse at start, and Home's first picture needs none of them (its Meta now card comes
+        // later): they parse at background priority, so the game data and the main thread get the cores first.
+        appScope.launch(Dispatchers.IO) { atBackgroundPriority { meta.load() }; meta.checkForUpdate() }
+        // Home's pick-up row reads the battle tracker's store: read now, beside the game data, so it is in memory by Home's first page.
+        appScope.launch(Dispatchers.IO) { runCatching { TrackerStore(appContext.trackerDataStore).session.first() } }
         // The Pokémon page's remembered tab, read once now so even the first page of a run opens on it (Preferences.detailTabNow).
         appScope.launch(Dispatchers.IO) { runCatching { preferences.detailTab.first() } }
         // Live rankings for the selected format only, each time the app comes on screen and when the toggle changes (a day apart at most).

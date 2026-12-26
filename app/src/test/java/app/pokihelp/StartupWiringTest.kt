@@ -28,4 +28,10 @@ class StartupWiringTest {
     @Test fun gameDataStartsLoadingInTheApplication() {
         assertTrue(file("src/main/java/app/pokihelp/PokiHelpApp.kt").contains("container.repository.load()"))
     }
+
+    @Test fun metaWaitsItsTurnAndHomesStoresAreReadEarly() {
+        val container = file("src/main/java/app/pokihelp/AppContainer.kt")
+        assertTrue(container.contains("atBackgroundPriority { meta.load() }"))
+        assertTrue(container.contains("TrackerStore(appContext.trackerDataStore).session.first()"))
+    }
 }

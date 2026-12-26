@@ -17,6 +17,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.navigation.NavBackStackEntry
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.pixelDissolve
 import app.pokihelp.core.designsystem.rememberReducedMotion
@@ -531,6 +532,54 @@ fun PokiHelpAppUi(
         }
     }
 
+    // The Pokémon page and the team page, each as its own route and, on a wide window, beside the list that opened it (item 12).
+    val pokemonPage: @Composable (NavBackStackEntry, GameData, String, () -> Unit) -> Unit = { entry, d, id, onBack ->
+        DetailScreen(
+            d, id, onBack = onBack,
+            // Pushes Calc on top; Back returns to this page. handoff's RESUMED guard stops a double tap.
+            onOpenInCalc = { sid -> handoff(entry, Routes.CALC) { calcRequests.trySend(sid) } },
+            onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+            onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
+            onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
+            onOpenAbility = { aid -> open(entry, Routes.ability(aid)) },
+            onBuildAround = { sid -> open(entry, Routes.bestSix(sid)) },
+        )
+    }
+    val teamPage: @Composable (NavBackStackEntry, GameData, String, () -> Unit, (RemovedTeam) -> Boolean) -> Unit = { entry, d, id, onBack, onDeleted ->
+        TeamEditorScreen(
+            d, id, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+            nav = TeamPageNav(
+                onBack = onBack,
+                onOpenInCalc = { slot ->
+                    val side = calcAttackerFromSlot(d, slot)
+                    if (side == null) {
+                        val name = slot.speciesId?.let(d.speciesById::get)?.name ?: "this Pokémon"
+                        scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
+                    } else { handoff(entry, Routes.CALC) { calcSets.trySend(side) } }
+                },
+                onOpenMatchup = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } },
+                onOpenCounters = { threat -> open(entry, Routes.counters(threat, id)) },
+                onOpenWeakness = { type -> open(entry, Routes.weakness(id, type)) },
+                onOpenPlanner = { open(entry, Routes.planner(id)) },
+                onOpenMetaCheck = { open(entry, Routes.metaCheck(id)) },
+                onOpenHistory = { open(entry, Routes.teamHistory(id)) },
+                onOpenCollection = { open(entry, Routes.COLLECTION) },
+                onOpenTool = { r -> open(entry, r) },
+                onOpenPokemon = { speciesId -> open(entry, Routes.pokemon(speciesId)) },
+            ),
+            onDeleted = onDeleted,
+        )
+    }
+    /** A list tab whose rows open a Pokémon page: beside the list on a wide window, else pushed as before. */
+    @Composable fun PokemonBeside(name: String, entry: NavBackStackEntry, d: GameData, list: @Composable (open: (String) -> Unit) -> Unit) = ListWithPageBeside(
+        name,
+        onOpenPage = { id -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id)) }, // a double tap must not push two
+        onKeepPage = { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } },
+        empty = { PageBesideEmpty("Pick a Pokémon", "Its page opens here.") },
+        page = { id, close -> pokemonPage(entry, d, id, close) },
+        list = list,
+    )
+
     val topBarHelp = remember { TopBarHelp() }
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
@@ -562,8 +611,9 @@ fun PokiHelpAppUi(
                     contentAlignment = Alignment.TopCenter,
                 ) {
             Scaffold(
-                // Detail caps its own content so the hero and tab row can span the full width.
-                modifier = if (detail) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
+                // a page beside its list (item 12), so it takes the whole width; each pane caps its own.
+                modifier = if (detail || (opensBeside(route) && widthClass != WidthClass.Compact)) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -673,13 +723,13 @@ fun PokiHelpAppUi(
                             composable(Routes.DEX) { entry -> Dissolving {
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     data?.let {
-                                        DexScreen(it, onOpenPokemon = { id -> // a double tap must not push two details
-                                            if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
-                                        }, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
-                                            onOpenCollection = { open(entry, Routes.COLLECTION) },
-                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList(), advanced = true)) }, // the Dex entry keeps the type sentence open
-                                            onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) },
-                                            scrollToTop = remember(reselects) { reselects.of(Routes.DEX) })
+                                        PokemonBeside("dex", entry, it) { openPokemon ->
+                                            DexScreen(it, onOpenPokemon = openPokemon, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
+                                                onOpenCollection = { open(entry, Routes.COLLECTION) },
+                                                onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList(), advanced = true)) }, // the Dex entry keeps the type sentence open
+                                                onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) },
+                                                scrollToTop = remember(reselects) { reselects.of(Routes.DEX) })
+                                        }
                                     } ?: LoadingSkeleton()
                                 }
                             } }
@@ -701,51 +751,39 @@ fun PokiHelpAppUi(
                             } }
                             composable(Routes.TEAMS) { entry -> Dissolving {
                                 data?.let {
-                                    TeamsScreen(it, snackbar, onOpenTeam = { id -> // a double tap must not push two editors
-                                        if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id))
-                                    }, onOpenCollection = { open(entry, Routes.COLLECTION) }, onOpenBestSix = { open(entry, Routes.bestSix()) },
-                                        scrollToTop = remember(reselects) { reselects.of(Routes.TEAMS) })
+                                    ListWithPageBeside(
+                                        "teams",
+                                        onOpenPage = { id -> // a double tap must not push two editors
+                                            if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id))
+                                        },
+                                        onKeepPage = { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } },
+                                        empty = { PageBesideEmpty("Pick a team", "Its page opens here.") },
+                                        page = { id, close -> teamPage(entry, it, id, close) { removed -> scope.launch { offerUndoDelete(snackbar, removed) { container.teams.update { l -> restoredTo(l, removed) } } }; close(); true } },
+                                    ) { openTeam ->
+                                        TeamsScreen(it, snackbar, onOpenTeam = openTeam, onOpenCollection = { open(entry, Routes.COLLECTION) }, onOpenBestSix = { open(entry, Routes.bestSix()) },
+                                            scrollToTop = remember(reselects) { reselects.of(Routes.TEAMS) })
+                                    }
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TEAM, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 data?.let {
                                     val id = entry.arguments?.getString("id").orEmpty()
-                                    TeamEditorScreen(
-                                        it, id, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
-                                        nav = TeamPageNav(
-                                            onBack = dropUnlessResumed { nav.popBackStack() },
-                                            onOpenInCalc = { slot ->
-                                                val side = calcAttackerFromSlot(it, slot)
-                                                if (side == null) {
-                                                    val name = slot.speciesId?.let(it.speciesById::get)?.name ?: "this Pokémon"
-                                                    scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
-                                                } else { handoff(entry, Routes.CALC) { calcSets.trySend(side) } }
-                                            },
-                                            onOpenMatchup = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } },
-                                            onOpenCounters = { threat -> open(entry, Routes.counters(threat, id)) },
-                                            onOpenWeakness = { type -> open(entry, Routes.weakness(id, type)) },
-                                            onOpenPlanner = { open(entry, Routes.planner(id)) },
-                                            onOpenMetaCheck = { open(entry, Routes.metaCheck(id)) },
-                                            onOpenHistory = { open(entry, Routes.teamHistory(id)) },
-                                            onOpenCollection = { open(entry, Routes.COLLECTION) },
-                                            onOpenTool = { r -> open(entry, r) },
-                                            onOpenPokemon = { speciesId -> open(entry, Routes.pokemon(speciesId)) },
-                                        ),
-                                        onDeleted = { removed ->
-                                            scope.launch { offerUndoDelete(snackbar, removed) { container.teams.update { l -> restoredTo(l, removed) } } }
-                                            entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && nav.popBackStack()
-                                        },
-                                    )
+                                    teamPage(entry, it, id, dropUnlessResumed { nav.popBackStack() }) { removed ->
+                                        scope.launch { offerUndoDelete(snackbar, removed) { container.teams.update { l -> restoredTo(l, removed) } } }
+                                        entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && nav.popBackStack()
+                                    }
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.META) { entry -> Dissolving {
                                 val d = data
-                                if (META_READY && d != null) MetaScreen(
-                                    d, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onOpenTournament = { id -> open(entry, Routes.tournament(id)) },
-                                    onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
-                                    onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
-                                    scrollToTop = remember(reselects) { reselects.of(Routes.META) },
-                                ) else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
+                                if (META_READY && d != null) PokemonBeside("meta", entry, d) { openPokemon ->
+                                    MetaScreen(
+                                        d, onOpenPokemon = openPokemon, onOpenTournament = { id -> open(entry, Routes.tournament(id)) },
+                                        onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
+                                        onPlanAgainst = { foe -> open(entry, Routes.planner(foe = foe)) },
+                                        scrollToTop = remember(reselects) { reselects.of(Routes.META) },
+                                    )
+                                } else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
                             } }
                             composable(Routes.SETTINGS) { entry -> Dissolving {
                                 SettingsScreen(
@@ -785,19 +823,8 @@ fun PokiHelpAppUi(
                             ) { entry ->
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     val id = entry.arguments?.getString("id").orEmpty()
-                                    data?.let {
-                                        DetailScreen(
-                                            it, id,
-                                            onBack = dropUnlessResumed { nav.popBackStack() }, // a double tap must not pop Home too
-                                            // Pushes Calc on top; Back returns to this page. handoff's RESUMED guard stops a double tap.
-                                            onOpenInCalc = { sid -> handoff(entry, Routes.CALC) { calcRequests.trySend(sid) } },
-                                            onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
-                                            onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
-                                            onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
-                                            onOpenAbility = { id -> open(entry, Routes.ability(id)) },
-                                            onBuildAround = { sid -> open(entry, Routes.bestSix(sid)) },
-                                        )
-                                    } ?: LoadingSkeleton()
+                                    // a double tap must not pop Home too
+                                    data?.let { pokemonPage(entry, it, id, dropUnlessResumed { nav.popBackStack() }) } ?: LoadingSkeleton()
                                 }
                             }
                             composable(

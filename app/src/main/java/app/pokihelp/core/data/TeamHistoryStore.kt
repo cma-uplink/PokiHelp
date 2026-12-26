@@ -39,6 +39,22 @@ internal fun historyCorruptionHandler() = ReplaceFileCorruptionHandler { emptyPr
 
 val Context.teamHistoryDataStore: DataStore<Prefs> by preferencesDataStore(name = "team_history", corruptionHandler = historyCorruptionHandler())
 
+/**
+ * The newest version's `at` in a stored history (a JSON array of [TeamVersion], oldest first) without parsing it: the last `"at":`
+ * key in the text, as no type inside a [TeamVersion] has an `at` of its own and a quote inside a string is always escaped. Null when
+ * the text doesn't look like such an array or the key isn't a whole number; the caller then parses the whole text.
+ */
+fun lastVersionAt(raw: String): Long? {
+    if (!raw.startsWith('[') || !raw.endsWith(']')) return null
+    val key = raw.lastIndexOf("\"at\":")
+    if (key <= 0 || raw[key - 1] != '{' && raw[key - 1] != ',') return null
+    var i = key + 5
+    val start = i
+    while (i < raw.length && raw[i].isDigit()) i++
+    if (i == start || i - start > 18 || i < raw.length && raw[i] != ',' && raw[i] != '}') return null
+    return raw.substring(start, i).toLong()
+}
+
 /** Versions oldest first. [error]: the history couldn't be read (nothing is lost: the team itself is in the teams store). */
 data class HistoryState(val versions: List<TeamVersion>, val error: Boolean = false)
 
@@ -95,7 +111,9 @@ class TeamHistoryStore(
         .map { p ->
             p.asMap().entries.mapNotNull { (k, raw) ->
                 if (!k.name.startsWith("h_")) return@mapNotNull null
-                val at = runCatching { (json.parseToJsonElement(raw as String) as JsonArray).last().jsonObject.getValue("at").jsonPrimitive.long }.getOrNull()
+                // The quick scan first: a full parse of every team's history held up Home's first picture at app start.
+                val at = lastVersionAt(raw as String)
+                    ?: runCatching { (json.parseToJsonElement(raw) as JsonArray).last().jsonObject.getValue("at").jsonPrimitive.long }.getOrNull()
                 at?.let { k.name.removePrefix("h_") to it }
             }.toMap()
         }
