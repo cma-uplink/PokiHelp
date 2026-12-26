@@ -325,7 +325,7 @@ internal fun TeamBar(name: String, onBack: () -> Unit, onTitleCut: (Boolean) -> 
 
 /**
  * The open tab's part, its skeleton while the first answer is on its way, or a sentence when it failed. A part that waits for a newer
- * answer stays, with "updating"; only Damage for another [pair] than it was worked out for gives way to the skeleton.
+ * answer stays, with "updating"; Damage for another [pair] than it was worked out for keeps its rows and waits below them.
  */
 @Composable
 private fun OpenTab(
@@ -347,8 +347,8 @@ private fun OpenTab(
     val againstSheet: @Composable (Boolean, () -> Unit) -> Unit = { open, onClose -> if (data != null && foes != null) FoesSheets(data, foes, tournament, choices, open, onClose) }
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
-        analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
-            repeat(2) { SkeletonCard(lines = 3) }
+        // Damage for another pair keeps its two rows (the new pick already shows) and waits with skeletons below them.
+        analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonCard(lines = 3) }
         else -> when (tab) {
             TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
             TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, nav.onOpenWeakness)
@@ -361,7 +361,7 @@ private fun OpenTab(
             }
             TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating, against) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, onSpeedSwitches, against) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet, onOpenFoeSet)
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet, onOpenFoeSet, pair)
         }
     }
 }
