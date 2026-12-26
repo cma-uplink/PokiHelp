@@ -177,35 +177,36 @@ fun HomeContent(
     onDismissUpdate: () -> Unit = {},
     onOpenUpdate: () -> Unit,
     onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
-    mascot: MascotCue? = null, // the top line's mascot; null leaves it out (previews)
+    mascot: MascotCue? = null, // the docked mascot's cue; null leaves it out (previews)
     onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
     list: LazyListState = rememberLazyListState(),
 ) {
     val pad = screenPadding()
     val h = Modifier.padding(horizontal = pad)
-    // Kept here, not in the line's item, so scrolling back never replays a reaction.
+    // Kept here, not in the card, so scrolling back never replays a reaction.
     val mascotState = rememberMascotState(MascotScreen.HOME)
+    // A8: the mascot has no row of its own; it docks in the first team card's corner (empty states keep their own).
+    val docked = mascot?.let { HomeMascot(it, mascotState, onMascotShown) }
     LazyColumn(
         modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        if (mascot != null) item(key = "mascot") { MascotLine(mascot, mascotState, h, onSpotShown = onMascotShown) }
         if (state.update.shownRelease() != null) item(key = "update") { UpdateCard(state.update, onDismissUpdate, onOpenUpdate, h) }
-        if (page == null) item(key = "loading") { SkeletonCard(h, lines = 6) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy)
+        if (page == null) item(key = "loading") { SkeletonCard(h, lines = 6) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy, docked)
     }
 }
 
 /** Home itself, top to bottom: your team, pick up, tools, meta now, my season, then one credit footer for the page's data. */
 private fun LazyListScope.home(
     page: HomePage, data: GameData, h: Modifier, pad: Dp, onOpen: (String) -> Unit, writing: Boolean,
-    onNewTeam: () -> Unit, onPaste: () -> Unit, onCopy: (Tournament, TourTeam) -> Unit,
+    onNewTeam: () -> Unit, onPaste: () -> Unit, onCopy: (Tournament, TourTeam) -> Unit, mascot: HomeMascot?,
 ) {
     item(key = "team") {
         when (val t = page.teams) {
             HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart ${AppIdentity.APP_NAME} to try again.", h)
             is HomeTeams.Loaded ->
                 if (t.teams.isEmpty()) FirstTeamCard(onNewTeam, onPaste, { onOpen(Routes.bestSix()) }, enabled = !writing, modifier = h)
-                else TeamPager(t.teams, page.glances, onOpen, pad)
+                else TeamPager(t.teams, page.glances, onOpen, pad, mascot)
         }
     }
     page.pickUp?.let { item(key = "pickup") { PickUpRow(it, onOpen, h) } }

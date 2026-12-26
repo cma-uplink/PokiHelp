@@ -1120,8 +1120,8 @@ private fun MainTopBar(
                 if ("search" in drawn) PixelIconButton(PixelIcons.search, "Search", onSearch, boxed = false)
                 // Home only: the bell opens this version's notes; its dot shows until they are opened.
                 if ("whatsNew" in drawn) WhatsNewBell(whatsNewDot, onWhatsNew)
-                // Home only: Settings (the sliders glyph) opens Settings.
-                if ("settings" in drawn) PixelIconButton(PixelIcons.settings, "Settings", onSettings, boxed = false)
+                // Home only: Settings (the gear glyph) opens Settings.
+                if ("settings" in drawn) PixelIconButton(app.pokihelp.feature.home.SettingsGear, "Settings", onSettings, boxed = false)
                 // Teams only, once the screen has said what its menu holds.
                 if ("more" in drawn && more != null) PixelIconButton(PixelIcons.more, more.spoken, more.onOpen, boxed = false)
                 // The last glyph's edge lines up with the content below (M3 adds 4dp of its own).

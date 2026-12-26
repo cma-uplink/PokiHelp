@@ -272,6 +272,9 @@ private fun AbilityRow(a: Ability, selected: Boolean, legal: Boolean, onClick: (
  * the user's ally. Tap a row to change it.
  * "Hits one target" drops the 75% cut (the other target fainted, protects or is immune) and the partner rows with it.
  */
+/** The spread section's switch (B17). */
+internal const val ONE_TARGET_LABEL = "Only one target (full damage)"
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpreadCard(
@@ -281,7 +284,8 @@ internal fun SpreadCard(
     val oneTarget = state.oneTarget == true
     CalcSection("Spread hit", modifier) {
         Text("Spread moves do 75% to each target.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SwitchRow("Hits one target", "Full damage: the other target fainted, protects or is immune", oneTarget, onChange = onOneTarget)
+        // B17: the label says what it does; the switch is the shared new style.
+        SwitchRow(ONE_TARGET_LABEL, "The other target fainted, protects or is immune", oneTarget, onChange = onOneTarget)
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
         fun label(role: Partner) = if (role == Partner.FOE2) "Foe 2" else "Ally"
         roles.forEach { role -> lines.firstOrNull { it.role == label(role) }?.let { SpreadRow(it, { onPick(role) }, { onRemove(role) }) } }
@@ -339,8 +343,6 @@ internal fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: ()
             item {
                 Text("${displayName(state.attacker.species)}: ${state.attackerSpeed} Speed", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
                 Text(metaSpeedText(m, state.inputs.trickRoom) + state.metaSpeedNote?.let { ". $it" }.orEmpty(), style = MaterialTheme.pokiType.body)
-                // This sheet has no game data, so it cannot compare regulations: the line just names the source.
-                state.usage?.let { BestSourceLine(it, Modifier.padding(top = Spacing.sm)) }
             }
             listOf("Slower" to m.outspeeds, "Speed tie" to m.ties, "Faster" to m.outspedBy).forEach { (title, list) ->
                 if (list.isNotEmpty()) {
@@ -348,6 +350,9 @@ internal fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: ()
                     items(list, key = { "$title:${it.id}" }) { SpeedEntryRow(it) }
                 }
             }
+            // A4: the credit is the sheet's quiet footer, after the lists. This sheet has no game data, so it cannot compare
+            // regulations: the line just names the source.
+            state.usage?.let { u -> item(key = "source") { BestSourceLine(u, Modifier.padding(top = Spacing.md)) } }
         }
     }
 }

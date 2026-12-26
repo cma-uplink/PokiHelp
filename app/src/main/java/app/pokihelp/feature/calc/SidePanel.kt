@@ -98,15 +98,13 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            spSummary(s.sp), Modifier.semantics { contentDescription = spSpoken(s.sp) },
-                            style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (guess) GuessTag()
-                    }
-                    Text(statLine, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
+                // B15: one labelled line in the body face (tabular figures), the zeros dropped: "HP 2 · Atk 32 · Spe 32 → Atk 200".
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        spreadLine(s.sp, statLine), Modifier.semantics { contentDescription = "${spSpoken(s.sp)}. $statLine" },
+                        style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium,
+                    )
+                    if (guess) GuessTag()
                 }
                 SideTools(state, side, actions)
             }

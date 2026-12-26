@@ -76,6 +76,8 @@ enum class OfflineIcon { Saved, Downloading, Waiting }
 data class OfflineStatus(
     val icon: OfflineIcon, val text: String, val canDownload: Boolean, val note: String? = null,
     val progress: PictureProgressLine? = null, val canStop: Boolean = false,
+    /** B36: "Large pictures · 16 MB" (", mobile data" when metered), its own row with Download, once the pixel sprites are saved. */
+    val large: String? = null,
 )
 
 fun offlineStatus(p: SpriteProgress): OfflineStatus {
@@ -89,7 +91,10 @@ fun offlineStatus(p: SpriteProgress): OfflineStatus {
         p.total == 0 -> OfflineStatus(OfflineIcon.Waiting, "Checking…", canDownload = false)
         p.saved >= p.total && p.extraBytes == 0L -> OfflineStatus(OfflineIcon.Saved, "All saved · ${megabytes(p.bytes)}", canDownload = false)
         // The pixel sprites are everything the app needs offline; a re-check of old 404s runs unseen.
-        p.saved >= p.total -> OfflineStatus(OfflineIcon.Saved, "Pixel sprites saved · ${megabytes(p.bytes)}", canDownload = !p.running, note, canStop = p.running)
+        p.saved >= p.total -> OfflineStatus(
+            OfflineIcon.Saved, "Pixel sprites saved · ${megabytes(p.bytes)}", canDownload = !p.running, canStop = p.running,
+            large = "Large pictures · ${megabytes(p.extraBytes)}" + if (p.metered) " · mobile data" else "",
+        )
         else -> {
             val line = pictureProgressLine(p.saved, p.total, p.bytes, p.bytesPerSec, p.waitingForWifi)
             OfflineStatus(
