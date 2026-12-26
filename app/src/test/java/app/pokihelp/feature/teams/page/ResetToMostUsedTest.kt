@@ -51,6 +51,11 @@ class ResetToMostUsedTest {
         assertEquals("choiceband", keep.item)
     }
 
+    @Test fun keptMovePlacesNeverChange() {
+        val reset = resetToMostUsed(full.copy(keep = setOf(3)), used, emptySet())!!
+        assertEquals(listOf("fakeout", "flareblitz", "partingshot", "uturn"), reset.moves) // U-turn is kept in its place
+    }
+
     @Test fun hiddenWhenTheSetIsTheMostUsedOne() {
         val reset = resetToMostUsed(full, used, emptySet())!!
         assertNull(resetToMostUsed(reset, used, emptySet()))

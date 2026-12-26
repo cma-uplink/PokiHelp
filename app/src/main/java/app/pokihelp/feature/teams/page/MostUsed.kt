@@ -76,14 +76,19 @@ fun autofillFor(slot: TeamSlot, used: MostUsed, otherItems: Set<String>): TeamSl
 fun resetToMostUsed(slot: TeamSlot, used: MostUsed, otherItems: Set<String>): TeamSlot? {
     val blank = TeamSlot(speciesId = slot.speciesId, moves = slot.moves.map { null })
     val top = filledFromMostUsed(blank, used, otherItems)
-    val picked = (top.moves.filterNotNull() + slot.moves.filterNotNull()).distinct().take(slot.moves.size)
+    // Kept move places (the Keep lock) never change, as in Fit team; the rest fill from most used, then the slot's own moves.
+    val kept = slot.keep.filter { it in slot.moves.indices && slot.moves[it] != null }.toSet()
+    val keptMoves = kept.mapNotNull { slot.moves[it] }.toSet()
+    val fill = (top.moves.filterNotNull() + slot.moves.filterNotNull()).distinct().filter { it !in keptMoves }
+        .take(slot.moves.size - kept.size).iterator()
+    val placed = slot.moves.indices.map { i -> if (i in kept) slot.moves[i] else if (fill.hasNext()) fill.next() else null }
     // The same four moves in another order are the same set: the slot keeps its order.
-    val moves = if (picked.toSet() == slot.moves.filterNotNull().toSet()) slot.moves.filterNotNull() else picked
+    val moves = if (placed.filterNotNull().toSet() == slot.moves.filterNotNull().toSet()) slot.moves else placed
     val reset = slot.copy(
         ability = top.ability ?: slot.ability,
         item = top.item ?: slot.item,
         nature = if (top.nature != blank.nature) top.nature else slot.nature,
-        moves = moves + List(slot.moves.size - moves.size) { null },
+        moves = moves,
     )
     return reset.takeIf { it != slot }
 }
