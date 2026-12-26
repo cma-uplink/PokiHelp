@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +28,8 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.META_SPEED_TOP
@@ -43,6 +46,8 @@ import app.pokihelp.feature.calc.bulkToSurvive
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.koWithin
 import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.memberSide
@@ -176,11 +181,11 @@ internal fun SlotHintLines(data: GameData, slots: List<TeamSlot>, index: Int, do
     val source = remember(best) { best.label?.let { usageSourceLabel(best.live, best.updated, it, format) } }
     if (speed == null && hint == null) return
     val t = MaterialTheme.pokiType
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        speed?.let { Text(it, style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    // The compact look: one-line rows, each led by the status system's mark (the Speed line is a plain fact: no mark, its room kept).
+    Column {
+        speed?.let { HintRow(StatusTone.NEUTRAL, it) }
         hint?.let { h ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Text(surviveText(h), Modifier.weight(1f), style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            HintRow(surviveTone(h), surviveText(h)) {
                 if (h is SurviveHint.Plan) Box(
                     Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, feedback = Feedback.Success, onClick = { onApply(h.sp) })
                         .semantics { contentDescription = "Apply: ${surviveText(h)}" }.padding(horizontal = Spacing.sm),
@@ -191,7 +196,24 @@ internal fun SlotHintLines(data: GameData, slots: List<TeamSlot>, index: Int, do
             }
         }
         if (source != null && source != footerSource) {
-            Text("Meta: $source", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Meta: $source", Modifier.padding(start = Dense.glyph + HINT_GAP), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
+
+/** The survive line's mark: "!" when a re-split can make it survive (Apply), the triangle when no spread can. */
+internal fun surviveTone(h: SurviveHint): StatusTone = when (h) {
+    is SurviveHint.Plan -> StatusTone.WARN
+    is SurviveHint.Impossible -> StatusTone.BAD
+}
+
+private val HINT_GAP = 6.dp
+
+/** One hint: the [tone]'s mark (room kept for a neutral one), the [text] on one line (shrinks, then ellipsis), then [trailing]. */
+@Composable
+private fun HintRow(tone: StatusTone, text: String, trailing: @Composable () -> Unit = {}) =
+    Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), horizontalArrangement = Arrangement.spacedBy(HINT_GAP), verticalAlignment = Alignment.CenterVertically) {
+        StatusGlyph(tone, keepSpace = true)
+        OneLineText(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        trailing()
+    }
