@@ -62,8 +62,8 @@ fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp =
  * speaks the type itself, after the move's name ([moveSpoken]).
  */
 @Composable
-fun MoveTypeTile(type: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
-    Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { TypeIcon(type, size = size) }
+fun MoveTypeTile(type: String, modifier: Modifier = Modifier, size: Dp = 32.dp, nameOnLongPress: Boolean = true) {
+    Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { TypeIcon(type, size = size, nameOnLongPress = nameOnLongPress) }
 }
 
 /** The small category badge's size after a move's name: the 16dp a type symbol had there. */
@@ -75,11 +75,11 @@ internal val MOVE_CATEGORY_SYMBOL = ChipSize.Symbol.symbol
  * name in the type icons' tip. Silent for TalkBack: the row speaks the category itself ([moveSpoken]).
  */
 @Composable
-fun MoveCategorySymbol(category: String, modifier: Modifier = Modifier) {
+fun MoveCategorySymbol(category: String, modifier: Modifier = Modifier, nameOnLongPress: Boolean = true) {
     var tip by remember { mutableStateOf(false) }
     val fire = rememberFeedback()
     // One node, like [TypeIcon]: the tip's popup is a child of the badge's own box.
-    Box(modifier.clearAndSetSemantics {}.longPressReveal { fire(Feedback.LongPress); tip = true }) {
+    Box(modifier.clearAndSetSemantics {}.then(if (nameOnLongPress) Modifier.longPressReveal { fire(Feedback.LongPress); tip = true } else Modifier)) {
         CategoryBadge(category, size = MOVE_CATEGORY_SYMBOL)
         if (tip) NameTip(category) { tip = false }
     }
@@ -98,11 +98,12 @@ internal fun Modifier.moveSpoken(name: String, type: String, category: String): 
  * Power 80, accuracy 100, 15 PP".
  * [stacked]: the numbers move to a second line under the name, so a narrow row gives the name its full width.
  * [columns]: how many of BP / Acc / PP show (3, 2 drops PP, 1 keeps BP), for a one-line row that is narrow; all are still read aloud.
+ * [iconTips] false: no name tips on the two icons, where a long press on the row means something else (drag to reorder).
  */
 @Composable
 fun MoveRow(
     name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
-    stacked: Boolean = false, columns: Int = 3,
+    stacked: Boolean = false, columns: Int = 3, iconTips: Boolean = true,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -111,7 +112,7 @@ fun MoveRow(
             .semantics(mergeDescendants = true) {}.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MoveTypeTile(type)
+        MoveTypeTile(type, nameOnLongPress = iconTips)
         val nameAndCategory: @Composable (Modifier) -> Unit = { m ->
             Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // One line, never split mid-word ("Flamethrow/er" at 360 dp x 1.3): shrink to the caption size, then "…".
@@ -120,7 +121,7 @@ fun MoveRow(
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     autoSize = TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.bodyLarge.fontSize, stepSize = 0.5.sp),
                 )
-                MoveCategorySymbol(category)
+                MoveCategorySymbol(category, nameOnLongPress = iconTips)
             }
         }
         val label = moveNumbersSpoken(power, accuracy, pp)

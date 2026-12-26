@@ -11,6 +11,7 @@ import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.teams.slotWithSpecies
+import app.pokihelp.feature.teams.slotWithMovesReordered
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,4 +97,6 @@ class OwnedBuildViewModel(
     fun onNature(n: Nature) = slot { edits.nature(it, n) }
     fun onSp(stat: Stat, value: Int) = slot { edits.sp(it, stat, value) }
     fun onMove(index: Int, id: String?) = slot { edits.move(it, index, id) }
+    /** Drag to reorder: the chosen move at place [from] goes where the one at place [to] is ([slotWithMovesReordered]). */
+    fun onMoveOrder(from: Int, to: Int) = slot { slotWithMovesReordered(it, from, to) }
 }
