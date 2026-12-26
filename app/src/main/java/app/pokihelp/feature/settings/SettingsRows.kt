@@ -45,14 +45,18 @@ import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.toggleFeedback
 import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.core.designsystem.components.SectionLabel
 
-/** A settings group: a header (icon and title) over one flat card. Callers put a PixelDivider between rows. */
+/**
+ * A settings group: a header (icon and title) over one flat card. Callers put a PixelDivider between rows. Review §19: the title
+ * is the shared caps section header ([SectionLabel]), as on every other screen.
+ */
 @Composable
 internal fun SettingsGroup(title: String, icon: IconMeaning, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             AppIcon(icon, null, size = AppIconSize.tile)
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.eyebrow)
+            SectionLabel(title, Modifier.weight(1f))
         }
         SettingsCard(content = content)
     }

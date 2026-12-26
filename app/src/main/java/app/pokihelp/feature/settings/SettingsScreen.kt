@@ -3,7 +3,7 @@ package app.pokihelp.feature.settings
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.feature.datastatus.StatusMark
+import app.pokihelp.core.designsystem.components.StatusMark
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,20 +12,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.pokihelp.core.notify.Notifier
 import app.pokihelp.core.notify.NotifyKind
 import app.pokihelp.AppIdentity
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.runtime.rememberCoroutineScope
 import app.pokihelp.core.data.SettingsDamage
 import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.feature.teams.StartFreshButton
-import kotlinx.coroutines.launch
-import app.pokihelp.feature.teams.copyText
 import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
 import app.pokihelp.feature.datastatus.LocalOpenDataStatus
 import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN
 import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN_SUBTITLE
 
-import android.os.Build
-import androidx.compose.ui.platform.LocalUriHandler
 
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.teams.PixelTextBox
@@ -101,7 +95,7 @@ fun SettingsScreen(
     val alerts = rememberAlertsFlow(vm)
     SettingsContent(
         theme = theme, format = format,
-        dataText = data?.let { "${it.dataVersion} · ${it.regulation}" } ?: "Loading…",
+        dataText = data?.let { dataVersionText(it.dataVersion, it.regulation) } ?: "Loading…",
         dataCheck = dataCheck, update = update, updaterEnabled = BuildConfig.UPDATER_ENABLED,
         versionName = BuildConfig.VERSION_NAME,
         onTheme = vm::setTheme, onFormat = vm::setFormat,
@@ -225,32 +219,7 @@ fun SettingsContent(
                 OfflinePicturesRow(pictures, onDownloadPictures, onStopPictures)
             }
         }
-        item {
-            SettingsGroup("Data", IconMeaning.GameData, wide) {
-                DataCheckRow(dataText, dataCheck, onCheckData)
-                // Wave 2 item 5: every source, live or saved, how old, with a Retry that keeps the load limits.
-                if (onOpenDataStatus != null) {
-                    PixelDivider()
-                    LinkSettingRow(DATA_STATUS_TITLE, DATA_STATUS_SUBTITLE, onOpenDataStatus)
-                }
-            }
-        }
-        item {
-            SettingsGroup("About", IconMeaning.App, wide) {
-                AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onOpenUpdate)
-                PixelDivider()
-                ReportProblemRow(versionName, onMessage)
-                PixelDivider()
-                SendFeedbackRow(versionName, onMessage)
-                LastCrashRow(rememberIssueOpener(onMessage), onMessage) // only while a crash log is on the phone
-                PixelDivider()
-                LinkSettingRow("Terms", "Plain-language terms of use", onOpenTerms)
-                PixelDivider()
-                LinkSettingRow("Privacy", "What the app sends, and to whom", onOpenPrivacy)
-                PixelDivider()
-                LinkSettingRow(SHOW_TOUR_AGAIN, SHOW_TOUR_AGAIN_SUBTITLE, onShowTour)
-            }
-        }
+        // Wave 3 review §19: Appearance, Alerts, Data, About.
         item {
             SettingsGroup("Alerts", IconMeaning.Backup, wide) {
                 if (updaterEnabled) { // debug builds have no updater to announce
@@ -270,6 +239,30 @@ fun SettingsContent(
                         wrapSubtitle = true, // what to do about it: never cut
                     )
                 }
+            }
+        }
+        item {
+            SettingsGroup("Data", IconMeaning.GameData, wide) {
+                DataCheckRow(dataText, dataCheck, onCheckData)
+                // Wave 2 item 5: every source, live or saved, how old, with a Retry that keeps the load limits.
+                if (onOpenDataStatus != null) {
+                    PixelDivider()
+                    LinkSettingRow(DATA_STATUS_TITLE, DATA_STATUS_SUBTITLE, onOpenDataStatus)
+                }
+            }
+        }
+        item {
+            SettingsGroup("About", IconMeaning.App, wide) {
+                AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onOpenUpdate)
+                PixelDivider()
+                SendFeedbackRow(versionName, onMessage) // review §19: one GitHub row; its sheet's Problem carries the phone details
+                LastCrashRow(rememberIssueOpener(onMessage), onMessage) // only while a crash log is on the phone
+                PixelDivider()
+                LinkSettingRow("Terms", "Plain-language terms of use", onOpenTerms)
+                PixelDivider()
+                LinkSettingRow("Privacy", "What the app sends, and to whom", onOpenPrivacy)
+                PixelDivider()
+                LinkSettingRow(SHOW_TOUR_AGAIN, SHOW_TOUR_AGAIN_SUBTITLE, onShowTour)
             }
         }
         item { SettingsGroup("Backup", IconMeaning.TeamSheet, wide) { ComingLaterNote() } }
@@ -292,7 +285,21 @@ internal const val MASCOT_ROW_SUBTITLE = "Quiet: blinks only, tips on tap"
 internal const val DEFAULT_FORMAT_SUBTITLE = "The format the app opens in"
 internal const val PRO_MODE_SUBTITLE = "Denser screens, more numbers"
 internal const val REDUCE_MOTION_SUBTITLE = "No bobbing, count-up or slides"
-internal const val REPORT_PROBLEM_SUBTITLE = "Opens a GitHub issue"
+/** Review §19: the one GitHub row (it was "Report a problem" and "Send feedback"); the sheet title stays [SEND_FEEDBACK]. */
+internal const val FEEDBACK_ROW_TITLE = "Send feedback or a bug"
+internal const val FEEDBACK_ROW_SUBTITLE = "A bug, an idea or what you like"
+
+/**
+ * Review §19: "Reg M-D · built 13 Dec" for the data version, read from its leading yyyymmdd (202612132 is built 13 Dec 2026);
+ * the raw number and the regulation when it doesn't start with a date.
+ */
+internal fun dataVersionText(version: Long, regulation: String): String {
+    val raw = version.toString()
+    val date = raw.takeIf { it.length >= 8 }?.let { runCatching { java.time.LocalDate.parse(it.take(8), java.time.format.DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+        ?: return "$raw · $regulation"
+    val month = date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
+    return "$regulation · built ${date.dayOfMonth} $month"
+}
 
 /**
  * Wave 3 item 6: what the rows' one-line subtitles leave out, behind the top bar's "?". The long forms of the alert lines stay
@@ -304,7 +311,7 @@ internal val SETTINGS_HELP = HelpTopic(
         "Pro mode: Denser screens with more numbers. Text and buttons keep their size.",
         "Default format: Used when the app opens. Change any time from the pill at the top.",
         "Reduce motion: Off: animations on. On: no bobbing, count-up or slides",
-        "Report a problem: Opens a GitHub issue in your browser with the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
+        "$FEEDBACK_ROW_TITLE: Opens a GitHub issue in your browser. A problem report adds the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
         "Alerts: When a new ${AppIdentity.APP_NAME} is out. Tap to update. Watchlist: Big rank moves of your favourites and team Pokémon, plus a Monday summary. " +
             "Team alerts: When a saved team gets a new top threat it has no answer to.",
         ALERTS_NOTE,
@@ -422,35 +429,12 @@ private fun AppUpdateRow(versionName: String, updaterEnabled: Boolean, state: Up
     )
 }
 
-/** Opens a prefilled GitHub issue in the browser: app version, Android version and phone model, nothing personal. */
-@Composable
-private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
-    val uri = LocalUriHandler.current
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    ActionSettingRow(
-        "Report a problem", REPORT_PROBLEM_SUBTITLE, // wave 3 item 6: the detail is in the Settings help
-        SettingButton(
-            "Report bug", {
-                val url = reportProblemUrl(versionName, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MODEL)
-                // No browser: copy the link so it can still be pasted somewhere that opens it.
-                if (runCatching { uri.openUri(url) }.isFailure) scope.launch {
-                    runCatching { copyText(clipboard, "${AppIdentity.APP_NAME} problem report", url) }
-                    onMessage("No browser found. The report link is copied: paste it into a browser.")
-                }
-            },
-            // Not the row's own title again: TalkBack would read "Report a problem" twice in a row (ATF DuplicateSpeakableText).
-            shorter = listOf("Report"), spokenText = "Report bug on GitHub",
-        ),
-    )
-}
-
-/** "Send feedback": opens [FeedbackSheet] (Problem, Idea or Love it), each a prefilled GitHub issue. */
+/** "Send feedback or a bug": opens [FeedbackSheet] (Problem, Idea or Love it), each a prefilled GitHub issue. */
 @Composable
 private fun SendFeedbackRow(versionName: String, onMessage: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val openIssue = rememberIssueOpener(onMessage) // here, not in the sheet: the sheet closes before the link opens
-    LinkSettingRow(SEND_FEEDBACK, "A problem, an idea or what you like", { open = true })
+    LinkSettingRow(FEEDBACK_ROW_TITLE, FEEDBACK_ROW_SUBTITLE, { open = true })
     if (open) FeedbackSheet(versionName, openIssue) { open = false }
 }
 

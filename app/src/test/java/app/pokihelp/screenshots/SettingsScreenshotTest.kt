@@ -12,7 +12,7 @@ import org.junit.Test
 class SettingsScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun settings() = snap("settings") {
         SettingsContent(
-            ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", DataCheckState.Idle, UpdateState.Idle, true, "0.2.0",
+            ThemeMode.SYSTEM, BattleFormat.DOUBLES, "Reg M-D · built 13 Dec", DataCheckState.Idle, UpdateState.Idle, true, "0.2.0",
             {}, {}, {}, {},
             reducedMotion = false, onReducedMotion = {},
             haptics = true, onHaptics = {}, sounds = false, onSounds = {},
