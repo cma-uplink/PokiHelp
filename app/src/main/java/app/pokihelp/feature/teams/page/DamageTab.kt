@@ -87,7 +87,7 @@ import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.feature.teams.slotWithMove
 import app.pokihelp.feature.tracker.hitsText
 
-private enum class DamageSheet { MINE, FOE, SET, CONDITIONS }
+private enum class DamageSheet { MINE, FOE, CONDITIONS }
 
 private const val DAMAGE_NOTE = "Attacks are shown from full HP. Who wins also counts the HP a Pokémon has left when it moves second. Misses are not counted. " +
     "In the bar, green is the HP left and stripes are the roll."
@@ -131,6 +131,7 @@ internal fun againstRowLabel(foes: Foes): String = "Against: ${foesShort(foes)}"
 internal fun DamageTab(
     part: DamagePart, updating: Boolean, page: TeamEditorUiState, data: GameData?, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?, nav: TeamPageNav, act: DamageActions,
     againstSheet: @Composable (open: Boolean, onClose: () -> Unit) -> Unit,
+    onOpenSet: (Foe) -> Unit = {}, // the foe's set opens as a full page, drawn by the team page in its place
 ) {
     var sheet by rememberSaveable { mutableStateOf<DamageSheet?>(null) }
     var against by rememberSaveable { mutableStateOf(false) }
@@ -186,7 +187,7 @@ internal fun DamageTab(
                 part.setNote?.let { Text(it, style = t.body, color = dim) }
                 if (data != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PixelButton(
-                        "Change set", { sheet = DamageSheet.SET }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
+                        "Change set", { onOpenSet(foe) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
                         spokenText = "Change ${displayName(foe.species)}'s set",
                     )
                     if (foe.edited) PixelButton("Undo changes", { act.onFoeSet(foe.key, null) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Undo its changes")
@@ -210,7 +211,6 @@ internal fun DamageTab(
             close,
         )
         DamageSheet.CONDITIONS -> if (duel != null) ConditionsSheet(conditions, duel.setters, part.doubles, act.onConditions, close)
-        DamageSheet.SET -> if (foe != null && data != null) FoeSetSheet(foe, data, page, mostUsed, nav, act.onFoeSet, close)
         null -> {}
     }
 }
@@ -342,9 +342,12 @@ private fun Attack(l: DamageLine) {
     }
 }
 
-/** The foe's set in the editor your own Pokémon use. The sheet keeps the newest copy, so a slider never waits for the numbers. */
+/**
+ * The foe's set in the editor your own Pokémon use, as a full page like the slot editor (the owner, 2026-12-26). The page keeps
+ * the newest copy, so a slider never waits for the numbers. System Back and the arrow call [onDismiss].
+ */
 @Composable
-private fun FoeSetSheet(
+internal fun FoeSetPage(
     foe: Foe, data: GameData, page: TeamEditorUiState, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?, nav: TeamPageNav, onSet: (String, TeamSlot?) -> Unit, onDismiss: () -> Unit,
 ) {
     var set by remember(foe.key) { mutableStateOf(foe.slot) }
@@ -360,5 +363,5 @@ private fun FoeSetSheet(
             override fun onApplySlot(slot: Int, value: TeamSlot) = edit(value)
         }
     }
-    PokemonSheet(state, 0, actions, null, remember(set.speciesId, set.item, mostUsed) { mostUsed(set) }, nav, {}, {}, onDismiss, own = false)
+    SlotEditorPage(state, 0, actions, null, remember(set.speciesId, set.item, mostUsed) { mostUsed(set) }, nav, {}, {}, onDismiss, own = false)
 }
