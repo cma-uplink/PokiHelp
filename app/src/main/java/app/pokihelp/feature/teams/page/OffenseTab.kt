@@ -60,6 +60,10 @@ import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.feature.teams.brainui.ExpandHeader
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
 import app.pokihelp.feature.teams.weakness.timesText
@@ -87,8 +91,17 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
             OffenseRow(tile) { opened = tile.type }
         }
     }
-    if (gaps.isEmpty()) OffenseCard("Every type is hit hard", PixelIcons.check, MaterialTheme.pokiColors.success) { rows(part.types) }
-    else {
+    // B21: all covered is one line and a folded row of the thin types; otherwise only the uncovered types are listed. The full list
+    // stays one tap away, folded, so every type's sheet is still reachable.
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    if (gaps.isEmpty()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text(ALL_COVERED, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+            StatusBadge(offenseWord(0), StatusTone.GOOD)
+        }
+        val thin = thinTypes(part)
+        if (thin.isNotEmpty()) ThinRow(thin) { opened = it }
+    } else {
         OffenseCard("Nothing super effective", PixelIcons.warn, MaterialTheme.colorScheme.error) {
             rows(gaps)
             if (fixes != null) PixelButton(
@@ -97,7 +110,11 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
                 spokenText = if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard",
             )
         }
-        if (gaps.size < part.types.size) OffenseCard("Hit hard", PixelIcons.check, MaterialTheme.pokiColors.success) { rows(part.types - gaps.toSet()) }
+    }
+    val rest = part.types - gaps.toSet()
+    if (rest.isNotEmpty()) PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), contentGap = 0.dp) {
+        ExpandHeader(hitHardWords(rest.size), null, showAll, inline = true) { showAll = !showAll }
+        if (showAll) rows(rest)
     }
 
     part.types.firstOrNull { it.type == opened }?.let { tile ->
@@ -107,6 +124,36 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
                 val (value, icon, tone) = reachTag(r)
                 val move = if (r.guess) "No moves yet: guess from its types" else listOfNotNull(r.move?.name, r.note).joinToString(", ").ifEmpty { "No attacking move" }
                 MemberRow(r.form, move, value, icon, tone, "${displayName(r.form)}, $move, $value", LocalSlotShiny.current(r.slot))
+            }
+        }
+    }
+}
+
+/** The one line when every type is hit hard (B21). */
+internal const val ALL_COVERED = "All 18 types hit super-effectively"
+
+/** Types only one member hits hard: thin coverage, a knockout away from a gap. */
+internal fun thinTypes(part: OffensePart): List<String> = part.types.filter { it.hard == 1 }.map { it.type }
+
+/** The folded list's row: "Hit hard: 15 types". */
+internal fun hitHardWords(n: Int): String = if (n == 1) "Hit hard: 1 type" else "Hit hard: $n types"
+
+/** The folded thin row's summary: "only one member: Normal, Water". */
+internal fun thinSummary(types: List<String>): String = "only one member: ${types.joinToString(", ")}"
+
+/** "Thin coverage (only one member)": folded at first; open, a row of type chips, each opening its type. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThinRow(types: List<String>, onOpen: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), contentGap = 0.dp) {
+        ExpandHeader("Thin coverage", thinSummary(types), open, inline = true) { open = !open } // a short title keeps the chevron on screen at 1.3x
+        if (open) FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+            types.forEach { type ->
+                Box(
+                    Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the team") { onOpen(type) },
+                    contentAlignment = Alignment.Center,
+                ) { TypeChip(type) }
             }
         }
     }
