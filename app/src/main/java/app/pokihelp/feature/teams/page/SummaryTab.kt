@@ -81,7 +81,9 @@ import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
-import app.pokihelp.feature.teams.brainui.rememberEditorBrain
+import app.pokihelp.feature.teams.brainui.rememberEditorBrain
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 
 /**
  * The grade, what the other tabs found, what the team brings and what is left to do. A headline opens its tab ([onTab]); a line
@@ -113,6 +115,7 @@ internal fun SummaryTab(
         val request = if (brain != null && data != null) GapRequest(brain, slots, anchor) else null
         LaunchedEffect(request) { runner.update(request, now = gaps) }
         val fitAll = rememberWholeFitRun()
+        val feedback = rememberFeedback()
         val latest by rememberUpdatedState(slots)
         val showGaps = brain != null && data != null && checkGapsShown(slots)
         val showFit = brain != null && data != null && fitAllShown(slots)
@@ -126,7 +129,7 @@ internal fun SummaryTab(
             val fitButton: @Composable (Modifier) -> Unit = { m ->
                 if (fitAll.running) PixelButton(FIT_ALL_CANCEL, fitAll::stop, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Stop fitting")
                 else PixelButton(
-                    FIT_ALL, { fitAll.start(brain!!, slots, { latest }) { fitted -> actions.onReplaceTeam(state.team.copy(slots = fitted)) } },
+                    FIT_ALL, { fitAll.start(brain!!, slots, { latest }) { fitted -> actions.onReplaceTeam(state.team.copy(slots = fitted)); feedback(Feedback.Success) } },
                     m, style = PixelButtonStyle.Secondary, icon = PixelIcons.star, spokenText = FIT_ALL_SPOKEN,
                 )
             }

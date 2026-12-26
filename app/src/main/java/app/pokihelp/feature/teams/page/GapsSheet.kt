@@ -62,7 +62,8 @@ import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.gradedAgainst
-import java.util.Locale
+import java.util.Locale
+import app.pokihelp.core.designsystem.Feedback
 
 internal const val GAPS_BUTTON = "Check gaps"
 internal const val GAPS_TITLE = "Gaps and fixes"
@@ -278,7 +279,7 @@ private fun FixRow(fix: GapFix, data: GameData, slots: List<TeamSlot>, onApply: 
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     ActionRow(
-        "Apply", onApply, spokenButton = applySpoken(fix),
+        "Apply", onApply, spokenButton = applySpoken(fix), feedback = Feedback.Success,
         below = { OneLineText(fix.why, Modifier.fillMaxWidth(), style = t.caption, color = muted) },
     ) {
         FixSprite(data, slots.getOrNull(fix.change.slot))
