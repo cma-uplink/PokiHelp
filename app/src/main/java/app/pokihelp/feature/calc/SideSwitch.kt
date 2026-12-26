@@ -4,6 +4,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.unselectedInk
 import app.pokihelp.core.designsystem.components.SelectedNotch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +80,9 @@ internal fun sideTileSpoken(side: CalcSide, name: String, item: String, nature: 
     "${if (side == CalcSide.ATTACKER) "Attacker" else "Defender"}, $name, $item, $nature"
 
 internal const val SIDE_EDITING = "Editing"
+
+/** The hint inside the side tile that is not open. */
+internal const val SIDE_HINT = "Tap to edit"
 
 /** 40dp sprite on a normal tile, 32dp when the tile is under 150dp wide. */
 internal fun sideSpriteDp(tileWidthDp: Float): Float = if (tileWidthDp >= 150f) 40f else 32f
@@ -208,8 +212,8 @@ private fun SideTile(
     val dense = LocalDenseTokens.current.rowMin
     val minHeight = if (dense < 48.dp) dense else 60.dp
     // Wave 3 (items 9, 17a): the open side wears the app's one selection look, the ink fill with the corner notch (cream by night),
-    // like a segmented control; the other stays on the raised fill. No tags on the border any more, so nothing can collide with
-    // the eyebrow at large text; TalkBack still says "Editing" for the open side.
+    // like a segmented control; the other stays on the raised fill with "Tap to edit" under its name. No tags on the border any
+    // more, so nothing can collide with the eyebrow at large text; TalkBack still says "Editing" for the open side.
     val pick = MaterialTheme.selection
     Box(modifier) {
     PixelSurface(
@@ -231,6 +235,9 @@ private fun SideTile(
             Text(if (attacker) "ATTACKER" else "DEFENDER", m, style = MaterialTheme.pokiType.eyebrow, color = eyebrowInk, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
         val shownName: @Composable (Modifier) -> Unit = { m -> FitText(name, MaterialTheme.pokiType.body, m, fontWeight = FontWeight.SemiBold) }
+        // The other side's hint under its name (wave 3 follow-up): one line in the body face, shrinking, then "…"; the open side has none.
+        val hintInk = unselectedInk(c.onSurface, MaterialTheme.pokiColors.raisedFill)
+        val hint: @Composable () -> Unit = { if (!selected) FitText(SIDE_HINT, MaterialTheme.pokiType.body, color = hintInk) }
         val spriteSlot: @Composable () -> Unit = {
             SpriteSlot(view.species.spriteId, view.species.types.first(), sprite, shiny = shownShiny(side, s), contentDescription = null)
         }
@@ -243,13 +250,17 @@ private fun SideTile(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 spriteSlot()
-                shownName(Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    shownName(Modifier)
+                    hint()
+                }
             }
         } else Row(content, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             spriteSlot()
             Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                 eyebrow(Modifier)
                 shownName(Modifier)
+                hint()
             }
             if (selected) PixelIcon(PixelIcons.chevronDown, null)
         }
