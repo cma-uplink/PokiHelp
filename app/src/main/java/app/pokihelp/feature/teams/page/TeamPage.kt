@@ -143,7 +143,6 @@ fun TeamPage(
     val reduced = rememberReducedMotion()
     val density = LocalDensity.current
     var compact by remember { mutableStateOf(false) }
-    var titleCut by remember { mutableStateOf(false) }
     // The header's two heights, measured as each is shown, so the shrink knows how much room it gives back.
     var fullHeight by remember { mutableIntStateOf(0) }
     var compactHeight by remember { mutableIntStateOf(0) }
@@ -173,13 +172,12 @@ fun TeamPage(
 
     // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
     if ((sheet != PageSheet.POKEMON || state.slots[slot].species == null) && foeSet == null) Column(modifier.fillMaxSize()) {
-        TeamBar(state.team.name, nav.onBack, { titleCut = it }) {
+        TeamBar(state.team.name, nav.onBack, {}) { // owner 2026-12-26: no second full-name line (no wasted space)
             // A6: while the header is shrunk, Undo sits at the end of the mini strip instead.
             if (!compact) TeamUndo(canUndo, actions::onUndo)
             PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp), boxed = false)
         }
         // The bar's title ends in an ellipsis when long; the whole name goes right under it, as plain text (the bar already speaks it).
-        fullNameLine(state.team.name, titleCut)?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.pokiType.cardTitle) }
         // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
         if (saveFailed) NoteRow("Couldn't save. Retrying… Keep ${AppIdentity.APP_NAME} open, or your latest changes may be lost.", Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm))
         // The pinned header: the six, then the tabs; it shrinks when the page scrolls and grows back at the top.
@@ -315,7 +313,6 @@ internal fun TeamUndo(canUndo: Boolean, onUndo: () -> Unit) = Box(
 internal fun undoAlpha(canUndo: Boolean): Float = if (canUndo) 1f else 0.38f
 
 /** The whole name, shown under the bar only when the bar had to cut it. */
-internal fun fullNameLine(name: String, titleCut: Boolean): String? = if (titleCut) teamTitle(name) else null
 
 /** Back, the team's name and [actions]; also the bar of the page's loading and error states. */
 @Composable
