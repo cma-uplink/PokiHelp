@@ -13,7 +13,7 @@ class SettingsEverythingPlacedTest {
         for (s in listOf(
             "Appearance", "Theme", "Default format", "Doubles", "Singles", "Reduce motion", "Off: animations on. On: no bobbing, count-up or slides",
             "Haptics", "Short taps when you press, switch or pick", "Sounds", "8-bit blips. Follows silent mode", "Mascot", "MASCOT_ROW_SUBTITLE",
-            "Offline pictures", "Download now", "status.text", "status.note", "PixelIcons.check", "PixelIcons.download", "PixelIcons.clock",
+            "Offline pictures", "Download now", "status.text", "status.note", "StatusMark(StatusTone.GOOD)", "PixelIcons.download", "PixelIcons.clock",
             "Pro mode", "Denser screens with more numbers. Text and buttons keep their size.",
             "Data version", "Check data", "Checking\u2026", "Check for data update",
             "About", " by 14bit", "aboutLine(", "Updates are only available in release builds", "Check app", "Check for app update",

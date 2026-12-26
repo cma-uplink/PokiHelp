@@ -1,5 +1,7 @@
 package app.pokihelp.feature.firstrun
 
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +25,6 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectableGroup
@@ -38,7 +39,6 @@ import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.labelsFitPixel
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.ui.FORMAT_TOGGLE
@@ -81,22 +81,26 @@ internal fun FirstRunColumn(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** One full-width choice: raised tile, ink edge and a "Selected" word when chosen (never gold: Continue is the one gold action). */
+/**
+ * One full-width choice: a raised tile, and when chosen the selection's ink fill with its corner notch (wave 3 item 9, the app's
+ * one selected look; never gold: Continue is the one gold action).
+ */
 @Composable
 private fun FormatChoice(label: String, spoken: String, selected: Boolean, groupPixel: Boolean, onClick: () -> Unit) {
+    val pick = MaterialTheme.selection
     PixelSurface(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { role = Role.RadioButton; this.selected = selected; contentDescription = spoken },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = PixelShapes.c4, color = if (selected) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (selected) pick.content else MaterialTheme.colorScheme.onSurface,
         shadow = 2.dp, onClick = onClick, role = null,
     ) {
+        if (selected) SelectedNotch(pick.notch)
         // Centred in the surface: the row is often taller (48 dp minimum) than its text.
         Row(
             Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(horizontal = Rhythm.block, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel))
-            if (selected) Text("Selected", style = MaterialTheme.pokiType.caption)
         }
-        if (selected) Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onSurface, shape = PixelShapes.c4))
     }
 }

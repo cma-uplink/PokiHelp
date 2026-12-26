@@ -118,6 +118,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.core.designsystem.components.StatusGlyphs
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.feature.ranked.headerText
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -367,12 +368,12 @@ private fun YourTeamCard(
                     Box(Modifier.heightIn(min = LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.7f else 0.5f).height(14.dp), PixelShapes.c2) }
                 }
                 glance.attention.isEmpty() -> Row(Modifier.heightIn(min = LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    PixelIcon(PixelIcons.check, null)
+                    app.pokihelp.feature.datastatus.StatusMark(StatusTone.GOOD)
                     Text(glance.fine, style = MaterialTheme.pokiType.body)
                 }
                 else -> glance.attention.forEachIndexed { i, a ->
                     if (i > 0) PixelDivider()
-                    LinkLine(a.text, PixelIcons.warn, { onOpen(a.route) }, MaterialTheme.pokiColors.warning)
+                    LinkLine(a.text, StatusGlyphs.watch, { onOpen(a.route) }, MaterialTheme.pokiColors.warning) // wave 3 item 7: amber "!", not the gold triangle
                 }
             }
         },
