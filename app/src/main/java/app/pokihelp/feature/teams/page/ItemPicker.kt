@@ -48,7 +48,8 @@ import androidx.compose.ui.semantics.semantics
  * The team editor's item picker (spec 29, B29): [FOR_THIS_SLOT] first (the held item, then this Pokémon's top three by share),
  * [ALSO_USED], then groups (Choice, Berries, Boosts, Stones, Defensive, Utility), then what Champions lacks. The shares say whose
  * they are under each used group's header ("Share of its sets · live", A10); the source's credit ends the list, once (A4/A8). Search reads names, then descriptions. [held] names the teammate
- * that already holds an item (Item Clause): the row still picks. [items] is the slot's own list, so only its own Mega Stones show.
+ * that already holds an item (Item Clause): its row says a tap moves it, and the caller confirms the move first ([ItemMove]).
+ * [items] is the slot's own list, so only its own Mega Stones show.
  */
 @Composable
 internal fun SetItemSheet(
@@ -84,24 +85,39 @@ internal fun SetItemSheet(
             if (!available) NotInChampionsNote(muted)
             // The whole description wraps: it is how the player tells items apart.
             if (item.desc.isNotEmpty()) Text(item.desc, style = t.body, color = muted)
-            // Wave 3, items 7 and 8: the amber "!", one line ("Held by …" shrinks, then ends in "…") and "Item Clause" as a small tag.
-            if (mate != null) Row(
-                Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Held by $mate. Item Clause" },
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ToneGlyph(StatusTone.WARN)
-                FitText("Held by $mate", t.body, Modifier.weight(1f, fill = false))
-                Text(
-                    ITEM_CLAUSE, Modifier.pixelBorder(width = 1.dp, color = muted, shape = PixelShapes.c2).padding(horizontal = 4.dp, vertical = 1.dp),
-                    style = t.caption, color = muted, maxLines = 1, softWrap = false,
-                )
-            }
+            // Wave 3, items 7 and 8: the amber "!" and one line that shrinks, then ends in "…". A tap moves the item here after a
+            // confirm that explains the Item Clause (owner, 2026-12-26), so the line says what the tap does.
+            if (mate != null) HeldByLine(mate, muted)
         }
     }
 }
 
-/** The tag after "Held by …": a teammate holds this item, and the rules allow one of each. */
-internal const val ITEM_CLAUSE = "Item Clause"
+/**
+ * The amber "!", [heldByLine] and the small [MOVE_TAG] on one line: the name part shrinks to the floor, then ends in "…", so the
+ * tag that says what a tap does always shows. Read as [heldBySpoken].
+ */
+@Composable
+internal fun HeldByLine(mate: String, muted: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Row(
+    Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = heldBySpoken(mate) },
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    val t = MaterialTheme.pokiType
+    ToneGlyph(StatusTone.WARN)
+    FitText(heldByLine(mate), t.body, Modifier.weight(1f, fill = false))
+    Text(
+        MOVE_TAG, Modifier.pixelBorder(width = 1.dp, color = muted, shape = PixelShapes.c2).padding(horizontal = 4.dp, vertical = 1.dp),
+        style = t.caption, color = muted, maxLines = 1, softWrap = false,
+    )
+}
+
+/** The line on a row whose item a teammate holds (Item Clause allows one of each). */
+internal fun heldByLine(mate: String) = "Held by $mate"
+
+/** The tag after [heldByLine]: a tap moves the item here, after a confirm. */
+internal const val MOVE_TAG = "Move"
+
+/** [heldByLine] for TalkBack, with the rule named. */
+internal fun heldBySpoken(mate: String) = "Held by $mate. Item Clause: tap to move it to this Pokémon"
 
 @Composable
 internal fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
@@ -112,7 +128,7 @@ internal fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) 
             PickerSheetBody(PickerControls("", {}, "Search ${items.size} items"), sections, { it.id }, "No item matches") { item ->
                 PickRow(item.id == "lifeorb", {}, minHeight = 72.dp, leading = { ItemTile(item.id, null) }, trailing = { Text("63%", style = MaterialTheme.pokiType.numberMid, color = valueInk(item.id == "lifeorb")) }) { muted ->
                     Text(item.name, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
-                    Text("Held by Incineroar · Item Clause", style = MaterialTheme.pokiType.body, color = muted)
+                    HeldByLine("Incineroar", muted)
                 }
             }
         }
