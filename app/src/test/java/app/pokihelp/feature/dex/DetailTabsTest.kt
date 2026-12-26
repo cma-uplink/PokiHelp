@@ -17,8 +17,8 @@ class DetailTabsTest {
     }
 
     @Test fun theTopShareRowIsBigger() {
-        assertEquals(ShareRowStyle(48.dp, 12.dp, true), shareRowStyle(top = true))
-        assertEquals(ShareRowStyle(36.dp, 8.dp, false), shareRowStyle(top = false))
+        assertEquals(ShareRowStyle(40.dp, 12.dp, true), shareRowStyle(top = true))
+        assertEquals(ShareRowStyle(32.dp, 8.dp, false), shareRowStyle(top = false))
     }
 
     @Test fun moveFiltersCountTypeAndCategories() {
