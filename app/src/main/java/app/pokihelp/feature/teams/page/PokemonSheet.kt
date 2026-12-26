@@ -171,14 +171,14 @@ internal fun PokemonSheet(
 internal fun SlotEditorPage(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
-    doubles: Boolean = true, brain: TeamBrain? = null,
+    doubles: Boolean = true, brain: TeamBrain? = null, own: Boolean = true,
 ) {
     BackHandler(onBack = onDismiss)
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding(),
     ) {
-        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own = true, doubles = doubles, brain = brain, page = true)
+        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own = own, doubles = doubles, brain = brain, page = true)
     }
 }
 

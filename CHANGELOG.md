@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.37.1
+
+- Damage tab: Change set opens the foe's set as a full page with a back arrow, like your own Pokémon's editor.
+
 ## 0.37.0
 
 - A cleaner look across every screen, from a full design review. Gold now marks only the one main button; a selected tab, chip or option is dark with a small corner mark (light at night).

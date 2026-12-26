@@ -166,12 +166,13 @@ fun TeamPage(
     }
     var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // above the fade, so another tab's visit keeps them
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
+    var foeSet by remember { mutableStateOf<Foe?>(null) } // the Damage tab's foe set, open as a full page
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
     // A9: an empty team has nothing to analyse, so it shows no tabs, only the ways to start.
     val empty = teamIsEmpty(state.slots.map { it.species?.id })
 
     // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
-    if (sheet != PageSheet.POKEMON || state.slots[slot].species == null) Column(modifier.fillMaxSize()) {
+    if ((sheet != PageSheet.POKEMON || state.slots[slot].species == null) && foeSet == null) Column(modifier.fillMaxSize()) {
         TeamBar(state.team.name, nav.onBack, { titleCut = it }) {
             // A6: while the header is shrunk, Undo sits at the end of the mini strip instead.
             if (!compact) TeamUndo(canUndo, actions::onUndo)
@@ -208,12 +209,14 @@ fun TeamPage(
                         onAround = if (data != null) { { sheet = PageSheet.AROUND } } else null,
                         onBestSix = { nav.onOpenTool(Routes.bestSix()) },
                     )
-                    else OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches) { speedSwitches = it }
+                    else OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches, { foeSet = it }) { speedSwitches = it }
                 }
             }
         }
     }
 
+    // The foe's set from the Damage tab: a page in the team page's place, like the slot editor (the owner, 2026-12-26).
+    foeSet?.let { f -> if (data != null) FoeSetPage(f, data, state, mostUsed, nav, damage.onFoeSet) { foeSet = null } }
     val close = { sheet = null }
     val brain = analysis?.input?.brain
     when (sheet) {
@@ -328,7 +331,7 @@ internal fun TeamBar(name: String, onBack: () -> Unit, onTitleCut: (Boolean) -> 
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
-    speedSwitches: SpeedSwitches, onSpeedSwitches: (SpeedSwitches) -> Unit,
+    speedSwitches: SpeedSwitches, onOpenFoeSet: (Foe) -> Unit, onSpeedSwitches: (SpeedSwitches) -> Unit,
 ) {
     val updating = analysis != null && tab in analysis.pending
     // The foes the rows are about: Threats and Speed place the "vs Top 20" chip in their own card (B22); Damage opens the same
@@ -358,7 +361,7 @@ private fun OpenTab(
             }
             TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating, against) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, onSpeedSwitches, against) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet)
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet, onOpenFoeSet)
         }
     }
 }
