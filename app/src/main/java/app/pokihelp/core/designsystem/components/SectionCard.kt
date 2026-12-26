@@ -51,7 +51,7 @@ fun SectionCard(
     }
 }
 
-/** A card's header: the eyebrow on the left, [actions] on the right, at least 40dp tall. */
+/** A card's header: the eyebrow on the left, [actions] on the right; as tall as its tallest piece (no empty band round an eyebrow). */
 @Composable
 fun CardHeader(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) =
     HeaderRow(title, null, modifier, actions)
@@ -61,7 +61,8 @@ fun CardHeader(title: String, modifier: Modifier = Modifier, actions: @Composabl
 @Composable
 private fun HeaderRow(title: String?, icon: IconMeaning?, modifier: Modifier, actions: (@Composable RowScope.() -> Unit)?) {
     FlowRow(
-        modifier.fillMaxWidth().heightIn(min = 40.dp), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.Center,
+        // Owner rule (2026-12-26): no empty band above and below a lone eyebrow; actions bring their own 48dp height.
+        modifier.fillMaxWidth().heightIn(min = 20.dp), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.Center,
         horizontalArrangement = if (title != null) Arrangement.SpaceBetween else Arrangement.End,
     ) {
         if (title != null) Row(

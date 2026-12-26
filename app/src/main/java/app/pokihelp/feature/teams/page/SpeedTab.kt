@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
@@ -100,12 +103,11 @@ internal fun SpeedTab(
     SectionHeader("Level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))
     part.members.forEach { m ->
         PixelCard(onClick = { onEdit(m.slot) }, chevron = true) {
+            // One line: sprite, name, and the Stat Points at its end (was a second line under the name; owner rule, 2026-12-26).
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(m.species.spriteId, m.species.types.first(), Dense.listSprite, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(breakAfterHyphen(displayName(m.species)), Modifier.realName(displayName(m.species)), style = MaterialTheme.pokiType.cardTitle)
-                    Text("${m.sp.total} of $maxSp Stat Points", style = MaterialTheme.pokiType.body, color = muted)
-                }
+                SpriteSlot(m.species.spriteId, m.species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
+                Text(breakAfterHyphen(displayName(m.species)), Modifier.weight(1f).realName(displayName(m.species)), style = MaterialTheme.pokiType.cardTitle)
+                Text("${m.sp.total} of $maxSp SP", Modifier.semantics { contentDescription = "${m.sp.total} of $maxSp Stat Points" }, style = MaterialTheme.pokiType.numberDense, color = muted, maxLines = 1, softWrap = false)
             }
             StatGrid(m.stats, m.build.nature, m.sp)
             NatureLine(m)
@@ -186,14 +188,11 @@ private fun Switches(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) 
 
 private fun Modifier.spoken(words: String) = semantics { contentDescription = words }
 
-/** A muted label column, then the chips; every label is as wide, so the chips line up. */
-@OptIn(ExperimentalLayoutApi::class)
+/** A muted label column, then the chips on one line that scrolls sideways (never wrapped); every label is as wide, so the chips line up. */
 @Composable
-private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.widthIn(min = 52.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }
+private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.widthIn(min = 52.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) { chips() }
 }
 
 /** The line under a speed row's name: "Yours" or "Foe", then what the Speed rests on. */
@@ -221,7 +220,7 @@ internal fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit, onTap: (() -> Unit
                 if (onTap != null) { role = Role.Button; onClick("Explain ${displayName(species)}") { onTap(); true } }
                 else if (slot != null) { role = Role.Button; onClick("Edit ${displayName(species)}") { onEdit(slot); true } }
             }
-            .heightIn(min = 56.dp).padding(vertical = Spacing.xs),
+            .heightIn(min = 48.dp).padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = LocalSlotShiny.current(slot), contentDescription = null)

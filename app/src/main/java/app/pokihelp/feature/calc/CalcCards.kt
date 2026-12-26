@@ -165,12 +165,12 @@ internal fun NaturePicker(nature: Nature, fit: NatureFit, modifier: Modifier = M
 
 /** Item field that opens the shared item sheet. A Mega holds its stone: the field shows it, locked, and does not open. */
 @Composable
-internal fun ItemPicker(view: SideView, item: String?, items: List<Item>, modifier: Modifier = Modifier, onPick: (String?) -> Unit) {
+internal fun ItemPicker(view: SideView, item: String?, items: List<Item>, modifier: Modifier = Modifier, paired: Boolean = false, onPick: (String?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val mega = view.species.isMega
     Column(modifier) {
         // A Mega's own types are its stone's colours.
-        CalcItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, enabled = !mega)
+        CalcItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, enabled = !mega, paired = paired)
         if (mega) Text("Megas hold their stone", Modifier.padding(start = 12.dp, top = 2.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (open && !mega) ItemSheet(items, item, emptyMap(), { onPick(it); open = false }, { open = false })
@@ -226,9 +226,9 @@ internal fun HitChips(hits: Int?, onPick: (Int?) -> Unit) {
 
 /** Ability field that opens the calc's ability sheet: the species' own, the rest behind "Show all abilities". */
 @Composable
-internal fun AbilityPicker(view: SideView, all: List<Ability>, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
+internal fun AbilityPicker(view: SideView, all: List<Ability>, modifier: Modifier = Modifier, paired: Boolean = false, onPick: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    CalcAbilityField(view.ability, { open = true }, modifier)
+    CalcAbilityField(view.ability, { open = true }, modifier, paired)
     if (open) CalcAbilitySheet(all, view.abilities, view.ability.id, { onPick(it); open = false }, { open = false })
 }
 

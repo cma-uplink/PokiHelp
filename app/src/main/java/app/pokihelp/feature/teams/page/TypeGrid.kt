@@ -62,7 +62,7 @@ private fun cardName(t: PokiTypography) = t.body.copy(fontWeight = FontWeight.Me
 /** "All types" and the tab's "?", which holds what the numbers and edges mean (wave 3 item 6: no legend paragraph on the page). */
 @Composable
 internal fun GridHeader(title: String, help: HelpTopic) = Row(
-    Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
     HelpButton(help, boxed = false)
@@ -84,7 +84,7 @@ private fun countColour(cell: GridCell): Color = when {
     else -> MaterialTheme.colorScheme.onSurface
 }
 
-/** All 18 tiles, [typeGridColumns] to a row; each tile is at least 56dp tall on its own, never stretched to its neighbour. */
+/** All 18 tiles, [typeGridColumns] to a row; each tile is at least 48dp tall on its own, never stretched to its neighbour. */
 @Composable
 internal fun TypeCountGrid(cells: List<GridCell>, onOpen: (String) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val columns = typeGridColumns(maxWidth.value, CELL_GAP.value)
@@ -107,8 +107,8 @@ private fun TypeCountTile(cell: GridCell, modifier: Modifier, onOpen: () -> Unit
         shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, border = edgeColour(cell.edge), onClick = onOpen,
     ) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 3.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TypeIcon(cell.type, size = 20.dp)

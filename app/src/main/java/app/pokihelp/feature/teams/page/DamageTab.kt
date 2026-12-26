@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -301,7 +300,7 @@ private fun ChangeSetRow(foe: Foe, value: String, onOpen: () -> Unit, onUndo: ()
 }
 
 /**
- * The conditions as one wrap of chips at the end, each for both sides: Critical hit, Helping Hand (Doubles), Weather and Terrain
+ * The conditions as one sideways line of chips at the end, each for both sides: Critical hit, Helping Hand (Doubles), Weather and Terrain
  * (each opens its list; "Turn 1" is what the abilities set), Trick Room, Reflect and Light Screen. A change works the numbers out again.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -312,7 +311,8 @@ private fun ConditionChips(now: Conditions, field: Field, doubles: Boolean, sett
         val weather = if (field.weather == Weather.NONE) "Weather" else enumLabel(field.weather)
         val terrain = if (field.terrain == Terrain.NONE) "Terrain" else "${enumLabel(field.terrain)} Terrain"
         val labels = listOfNotNull(CRIT, HELPING_HAND.takeIf { doubles }, weather, terrain, TRICK_ROOM, REFLECT, LIGHT_SCREEN)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        // One line that scrolls sideways, never a three-line wrap of chips (owner rule, 2026-12-26).
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             LabelGroup(labels) {
                 PixelFilterChip(CRIT, now.crit, { onChange(now.copy(crit = !now.crit)) }, leading = { FieldIcon(FieldIcons.crit) })
                 if (doubles) PixelFilterChip(HELPING_HAND, now.helpingHand, { onChange(now.copy(helpingHand = !now.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) })

@@ -56,9 +56,12 @@ private const val FIELD_GAP = 8f
 private const val FIELD_CHEVRON = 16f
 internal const val ITEM_ICON = 28f
 
-/** Width a field needs to show [valueDp] on one line: padding, the label (at least 52 dp), an optional [leadingDp] icon, the chevron. */
-internal fun fieldNeedDp(labelDp: Float, valueDp: Float, leadingDp: Float = 0f): Float =
-    FIELD_PAD + maxOf(labelDp, FIELD_LABEL_MIN) + FIELD_GAP + (if (leadingDp > 0f) leadingDp + FIELD_GAP else 0f) + valueDp + FIELD_GAP + FIELD_CHEVRON + FIELD_PAD
+/**
+ * Width a field needs to show [valueDp] on one line: padding, the label (at least [labelMinDp]: 52 dp, so stacked values line up;
+ * 0 for a paired field, whose label takes only its own width), an optional [leadingDp] icon, the chevron.
+ */
+internal fun fieldNeedDp(labelDp: Float, valueDp: Float, leadingDp: Float = 0f, labelMinDp: Float = FIELD_LABEL_MIN): Float =
+    FIELD_PAD + maxOf(labelDp, labelMinDp) + FIELD_GAP + (if (leadingDp > 0f) leadingDp + FIELD_GAP else 0f) + valueDp + FIELD_GAP + FIELD_CHEVRON + FIELD_PAD
 
 /** Room a field of [fieldDp] leaves for its value. */
 internal fun fieldValueRoomDp(fieldDp: Float, labelDp: Float, leadingDp: Float = 0f): Float = fieldDp - fieldNeedDp(labelDp, 0f, leadingDp)
@@ -99,9 +102,12 @@ internal fun FitText(text: String, style: TextStyle, modifier: Modifier = Modifi
     )
 }
 
-/** Label left, value beside it, chevron at the end; 48 dp tall at least. */
+/** Label left, value beside it, chevron at the end; 48 dp tall at least. [paired]: the label takes its own width, not the 52 dp column. */
 @Composable
-private fun CalcFieldFrame(label: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, value: @Composable (Color) -> Unit) {
+private fun CalcFieldFrame(
+    label: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, paired: Boolean = false,
+    value: @Composable (Color) -> Unit,
+) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
         modifier.fillMaxWidth().heightIn(min = Dense.rowMin), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp,
@@ -111,7 +117,7 @@ private fun CalcFieldFrame(label: String, onClick: () -> Unit, modifier: Modifie
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = FIELD_PAD.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FIELD_GAP.dp),
         ) {
-            PixelText(label, Modifier.widthIn(min = FIELD_LABEL_MIN.dp), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+            PixelText(label, Modifier.widthIn(min = if (paired) 0.dp else FIELD_LABEL_MIN.dp), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
             leading?.invoke()
             Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
             if (enabled) PixelIcon(PixelIcons.chevronDown, null)
@@ -121,15 +127,16 @@ private fun CalcFieldFrame(label: String, onClick: () -> Unit, modifier: Modifie
 
 /** "Item  [art] Life Orb ▾"; locked (a Mega's stone) it shows the item and does not open. */
 @Composable
-internal fun CalcItemField(itemId: String?, name: String, megaTypes: List<String>?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
-    CalcFieldFrame("Item", onClick, modifier, enabled, leading = itemId?.let { id -> { ItemTile(id, megaTypes, size = ITEM_ICON.dp) } }) { colour ->
+internal fun CalcItemField(
+    itemId: String?, name: String, megaTypes: List<String>?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, paired: Boolean = false,
+) = CalcFieldFrame("Item", onClick, modifier, enabled, leading = itemId?.let { id -> { ItemTile(id, megaTypes, size = ITEM_ICON.dp) } }, paired = paired) { colour ->
         FitText(name, MaterialTheme.pokiType.body, color = colour)
     }
 
 /** "Ability  Sand Veil ▾", with the not-in-Champions note under an ability the game does not have yet. */
 @Composable
-internal fun CalcAbilityField(ability: Ability, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    CalcFieldFrame("Ability", onClick, modifier) { colour ->
+internal fun CalcAbilityField(ability: Ability, onClick: () -> Unit, modifier: Modifier = Modifier, paired: Boolean = false) =
+    CalcFieldFrame("Ability", onClick, modifier, paired = paired) { colour ->
         Column {
             FitText(ability.name, MaterialTheme.pokiType.body, color = if (ability.champions) colour else MaterialTheme.colorScheme.onSurfaceVariant)
             if (!ability.champions) NotInChampionsNote()

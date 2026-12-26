@@ -255,7 +255,7 @@ private fun EmptySide(end: Boolean, modifier: Modifier) {
     }
 }
 
-/** Sprite and Change, then the name and small type chips; B's side is mirrored to the right edge. */
+/** Sprite and Change, then the name with its type symbols; B's side is mirrored to the right edge. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Side(s: Species, name: String, end: Boolean, onChange: () -> Unit, modifier: Modifier) {
@@ -269,12 +269,13 @@ private fun Side(s: Species, name: String, end: Boolean, onChange: () -> Unit, m
             PixelButton("Change", onChange, style = PixelButtonStyle.Secondary, spokenText = "Change $name")
             if (end) SpriteSlot(s.spriteId, s.types.first(), Sprites.row, contentDescription = null)
         }
-        Text(
-            breakAfterHyphen(name), Modifier.semantics { heading() }.realName(name), style = nameStyle(),
-            textAlign = if (end) TextAlign.End else TextAlign.Start,
-        )
+        // The name and its type symbols share one line, as in the list below (was two lines of full chips; owner rule, 2026-12-26).
         TypeChipFlow(gap = Spacing.xs, lineGap = Spacing.xs, align = align) {
-            s.types.forEach { TypeChip(it, size = ChipSize.Full) }
+            Text(
+                breakAfterHyphen(name), Modifier.semantics { heading() }.realName(name), style = nameStyle(),
+                textAlign = if (end) TextAlign.End else TextAlign.Start,
+            )
+            s.types.forEach { TypeChip(it, size = ChipSize.Symbol) }
         }
     }
 }

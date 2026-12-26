@@ -78,8 +78,9 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
         val density = LocalDensity.current
         val type = MaterialTheme.pokiType
         val floor = type.fieldFloor(type.body)
-        val itemNeed = fieldNeedDp(measurer.widthDp("Item", type.body, density), measurer.widthDp(view.itemName, floor, density), if (s.item != null) ITEM_ICON else 0f)
-        val abilityNeed = fieldNeedDp(measurer.widthDp("Ability", type.body, density), measurer.widthDp(view.ability.name, floor, density))
+        // Paired, a label takes only its own width (no 52 dp column to line values up), so Item and Ability share a row more often.
+        val itemNeed = fieldNeedDp(measurer.widthDp("Item", type.body, density), measurer.widthDp(view.itemName, floor, density), if (s.item != null) ITEM_ICON else 0f, labelMinDp = 0f)
+        val abilityNeed = fieldNeedDp(measurer.widthDp("Ability", type.body, density), measurer.widthDp(view.ability.name, floor, density), labelMinDp = 0f)
         val itemsPaired = fieldsPairFit(w, itemNeed, abilityNeed)
         val natureLabel = measurer.widthDp("Nature", type.body, density)
         val natureFloor = natureLineDp(measurer, s.nature, floor, density)
@@ -125,8 +126,8 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
             }
             FieldPair(
                 itemsPaired,
-                { m -> ItemPicker(view, s.item, state.items, m) { actions.onItem(side, it) } },
-                { m -> AbilityPicker(view, state.allAbilities, m) { actions.onAbility(side, it) } },
+                { m -> ItemPicker(view, s.item, state.items, m, paired = itemsPaired) { actions.onItem(side, it) } },
+                { m -> AbilityPicker(view, state.allAbilities, m, paired = itemsPaired) { actions.onAbility(side, it) } },
             )
             if (attacker) {
                 FieldPair(

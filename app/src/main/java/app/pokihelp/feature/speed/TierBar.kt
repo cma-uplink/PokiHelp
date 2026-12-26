@@ -56,7 +56,7 @@ internal fun tierHintShown(teamMode: Boolean): Boolean = !teamMode
 internal fun statCellsFit(viewportDp: Float, count: Int): Boolean = viewportDp / count >= 48f
 
 /**
- * Compare / Pick opponent, or Change / Adjust / Unpin while a Pokémon is pinned. Height is a minimum (72dp) and nothing in it
+ * Compare / Pick opponent, or Change / Adjust / Unpin while a Pokémon is pinned. Height is a minimum (64dp) and nothing in it
  * fills the height of a parent that only has a minimum, so it never takes over the screen.
  */
 @Composable
@@ -69,8 +69,8 @@ internal fun TiersBottomBar(state: SpeedUiState, onPick: () -> Unit, onAdjust: (
     Column(
         modifier.fillMaxWidth().imePadding().background(c.surfaceContainerLow)
             .drawBehind { drawRect(line, size = Size(size.width, 1.dp.toPx())) }
-            .heightIn(min = 72.dp).padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            .heightIn(min = 64.dp).padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 8.dp), // the 48dp buttons and 8dp air: no thick bar
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
         if (pinnedSp == null) {
             val team = state.inputs.teamMode
