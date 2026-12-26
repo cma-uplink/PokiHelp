@@ -32,8 +32,9 @@ class GoldIconTest {
 
     @Test fun theShinyTogglesSayWhenTheyAreSelected() {
         fun src(f: String) = File("src/main/java/app/pokihelp/$f").readText()
-        // The compact header toggle and the full header's chip are both the selection ink when on (A1), and so is My Pokémon's toggle.
-        assertEquals(2, Regex(Regex.escape("appIconVector(IconMeaning.Shiny, onSelection = shinyOn)")).findAll(src("feature/teams/page/SheetHeader.kt")).count())
+        // The full header's chip is the selection ink when on (A1), and so is My Pokémon's toggle. (Wave 3: the compact header
+        // no longer has a Shiny toggle; it waits at the top.)
+        assertEquals(1, Regex(Regex.escape("appIconVector(IconMeaning.Shiny, onSelection = shinyOn)")).findAll(src("feature/teams/page/SheetHeader.kt")).count())
         assertTrue("appIconVector(IconMeaning.Shiny, onSelection = entry.shiny)" in src("feature/collection/CollectionScreen.kt"))
     }
 }
