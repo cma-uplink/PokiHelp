@@ -96,7 +96,6 @@ import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.MoveSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
-import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.itemsForSlot
 import app.pokihelp.feature.teams.PickerField
@@ -360,18 +359,14 @@ internal fun ColumnScope.PokemonSheetContent(
             )
             PixelText("Before it Mega Evolves", style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (data != null) AbilityCards(view, form, usage, battleMoves, data, own) { actions.onAbility(index, it) }
-        else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
-            LabelGroup(pixel = false) { // the editor's option chips are all the body face (see MostUsedChips)
-                view.abilities.forEach { a ->
-                    val abilityShare = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
-                    PixelFilterChip(optionLabel(a.name, abilityShare), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
-                }
-            }
-        }
+        // Wave 4: one-tap chips, the chosen one's effect and share under them (a select row and sheet when they don't fit one row).
+        // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, and its line says so.
+        if (data != null) AbilityPart(view, form, usage, battleMoves, data, own) { actions.onAbility(index, it) }
+        else AbilityChooser(
+            view.abilities, slot.ability, used?.first?.abilities.orEmpty().associate { it.first.id to it.second }, null,
+            if (own) { id: String -> actions.onAbility(index, id) } else null,
+        )
         if (slot.ability == null) SlotNote("Pick an ability.")
-        // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked (the cards mark each one themselves).
-        if (data == null) view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
     }
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
@@ -488,8 +483,8 @@ internal fun ColumnScope.PokemonSheetContent(
         )
         Picker.NATURE -> if (data != null) SetNatureSheet(
             slot.nature, natureOrder(usage, roleOf(battleMoves, form, usage, doubles), trickRoomMember(state.team.slots, form, data)), usage,
-            { natureDeltas(form.baseStats, legalSp(data, slot.sp), slot.nature, it, state.rules.maxSpPerStat) }, { actions.onNature(index, it); close() }, close,
-            unused = unusedAttackStat(battleMoves),
+            // What each nature does to this Pokémon with its Stat Points (wave 4: the real numbers, never one line for all).
+            { natureEffect(form.baseStats, legalSp(data, slot.sp), it, state.rules.maxSpPerStat) }, { actions.onNature(index, it); close() }, close,
         ) else NatureSheet(slot.nature, { actions.onNature(index, it); close() }, close)
         Picker.MOVE -> if (data != null) {
             val teammates = state.slots.filterIndexed { i, v -> i != index && v.species != null }.map { v -> displayName(v.species!!) to v.slot.moves }

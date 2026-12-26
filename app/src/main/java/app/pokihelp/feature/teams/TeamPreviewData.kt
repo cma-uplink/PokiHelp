@@ -32,10 +32,10 @@ internal val previewTeamData = GameData(
         Move("protect", "Protect", "Normal", "Status", 0, null, 10, 4, "self", ""),
     ),
     abilities = listOf(
-        Ability("sandveil", "Sand Veil", ""), Ability("roughskin", "Rough Skin", ""),
-        Ability("blaze", "Blaze", ""), Ability("intimidate", "Intimidate", ""),
+        Ability("sandveil", "Sand Veil", "If Sandstorm is active, this Pokemon's evasiveness is 1.25×; immunity to Sandstorm."), Ability("roughskin", "Rough Skin", "Pokemon making contact with this Pokemon lose 1/8 of their max HP."),
+        Ability("blaze", "Blaze", "At 1/3 or less of its max HP, this Pokemon's offensive stat is 1.5× with Fire attacks."), Ability("intimidate", "Intimidate", "On switch-in, this Pokemon lowers the Attack of opponents by 1 stage."),
     ),
-    items = listOf(Item("lifeorb", "Life Orb", ""), Item("sitrusberry", "Sitrus Berry", "")),
+    items = listOf(Item("lifeorb", "Life Orb", "Holder's attacks do 1.3× damage, and it loses 1/10 its max HP after the attack."), Item("sitrusberry", "Sitrus Berry", "Restores 1/4 max HP when at 1/2 max HP or less. Single use.")),
     typeChart = mapOf(
         "Ice" to mapOf("Dragon" to 2.0, "Ground" to 2.0, "Fire" to 0.5),
         "Water" to mapOf("Ground" to 2.0, "Fire" to 2.0),
