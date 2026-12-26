@@ -58,24 +58,53 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.feature.pro.SourceLine
 
 /** "Weak", "Resists" or "Immune": the word beside a multiplier badge. */
 internal fun multiplierWord(m: Double): String = weaknessLabel(m).second
 
+/** B10: what the closed "Try a spread" row says it holds: nothing set yet, or the SP spent and the nature picked. */
+internal fun spreadSummary(spent: Int, maxTotal: Int, nature: Nature?): String = when {
+    spent == 0 && nature == null -> "SP and nature"
+    else -> listOfNotNull(if (spent > 0) "$spent of $maxTotal SP" else null, nature?.displayName).joinToString(" · ")
+}
+
+/** B10: "Try a spread  12 of 66 SP · Adamant  ▾", one 48 dp row that opens and closes the Stat Points section. */
+@Composable
+private fun TrySpreadRow(open: Boolean, summary: String, onToggle: () -> Unit) {
+    val t = MaterialTheme.pokiType
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .pixelClickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = onToggle)
+            .semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Try a spread", style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
+        OneLineText(summary, Modifier.weight(1f), style = t.body, color = ink, textAlign = TextAlign.End)
+        PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, tint = ink)
+    }
+}
+
 /**
  * Stats tab: level-50 values with bars, base column and the total, then the team slot editor's sections, each under a divider:
  * Stat Points (the SP spent and a "?" in the label, the stat picker, the slider, the nature field) and the abilities (D9).
+ * B10: the Stat Points section sits behind "Try a spread ▾", closed by default; the stat block above shows what it changes.
  */
 @Composable
 internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAround: (() -> Unit)? = null, onOpenAbility: (String) -> Unit) {
     var natureOpen by rememberSaveable { mutableStateOf(false) }
+    var spreadOpen by rememberSaveable { mutableStateOf(false) }
     val t = MaterialTheme.pokiType
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-        // Build around (2026-12-25): the tab's first item, since the header's four icons leave no room for a fifth at 360 dp.
-        if (onBuildAround != null) PixelButton(
-            "Build a team around it", onBuildAround, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.teams,
-            maxLines = 1, shorter = listOf("Build around it"), spokenText = "Build a team around ${state.name}",
-        )
         StatBlock(state.stats)
         Column {
             PixelDivider()
@@ -87,20 +116,29 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
                 OneLineText("${state.bst}", Modifier.width(STAT_NUMBER_WIDTH), style = t.numberDense.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.End)
             }
         }
+        // Build around (2026-12-25), under the stats it is about (the audit: an answer before a control).
+        if (onBuildAround != null) PixelButton(
+            "Build a team around it", onBuildAround, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.teams,
+            maxLines = 1, shorter = listOf("Build around it"), spokenText = "Build a team around ${state.name}",
+        )
         PixelDivider()
-        // The editor's Stat Points section: the stat block above already shows each stat's SP part and its new value.
+        // B10: the editor's Stat Points section, behind one row; the stat block above already shows each stat's SP part and its new value.
         Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-            SectionLabel("Stat Points") {
-                Text(spSpent(state.maxSpTotal - state.spLeft, state.maxSpTotal), style = t.numberDense)
-                HelpButton(spHelp(state.maxSpPerStat, state.maxSpTotal), boxed = false)
+            TrySpreadRow(spreadOpen, spreadSummary(state.maxSpTotal - state.spLeft, state.maxSpTotal, state.inputs.picked ?: state.nature)) { spreadOpen = !spreadOpen }
+            if (spreadOpen) {
+                SectionLabel("Stat Points") {
+                    Text(spSpent(state.maxSpTotal - state.spLeft, state.maxSpTotal), style = t.numberDense)
+                    HelpButton(spHelp(state.maxSpPerStat, state.maxSpTotal), boxed = false)
+                }
+                // A compact segmented row; it splits into rows on its own when the width is short.
+                SegmentedControl(
+                    Stat.entries.map { it.short + statMark(it, state.inputs.plus, state.inputs.minus) }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
+                    contentDescriptions = Stat.entries.map(::statName),
+                )
+                SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, Modifier.heightIn(min = 48.dp), max = state.maxSpPerStat)
+                // B10: the field names itself, "Nature".
+                NatureField(state.inputs.picked ?: state.nature ?: Nature.SERIOUS, { natureOpen = true })
             }
-            // A compact segmented row; it splits into rows on its own when the width is short.
-            SegmentedControl(
-                Stat.entries.map { it.short + statMark(it, state.inputs.plus, state.inputs.minus) }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
-                contentDescriptions = Stat.entries.map(::statName),
-            )
-            SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, Modifier.heightIn(min = 48.dp), max = state.maxSpPerStat)
-            NatureField(state.inputs.picked ?: state.nature ?: Nature.SERIOUS, { natureOpen = true }, bare = true)
         }
         AbilitiesTab(state.abilities, state.megaNotes, onOpenAbility)
     }
@@ -117,19 +155,56 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
  * abilities count only when every ability the species can have does it), the rows, then the counter finder's button.
  */
 @Composable
-internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String, onOpenCounters: () -> Unit) {
+internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String, onOpenCounters: () -> Unit, attackers: MetaAttackers? = null) {
+    // B12: a multiplier no type hits for (often ×4 and ×0) takes no row; the "?" still counts every type.
+    val shown = visibleMatchups(groups)
     // Measured outside the rows: every group shows symbols or none does (the chips get what the badge and word leave).
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-        val symbols = groupsShowSymbols(groups.map { it.second }, maxWidth - MATCHUP_CHIPS_INSET)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+        val symbols = groupsShowSymbols(shown.map { it.second }, maxWidth - MATCHUP_CHIPS_INSET)
         Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Column {
                 SectionLabel("Damage taken") { HelpButton(matchupHelp(groups, name), boxed = false) }
-                groups.forEach { (m, types) -> MatchupRow(m, types, symbols) } // each row ends in its own divider
+                if (shown.isEmpty()) Text("Every type hits $name for ×1.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
+                shown.forEach { (m, types) -> MatchupRow(m, types, symbols) } // each row ends in its own divider
             }
+            // B12: who in the meta hits it hard (usage ranks only), then the counter finder under that list.
+            if (attackers != null) MetaAttackersSection(attackers, name)
             PixelButton(
                 "Find counters", onOpenCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
                 icon = appIconVector(IconMeaning.Counters), spokenText = "Open counter finder",
             )
+            // A4: where the ranks come from, once, at the bottom of the tab.
+            if (attackers != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelDivider()
+                SourceLine(attackers.label, attackers.source, attackers.url)
+            }
+        }
+    }
+}
+
+/** B12: the groups that have a type in them; an empty multiplier row says nothing the "?" doesn't. */
+internal fun visibleMatchups(groups: List<Pair<Double, List<String>>>): List<Pair<Double, List<String>>> = groups.filter { it.second.isNotEmpty() }
+
+/** B12: "Top meta attackers": rank, sprite, name and the types of its own that hit for ×2 or more. Ranks only, never a share. */
+@Composable
+private fun MetaAttackersSection(attackers: MetaAttackers, name: String) {
+    val t = MaterialTheme.pokiType
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Column {
+        SectionLabel("Top meta attackers")
+        Text("Most used Pokémon with a type of their own that hits $name super-effectively.", Modifier.padding(bottom = 4.dp), style = t.body, color = ink)
+        if (attackers.list.isEmpty()) Text("None of the most used Pokémon does.", Modifier.padding(vertical = 8.dp), style = t.body)
+        attackers.list.forEach { a ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "${a.name}, usage rank ${a.rank}, hits with ${a.hits.joinToString(" and ")}" },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("#${a.rank}", Modifier.widthIn(min = 36.dp), style = t.numberDense, color = ink, maxLines = 1, softWrap = false)
+                SpriteSlot(a.spriteId, a.type, Sprites.inline, contentDescription = null)
+                OneLineText(a.name, Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.SemiBold))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { a.hits.forEach { TypeChip(it, size = ChipSize.Symbol) } }
+            }
+            PixelDivider()
         }
     }
 }

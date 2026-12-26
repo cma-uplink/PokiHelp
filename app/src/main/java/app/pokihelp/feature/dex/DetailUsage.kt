@@ -30,6 +30,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Rhythm
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -53,12 +60,18 @@ import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
 
-/** A Usage section, the team slot editor's look: a divider, then the label and its [content] (no card). Call it in a column spaced by [Rhythm.block]. */
+/**
+ * A Usage section, the team slot editor's look: a divider, then the label and its [content] (no card). Call it in a column spaced
+ * by [Rhythm.block]. A10: [tag] after the label says what the percents are a share of and where they come from.
+ */
 @Composable
-private fun UsageSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun UsageSection(title: String, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-        SectionLabel(title)
+        if (tag == null) SectionLabel(title)
+        else SectionLabel(title) {
+            OneLineText(tag, Modifier.widthIn(max = 230.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Column(content = content)
     }
 }
@@ -123,14 +136,15 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
         if (source == 1) TournamentUse(usage.tour, name)
         else {
             fun <T> List<T>.capped(card: UsageCard): List<T> = usageCap(card)?.let { take(it) } ?: this
+            val sets = shareHeaderTag(teammates = false, usage.shortSource)
             usageCardOrder().forEach { card ->
                 when (card) {
-                    UsageCard.ITEMS -> ShareCard("Items", e.items.capped(card), e.otherItems.takeIf { it > 0.001 }?.let { "Other items" to it })
-                    UsageCard.ABILITIES -> ShareCard("Abilities", e.abilities.capped(card))
-                    UsageCard.MOVES -> ShareCard("Moves", e.moves.capped(card))
+                    UsageCard.ITEMS -> ShareCard("Items", sets, e.items.capped(card), e.otherItems.takeIf { it > 0.001 }?.let { "Other items" to it })
+                    UsageCard.ABILITIES -> ShareCard("Abilities", sets, e.abilities.capped(card))
+                    UsageCard.MOVES -> ShareCard("Moves", sets, e.moves.capped(card))
                     UsageCard.TREND -> UsageTrend(e)
-                    UsageCard.SPREADS -> ShareCard("Spreads", e.spreads.capped(card), e.otherSpreads.takeIf { it > 0.001 }?.let { "Other spreads" to it })
-                    UsageCard.TEAMMATES -> ShareCard("Teammates", e.teammates.capped(card), sprites = true)
+                    UsageCard.SPREADS -> ShareCard("Spreads", sets, e.spreads.capped(card), e.otherSpreads.takeIf { it > 0.001 }?.let { "Other spreads" to it })
+                    UsageCard.TEAMMATES -> ShareCard("Teammates", shareHeaderTag(teammates = true, usage.shortSource), e.teammates.capped(card), sprites = true)
                 }
             }
         }
@@ -165,12 +179,29 @@ private fun UsageTrend(e: UsageEntry) {
     }
 }
 
+/** One Usage section of shares. B11: the top [USAGE_TOP_ROWS] rows, then "Show all N ›" opens the rest (and the "Other" row) in place. */
 @Composable
-private fun ShareCard(title: String, lines: List<ShareLine>, other: Pair<String, Double>? = null, sprites: Boolean = false) {
+private fun ShareCard(title: String, tag: String, lines: List<ShareLine>, other: Pair<String, Double>? = null, sprites: Boolean = false) {
     if (lines.isEmpty()) return
-    UsageSection(title) {
-        lines.forEachIndexed { i, l -> UsageShareRow(l.label, l.p, top = i == 0, spriteId = l.spriteId.takeIf { sprites }, type = l.type) }
-        other?.let { (label, p) -> UsageShareRow(label, p, top = false) }
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    val total = lines.size + if (other != null) 1 else 0
+    UsageSection(title, tag) {
+        usageRowsShown(lines, open).forEachIndexed { i, l -> UsageShareRow(l.label, l.p, top = i == 0, spriteId = l.spriteId.takeIf { sprites }, type = l.type) }
+        if (open || total <= USAGE_TOP_ROWS) other?.let { (label, p) -> UsageShareRow(label, p, top = false) }
+        if (!open) showAllText(total)?.let { ShowAllRow(it, "Show all $total ${title.lowercase()}") { open = true } }
+    }
+}
+
+/** B11's opener: "Show all 7 ›", a 48 dp text row. */
+@Composable
+private fun ShowAllRow(text: String, spoken: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = spoken; role = Role.Button },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(text, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold), color = c.onSurface, maxLines = 1)
+        PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
     }
 }
 

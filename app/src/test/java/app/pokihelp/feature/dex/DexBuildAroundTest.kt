@@ -12,8 +12,8 @@ class DexBuildAroundTest {
     private val shell = File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
 
     @Test fun statsTabStartsWithBuildAround() {
-        val body = tabs.substringAfter("internal fun StatsTab(").substringBefore("StatBlock(state.stats)")
-        // The button is the tab's first item: nothing drawn above it but the column itself.
+        val body = tabs.substringAfter("internal fun StatsTab(").substringAfter("StatBlock(state.stats)").substringBefore("TrySpreadRow(")
+        // The button sits under the stats and their total, above the spread editor (UX wave: an answer before a control).
         assertTrue(body, "\"Build a team around it\"" in body)
         assertTrue(body, "PixelIcons.teams" in body)
         assertTrue(body, "PixelButtonStyle.Secondary" in body)

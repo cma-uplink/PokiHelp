@@ -67,6 +67,12 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.MoveCategoryTile
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.feature.pro.SourceLine
 
 /** The filters that are on: the type (0 or 1) and each picked category. */
 internal fun moveFilterCount(state: DetailUiState): Int = (if (state.inputs.moveType != null) 1 else 0) + state.inputs.categories.size + state.inputs.kinds.size
@@ -86,19 +92,90 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
         return
     }
     item(contentType = "moveFilters") { SideInsets(tabItem) { MoveFilters(state, actions) } }
-    item(contentType = "moveHeads") { SideInsets(tabItem) { MoveListHeader(Modifier.padding(horizontal = 16.dp).heightIn(min = 24.dp)) } }
-    if (state.shownMoves.isEmpty()) item(contentType = "empty") { SideInsets(tabItem) { EmptyState(BittoPose.NoResults, "No moves match", "Clear a filter to see more moves.") } }
+    item(contentType = "moveHeads") { SideInsets(tabItem) { MoveHeads(Modifier.padding(horizontal = 16.dp)) } }
+    if (state.shownMoves.isEmpty()) item(contentType = "empty") {
+        SideInsets(tabItem) { EmptyState(BittoPose.NoResults, "No moves match", if (state.inputs.moveQuery.isNotBlank()) "Check the spelling or clear the search." else "Clear a filter to see more moves.") }
+    }
     items(state.shownMoves, key = { it.id }, contentType = { "move" }) { m ->
         SideInsets(tabItem) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onOpen(m.id) })
+                // B13: a move its usage sets carry most gets a "Common" tag under its name.
+                if (m.id in state.commonMoves) CommonTag()
                 PixelDivider()
+            }
+        }
+    }
+    // A4: the "Common" tags come from usage numbers: their source, once, at the bottom of the tab.
+    val usage = state.usage
+    if (state.commonMoves.isNotEmpty() && usage != null) item(contentType = "movesSource") {
+        SideInsets(tabItem) { SourceLine(usage.label, usage.source, usage.url, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
+    }
+}
+
+/** What a move row's start takes before the name: the 32 dp category tile and the row's 12 dp gap (MoveRow). */
+private val MOVE_NAME_START = 44.dp
+
+/** B13's tag under a common move's name: "Common", small and muted. */
+@Composable
+private fun CommonTag() = Text(
+    "Common", Modifier.padding(start = MOVE_NAME_START, bottom = 6.dp).semantics { contentDescription = "Common in its sets" }
+        .background(MaterialTheme.colorScheme.surfaceVariant, PixelShapes.c2).padding(horizontal = 6.dp, vertical = 1.dp),
+    style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+)
+
+/**
+ * A3: the Moves list's column heads: "Cat" over the category tiles opens their legend (one badge set in both themes: sword
+ * Physical, wizard hat Special, scroll Status); BP / Acc / PP over the numbers.
+ */
+@Composable
+internal fun MoveHeads(modifier: Modifier = Modifier) {
+    var legend by rememberSaveable { mutableStateOf(false) }
+    val t = MaterialTheme.pokiType.caption
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the category key") { legend = true }
+                .semantics(mergeDescendants = true) { contentDescription = "Category key" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Cat", style = t, color = ink)
+            PixelIcon(PixelIcons.info, null, size = 14.dp, tint = ink)
+        }
+        MoveListHeader(Modifier.weight(1f))
+    }
+    if (legend) PixelBottomSheet({ legend = false }, title = "Move categories") {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CATEGORY_KEY.forEach { (cat, what) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MoveCategoryTile(cat)
+                    Column(Modifier.weight(1f)) {
+                        Text(cat, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
+                        Text(what, style = MaterialTheme.pokiType.body, color = ink)
+                    }
+                }
             }
         }
     }
 }
 
-/** The Filters button (one sheet for Type, Category and Kind) and what is on as removable chips. */
+/** The category key's lines, in badge order. */
+internal val CATEGORY_KEY = listOf(
+    "Physical" to "Sword. Hits with Attack against Defense.",
+    "Special" to "Wizard's hat. Hits with Sp. Atk against Sp. Def.",
+    "Status" to "Scroll. No damage: boosts, field effects and the like.",
+)
+
+/** B13: "Filters ▾" (with its count), "Sort: Power ▾" and the search, on one row when they fit. */
+internal fun moveFiltersText(n: Int): String = if (n == 0) "Filters" else "Filters: $n"
+
+internal fun moveSortText(sort: MoveSort): String = "Sort: ${sort.label}"
+
+/** The search needs 120 dp beside the two buttons; else it takes its own row above them. */
+internal fun moveControlsFit(availableDp: Float, filtersDp: Float, sortDp: Float, minSearchDp: Float = 120f, gapDp: Float = 8f): Boolean =
+    filtersDp + gapDp + sortDp + gapDp + minSearchDp <= availableDp
+
+/** B13: one row of Filters ▾ (one sheet for Type, Category and Kind), Sort ▾ and Search, then what is on as removable chips. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
@@ -107,11 +184,24 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
     val cats = MOVE_CATEGORIES.filter { it in state.inputs.categories }
     val kinds = MoveKind.entries.filter { it in state.inputs.kinds }
     val n = moveFilterCount(state)
+    val filtersDp = rememberDropButtonDp(listOf(moveFiltersText(9)))
+    val sortDp = rememberDropButtonDp(MoveSort.entries.map(::moveSortText))
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelButton(
-            if (n == 0) "Filters" else "Filters: $n", { sheet = "all" }, style = if (n == 0) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
-            icon = PixelIcons.plus, spokenText = if (n == 0) "Add a filter" else "Filters, $n on",
-        )
+        val filters: @Composable (Modifier) -> Unit = { m ->
+            DropButton(moveFiltersText(n), { sheet = "all" }, m, spoken = if (n == 0) "Filters. Add a filter" else "Filters, $n on", on = n > 0)
+        }
+        val sort: @Composable (Modifier) -> Unit = { m -> DropButton(moveSortText(state.inputs.moveSort), { sheet = "sort" }, m, spoken = "Sort by ${state.inputs.moveSort.spoken}. Change") }
+        val search: @Composable (Modifier) -> Unit = { m -> PixelSearchBar(state.inputs.moveQuery, actions::onMoveQuery, "Search moves", m) }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (moveControlsFit(maxWidth.value, filtersDp, sortDp)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                filters(Modifier)
+                sort(Modifier)
+                search(Modifier.weight(1f))
+            } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                search(Modifier)
+                ButtonPair(Modifier) { m -> filters(m); sort(m) }
+            }
+        }
         if (n > 0) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (type != null) MoveFilterChip(type) { actions.onMoveType(null) }
             cats.forEach { c -> MoveFilterChip(c) { actions.onMoveCategory(c) } }
@@ -127,6 +217,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
         "type" -> PickSheet("Move type", listOf(null to "All types") + state.moveTypes.map { it to it }, { it == type }, { sheet = null }, single = true) { actions.onMoveType(it); sheet = null }
         "category" -> PickSheet("Move category", MOVE_CATEGORIES.map { it to it }, { it in cats }, { sheet = null }, onPick = actions::onMoveCategory)
         "kind" -> PickSheet("Move kind", state.kindChips.map { (k, n) -> k to "${k.label} $n" }, { it in state.inputs.kinds }, { sheet = null }, onPick = actions::onMoveKind)
+        "sort" -> PickSheet("Sort moves", MoveSort.entries.map { it to it.label }, { it == state.inputs.moveSort }, { sheet = null }, single = true) { actions.onMoveSort(it); sheet = null }
     }
 }
 
