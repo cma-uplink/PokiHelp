@@ -185,7 +185,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 is BestSixState.Running -> Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelProgressBar(s.progress)
                     Text("Checking teams… ${(s.progress * 100).roundToInt()}%", style = MaterialTheme.pokiType.body)
-                    PixelButton("Cancel", vm::cancel, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+                    PixelButton("Cancel", vm::cancel, style = PixelButtonStyle.Secondary, icon = PixelIcons.close)
                 }
                 else -> {
                     if (s is BestSixState.Failed) BrainUnavailable()

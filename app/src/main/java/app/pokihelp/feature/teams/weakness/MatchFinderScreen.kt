@@ -266,7 +266,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, data: Game
                     LabelGroup(c.selected) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             c.selected.forEach { ty ->
-                                PixelFilterChip(ty, true, { vm.onToggle(ty) }, Modifier.semantics { contentDescription = "$ty. Remove" }, leading = { PixelIcon(PixelIcons.cross, null) })
+                                PixelFilterChip(ty, true, { vm.onToggle(ty) }, Modifier.semantics { contentDescription = "$ty. Remove" }, leading = { PixelIcon(PixelIcons.close, null) })
                             }
                         }
                     }

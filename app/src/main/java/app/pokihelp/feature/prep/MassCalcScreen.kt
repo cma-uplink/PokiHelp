@@ -283,7 +283,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                 // D. The order, and the verdict filter a summary count set.
                 if (hasRows) {
                     SegmentedControl(listOf("By usage", "By trouble"), if (byTrouble) 1 else 0, { byTrouble = it == 1 })
-                    only?.let { v -> PixelFilterChip(verdictFilterLabel(v), true, { onlyName = null }, leading = { PixelIcon(PixelIcons.cross, null) }) }
+                    only?.let { v -> PixelFilterChip(verdictFilterLabel(v), true, { onlyName = null }, leading = { PixelIcon(PixelIcons.close, null) }) }
                 }
                 // The threats' own line, always: source, date and credit (linked when live), and the other-regulation warning.
                 usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }

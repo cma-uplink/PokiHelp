@@ -147,7 +147,7 @@ internal fun DexActiveChips(filters: List<QueryFilter>, onRemoveQuery: (QueryFil
         if (chips.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LabelGroup(chips.map { it.label }) {
                 chips.forEach { c ->
-                    PixelFilterChip(c.label, true, c.remove, Modifier.asButton(c.spoken, c.remove), leading = { PixelIcon(PixelIcons.cross, null) })
+                    PixelFilterChip(c.label, true, c.remove, Modifier.asButton(c.spoken, c.remove), leading = { PixelIcon(PixelIcons.close, null) })
                 }
             }
         }

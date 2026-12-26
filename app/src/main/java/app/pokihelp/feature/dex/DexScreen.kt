@@ -346,8 +346,8 @@ fun DexContent(
             SheetAction("Stat", PixelIcons.plus, "Speed at least 100") { sheet = FilterKind.STAT },
             SheetAction("Move", PixelIcons.plus, "Pokémon that can learn it") { sheet = FilterKind.MOVE },
             SheetAction("Ability", PixelIcons.plus, "Pokémon that can have it") { sheet = FilterKind.ABILITY },
-            if (COLLECTION_READY) SheetAction(if (f.ownedOnly) "Show all Pokémon" else "Owned only", if (f.ownedOnly) PixelIcons.cross else PixelIcons.check, "The ones you marked in My Pokémon") { onOwnedOnly() } else null,
-            SheetAction(if (f.favouritesOnly) "Show all, not only favourites" else "Favourites only", if (f.favouritesOnly) PixelIcons.cross else PixelIcons.star, "The ones you starred") { onFavouritesOnly() },
+            if (COLLECTION_READY) SheetAction(if (f.ownedOnly) "Show all Pokémon" else "Owned only", if (f.ownedOnly) PixelIcons.close else PixelIcons.check, "The ones you marked in My Pokémon") { onOwnedOnly() } else null,
+            SheetAction(if (f.favouritesOnly) "Show all, not only favourites" else "Favourites only", if (f.favouritesOnly) PixelIcons.close else PixelIcons.star, "The ones you starred") { onFavouritesOnly() },
             if (WEAKNESS_READY) SheetAction("By matchup", IconMeaning.Matchup, "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
         )) { if (sheet == FilterKind.ALL) sheet = null }
         FilterKind.MOVE_FILTERS -> {

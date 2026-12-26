@@ -130,7 +130,7 @@ internal fun SummaryTab(
             }
             // Always secondary: Check gaps is the one gold action when there is one. While it runs, the same place stops it.
             val fitButton: @Composable (Modifier) -> Unit = { m ->
-                if (fitAll.running) PixelButton(FIT_ALL_CANCEL, fitAll::stop, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Stop fitting")
+                if (fitAll.running) PixelButton(FIT_ALL_CANCEL, fitAll::stop, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.close, spokenText = "Stop fitting")
                 else PixelButton(
                     FIT_ALL, { fitAll.start(brain!!, slots, { latest }) { fitted -> actions.onReplaceTeam(state.team.copy(slots = fitted)); feedback(Feedback.Success) } },
                     m, style = PixelButtonStyle.Secondary, icon = PixelIcons.star, spokenText = FIT_ALL_SPOKEN,

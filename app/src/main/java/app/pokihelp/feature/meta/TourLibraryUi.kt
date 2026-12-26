@@ -58,7 +58,7 @@ internal fun LibraryFilters(filter: TourFilter, data: GameData, onPick: (with: B
             val sp = data.speciesById[c.id]
             PixelFilterChip(c.label, true, { onRemove(c.id) }, leading = {
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PixelIcon(PixelIcons.cross, null)
+                    PixelIcon(PixelIcons.close, null)
                     if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 20.dp, contentDescription = null, peekable = false)
                 }
             })
