@@ -99,7 +99,6 @@ class UxTeamWaveTest {
     @Test fun againstReadsAsAChipAndAPickerRow() {
         assertEquals("vs Top 20", foesChipText(Foes.Top(List(20) { "garchomp" })))
         assertEquals("vs Rain Balance", foesChipText(Foes.Team("Rain Balance", emptyList())))
-        assertEquals("Against: Top 20", againstRowLabel(Foes.Top(List(20) { "garchomp" })))
         assertTrue(isFallsNote("falls first"))
         assertTrue(isFallsNote("may fall first"))
         assertFalse(isFallsNote("charges first"))
@@ -109,17 +108,15 @@ class UxTeamWaveTest {
         listOf("ThreatsTab.kt", "SpeedTab.kt", "DamageTab.kt").forEach { assertTrue(it, source(it).contains("FoesSource(part.foes)")) }
     }
 
-    // A4: Damage puts the bars before the folded set and conditions; Speed's conditions start closed and share Damage's row.
+    // A4, wave 4: Damage reads rows, summary, verdict, the attacks both ways, then the conditions; Speed's conditions start closed.
     @Test fun answersComeBeforeControls() {
         val damage = source("DamageTab.kt").substringAfter("internal fun DamageTab(")
-        val order = listOf("StatusBadge(verdictWord(duel)", "Attacks(\"", "ExpandHeader(SET_AND_CONDITIONS", "FoesSource(part.foes)").map { damage.indexOf(it) }
+        val order = listOf("MemberRow(", "FoeRow(", "damageSummary(", "ChangeSetRow(", "verdictLine(duel)", "MoveSection(", "ConditionChips(", "FoesSource(part.foes)")
+            .map { damage.indexOf(it) }
         assertTrue(order.toString(), order.all { it >= 0 } && order == order.sorted())
-        assertEquals("Sun, Grassy Terrain · Assault Vest", setAndConditionsSummary("Sun, Grassy Terrain", "Assault Vest"))
-        assertEquals("Assault Vest", setAndConditionsSummary("None", "Assault Vest"))
-        assertEquals("None", setAndConditionsSummary("None", null))
         val speed = source("SpeedTab.kt")
         assertTrue(speed.contains("var open by rememberSaveable { mutableStateOf(false) }"))
-        assertTrue(speed.contains("ConditionsField(") && damage.contains("ConditionsField("))
+        assertTrue(speed.contains("ConditionsField("))
     }
 
     // A9 + A7: the empty team and Undo.

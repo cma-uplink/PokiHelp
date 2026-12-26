@@ -54,7 +54,7 @@ private val SELF_KO_MOVES = setOf("explosion", "selfdestruct", "mistyexplosion",
  * The one that moves second acts with the HP it has left, so Eruption shrinks and Flail grows.
  * shortcut: that HP also stands for later turns, and nobody switches moves mid-duel; `core/domain/brain/Duel` (branch b6-plans) does both.
  */
-private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat, private val field: Field) {
+private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat, private val field: Field, trickRoom: Boolean = false) {
     private inner class Swing(val hit: Hit, val from: Fighter, val to: Fighter, val foeHits: Boolean) {
         val priority = priorityOf(hit.move, from.ability, 100.0, if (from.grounded) field.terrain else Terrain.NONE) // Grassy Glide: grounded users only
         /** HP the target has left on average after turn 1, in percent; a move that charges or fails has not hit yet. */
@@ -87,7 +87,7 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
 
     private val a = Fighter(mine)
     private val b = Fighter(theirs)
-    private val speed = CalcInputs(a.side, b.side, field).let { orderOf(sideSpeed(data, it, a.side, false), sideSpeed(data, it, b.side, false), reversed = false) }
+    private val speed = CalcInputs(a.side, b.side, field).let { orderOf(sideSpeed(data, it, a.side, false), sideSpeed(data, it, b.side, false), reversed = trickRoom) }
 
     private fun hits(from: Fighter, to: Fighter): List<Hit> =
         from.moves.map { moveHit(data, from.side, it, to.side, field) }.filter { it.damage.effectiveness > 0.0 }.sortedWith(STRONGEST)
@@ -138,7 +138,10 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
  * that HP when it changes the attack, 0 when its user falls first, else 100. [needs]: the weather or terrain a win depends on
  * ("Torkoal's Sun"); on Threats only these two bring any, on Damage [turn] may name a teammate. Worked out when asked: a list shows one pair of six.
  */
-class Judged(val bout: Bout, private val data: GameData, private val mineAs: Threat, private val foeAs: Threat, private val field: Field, private val turn: TurnOne = TurnOne.NONE) {
+class Judged(
+    val bout: Bout, private val data: GameData, private val mineAs: Threat, private val foeAs: Threat, private val field: Field, private val turn: TurnOne = TurnOne.NONE,
+    private val trickRoom: Boolean = false,
+) {
     private val me get() = mineAs.side
     private val foe get() = foeAs.side
     val mine: Hit? by lazy { hit(bout.mine, me, foe) }
@@ -148,7 +151,7 @@ class Judged(val bout: Bout, private val data: GameData, private val mineAs: Thr
 
     val needs: String? by lazy {
         val plain = field.copy(weather = Weather.NONE, terrain = Terrain.NONE)
-        if (bout.matchup != Matchup.WINS || plain == field || duelJudge.judge(data, mineAs, foeAs, plain).matchup == Matchup.WINS) null
+        if (bout.matchup != Matchup.WINS || plain == field || bout(data, mineAs, foeAs, plain, trickRoom).matchup == Matchup.WINS) null
         else listOfNotNull(
             field.weather.takeIf { it != Weather.NONE }?.let { w -> "${setBy(weatherWord(w)) ?: bringer { WEATHER_SETTERS[it] == w }}'s ${enumLabel(w)}" },
             field.terrain.takeIf { it != Terrain.NONE }?.let { t -> "${setBy(terrainWord(t)) ?: bringer { TERRAIN_SETTERS[it] == t }}'s ${enumLabel(t)} Terrain" },
@@ -172,12 +175,19 @@ fun groundedSide(data: GameData, side: Side): Boolean =
     side.item == "ironball" || "Flying" !in data.speciesById.getValue(side.speciesId).types &&
         abilityOf(side, data.speciesById.getValue(side.speciesId)) !in setOf("levitate", "eelevate") && side.item != "airballoon"
 
-/** The duel of [mine] and [theirs] in [field]; in Doubles a partner's Armor Tail and the like from [turn] guards each side ([guarded]). */
-fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: TurnOne = TurnOne.NONE): Judged {
+/**
+ * The duel of [mine] and [theirs] in [field]; in Doubles a partner's Armor Tail and the like from [turn] guards each side ([guarded]).
+ * [trickRoom]: the slower one moves first among equal priority (Damage's condition).
+ */
+fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: TurnOne = TurnOne.NONE, trickRoom: Boolean = false): Judged {
     val m = guarded(mine, turn, mine = true, doubles = field.doubles)
     val t = guarded(theirs, turn, mine = false, doubles = field.doubles)
-    return Judged(duelJudge.judge(data, m, t, field), data, m, t, field, turn)
+    return Judged(bout(data, m, t, field, trickRoom), data, m, t, field, turn, trickRoom)
 }
+
+/** [duelJudge]'s answer, or under Trick Room the same duel with the Speed order turned round. */
+private fun bout(data: GameData, mine: Threat, theirs: Threat, field: Field, trickRoom: Boolean): Bout =
+    if (trickRoom) MoveDuel(data, mine, theirs, field, trickRoom = true).bout() else duelJudge.judge(data, mine, theirs, field)
 
 /** [threat] beside the guard [turn] names for its side ([TurnOne.guardFor]), in Doubles: priority moves into it then fail. */
 fun guarded(threat: Threat, turn: TurnOne, mine: Boolean, doubles: Boolean): Threat {

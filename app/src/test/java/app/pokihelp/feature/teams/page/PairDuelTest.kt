@@ -195,19 +195,12 @@ class PairDuelTest {
         val g = duel(garchomp, sneasler)
         assertEquals("Garchomp wins: likely KO in 1 turn, Sneasler needs 2.", duelSentence(g))
         assertEquals("Sneasler is faster: 172 to 154 Speed.", speedSentence(g))
-        assertEquals("Wins", verdictWord(g))
+        assertEquals(StatusTone.GOOD, verdictLine(g).first)
         assertEquals(listOf("×2 super effective"), lineNotes(g.deals.first()))
         assertEquals(1 to 1, g.deals.first().fewest to g.deals.first().most)
         val mirror = duel(sneasler, sneasler)
         assertEquals("Speed tie at 172.", speedSentence(mirror))
-        assertEquals("Speed tie", verdictWord(mirror))
-    }
-
-    @Test fun theVerdictToneFollowsTheMatchup() {
-        assertEquals(StatusTone.GOOD, verdictTone(Matchup.WINS, false))
-        assertEquals(StatusTone.WARN, verdictTone(Matchup.SPEED_TIE, false))
-        assertEquals(StatusTone.BAD, verdictTone(Matchup.LOSES, false))
-        assertEquals(StatusTone.NEUTRAL, verdictTone(Matchup.WINS, draw = true))
+        assertEquals(StatusTone.WARN, verdictLine(mirror).first)
     }
 
     /** At 360 dp x 1.3 a tile's name has about 90 dp: a long name steps down or ends in an ellipsis, never a second line. */

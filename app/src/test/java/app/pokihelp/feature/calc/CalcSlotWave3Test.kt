@@ -122,6 +122,5 @@ class CalcSlotWave3Test {
     @Test fun theCalcUsesTheSharedHpBar() {
         assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrus" in src("feature/calc/CalcResultCard.kt"))
         assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrusTick = false" in src("feature/calc/CompareCard.kt"))
-        assertTrue("HpBar(it.safe.toFloat(), it.rollEnd.toFloat()" in src("feature/teams/page/DamageTab.kt"))
     }
 }
