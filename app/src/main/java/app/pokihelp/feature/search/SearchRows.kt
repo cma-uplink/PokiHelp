@@ -27,11 +27,10 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.MoveCategoryTile
+import app.pokihelp.core.designsystem.components.MoveCategorySymbol
+import app.pokihelp.core.designsystem.components.MoveTypeTile
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.eyebrowNow
@@ -69,7 +68,7 @@ fun LinkRow(title: String, line: String?, onClick: () -> Unit, modifier: Modifie
     }
 }
 
-/** A move result: category tile, name, the type's symbol, and the category word at the end. */
+/** A move result: the type's symbol (big), name, the small category badge, and the category word at the end. */
 @Composable
 fun SearchMoveRow(move: Move, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
@@ -78,10 +77,10 @@ fun SearchMoveRow(move: Move, onClick: () -> Unit, modifier: Modifier = Modifier
             .clearAndSetSemantics { contentDescription = "${move.name}, ${move.type}, ${move.category}" }.padding(vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        MoveCategoryTile(move.category, size = 28.dp)
+        MoveTypeTile(move.type, size = 28.dp)
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(breakAfterHyphen(move.name), Modifier.weight(1f, fill = false).realName(move.name), style = t.body, fontWeight = FontWeight.SemiBold)
-            TypeChip(move.type, size = ChipSize.Symbol)
+            MoveCategorySymbol(move.category)
         }
         Text(move.category, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

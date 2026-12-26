@@ -114,7 +114,7 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
     }
 }
 
-/** What a move row's start takes before the name: the 32 dp category tile and the row's 12 dp gap (MoveRow). */
+/** What a move row's start takes before the name: the 32 dp type tile and the row's 12 dp gap (MoveRow). */
 private val MOVE_NAME_START = 44.dp
 
 /** B13's tag under a common move's name: "Common", small and muted. */
@@ -126,8 +126,9 @@ private fun CommonTag() = Text(
 )
 
 /**
- * A3: the Moves list's column heads: "Cat" over the category tiles opens their legend (one badge set in both themes: sword
- * Physical, wizard hat Special, scroll Status); BP / Acc / PP over the numbers.
+ * A3: the Moves list's column heads: "Key" at the start opens the legend of the small category badges after each name (one badge
+ * set in both themes: sword Physical, wizard hat Special, scroll Status); BP / Acc / PP over the numbers. The column under it
+ * holds the moves' type symbols now, so it no longer says "Cat" (owner, 0.39: type big on the left, category small).
  */
 @Composable
 internal fun MoveHeads(modifier: Modifier = Modifier) {
@@ -140,7 +141,7 @@ internal fun MoveHeads(modifier: Modifier = Modifier) {
                 .semantics(mergeDescendants = true) { contentDescription = "Category key" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("Cat", style = t, color = ink)
+            Text("Key", style = t, color = ink)
             PixelIcon(SmallQuestion, null, size = 14.dp, tint = ink) // wave 3 item 7: the pixel "?", not the blue info circle
         }
         MoveListHeader(Modifier.weight(1f))
@@ -160,7 +161,7 @@ internal fun MoveHeads(modifier: Modifier = Modifier) {
     }
 }
 
-/** Wave 3 item 7: a small pixel "?" on the 16 grid for the "Cat" head (the help "?" is drawn for 48 dp buttons). */
+/** Wave 3 item 7: a small pixel "?" on the 16 grid for the "Key" head (the help "?" is drawn for 48 dp buttons). */
 private val SmallQuestion: androidx.compose.ui.graphics.vector.ImageVector by lazy {
     app.pokihelp.core.designsystem.art.PixelArt.icon(
         "small-question", listOf(".####.", "##..##", "....##", "...##.", "..##..", "..##..", "......", "..##..", "..##.."),

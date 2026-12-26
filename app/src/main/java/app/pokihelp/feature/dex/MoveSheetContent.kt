@@ -28,7 +28,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.MoveCategoryTile
+import app.pokihelp.core.designsystem.components.MoveCategorySymbol
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PokemonListRow
@@ -74,7 +74,7 @@ internal fun MoveSheetContent(
         item(key = "type") {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TypeChip(m.type, size = ChipSize.Full)
-                MoveCategoryTile(m.category, size = 28.dp)
+                MoveCategorySymbol(m.category) // small after the type, as in the move rows
                 Text(m.category, style = t.body)
             }
         }
