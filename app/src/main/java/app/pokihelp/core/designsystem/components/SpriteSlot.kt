@@ -81,12 +81,19 @@ import coil3.compose.AsyncImage
 import coil3.network.HttpException
 import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import app.pokihelp.core.designsystem.art.PixelIcons
+import kotlinx.coroutines.delay
 
 /** Pixel = Showdown gen5 pixel sprites, integer-scaled and unfiltered (HOME fallback); Smooth = HOME renders. */
 enum class SpriteStyle { Pixel, Smooth }
 
 /**
  * Type-tinted tile + sprite with a cast shadow, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot).
+ * UI audit A9: while a picture loads, a pixel shimmer ([SkeletonBlock]) for at most [SPRITE_SHIMMER_MS], then the quiet
+ * silhouette; when every source has failed, the silhouette in the type's colour with a small retry glyph, and a tap on the
+ * slot tries again (TalkBack: "Retry picture").
  * [bobUp] set (the detail hero only): the sprite lifts 2dp whenever it returns true, over a flat pixel ground shadow that
  * replaces the cast shadow. A graphicsLayer translation in whole pixels, so the layout never moves.
  */
@@ -140,16 +147,25 @@ fun SpriteSlot(
     val crystal = own != null && showCrystal(stage, gen5Failed = useHome, homeFailed = homeFailed)
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
+    // A9: nothing left to try (a network failure waiting for a retry, or both the pixel sprite and the HOME render failed).
+    val dead = spriteId != null && !crystal && spriteFailed(passing, gen5Failed = useHome, homeFailed = homeFailed)
+    val fireRetry = rememberFeedback()
+    val retry = if (!dead) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Retry picture") { fireRetry(Feedback.Tap); attempt++ }
     Box(
-        modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier)
+        modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier).then(retry)
             .pixelSurface(
                 shape = if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4, fill = containerColor ?: spriteFrameFill(primaryType, dark),
                 borderColor = MaterialTheme.colorScheme.outline, depth = SlabDepth.Raised, ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, MaterialTheme.colorScheme.outline),
             ).clip(if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val silhouette: @Composable () -> Unit = {
+        val quiet: @Composable () -> Unit = {
             PixelImage(SpriteSlotArt.silhouette, size * 0.5f, null, tint = t.onTint.copy(alpha = 0.45f))
+        }
+        // Loading: the shimmer first (at most SPRITE_SHIMMER_MS), then the quiet silhouette. Failed: the type-coloured one.
+        val silhouette: @Composable () -> Unit = {
+            if (dead) PixelImage(SpriteSlotArt.silhouette, size * 0.5f, null, tint = t.accent)
+            else ShimmerThen(size * 0.5f, quiet)
         }
         val ground = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
         // The shadow is drawn outside the layer, so it stays on the ground while the sprite lifts.
@@ -159,7 +175,7 @@ fun SpriteSlot(
         // An ani still has no margin left to crop, so it may stand up into the tile's own margin (the tile still clips it).
         val clip = if (stage == STAGE_ANI) Modifier else Modifier.clip(RectangleShape)
         Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).then(clip), contentAlignment = Alignment.BottomCenter) {
-            if (spriteId == null || id == null || url == null) { silhouette(); return@Box }
+            if (spriteId == null || id == null || url == null) { quiet(); return@Box }
             if (stage == STAGE_ANI && aniUrl != null) {
                 key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, loading = silhouette, onError = { failed(aniUrl, it); stage = if (base != null) STAGE_BASE else STAGE_OWN }) }
                 return@Box
@@ -197,7 +213,34 @@ fun SpriteSlot(
             } }
         }
         if (stage == STAGE_BASE && !crystal && spriteId != null) MegaBadge(spriteId, size * 0.3f, Modifier.align(Alignment.BottomEnd).padding(size * 0.04f))
+        // The retry glyph sits in the top corner, only where the slot is big enough to keep the silhouette clear.
+        if (dead && size >= RETRY_GLYPH_MIN_SLOT) PixelIcon(
+            PixelIcons.refresh, null, Modifier.align(Alignment.TopEnd).padding(size * 0.06f), size = retryGlyphSize(size),
+        )
     }
+}
+
+/** How long a loading sprite shows the pixel shimmer before the quiet silhouette (UI audit A9: about a second at most). */
+internal const val SPRITE_SHIMMER_MS = 1000L
+
+/** Slots smaller than this show no retry glyph (it would cover the silhouette); a tap still retries. */
+internal val RETRY_GLYPH_MIN_SLOT = 40.dp
+
+/** The retry glyph: a quarter of the slot, between 12 and 20dp. */
+internal fun retryGlyphSize(slot: Dp): Dp = (slot * 0.25f).coerceIn(12.dp, 20.dp)
+
+/**
+ * Whether a slot has nothing left to try: a failure other than a 404 that waits for the next retry ([passing]), or the pixel
+ * sprite and the HOME render both failed (the crystal, when a form has one, is drawn instead and is not a failure).
+ */
+internal fun spriteFailed(passing: Boolean, gen5Failed: Boolean, homeFailed: Boolean): Boolean = passing || (gen5Failed && homeFailed)
+
+/** A [side] pixel shimmer for [SPRITE_SHIMMER_MS], then [after]. */
+@Composable
+private fun ShimmerThen(side: Dp, after: @Composable () -> Unit) {
+    var shimmer by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { delay(SPRITE_SHIMMER_MS); shimmer = false }
+    if (shimmer) SkeletonBlock(Modifier.size(side), PixelShapes.c2) else after()
 }
 
 internal const val STAGE_OWN = 0
