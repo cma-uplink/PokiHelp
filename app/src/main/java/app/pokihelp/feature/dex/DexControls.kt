@@ -31,11 +31,10 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.QueryFilter
 
-internal val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
-internal val SORT_SPOKEN = listOf("Dex number", "Name", "Base stat total", "Speed")
+/** B6: the Sort button's words, "Sort: No."; the chevron after them says it opens a list. */
+internal fun sortButtonText(sort: DexOrder): String = "Sort: ${sort.label}"
 internal val CATEGORIES = listOf("Physical", "Special", "Status")
 
 /** The search field needs [minSearchDp] beside the buttons; [filtersDp] is always the widest label ("Filters: 9") so a filter never flips the layout. */
@@ -99,8 +98,7 @@ internal fun DexControlRow(
     onFocusChange: (Boolean) -> Unit, onSort: () -> Unit, onFilters: () -> Unit,
 ) {
     val controls = dexControls(f.tab)
-    val sortShort = SORTS.first { it.first == f.sort }.second
-    val sortDp = if (DexControl.SORT in controls) rememberWidestButtonDp(SORTS.map { "Sort ${it.second}" }, icon = false) else 0f
+    val sortDp = if (DexControl.SORT in controls) rememberDropButtonDp(DexOrder.entries.map(::sortButtonText)) else 0f
     val filtersDp = if (DexControl.FILTERS in controls) rememberWidestButtonDp(listOf("Filters: 9"), icon = true) else 0f
     // A field scrolled away must not leave the recent list open.
     DisposableEffect(Unit) { onDispose { onFocusChange(false) } }
@@ -112,10 +110,7 @@ internal fun DexControlRow(
     }
     val sortButton: @Composable (Modifier) -> Unit = { m ->
         // "Sort" and its value are one label: the button takes one style.
-        PixelButton(
-            "Sort $sortShort", onSort, m, PixelButtonStyle.Secondary,
-            spokenText = "Sort by ${SORT_SPOKEN[SORTS.indexOfFirst { it.first == f.sort }]}. Change",
-        )
+        DropButton(sortButtonText(f.sort), onSort, m, spoken = "Sort by ${f.sort.spoken}. Change")
     }
     val filtersButton: @Composable (Modifier) -> Unit = { m ->
         PixelButton(
