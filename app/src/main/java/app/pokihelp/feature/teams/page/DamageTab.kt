@@ -45,6 +45,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.SmallFilterChip
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -314,19 +315,19 @@ private fun ConditionChips(now: Conditions, field: Field, doubles: Boolean, sett
         // One line that scrolls sideways, never a three-line wrap of chips (owner rule, 2026-12-26).
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             LabelGroup(labels) {
-                PixelFilterChip(CRIT, now.crit, { onChange(now.copy(crit = !now.crit)) }, leading = { FieldIcon(FieldIcons.crit) })
-                if (doubles) PixelFilterChip(HELPING_HAND, now.helpingHand, { onChange(now.copy(helpingHand = !now.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) })
-                PixelFilterChip(
-                    weather, field.weather != Weather.NONE, { onOpen(DamageSheet.WEATHER) }, opensList = true, role = Role.Button,
+                SmallFilterChip(CRIT, now.crit, { onChange(now.copy(crit = !now.crit)) }, leading = { FieldIcon(FieldIcons.crit) })
+                if (doubles) SmallFilterChip(HELPING_HAND, now.helpingHand, { onChange(now.copy(helpingHand = !now.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) })
+                SmallFilterChip(
+                    weather, field.weather != Weather.NONE, { onOpen(DamageSheet.WEATHER) }, role = Role.Button,
                     leading = FieldIcons.of(field.weather)?.let { i -> { FieldIcon(i) } },
                 )
-                PixelFilterChip(
-                    terrain, field.terrain != Terrain.NONE, { onOpen(DamageSheet.TERRAIN) }, opensList = true, role = Role.Button,
+                SmallFilterChip(
+                    terrain, field.terrain != Terrain.NONE, { onOpen(DamageSheet.TERRAIN) }, role = Role.Button,
                     leading = FieldIcons.of(field.terrain)?.let { i -> { FieldIcon(i) } },
                 )
-                PixelFilterChip(TRICK_ROOM, now.trickRoom, { onChange(now.copy(trickRoom = !now.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) })
-                PixelFilterChip(REFLECT, now.reflect, { onChange(now.copy(reflect = !now.reflect)) }, leading = { FieldIcon(FieldIcons.reflect) })
-                PixelFilterChip(LIGHT_SCREEN, now.lightScreen, { onChange(now.copy(lightScreen = !now.lightScreen)) }, leading = { FieldIcon(FieldIcons.lightScreen) })
+                SmallFilterChip(TRICK_ROOM, now.trickRoom, { onChange(now.copy(trickRoom = !now.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) })
+                SmallFilterChip(REFLECT, now.reflect, { onChange(now.copy(reflect = !now.reflect)) }, leading = { FieldIcon(FieldIcons.reflect) })
+                SmallFilterChip(LIGHT_SCREEN, now.lightScreen, { onChange(now.copy(lightScreen = !now.lightScreen)) }, leading = { FieldIcon(FieldIcons.lightScreen) })
             }
         }
         setters?.let { Text("$it.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
