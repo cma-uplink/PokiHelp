@@ -151,15 +151,15 @@ fun ListWithPageBeside(
     list: @Composable (open: (String) -> Unit) -> Unit,
 ) {
     var beside by rememberSaveable(name) { mutableStateOf<String?>(null) }
-    @Composable fun single() {
+    @Composable fun OnePane() {
         beside?.let { k -> LaunchedEffect(k) { beside = null; onKeepPage(k) } }
         list(onOpenPage)
     }
     val widthClass = LocalWidthClass.current
-    if (widthClass == WidthClass.Compact) { single(); return }
+    if (widthClass == WidthClass.Compact) { OnePane(); return }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val layout = paneLayoutFor(widthClass, maxWidth)
-        if (!layout.two) { single(); return@BoxWithConstraints }
+        if (!layout.two) { OnePane(); return@BoxWithConstraints }
         val shown = beside
         BackHandler(enabled = shown != null) { beside = null }
         ListDetailPanes(layout, maxWidth, { list { k -> beside = k } }) {
