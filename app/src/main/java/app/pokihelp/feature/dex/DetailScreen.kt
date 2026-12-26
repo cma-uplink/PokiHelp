@@ -165,6 +165,9 @@ fun DetailContent(
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
     var viewer by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) } // B8/A3: the team list for "Add to team"
+    val canAdd = remember(data, state.species.id) { newMemberSlot(data, state.species.id) != null }
+    val onAddToTeam = { if (canAdd) adding = true else onMessage("${state.name} can't go on a team yet.") }
     val listState = rememberLazyListState()
     var heroPx by remember { mutableIntStateOf(0) }
     var barPx by remember { mutableIntStateOf(0) }
@@ -202,13 +205,15 @@ fun DetailContent(
             .swipeTabs(DetailTab.entries.size, state.inputs.tab.ordinal, { selectTab(DetailTab.entries[it]) }, motion = tabMotion),
         state = listState,
     ) {
-        item(contentType = "hero") { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
+        item(contentType = "hero") {
+            HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }, onAddToTeam, canAdd) { viewer = true }
+        }
         // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
         item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
         when (state.inputs.tab) {
             DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading) } }
-            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
+            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers) } }
             DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
         }
         item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
@@ -217,7 +222,7 @@ fun DetailContent(
     val fade: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(Motion.glideMs)
     AnimatedVisibility(collapsed, enter = fadeIn(fade), exit = fadeOut(fade)) {
         Column(Modifier.fillMaxWidth()) {
-            CollapsedHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { barPx = it.height })
+            CollapsedHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { barPx = it.height }, onAddToTeam)
             Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } }
         }
     }
@@ -228,6 +233,7 @@ fun DetailContent(
     moveSheet?.let { id -> data.movesById[id]?.let { MoveSheet(it, data, state.species) { moveSheet = null } } }
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }
     if (viewer) SpriteViewer(data, state.species, state.inputs.shiny) { viewer = false }
+    if (adding) AddToTeamSheet(data, state.species.id, onMessage) { adding = false }
 }
 
 /** Left/right safe-area padding plus the MaxContentWidth cap, centred; the item's own background is not padded or capped. */
