@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.37.0
+
+- A cleaner look across every screen, from a full design review. Gold now marks only the one main button; a selected tab, chip or option is dark with a small corner mark (light at night).
+- Easier reading: tabs, chips, buttons and numbers use the plain font; the pixel font stays for titles, the bottom bar, grades and type badges. Unselected tabs are darker.
+- Clearer controls: switches look hollow when off and filled with a check when on, the bottom bar shows a pill behind the open tab, close crosses are dark instead of red, and an unavailable Undo is a faint arrow.
+- Long-press any type icon to see its name. A sprite that fails to load shows its type colour; tap it to try again.
+- One status style everywhere: ✓ good, ! watch, ▲ problem. Scores read like "Power 6/10", and the grade letter is big.
+- Team page: the sprite row shrinks as you scroll; Defense is a grid of type tiles (tap one to see who is weak); Offense says in one line when every type is covered; Speed and Damage put results first with conditions folded into one line; Summary lists missing roles first; Check gaps marks the Best fix, shows the new score ("→ 92") and groups swaps under the gap they fix.
+- An empty team shows Add first Pokémon, Build around a Pokémon and Let Best 6 pick.
+- A Pokémon's editor is a full page: one Fit team button, Change and Calc in the header, Reset in the ⋯ menu, one line per move with a Lock, and tap a stat to slide it in place. Pickers start with a "For this slot" group, and nature search understands "+spe" or "-atk".
+- Pokémon page: labelled Add, Save, Have it, Compare and Calc buttons (Add to team is new, also in the long-press peek); the header shrinks as you scroll; usage lists show the top 3 with Show all; Matchups lists the top meta attackers that hit it hard; moves can be sorted and the common ones are tagged.
+- Dex: forms are folded under their Pokémon (Show forms to list them), numbers read "#3", and the right column can show BST, Speed, Attack, Sp. Atk or rank.
+- Home: the team card shows the team name with a big grade and one "Open to" line, Tools sit in an even grid, the tournament card has a labelled Copy team, and Settings is a gear.
+- Calc: the side being edited is marked "Editing", Swap is labelled, the spread reads "HP 2 · Atk 32 · Spe 32 → Atk 200", and the target switch says "Only one target (full damage)".
+- Teams: cards show the grade, format and when the team was last edited; long-press for Duplicate, Export or Delete (with Undo). The Best 6 button reads "Auto-build (Best 6)".
+- Meta: tier letters have their own colours and the grid can show names; Movers starts with the top riser and says when it shows an older regulation; Teams are grouped under each event with "Has" and "Excludes" filters; Watchlist rows open their fixes and suggest the next risers to watch.
+- Item, ability and move percentages from live data say they are a share of that Pokémon's sets. Data credits sit once at the bottom of each screen.
+- Best 6 and other reasons read plainly: "Answers Basculegion-M", "Fixes: Poison weakness", "Ground: 3 weak now (was 2)".
+- Settings: Pro mode is first under Appearance, and Default format explains how it relates to the format pill.
+
 ## 0.36.0
 
 - Check gaps is ready when you tap it: it starts working as soon as a team's Summary shows. Swap rows show both Pokémon, gap titles show type badges, and swaps only suggest Pokémon in the top 100 of the usage ranks (live first, Smogon as backup). Improve team's swaps follow the same rule.
