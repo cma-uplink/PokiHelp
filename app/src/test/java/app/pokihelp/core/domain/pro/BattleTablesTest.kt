@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.pro
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.damage.TRIAGE_MOVES
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import org.junit.Assert.assertEquals

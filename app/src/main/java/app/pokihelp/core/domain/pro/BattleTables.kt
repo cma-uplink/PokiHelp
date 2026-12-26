@@ -8,6 +8,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.doublesSpeedIn
+import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.defaultAbility
@@ -17,13 +18,6 @@ import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.memberSide
 import kotlin.math.ceil
-
-/** Heal moves Triage moves first (+3), spec 6.1. Ids missing from the data are simply never matched. */
-val TRIAGE_MOVES: Set<String> = setOf(
-    "drainpunch", "drainingkiss", "gigadrain", "hornleech", "leechlife", "paraboliccharge", "oblivionwing", "absorb", "megadrain",
-    "strengthsap", "recover", "roost", "synthesis", "moonlight", "morningsun", "slackoff", "softboiled", "milkdrink", "shoreup",
-    "floralhealing", "healpulse", "lifedew", "junglehealing",
-)
 
 /** Moves that block attacks for a turn and fail more often when used twice in a row. */
 val PROTECT_MOVES: Set<String> = setOf("protect", "detect", "spikyshield", "kingsshield", "banefulbunker", "silktrap", "burningbulwark", "obstruct")
@@ -37,15 +31,8 @@ const val THUNDER_WAVE = "thunderwave"
 /** Spread moves that lower the targets' Speed one stage. */
 val SPEED_DROP_MOVES: Set<String> = setOf("icywind", "electroweb")
 
-/** [move]'s priority for a user with [ability] at [hpPercent]: Prankster, Gale Wings at full HP, Triage, Grassy Glide. */
-fun priorityOf(move: Move, ability: String?, hpPercent: Double, terrain: Terrain): Int {
-    var p = move.priority
-    if (ability == "prankster" && move.category == "Status") p += 1
-    if (ability == "galewings" && move.type == "Flying" && hpPercent >= 100.0) p += 1
-    if (ability == "triage" && move.id in TRIAGE_MOVES) p += 3
-    if (move.id == "grassyglide" && terrain == Terrain.GRASSY) p += 1
-    return p
-}
+/** [move]'s priority for a user with [ability] at [hpPercent]: Prankster, Gale Wings at full HP, Triage, Grassy Glide ([effectivePriority]). */
+fun priorityOf(move: Move, ability: String?, hpPercent: Double, terrain: Terrain): Int = effectivePriority(move, ability, hpPercent, terrain)
 
 /**
  * Turn-order Speed of a build (spec 6.1 speedOf): the level-50 stat, then stage, Scarf (until the item is gone), Tailwind,

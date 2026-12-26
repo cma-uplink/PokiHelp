@@ -38,6 +38,7 @@ data class Battler(
     val speciesId: String = "",              // Light Ball (Pikachu), Raging Bull (Tauros forms)
     val flingPower: Int = 0,                 // Fling: the held item's power (0 = no item, Fling fails)
     val hitBefore: Boolean = false,          // a later use: HP is no longer full and a used-up item is gone
+    val allyAbility: String? = null,         // Doubles: its partner's ability, where it guards this one (Armor Tail, Queenly Majesty, Dazzling)
 ) {
     val burned: Boolean get() = status == Status.BURN
     val curHp: Int get() = if (hpPercent >= 100) stats.hp else maxOf(1, stats.hp * hpPercent / 100)
@@ -170,6 +171,10 @@ fun calcDamage(
     if (effectiveness == 0.0) return none(0.0)
     if (move.id == "poltergeist" && defItem == null) return none(0.0, "fails")
 
+    // Priority after Gale Wings, Triage and Grassy Glide; Armor Tail and the like on the target or its partner, or Psychic Terrain, stop it.
+    val priority = effectivePriority(move, atkAbility, attacker.hpPercent.toDouble(), field.terrain, groundedAtk)
+    val allyGuard = if (field.doubles) defender.allyAbility ?: field.fieldAbilities.firstOrNull { it in PRIORITY_BLOCKERS } else null
+    val priorityBlock = priorityBlock(move, priority, atkAbility, defender.ability, allyGuard, defender.types, groundedDef, field.terrain)
     // Abilities and items that make the target immune.
     val immuneBy = when {
         type == "Grass" && defAbility == "sapsipper" -> defAbility
@@ -180,10 +185,10 @@ fun calcDamage(
         type == "Ground" && defAbility == "eartheater" -> defAbility
         move.has("bullet") && defAbility == "bulletproof" -> defAbility
         move.has("sound") && defAbility == "soundproof" -> defAbility
-        move.priority > 0 && defAbility in setOf("queenlymajesty", "armortail", "dazzling") -> defAbility
+        priorityBlock != null && priorityBlock != PSYCHIC_TERRAIN_BLOCK -> priorityBlock
         defAbility == "wonderguard" && effectiveness <= 1.0 -> defAbility
         type == "Ground" && defItem == "airballoon" -> defItem
-        move.priority > 0 && field.terrain == Terrain.PSYCHIC && groundedDef -> "psychicterrain"
+        priorityBlock == PSYCHIC_TERRAIN_BLOCK -> priorityBlock
         else -> null
     }
     if (immuneBy != null) return none(0.0, immuneBy)
