@@ -63,7 +63,22 @@ fun calcAttackerFromSlot(data: GameData, slot: TeamSlot): Side? {
 
 /** B1: the most used real set for [side]'s Pokémon in [format], on top of [side]; null when the format has no entry for it. */
 fun metaSet(data: GameData, format: UsageFormat, side: Side): Side? =
-    TopSetMemo.get(data, format, side.speciesId)?.let { calcSideFromSlot(data, it, side) }
+    TopSetMemo.get(data, format, side.speciesId)?.let { calcSideFromSlot(data, keepBaseForm(data, format, side, it), side) }
+
+/**
+ * Owner 2026-12-26: a base form picked by hand stays the base form. Its most used set may hold its Mega Stone (Camerupt and
+ * Cameruptite), which [calcSideFromSlot] would turn into the Mega; then it takes its most used item that is not a Mega Stone
+ * instead, or nothing. A pasted or team set holding the stone still becomes the Mega.
+ */
+private fun keepBaseForm(data: GameData, format: UsageFormat, side: Side, slot: TeamSlot): TeamSlot {
+    val picked = data.speciesById[side.speciesId] ?: return slot
+    val stones = megaStones(data)
+    if (picked.isMega || slot.item !in stones) return slot
+    val next = usageMon(format, side.speciesId)?.items.orEmpty().sortedByDescending { it.p }
+        .firstOrNull { it.id == "" || (it.id in data.itemsById && it.id !in data.notInChampionsItems && it.id !in stones) }
+        ?.id?.takeIf { it.isNotEmpty() }
+    return slot.copy(item = next)
+}
 
 /**
  * [side] as a newly picked [species]: its meta set in [format] when there is one, else the counter finder's plain build (spec
