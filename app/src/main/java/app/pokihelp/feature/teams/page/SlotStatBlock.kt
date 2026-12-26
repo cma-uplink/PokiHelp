@@ -40,11 +40,13 @@ import app.pokihelp.feature.dex.segments
 import app.pokihelp.feature.dex.statLegendKinds
 import app.pokihelp.feature.dex.statName
 import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.core.designsystem.selection
 
 /**
  * The slot editor's stat block (B26): the Pokémon page's block (Base, the bar, the level-50 value with ▲/▼, the key) where each
  * stat row is a 48 dp target. A tap makes that row the [active] one, and [editor] (its Stat Points slider) opens right under it,
- * so the old stat tab strip is gone. The active row has a tinted band and an ink edge; it reads aloud as selected.
+ * so the old stat tab strip is gone. The active row (with its slider) has the selection's ink edge down its start side, no tinted
+ * band (wave 3, item 9: one colour for every row that marks the current one); it reads aloud as selected.
  */
 @Composable
 internal fun SlotStatBlock(rows: List<StatRow>, active: Stat, onActive: (Stat) -> Unit, editor: @Composable (Stat) -> Unit) {
@@ -62,7 +64,7 @@ internal fun SlotStatBlock(rows: List<StatRow>, active: Stat, onActive: (Stat) -
             val on = row.stat == active
             Column(
                 Modifier.fillMaxWidth().then(
-                    if (on) Modifier.background(MaterialTheme.colorScheme.surfaceContainer, PixelShapes.c4).recommendedEdge(MaterialTheme.colorScheme.outline, 3.dp) else Modifier,
+                    if (on) Modifier.recommendedEdge(MaterialTheme.selection.fill, 3.dp) else Modifier,
                 ),
             ) {
                 ActiveStatLine(row, on) { onActive(row.stat) }

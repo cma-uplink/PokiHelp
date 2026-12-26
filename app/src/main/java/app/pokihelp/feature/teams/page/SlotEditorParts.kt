@@ -33,6 +33,13 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelArt
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.LocalLabelGroupPixel
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.pokiColors
+import androidx.compose.ui.semantics.onClick
 import app.pokihelp.core.designsystem.components.buttonIconSize
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelClickable
@@ -96,33 +103,34 @@ internal fun LockToggle(locked: Boolean, moveName: String, onToggle: (Boolean) -
 }
 
 /**
- * A quiet header action (B24): icon and label, no tile, a 48 dp target. "Change" and "Calc" in the slot editor's header, so the
- * one gold button below them is Fit team.
+ * A header action as an outline chip (wave 3, item 10): the unselected filter chip's look (cream raised fill, border, c4, the chip
+ * tile height), icon and label on one line, so "Change" and "Calc" match the Mega and Shiny chips beside them. A plain button to
+ * TalkBack; never gold, so the one gold button below stays Fit team.
  */
 @Composable
-internal fun HeaderTextButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, spoken: String = label) {
-    Row(
-        modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = spoken; role = Role.Button }
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+internal fun HeaderChipButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, spoken: String = label) {
+    PixelSurface(
+        modifier.clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick { onClick(); true } }, shape = PixelShapes.c4,
+        color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onClick,
+        role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
-        PixelIcon(icon, null, size = buttonIconSize(icon))
-        Text(label, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.align(Alignment.Center).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixelIcon(icon, null, size = buttonIconSize(icon))
+            PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current), maxLines = 1)
+        }
     }
 }
 
 /** The recommended card's badge (A1): a small check and "Pick" in an ink-edged tag, on the card's cream. */
 @Composable
-internal fun PickBadge(modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
+internal fun PickBadge(modifier: Modifier = Modifier, ink: Color = MaterialTheme.colorScheme.onSurface) {
     Row(
-        modifier.pixelBorder(width = 1.dp, color = c.outline, shape = PixelShapes.c2).padding(horizontal = 4.dp, vertical = 1.dp)
+        modifier.pixelBorder(width = 1.dp, color = ink, shape = PixelShapes.c2).padding(horizontal = 4.dp, vertical = 1.dp)
             .semantics { contentDescription = PICK_SPOKEN },
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelIcon(PixelIcons.check, null, size = 12.dp, tint = c.onSurface)
-        Text(PICK_LABEL, Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.caption, color = c.onSurface, maxLines = 1, softWrap = false)
+        PixelIcon(PixelIcons.check, null, size = 12.dp, tint = ink)
+        Text(PICK_LABEL, Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1, softWrap = false)
     }
 }
 

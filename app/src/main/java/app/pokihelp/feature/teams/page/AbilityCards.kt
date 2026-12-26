@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Box
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.feature.teams.valueInk
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -98,7 +102,8 @@ internal fun abilityDescShown(id: String, selected: String?, recommended: String
     id == selected || id == recommended || id in opened
 
 /**
- * The base abilities as cards (spec 28). Each card is cream; the selected one has an ink edge (A1, never a gold fill) and the
+ * The base abilities as cards (spec 28). Each card is cream; the selected one wears the app's one selection look, the ink fill
+ * with the corner notch (wave 3, item 9; never a gold fill), and the
  * recommended one a 4 dp gold edge and a small "Pick" badge. Only the selected and the recommended cards show their effect (A8);
  * the rest are one line (name and share) with an arrow that opens the effect in place. Under the list, what it does for these
  * moves. Foe sets ([own] false) show the cards without the tap.
@@ -118,9 +123,14 @@ internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, move
             val recommended = a.id == best
             val full = abilityDescShown(a.id, slot.ability, best, opened.toSet())
             val canOpen = !selected && !recommended && (a.desc.isNotEmpty() || !a.champions)
-            val card = Modifier.fillMaxWidth().background(MaterialTheme.pokiColors.cardFill, PixelShapes.c4)
+            val pick = MaterialTheme.selection
+            val ink = if (selected) pick.content else c.onSurface
+            val quiet = if (selected) pick.content.copy(alpha = 0.8f) else c.onSurfaceVariant
+            val card = Modifier.fillMaxWidth().background(if (selected) pick.fill else MaterialTheme.pokiColors.cardFill, PixelShapes.c4)
                 .then(if (recommended) Modifier.recommendedEdge(c.primaryContainer) else Modifier)
-                .selectedCard(selected)
+                .selectedCard(false)
+            Box {
+            if (selected) Box(Modifier.matchParentSize()) { SelectedNotch(pick.notch) }
             Row(
                 card.semantics(mergeDescendants = true) { this.selected = selected }
                     .then(if (own) Modifier.selectable(selected, role = Role.RadioButton) { onPick(a.id) } else Modifier)
@@ -129,14 +139,13 @@ internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, move
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        Text(a.name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        if (recommended) PickBadge()
-                        if (selected) SelectedMark()
+                        Text(a.name, style = t.body, fontWeight = FontWeight.SemiBold, color = ink, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        if (recommended) PickBadge(ink = ink)
                     }
-                    if (full && a.desc.isNotEmpty()) Text(a.desc, style = t.body, color = c.onSurfaceVariant)
-                    if (full && !a.champions) NotInChampionsNote(c.onSurfaceVariant, text = "${a.name}: not in Champions yet")
+                    if (full && a.desc.isNotEmpty()) Text(a.desc, style = t.body, color = quiet)
+                    if (full && !a.champions) NotInChampionsNote(quiet, text = "${a.name}: not in Champions yet")
                 }
-                share[a.id]?.let { s -> Text("${Math.round(s * 100)}%", style = t.numberMid, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false) }
+                share[a.id]?.let { s -> Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onSelection = selected), maxLines = 1, softWrap = false) }
                 if (canOpen) {
                     val open = a.id in opened
                     PixelIconButton(
@@ -145,6 +154,7 @@ internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, move
                     )
                 }
             }
+            }
         }
     }
     abilitySynergy(battleAbility(slot, form), moves, form, data)?.let { text ->
@@ -152,10 +162,3 @@ internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, move
     }
 }
 
-/** The selected card's word beside its name, so the choice never rests on its edge alone. */
-@Composable
-private fun SelectedMark() = Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    PixelIcon(PixelIcons.check, null, size = 12.dp, tint = ink)
-    Text("Chosen", style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1, softWrap = false)
-}

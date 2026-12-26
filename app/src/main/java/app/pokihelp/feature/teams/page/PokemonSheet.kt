@@ -124,7 +124,11 @@ import app.pokihelp.core.designsystem.components.MoreChip
 import app.pokihelp.core.designsystem.components.OneRowChips
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.feature.calc.FitText
+import app.pokihelp.feature.calc.ToneGlyph
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.brain.roleOf
@@ -409,9 +413,10 @@ internal fun ColumnScope.PokemonSheetContent(
     // One footer for where the numbers come from, once on the page. Live numbers: their credit in full, with the link to their site;
     // Smogon and Sample name themselves. No numbers: why the lists sort by name.
     if (used != null) UsageSourceLine(used.first.live, used.second)
-    else if (own) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        ReasonLine(Reason("usage:none", NO_USAGE_TEXT, tone = Tone.INFO))
-        Text(noUsageWhy(LocalFormatName.current ?: "Doubles"), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Wave 3, items 6 and 7: one muted line and a "?" with the why (no blue info glyph, no open paragraph).
+    else if (own) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        FitText(NO_USAGE_TEXT, t.body, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HelpButton(HelpTopic("No usage data", listOf(noUsageWhy(LocalFormatName.current ?: "Doubles"))), boxed = false)
     }
     }
     // Its builds in My Pokémon, then the prep tools and Remove. Composed outside the menu: these rows open a picker of their own.
@@ -521,6 +526,6 @@ private val LOCK_GAP = 4.dp
 /** A rule break under its move: the warning glyph, then the sentence, in line with the move's name. */
 @Composable
 private fun MoveBreakLine(text: String) = Row(Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-    PixelIcon(PixelIcons.warn, "Warning", Modifier.padding(top = 4.dp), size = Dense.glyph, tint = MaterialTheme.pokiColors.warning)
+    ToneGlyph(StatusTone.BAD, Modifier.padding(top = 4.dp), contentDescription = "Problem") // the status system's ▲ (wave 3, item 7)
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }

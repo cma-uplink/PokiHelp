@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import app.pokihelp.core.designsystem.components.LabelGroup
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -69,12 +72,14 @@ internal fun noUsageWhy(format: String): String =
     "Neither the live ladder nor Smogon lists it in $format yet. The lists sort by name and the tips use the app's own scoring."
 
 /**
- * The editor's pinned header (frames 40, 41). Full: sprite, name and types, Undo and More, then the Mega and shiny chips.
- * [compact]: one row, with the toggles as icon buttons. The toggles, Undo and More are for our own sets only ([own]).
+ * The editor's pinned header (frames 40, 41). Full: sprite, then the name with Undo and More beside it and the type chips in one
+ * row under it, then one row of outline chips (Mega, Shiny, Change, Calc) that scrolls sideways rather than wrap (wave 3, item 10).
+ * [compact]: one row of back, picture, name, Undo and More: the toggles, Change and Calc wait at the top (scroll up for them), so
+ * the name keeps its room. The toggles, Undo and More are for our own sets only ([own]).
  * [onMega] gives the stone to hold, or null to take it off; [stoneName] and [megaName] word the choices.
  * [onOpenPage] opens the Pokémon's page from its picture (compact: the picture and the name), for foes' sets too.
- * [onBack]: the slot editor is a page (B27), and its header starts with the back arrow. [onChange] and [onCalc] (B24) are quiet
- * icon-and-word actions on the full header's second row; the compact row leaves them out (scroll to the top for them).
+ * [onBack]: the slot editor is a page (B27), and its header starts with the back arrow. [onChange] and [onCalc] (B24) are outline
+ * chips on the full header's second row, in the Mega and Shiny chips' own style.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -101,11 +106,12 @@ internal fun SheetHeader(
     val reduced = rememberReducedMotion()
     val pageWords = "Open ${look.name}'s page"
     val toPage = if (onOpenPage == null) Modifier else Modifier.pixelClickable(onClickLabel = pageWords, role = Role.Button, onClick = onOpenPage).semantics { contentDescription = pageWords }
-    Column(Modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else tween(Motion.glideMs))) {
+    // 8 dp over the name, so it never touches the page's top edge.
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).animateContentSize(if (reduced) snap() else tween(Motion.glideMs))) {
         if (compact) BoxWithConstraints(Modifier.fillMaxWidth()) {
           // One line: the name shrinks to the caption size, and the sprite steps aside before the name is cut with "…".
           val plan = compactName(
-            look.name.length, maxWidth.value, (if (mega != null && held != null) 1 else 0) + (if (own) 3 else 0) + if (onBack != null) 1 else 0,
+            look.name.length, maxWidth.value, (if (own) 2 else 0) + if (onBack != null) 1 else 0,
             t.cardTitle.fontSize.value, t.caption.fontSize.value, LocalDensity.current.fontScale,
           )
           Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -115,8 +121,6 @@ internal fun SheetHeader(
               if (plan.sprite) SpriteSlot(look.spriteId, look.types.first(), Sprites.inline, shiny = look.shiny, contentDescription = null)
               FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))
             }
-            if (mega != null && held != null) CompactToggle(mega.on, megaWords, toggleMega) { ItemTile(held, megaTypes[held], size = 24.dp) }
-            if (own) CompactToggle(shinyOn, "Shiny", { onShiny(!shinyOn) }) { PixelImage(appIconVector(IconMeaning.Shiny, onSelection = shinyOn), targetDp = 24.dp, contentDescription = null) }
             if (own) UndoButton(canUndo, onUndo, tile = HEADER_TILE)
             if (own) PixelIconButton(PixelIcons.more, "More for $baseName", onMore, boxed = false)
           }
@@ -124,46 +128,34 @@ internal fun SheetHeader(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 onBack?.let { BackArrow(it) }
                 SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, toPage, shiny = look.shiny, contentDescription = null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FitText(look.name, t.title, Modifier.realName(look.name)) // one line: "Mega Charizard Y" left the Y alone at 360 dp x 1.3
+                // The type chips take the column's whole width under the name and its buttons, so the two sit side by side.
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        FitText(look.name, t.title, Modifier.weight(1f).realName(look.name)) // one line: "Mega Charizard Y" left the Y alone at 360 dp x 1.3
+                        if (own) UndoButton(canUndo, onUndo)
+                        if (own) PixelIconButton(PixelIcons.more, "More for $baseName", onMore, boxed = false)
+                    }
                     TypeChipFlow { look.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                 }
-                if (own) UndoButton(canUndo, onUndo)
-                if (own) PixelIconButton(PixelIcons.more, "More for $baseName", onMore, boxed = false)
             }
-            if (own || onCalc != null) FlowRow(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack != null) BACK_INDENT else 0.dp),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (own && mega != null && held != null) PixelFilterChip(
-                    "Mega", mega.on, toggleMega, Modifier.semantics { contentDescription = megaWords },
-                    leading = { ItemTile(held, megaTypes[held], size = 20.dp) }, role = Role.Checkbox,
-                )
-                if (own) PixelFilterChip("Shiny", shinyOn, { onShiny(!shinyOn) }, leading = { PixelImage(appIconVector(IconMeaning.Shiny, onSelection = shinyOn), targetDp = 20.dp, contentDescription = null) }, role = Role.Checkbox)
-                onChange?.let { HeaderTextButton("Change", PixelIcons.swap, it, spoken = "Change $baseName") }
-                onCalc?.let { HeaderTextButton("Calc", PixelIcons.calc, it, spoken = "Open $baseName in the calc") }
+            // One row, one style: every action an outline chip; it scrolls sideways at large text instead of wrapping.
+            if (own || onCalc != null) LabelGroup(pixel = false) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).horizontalScroll(rememberScrollState()).padding(start = if (onBack != null) BACK_INDENT else 0.dp, top = 4.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (own && mega != null && held != null) PixelFilterChip(
+                        "Mega", mega.on, toggleMega, Modifier.semantics { contentDescription = megaWords },
+                        leading = { ItemTile(held, megaTypes[held], size = 20.dp) }, role = Role.Checkbox,
+                    )
+                    if (own) PixelFilterChip("Shiny", shinyOn, { onShiny(!shinyOn) }, leading = { PixelImage(appIconVector(IconMeaning.Shiny, onSelection = shinyOn), targetDp = 20.dp, contentDescription = null) }, role = Role.Checkbox)
+                    onChange?.let { HeaderChipButton("Change", PixelIcons.swap, it, spoken = "Change $baseName") }
+                    onCalc?.let { HeaderChipButton("Calc", PixelIcons.calc, it, spoken = "Open $baseName in the calc") }
+                }
             }
         }
     }
     if (asking && mega != null) ActionSheet("Which Mega?", mega.stones.map { stone -> SheetAction(megaName(stone), PixelIcons.sparkle) { onMega(stone) } }, { asking = false })
-}
-
-/**
- * The compact header's Mega and Shiny toggles: a [HEADER_TILE] tile like Undo beside them, in a 48dp target. On, the tile takes
- * the selection ink and corner notch of a selected icon button (UI audit A1); off, it is the plain tile. (Full 48dp blocks looked far too heavy.)
- */
-@Composable
-private fun CompactToggle(selected: Boolean, words: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val pick = MaterialTheme.selection
-    PixelSurface(
-        Modifier.semantics { contentDescription = words },
-        shape = PixelShapes.c4, color = if (selected) pick.fill else MaterialTheme.pokiColors.tileFill, contentColor = if (selected) pick.content else c.onSurface,
-        shadow = 2.dp, onClick = onClick, role = Role.Checkbox, tileHeight = HEADER_TILE, tileWidth = HEADER_TILE, toggleState = ToggleableState(selected),
-    ) {
-        if (selected) SelectedNotch(pick.notch)
-        Box(Modifier.align(Alignment.Center)) { content() }
-    }
 }
 
 /** The page's back arrow: a bare 48dp target at the header's start, as on every pushed page. */
@@ -173,5 +165,5 @@ private fun BackArrow(onBack: () -> Unit) = PixelIconButton(PixelIcons.back, "Ba
 /** The second row lines up with the sprite when the back arrow leads the first: the 48dp arrow and its 8dp gap. */
 private val BACK_INDENT = 56.dp
 
-/** The compact header's button tiles (Mega, Shiny, Undo): smaller than the 48dp default; each tap target stays 48dp. */
+/** The compact header's Undo tile: smaller than the 48dp default; its tap target stays 48dp. */
 private val HEADER_TILE = 36.dp
