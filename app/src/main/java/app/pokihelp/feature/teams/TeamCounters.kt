@@ -24,6 +24,7 @@ import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.brain.FAKE_OUT
+import app.pokihelp.core.domain.brain.PROTECT_MOVES
 import app.pokihelp.core.domain.brain.SETUP_MOVES
 import app.pokihelp.core.domain.damage.koResultOf
 import app.pokihelp.core.domain.damage.fieldSetterOrder
@@ -183,7 +184,7 @@ fun threatOf(data: GameData, slot: TeamSlot): Threat? {
     return Threat(
         memberSide(data, slot, species), slot.moves.filterNotNull().filter { it in supported }.distinct(),
         effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf")),
-        attacksEveryTurn = all.isEmpty() || suckerPunchSure(attacks, all.any { it.id in SETUP_MOVES }),
+        attacksEveryTurn = suckerPunchSure(attacks, all.count { it.category == "Status" && it.id !in PROTECT_MOVES }, all.any { it.id in SETUP_MOVES }),
     )
 }
 

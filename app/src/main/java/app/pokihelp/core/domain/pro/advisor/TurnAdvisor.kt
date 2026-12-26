@@ -387,11 +387,10 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         if (known.isEmpty()) return 1.0
         val attacks = known.count { it.category != "Status" && it.id != FAKE_OUT }
         // Protect is the foe model's own chance; the other status moves are turns it may not attack.
-        val support = known.count { it.category == "Status" && it.id !in PROTECT_MOVES } >= 2
-        val setup = known.any { it.id in SETUP_MOVES }
+        val status = known.count { it.category == "Status" && it.id !in PROTECT_MOVES }
         return when {
             attacks == 0 -> 0.0 // Fake Out alone goes first anyway: the target has moved, so Sucker Punch fails
-            (support || setup) && !suckerPunchSure(attacks, setup) -> SUCKER_UNSURE
+            !suckerPunchSure(attacks, status, known.any { it.id in SETUP_MOVES }) -> SUCKER_UNSURE
             else -> 1.0
         }
     }

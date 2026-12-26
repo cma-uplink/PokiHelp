@@ -62,9 +62,11 @@ class MechanicsRulesTest {
 
     @Test fun suckerPunchNeedsAFoeThatAttacks() {
         assertEquals(setOf("suckerpunch", "thunderclap"), NEEDS_FOE_ATTACK)
-        assertTrue(suckerPunchSure(attacks = 3, setup = false))
-        assertFalse(suckerPunchSure(attacks = 1, setup = false)) // a support Pokémon
-        assertFalse(suckerPunchSure(attacks = 3, setup = true)) // a setup Pokémon
+        assertTrue(suckerPunchSure(attacks = 3, status = 0, setup = false))
+        assertTrue(suckerPunchSure(attacks = 2, status = 1, setup = false))
+        assertTrue(suckerPunchSure(attacks = 1, status = 0, setup = false)) // attacks alone: it always attacks
+        assertFalse(suckerPunchSure(attacks = 1, status = 2, setup = false)) // a support Pokémon
+        assertFalse(suckerPunchSure(attacks = 3, status = 1, setup = true)) // a setup Pokémon
     }
 
     @Test fun wideGuardAndQuickGuard() {

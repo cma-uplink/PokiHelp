@@ -42,7 +42,7 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
     val attacker = (if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker).let { if (d0?.halfAtkSpe == true) it.copy(abilityOn = true) else it }
     val power = d0?.duelPower ?: 1.0
     // Sucker Punch counts only into a Pokémon that attacks every turn (suckerPunchSure): never a support or setup one.
-    val sucker = suckerPunchSure(b.coverage.count { it.id != FAKE_OUT }, b.moves.any { it.id in SETUP_MOVES })
+    val sucker = suckerPunchSure(b.coverage.count { it.id != FAKE_OUT }, b.status.count { it.id !in PROTECT_MOVES }, b.moves.any { it.id in SETUP_MOVES })
     var best: DuelHit? = null
     for (move in a.damaging) {
         if (move.id in NEEDS_FOE_ATTACK && !sucker) continue

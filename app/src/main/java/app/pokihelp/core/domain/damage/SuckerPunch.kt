@@ -4,7 +4,8 @@ package app.pokihelp.core.domain.damage
 val NEEDS_FOE_ATTACK: Set<String> = setOf("suckerpunch", "thunderclap")
 
 /**
- * Sucker Punch is a sure hit on a target only when it attacks every turn: at least two attacks besides Fake Out ([attacks]) and no
- * setup move ([setup]). A support or setup Pokémon uses status moves, and then it fails.
+ * Sucker Punch is a sure hit on a target only when it attacks every turn. A setup Pokémon ([setup]) and a support one (fewer than
+ * two [attacks] besides Fake Out, with [status] moves other than Protect beside them) spend turns on status moves, and then it
+ * fails. A set of attacks alone, even one, always attacks.
  */
-fun suckerPunchSure(attacks: Int, setup: Boolean): Boolean = attacks >= 2 && !setup
+fun suckerPunchSure(attacks: Int, status: Int, setup: Boolean): Boolean = !setup && (attacks >= 2 || status == 0)
