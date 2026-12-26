@@ -158,7 +158,10 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
  * abilities count only when every ability the species can have does it), the rows, then the counter finder's button.
  */
 @Composable
-internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String, onOpenCounters: () -> Unit, attackers: MetaAttackers? = null, targets: MetaTargets? = null) {
+internal fun MatchupsTab(
+    groups: List<Pair<Double, List<String>>>, name: String, onOpenCounters: () -> Unit, attackers: MetaAttackers? = null, targets: MetaTargets? = null,
+    host: MatchupSheetHost? = null, // a row opens its matchup sheet; null: rows only show (previews)
+) {
     // B12: a multiplier no type hits for (often ×4 and ×0) takes no row; the "?" still counts every type.
     val shown = visibleMatchups(groups)
     // Measured outside the rows: every group shows symbols or none does (the chips get what the badge and word leave).
@@ -171,7 +174,7 @@ internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String,
                 shown.forEach { (m, types) -> MatchupRow(m, types, symbols) } // each row ends in its own divider
             }
             // Item 21: the meta Pokémon it is strong against (the default) or threatened by (usage ranks only), then the counter finder.
-            if (attackers != null || targets != null) MetaMatchupSection(attackers, targets, name)
+            if (attackers != null || targets != null) MetaMatchupSection(attackers, targets, name, host)
             PixelButton(
                 "Find counters", onOpenCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
                 icon = appIconVector(IconMeaning.Counters), spokenText = "Open counter finder",
@@ -211,7 +214,7 @@ internal fun metaTargetsHelp(name: String, source: String): HelpTopic = HelpTopi
         "The most used Pokémon that $name is super effective against, in usage rank order.",
         "It counts $name's own types and the attacking moves in at least a quarter of its sets. Without set data, only its own types count.",
         "Each target's usual ability is respected: a Ground move doesn't count against Levitate, nor Water against Water Absorb or Fire against Flash Fire.",
-        "Tap a row to see the moves.",
+        "Tap a row for the matchup in detail: the damage, the KO, the reply and who moves first.",
         "Ranks: $source.",
     ),
 )
@@ -219,7 +222,11 @@ internal fun metaTargetsHelp(name: String, source: String): HelpTopic = HelpTopi
 /** Item 21: the "?" in the "Threatened by" view and where the ranks come from. */
 internal fun metaAttackersHelp(name: String, source: String): HelpTopic = HelpTopic(
     "Threatened by",
-    listOf("The most used Pokémon with a type of their own that is super effective against $name, in usage rank order.", "Ranks: $source."),
+    listOf(
+        "The most used Pokémon with a type of their own that is super effective against $name, in usage rank order.",
+        "Tap a row for the matchup in detail: the damage, the KO, the reply and who moves first.",
+        "Ranks: $source.",
+    ),
 )
 
 /** Item 21: what TalkBack reads for a "Strong against" row: "Rillaboom, usage rank 1, Charizard is super effective with Heat Wave (Fire) and Flying". */
@@ -235,10 +242,14 @@ internal fun metaAttackerSpoken(a: MetaAttacker, name: String): String =
  * ink fill and notch), then the list it picks under "Top meta Pokémon", with its explanation behind the title's "?".
  */
 @Composable
-private fun MetaMatchupSection(attackers: MetaAttackers?, targets: MetaTargets?, name: String) {
+private fun MetaMatchupSection(attackers: MetaAttackers?, targets: MetaTargets?, name: String, host: MatchupSheetHost?) {
     var view by rememberSaveable { mutableIntStateOf(META_VIEW_STRONG_AGAINST) }
+    // The row whose matchup sheet is open, in the view it was opened from; kept through rotation.
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openView by rememberSaveable { mutableIntStateOf(META_VIEW_STRONG_AGAINST) }
     val strong = view == META_VIEW_STRONG_AGAINST
     val source = (targets?.label ?: attackers?.label).orEmpty()
+    val open: ((String) -> Unit)? = host?.let { { id -> openId = id; openView = view } }
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         SegmentedControl(
             META_VIEWS, view, { view = it }, Modifier.fillMaxWidth(),
@@ -246,44 +257,52 @@ private fun MetaMatchupSection(attackers: MetaAttackers?, targets: MetaTargets?,
         )
         Column {
             SectionLabel(META_SECTION_TITLE) { HelpButton(if (strong) metaTargetsHelp(name, source) else metaAttackersHelp(name, source), boxed = false) }
-            if (strong) MetaTargetRows(targets?.list.orEmpty(), name) else MetaAttackerRows(attackers?.list.orEmpty(), name)
+            if (strong) MetaTargetRows(targets?.list.orEmpty(), name, open) else MetaAttackerRows(attackers?.list.orEmpty(), name, open)
         }
+    }
+    val id = openId
+    val other = id?.let { host?.data?.speciesById?.get(it) }
+    if (host != null && other != null) {
+        val metaView = if (openView == META_VIEW_STRONG_AGAINST) MetaView.STRONG_AGAINST else MetaView.THREATENED_BY
+        val qualifying = metaRowHits(metaView, id, targets, attackers)
+        MatchupDetailSheet(host, other, metaView, qualifying) { openId = null }
     }
 }
 
-/** Item 21 "Strong against": rank, sprite, name and the types that are super effective; a tap shows the moves behind them. Ranks only, never a share. */
+/** The super-effective hits that put row [id] in [view]'s list: the moves behind them for "Strong against", the types for "Threatened by". */
+internal fun metaRowHits(view: MetaView, id: String, targets: MetaTargets?, attackers: MetaAttackers?): List<MetaHit> = when (view) {
+    MetaView.STRONG_AGAINST -> targets?.list?.firstOrNull { it.id == id }?.hits.orEmpty()
+    MetaView.THREATENED_BY -> attackers?.list?.firstOrNull { it.id == id }?.hits.orEmpty().map { MetaHit(it) }
+}
+
+/** Item 21 "Strong against": rank, sprite, name and the types that are super effective; a tap opens the matchup sheet ([onOpen]). Ranks only, never a share. */
 @Composable
-private fun MetaTargetRows(targets: List<MetaTarget>, name: String) {
-    val t = MaterialTheme.pokiType
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    if (targets.isEmpty()) Text(NO_META_TARGETS, Modifier.padding(vertical = 8.dp), style = t.body)
+private fun MetaTargetRows(targets: List<MetaTarget>, name: String, onOpen: ((String) -> Unit)?) {
+    if (targets.isEmpty()) Text(NO_META_TARGETS, Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
     targets.forEach { tg ->
-        val moves = tg.hits.mapNotNull { it.move }
-        var open by rememberSaveable(tg.id) { mutableStateOf(false) }
-        val spoken = metaTargetSpoken(tg, name)
-        Column(
-            Modifier.fillMaxWidth()
-                .then(if (moves.isEmpty()) Modifier else Modifier.pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide the moves" else "Show the moves") { open = !open })
-                .peekOnRow(tg.spriteId).clearAndSetSemantics { contentDescription = spoken },
-        ) {
-            MetaRankRow(tg.rank, tg.spriteId, tg.type, tg.name, tg.hits.map { it.type })
-            if (open) OneLineText(
-                "With ${moves.joinToString(", ")}", Modifier.fillMaxWidth().padding(start = META_NAME_INSET, bottom = 8.dp), style = t.caption, color = ink,
-            )
-        }
+        MetaRankRow(tg.rank, tg.spriteId, tg.type, tg.name, tg.hits.map { it.type }, metaRowModifier(tg.id, tg.spriteId, metaTargetSpoken(tg, name), onOpen))
         PixelDivider()
     }
 }
 
-/** B12 "Threatened by": rank, sprite, name and the types of its own that are super effective. Ranks only, never a share. */
+/** B12 "Threatened by": rank, sprite, name and the types of its own that are super effective; a tap opens the matchup sheet. Ranks only, never a share. */
 @Composable
-private fun MetaAttackerRows(attackers: List<MetaAttacker>, name: String) {
+private fun MetaAttackerRows(attackers: List<MetaAttacker>, name: String, onOpen: ((String) -> Unit)?) {
     if (attackers.isEmpty()) Text(noMetaAttackers(name), Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
     attackers.forEach { a ->
-        MetaRankRow(a.rank, a.spriteId, a.type, a.name, a.hits, Modifier.peekOnRow(a.spriteId).clearAndSetSemantics { contentDescription = metaAttackerSpoken(a, name) })
+        MetaRankRow(a.rank, a.spriteId, a.type, a.name, a.hits, metaRowModifier(a.id, a.spriteId, metaAttackerSpoken(a, name), onOpen))
         PixelDivider()
     }
 }
+
+/** A meta row: a tap opens its matchup sheet (when [onOpen] is given), a long press peeks, and TalkBack reads [spoken]. */
+@Composable
+private fun metaRowModifier(id: String, spriteId: String, spoken: String, onOpen: ((String) -> Unit)?): Modifier =
+    (if (onOpen == null) Modifier else Modifier.pixelClickable(role = Role.Button, onClickLabel = META_ROW_ACTION) { onOpen(id) })
+        .peekOnRow(spriteId).clearAndSetSemantics { contentDescription = spoken }
+
+/** What TalkBack says a meta row's tap does. */
+internal const val META_ROW_ACTION = "Show the matchup in detail"
 
 /** One 48 dp meta row: "#4", the sprite, the name (one line, shrinks then ellipsis) and a type symbol per hit. */
 @Composable
@@ -299,9 +318,6 @@ private fun MetaRankRow(rank: Int, spriteId: String, type: String, name: String,
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { hits.forEach { TypeChip(it, size = ChipSize.Symbol) } }
     }
 }
-
-/** Where a meta row's name starts: the rank (36) and the sprite (40) with their 10 dp gaps. */
-private val META_NAME_INSET = 96.dp
 
 /** What the badge, the word and the gaps take from a matchup row's width: badge 40, word 52, two 12 dp gaps (the rows sit on the page, no card padding). */
 private val MATCHUP_CHIPS_INSET = 116.dp

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.hasSets
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.LatestWins
@@ -42,6 +43,8 @@ interface DetailActions {
     fun onMoveQuery(query: String) {}
     fun onMoveSort(sort: MoveSort) {}
     fun onFavorite() {}
+    /** A Matchups meta row's sheet opened for [otherId]: the page may ask for live sets. */
+    fun onMatchupOpen(otherId: String) {}
 }
 
 /** The tab a stored name stands for; null for none or a name from another version. */
@@ -148,6 +151,23 @@ class DetailViewModel(
 
     override fun onForm(id: String) {
         if (_state.value.group.any { it.id == id }) edit { it.copy(speciesId = id, shiny = id in shinyIds) }
+    }
+
+    /**
+     * A meta row's matchup sheet opened: over live ranks, asks once for the live sets of this species and [otherId] when the list
+     * has their ranks only, so the sheet uses the same sets the Usage tab would (it shows Smogon's or a typical build meanwhile).
+     */
+    override fun onMatchupOpen(otherId: String) {
+        val fetch = liveDetails ?: return
+        val meta = detailMeta
+        val f = meta.shown?.takeIf { it.live }?.format ?: return
+        val ids = listOf(_state.value.inputs.speciesId, otherId).filter { id ->
+            f.pokemon.firstOrNull { it.id == id }?.let { !hasSets(it) } == true && askedLive.add(meta.doubles to id)
+        }
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            try { fetch(meta.doubles, ids) } catch (e: CancellationException) { throw e } catch (e: Exception) { } // a failure keeps the Smogon sets
+        }
     }
 
     override fun onShiny(on: Boolean) {
