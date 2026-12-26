@@ -206,7 +206,7 @@ fun SettingsContent(
                 }
                 ChoiceSettingRow("Theme", themeLabels, theme.ordinal, { onTheme(ThemeMode.entries[it]) })
                 PixelDivider()
-                ChoiceSettingRow("Default format", listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) }, subtitle = DEFAULT_FORMAT_SUBTITLE)
+                ChoiceSettingRow("Default format", listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) })
                 PixelDivider()
                 SwitchSettingRow("Reduce motion", REDUCE_MOTION_SUBTITLE, reducedMotion, onReducedMotion)
                 PixelDivider()
@@ -214,7 +214,7 @@ fun SettingsContent(
                 PixelDivider()
                 SwitchSettingRow("Sounds", "8-bit blips. Follows silent mode", sounds, onSounds)
                 PixelDivider()
-                ChoiceSettingRow("Mascot", mascotLabels, mascot.ordinal, { onMascot(MascotSetting.entries[it]) }, subtitle = MASCOT_ROW_SUBTITLE)
+                ChoiceSettingRow("Mascot", mascotLabels, mascot.ordinal, { onMascot(MascotSetting.entries[it]) })
                 PixelDivider()
                 OfflinePicturesRow(pictures, onDownloadPictures, onStopPictures)
             }
@@ -309,7 +309,8 @@ internal val SETTINGS_HELP = HelpTopic(
     "Settings",
     listOf(
         "Pro mode: Denser screens with more numbers. Text and buttons keep their size.",
-        "Default format: Used when the app opens. Change any time from the pill at the top.",
+        "Default format: $DEFAULT_FORMAT_SUBTITLE. Change any time from the pill at the top.",
+        "Mascot: $MASCOT_ROW_SUBTITLE.",
         "Reduce motion: Off: animations on. On: no bobbing, count-up or slides",
         "$FEEDBACK_ROW_TITLE: Opens a GitHub issue in your browser. A problem report adds the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
         "Alerts: When a new ${AppIdentity.APP_NAME} is out. Tap to update. Watchlist: Big rank moves of your favourites and team Pokémon, plus a Monday summary. " +

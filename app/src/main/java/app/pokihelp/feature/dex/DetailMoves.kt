@@ -100,9 +100,11 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
     items(state.shownMoves, key = { it.id }, contentType = { "move" }) { m ->
         SideInsets(tabItem) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onOpen(m.id) })
-                // B13: a move its usage sets carry most gets a "Common" tag under its name.
-                if (m.id in state.commonMoves) CommonTag()
+                // B13: a move its usage sets carry most gets a "Common" tag under its name, inside the row's 48 dp (owner rule: no extra line).
+                MoveRow(
+                    m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onOpen(m.id) },
+                    under = if (m.id in state.commonMoves) ({ CommonTag() }) else null,
+                )
                 PixelDivider()
             }
         }
@@ -114,14 +116,11 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
     }
 }
 
-/** What a move row's start takes before the name: the 32 dp type tile and the row's 12 dp gap (MoveRow). */
-private val MOVE_NAME_START = 44.dp
-
 /** B13's tag under a common move's name: "Common", small and muted. */
 @Composable
 private fun CommonTag() = Text(
-    "Common", Modifier.padding(start = MOVE_NAME_START, bottom = 6.dp).semantics { contentDescription = "Common in its sets" }
-        .background(MaterialTheme.colorScheme.surfaceVariant, PixelShapes.c2).padding(horizontal = 6.dp, vertical = 1.dp),
+    "Common", Modifier.semantics { contentDescription = "Common in its sets" }
+        .background(MaterialTheme.colorScheme.surfaceVariant, PixelShapes.c2).padding(horizontal = 6.dp),
     style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
 )
 

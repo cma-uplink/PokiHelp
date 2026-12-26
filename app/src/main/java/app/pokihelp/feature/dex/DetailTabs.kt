@@ -331,7 +331,8 @@ private fun MatchupRow(m: Double, types: List<String>, symbols: Boolean) {
     val spoken = "${multiplierWord(m)}, ${multiplierSpoken(m)}: ${types.joinToString(", ").ifEmpty { "none" }}"
     Column {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp).clearAndSetSemantics { contentDescription = spoken },
+            // Not a button (read only), so no 48 dp target: 40 dp keeps one row of chips clear of the dividers (owner rule, no wasted space).
+            Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = 6.dp).clearAndSetSemantics { contentDescription = spoken },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(

@@ -25,7 +25,7 @@ import kotlin.math.round
 fun TrendChart(points: List<Float>, contentDescription: String, modifier: Modifier = Modifier) {
     require(points.size >= 2)
     val c = MaterialTheme.colorScheme
-    Canvas(modifier.fillMaxWidth().height(96.dp).semantics { this.contentDescription = contentDescription }) {
+    Canvas(modifier.fillMaxWidth().height(64.dp).semantics { this.contentDescription = contentDescription }) {
         val line = round(4.dp.toPx())
         val grid = round(2.dp.toPx())
         val marker = round(12.dp.toPx())

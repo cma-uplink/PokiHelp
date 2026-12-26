@@ -135,10 +135,8 @@ internal fun MatchupDetailBody(d: MatchupDetail, onOpenCalc: (() -> Unit)?) {
             SetRow(d.other)
             PixelDivider()
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(d.source, style = t.caption, color = muted)
-            Text(d.field, style = t.caption, color = muted)
-        }
+        // Owner rule (2026-12-26): the source and what the numbers assume share one line (it wraps between words when long).
+        Text("${d.source} · ${d.field}", style = t.caption, color = muted)
         if (onOpenCalc != null) PixelButton(
             "Open in Calc", onOpenCalc, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc,
             spokenText = "Open this matchup in the Damage Calc",

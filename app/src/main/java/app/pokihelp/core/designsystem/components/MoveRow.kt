@@ -99,11 +99,12 @@ internal fun Modifier.moveSpoken(name: String, type: String, category: String): 
  * [stacked]: the numbers move to a second line under the name, so a narrow row gives the name its full width.
  * [columns]: how many of BP / Acc / PP show (3, 2 drops PP, 1 keeps BP), for a one-line row that is narrow; all are still read aloud.
  * [iconTips] false: no name tips on the two icons, where a long press on the row means something else (drag to reorder).
+ * [under]: a small tag under the name, inside the row's 48dp (the Pokémon page's "Common"), so the row keeps its height.
  */
 @Composable
 fun MoveRow(
     name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
-    stacked: Boolean = false, columns: Int = 3, iconTips: Boolean = true,
+    stacked: Boolean = false, columns: Int = 3, iconTips: Boolean = true, under: (@Composable () -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -136,9 +137,14 @@ fun MoveRow(
         }
         if (stacked) Column(Modifier.weight(1f)) {
             nameAndCategory(Modifier)
+            under?.invoke()
             numbers(Modifier.align(Alignment.End))
         } else {
-            nameAndCategory(Modifier.weight(1f))
+            if (under == null) nameAndCategory(Modifier.weight(1f))
+            else Column(Modifier.weight(1f)) {
+                nameAndCategory(Modifier)
+                under()
+            }
             numbers(Modifier)
         }
     }

@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.MoreChip
@@ -85,10 +84,10 @@ internal fun LibraryRow(t: LibraryTeam, data: GameData, sprites: TourSprites, on
     val gap = sprites.gap.dp
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(onClickLabel = "Options", role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = spoken }.padding(vertical = Rhythm.item),
+            .clearAndSetSemantics { contentDescription = spoken }.padding(vertical = 6.dp), // owner rule: 6 dp, not 8
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             FitText(libraryRowTitle(t), tt.body, fontWeight = FontWeight.SemiBold)
             val art: @Composable () -> Unit = {
                 mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), sprites.size.dp, contentDescription = null) }

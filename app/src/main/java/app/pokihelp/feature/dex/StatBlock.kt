@@ -36,7 +36,8 @@ import app.pokihelp.feature.ranked.OneLineText
 internal fun StatBlock(rows: List<StatRow>, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Owner rule (2026-12-26, no wasted space): the rows sit 4 dp apart, each 24 dp at least (they were 28 dp, 10 dp apart).
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Spacer(Modifier.width(STAT_NAME_WIDTH))
             val (base, bar, level) = STAT_BLOCK_HEAD
@@ -126,7 +127,7 @@ private fun StatLine(row: StatRow) {
     val note = (if (row.value > row.zeroSp) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") +
         (if (raised) ", nature raises it" else if (lowered) ", nature lowers it" else "")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 28.dp).clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}$note" },
+        Modifier.fillMaxWidth().heightIn(min = 24.dp).clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}$note" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         OneLineText(row.stat.short, Modifier.width(STAT_NAME_WIDTH), style = t.body)

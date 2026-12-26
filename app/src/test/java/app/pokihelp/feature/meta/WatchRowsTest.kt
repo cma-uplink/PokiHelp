@@ -30,7 +30,7 @@ class WatchRowsTest {
     // 72 dp is the design's floor; Pro mode's 48 dp must not undercut it (gate follow-up).
     @Test fun watchRowsKeepTheirFloorInProMode() {
         val src = File("src/main/java/app/pokihelp/feature/meta/WatchlistUi.kt").readText()
-        assertTrue("heightIn(min = maxOf(72.dp, dense.spriteRowMin))" in src)
+        assertTrue("heightIn(min = maxOf(56.dp, dense.spriteRowMin))" in src) // owner rule 2026-12-26: 56, not 72
         assertFalse("spriteRowMin == Dense.spriteRowMin" in src)
     }
 }
