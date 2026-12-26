@@ -211,8 +211,8 @@ internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: (
  */
 @Composable
 internal fun PickRow(
-    selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null, minHeight: Dp = 56.dp, role: Role = Role.Button, modifier: Modifier = Modifier, spoken: String? = null,
+    selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null, minHeight: Dp = 56.dp, role: Role = Role.Button, spoken: String? = null,
     content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme

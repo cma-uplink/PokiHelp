@@ -81,10 +81,16 @@ internal fun itemSearch(items: List<Item>, query: String, current: String?): Lis
 /**
  * The nature grid's sections while the search is empty: [FOR_THIS_SLOT] (the first [NATURES_FOR_SLOT] of [recommended]: what
  * players use, then what its role wants), then every nature by the stat it raises, as before (a nature in the top row stays in
- * its group too, so every group keeps its shape), then "No change": Serious and the greyed four.
+ * its group too, so every group keeps its shape), then "No change": Serious. The four Champions lacks get one line under the grid
+ * ([GREYED_NATURES_LINE]), not a block of greyed tiles (owner rule: no wasted space); a search still finds them, greyed.
  */
 internal fun natureGridSections(recommended: List<Nature>): List<Pair<String, List<Nature>>> =
-    (listOf(FOR_THIS_SLOT to recommended.filter { it.inChampions }.distinct().take(NATURES_FOR_SLOT)) + natureGroups()).filter { it.second.isNotEmpty() }
+    (listOf(FOR_THIS_SLOT to recommended.filter { it.inChampions }.distinct().take(NATURES_FOR_SLOT)) + natureGroups().map { (h, l) -> h to l.filter { it.inChampions } })
+        .filter { it.second.isNotEmpty() }
+
+/** The line under the nature grid for the natures Champions lacks. */
+internal val GREYED_NATURES_LINE: String =
+    "Not in Champions: " + app.pokihelp.core.domain.NOT_IN_CHAMPIONS_NATURES.joinToString(", ") { it.displayName }
 
 /** The words a nature search reads as a stat; "spd" is Sp. Def, as the app's stat names have it. */
 private val STAT_WORDS: Map<String, Stat> = mapOf(
@@ -204,16 +210,21 @@ internal const val NEUTRAL_NATURE = "Neutral"
 
 /**
  * A nature tile read aloud, one sentence: "Jolly, raises Speed to 169, lowers Sp. Atk to 81, 40% of its sets"; without numbers
- * "raises Speed, lowers Sp. Atk"; "Serious, neutral"; "Hardy, not in Champions yet".
+ * "raises Speed, lowers Sp. Atk"; "Serious, neutral"; "Hardy, not in Champions yet". [suggested]: a top-row tile with no share ends
+ * "suggested for this slot".
  */
-internal fun natureTileSpoken(n: Nature, effect: List<StatDelta>?, share: Double?): String {
+internal fun natureTileSpoken(n: Nature, effect: List<StatDelta>?, share: Double?, suggested: Boolean = false): String {
     val head = when {
         !n.inChampions -> "${n.displayName}, not in Champions yet"
         n.plus == null -> "${n.displayName}, neutral"
         effect.isNullOrEmpty() -> "${n.displayName}, raises ${statName(n.plus)}, lowers ${statName(n.minus!!)}"
         else -> n.displayName + ", " + effect.joinToString(", ") { d -> (if (d.stat == n.plus) "raises " else "lowers ") + "${statName(d.stat)} to ${d.to}" }
     }
-    return if (share == null || !n.inChampions) head else "$head, ${sharePercent(share)}% of its sets"
+    return when {
+        share != null && n.inChampions -> "$head, ${sharePercent(share)}% of its sets"
+        suggested -> "$head, suggested for this slot" // the top row repeats a nature from its group: TalkBack tells the two apart
+        else -> head
+    }
 }
 
 internal fun deltaText(d: StatDelta): String = "${d.stat.short} ${d.from} → ${d.to}"

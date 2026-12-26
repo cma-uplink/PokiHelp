@@ -104,7 +104,7 @@ internal fun ColumnScope.SetNatureBody(
         sections.forEach { (header, list) ->
             if (header != null && list.isNotEmpty()) item(key = "header:$header") {
                 Column {
-                    SectionHeader(header, Modifier.padding(top = 16.dp))
+                    SectionHeader(header, Modifier.padding(top = 12.dp))
                     if (header == FOR_THIS_SLOT && usage != null && list.any { it in share }) {
                         ShareCaption(shareLabel(usage.live, usage.source, atLeast = !usage.live), Modifier.padding(bottom = 4.dp))
                     }
@@ -112,19 +112,25 @@ internal fun ColumnScope.SetNatureBody(
             }
             items(list.chunked(2), key = { pair -> "${header ?: "found"}:${pair.joinToString { it.name }}" }) { pair ->
                 val peeked = pair.firstOrNull { "${header ?: "found"}:${it.name}" == peek }
-                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         pair.forEach { n ->
                             val key = "${header ?: "found"}:${n.name}"
                             NatureTile(
                                 n, n == current, share[n].takeIf { header == FOR_THIS_SLOT || header == null }, effects[n], { onPick(n) },
-                                { peek = if (peek == key) null else key }, Modifier.weight(1f),
+                                { peek = if (peek == key) null else key }, Modifier.weight(1f), suggested = header == FOR_THIS_SLOT,
                             )
                         }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                     peeked?.let { n -> NaturePeekLine(n, effects[n]) }
                 }
+            }
+        }
+        if (normalizeForSearch(query).isEmpty()) item(key = "nature:greyed") {
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.cross, null, size = 16.dp, tint = c.onSurfaceVariant)
+                Text(GREYED_NATURES_LINE, Modifier.weight(1f), style = t.caption, color = c.onSurfaceVariant) // a note: it may wrap, never cut a name
             }
         }
         if (sections.all { it.second.isEmpty() }) item(key = "nature:empty") {
@@ -135,22 +141,23 @@ internal fun ColumnScope.SetNatureBody(
 }
 
 /**
- * One nature tile, at least 56 dp tall: the name (and its [share], right) over "▲Spe ▼SpA", "Neutral" or "Not in Champions yet".
+ * One compact nature tile, 48 dp tall: the name (and its [share], right) over "▲Spe ▼SpA", "Neutral" or "Not in Champions yet".
  * Selected: the selection ink and its notch. The four Champions lacks are greyed and can't be picked. A long press calls [onPeek].
  * TalkBack reads one sentence ([natureTileSpoken]).
  */
 @Composable
 internal fun NatureTile(
     n: Nature, selected: Boolean, share: Double?, effect: List<StatDelta>?, onPick: () -> Unit, onPeek: () -> Unit, modifier: Modifier = Modifier,
+    suggested: Boolean = false,
 ) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
     val pick = MaterialTheme.selection
     val available = n.inChampions
-    val spoken = natureTileSpoken(n, effect, share)
+    val spoken = natureTileSpoken(n, effect, share, suggested)
     val muted = if (selected) pick.content.copy(alpha = 0.8f) else c.onSurfaceVariant
     PixelSurface(
-        modifier.heightIn(min = 56.dp)
+        modifier.heightIn(min = 48.dp)
             .then(if (available) Modifier.longPressAction(SHOW_NATURE_EFFECT, onPeek) else Modifier)
             .semantics { contentDescription = spoken; this.selected = selected },
         shape = PixelShapes.c4,
@@ -161,8 +168,7 @@ internal fun NatureTile(
     ) {
         if (selected) SelectedNotch(pick.notch)
         Column(
-            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 6.dp).clearAndSetSemantics {},
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 8.dp, vertical = 4.dp).clearAndSetSemantics {},
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FitText(n.displayName, t.body, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)

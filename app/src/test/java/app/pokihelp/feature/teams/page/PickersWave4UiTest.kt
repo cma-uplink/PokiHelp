@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -99,7 +101,7 @@ class PickersWave4UiTest {
         // Each tile is one sentence with its own numbers; the selected one is selected in both places it shows.
         compose.onAllNodesWithContentDescription("Jolly, raises Speed to 169, lowers Sp. Atk to 90")[0].assertIsSelected()
         compose.onAllNodesWithContentDescription("Adamant, raises Attack to 200, lowers Sp. Atk to 90")[0].assertIsNotSelected()
-        compose.onNodeWithContentDescription("Hardy, not in Champions yet").assertIsNotEnabled()
+        compose.onNodeWithText(GREYED_NATURES_LINE).assertExists()
         // A long press shows the effect under its row, and picks nothing.
         compose.onAllNodesWithContentDescription("Adamant, raises Attack to 200, lowers Sp. Atk to 90")[0].performTouchInput { longClick() }
         compose.waitForIdle()
@@ -114,6 +116,9 @@ class PickersWave4UiTest {
         show { Column(Modifier.height(1500.dp)) { SetNatureBody(Nature.SERIOUS, emptyList(), null, null, {}) } }
         compose.onNodeWithContentDescription("Reset to Serious, no stat change").assertDoesNotExist()
         compose.onAllNodesWithContentDescription("Serious, neutral")[0].assertExists()
+        // A search still finds the four Champions lacks, greyed and not pickable.
+        compose.onNode(hasSetTextAction()).performTextInput("hardy")
+        compose.onNodeWithContentDescription("Hardy, not in Champions yet").assertIsNotEnabled()
     }
 
     private val two = listOf(
