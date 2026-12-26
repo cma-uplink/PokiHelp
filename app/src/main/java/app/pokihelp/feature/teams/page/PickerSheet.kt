@@ -45,7 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -77,8 +77,8 @@ internal fun <T> SetPickerSheet(
     title: String, controls: PickerControls, sections: List<Pair<String?, List<T>>>, key: (T) -> String, empty: String, onDismiss: () -> Unit,
     clear: Pair<String, () -> Unit>? = null, onClearFilters: (() -> Unit)? = null, top: @Composable ColumnScope.() -> Unit = {}, note: @Composable (String) -> Unit = {},
     pinned: @Composable ColumnScope.() -> Unit = {}, footer: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
-) = PixelBottomSheet(
-    onDismiss, title = title, titleAction = clear?.let { (label, action) -> { SheetClearAction(label, action) } },
+) = PickerDialog(
+    title, onDismiss, actions = clear?.let { (label, action) -> { SheetClearAction(label, action) } },
 ) { PickerSheetBody(controls, sections, key, empty, onClearFilters = onClearFilters, top = top, note = note, pinned = pinned, footer = footer, row = row) }
 
 /** The Filters button's words: "Filters", or with the count once some are on ("Filters: 2"). */
@@ -147,7 +147,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
         }
     }
     Column(Modifier.padding(horizontal = 16.dp), content = pinned)
-    // No fillMaxHeight: the sheet's own content decides how tall it is.
+    // No fillMaxHeight: the card's own content decides how tall it is (up to its cap, then the list scrolls).
     LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         item(key = "picker:line") { Box1dp(c.outline) }
         if (normalizeForSearch(controls.query).isEmpty()) item(key = "picker:top") { Column(content = top) }

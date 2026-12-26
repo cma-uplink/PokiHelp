@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,26 +62,27 @@ fun typeFilterLabel(selected: Set<String>): String =
     if (selected.isEmpty()) "All types" else "Types: " + ALL_TYPES.filter { it in selected }.joinToString(", ")
 
 /**
- * A sheet with a grid of the 18 types (3 columns, 2 on narrow screens with large text) (type-coloured tiles with their symbols and names), multi-select up to [max] (with [max]
- * 1 a tap swaps the pick), and "Clear" and "Done" buttons. [onDone] gets the new set; dismissing the sheet returns
+ * A centred picker ([PickerDialog]) with a grid of the 18 types (3 columns, 2 on narrow screens with large text) (type-coloured tiles with their symbols and names), multi-select up to [max] (with [max]
+ * 1 a tap swaps the pick), and "Clear" and "Done" buttons. [onDone] gets the new set; dismissing the picker returns
  * [selected] unchanged. The caller shows the sheet while its own flag is set and clears that flag in [onDone].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TypePickerSheet(selected: Set<String>, max: Int, onDone: (Set<String>) -> Unit) = PixelBottomSheet({ onDone(selected) }) {
+fun TypePickerSheet(selected: Set<String>, max: Int, onDone: (Set<String>) -> Unit) = PickerDialog(if (max == 1) "Pick a type" else "Pick up to $max types", { onDone(selected) }) {
     var picked by rememberSaveable { mutableStateOf(selected.toList()) }
     val set = picked.toSet()
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
+    // The grid scrolls inside the card when it must (large text); Clear and Done stay in view under it.
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Text(if (max == 1) "Pick a type" else "Pick up to $max types", Modifier.semantics { heading() }, style = t.title)
         Text("${set.size} of $max picked", style = t.body, color = c.onSurfaceVariant)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Three columns, two when the names would not fit whole (320dp, large font).
-            val cols = if (maxWidth >= 300.dp * LocalDensity.current.fontScale) 3 else 2
+            // Three columns, two when the names would not fit whole (a 320 dp phone, large font). The card's grid is 296 dp wide on a
+            // 360 dp phone: three columns of 93 dp hold "Electric" and "Fighting" with their symbols.
+            val cols = if (maxWidth >= TYPE_GRID_THREE_COLUMNS * LocalDensity.current.fontScale) 3 else 2
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 ALL_TYPES.chunked(cols).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -96,12 +96,15 @@ fun TypePickerSheet(selected: Set<String>, max: Int, onDone: (Set<String>) -> Un
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Clear", { picked = emptyList() }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, enabled = set.isNotEmpty())
-            PixelButton("Done", { onDone(set) }, Modifier.weight(1f), icon = PixelIcons.check)
-        }
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = Spacing.sm + Spacing.xs, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        PixelButton("Clear", { picked = emptyList() }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, enabled = set.isNotEmpty())
+        PixelButton("Done", { onDone(set) }, Modifier.weight(1f), icon = PixelIcons.check)
     }
 }
+
+/** The narrowest grid (at 1× text) that gets three columns of type tiles. */
+internal val TYPE_GRID_THREE_COLUMNS = 280.dp
 
 /** One type tile: its chip colours, symbol and name, a check when picked; greyed when the limit is reached. */
 @Composable

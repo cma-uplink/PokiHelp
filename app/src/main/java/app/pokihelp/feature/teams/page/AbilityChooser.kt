@@ -3,11 +3,9 @@ package app.pokihelp.feature.teams.page
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Surface
 import androidx.compose.ui.tooling.preview.Preview
-import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -173,7 +171,7 @@ private fun AbilityLine(a: Ability, share: Double?, open: Boolean) {
 @Composable
 internal fun AbilityPickSheet(
     abilities: List<Ability>, selected: String?, share: Map<String, Double>, recommended: String?, onPick: (String) -> Unit, onDismiss: () -> Unit,
-) = PixelBottomSheet(onDismiss, title = "Choose ability") { AbilityPickBody(abilities, selected, share, recommended, onPick) }
+) = PickerDialog("Choose ability", onDismiss) { AbilityPickBody(abilities, selected, share, recommended, onPick) }
 
 /** [AbilityPickSheet]'s content without the sheet, so a preview can show it. */
 @Composable
@@ -216,8 +214,8 @@ private fun AbilityRowText(a: Ability, share: Double?, recommended: Boolean, mut
 }
 
 @Composable
-internal fun AbilityPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
-    Surface {
+internal fun AbilityPickerPreview(dark: Boolean) {
+    run {
         val two = listOf(
             Ability("sandveil", "Sand Veil", "If Sandstorm is active, this Pokemon's evasiveness is 1.25×; immunity to Sandstorm."),
             Ability("roughskin", "Rough Skin", "Pokemon making contact with this Pokemon lose 1/8 of their max HP."),
@@ -229,15 +227,15 @@ internal fun AbilityPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dar
             Ability("prankster", "Prankster", "This Pokemon's non-damaging moves have their priority increased by 1.", champions = false),
         )
         val share = mapOf("roughskin" to 0.92, "sandveil" to 0.08, "innerfocus" to 0.71, "justified" to 0.29)
-        Column(Modifier.height(760.dp)) {
+        // The page: the chooser for two abilities and the one for four, dimmed under the picker the second one opens.
+        PickerDialogPreview("Choose ability", dark, page = {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 AbilityChooser(two, "roughskin", share, "roughskin", {})
                 AbilityChooser(four, "innerfocus", share, "innerfocus", {})
             }
-            AbilityPickBody(four, "innerfocus", share, "innerfocus", {})
-        }
+        }) { AbilityPickBody(four, "innerfocus", share, "innerfocus", {}) }
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun AbilityPickerSmall() = AbilityPickerPreview(false)
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun AbilityPickerSmallDark() = AbilityPickerPreview(true)
+@Preview(showBackground = true, widthDp = 360, heightDp = 740, fontScale = 1.3f) @Composable private fun AbilityPickerSmall() = AbilityPickerPreview(false)
+@Preview(showBackground = true, widthDp = 360, heightDp = 740, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun AbilityPickerSmallDark() = AbilityPickerPreview(true)

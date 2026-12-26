@@ -22,7 +22,6 @@ import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.realName
@@ -59,7 +58,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -80,6 +78,7 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.LiveSourceBlock
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -236,13 +235,9 @@ internal fun PokemonPicker(
     val density = LocalDensity.current
     var barPx by remember { mutableIntStateOf(0) }
     // The owner (2026-12-25): it opens on the list, with no keyboard over it; tap the search to type.
-    PixelBottomSheet(onDismiss) {
+    // A centred card (owner 2026-12-26); the "?" sits in its header, before the close ×.
+    PickerDialog("Choose Pokémon", onDismiss, actions = { HelpQuestion("How points work", { sheet = PickerSheet.INFO }) }) {
         Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Choose Pokémon", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
-                HelpQuestion("How points work", { sheet = PickerSheet.INFO })
-                PixelIconButton(PixelIcons.cross, "Close", onDismiss, boxed = false)
-            }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
                 PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" })
                 PickerFiltersButton(filterCount, { sheet = PickerSheet.FILTERS })

@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,7 +66,6 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.art.typeIconSide
@@ -75,7 +73,8 @@ import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.MoveCategorySymbol
 import app.pokihelp.core.designsystem.components.MoveTypeTile
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -135,7 +134,7 @@ internal fun SetMoveSheet(
     moves: List<Move>, ctx: MovePickContext, onPick: (String?) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true, data: GameData? = null,
 ) {
     var details by rememberSaveable { mutableStateOf<String?>(null) }
-    PixelBottomSheet(onDismiss, title = "Choose move") {
+    PickerDialog("Choose move", onDismiss) {
         MovePickerBody(moves, ctx, doubles, onPick, onDetails = if (data != null) ({ m: Move -> details = m.id }) else null)
     }
     val open = details?.let { id -> moves.firstOrNull { it.id == id } ?: ctx.current.firstOrNull { it?.id == id } }
@@ -507,8 +506,8 @@ private val previewMoves = listOf(
 
 /** Incineroar with Fake Out in move 1 (the place being chosen for, so CHOSEN) and Flare Blitz in move 2, live shares. */
 @Composable
-internal fun MovePickerPreview(dark: Boolean, filtersOpen: Boolean = false, filters: MoveFilters = MoveFilters()) = PokiHelpTheme(darkTheme = dark) {
-    Surface {
+internal fun MovePickerPreview(dark: Boolean, filtersOpen: Boolean = false, filters: MoveFilters = MoveFilters()) = PickerDialogPreview("Choose move", dark) {
+    run {
         val d = previewTeamData
         val sp = d.speciesById.getValue("incineroar")
         val byId = previewMoves.associateBy { it.id }
@@ -516,11 +515,9 @@ internal fun MovePickerPreview(dark: Boolean, filtersOpen: Boolean = false, filt
         val shares = listOf("fakeout" to 0.98, "flareblitz" to 0.91, "partingshot" to 0.84, "knockoff" to 0.62, "protect" to 0.41, "darkestlariat" to 0.27, "uturn" to 0.18, "willowisp" to 0.06)
         val usage = SlotUsage(shares.map { byId.getValue(it.first) to it.second }, emptyList(), emptyList(), emptyList(), emptyList(), true, "Battle data · updated 22 Dec 2026", false)
         val ctx = MovePickContext(sp, "intimidate", sp.baseStats.atk, sp.baseStats.spa, listOf(byId["fakeout"], byId["flareblitz"], null, null), 0, emptyList(), usage, chart)
-        Column(Modifier.height(if (filtersOpen) 900.dp else 720.dp)) {
-            MovePickerBody(previewMoves, ctx, true, {}, onDetails = {}, startOpen = filtersOpen, startFilters = filters)
-        }
+        MovePickerBody(previewMoves, ctx, true, {}, onDetails = {}, startOpen = filtersOpen, startFilters = filters)
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun MovePickerSmall() = MovePickerPreview(false)
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun MovePickerSmallDark() = MovePickerPreview(true, filtersOpen = true)
+@Preview(showBackground = true, widthDp = 360, heightDp = 740, fontScale = 1.3f) @Composable private fun MovePickerSmall() = MovePickerPreview(false)
+@Preview(showBackground = true, widthDp = 360, heightDp = 740, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun MovePickerSmallDark() = MovePickerPreview(true, filtersOpen = true)

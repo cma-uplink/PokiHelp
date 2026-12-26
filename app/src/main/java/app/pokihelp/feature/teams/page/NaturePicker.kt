@@ -15,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,10 +36,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PinnedChoice
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
@@ -76,7 +75,7 @@ import app.pokihelp.feature.teams.valueInk
 @Composable
 internal fun SetNatureSheet(
     current: Nature, recommended: List<Nature>, usage: SlotUsage?, effect: ((Nature) -> List<StatDelta>)?, onPick: (Nature) -> Unit, onDismiss: () -> Unit,
-) = PixelBottomSheet(onDismiss, title = "Choose nature") { SetNatureBody(current, recommended, usage, effect, onPick) }
+) = PickerDialog("Choose nature", onDismiss) { SetNatureBody(current, recommended, usage, effect, onPick) }
 
 /** What the tiles' long press is called in TalkBack. */
 internal const val SHOW_NATURE_EFFECT = "Show the stat changes"
@@ -242,8 +241,8 @@ private fun ArrowStat(arrow: androidx.compose.ui.graphics.vector.ImageVector, wo
     }
 
 @Composable
-internal fun NaturePickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
-    Surface {
+internal fun NaturePickerPreview(dark: Boolean) = PickerDialogPreview("Choose nature", dark) {
+    run {
         val usage = SlotUsage(
             emptyList(), emptyList(), emptyList(), listOf(Nature.JOLLY to 0.52, Nature.ADAMANT to 0.31), emptyList(), live = false,
             source = shortSource(usageSourceText("Smogon", previewUsageFormat)), pairingGuessed = false,
@@ -251,11 +250,9 @@ internal fun NaturePickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark
         // Garchomp with 32 Atk and 32 Spe SP: Jolly reads "Spe 154 → 169 · SpA 100 → 90".
         val base = Stats(108, 130, 95, 80, 85, 102)
         val sp = Stats(2, 32, 0, 0, 0, 32)
-        Column(Modifier.height(900.dp)) {
-            SetNatureBody(Nature.JOLLY, listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL), usage, { natureEffect(base, sp, it, 32) }, {})
-        }
+        SetNatureBody(Nature.JOLLY, listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL), usage, { natureEffect(base, sp, it, 32) }, {})
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun NaturePickerSmall() = NaturePickerPreview(false)
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun NaturePickerSmallDark() = NaturePickerPreview(true)
+@Preview(showBackground = true, widthDp = 360, heightDp = 740, fontScale = 1.3f) @Composable private fun NaturePickerSmall() = NaturePickerPreview(false)
+@Preview(showBackground = true, widthDp = 360, heightDp = 740, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun NaturePickerSmallDark() = NaturePickerPreview(true)
