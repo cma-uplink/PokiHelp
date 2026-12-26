@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -74,16 +72,14 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.art.typeIconSide
+import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.MoreChip
 import app.pokihelp.core.designsystem.components.MoveCategorySymbol
 import app.pokihelp.core.designsystem.components.MoveTypeTile
-import app.pokihelp.core.designsystem.components.OneRowChips
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -92,6 +88,8 @@ import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.components.SheetClearAction
+import app.pokihelp.core.designsystem.components.SmallFilterChip
+import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.eyebrowNow
@@ -165,6 +163,8 @@ internal fun ColumnScope.MovePickerBody(
     val scope = rememberCoroutineScope()
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         PixelSearchBar(query, { query = it }, MOVE_SEARCH_HINT, Modifier.weight(1f))
+        // Owner rule (no wasted space): "Clear" sits by the Filters button while any filter is on, never on a line of its own.
+        if (filters.count > 0) FiltersClear { filters = MoveFilters() }
         MoveFiltersButton(filters.count, open) {
             open = !open
             // The panel is the list's first item: bring it into view when it opens.
@@ -183,12 +183,7 @@ internal fun ColumnScope.MovePickerBody(
                 ) { filters = it }
             }
         }
-        item(key = "move:sort", contentType = "sort") {
-            Column {
-                MoveSortRow(found.size, sorts, sort) { sortName = it.name }
-                if (usage != null) ShareCaption(shareLabel(usage.live, usage.source), Modifier.padding(bottom = 4.dp))
-            }
-        }
+        item(key = "move:sort", contentType = "sort") { MoveSortRow(found.size, sorts, sort) { sortName = it.name } }
         if (showsCoverage(ctx)) item(key = "move:coverage", contentType = "coverage") { CoverageBlock(ctx, coverageOpen) { coverageOpen = !coverageOpen } }
         item(key = "move:line") { Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline)) }
         if (chosen != null) item(key = "move:chosen", contentType = "chosen") {
@@ -212,7 +207,13 @@ internal fun ColumnScope.MovePickerBody(
                 if (filters.count > 0) PixelButton("Clear filters", { filters = MoveFilters() }, style = PixelButtonStyle.Secondary)
             }
         }
-        if (usage != null) item(key = "move:footer") { UsageSourceLine(usage.live, usage.source, Modifier.padding(top = 16.dp)) }
+        // What the % numbers are joins the source line in the footer (it was a line of its own under the sort chips).
+        if (usage != null) item(key = "move:footer") {
+            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ShareCaption(shareLabel(usage.live, usage.source))
+                UsageSourceLine(usage.live, usage.source)
+            }
+        }
     }
 }
 
@@ -242,84 +243,70 @@ private fun MoveFiltersButton(count: Int, open: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** The count ("52 moves", shrinks first) and the sort chips, one row. The chips are one choice: ink when picked. */
+/** The count ("52 moves", shrinks first) and the small sort chips, one 48 dp row. The chips are one choice: ink when picked. */
 @Composable
 private fun MoveSortRow(count: Int, sorts: List<MoveSort>, sort: MoveSort, onSort: (MoveSort) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         FitText(moveCountText(count), MaterialTheme.pokiType.body, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LabelGroup(pixel = false) {
             Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                sorts.forEach { s -> PixelFilterChip(s.label, s == sort, { onSort(s) }, role = Role.RadioButton) }
+                sorts.forEach { s -> SmallFilterChip(s.label, s == sort, { onSort(s) }, role = Role.RadioButton) }
             }
         }
     }
 }
 
+/** "Clear" by the Filters button: a small word with a cross, 48 dp to touch, said "Clear filters". */
+@Composable
+private fun FiltersClear(onClear: () -> Unit) =
+    SheetClearAction("Clear", onClear, Modifier.semantics { contentDescription = CLEAR_FILTERS })
+
+internal const val CLEAR_FILTERS = "Clear filters"
+
+/** The panel's row labels, in order. */
+internal val MOVE_FILTER_ROWS = listOf("Category", "Target", "Type", "More")
+
 /**
- * The inline filter panel: CATEGORY, TARGET (one choice each, All first), TYPE (several; one row of the types this Pokémon learns,
- * "+N" opens them all, picked ones first), MORE (Same type, Priority, Ability boost, Popular, and the tag drop-down, which opens its
- * tags in place), then "Clear" while any filter is on. Every change filters the list under it at once.
+ * The inline filter panel (owner rule, 2026-12-26: no wasted space): four one-line rows of small chips, each with its short label at
+ * the start and scrolling sideways, never wrapped. Category and Target are one choice each, Type and the marks several; the tags
+ * (Contact, Sound, Spread …) end the More row, one at a time. Nothing picked in a row means all of it; a tap on a picked chip clears
+ * it. "Clear" is by the Filters button. Every change filters the list under it at once.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoveFilterPanel(
     f: MoveFilters, types: List<String>, marks: List<MoveMark>, tags: List<MoveTag>, targets: List<MoveTarget>, ctx: MovePickContext, onChange: (MoveFilters) -> Unit,
 ) {
-    var allTypes by rememberSaveable { mutableStateOf(false) }
-    var tagsOpen by rememberSaveable { mutableStateOf(false) }
-    val gap = Arrangement.spacedBy(8.dp)
     fun <T> Set<T>.flip(x: T) = if (x in this) this - x else this + x
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Category")
+    val w = filterLabelWidth(MOVE_FILTER_ROWS)
+    Column(Modifier.fillMaxWidth()) {
         LabelGroup(pixel = false) {
-            FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {
-                (listOf<String?>(null) + MOVE_CATEGORIES).forEach { c -> PixelFilterChip(c ?: ALL, f.category == c, { onChange(f.copy(category = c)) }, role = Role.RadioButton) }
-            }
-        }
-        SectionLabel("Target")
-        LabelGroup(pixel = false) {
-            FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {
-                (listOf<MoveTarget?>(null) + targets).forEach { tg -> PixelFilterChip(tg?.label ?: ALL, f.target == tg, { onChange(f.copy(target = tg)) }, role = Role.RadioButton) }
-            }
-        }
-        if (types.size > 1) {
-            SectionLabel("Type")
-            // Folded, the picked types come first so a pick is never behind the "+N".
-            val shown = if (allTypes) types else types.sortedBy { it !in f.types }
-            LabelGroup(listOf(ALL) + types) {
-                val chips: @Composable () -> Unit = {
-                    PixelFilterChip(ALL, f.types.isEmpty(), { onChange(f.copy(types = emptySet())) }, Modifier.semantics { contentDescription = "All types" })
-                    shown.forEach { type ->
-                        PixelFilterChip(type, type in f.types, { onChange(f.copy(types = f.types.flip(type))) }, leading = { TypeIcon(type, size = 16.dp, nameOnLongPress = false) })
-                    }
+            CompactFilterRow(MOVE_FILTER_ROWS[0], labelWidth = w, single = true) {
+                MOVE_CATEGORIES.forEach { c ->
+                    SmallFilterChip(c, f.category == c, { onChange(f.copy(category = if (f.category == c) null else c)) }, leading = { MoveCategorySymbol(c, nameOnLongPress = false) }, role = Role.RadioButton)
                 }
-                if (allTypes) FlowRow(horizontalArrangement = gap, verticalArrangement = gap) { chips(); MoreChip(null, up = true, spoken = "Show fewer types") { allTypes = false } }
-                else OneRowChips(shown.size + 1, { hidden -> "Show $hidden more types" }, { allTypes = true }, chips = chips)
+            }
+            CompactFilterRow(MOVE_FILTER_ROWS[1], labelWidth = w, single = true) {
+                targets.forEach { tg -> SmallFilterChip(tg.label, f.target == tg, { onChange(f.copy(target = if (f.target == tg) null else tg)) }, role = Role.RadioButton) }
             }
         }
-        SectionLabel("More")
+        if (types.size > 1) LabelGroup(types) {
+            CompactFilterRow(MOVE_FILTER_ROWS[2], labelWidth = w) {
+                types.forEach { type ->
+                    SmallFilterChip(type, type in f.types, { onChange(f.copy(types = f.types.flip(type))) }, leading = { TypeIcon(type, size = 14.dp, nameOnLongPress = false) })
+                }
+            }
+        }
         LabelGroup(pixel = false) {
-            FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+            CompactFilterRow(MOVE_FILTER_ROWS[3], labelWidth = w) {
                 marks.forEach { m ->
-                    val say = if (m == MoveMark.BOOSTED) AbilityEffects.names[ctx.abilityId]?.let { "Boosted by $it" } else null
-                    PixelFilterChip(m.label, m in f.marks, { onChange(f.copy(marks = f.marks.flip(m))) }, if (say != null) Modifier.semantics { contentDescription = say } else Modifier)
+                    val say = if (m == MoveMark.BOOSTED) AbilityEffects.names[ctx.abilityId]?.let { "Boosted by $it" } else m.spoken.takeIf { it != m.label }
+                    SmallFilterChip(m.label, m in f.marks, { onChange(f.copy(marks = f.marks.flip(m))) }, spoken = say)
                 }
-                if (tags.isNotEmpty()) PixelFilterChip(
-                    tagChipLabel(f.tag), f.tag != null, { tagsOpen = !tagsOpen },
-                    Modifier.semantics { stateDescription = if (tagsOpen) "Expanded" else "Collapsed" }, opensList = true, role = Role.Button,
-                )
-            }
-            if (tagsOpen) FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {
-                (listOf<MoveTag?>(null) + tags).forEach { tag ->
-                    PixelFilterChip(tagChipLabel(tag), f.tag == tag, { onChange(f.copy(tag = tag)); tagsOpen = false }, role = Role.RadioButton)
-                }
+                tags.forEach { tag -> SmallFilterChip(tag.label, f.tag == tag, { onChange(f.copy(tag = if (f.tag == tag) null else tag)) }) }
             }
         }
-        if (f.count > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { SheetClearAction("Clear", { onChange(MoveFilters()) }) }
     }
 }
-
-private const val ALL = "All"
 
 /**
  * One move (pattern 5), one line each: the type icon, name, category symbol and its share of this Pokémon's sets (or "In move 2"
