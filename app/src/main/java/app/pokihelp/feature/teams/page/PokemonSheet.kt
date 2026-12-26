@@ -69,6 +69,7 @@ import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.MoveRow
+import app.pokihelp.core.designsystem.components.ReorderColumn
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -395,17 +396,31 @@ internal fun ColumnScope.PokemonSheetContent(
             val columns = moveColumns(maxWidth - lockRoom, LocalDensity.current.fontScale, view.moves.mapNotNull { it?.name }, t.bodyLarge.fontSize.value, t.caption.fontSize.value)
             Column {
                 MoveListHeader(Modifier.padding(end = lockRoom), columns = columns)
-                view.moves.forEachIndexed { i, m ->
-                    if (i > 0) PixelDivider()
-                    if (m != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LOCK_GAP)) {
-                        MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f), onClick = { moveIndex = i; picker = Picker.MOVE }, columns = columns)
-                        // Foes have no locks.
-                        if (own) {
-                            val kept = i in slot.keep
-                            LockToggle(kept, m.name, { actions.onKeep(index, i, it) })
+                // Owner, 0.39: long press a move and drag it to put the moves in the player's own order (one undo step); the
+                // lock and the warnings under a move travel with it. The empty places stay after the chosen moves and never move.
+                // Keyed by move id, not place, so a row keeps its own state (its slide) when the moves change places.
+                val chosen = view.moves.indices.filter { view.moves[it] != null }
+                ReorderColumn(
+                    chosen.map { slot.moves.getOrNull(it) ?: "place $it" }, { from, to -> actions.onMoveOrder(index, chosen[from], chosen[to]) },
+                    { id -> view.moves.getOrNull(slot.moves.indexOf(id))?.name ?: id },
+                ) { id, rowModifier, _ ->
+                    val i = slot.moves.indexOf(id).takeIf { it >= 0 } ?: id.removePrefix("place ").toIntOrNull() ?: return@ReorderColumn
+                    val m = view.moves.getOrNull(i) ?: return@ReorderColumn
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LOCK_GAP)) {
+                            MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f).then(rowModifier), onClick = { moveIndex = i; picker = Picker.MOVE }, columns = columns, iconTips = false)
+                            // Foes have no locks.
+                            if (own) {
+                                val kept = i in slot.keep
+                                LockToggle(kept, m.name, { actions.onKeep(index, i, it) })
+                            }
                         }
+                        placed.byMove[i]?.forEach { MoveBreakLine(it) }
                     }
-                    else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
+                }
+                view.moves.indices.filter { view.moves[it] == null }.forEach { i ->
+                    if (chosen.isNotEmpty() || i != view.moves.indexOfFirst { it == null }) PixelDivider()
+                    PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
                     placed.byMove[i]?.forEach { MoveBreakLine(it) }
                 }
             }

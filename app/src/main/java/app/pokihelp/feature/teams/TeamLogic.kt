@@ -37,6 +37,23 @@ fun slotWithMove(slot: TeamSlot, index: Int, moveId: String?): TeamSlot =
 /** The Keep locks after move place [place] gets [moveId]: clearing it drops its lock; a hand-picked move keeps it. */
 fun keepAfterMove(keep: Set<Int>, place: Int, moveId: String?): Set<Int> = if (moveId == null) keep - place else keep
 
+/**
+ * The slot with its chosen move at place [from] moved to where the chosen move at place [to] is (drag to reorder, or TalkBack's
+ * Move up / Move down); the moves between shift by one. The chosen moves come first and the empty places after them, so an empty
+ * place in the middle closes up. A place's Keep lock travels with its move. An empty [from], or a [to] past the chosen moves,
+ * changes nothing / goes to the last chosen move's place.
+ */
+fun slotWithMovesReordered(slot: TeamSlot, from: Int, to: Int): TeamSlot {
+    val chosen = slot.moves.withIndex().filter { it.value != null } // (old place, move id), in place order
+    val at = chosen.indexOfFirst { it.index == from }
+    if (at < 0) return slot
+    val target = chosen.indexOfFirst { it.index == to }.takeIf { it >= 0 } ?: (chosen.size - 1)
+    val order = chosen.toMutableList().apply { add(target, removeAt(at)) }
+    val moves = List(MOVES_PER_SLOT) { i -> order.getOrNull(i)?.value }
+    val keep = order.withIndex().filter { (_, m) -> m.index in slot.keep }.map { it.index }.toSet()
+    return slot.copy(moves = moves, keep = keep)
+}
+
 /** Level-50 stats of [species] (default: the slot's own) with the slot's build, or null for an empty slot or a species missing from the data. */
 fun slotStats(data: GameData, slot: TeamSlot, species: Species? = slot.speciesId?.let(data.speciesById::get)): Stats? {
     species ?: return null

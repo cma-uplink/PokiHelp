@@ -43,6 +43,9 @@ import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.MoveRow
+import app.pokihelp.core.designsystem.components.ReorderColumn
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import androidx.compose.foundation.layout.Spacer
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelText
@@ -132,11 +135,18 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
         }
         PixelCard {
             PixelText("Moves")
-            slot.moves.forEachIndexed { i, id ->
-                val m = id?.let(data.movesById::get)
-                if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; sheet = BuildSheet.MOVE })
-                else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = BuildSheet.MOVE })
+            // Owner, 0.39: long press a move and drag it to reorder (TalkBack: Move up / Move down); empty places stay after them.
+            val chosen = slot.moves.indices.filter { i -> slot.moves[i]?.let(data.movesById::get) != null }
+            val gap = LocalDenseTokens.current.cardGap
+            ReorderColumn(
+                chosen.map { slot.moves[it]!! }, { from, to -> vm.onMoveOrder(chosen[from], chosen[to]) }, { id -> data.movesById[id]?.name ?: id },
+                divider = { Spacer(Modifier.height(gap)) },
+            ) { id, rowModifier, _ ->
+                val i = slot.moves.indexOf(id)
+                val m = data.movesById[id] ?: return@ReorderColumn
+                MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, rowModifier, onClick = { moveIndex = i; sheet = BuildSheet.MOVE }, iconTips = false)
             }
+            slot.moves.indices.filter { it !in chosen }.forEach { i -> PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = BuildSheet.MOVE }) }
         }
     }
     when (sheet) {
