@@ -81,7 +81,7 @@ internal fun SpeedTab(
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { against() } // the chip shrinks to an ellipsis before it pushes the title
         }
         val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
-            if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""
+            priorityNote(part.turnOne, switches.terrainIn(part.turnOne))
         Text(order + part.foesNote, Modifier.padding(bottom = 4.dp), style = MaterialTheme.pokiType.body, color = muted)
         val foeCount = rows.count { it.line.slot == null }
         SpeedLineChart(rows, switches.trickRoom, onEdit, Modifier.padding(top = 4.dp, bottom = 8.dp),

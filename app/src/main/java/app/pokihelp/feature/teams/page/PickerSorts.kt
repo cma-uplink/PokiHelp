@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
@@ -126,7 +127,7 @@ fun fitNumbers(
  * and the grade rules it reads. [row] turns one candidate's grade into its row.
  */
 internal class FitContext(
-    private val data: GameData, doubles: Boolean, val others: List<Member>, private val before: TeamScore,
+    private val data: GameData, private val doubles: Boolean, val others: List<Member>, private val before: TeamScore,
     private val teammates: Map<String, List<String>> = emptyMap(),
 ) {
     private val scorer = TeamScorer(data, doubles, emptyList()) // only its type and speed rules are used
@@ -160,7 +161,8 @@ internal class FitContext(
             .mapNotNull { needMet(it, m, others, data) }
             .fold(emptyList<Reason>()) { kept, r -> if (kept.any { r.text.substringBefore(':') in it.text }) kept else kept + r } // one line per move
         val mates = teammateReason(m)
-        val good = (brings + speed?.good.orEmpty() + listOfNotNull(switch.second, gaps.reason)).sortedByDescending { it.points } + listOfNotNull(mates?.second) // lowest priority
+        val good = (brings + speed?.good.orEmpty() + listOfNotNull(switch.second, gaps.reason)).sortedByDescending { it.points } +
+            listOfNotNull(guardReason(data, m, doubles), mates?.second) // lowest priority
         val head = good.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }
         // Cloud Nine on a weather team, or a weather setter that fights the team's own (owner 2026-12-25): a warning and a lower place.
         val weather = pickFit(data, others, m, plan).notes.firstOrNull { it.key in WEATHER_FIT_KEYS }
@@ -332,6 +334,13 @@ internal fun fitOrder(rows: List<FitRow>): List<FitRow> {
     return varied(byRank, firstForms)
 }
 
+private const val PSYCHIC_SURGE = "psychicsurge"
+
+/** Doubles: "Armor Tail: blocks foe Fake Out and priority for both" for a [PRIORITY_BLOCKERS] holder; null otherwise. */
+internal fun guardReason(data: GameData, m: Member, doubles: Boolean): Reason? = m.ability?.takeIf { doubles && it in PRIORITY_BLOCKERS }?.let { id ->
+    Reason("guard:$id", "${data.abilitiesById[id]?.name ?: id}: blocks foe Fake Out and priority for both", 0.0, Tone.GOOD)
+}
+
 /** The points a row shows ([gainText]) as a number, so rows that read the same are equal: "+7.5" is 7.5, "−1" is −1. */
 internal fun shownPoints(gain: Double): Double = gainText(gain).replace('−', '-').removePrefix("+").toDouble()
 
@@ -453,7 +462,8 @@ internal fun needMet(r: Reason, m: Member, others: List<Member>, data: GameData)
     fun weakTo(t: Int) = others.count { it.takes[t] > 1.0 }
     val text = when (parts[0]) {
         "speed" -> (move(SPEED_CONTROL.keys) ?: if (m.scarf) data.itemsById["choicescarf"]?.name else null)?.let { "Brings speed control: $it" }
-        "fakeout" -> "Brings Fake Out"
+        // Psychic Terrain from your own Psychic Surge is up on turn 1: Fake Out then fails on grounded foes.
+        "fakeout" -> if ((others + m).any { it.ability == PSYCHIC_SURGE }) "Brings Fake Out, but your Psychic Terrain stops it on grounded foes" else "Brings Fake Out"
         "intimidate" -> "Brings Intimidate"
         "redirect" -> move(REDIRECT_MOVES)?.let { "Brings redirection: $it" }
         "spread" -> m.spreadMoves.firstOrNull()?.let { "${it.name}: your ${if (subject == "0") "first" else "second"} spread move" }

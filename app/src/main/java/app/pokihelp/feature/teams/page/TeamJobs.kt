@@ -25,6 +25,7 @@ import app.pokihelp.core.domain.brain.SETUP_MOVES
 import app.pokihelp.core.domain.brain.SPEED_CONTROL
 import app.pokihelp.core.domain.brain.SWITCH_MOVES
 import app.pokihelp.core.domain.brain.memberFacts
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.feature.teams.abilityIds
 import kotlin.math.ceil
@@ -129,8 +130,12 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         m.moves.firstOrNull { it.id == "trickroom" || it.id in SETUP_MOVES || it.id == "tailwind" && m.ability != "prankster" }?.let { m.name to it.name }
     }
 
+    /** Psychic Surge on the team: Psychic Terrain is up on turn 1, and priority moves can't hit grounded Pokémon, foes' or yours. */
+    private val psychicSurge = team.any { it.ability == PSYCHIC_SURGE }
+
     private val fakeOut: Job by lazy {
         byMoves(JobKind.FAKE_OUT, { it.id == FAKE_OUT }) { setup?.takeIf { redirection.who.isEmpty() }?.let { (who, move) -> "Nothing keeps $who safe while it uses $move." } }
+            .let { j -> if (j.status == JobStatus.DONE && psychicSurge) j.copy(note = "Your Psychic Terrain stops it on grounded foes.") else j }
     }
 
     private val redirection: Job by lazy {
@@ -184,9 +189,18 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
                 m.moves.filter { it.type == "Flying" && it.category != "Status" && m.ability == "galewings" }.map { "${it.name} at full HP" }
         }
         val prankster = lines { m -> if (m.ability == "prankster" && m.status.any { it.id !in PROTECT_MOVES }) listOf("Prankster") else emptyList() }
+        // What stops the foes' priority: Armor Tail and the like (for its partner too), and your own Psychic Terrain on the ground.
+        val guards = lines { m ->
+            listOfNotNull(
+                m.ability?.takeIf { it in PRIORITY_BLOCKERS }?.let { "${ability(it)} blocks foe priority" },
+                m.ability?.takeIf { it == PSYCHIC_SURGE }?.let { "${ability(it)} stops priority on grounded Pokémon" },
+            )
+        }
+        val own = if (psychicSurge) " Your Psychic Terrain also stops yours on grounded foes." else ""
         return when {
-            attacks.isNotEmpty() -> Job(JobKind.PRIORITY, JobStatus.DONE, attacks + prankster)
-            prankster.isNotEmpty() -> Job(JobKind.PRIORITY, JobStatus.PARTLY, prankster, "Status moves only. No attack goes first.")
+            attacks.isNotEmpty() -> Job(JobKind.PRIORITY, JobStatus.DONE, attacks + prankster + guards, own.trim().ifEmpty { null })
+            prankster.isNotEmpty() -> Job(JobKind.PRIORITY, JobStatus.PARTLY, prankster + guards, "Status moves only. No attack goes first.$own")
+            guards.isNotEmpty() -> Job(JobKind.PRIORITY, JobStatus.PARTLY, guards, "Foe priority is blocked, but no attack of yours goes first.")
             else -> nobody(JobKind.PRIORITY, open(moves = attack), if (speed.status == JobStatus.MISSING && fakeOut.who.isEmpty()) "There is no speed control either, so faster foes always act first." else null)
         }
     }
@@ -269,6 +283,8 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         m.ability?.takeIf { it == INTIMIDATE || it in FIELD_SETTER_ABILITIES || doubles && it == "hospitality" }?.let { "No switching move: one like U-turn would bring ${m.name}'s ${ability(it)} back each time." }
     }
 }
+
+private const val PSYCHIC_SURGE = "psychicsurge"
 
 /** Items that make Protect a poor fit: Choice items lock a move, the Assault Vest bars status moves. */
 private val NO_PROTECT_ITEMS = setOf("choiceband", "choicespecs", "choicescarf", "assaultvest")

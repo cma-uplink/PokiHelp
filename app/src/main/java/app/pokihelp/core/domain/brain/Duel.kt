@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.calcMoveDamage
@@ -47,7 +49,7 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         val hp = d.defenderHp
         var uses = ceil(hp / mean).toInt()
         if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / mean).toInt()
-        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, move.priority, d.minPercent * power, d.maxPercent * power)
+        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power)
         val cur = best
         if (cur == null || (hit.uses ?: Int.MAX_VALUE) < (cur.uses ?: Int.MAX_VALUE) ||
             (hit.uses == cur.uses && (hit.mean > cur.mean || hit.mean == cur.mean && hit.moveId < cur.moveId))

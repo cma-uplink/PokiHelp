@@ -43,6 +43,7 @@ fun fieldSummary(field: Field, tailwind: Boolean, trickRoom: Boolean = false): S
     if (field.doubles && field.helpingHand) add("Helping Hand")
     if (field.doubles && field.friendGuard) add("Friend Guard")
     if (field.doubles) (ALLY_ABILITIES + FIELD_WIDE_ABILITIES).forEach { (id, name) -> if (id in field.fieldAbilities) add(name) }
+    if (field.doubles) GUARD_ABILITIES.forEach { (id, name) -> if (id in field.fieldAbilities) add("$name (defender's ally)") }
     if (field.crit) add("Crit")
     if (tailwind) add("Tailwind")
     if (trickRoom) add("Trick Room")
@@ -50,6 +51,12 @@ fun fieldSummary(field: Field, tailwind: Boolean, trickRoom: Boolean = false): S
 
 /** Field toggles (spec 4) for abilities the attacker's ally brings: id to name. */
 val ALLY_ABILITIES = listOf("battery" to "Battery", "powerspot" to "Power Spot", "steelyspirit" to "Steely Spirit")
+
+/**
+ * Abilities the defender's ally can bring that stop priority moves aimed at the defender (the Damage tab passes any of them on);
+ * the Field panel offers the first, the one Champions players meet.
+ */
+val GUARD_ABILITIES = listOf("armortail" to "Armor Tail", "queenlymajesty" to "Queenly Majesty", "dazzling" to "Dazzling")
 
 /** Field toggles for abilities that work for every Pokémon in play, whoever has them. */
 val FIELD_WIDE_ABILITIES = listOf(

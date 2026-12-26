@@ -25,6 +25,11 @@ import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
 import app.pokihelp.core.domain.damage.MULTI_ACCURACY
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.calcSupports
+import app.pokihelp.core.domain.damage.PSYCHIC_TERRAIN_BLOCK
+import app.pokihelp.core.domain.damage.allyBlocker
+import app.pokihelp.core.domain.damage.effectivePriority
+import app.pokihelp.core.domain.damage.isGrounded
+import app.pokihelp.core.domain.damage.isPriorityBlock
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.finalSpeed
@@ -48,6 +53,7 @@ import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.megaTeamForm
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import java.util.Locale
 
 /** Mega Stones: the calc gives each Mega its own stone and offers no stone otherwise. */
@@ -91,6 +97,8 @@ data class Side(
     val shiny: Boolean = false,      // only the user's own Pokémon from a team slot; shown on the attacker card alone
     val setMoves: List<String> = emptyList(), // the team slot's moves, listed first in the move picker
     val snarled: Int = 0,            // Vs the meta: Snarl drops this Pokémon took (Sp. Atk −1 each, as its ability takes it); the calc page leaves it 0
+    // Doubles: the partner's ability where it guards this one (Armor Tail and the like). Never saved: the calc page uses its Defender's ally chip.
+    @Transient val allyAbility: String? = null,
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -257,10 +265,17 @@ fun sideSpeed(data: GameData, inputs: CalcInputs, side: Side, tailwind: Boolean,
 /** Whether the attacker acts after the defender this turn: priority, then Speed (Trick Room reverses; a tie counts as last, as Showdown's calc). */
 fun attackerMovesLast(inputs: CalcInputs, data: GameData, attacker: Side = inputs.attacker): Boolean {
     val move = attacker.moveId?.let(data.movesById::get) ?: return false
-    if (move.priority != 0) return move.priority < 0
+    val priority = calcPriority(data, inputs, attacker, move)
+    if (priority != 0) return priority < 0
     val a = sideSpeed(data, inputs, attacker, inputs.tailwind, attacker)
     val d = sideSpeed(data, inputs, inputs.defender, false, attacker)
     return if (inputs.trickRoom) a >= d else a <= d
+}
+
+/** [attacker]'s [move] priority on the calc's field: Prankster, Gale Wings at full HP, Triage, Grassy Glide on the ground. */
+fun calcPriority(data: GameData, inputs: CalcInputs, attacker: Side, move: Move): Int {
+    val b = battlerOf(data, attacker)
+    return effectivePriority(move, b.ability, attacker.hpPercent.toDouble(), battleField(data, inputs, attacker).terrain, isGrounded(b, b.ability, b.item))
 }
 
 /**
@@ -326,6 +341,7 @@ private fun battlerOf(data: GameData, side: Side, speed: Int? = null): Battler {
         weightKg = species.weightkg, itemRemovable = !isOwnMegaStone(data, side.item, species), speciesId = species.id,
         // A Mega Stone held by its own species cannot be Flung (Showdown: Fling fails).
         flingPower = side.item?.takeUnless { isOwnMegaStone(data, it, species) }?.let { data.itemsById[it]?.fling } ?: 0, speed = speed ?: stats.spe,
+        allyAbility = side.allyAbility,
     )
 }
 
@@ -441,9 +457,10 @@ fun appliedLine(data: GameData, damage: MoveDamage, intimidate: Effect? = null):
 /** Why the move does nothing, when an ability, item or missing item (not the type) stops it. */
 fun blockedReason(data: GameData, damage: MoveDamage): String? {
     val by = damage.hits.first().blockedBy ?: return null
+    allyBlocker(by)?.let { return "${data.abilitiesById[it]?.name ?: it} (ally)" }
     return when (by) {
         "fails" -> "fails"
-        "psychicterrain" -> "Psychic Terrain"
+        PSYCHIC_TERRAIN_BLOCK -> "Psychic Terrain"
         else -> data.abilitiesById[by]?.name ?: data.itemsById[by]?.name ?: by
     }
 }
@@ -461,10 +478,14 @@ private val WORDS = listOf("zero", "one", "two", "three", "four", "five")
 
 private fun pct(chance: Double) = String.format(Locale.ROOT, "%.1f%%", (chance * 100).coerceIn(0.1, 99.9))
 
-/** The plain-English line under the HP bar. [blocked]: what stops the move ("Levitate"; "fails" when the move itself fails). */
-fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, sitrus: Boolean, blocked: String? = null): String {
+/**
+ * The plain-English line under the HP bar. [blocked]: what stops the move ("Levitate"; "fails" when the move itself fails).
+ * [priorityBlocked]: [blocked] stops it for its priority ("Armor Tail (ally)", "Psychic Terrain").
+ */
+fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, sitrus: Boolean, blocked: String? = null, priorityBlocked: Boolean = false): String {
     val berry = if (sitrus) ", counting Sitrus Berry" else ""
     if (blocked == "fails") return "$move fails here."
+    if (priorityBlocked && blocked != null) return "$move is blocked by $blocked: it can't hit $defender first."
     if (immune && blocked != null) return "$blocked makes $defender immune to $move."
     if (immune) return "$defender is immune to $move."
     if (ko == null) return "$defender survives ${WORDS[MAX_HITS]} hits$berry."
@@ -593,7 +614,7 @@ fun buildState(
         result = result,
         ko = ko,
         verdict = verdictOf(ko, immune),
-        sentence = koSentence(displayName(dSpecies), move.name, ko, immune, sitrus, blockedReason(data, result)),
+        sentence = koSentence(displayName(dSpecies), move.name, ko, immune, sitrus, blockedReason(data, result), isPriorityBlock(result.hits.first().blockedBy)),
         sitrus = sitrus,
         itemStrip = strip,
         items = calcItems(data),
@@ -607,7 +628,7 @@ fun buildState(
         speedLine = speedLine(
             // Tailwind is already in the attacker's Speed.
             displayName(aSpecies), aSpeed, displayName(dSpecies), sideSpeed(data, inputs, d, false),
-            raw.priority, false, inputs.trickRoom,
+            calcPriority(data, inputs, a, raw), false, inputs.trickRoom,
         ),
         hitsRandom = a.hits == null && result.counts.size > 1 && raw.id !in MULTI_ACCURACY,
         accuracyLine = accuracyLine(result, ko, sitrus),

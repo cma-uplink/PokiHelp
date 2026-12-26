@@ -12,6 +12,10 @@ import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
+import app.pokihelp.core.domain.damage.MOLD_BREAKERS
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.domain.damage.MULTI_HIT
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.displayName
@@ -201,7 +205,7 @@ class BuildAdvisor(
      */
     fun utility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, trTeam: Boolean, slower: Boolean, explain: Boolean = true, current: Set<String> = emptySet(), usage: SlotUsage? = null): Pick {
         val share = usage?.takeIf { usageFits(it, ability) }?.moves?.firstOrNull { it.first.id == move.id }?.second
-        val table = if (move.category == "Status" || move.id in tableDamaging) statusValue(move, picks, form, needs, trTeam, current) else null
+        val table = if (move.category == "Status" || move.id in tableDamaging) statusValue(move, picks, form, needs, trTeam, current, ability) else null
         if (move.category == "Status" || move.id == FAKE_OUT) {
             if (table == null) {
                 // Protect moves are always in the table: null there means a second one, a clash like a 0, so usage can't lift it.
@@ -333,22 +337,47 @@ class BuildAdvisor(
                 parts?.add(ScorePart(ScoreKind.COVERAGE, points, "Hits $names"))
             }
         }
-        if (move.priority > 0 && slower) { u += 8; texts?.add("Priority: hits before faster foes"); parts?.add(ScorePart(ScoreKind.ROLE, 8.0, "Priority")) }
+        val warns = ArrayList<Reason>()
+        if (effectivePriority(move, ability, 100.0, Terrain.NONE) > 0 && slower) {
+            // Your own Psychic Terrain stops priority on grounded foes; a common foe's Armor Tail and the like is said, not scored.
+            if (ownPsychicTerrain(needs, ability)) { if (explain) warns += warn(move, "Your Psychic Terrain stops it on grounded foes") }
+            else { u += 8; texts?.add("Priority: hits before faster foes"); parts?.add(ScorePart(ScoreKind.ROLE, 8.0, "Priority")) }
+            if (explain) guardWarning(move, ability)?.let { warns += it }
+        }
         if (move.id in PIVOT_MOVES) { u += 10; texts?.add("Switches out after the hit"); parts?.add(ScorePart(ScoreKind.ROLE, 10.0, "Switches out")) }
         if (sameType) u -= 35
         val charged = WEATHER_CHARGE_MOVES[move.id]?.let { it in needs.setters || FIELD_SETTER_ABILITIES[ability] == it } == true
         if ((move.id in AWKWARD_MOVES && !charged) || move.priority < 0) u -= AWKWARD_PENALTY
-        return Pick(move, u, texts?.map { reason(move, it) } ?: emptyList(), parts ?: emptyList())
+        return Pick(move, u, (texts?.map { reason(move, it) } ?: emptyList()) + warns, parts ?: emptyList())
     }
 
+    /** Psychic Surge on a teammate or on [ability] itself: Psychic Terrain is up on turn 1. */
+    private fun ownPsychicTerrain(needs: TeamNeeds, ability: String?) =
+        FieldKind.PSYCHIC in needs.abilitySetters || FIELD_SETTER_ABILITIES[ability] == FieldKind.PSYCHIC
+
+    /** The first scored foe whose Armor Tail, Queenly Majesty or Dazzling blocks priority (none for a Mold Breaker [ability]). */
+    private val guardFoe: Member? = threats.firstOrNull { it.ability in PRIORITY_BLOCKERS }
+
+    /** "Farigiraf's Armor Tail blocks it" and the threat list's tag: a priority [move] a common foe stops; null when none does. */
+    private fun guardWarning(move: Move, ability: String?): Reason? = guardFoe?.takeIf { ability !in MOLD_BREAKERS }?.let { g ->
+        warn(move, "${g.name}'s ${data.abilitiesById[g.ability]?.name ?: g.ability} blocks it ($threatTag)")
+    }
+
+    private fun warn(move: Move, text: String) = Reason("move:${move.id}", text, 0.0, Tone.WARN)
+
     /** Spec 5.6 status table, Doubles / Singles; null for moves it does not list. */
-    private fun statusValue(move: Move, picks: List<Pick>, form: Species, needs: TeamNeeds, trTeam: Boolean, current: Set<String>): Pick? {
+    private fun statusValue(move: Move, picks: List<Pick>, form: Species, needs: TeamNeeds, trTeam: Boolean, current: Set<String>, ability: String? = null): Pick? {
         val ids = picks.map { it.move.id }
         fun v(d: Double, s: Double, text: String) = Pick(move, if (doubles) d else s, listOf(reason(move, text)))
         fun v(both: Double, text: String) = v(both, both, text)
         return when (val id = move.id) {
             in PROTECT_MOVES -> if (ids.any { it in PROTECT_MOVES }) null else v(62.0, 20.0, if (doubles) "Blocks a turn of double attacks" else "Scouts a turn safely")
-            FAKE_OUT -> if (needs.fakeOut) v(40.0, 10.0, "A second Fake Out for turn 1") else v(70.0, 10.0, "Your team has no Fake Out")
+            FAKE_OUT -> when {
+                // Psychic Terrain from a teammate's (or its own) Psychic Surge is up on turn 1: Fake Out fails on grounded foes.
+                ownPsychicTerrain(needs, ability) -> v(30.0, 10.0, "Your Psychic Terrain stops Fake Out on grounded foes")
+                needs.fakeOut -> v(40.0, 10.0, "A second Fake Out for turn 1")
+                else -> v(70.0, 10.0, "Your team has no Fake Out")
+            }.let { p -> guardWarning(move, ability)?.let { p.copy(reasons = p.reasons + it) } ?: p }
             "tailwind" -> when {
                 !doubles -> v(30.0, "Doubles your side's Speed")
                 trTeam -> v(0.0, "Clashes with Trick Room")

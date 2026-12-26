@@ -168,6 +168,7 @@ internal fun DamageTab(
             Text(duelSentence(duel), style = t.cardTitle)
             Text(speedSentence(duel), style = t.body)
             duel.setters?.let { Text("$it.", style = t.body, color = dim) }
+            duel.guards?.let { Text(it, style = t.body, color = dim) }
             part.assumed.forEach { NoteRow(it) }
         }
     }

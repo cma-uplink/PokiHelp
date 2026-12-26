@@ -1,5 +1,10 @@
 package app.pokihelp.core.domain.pro.live
 
+import app.pokihelp.core.domain.damage.isGrounded
+import app.pokihelp.core.domain.damage.priorityBlock
+import app.pokihelp.core.domain.pro.abilityShares
+import app.pokihelp.feature.calc.defenderBattler
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -150,8 +155,30 @@ class BattleContext(val data: GameData, val view: BattleView) {
 
     private fun damage(attacker: Side, move: Move, defender: Side, mineDefends: Boolean, spread: Boolean): MoveDamage =
         cache.getOrPut(DamageKey(attacker, move.id, defender, mineDefends, spread)) {
-            damageOf(data, CalcInputs(attacker.copy(moveId = move.id), defender, fieldFor(field, mineDefends, spreadMultiple = spread)))
+            val guarded = defender.copy(allyAbility = guardOf(attacker, defender, mineDefends))
+            damageOf(data, CalcInputs(attacker.copy(moveId = move.id), guarded, fieldFor(field, mineDefends, spreadMultiple = spread)))
         }
+
+    /**
+     * Doubles: the Armor Tail, Queenly Majesty or Dazzling of [defender]'s partner, which stops priority moves into it; never the
+     * [attacker]'s own (a move into a partner). Mine are known; a foe's counts when its belief holds it at least half the time.
+     */
+    private fun guardOf(attacker: Side, defender: Side, mineDefends: Boolean): String? {
+        if (!field.doubles) return null
+        val ability = if (mineDefends) me.filterNotNull().singleOrNull { it.side != defender && it.side != attacker }?.ability
+        else foes.filterNotNull().singleOrNull { f -> f.sets.none { it.side.speciesId == defender.speciesId } }
+            ?.let { f -> f.mon.belief.abilityShares().filter { it.value in PRIORITY_BLOCKERS }.maxByOrNull { it.p }?.takeIf { it.p >= 0.5 }?.value }
+        return ability?.takeIf { it in PRIORITY_BLOCKERS }
+    }
+
+    /**
+     * Why my [move] fails on set [f] before it lands, for its priority ([priorityBlock]): Armor Tail and the like on the target or its
+     * partner, Psychic Terrain on a grounded target, or a Prankster status move on a Dark type. Null when nothing stops it.
+     */
+    fun myPriorityBlock(m: Me, move: Move, f: FoeSet): String? {
+        val b = defenderBattler(data, f.side)
+        return priorityBlock(move, myPriority(m, move), m.ability, f.ability, guardOf(m.side, f.side, false), f.form.types, isGrounded(b, b.ability, b.item), field.terrain)
+    }
 
     fun myPriority(m: Me, move: Move?): Int = move?.let { priorityOf(it, m.ability, m.hpPercent, field.terrain) } ?: 0
     fun theirPriority(foe: Foe, f: FoeSet, move: Move?): Int = theirPriority(foe, f.ability, move)
