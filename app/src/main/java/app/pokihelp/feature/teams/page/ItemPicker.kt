@@ -116,8 +116,8 @@ internal fun heldByLine(mate: String) = "Held by $mate"
 /** The tag after [heldByLine]: a tap moves the item here, after a confirm. */
 internal const val MOVE_TAG = "Move"
 
-/** [heldByLine] for TalkBack, with the rule named. */
-internal fun heldBySpoken(mate: String) = "Held by $mate. Item Clause: tap to move it to this Pokémon"
+/** [heldByLine] for TalkBack, with the rule named (no "tap": TalkBack names the action itself). */
+internal fun heldBySpoken(mate: String) = "Held by $mate. Item Clause: choosing it moves it to this Pokémon"
 
 @Composable
 internal fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
