@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.39.1
+
+- A Pokémon page now always opens on Stats, not on the last tab you used. Links to a specific tab still open that tab.
+
 ## 0.39.0
 
 - Pokémon page › Matchups: a "Strong against" | "Threatened by" switch. Strong against (the default) lists the top meta Pokémon it hits super-effectively with its own types and the moves its usual set runs, minus targets whose ability blocks the hit.
