@@ -212,12 +212,14 @@ fun PlannerContent(
 }
 
 private val TILE = 56.dp
-/** The smallest one-row tile: room for the 40dp sprite plus the tile's edge. */
-private val TILE_MIN_ONE_ROW = 52.dp
+/** The smallest one-row tile: room for the 40dp sprite plus the tile's edge (a 360dp phone gives 45dp, so its six share one row). */
+private val TILE_MIN_ONE_ROW = 44.dp
+/** A tile's height: the 48dp target. */
+private val TILE_HEIGHT = 48.dp
 private val TILE_GAP = 6.dp
 
 /**
- * Six tiles: one row when each still gets 52dp or more (a 411dp phone gives 55dp), else two rows of three tiles that
+ * Six tiles: one row when each still gets 44dp or more (a 360dp phone gives 45dp), else two rows of three tiles that
  * fill the card (320dp phones). Tap chooses; long-press clears.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -240,7 +242,7 @@ private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, 
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     PixelSurface(
-        Modifier.width(width).heightIn(min = TILE_MIN_ONE_ROW)
+        Modifier.width(width).heightIn(min = TILE_HEIGHT)
             .combinedClickable(
                 interaction, null, role = Role.Button,
                 onClickLabel = if (sp == null) "Choose" else "Change",
@@ -268,9 +270,9 @@ private fun SubHeading(text: String) = Text(text, Modifier.semantics { heading()
 @Composable
 private fun MemberRow(data: GameData, slot: TeamSlot, reasons: List<Reason>) {
     val sp = slot.speciesId?.let(data.speciesById::get) ?: return
-    Row(Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = Dense.rowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, shiny = slot.shiny, contentDescription = null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.pokiType.cardTitle)
             ReasonList(reasons, max = 2)
         }
@@ -282,7 +284,8 @@ private fun names(data: GameData, mine: List<TeamSlot>, slots: List<Int>) = slot
 @Composable
 private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
     SectionCard("Bring ${view.bring.size}") {
-        view.bring.forEach { MemberRow(data, mine[it.slot], it.reasons) }
+        // The 48dp rows sit 4dp apart, not the card's 8dp: the sprites already space them (owner rule, 2026-12-26).
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { view.bring.forEach { MemberRow(data, mine[it.slot], it.reasons) } }
         ReasonList(view.otherReasons, max = 3)
         SubHeading("Lead with")
         Text(names(data, mine, view.lead), style = MaterialTheme.pokiType.body)
@@ -293,7 +296,7 @@ private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
         }
         if (view.leave.isNotEmpty()) {
             SubHeading("Leave at home")
-            view.leave.forEach { MemberRow(data, mine[it.slot], it.reasons) }
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { view.leave.forEach { MemberRow(data, mine[it.slot], it.reasons) } }
         }
     }
 }
@@ -303,13 +306,14 @@ private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
 private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, state: PlannerUiState) {
     if (plan.answers.isEmpty()) return
     SectionCard("Matchups") {
+      Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { // 48dp sprite rows 4dp apart, not the card's 8dp
         plan.answers.forEach { a ->
             val opp = state.opponentIndex.getOrNull(a.opponent)?.let(state.opponents::getOrNull)
             val sp = opp?.speciesId?.let(data.speciesById::get) ?: return@forEach
             val tag = answerTag(data, a, mine)
             val icon = when (tag.tone) { StatusTone.GOOD -> PixelIcons.check; StatusTone.WARN -> PixelIcons.compare; else -> PixelIcons.cross }
             Row(
-                Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).semantics(mergeDescendants = true) {},
+                Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
                 SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null)
@@ -322,6 +326,7 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
                 }
             }
         }
+      }
     }
 }
 

@@ -554,6 +554,7 @@ fun PokiHelpAppUi(
             onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
             onOpenAbility = { aid -> open(entry, Routes.ability(aid)) },
             onBuildAround = { sid -> open(entry, Routes.bestSix(sid)) },
+            onOpenMatchup = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } },
         )
     }
     val teamPage: @Composable (NavBackStackEntry, GameData, String, () -> Unit, (RemovedTeam) -> Boolean) -> Unit = { entry, d, id, onBack, onDeleted ->

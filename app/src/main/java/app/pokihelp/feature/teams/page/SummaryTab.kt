@@ -135,7 +135,7 @@ internal fun SummaryTab(
             val fitButton: @Composable (Modifier) -> Unit = { m ->
                 if (fitAll.running) PixelButton(FIT_ALL_CANCEL, fitAll::stop, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.close, spokenText = "Stop fitting")
                 else PixelButton(
-                    FIT_ALL, { fitAll.start(brain!!, slots, { latest }) { fitted -> actions.onReplaceTeam(state.team.copy(slots = fitted)); feedback(Feedback.Success) } },
+                    FIT_ALL, { fitAll.start(brain!!, slots) { latest } },
                     m, style = PixelButtonStyle.Secondary, icon = PixelIcons.star, spokenText = FIT_ALL_SPOKEN,
                 )
             }
@@ -154,6 +154,12 @@ internal fun SummaryTab(
             }
         }
         fitAll.message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("fitall", it), oneLine = true) } }
+        // Nothing changes until the preview's Apply changes: the ticked members' new sets, as one Undo step.
+        fitAll.preview?.let { p ->
+            FitPreviewSheet(p, data ?: return@let, FIT_ALL, brain, { chosen ->
+                fitAll.accept(chosen, { latest }) { fitted -> actions.onReplaceTeam(state.team.copy(slots = fitted)); feedback(Feedback.Success) }
+            }, fitAll::cancel)
+        }
         if (gaps && brain != null && data != null) {
             val ui by runner.state.collectAsStateWithLifecycle()
             GapsSheet(ui, brain, data, slots, runner::again, { next -> actions.onReplaceTeam(state.team.copy(slots = next)) }) { gaps = false }
@@ -196,8 +202,8 @@ internal fun gapsPrimary(headlines: List<Headline>): Boolean = headlines.any { i
  */
 @Composable
 private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics(mergeDescendants = true) {}
-        .pixelClickable(role = Role.Button, onClickLabel = "Open ${h.tab.label}", onClick = onOpen).padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) {}
+        .pixelClickable(role = Role.Button, onClickLabel = "Open ${h.tab.label}", onClick = onOpen).padding(vertical = 6.dp),
     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
@@ -314,15 +320,16 @@ private fun jobTone(job: Job): StatusTone = when (job.status) {
 }
 
 @Composable
-private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val tone = jobTone(job)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val ink = toneInk(tone)
+    // Not a target (Find fixes is), so no minimum height: a one-line "Priority ... None" row is one line tall (owner rule, 2026-12-26).
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 36.dp).semantics(mergeDescendants = true) {},
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(job.kind.label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
             job.who.forEach { line ->
                 // "Fake Out: Incineroar" under "Fake Out" would say it twice. Wave 3 item 8: one line, shrinking, then an ellipsis.
@@ -376,15 +383,18 @@ private fun TodoSection(todo: List<Todo>, data: GameData?, state: TeamEditorUiSt
                 PixelIcon(PixelIcons.chevronRight, null)
             }
         }
-        todo.filter { !it.broken }.groupBy { it.slot }.entries.forEachIndexed { i, (slot, rows) ->
-            if (i > 0 || broken.isNotEmpty()) PixelDivider() // none straight under the label
-            val species = state.slots.getOrNull(slot)?.species
-            if (species != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                val look = slotLook(state.slots[slot])
-                SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Sprites.inline, shiny = look?.shiny == true, contentDescription = null)
-                Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).realName(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
+        // One block, no gaps: the 48dp rows and the dividers already space the slots (the section's 8dp gap doubled each divider).
+        Column {
+            todo.filter { !it.broken }.groupBy { it.slot }.entries.forEachIndexed { i, (slot, rows) ->
+                if (i > 0 || broken.isNotEmpty()) PixelDivider() // none straight under the label
+                val species = state.slots.getOrNull(slot)?.species
+                if (species != null) Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    val look = slotLook(state.slots[slot])
+                    SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Sprites.inline, shiny = look?.shiny == true, contentDescription = null)
+                    Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).realName(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
+                }
+                rows.forEach { t -> TodoRow(t, species?.let(::displayName)) { onEdit(slot, t.field) } }
             }
-            Column { rows.forEach { t -> TodoRow(t, species?.let(::displayName)) { onEdit(slot, t.field) } } }
         }
         val empty = state.slots.indexOfFirst { it.species == null }
         if (EDITOR_BRAIN_READY && data != null && empty >= 0) SuggestPokemonButton(data, state, empty, actions, nav.onOpenCollection)

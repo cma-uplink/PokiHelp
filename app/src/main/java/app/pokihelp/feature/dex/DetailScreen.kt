@@ -73,6 +73,7 @@ import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.LocalPageBeside
+import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.core.designsystem.rememberReducedMotion
 
@@ -90,6 +91,7 @@ fun DetailScreen(
     onOpenCounters: (String) -> Unit = {},
     onOpenAbility: ((String) -> Unit)? = null, // J5: the ability page; null keeps the sheet
     onBuildAround: ((String) -> Unit)? = null, // Best 6 around this species; null hides the Stats tab's button
+    onOpenMatchup: ((CalcInputs) -> Unit)? = null, // a Matchups meta row's "Open in Calc"; null hides the button
 ) {
     if (speciesId !in data.speciesById) {
         DetailTabRequest.take(speciesId) // a request for an unknown page must not linger
@@ -135,6 +137,7 @@ fun DetailScreen(
         onOpenAbility = onOpenAbility,
         // Only a Pokémon a team can hold (legal, not a battle-only forme); a Mega passes its own id and the brain maps it.
         onBuildAround = onBuildAround?.takeIf { canBuildAround(state.species) }?.let { open -> { open(state.species.id) } },
+        onOpenMatchup = onOpenMatchup,
     )
     if (comparePicker) {
         val roster = remember(data, state.species.id) { compareRoster(data, exclude = state.species.id) }
@@ -163,6 +166,7 @@ fun DetailContent(
     onOpenCounters: () -> Unit = {},
     onOpenAbility: ((String) -> Unit)? = null,
     onBuildAround: (() -> Unit)? = null,
+    onOpenMatchup: ((CalcInputs) -> Unit)? = null,
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -225,6 +229,10 @@ fun DetailContent(
     // above stay still while the swipe nudge and the step-in move only the tab (layout untouched, so the Moves list stays lazy).
     val tabMotion = rememberTabMotion(state.inputs.tab.ordinal)
     val tabItem = Modifier.tabContent(tabMotion)
+    // A Matchups meta row's sheet: this page's Pokémon, the sets the Usage tab reads, and the Calc handoff.
+    val matchupHost = remember(data, state.species, state.matchupSets, onOpenMatchup, actions) {
+        MatchupSheetHost(data, state.species, state.matchupSets, onOpenMatchup, actions::onMatchupOpen)
+    }
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
     Box(modifier.fillMaxSize()) {
@@ -241,7 +249,7 @@ fun DetailContent(
         when (state.inputs.tab) {
             DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading, speciesId = state.species.id) } }
-            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers, state.targets) } }
+            DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers, state.targets, matchupHost) } }
             DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
         }
         item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp + with(density) { fillerPx.toDp() })) }

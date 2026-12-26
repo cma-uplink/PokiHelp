@@ -82,9 +82,13 @@ private fun foeOf(data: GameData, foes: Foes, key: String, slot: TeamSlot, real:
 /** Damage's choice: [mine] is a slot, which follows its Pokémon through swaps; [foe] is a [Foe.key], null for the first of the list. */
 data class DamagePair(val mine: Int = 0, val foe: String? = null, val conditions: Conditions = Conditions())
 
-/** What Damage adds to the field, for both sides alike. Null [weather] or [terrain]: what the two Pokémon's own abilities set. */
+/**
+ * What Damage adds to the field, for both sides alike. Null [weather] or [terrain]: what the two Pokémon's own abilities set.
+ * [trickRoom] turns the Speed order round (priority still goes first).
+ */
 data class Conditions(
-    val weather: Weather? = null, val terrain: Terrain? = null, val crit: Boolean = false, val helpingHand: Boolean = false, val screens: Boolean = false,
+    val weather: Weather? = null, val terrain: Terrain? = null, val crit: Boolean = false, val helpingHand: Boolean = false,
+    val reflect: Boolean = false, val lightScreen: Boolean = false, val trickRoom: Boolean = false,
 )
 
 /** Where the Pokémon in slot [mine] of [before] is in [after]: the same slot unless that very build now sits in another one. */

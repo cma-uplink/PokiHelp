@@ -39,31 +39,21 @@ class SlotEditorWaveTest {
 
     @Test fun lockSaysWhatItDoes() = assertEquals("Lock Fake Out: Fit team won't change it", lockSpoken("Fake Out"))
 
-    // B29: the item picker's pinned group is the held item, then the top three by share; the rest of the used items follow.
-    @Test fun itemPickerPinsTheHeldItemAndTheTopThree() {
+    // Wave 4: the held item is pinned over the list (with its ×), so the top group is every used item by share, without it.
+    @Test fun itemPickerTopGroupIsEveryUsedItemByShare() {
         val used = listOf("sitrusberry" to 0.5, "chopleberry" to 0.2, "lifeorb" to 0.1, "assaultvest" to 0.08, "leftovers" to 0.05).map { i(it.first) to it.second }
         val s = itemSectionsFor(data.items, used, stones, emptySet(), current = "choicescarf")
-        assertEquals(FOR_THIS_SLOT to listOf(i("choicescarf"), i("sitrusberry"), i("chopleberry"), i("lifeorb")), s[0])
-        assertEquals(ALSO_USED to listOf(i("assaultvest"), i("leftovers")), s[1])
-        // Every item once.
+        assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry"), i("lifeorb"), i("assaultvest"), i("leftovers")), s[0])
+        // Every item once, and the held one in no group.
         val all = s.flatMap { it.second.map { x -> x.id } }
         assertEquals(all.size, all.toSet().size)
+        assertFalse("choicescarf" in all)
     }
 
-    @Test fun theHeldItemIsNotPinnedTwice() {
+    @Test fun theHeldItemIsNotListedTwice() {
         val used = listOf("sitrusberry" to 0.5, "chopleberry" to 0.2).map { i(it.first) to it.second }
         val s = itemSectionsFor(data.items, used, stones, emptySet(), current = "sitrusberry")
-        assertEquals(listOf(i("sitrusberry"), i("chopleberry")), s.first().second)
-        assertFalse(s.any { it.first == ALSO_USED })
-    }
-
-    @Test fun naturePickerPinsTheCurrentThenTheTopThree() {
-        val s = natureSections(Nature.SERIOUS, listOf(Nature.ADAMANT, Nature.JOLLY, Nature.CAREFUL, Nature.IMPISH))
-        assertEquals(FOR_THIS_SLOT to listOf(Nature.SERIOUS, Nature.ADAMANT, Nature.JOLLY, Nature.CAREFUL), s.first())
-        assertTrue(s.drop(1).none { (_, l) -> Nature.ADAMANT in l || Nature.SERIOUS in l })
-        assertTrue(s.drop(1).any { (_, l) -> Nature.IMPISH in l }) // the fourth goes back to its group
-        // The current nature among the recommended shows once.
-        assertEquals(listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL, Nature.IMPISH), natureSections(Nature.JOLLY, listOf(Nature.ADAMANT, Nature.JOLLY, Nature.CAREFUL, Nature.IMPISH)).first().second)
+        assertEquals(listOf(i("chopleberry")), s.first().second)
     }
 
     @Test fun natureSearchReadsStatWords() {
@@ -83,29 +73,21 @@ class SlotEditorWaveTest {
         assertEquals(listOf(StatWord(Stat.SPD, true)), statWords("spd+"))
     }
 
-    @Test fun theNatureRowShowsTheChangeThatMatters() {
-        val deltas = listOf(StatDelta(Stat.SPA, 100, 110), StatDelta(Stat.ATK, 150, 135))
-        // Modest on a physical set: its raise is wasted, so the row shows what it costs.
-        assertEquals(Stat.ATK, keyDelta(deltas, Nature.MODEST, Stat.SPA)?.stat)
-        assertEquals(Stat.SPA, keyDelta(deltas, Nature.MODEST, null)?.stat)
-        assertNull(keyDelta(emptyList(), Nature.MODEST, null))
+    @Test fun theUnusedAttackStatIsFound() {
         assertEquals(Stat.SPA, unusedAttackStat(listOf(mv("earthquake"), mv("protect"))))
         assertEquals(Stat.ATK, unusedAttackStat(listOf(mv("flamethrower"))))
         assertNull(unusedAttackStat(listOf(mv("earthquake"), mv("flamethrower"))))
         assertNull(unusedAttackStat(listOf(mv("protect"))))
     }
 
-    @Test fun movePickerPinsThisPlaceAndTheTopThree() {
+    @Test fun movePickerPinsThisPlacesMoveAsChosen() {
         val inc = data.speciesById.getValue("incineroar")
-        val moves = inc.learnset.mapNotNull(data.movesById::get)
-        val usage = SlotUsage(
-            listOf("fakeout" to 0.9, "knockoff" to 0.8, "partingshot" to 0.7, "flareblitz" to 0.6, "protect" to 0.5, "darkestlariat" to 0.4, "uturn" to 0.3).map { mv(it.first) to it.second },
-            emptyList(), emptyList(), emptyList(), emptyList(), true, "x", false,
-        )
+        val usage = SlotUsage(listOf("fakeout" to 0.9, "protect" to 0.5).map { mv(it.first) to it.second }, emptyList(), emptyList(), emptyList(), emptyList(), true, "x", false)
         val ctx = MovePickContext(inc, "intimidate", 100, 80, listOf(mv("fakeout"), mv("protect"), null, null), 1, emptyList(), usage, data.typeChart)
-        // Place 2 holds Protect; Fake Out is in place 1, so it is not offered again.
-        assertEquals(listOf("protect", "partingshot", "flareblitz", "darkestlariat"), pinnedMoves(moves, ctx).map { it.id }) // Knock Off is not in its Champions learnset
-        assertTrue(pinnedMoves(moves, ctx.copy(usage = null, current = listOf(null, null, null, null))).isEmpty())
+        // Place 2 holds Protect: it is the CHOSEN move; Fake Out is in place 1, so its row says so and can't be picked.
+        assertEquals("protect", chosenMove(ctx)?.id)
+        assertNull(chosenMove(ctx.copy(place = 2)))
+        assertEquals(0, moveMarks(mv("fakeout"), ctx).inPlace)
         assertEquals("90$SHARE_OF_SETS", markWords(moveMarks(mv("fakeout"), ctx.copy(place = 0))).first { it.endsWith(SHARE_OF_SETS) })
     }
 
@@ -115,14 +97,6 @@ class SlotEditorWaveTest {
         assertEquals(0, pinnedPickCount(fitsOrder = false, scored = true, filters = 0, rows = 40))
         assertEquals(0, pinnedPickCount(fitsOrder = true, scored = true, filters = 1, rows = 40))
         assertEquals(0, pinnedPickCount(fitsOrder = true, scored = true, filters = 0, rows = 3))
-    }
-
-    // A8: only the selected and the recommended abilities show their effect; another opens with its arrow.
-    @Test fun onlyTheChosenAndTheRecommendedAbilitySayWhatTheyDo() {
-        assertTrue(abilityDescShown("moldbreaker", "moldbreaker", "owntempo", emptySet()))
-        assertTrue(abilityDescShown("owntempo", "moldbreaker", "owntempo", emptySet()))
-        assertFalse(abilityDescShown("pickpocket", "moldbreaker", "owntempo", emptySet()))
-        assertTrue(abilityDescShown("pickpocket", "moldbreaker", "owntempo", setOf("pickpocket")))
     }
 
     // B26: a stat row is a target that says how to edit it, until it is the one being edited.

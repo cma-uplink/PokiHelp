@@ -1,41 +1,24 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.domain.displayName
-import androidx.compose.ui.graphics.vector.ImageVector
-import app.pokihelp.core.designsystem.art.FieldIcon
-import app.pokihelp.core.designsystem.art.FieldIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.CardKind
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.feature.calc.FitText
-import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.pokiColors
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import app.pokihelp.core.designsystem.components.HelpButton
-import app.pokihelp.core.designsystem.components.HelpTopic
-import app.pokihelp.feature.teams.brainui.StatusGlyph
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,60 +28,75 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.HpBar
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.LocalSpritePeek
+import app.pokihelp.core.designsystem.components.peekOnLongPress
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.choiceAction
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.calc.FitText
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.enumLabel
-import app.pokihelp.feature.calc.formatRange
-import app.pokihelp.feature.calc.hpLeftText
-import app.pokihelp.feature.calc.hpSegments
 import app.pokihelp.feature.calc.withSp
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.feature.teams.brainui.ExpandHeader
-import app.pokihelp.core.designsystem.components.SheetAction
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.buildEditorState
-import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.feature.teams.slotWithMove
-import app.pokihelp.feature.tracker.hitsText
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.SmallChipIcon
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
-private enum class DamageSheet { MINE, FOE, CONDITIONS }
+private enum class DamageSheet { ANY_FOE, WEATHER, TERRAIN }
 
-/** How to read Damage, behind the verdict's "?" (wave 3 item 6: this was a four-line footer). */
+/** How to read Damage, behind the verdict's "?". */
 internal val DAMAGE_HELP = HelpTopic(
     "Damage",
     listOf(
-        "Attacks are shown from full HP.",
-        "Who wins also counts the HP a Pokémon has left when it moves second. Misses are not counted.",
-        "In the bar, green is the HP left and stripes are the roll.",
+        "Attacks are shown from full HP. Misses are not counted.",
+        "The verdict also counts the HP a Pokémon has left when it moves second.",
+        "The bar's colour: red is a likely KO in one hit, amber in two, sand in three or more. The paler end is the roll.",
+        "Tap an attack to open it in Calc with both sets.",
     ),
 )
 
@@ -108,14 +106,6 @@ class DamageActions(
     val onFoeSet: (key: String, set: TeamSlot?) -> Unit = { _, _ -> },
 )
 
-/** The hero band's tone for the verdict: wins good, a speed tie warns, a loss is bad, and a draw has none. */
-internal fun verdictTone(matchup: Matchup, draw: Boolean): StatusTone = when {
-    draw -> StatusTone.NEUTRAL
-    matchup == Matchup.WINS -> StatusTone.GOOD
-    matchup == Matchup.SPEED_TIE -> StatusTone.WARN
-    else -> StatusTone.BAD
-}
-
 /** The size a name takes in [roomDp]: [maxSp] while it fits, else stepped down by half a step to [floorSp]; null means the floor still overflows, so it ends in "…". Never two lines. */
 internal fun nameFit(widthAtMaxDp: Float, maxSp: Float, floorSp: Float, roomDp: Float): Float? {
     var size = maxSp
@@ -123,235 +113,229 @@ internal fun nameFit(widthAtMaxDp: Float, maxSp: Float, floorSp: Float, roomDp: 
     return null
 }
 
-/** The folded card's title under the bars: the foe's set and the conditions, closed at first (A4). */
-internal const val SET_AND_CONDITIONS = "Foe set and conditions"
+/** A sprite tile in the two rows: 48 dp, the touch target itself. */
+internal val PICK_TILE = 48.dp
 
-/** The folded card's summary line: the conditions in force, then the foe's set ("Sun, Grassy Terrain · Assault Vest · Adamant"). */
-internal fun setAndConditionsSummary(conditions: String, set: String?): String = listOfNotNull(conditions.takeIf { it != "None" }, set).joinToString(" · ").ifEmpty { "None" }
+/** The Against row: an extra foe picked from every Pokémon first (it is not in the list), then the list. */
+internal fun againstRow(part: DamagePart): List<Foe> =
+    listOfNotNull(part.foe?.takeIf { f -> part.list.none { it.key == f.key } }) + part.list
 
-/** The foe picker's first row (B23): who the foes come from, which only that picker uses. */
-internal fun againstRowLabel(foes: Foes): String = "Against: ${foesShort(foes)}"
+/** The foe tile that shows as picked: the one asked for, else the one worked out (the first of the list when nobody asked). */
+internal fun pickedFoeKey(part: DamagePart, requested: DamagePair): String? = requested.foe ?: part.foe?.key
+
+/** The member tile that shows as picked: the slot asked for while it holds a Pokémon, else the one worked out. */
+internal fun pickedMember(part: DamagePart, requested: DamagePair): Int? =
+    part.members.firstOrNull { it.slot == requested.mine }?.slot ?: part.mine?.slot
+
+/** The left words of the "Change their set" row: the foe's item and nature, or "Your changes" first when the player edited it. */
+internal fun changeSetValue(foe: Foe, parts: List<String>): String =
+    (listOfNotNull("Your changes".takeIf { foe.edited }) + parts).joinToString(" · ")
 
 /**
- * Answers before controls (A4): the pair, who wins and who is faster, then every attack both ways, then the foe's set and the
- * conditions folded into one card, and the source as the footer. Who the foes come from ("Against") is chosen inside the foe
- * picker (B23): [againstSheet] shows the Check against sheets while its first argument is true.
+ * The two rows answer "who against whom" at a glance: your team's sprites, then the top foes (sideways) with a "+" for any other
+ * Pokémon. Under them one sentence names the foe's set and who moves first, with the source as a muted caption; "Change their set"
+ * opens the foe's set as a full page. Then the verdict in one line, every attack each way with its bar, and the conditions at the
+ * end as one wrap of chips. [requested] is the pair the player asked for: while the part is for another pair, the rows already show
+ * the new choice and the results wait as skeletons. [againstSheet] shows the Check against sheets while its first argument is true.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DamageTab(
     part: DamagePart, updating: Boolean, page: TeamEditorUiState, data: GameData?, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?, nav: TeamPageNav, act: DamageActions,
     againstSheet: @Composable (open: Boolean, onClose: () -> Unit) -> Unit,
     onOpenSet: (Foe) -> Unit = {}, // the foe's set opens as a full page, drawn by the team page in its place
+    requested: DamagePair = part.pair,
 ) {
     var sheet by rememberSaveable { mutableStateOf<DamageSheet?>(null) }
     var against by rememberSaveable { mutableStateOf(false) }
-    var setOpen by rememberSaveable { mutableStateOf(false) }
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    val stale = part.pair.copy(conditions = requested.conditions) != requested
     val foe = part.foe
-    val mine = part.mine
-    val conditions = part.pair.conditions
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { // no intrinsic height: the sprites subcompose
-        if (mine == null) SideEmpty("Add Pokémon to see their damage.", Modifier.weight(1f))
-        else SideTile("YOURS", "Yours", mine.species, LocalSlotShiny.current(mine.slot), Modifier.weight(1f)) { sheet = DamageSheet.MINE }
-        if (foe == null) SideEmpty("Nobody to check against yet. Tap to choose.", Modifier.weight(1f)) { sheet = DamageSheet.FOE }
-        else SideTile("FOE", "Foe", foe.species, false, Modifier.weight(1f)) { sheet = DamageSheet.FOE }
-    }
     val duel = part.duel
-    if (duel != null) {
-        val draw = duel.mineTurns == null && duel.theirsTurns == null
-        val tone = verdictTone(duel.verdict.matchup, draw)
-        val icon = when {
-            draw -> PixelIcons.minus
-            duel.verdict.matchup == Matchup.WINS -> PixelIcons.check
-            duel.verdict.matchup == Matchup.SPEED_TIE -> PixelIcons.compare
-            else -> PixelIcons.cross
-        }
-        PixelCard(
-            kind = CardKind.Hero, band = bandFor(tone),
-            contentPadding = PaddingValues(start = 18.dp, top = 12.dp, end = 12.dp, bottom = 12.dp), contentGap = 8.dp,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { StatusBadge(verdictWord(duel), icon, tone) }
-                UpdatingText(updating)
-                HelpButton(DAMAGE_HELP, boxed = false)
+    val conditions = requested.conditions
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Eyebrow("Your Pokémon")
+        if (part.members.isEmpty()) Text("Add Pokémon to see their damage.", Modifier.heightIn(min = 48.dp).padding(vertical = 12.dp), style = t.body)
+        else MemberRow(part.members, pickedMember(part, requested), act.onMine)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Eyebrow("Against", Modifier.weight(1f))
+            LabelGroup(listOf(foesShort(part.foes))) {
+                PixelFilterChip(foesShort(part.foes), false, { against = true }, opensList = true, role = Role.Button)
             }
-            Text(duelSentence(duel), style = t.cardTitle)
-            Text(speedSentence(duel), style = t.body)
-            duel.setters?.let { Text("$it.", style = t.body, color = dim) }
-            duel.guards?.let { Text(it, style = t.body, color = dim) }
-            part.assumed.forEach { NoteRow(it, tone = StatusTone.WARN) }
         }
+        FoeRow(againstRow(part), pickedFoeKey(part, requested), act.onFoe, if (data != null) { { sheet = DamageSheet.ANY_FOE } } else null)
     }
-    if (duel != null) {
-        Attacks("${displayName(duel.verdict.species)} hits", duel.deals)
-        Attacks("${displayName(duel.foe)} hits", duel.takes)
-        duel.calc?.let { PixelButton("Open calc", { nav.onOpenMatchup(it) }, Modifier.fillMaxWidth(), icon = PixelIcons.calc, spokenText = "Open in calc") }
-    }
-    // The foe's set and the conditions, folded under the answer: the summary says what is in force.
-    if (foe != null || duel != null) PixelCard(contentPadding = PaddingValues(start = 12.dp, top = 0.dp, end = 12.dp, bottom = 4.dp), contentGap = 0.dp) {
-        val set = foe?.let { f -> data?.let { setLine(it, f) } }
-        ExpandHeader(SET_AND_CONDITIONS, setAndConditionsSummary(duel?.field?.let(::conditionWords) ?: "None", set), setOpen) { setOpen = !setOpen }
-        if (setOpen) Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (foe != null) Column {
-                Text("FOE SET", Modifier.heightIn(min = 28.dp).wrapContentHeight(Alignment.CenterVertically).clearAndSetSemantics { contentDescription = "Foe set"; heading() }, style = t.eyebrow, color = dim)
-                set?.let { Text(it, style = t.body.copy(fontWeight = FontWeight.Medium)) }
-                part.setNote?.let { Text(it, style = t.body, color = dim) }
-                if (data != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PixelButton(
-                        "Change set", { onOpenSet(foe) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
-                        spokenText = "Change ${displayName(foe.species)}'s set",
-                    )
-                    if (foe.edited) PixelButton("Undo changes", { act.onFoeSet(foe.key, null) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Undo its changes")
+
+    if (stale) {
+        repeat(2) { SkeletonCard(lines = 3) }
+    } else {
+        if (foe != null) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val parts = data?.let { setParts(it, foe) }.orEmpty()
+            val set = setPhrase(setOrigin(foe, part.foes is Foes.Team && part.list.any { it.key == foe.key }), parts)
+            Text(
+                // "169 vs 154" never breaks apart at the line's end.
+                damageSummary(displayName(foe.species), set, duel?.let { speedPhrase(it, it.mineCause, it.foeCause) }).replace(" vs ", "\u00A0vs\u00A0"),
+                style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(sourceCaption(part.foes), style = t.caption, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (data != null) ChangeSetRow(foe, changeSetValue(foe, parts.filterIndexed { i, _ -> i != 1 }), { onOpenSet(foe) }, { act.onFoeSet(foe.key, null) })
+        }
+        if (duel != null) {
+            val (tone, words) = verdictLine(duel)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    StatusGlyph(tone, keepSpace = false)
+                    FitText(words, t.body, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.SemiBold)
+                    UpdatingText(updating)
+                    HelpButton(DAMAGE_HELP, boxed = false)
                 }
+                duel.guards?.let { Text(it, style = t.caption, color = dim) }
+                part.assumed.forEach { NoteRow(it, tone = StatusTone.WARN) }
             }
-            if (duel != null) ConditionsField(conditionWords(duel.field), conditionIcons(duel.field.weather, duel.field.terrain), { sheet = DamageSheet.CONDITIONS })
+            val me = displayName(duel.verdict.species)
+            val them = displayName(duel.foe)
+            MoveSection("$me → $them", "$me attacks $them", duel.deals, nav.onOpenMatchup)
+            MoveSection("$them → $me", "$them attacks $me", duel.takes, nav.onOpenMatchup)
+            // No attack either way that can be tapped: the calc still opens with both sets.
+            val calc = duel.calc
+            if (calc != null && (duel.deals + duel.takes).none { it.hit.damage.effectiveness > 0.0 }) {
+                PixelButton("Open in Calc", { nav.onOpenMatchup(calc) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = PixelIcons.calc)
+            }
+            ConditionChips(conditions, duel.field, part.doubles, duel.setters, act.onConditions) { sheet = it }
         }
     }
-    FoesSource(part.foes)
+    if (foesSource(part.foes)?.label != SAMPLE_LABEL) FoesSource(part.foes) // the live credit and its link; Sample is said in the caption
     againstSheet(against) { against = false }
 
     val close = { sheet = null }
     when (sheet) {
-        DamageSheet.MINE -> ActionSheet("Pick one of yours", part.members.map { m -> choiceAction(displayName(m.species), m == mine, PixelIcons.dex) { act.onMine(m.slot) } }, close)
-        DamageSheet.FOE -> ActionSheet(
-            "Pick a foe",
-            listOf(SheetAction(againstRowLabel(part.foes), PixelIcons.meta, "Where the foes come from: the top list or a team") { against = true }) +
-                part.list.map { f -> choiceAction(displayName(f.species), f.key == foe?.key, PixelIcons.dex) { act.onFoe(f.key) } } +
-                SheetAction("Any other Pokémon", PixelIcons.search, "Opens Counters, where you can pick and edit it") { nav.onOpenCounters(null) },
+        DamageSheet.ANY_FOE -> if (data != null) SpeciesPickerSheet(calcRoster(data), { act.onFoe(it); sheet = null }, close)
+        DamageSheet.WEATHER -> ActionSheet(
+            "Weather",
+            listOf(choiceAction(BROUGHT, conditions.weather == null, PixelIcons.refresh) { act.onConditions(conditions.copy(weather = null)) }) +
+                Weather.entries.map { w -> choiceAction(weatherWords(w), conditions.weather == w, FieldIcons.of(w) ?: PixelIcons.minus) { act.onConditions(conditions.copy(weather = w)) } },
             close,
         )
-        DamageSheet.CONDITIONS -> if (duel != null) ConditionsSheet(conditions, duel.setters, part.doubles, act.onConditions, close)
+        DamageSheet.TERRAIN -> ActionSheet(
+            "Terrain",
+            listOf(choiceAction(BROUGHT, conditions.terrain == null, PixelIcons.refresh) { act.onConditions(conditions.copy(terrain = null)) }) +
+                Terrain.entries.map { v -> choiceAction(terrainWords(v), conditions.terrain == v, FieldIcons.of(v) ?: PixelIcons.minus) { act.onConditions(conditions.copy(terrain = v)) } },
+            close,
+        )
         null -> {}
     }
 }
 
-/** "Sun, Critical hit", or "None". */
-internal fun conditionWords(f: Field): String = listOfNotNull(
-    weatherWords(f.weather).takeIf { f.weather != Weather.NONE }, terrainWords(f.terrain).takeIf { f.terrain != Terrain.NONE },
-    CRIT.takeIf { f.crit }, HELPING_HAND.takeIf { f.helpingHand }, SCREENS.takeIf { f.reflect },
-).joinToString(", ").ifEmpty { "None" }
+/** An eyebrow over a row: the pixel face, caps, one line, a heading for TalkBack. */
+@Composable
+private fun Eyebrow(text: String, modifier: Modifier = Modifier) = Text(
+    text.uppercase(), modifier.heightIn(min = 24.dp).clearAndSetSemantics { contentDescription = text; heading() },
+    style = MaterialTheme.pokiType.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+)
+
+/** Your team's sprites in one row; the picked one is the ink fill with the notch. */
+@Composable
+private fun MemberRow(members: List<DamageMember>, picked: Int?, onPick: (Int) -> Unit) = Row(
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    members.forEach { m -> PickTile(m.species, LocalSlotShiny.current(m.slot), m.slot == picked, "${displayName(m.species)}, yours") { onPick(m.slot) } }
+}
+
+/** The foes sideways, the picked one in view at first, and a "+" tile at the end for any other Pokémon ([onAny]; none in previews). */
+@Composable
+private fun FoeRow(foes: List<Foe>, picked: String?, onPick: (String) -> Unit, onAny: (() -> Unit)?) {
+    val start = foes.indexOfFirst { it.key == picked }.coerceAtLeast(0)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (start - 1).coerceAtLeast(0))
+    LazyRow(Modifier.fillMaxWidth().selectableGroup(), state = state, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(foes, key = { it.key }) { f -> PickTile(f.species, false, f.key == picked, "${displayName(f.species)}, foe") { onPick(f.key) } }
+        if (onAny != null) item(key = "+") {
+            PixelSurface(
+                Modifier.size(PICK_TILE).clearAndSetSemantics { contentDescription = "Any other Pokémon"; this.role = Role.Button },
+                shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, onClick = onAny,
+            ) { Box(Modifier.size(PICK_TILE), contentAlignment = Alignment.Center) { PixelIcon(PixelIcons.plus, null) } }
+        }
+    }
+}
+
+/**
+ * One sprite to pick: 48 dp; picked is the selection's ink fill behind the sprite and the corner notch. One radio button for TalkBack.
+ * The tap sits on a layer over the sprite, so a sprite whose picture failed (it retries on a tap of its own) still picks; a long press
+ * still peeks.
+ */
+@Composable
+private fun PickTile(species: Species, shiny: Boolean, selected: Boolean, spoken: String, onClick: () -> Unit) {
+    val pick = MaterialTheme.selection
+    val peek = LocalSpritePeek.current
+    Box(Modifier.size(PICK_TILE)) {
+        SpriteSlot(species.spriteId, species.types.first(), PICK_TILE, shiny = shiny, contentDescription = null, containerColor = if (selected) pick.fill else null, peekable = false)
+        if (selected) SelectedNotch(pick.notch)
+        Box(
+            Modifier.matchParentSize()
+                .then(if (peek != null) Modifier.peekOnLongPress { peek(species.spriteId) } else Modifier)
+                .selectable(selected, interactionSource = null, indication = null, role = Role.RadioButton, onClick = onClick)
+                .semantics { contentDescription = spoken },
+        )
+    }
+}
+
+/** "Change their set" with the foe's set beside it and a chevron: opens the full-page editor; "Undo" puts back its set after changes. */
+@Composable
+private fun ChangeSetRow(foe: Foe, value: String, onOpen: () -> Unit, onUndo: () -> Unit) {
+    val t = MaterialTheme.pokiType
+    val name = displayName(foe.species)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(
+            Modifier.weight(1f).heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Change $name's set", onClick = onOpen)
+                .clearAndSetSemantics { contentDescription = "Change their set: $value"; role = Role.Button },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            PixelIcon(PixelIcons.swap, null)
+            Text("Change their set", style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            Text(value, Modifier.weight(1f), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (foe.edited) PixelButton("Undo", onUndo, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, spokenText = "Undo changes to $name's set")
+    }
+}
+
+/**
+ * The conditions in one labelled line of chips, each for both sides: Critical hit, Helping Hand (Doubles), Weather and Terrain (each
+ * opens its list; "Turn 1" is what the abilities set), Trick Room, Reflect and Light Screen. As many as fit show, the ones on first,
+ * then "+N ▾" opens all of them in a pop-up (owner, 2026-12-26: never sideways scrolling). A change works the numbers out again.
+ */
+@Composable
+private fun ConditionChips(now: Conditions, field: Field, doubles: Boolean, setters: String?, onChange: (Conditions) -> Unit, onOpen: (DamageSheet) -> Unit) =
+    Column {
+        val weather = if (field.weather == Weather.NONE) "Weather" else enumLabel(field.weather)
+        val terrain = if (field.terrain == Terrain.NONE) "Terrain" else "${enumLabel(field.terrain)} Terrain"
+        val options = listOfNotNull(
+            FilterOption(CRIT, now.crit, { onChange(now.copy(crit = !now.crit)) }, leading = { FieldIcon(FieldIcons.crit, size = SmallChipIcon) }),
+            if (doubles) FilterOption(HELPING_HAND, now.helpingHand, { onChange(now.copy(helpingHand = !now.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand, size = SmallChipIcon) }) else null,
+            FilterOption(weather, field.weather != Weather.NONE, { onOpen(DamageSheet.WEATHER) }, leading = FieldIcons.of(field.weather)?.let { i -> { FieldIcon(i, size = SmallChipIcon) } }, role = Role.Button),
+            FilterOption(terrain, field.terrain != Terrain.NONE, { onOpen(DamageSheet.TERRAIN) }, leading = FieldIcons.of(field.terrain)?.let { i -> { FieldIcon(i, size = SmallChipIcon) } }, role = Role.Button),
+            FilterOption(TRICK_ROOM, now.trickRoom, { onChange(now.copy(trickRoom = !now.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom, size = SmallChipIcon) }),
+            FilterOption(REFLECT, now.reflect, { onChange(now.copy(reflect = !now.reflect)) }, leading = { FieldIcon(FieldIcons.reflect, size = SmallChipIcon) }),
+            FilterOption(LIGHT_SCREEN, now.lightScreen, { onChange(now.copy(lightScreen = !now.lightScreen)) }, leading = { FieldIcon(FieldIcons.lightScreen, size = SmallChipIcon) }),
+        )
+        LabelGroup(options.map { it.label }) { CompactFilterRow(CONDITIONS, options) }
+        setters?.let { Text("$it.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+
+internal const val CONDITIONS = "Conditions"
 
 private const val CRIT = "Critical hit"
 private const val HELPING_HAND = "Helping Hand"
-private const val SCREENS = "Screens"
-private const val BROUGHT = "Turn 1" // what the abilities of both teams set, as on the Speed tab
+private const val TRICK_ROOM = "Trick Room"
+private const val REFLECT = "Reflect"
+private const val LIGHT_SCREEN = "Light Screen"
+private const val BROUGHT = "Turn 1: what abilities set" // as on the Speed tab
 
 private fun weatherWords(w: Weather) = if (w == Weather.NONE) "No weather" else enumLabel(w)
 private fun terrainWords(t: Terrain) = if (t == Terrain.NONE) "No terrain" else "${enumLabel(t)} Terrain"
-
-/** Every condition in one sheet that stays open; each counts for both sides. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun ConditionsSheet(now: Conditions, setters: String?, doubles: Boolean, onChange: (Conditions) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
-    val t = MaterialTheme.pokiType
-    var set by remember { mutableStateOf(now) } // shown at once; the numbers follow
-    val change = { c: Conditions -> set = c; onChange(c) }
-    @Composable
-    fun <T> Group(title: String, all: List<T>, picked: T?, words: (T) -> String, icon: (T) -> ImageVector?, onPick: (T?) -> Unit) {
-        Text(title, Modifier.padding(top = Rhythm.block).semantics { heading() }, style = t.cardTitle)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            LabelGroup(listOf(BROUGHT) + all.map(words)) {
-                PixelFilterChip(BROUGHT, picked == null, { onPick(null) }, role = Role.RadioButton)
-                all.forEach { v -> PixelFilterChip(words(v), picked == v, { onPick(v) }, role = Role.RadioButton, leading = icon(v)?.let { i -> { FieldIcon(i) } }) }
-            }
-        }
-    }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) {
-        Text("Conditions", Modifier.semantics { heading() }, style = t.title)
-        Text(listOfNotNull("They count for both sides.", setters?.let { "$it." }).joinToString(" "), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Group("Weather", Weather.entries, set.weather, ::weatherWords, { FieldIcons.of(it) }) { change(set.copy(weather = it)) }
-        Group("Terrain", Terrain.entries, set.terrain, ::terrainWords, { FieldIcons.of(it) }) { change(set.copy(terrain = it)) }
-        Text("More", Modifier.padding(top = Rhythm.block).semantics { heading() }, style = t.cardTitle)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            LabelGroup(listOf(CRIT, HELPING_HAND, SCREENS)) {
-                PixelFilterChip(CRIT, set.crit, { change(set.copy(crit = !set.crit)) }, leading = { FieldIcon(FieldIcons.crit) })
-                if (doubles) PixelFilterChip(HELPING_HAND, set.helpingHand, { change(set.copy(helpingHand = !set.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) })
-                PixelFilterChip(SCREENS, set.screens, { change(set.copy(screens = !set.screens)) }, leading = { FieldIcon(FieldIcons.screens) })
-            }
-        }
-    }
-}
-
-/** One side of the pair: its sprite, the eyebrow and the name, a chevron; a tap opens the picker. */
-@Composable
-private fun SideTile(eyebrow: String, who: String, species: Species, shiny: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val name = displayName(species)
-    PixelSurface(
-        modifier.heightIn(min = 60.dp), shape = PixelShapes.c6, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = onClick,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).clearAndSetSemantics { contentDescription = "$who, $name, change" },
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = shiny, contentDescription = null)
-            Column(Modifier.weight(1f)) {
-                Text(eyebrow, style = MaterialTheme.pokiType.eyebrow, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                FitText(name, MaterialTheme.pokiType.body, Modifier.realName(name), fontWeight = FontWeight.SemiBold) // one line: shrinks to the caption size, then "…"
-            }
-            PixelIcon(PixelIcons.chevronDown, null)
-        }
-    }
-}
-
-/** A side with nobody to show: today's sentence in the tile's place; with [onClick] the sentence opens that side's picker. */
-@Composable
-private fun SideEmpty(words: String, modifier: Modifier, onClick: (() -> Unit)? = null) = Text(
-    words, modifier.heightIn(min = 48.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier).padding(vertical = 8.dp),
-    style = MaterialTheme.pokiType.body,
-)
-
-/** "Wins", "Loses", "Speed tie" or "Draw", for your Pokémon. */
-internal fun verdictWord(d: DamageDuel): String = if (d.mineTurns == null && d.theirsTurns == null) "Draw" else d.verdict.matchup.label
-
-@Composable
-private fun Attacks(title: String, lines: List<DamageLine>) = PixelCard {
-    val t = MaterialTheme.pokiType
-    Text(title, Modifier.semantics { heading() }, style = t.cardTitle)
-    if (lines.isEmpty()) Text("No attack in its set.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    lines.forEachIndexed { i, l ->
-        if (i > 0) PixelDivider()
-        Attack(l)
-    }
-}
-
-/** What TalkBack says for an attack. */
-internal fun attackSpoken(l: DamageLine): String {
-    val d = l.hit.damage
-    if (d.effectiveness == 0.0) return "${l.hit.move.name}: ${lineNotes(l).first()}."
-    return "${l.hit.move.name}: ${formatRange(d.minPercent, d.maxPercent).replace("–", " to ")}, KO in ${hitsText(l.fewest, l.most)}, ${lineNotes(l).joinToString(", ")}." +
-        l.hurt?.let { " ${hurtWords(l, it).replace("–", " to ")}." }.orEmpty()
-}
-
-private fun hurtWords(l: DamageLine, hurt: app.pokihelp.feature.teams.Hit) =
-    "At the ${l.hurtHp}% HP it has left when it moves second: ${formatRange(hurt.damage.minPercent, hurt.damage.maxPercent)}"
-
-/** Name and range, the HP bar, then what to know at the left and the hits to a KO in the value column. */
-@Composable
-private fun Attack(l: DamageLine) {
-    val t = MaterialTheme.pokiType
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    val d = l.hit.damage
-    val hits = d.effectiveness > 0.0
-    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = attackSpoken(l) }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(l.hit.move.name, Modifier.weight(1f), style = t.body)
-            if (hits) Text(formatRange(d.minPercent, d.maxPercent), style = t.numberDense, softWrap = false)
-        }
-        if (hits) hpSegments(d).let { HpBar(it.safe.toFloat(), it.rollEnd.toFloat(), sitrusTick = false, "HP left: ${hpLeftText(d)}") }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(lineNotes(l).joinToString(", "), Modifier.weight(1f), style = t.body, color = dim)
-            if (hits) Text(hitsText(l.fewest, l.most), style = t.numberDense, softWrap = false)
-        }
-        l.hurt?.let { h ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Top) {
-                StatusGlyph(StatusTone.WARN, Modifier.padding(top = 1.dp))
-                Text(hurtWords(l, h), Modifier.weight(1f), style = t.body)
-            }
-        }
-    }
-}
 
 /**
  * The foe's set in the editor your own Pokémon use, as a full page like the slot editor (the owner, 2026-12-26). The page keeps

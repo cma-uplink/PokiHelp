@@ -16,12 +16,9 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import app.pokihelp.core.designsystem.components.HelpButton
@@ -30,7 +27,6 @@ import app.pokihelp.core.designsystem.components.HelpTopic
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +35,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
@@ -46,7 +43,6 @@ import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -56,6 +52,12 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.StatChangeLine
+import app.pokihelp.core.designsystem.components.filterLabelWidth
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.SmallChipIcon
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * The Conditions row (closed at first, the same row as Damage's), the turn order of the six and the foes under [switches] with the
@@ -100,12 +102,11 @@ internal fun SpeedTab(
     SectionHeader("Level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))
     part.members.forEach { m ->
         PixelCard(onClick = { onEdit(m.slot) }, chevron = true) {
+            // One line: sprite, name, and the Stat Points at its end (was a second line under the name; owner rule, 2026-12-26).
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(m.species.spriteId, m.species.types.first(), Dense.listSprite, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(breakAfterHyphen(displayName(m.species)), Modifier.realName(displayName(m.species)), style = MaterialTheme.pokiType.cardTitle)
-                    Text("${m.sp.total} of $maxSp Stat Points", style = MaterialTheme.pokiType.body, color = muted)
-                }
+                SpriteSlot(m.species.spriteId, m.species.types.first(), Sprites.inline, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
+                Text(breakAfterHyphen(displayName(m.species)), Modifier.weight(1f).realName(displayName(m.species)), style = MaterialTheme.pokiType.cardTitle)
+                Text("${m.sp.total} of $maxSp SP", Modifier.semantics { contentDescription = "${m.sp.total} of $maxSp Stat Points" }, style = MaterialTheme.pokiType.numberDense, color = muted, maxLines = 1, softWrap = false)
             }
             StatGrid(m.stats, m.build.nature, m.sp)
             NatureLine(m)
@@ -161,40 +162,45 @@ private fun Conditions(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches
 private fun Switches(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) -> Unit) {
     val weather = s.weatherIn(turn)
     val terrain = s.terrainIn(turn)
-    SwitchRow("Yours") {
-        PixelFilterChip("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, Modifier.spoken("Your Tailwind"), leading = { FieldIcon(FieldIcons.tailwind) })
-        PixelFilterChip("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, Modifier.spoken("Yours as if each held a Choice Scarf"), leading = { ItemGlyph("choicescarf") })
-    }
-    SwitchRow("Foes") {
-        PixelFilterChip("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, Modifier.spoken("Foe Tailwind"), leading = { FieldIcon(FieldIcons.tailwind) })
-        PixelFilterChip("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, Modifier.spoken("Foes as if each held a Choice Scarf"), leading = { ItemGlyph("choicescarf") })
-    }
-    SwitchRow("Field") {
-        PixelFilterChip("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) })
-    }
-    SwitchRow("Weather") {
-        Weather.entries.drop(1).forEach { w ->
-            PixelFilterChip(weatherWord(w), weather == w, { onChange(s.copy(weather = if (weather == w) Weather.NONE else w)) }, leading = { FieldIcons.of(w)?.let { FieldIcon(it) } })
-        }
-    }
-    SwitchRow("Terrain") {
-        Terrain.entries.drop(1).forEach { t ->
-            PixelFilterChip(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, Modifier.spoken(terrainWord(t)), leading = { FieldIcons.of(t)?.let { FieldIcon(it) } })
-        }
-    }
+    // One labelled line each, the labels as wide so the chips line up; what does not fit is behind "+N ▾" (never sideways scrolling).
+    val w = filterLabelWidth(SPEED_SWITCH_ROWS)
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[0],
+        listOf(
+            FilterOption("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, leading = { FieldIcon(FieldIcons.tailwind, size = SmallChipIcon) }, spoken = "Your Tailwind"),
+            FilterOption("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, leading = { ItemGlyph("choicescarf", size = SmallChipIcon) }, spoken = "Yours as if each held a Choice Scarf"),
+        ),
+        labelWidth = w, onClear = { onChange(s.copy(myTailwind = false, myScarf = false)) },
+    )
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[1],
+        listOf(
+            FilterOption("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, leading = { FieldIcon(FieldIcons.tailwind, size = SmallChipIcon) }, spoken = "Foe Tailwind"),
+            FilterOption("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, leading = { ItemGlyph("choicescarf", size = SmallChipIcon) }, spoken = "Foes as if each held a Choice Scarf"),
+        ),
+        labelWidth = w, onClear = { onChange(s.copy(foeTailwind = false, foeScarf = false)) },
+    )
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[2], listOf(FilterOption("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom, size = SmallChipIcon) })), labelWidth = w,
+    )
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[3],
+        Weather.entries.drop(1).map { wx ->
+            FilterOption(weatherWord(wx), weather == wx, { onChange(s.copy(weather = if (weather == wx) Weather.NONE else wx)) }, leading = FieldIcons.of(wx)?.let { { FieldIcon(it, size = SmallChipIcon) } })
+        },
+        labelWidth = w, single = true,
+    )
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[4],
+        Terrain.entries.drop(1).map { t ->
+            FilterOption(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, leading = FieldIcons.of(t)?.let { { FieldIcon(it, size = SmallChipIcon) } }, spoken = terrainWord(t))
+        },
+        labelWidth = w, single = true,
+    )
 }
 
-private fun Modifier.spoken(words: String) = semantics { contentDescription = words }
-
-/** A muted label column, then the chips; every label is as wide, so the chips line up. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.widthIn(min = 52.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }
-}
+/** The Speed conditions' row labels, in order. */
+internal val SPEED_SWITCH_ROWS = listOf("Yours", "Foes", "Field", "Weather", "Terrain")
 
 /** The line under a speed row's name: "Yours" or "Foe", then what the Speed rests on. */
 internal fun speedRowWho(r: SpeedRow): String =
@@ -221,7 +227,7 @@ internal fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit, onTap: (() -> Unit
                 if (onTap != null) { role = Role.Button; onClick("Explain ${displayName(species)}") { onTap(); true } }
                 else if (slot != null) { role = Role.Button; onClick("Edit ${displayName(species)}") { onEdit(slot); true } }
             }
-            .heightIn(min = 56.dp).padding(vertical = Spacing.xs),
+            .heightIn(min = 48.dp).padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = LocalSlotShiny.current(slot), contentDescription = null)

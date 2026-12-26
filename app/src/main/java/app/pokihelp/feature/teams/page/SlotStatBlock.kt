@@ -2,6 +2,8 @@ package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,72 +13,145 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.components.BarSegmentKind
-import app.pokihelp.core.designsystem.components.StatBar
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.components.SlimStatBar
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Stat
-import app.pokihelp.feature.dex.STAT_BLOCK_HEAD
-import app.pokihelp.feature.dex.STAT_NAME_WIDTH
-import app.pokihelp.feature.dex.STAT_NUMBER_WIDTH
 import app.pokihelp.feature.dex.StatRow
 import app.pokihelp.feature.dex.segments
-import app.pokihelp.feature.dex.statLegendKinds
+import app.pokihelp.feature.dex.spHelp
 import app.pokihelp.feature.dex.statName
 import app.pokihelp.feature.ranked.OneLineText
-import app.pokihelp.core.designsystem.selection
+
+/*
+ * The slot editor's Stat Points (owner, 2026-12-26: "large and heavy and unprofessional"): the compact look. The six stats sit
+ * in two columns of 48 dp tiles (HP, Atk, Def | SpA, SpD, Spe: each attack beside its special twin), each one line of name,
+ * base, level-50 value with the nature's ▲/▼ and the SP it holds ("+12"), over a thin flat bar. A tap selects a tile (its name
+ * turns into the selection's ink chip with the notch) and the one slim editor under the grid edits that stat. The column heads
+ * and the bar key moved behind the "?" by the title ([statPointsHelp]).
+ */
+
+/** Grid rows, top to bottom: each row is (left column, right column). */
+internal val STAT_GRID = listOf(Stat.HP to Stat.SPA, Stat.ATK to Stat.SPD, Stat.DEF to Stat.SPE)
+
+/** Test tag of the slot editor's Stat Points card (height checks). */
+internal const val STAT_POINTS_CARD_TAG = "statPointsCard"
+
+private val TILE_GAP = 12.dp
+private val TILE_PAD = 4.dp
+private val PART_GAP = 4.dp
+private val CHIP_PAD = 4.dp
 
 /**
- * The slot editor's stat block (B26): the Pokémon page's block (Base, the bar, the level-50 value with ▲/▼, the key) where each
- * stat row is a 48 dp target. A tap makes that row the [active] one, and [editor] (its Stat Points slider) opens right under it,
- * so the old stat tab strip is gone. The active row (with its slider) has the selection's ink edge down its start side, no tinted
- * band (wave 3, item 9: one colour for every row that marks the current one); it reads aloud as selected.
+ * The tile line's widths, worst case, for [tileWidth] at the current font: the name chip, then the base when it fits. Narrow
+ * screens at large text drop the base first (the Pokémon page keeps it), never the level-50 value or its SP.
+ */
+internal fun statTileShowsBase(tileWidth: Dp, name: Dp, base: Dp, value: Dp, sp: Dp): Boolean =
+    name + base + value + sp + PART_GAP * 3 + TILE_PAD * 2 <= tileWidth
+
+/** "54/66 SP": what is spent of the budget, short enough to sit by the title and the "?". */
+internal fun spCount(total: Int, maxTotal: Int): String = "$total/$maxTotal SP"
+
+/** [spCount] aloud. */
+internal fun spCountSpoken(total: Int, maxTotal: Int): String = "$total of $maxTotal Stat Points spent"
+
+/** "+12" by the level-50 value: the SP a stat holds; nothing at 0. */
+internal fun spTag(sp: Int): String = if (sp > 0) "+$sp" else ""
+
+/**
+ * What the Stat Points "?" opens: the budget rule, what a tile shows (base, bar, level-50 value, "+SP"), the bar key in words
+ * (the always-open key is gone), and how to edit; the worked example is the Pokémon page's ([spHelp]).
+ */
+internal fun statPointsHelp(maxPerStat: Int, maxTotal: Int): HelpTopic = HelpTopic(
+    "Stat Points",
+    listOf(
+        "Champions' version of EVs: $maxTotal SP to spend, up to $maxPerStat in one stat.",
+        "Each stat shows its base, then its value at level 50, as in Champions battles. +12 is the SP it holds.",
+        "The bar: teal is the stat, green what its Stat Points add, amber what a +10% nature adds, faint red what a −10% nature takes.",
+        "▲ and ▼ mark the stats the nature raises and lowers.",
+        "Tap a stat to edit it: drag the slider, step with − and +, or type a number.",
+    ),
+    spHelp(maxPerStat, maxTotal).example,
+)
+
+/** The title's trailing: the SP count and the "?" with the column heads and the bar key. */
+@Composable
+internal fun StatPointsTrailing(total: Int, maxTotal: Int, maxPerStat: Int) {
+    Text(
+        spCount(total, maxTotal), Modifier.semantics { contentDescription = spCountSpoken(total, maxTotal) },
+        style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+    )
+    HelpButton(statPointsHelp(maxPerStat, maxTotal), boxed = false)
+}
+
+/**
+ * The slot editor's stat grid: [rows] as tiles (see the file note), [sp] for each tile's "+SP", the [active] tile selected, and
+ * [editor] (its compact SP slider) under the grid. TalkBack reads the tiles in stat order (HP to Speed), not row by row.
  */
 @Composable
-internal fun SlotStatBlock(rows: List<StatRow>, active: Stat, onActive: (Stat) -> Unit, editor: @Composable (Stat) -> Unit) {
+internal fun SlotStatBlock(rows: List<StatRow>, sp: Stats, active: Stat, onActive: (Stat) -> Unit, editor: @Composable (Stat) -> Unit) {
     val t = MaterialTheme.pokiType
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = ROW_PAD), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Spacer(Modifier.width(STAT_NAME_WIDTH))
-            val (base, bar, level) = STAT_BLOCK_HEAD
-            OneLineText(base, Modifier.width(STAT_NUMBER_WIDTH), style = t.caption, color = ink, textAlign = TextAlign.End)
-            OneLineText(bar, Modifier.weight(1f), style = t.caption, color = ink)
-            OneLineText(level, Modifier.width(STAT_NUMBER_WIDTH), style = t.caption, color = ink, textAlign = TextAlign.End)
-        }
-        rows.forEach { row ->
-            val on = row.stat == active
-            Column(
-                Modifier.fillMaxWidth().then(
-                    if (on) Modifier.recommendedEdge(MaterialTheme.selection.fill, 3.dp) else Modifier,
-                ),
-            ) {
-                ActiveStatLine(row, on) { onActive(row.stat) }
-                if (on) Column(Modifier.padding(start = ROW_PAD, end = ROW_PAD, bottom = 4.dp)) { editor(row.stat) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun width(text: String, style: TextStyle): Dp = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
+    val nameStyle = t.body.copy(fontWeight = FontWeight.SemiBold)
+    val valueStyle = t.numberDense.copy(fontWeight = FontWeight.Bold)
+    val byStat = rows.associateBy { it.stat }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tileWidth = (maxWidth - TILE_GAP) / 2
+        // Fixed columns, so the numbers line up down each column whatever the stat.
+        val nameW = remember(nameStyle, density) { Stat.entries.maxOf { width(it.short, nameStyle) } + CHIP_PAD * 2 }
+        val spW = remember(t.caption, density) { width("+32", t.caption) }
+        val valueW = remember(valueStyle, density) { width("\u25B2888", valueStyle) }
+        val baseW = remember(t.caption, density) { width("888", t.caption) }
+        val showBase = statTileShowsBase(tileWidth, nameW, baseW, valueW, spW)
+        Column(Modifier.fillMaxWidth().semantics { isTraversalGroup = true }) {
+            STAT_GRID.forEach { (left, right) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+                    listOf(left, right).forEach { stat ->
+                        val row = byStat[stat] ?: return@forEach
+                        StatTile(row, sp[stat], stat == active, StatTileColumns(nameW, if (showBase) baseW else null, valueW, spW), Modifier.weight(1f)) { onActive(stat) }
+                    }
+                }
             }
+            Box(Modifier.padding(top = 2.dp).semantics { traversalIndex = Stat.entries.size.toFloat() }) { editor(active) }
         }
-        SlotStatLegend(statLegendKinds(rows))
     }
 }
 
-/** The rows' side room: the active row's ink edge sits in it. */
-private val ROW_PAD = 6.dp
+/** A tile's fixed widths: name chip, base (null: dropped), value, SP. */
+private data class StatTileColumns(val name: Dp, val base: Dp?, val value: Dp, val sp: Dp)
 
 /** What a stat row says: its numbers. How to edit it is the click label ([EDIT_STAT_POINTS]), not words in the description. */
 internal fun statRowSpoken(row: StatRow, active: Boolean): String {
@@ -87,56 +162,54 @@ internal fun statRowSpoken(row: StatRow, active: Boolean): String {
     return "${statName(row.stat)} ${row.value}, base ${row.base}$note"
 }
 
+/** A tile aloud: [statRowSpoken], then the SP it holds. */
+internal fun statTileSpoken(row: StatRow, sp: Int, active: Boolean): String =
+    statRowSpoken(row, active) + if (sp > 0) ", $sp Stat Points" else ""
+
 /** TalkBack: "double-tap to edit its Stat Points" on a stat row that is not the open one. */
 internal const val EDIT_STAT_POINTS = "edit its Stat Points"
 
 @Composable
-private fun ActiveStatLine(row: StatRow, active: Boolean, onClick: () -> Unit) {
+private fun StatTile(row: StatRow, sp: Int, active: Boolean, cols: StatTileColumns, modifier: Modifier, onClick: () -> Unit) {
     val raised = row.value > row.withSp
     val lowered = row.value < row.withSp
     val t = MaterialTheme.pokiType
+    val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     val numberColor = when {
         raised -> MaterialTheme.pokiColors.warning
-        lowered -> MaterialTheme.colorScheme.error
-        else -> MaterialTheme.colorScheme.onSurface
+        lowered -> c.error
+        else -> c.onSurface
     }
-    val spoken = statRowSpoken(row, active)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    val spoken = statTileSpoken(row, sp, active)
+    Column(
+        modifier.heightIn(min = 48.dp)
             .selectable(active, role = Role.Tab, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = spoken; selected = active; role = Role.Tab; onClick(if (active) null else EDIT_STAT_POINTS) { onClick(); true } }
-            .padding(horizontal = ROW_PAD),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        OneLineText(row.stat.short, Modifier.width(STAT_NAME_WIDTH), style = if (active) t.body.copy(fontWeight = FontWeight.SemiBold) else t.body)
-        OneLineText("${row.base}", Modifier.width(STAT_NUMBER_WIDTH), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-        StatBar(row.segments(), Modifier.weight(1f))
-        val shown = buildAnnotatedString {
-            if (raised || lowered) withStyle(SpanStyle(fontSize = t.numberDense.fontSize * 0.7f)) { append(if (raised) "\u25B2" else "\u25BC") }
-            append("${row.value}")
-        }
-        OneLineText(shown, Modifier.width(STAT_NUMBER_WIDTH), style = t.numberDense.copy(fontWeight = FontWeight.Bold), color = numberColor, textAlign = TextAlign.End)
-    }
-}
-
-/** The bars' key, as the Pokémon page draws it: only the parts that apply, on one line. */
-@Composable
-private fun SlotStatLegend(kinds: List<BarSegmentKind>) {
-    if (kinds.isEmpty()) return
-    val p = MaterialTheme.pokiColors
-    val err = MaterialTheme.colorScheme.error
-    val text = buildAnnotatedString {
-        kinds.forEachIndexed { i, k ->
-            if (i > 0) append("  ")
-            val (color, label) = when (k) {
-                BarSegmentKind.BASE -> p.value to "Stat"
-                BarSegmentKind.SP -> p.success to "Stat Points"
-                BarSegmentKind.NATURE_UP -> p.accentStep to "Nature +10%"
-                else -> err to "Nature \u221210%"
+            .clearAndSetSemantics {
+                contentDescription = spoken; selected = active; role = Role.Tab
+                traversalIndex = row.stat.ordinal.toFloat()
+                onClick(if (active) null else EDIT_STAT_POINTS) { onClick(); true }
             }
-            withStyle(SpanStyle(color = color)) { append("\u25A0") }
-            append(" $label")
+            .padding(horizontal = TILE_PAD),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PART_GAP)) {
+            // Selected: the name is the selection's ink chip with its notch (UI audit A1), so the tile's bar keeps its colours.
+            Box(
+                Modifier.width(cols.name).then(if (active) Modifier.background(pick.fill, PixelShapes.c2) else Modifier).padding(horizontal = CHIP_PAD, vertical = 1.dp),
+            ) {
+                OneLineText(row.stat.short, style = t.body.copy(fontWeight = FontWeight.SemiBold), color = if (active) pick.content else c.onSurface)
+                if (active) SelectedNotch(pick.notch, inset = 1.dp)
+            }
+            if (cols.base != null) OneLineText("${row.base}", Modifier.width(cols.base), style = t.caption, color = c.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            val shown = buildAnnotatedString {
+                if (raised || lowered) withStyle(SpanStyle(fontSize = t.numberDense.fontSize * 0.7f)) { append(if (raised) "\u25B2" else "\u25BC") }
+                append("${row.value}")
+            }
+            OneLineText(shown, Modifier.width(cols.value), style = t.numberDense.copy(fontWeight = FontWeight.Bold), color = numberColor, textAlign = TextAlign.End)
+            OneLineText(spTag(sp), Modifier.width(cols.sp), style = t.caption, color = c.onSurfaceVariant, textAlign = TextAlign.End)
         }
+        SlimStatBar(row.segments(), Modifier.padding(top = 4.dp))
     }
-    OneLineText(text, Modifier.fillMaxWidth().heightIn(min = 20.dp).padding(top = 8.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

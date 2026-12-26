@@ -110,7 +110,7 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
     val spoken = row.spoken + (setLine?.let { ", $it" } ?: "")
     val arrow = shownArrow(row)
     Row(
-        modifier.fillMaxWidth().heightIn(min = if (dense.spriteRowMin == Dense.spriteRowMin) 64.dp else dense.spriteRowMin)
+        modifier.fillMaxWidth().heightIn(min = dense.spriteRowMin) // owner rule (2026-12-26): 56 dp holds the two lines; it was 64
             .pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick).peekOnRow(row.species.spriteId)
             .clearAndSetSemantics { contentDescription = spoken }
             .padding(vertical = 6.dp), // text never touches the dividers

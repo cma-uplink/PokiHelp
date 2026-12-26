@@ -5,14 +5,14 @@ import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.SheetAction
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.art.IconMeaning
 
@@ -50,14 +50,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -78,7 +76,6 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
-import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
@@ -112,6 +109,8 @@ import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.core.designsystem.components.FilterOption
+import androidx.compose.runtime.setValue
 
 
 @Composable
@@ -338,10 +337,10 @@ fun DexContent(
     when (sheet) {
         FilterKind.SORT -> if (pokemonTab) PickSheet(
             listOf(
-                PickGroup("Sort by", DexOrder.entries.map { it to it.spoken }, { it == f.sort }) { onSort(it); sheet = null },
+                PickGroup(SORT_ORDER_LABEL, DexOrder.entries.map { it to it.spoken }, { it == f.sort }) { onSort(it); sheet = null },
                 PickGroup(COLUMN_SHEET_TITLE, DexColumn.entries.map { it to it.spoken }, { it == f.column }) { onColumn(it); sheet = null },
             ),
-            { sheet = null },
+            { sheet = null }, title = "Sort",
         ) else PickSheet("Sort by", DexOrder.entries.map { it to it.spoken }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
         FilterKind.CATEGORY -> PickSheet("Move category", CATEGORIES.map { it to it }, { it in f.categories }, { sheet = null }, onPick = onCategory)
         FilterKind.KIND -> {
@@ -385,8 +384,11 @@ fun DexContent(
 /** Which chip-bar picker is open. */
 private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, KIND, ALL, MOVE_FILTERS }
 
-/** Wave 3 follow-up: the Pokémon list's Sort sheet also picks what the right column shows (it was its own button). */
-internal const val COLUMN_SHEET_TITLE = "Right column shows"
+/** Wave 3 follow-up: the Pokémon list's Sort sheet also picks what the right column shows (it was its own button): its row's label. */
+internal const val COLUMN_SHEET_TITLE = "Column"
+
+/** The Sort sheet's order row's label. */
+internal const val SORT_ORDER_LABEL = "Order"
 
 
 /** The usage ranks' source under the list, or a plain note when the format has no usage list yet. */
@@ -407,7 +409,10 @@ internal fun categoryLabel(picked: List<String>): String = when (picked.size) { 
 internal fun ButtonPair(modifier: Modifier, buttons: @Composable RowScope.(Modifier) -> Unit) =
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) { buttons(Modifier.weight(1f)) }
 
-/** A short list of choices as full-width chips, the chosen ones gold with a check. The caller decides when it closes. */
+/**
+ * A short list of choices as one line of small chips under the sheet's title (owner rule, no wasted space: it was a full-width chip
+ * per choice), the chosen ones in the selection ink. The caller decides when it closes.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T) -> Boolean, onDismiss: () -> Unit, single: Boolean = false, onPick: (T) -> Unit) =
@@ -416,23 +421,24 @@ internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T
 /** One titled set of choices in a [PickSheet]: [single] ones are radio buttons, else checkboxes. */
 internal class PickGroup<T>(val title: String, val options: List<Pair<T, String>>, val on: (T) -> Boolean, val single: Boolean = true, val onPick: (T) -> Unit)
 
-/** A sheet of one or more [PickGroup]s, each under its own title (the Pokémon list's Sort sheet holds Sort by and the column). */
+/**
+ * A sheet of one or more [PickGroup]s. One group: its title is the sheet's and its chips one line. Several (the Pokémon list's Sort
+ * sheet: the order and the column) under [title]: one labelled line each, the group's title the label.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PickSheet(groups: List<PickGroup<*>>, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-        groups.forEach { g -> PickGroupBody(g) }
-    }
-}
-
-@Composable
-private fun <T> PickGroupBody(g: PickGroup<T>) = Column {
-    Text(g.title, Modifier.semantics { heading() }.padding(bottom = Rhythm.header), style = MaterialTheme.pokiType.title)
-    LabelGroup(g.options.map { it.second }) {
-        g.options.forEach { (value, label) ->
-            PixelFilterChip(label, g.on(value), { g.onPick(value) }, Modifier.fillMaxWidth(), role = if (g.single) Role.RadioButton else Role.Checkbox)
+internal fun PickSheet(groups: List<PickGroup<*>>, onDismiss: () -> Unit, title: String? = null) =
+    PixelBottomSheet(onDismiss, title = title ?: groups.singleOrNull()?.title) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            val labelled = groups.size > 1
+            val w = if (labelled) filterLabelWidth(groups.map { it.title }) else null
+            groups.forEach { g -> PickGroupRow(g, if (labelled) g.title else null, w) }
         }
     }
+
+@Composable
+private fun <T> PickGroupRow(g: PickGroup<T>, label: String?, labelWidth: Dp?) = LabelGroup(g.options.map { it.second }) {
+    CompactFilterRow(label, g.options.map { (value, text) -> FilterOption(text, g.on(value), { g.onPick(value) }) }, labelWidth = labelWidth, single = g.single, title = g.title)
 }
 
 /** An Abilities or Items row: the name, the description in full, and for items the 40 dp tile. [minHeight] is a minimum, never fixed. */

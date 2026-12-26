@@ -111,7 +111,7 @@ class TeamPageLogicTest {
             .flatMap { f -> f.readLines().map { it.trim() } }.filterNot { it.startsWith("import ") || it.startsWith("*") || it.startsWith("/") || "fun " in it.substringBefore("(") }
         val pieces = listOf(
             "ItemSheet(", "NatureSheet(", "MoveSheet(", "SpSlider(", "StatGrid(", "SlotTipsCard(", "SuggestedItems(", "ownedBuildActions(", "slotMenu(", // the sheet
-            "GradeCard(", "Fixes(", "SuggestPokemonButton(", "onOpenWeakness", "TypeCountGrid(", "onOpenCounters(", "Attacks(", // the tabs (Offense's pips became the shared type grid); the counter cards became the two lists on Damage
+            "GradeCard(", "Fixes(", "SuggestPokemonButton(", "onOpenWeakness", "TypeCountGrid(", "SpeciesPickerSheet(", "MoveSection(", // the tabs (Offense's pips became the shared type grid); the counter cards became Damage's two attack lists, any foe its "+"
             "toolsMenu(", "TeamNoteCard(", "RenameSheet(", "MoveToFolderSheet(", "shareActions", "UndoButton(", "onRedo()", "onOpenHistory()", "onDelete()", // the bar
         )
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })

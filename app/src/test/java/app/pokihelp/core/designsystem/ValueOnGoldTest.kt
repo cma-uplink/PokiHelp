@@ -23,9 +23,10 @@ class ValueOnGoldTest {
 
     @Test fun selectedPickerRowsUseIt() {
         fun src(f: String) = File("src/main/java/app/pokihelp/feature/teams/page/$f").readText()
-        // Wave 3: the chosen ability card takes the selection fill too, so its share takes the teal that reads there.
-        assertTrue("valueInk(onSelection = selected)" in src("AbilityCards.kt"))
-        assertTrue("valueInk(onSelection = item.id == current)" in src("ItemPicker.kt"))
+        // Wave 4: the pinned chosen block is the selection fill, so its share takes the teal that reads there; so do selected tiles.
+        assertTrue("valueInk(onSelection)" in src("AbilityChooser.kt"))
+        assertTrue("valueInk(onSelection = true)" in src("ItemPicker.kt"))
         assertTrue("valueInk(onSelection = selected)" in src("NaturePicker.kt"))
+        assertTrue("valueInk(onSelection = true)" in src("NaturePicker.kt"))
     }
 }

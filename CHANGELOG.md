@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.40.0
+
+- Pickers open as a card in the middle of the screen: move, item, nature, ability, Pokémon, type and the Calc pickers. They open without the keyboard and close with ×, Back or a tap outside.
+- Filter rows never scroll sideways: they show what fits, then "+N ▾" opens a pop-up with every option. Compact layouts across the Pokémon page, Meta, Settings, Data status, Calc, team tabs and battle screens.
+- Move picker: sort by Most used, Power or Name; Category, Target, Type and More filters; your chosen moves pinned on top with each move's effect; coverage folded into one line.
+- Moves show the type as the big icon and Physical, Special or Status as the small one, everywhere. Long-press and drag to reorder a Pokémon's moves.
+- Nature picker: a two-column grid grouped by the stat it raises, with this slot's share of sets on top. Ability and item rows say what they do.
+- Moving an item that another team member already holds asks first, moves it, and suggests a replacement for the other Pokémon.
+- Stat Points: a compact two-column grid with slim bars.
+- Team › Damage: pick your Pokémon and a foe from sprite rows, every move both ways with a KO bar, conditions in one row. A row says when Focus Sash or Sturdy holds at 1 HP.
+- Fit team and Fit whole team show a preview with the reasons before anything changes. Tapping a Matchups row opens why it wins or loses.
+- Calc: picking the base form keeps it; its Mega Stone gives way to its next usual item.
+- The team page shows the team name once.
+
 ## 0.39.1
 
 - A Pokémon page now always opens on Stats, not on the last tab you used. Links to a specific tab still open that tab.

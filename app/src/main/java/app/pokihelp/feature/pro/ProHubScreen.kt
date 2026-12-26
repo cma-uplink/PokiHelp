@@ -50,7 +50,7 @@ import app.pokihelp.feature.drills.DRILLS_READY
 import app.pokihelp.feature.export.SHEET_READY
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.ranked.RANKED_READY
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Sprites
@@ -155,7 +155,7 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
         }
     }
     if (pickTeam) {
-        PixelBottomSheet(onDismissRequest = { pickTeam = false }, title = "Team sheet for") {
+        PickerDialog(title = "Team sheet for", onDismissRequest = { pickTeam = false }) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 if (teams.isEmpty()) {
                     TeamSheetEmptyRow { pickTeam = false; onOpen(Routes.TEAMS) }

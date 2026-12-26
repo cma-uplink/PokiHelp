@@ -48,6 +48,10 @@ private val THUMB_W = 12.dp
 private val THUMB_H = 24.dp
 private val TRACK_H = 12.dp
 private val TICK_STEP = 7.dp
+// The slim look (the slot editor's Stat Points): a flat 4dp track, no ticks or border, and an 8x20 thumb, in the same 48dp control.
+private val SLIM_THUMB_W = 8.dp
+private val SLIM_THUMB_H = 20.dp
+private val SLIM_TRACK_H = 4.dp
 
 /** Whole value 0..[max] under a touch at [x] on a [widthPx] control whose thumb is [thumbPx] wide; mirrored in RTL. */
 internal fun sliderValueAt(x: Float, widthPx: Float, thumbPx: Float, max: Int, rtl: Boolean): Int {
@@ -97,11 +101,11 @@ internal fun sliderKeyValue(key: Key, value: Int, max: Int, rtl: Boolean): Int? 
  * Pixel slider for whole values 0..[max] (spec §4): a 12dp teal value track with a tick every 7dp and a 12x24dp thumb
  * that lands on whole steps. Tap, drag, or focus it and use the arrow and Page keys (a 2dp primary ring marks focus).
  * Same semantics as the M3 slider it replaces: [label], [stateText], a stepped range and setProgress (TalkBack
- * swipe-to-adjust). 48dp tall.
+ * swipe-to-adjust). 48dp tall. [slim]: the compact look (a flat 4dp track, no ticks, a small 8x20 thumb), same input and semantics.
  */
 @Composable
 // [height] below 48dp (the calc's compact rows): Compose's touch-target expansion still gives the pointer input 48dp.
-internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier, height: Dp = 48.dp, fill: Color = Color.Unspecified) {
+internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier, height: Dp = 48.dp, fill: Color = Color.Unspecified, slim: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -114,6 +118,7 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
     val stepper = remember { SliderStepper { fire(it) } }
     SideEffect { stepper.sync(value) }
     fun emit(v: Int) = stepper.step(v) { onChange(it) }
+    val thumbWidth = if (slim) SLIM_THUMB_W else THUMB_W
     Canvas(
         modifier.fillMaxWidth().height(height)
             .semantics {
@@ -122,11 +127,11 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
                 progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), 0f..max.toFloat(), steps = (max - 1).coerceAtLeast(0))
                 setProgress { target -> emit(target.roundToInt().coerceIn(0, max)); true }
             }
-            .pointerInput(max, rtl) { detectTapGestures { emit(sliderValueAt(it.x, size.width.toFloat(), THUMB_W.toPx(), max, rtl)) } }
-            .pointerInput(max, rtl) {
+            .pointerInput(max, rtl, slim) { detectTapGestures { emit(sliderValueAt(it.x, size.width.toFloat(), thumbWidth.toPx(), max, rtl)) } }
+            .pointerInput(max, rtl, slim) {
                 detectHorizontalDragGestures { change, _ ->
                     change.consume()
-                    emit(sliderValueAt(change.position.x, size.width.toFloat(), THUMB_W.toPx(), max, rtl))
+                    emit(sliderValueAt(change.position.x, size.width.toFloat(), thumbWidth.toPx(), max, rtl))
                 }
             }
             // Before focusable, so it sees the key events of the focused slider.
@@ -138,9 +143,9 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
             }
             .focusable(interactionSource = focus),
     ) {
-        val thumbW = round(THUMB_W.toPx())
-        val thumbH = round(THUMB_H.toPx())
-        val trackH = round(TRACK_H.toPx())
+        val thumbW = round(thumbWidth.toPx())
+        val thumbH = round((if (slim) SLIM_THUMB_H else THUMB_H).toPx())
+        val trackH = round((if (slim) SLIM_TRACK_H else TRACK_H).toPx())
         val trackTop = round((size.height - trackH) / 2f)
         val b = round(PixelLines.outline.toPx()).coerceAtLeast(1f)
         val ring = round(PixelLines.focus.toPx()).coerceAtLeast(1f)
@@ -148,7 +153,15 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
         val v = if (fill != Color.Unspecified) fill else ext.value // Stat Points sliders pass the green their bar part uses
         val t = ext.track
         val tick = ext.cardFill
-        inset(0f, trackTop, 0f, size.height - trackTop - trackH) {
+        val x = round(sliderThumbX(value, max, size.width, thumbW, rtl))
+        if (slim) {
+            // Flat: the track, and the fill from the start edge to the thumb's middle (the start is the right edge in RTL).
+            drawRect(t, Offset(0f, trackTop), Size(size.width, trackH))
+            val mid = x + thumbW / 2f
+            if (value > 0) {
+                if (rtl) drawRect(v, Offset(mid, trackTop), Size(size.width - mid, trackH)) else drawRect(v, Offset(0f, trackTop), Size(mid, trackH))
+            }
+        } else inset(0f, trackTop, 0f, size.height - trackTop - trackH) {
             if (rtl) scale(-1f, 1f) { drawValueBar(f, f, v, v, t, c.outline) } else drawValueBar(f, f, v, v, t, c.outline)
             // A 1dp tick at the end of every 7dp (css: 6 clear, 1 tick), over fill and track alike, inside the border.
             val step = round(TICK_STEP.toPx())
@@ -159,7 +172,6 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
                 tx += step
             }
         }
-        val x = round(sliderThumbX(value, max, size.width, thumbW, rtl))
         val y = round((size.height - thumbH) / 2f)
         // Keyboard focus: a hard 2dp primary ring around the thumb (a filled block under it, no stroke).
         if (focused) drawRect(c.primary, Offset(x - ring, y - ring), Size(thumbW + 2 * ring, thumbH + 2 * ring))

@@ -11,17 +11,10 @@ import app.pokihelp.core.domain.brain.GapStage
 import app.pokihelp.core.domain.brain.TeamGap
 import app.pokihelp.feature.teams.page.GapsSheet
 import app.pokihelp.feature.teams.page.GapsUi
-import app.pokihelp.feature.teams.page.ItemPickerPreview
-import app.pokihelp.feature.teams.page.MovePickerPreview
-import app.pokihelp.feature.teams.page.NaturePickerPreview
 import org.junit.Test
 
-/** The set pickers (their preview bodies) and the Check gaps sheet with two gaps and their fixes. */
+/** The Check gaps sheet with two gaps and their fixes. The set pickers are centred cards now: PickerDialogScreenshotTest. */
 class PickerScreenshotTest(look: Look) : ScreenshotTest(look) {
-    @Test fun itemPicker() = snap("picker_item") { ItemPickerPreview(look.dark) }
-    @Test fun movePicker() = snap("picker_move") { MovePickerPreview(look.dark, "incineroar", listOf("fakeout", "earthquake", null, null)) }
-    @Test fun naturePicker() = snap("picker_nature") { NaturePickerPreview(look.dark) }
-
     @Test fun checkGaps() {
         val slots: List<TeamSlot> = BrainFixtures.sun
         val name = { i: Int -> BrainFixtures.data.speciesById.getValue(slots[i].speciesId!!).name }

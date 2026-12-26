@@ -143,7 +143,6 @@ fun TeamPage(
     val reduced = rememberReducedMotion()
     val density = LocalDensity.current
     var compact by remember { mutableStateOf(false) }
-    var titleCut by remember { mutableStateOf(false) }
     // The header's two heights, measured as each is shown, so the shrink knows how much room it gives back.
     var fullHeight by remember { mutableIntStateOf(0) }
     var compactHeight by remember { mutableIntStateOf(0) }
@@ -173,13 +172,12 @@ fun TeamPage(
 
     // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
     if ((sheet != PageSheet.POKEMON || state.slots[slot].species == null) && foeSet == null) Column(modifier.fillMaxSize()) {
-        TeamBar(state.team.name, nav.onBack, { titleCut = it }) {
+        TeamBar(state.team.name, nav.onBack, {}) { // owner 2026-12-26: no second full-name line (no wasted space)
             // A6: while the header is shrunk, Undo sits at the end of the mini strip instead.
             if (!compact) TeamUndo(canUndo, actions::onUndo)
             PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp), boxed = false)
         }
         // The bar's title ends in an ellipsis when long; the whole name goes right under it, as plain text (the bar already speaks it).
-        fullNameLine(state.team.name, titleCut)?.let { Text(it, Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.pokiType.cardTitle) }
         // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
         if (saveFailed) NoteRow("Couldn't save. Retrying… Keep ${AppIdentity.APP_NAME} open, or your latest changes may be lost.", Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm))
         // The pinned header: the six, then the tabs; it shrinks when the page scrolls and grows back at the top.
@@ -232,7 +230,7 @@ fun TeamPage(
                 actions.onClearSlot(at)
                 onRemoved("Removed ${removed.species?.let(::displayName)}") { actions.onPutBack(at, removed.slot) }
             },
-            onDismiss = close, field = field, canUndo = canUndo, doubles = picker.doubles, brain = brain,
+            onDismiss = close, field = field, canUndo = canUndo, doubles = picker.doubles, brain = brain, mostUsedOf = mostUsed,
         )
         // Picking goes on to the new Pokémon's own sheet, where its build starts.
         PageSheet.PICK -> if (data != null) PokemonPicker(
@@ -315,7 +313,6 @@ internal fun TeamUndo(canUndo: Boolean, onUndo: () -> Unit) = Box(
 internal fun undoAlpha(canUndo: Boolean): Float = if (canUndo) 1f else 0.38f
 
 /** The whole name, shown under the bar only when the bar had to cut it. */
-internal fun fullNameLine(name: String, titleCut: Boolean): String? = if (titleCut) teamTitle(name) else null
 
 /** Back, the team's name and [actions]; also the bar of the page's loading and error states. */
 @Composable
@@ -325,7 +322,7 @@ internal fun TeamBar(name: String, onBack: () -> Unit, onTitleCut: (Boolean) -> 
 
 /**
  * The open tab's part, its skeleton while the first answer is on its way, or a sentence when it failed. A part that waits for a newer
- * answer stays, with "updating"; only Damage for another [pair] than it was worked out for gives way to the skeleton.
+ * answer stays, with "updating"; Damage for another [pair] than it was worked out for keeps its rows and waits below them.
  */
 @Composable
 private fun OpenTab(
@@ -347,8 +344,8 @@ private fun OpenTab(
     val againstSheet: @Composable (Boolean, () -> Unit) -> Unit = { open, onClose -> if (data != null && foes != null) FoesSheets(data, foes, tournament, choices, open, onClose) }
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
-        analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
-            repeat(2) { SkeletonCard(lines = 3) }
+        // Damage for another pair keeps its two rows (the new pick already shows) and waits with skeletons below them.
+        analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonCard(lines = 3) }
         else -> when (tab) {
             TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
             TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, nav.onOpenWeakness)
@@ -361,7 +358,7 @@ private fun OpenTab(
             }
             TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating, against) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, onSpeedSwitches, against) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet, onOpenFoeSet)
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet, onOpenFoeSet, pair)
         }
     }
 }

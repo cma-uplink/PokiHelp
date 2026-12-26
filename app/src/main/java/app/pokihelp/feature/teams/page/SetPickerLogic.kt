@@ -19,6 +19,8 @@ import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.teams.filterByName
 import app.pokihelp.feature.teams.natureGroups
+import app.pokihelp.feature.teams.natureHint
+import app.pokihelp.feature.teams.statName
 
 internal enum class ItemGroup(val label: String) {
     CHOICE("Choice"), BERRIES("Berries"), BOOSTS("Boosts"), STONES("Stones"), DEFENSIVE("Defensive"), UTILITY("Utility"),
@@ -45,42 +47,50 @@ internal fun itemGroup(item: Item, stones: Set<String>): ItemGroup = when {
     else -> ItemGroup.UTILITY
 }
 
-/** The pinned group at the top of every slot picker (B29): what this slot has now, then the top three for it. */
+/** The group at the top of every slot picker (B29): what players run on this Pokémon, by share. */
 internal const val FOR_THIS_SLOT = "For this slot"
-/** The rest of what players run on it, after the pinned group, before the groups. */
-internal const val ALSO_USED = "Also used on it"
 internal const val NOT_IN_CHAMPIONS = "Not in Champions yet"
 
-/** How many picks the pinned group shows after the current one. */
+/** How many picks a pinned group shows after the current one (the move and Pokémon pickers). */
 internal const val PINNED_TOP = 3
 
+/** How many natures the nature picker's [FOR_THIS_SLOT] row offers. */
+internal const val NATURES_FOR_SLOT = 4
+
 /**
- * The item list's sections: [FOR_THIS_SLOT] (the [current] item, then this Pokémon's top three by share), [ALSO_USED] (its other
- * used items, by share), each group, then what Champions lacks. Every item shows once; empty sections are left out.
+ * The item list's sections (wave 4): [FOR_THIS_SLOT] (every item players run on this Pokémon, by share), each category group, then
+ * what Champions lacks. The [current] item is left out: it is pinned over the list with its × ([ChosenItem]). Every item shows
+ * once; empty sections are left out.
  */
 internal fun itemSectionsFor(
     items: List<Item>, top: List<Pair<Item, Double>>, stones: Set<String>, notInChampions: Set<String>, current: String? = null,
 ): List<Pair<String, List<Item>>> {
     val byId = items.associateBy { it.id }
-    val used = top.map { it.first }.filter { it.id in byId && it.id !in notInChampions }.distinctBy { it.id }
-    val now = current?.takeIf { it !in notInChampions }?.let(byId::get)
-    val pinned = listOfNotNull(now) + used.filter { it.id != current }.take(PINNED_TOP)
-    val pinnedIds = pinned.mapTo(HashSet()) { it.id }
-    val also = used.filter { it.id !in pinnedIds }
-    val listed = pinnedIds + also.map { it.id }
-    val rest = items.filter { it.id !in listed && it.id !in notInChampions }
+    val used = top.sortedByDescending { it.second }.map { it.first }
+        .filter { it.id in byId && it.id !in notInChampions && it.id != current }.distinctBy { it.id }
+    val listed = used.mapTo(HashSet()) { it.id }
+    val rest = items.filter { it.id !in listed && it.id !in notInChampions && it.id != current }
     val groups = ItemGroup.entries.map { g -> g.label to rest.filter { itemGroup(it, stones) == g } }
-    return (listOf(FOR_THIS_SLOT to pinned, ALSO_USED to also) + groups + (NOT_IN_CHAMPIONS to items.filter { it.id in notInChampions })).filter { it.second.isNotEmpty() }
+    return (listOf(FOR_THIS_SLOT to used) + groups + (NOT_IN_CHAMPIONS to items.filter { it.id in notInChampions && it.id != current }))
+        .filter { it.second.isNotEmpty() }
 }
 
+/** The item search ([searchItems]) without the pinned [current] item. */
+internal fun itemSearch(items: List<Item>, query: String, current: String?): List<Item> = searchItems(items, query).filter { it.id != current }
+
 /**
- * The nature list's sections while the search is empty: [FOR_THIS_SLOT] (the [current] nature, then the first three of
- * [recommended]: what players use, then what its role wants), then the stat groups without them.
+ * The nature grid's sections while the search is empty: [FOR_THIS_SLOT] (the first [NATURES_FOR_SLOT] of [recommended]: what
+ * players use, then what its role wants), then every nature by the stat it raises, as before (a nature in the top row stays in
+ * its group too, so every group keeps its shape), then "No change": Serious. The four Champions lacks get one line under the grid
+ * ([GREYED_NATURES_LINE]), not a block of greyed tiles (owner rule: no wasted space); a search still finds them, greyed.
  */
-internal fun natureSections(current: Nature, recommended: List<Nature>): List<Pair<String, List<Nature>>> {
-    val pinned = (listOf(current).filter { it.inChampions } + recommended.filter { it != current }.take(PINNED_TOP)).distinct()
-    return (listOf(FOR_THIS_SLOT to pinned) + natureGroups().map { (h, l) -> h to l.filter { it !in pinned } }).filter { it.second.isNotEmpty() }
-}
+internal fun natureGridSections(recommended: List<Nature>): List<Pair<String, List<Nature>>> =
+    (listOf(FOR_THIS_SLOT to recommended.filter { it.inChampions }.distinct().take(NATURES_FOR_SLOT)) + natureGroups().map { (h, l) -> h to l.filter { it.inChampions } })
+        .filter { it.second.isNotEmpty() }
+
+/** The line under the nature grid for the natures Champions lacks. */
+internal val GREYED_NATURES_LINE: String =
+    "Not in Champions: " + app.pokihelp.core.domain.NOT_IN_CHAMPIONS_NATURES.joinToString(", ") { it.displayName }
 
 /** The words a nature search reads as a stat; "spd" is Sp. Def, as the app's stat names have it. */
 private val STAT_WORDS: Map<String, Stat> = mapOf(
@@ -139,16 +149,6 @@ internal fun unusedAttackStat(moves: List<app.pokihelp.core.data.Move>): Stat? {
     }
 }
 
-/**
- * The one change a nature row's second line shows (B29): the stat [candidate] raises, unless the set never uses it ([unused]),
- * and then the stat it lowers; the first change for a nature with neither. Null when nothing changes.
- */
-internal fun keyDelta(deltas: List<StatDelta>, candidate: Nature, unused: Stat?): StatDelta? {
-    val plus = candidate.plus ?: return deltas.firstOrNull()
-    val wanted = if (plus == unused) candidate.minus else plus
-    return deltas.firstOrNull { it.stat == wanted } ?: deltas.firstOrNull()
-}
-
 /** The display name of the first other slot that holds [itemId] (the Item Clause), or null. */
 internal fun heldBy(itemId: String, slots: List<TeamSlot>, index: Int, data: GameData): String? =
     slots.withIndex().firstOrNull { (i, s) -> i != index && s.item == itemId && s.speciesId != null }?.let { (_, s) -> displayName(data, s.speciesId!!) }
@@ -187,14 +187,44 @@ internal fun trickRoomMember(slots: List<TeamSlot>, form: Species, data: GameDat
 internal data class StatDelta(val stat: Stat, val from: Int, val to: Int)
 
 /**
- * The stats whose level-50 value changes when [current] becomes [candidate]: the candidate's raised stat first, then its lowered
- * one, then the rest in stat order, so a line cut short by the row's width still shows what the new nature is for.
+ * What [nature] does to this Pokémon (wave 4): its raised stat, then its lowered one, each from the neutral level-50 value with
+ * these Stat Points to the value with [nature] ("Spe 154 → 169", "SpA 90 → 81"). Empty for a neutral nature.
  */
-internal fun natureDeltas(base: Stats, sp: Stats, current: Nature, candidate: Nature, maxSpPerStat: Int): List<StatDelta> {
-    val a = statsAt50(base, sp, current, maxSpPerStat)
-    val b = statsAt50(base, sp, candidate, maxSpPerStat)
-    val order = listOfNotNull(candidate.plus, candidate.minus) + Stat.entries
-    return order.distinct().filter { a[it] != b[it] }.map { StatDelta(it, a[it], b[it]) }
+internal fun natureEffect(base: Stats, sp: Stats, nature: Nature, maxSpPerStat: Int): List<StatDelta> {
+    val plus = nature.plus ?: return emptyList()
+    val neutral = statsAt50(base, sp, null, null, maxSpPerStat)
+    val with = statsAt50(base, sp, nature, maxSpPerStat)
+    return listOf(plus, nature.minus!!).map { StatDelta(it, neutral[it], with[it]) }
+}
+
+/** The second line of a nature's effect: "Neutral" (no change), "Not in Champions yet", the numbers, or without them its hint. */
+internal fun natureEffectLine(n: Nature, effect: List<StatDelta>?): String = when {
+    !n.inChampions -> NOT_IN_CHAMPIONS
+    n.plus == null -> NEUTRAL_NATURE
+    effect.isNullOrEmpty() -> natureHint(n)
+    else -> effect.joinToString(" · ", transform = ::deltaText)
+}
+
+/** A neutral nature's tile line and effect: Serious changes no stat. */
+internal const val NEUTRAL_NATURE = "Neutral"
+
+/**
+ * A nature tile read aloud, one sentence: "Jolly, raises Speed to 169, lowers Sp. Atk to 81, 40% of its sets"; without numbers
+ * "raises Speed, lowers Sp. Atk"; "Serious, neutral"; "Hardy, not in Champions yet". [suggested]: a top-row tile with no share ends
+ * "suggested for this slot".
+ */
+internal fun natureTileSpoken(n: Nature, effect: List<StatDelta>?, share: Double?, suggested: Boolean = false): String {
+    val head = when {
+        !n.inChampions -> "${n.displayName}, not in Champions yet"
+        n.plus == null -> "${n.displayName}, neutral"
+        effect.isNullOrEmpty() -> "${n.displayName}, raises ${statName(n.plus)}, lowers ${statName(n.minus!!)}"
+        else -> n.displayName + ", " + effect.joinToString(", ") { d -> (if (d.stat == n.plus) "raises " else "lowers ") + "${statName(d.stat)} to ${d.to}" }
+    }
+    return when {
+        share != null && n.inChampions -> "$head, ${sharePercent(share)}% of its sets"
+        suggested -> "$head, suggested for this slot" // the top row repeats a nature from its group: TalkBack tells the two apart
+        else -> head
+    }
 }
 
 internal fun deltaText(d: StatDelta): String = "${d.stat.short} ${d.from} → ${d.to}"

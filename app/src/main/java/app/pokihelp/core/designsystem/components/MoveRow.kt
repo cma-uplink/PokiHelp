@@ -30,12 +30,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.CategoryBadge
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import app.pokihelp.core.designsystem.pokiType
 
 /**
  * Shaded pixel badge, drawn on a pixel grid like the type icons ([CategoryBadge]): 1-cell outline, lit top and left, dark
  * bottom and right, and the category glyph (sword Physical / wizard's hat Special / scroll Status) in ink. Our own drawing.
  * One set for both themes: the badge's colours are fixed ([app.pokihelp.core.designsystem.MoveCategoryColors]), never the theme's.
+ * The big badge, spoken as its category: the category key (Moves tab "Key ?"). Move rows show the category small after the
+ * name instead ([MoveCategorySymbol]) and the type big at their start ([MoveTypeTile]).
  */
 @Composable
 fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
@@ -45,14 +57,54 @@ fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp =
 }
 
 /**
- * 48dp move row: category tile, name with its 16dp type symbol on the same line, then BP / Acc / PP in 36dp columns ("—" when the move has none).
+ * The big icon at the start of a move row: the move's type symbol ([TypeIcon]) in a [size] box, 32dp by default (28dp in the
+ * search results and the move sheet). A long press shows the type's name, as on every type icon. Silent for TalkBack: the row
+ * speaks the type itself, after the move's name ([moveSpoken]).
+ */
+@Composable
+fun MoveTypeTile(type: String, modifier: Modifier = Modifier, size: Dp = 32.dp, nameOnLongPress: Boolean = true) {
+    Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) { TypeIcon(type, size = size, nameOnLongPress = nameOnLongPress) }
+}
+
+/** The small category badge's size after a move's name: the 16dp a type symbol had there. */
+internal val MOVE_CATEGORY_SYMBOL = ChipSize.Symbol.symbol
+
+/**
+ * The small badge after a move's name: its category (sword Physical / wizard's hat Special / scroll Status, [CategoryBadge]) at
+ * 16dp, on the badge's own 16 grid at a whole-number scale, so it is as crisp as a type symbol. A long press shows the category's
+ * name in the type icons' tip. Silent for TalkBack: the row speaks the category itself ([moveSpoken]).
+ */
+@Composable
+fun MoveCategorySymbol(category: String, modifier: Modifier = Modifier, nameOnLongPress: Boolean = true) {
+    var tip by remember { mutableStateOf(false) }
+    val fire = rememberFeedback()
+    // One node, like [TypeIcon]: the tip's popup is a child of the badge's own box.
+    Box(modifier.clearAndSetSemantics {}.then(if (nameOnLongPress) Modifier.longPressReveal { fire(Feedback.LongPress); tip = true } else Modifier)) {
+        CategoryBadge(category, size = MOVE_CATEGORY_SYMBOL)
+        if (tip) NameTip(category) { tip = false }
+    }
+}
+
+/** What a move row says before its numbers, in order: "Iron Head, Steel, Physical". */
+internal fun moveSpokenParts(name: String, type: String, category: String): List<String> = listOf(name, typeTipLabel(type), category)
+
+/** Puts the move's name, type and category on this node as its only texts ([moveSpokenParts]); the icons beside it are silent. */
+internal fun Modifier.moveSpoken(name: String, type: String, category: String): Modifier =
+    clearAndSetSemantics { this[SemanticsProperties.Text] = moveSpokenParts(name, type, category).map { AnnotatedString(it) } }
+
+/**
+ * 48dp move row: the move's type symbol (big, [MoveTypeTile]), the name with its small category badge ([MoveCategorySymbol]) on
+ * the same line, then BP / Acc / PP in 36dp columns ("—" when the move has none). TalkBack reads "Iron Head, Steel, Physical,
+ * Power 80, accuracy 100, 15 PP".
  * [stacked]: the numbers move to a second line under the name, so a narrow row gives the name its full width.
  * [columns]: how many of BP / Acc / PP show (3, 2 drops PP, 1 keeps BP), for a one-line row that is narrow; all are still read aloud.
+ * [iconTips] false: no name tips on the two icons, where a long press on the row means something else (drag to reorder).
+ * [under]: a small tag under the name, inside the row's 48dp (the Pokémon page's "Common"), so the row keeps its height.
  */
 @Composable
 fun MoveRow(
     name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
-    stacked: Boolean = false, columns: Int = 3,
+    stacked: Boolean = false, columns: Int = 3, iconTips: Boolean = true, under: (@Composable () -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -61,21 +113,22 @@ fun MoveRow(
             .semantics(mergeDescendants = true) {}.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        MoveCategoryTile(category)
-        val nameAndType: @Composable (Modifier) -> Unit = { m ->
+        MoveTypeTile(type, nameOnLongPress = iconTips)
+        val nameAndCategory: @Composable (Modifier) -> Unit = { m ->
             Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // One line, never split mid-word ("Flamethrow/er" at 360 dp x 1.3): shrink to the caption size, then "…".
                 Text(
-                    name, Modifier.weight(1f, fill = false).realName(name), style = t.bodyLarge, fontWeight = FontWeight.SemiBold,
+                    name, Modifier.weight(1f, fill = false).moveSpoken(name, type, category), style = t.bodyLarge, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     autoSize = TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.bodyLarge.fontSize, stepSize = 0.5.sp),
                 )
-                TypeChip(type, size = ChipSize.Symbol)
+                MoveCategorySymbol(category, nameOnLongPress = iconTips)
             }
         }
-        val label = "Power ${if (power > 0) power.toString() else "none"}, accuracy ${accuracy ?: "never misses"}, $pp PP"
+        val label = moveNumbersSpoken(power, accuracy, pp)
         val numbers: @Composable (Modifier) -> Unit = { m ->
-            Row(m.semantics(mergeDescendants = true) { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // A text, not a description, so TalkBack keeps the order: name, type, category, then the numbers.
+            Row(m.clearAndSetSemantics { this[SemanticsProperties.Text] = listOf(AnnotatedString(label)) }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 val w = Modifier.width(moveNumberCell())
                 Text(if (power > 0) power.toString() else "—", w, style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 if (columns >= 2) Text(accuracy?.toString() ?: "—", w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
@@ -83,14 +136,23 @@ fun MoveRow(
             }
         }
         if (stacked) Column(Modifier.weight(1f)) {
-            nameAndType(Modifier)
+            nameAndCategory(Modifier)
+            under?.invoke()
             numbers(Modifier.align(Alignment.End))
         } else {
-            nameAndType(Modifier.weight(1f))
+            if (under == null) nameAndCategory(Modifier.weight(1f))
+            else Column(Modifier.weight(1f)) {
+                nameAndCategory(Modifier)
+                under()
+            }
             numbers(Modifier)
         }
     }
 }
+
+/** What a move row says for its BP / Acc / PP columns: "Power 80, accuracy 100, 15 PP" ("Power none", "never misses"). */
+internal fun moveNumbersSpoken(power: Int, accuracy: Int?, pp: Int): String =
+    "Power ${if (power > 0) power.toString() else "none"}, accuracy ${accuracy ?: "never misses"}, $pp PP"
 
 /** The column heads over the BP / Acc / PP columns of [MoveRow]; a screen adds it above its move list. [columns] as the rows'. */
 /**

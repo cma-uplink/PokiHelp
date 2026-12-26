@@ -136,6 +136,8 @@ interface TeamEditorActions {
     fun onMove(slot: Int, index: Int, id: String?) {}
     /** Locks move place [place] (0-3) so tips and "Use all" leave it; only a filled place can be kept. */
     fun onKeep(slot: Int, place: Int, on: Boolean) {}
+    /** The chosen move at place [from] (0-3) goes where the one at place [to] is; its lock goes with it ([slotWithMovesReordered]). */
+    fun onMoveOrder(slot: Int, from: Int, to: Int) {}
     fun onNote(text: String) {}
     /** Replaces slot [slot] whole, e.g. with an owned build or a suggestion; nothing of the old slot is kept. */
     fun onApplySlot(slot: Int, value: TeamSlot) {}
@@ -448,6 +450,8 @@ class TeamEditorViewModel(
         if (id != null && s.moves.withIndex().any { (i, m) -> i != index && m == id }) s
         else if (id == null || species(s)?.learnset?.contains(id) == true) slotWithMove(s, index, id).copy(keep = keepAfterMove(s.keep, index, id)) else s
     }
+
+    override fun onMoveOrder(slot: Int, from: Int, to: Int) = editSlot(slot) { s -> slotWithMovesReordered(s, from, to) }
 
     override fun onKeep(slot: Int, place: Int, on: Boolean) = editSlot(slot) { s ->
         when {

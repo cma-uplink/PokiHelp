@@ -150,7 +150,8 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, mine: List<app.pokihelp.
             val from = if (tournament) "tournament team" else LocalMetaSource.current.label.lowercase()
             PixelButton("Plan", { onPlan(m.index) }, style = PixelButtonStyle.Secondary, spokenText = "Plan this battle against ${m.team.name}, $from")
         }
-        FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The card's own 8dp gap spaces the sprites; no extra band above and below them (owner rule, 2026-12-26).
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             m.team.slots.forEach { s ->
                 val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
                 SpriteSlot(sp.spriteId, sp.types.first(), 36.dp, contentDescription = displayName(sp))
@@ -182,7 +183,7 @@ private fun BringLines(data: GameData, m: MetaMatchup, mine: List<app.pokihelp.c
     if (m.plan.bring.isEmpty()) return
     val (lead, back) = leadBackLines(data, m.plan, mine)
     val c = MaterialTheme.colorScheme
-    Column(Modifier.padding(bottom = 6.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("Bring ${m.plan.bring.size}", style = MaterialTheme.pokiType.cardTitle)
         Text(lead, style = MaterialTheme.pokiType.body)
         back?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }

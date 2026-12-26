@@ -23,19 +23,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,7 +50,11 @@ import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.SheetClearAction
+import app.pokihelp.core.designsystem.components.SmallChipIcon
+import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -90,6 +91,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import app.pokihelp.core.designsystem.components.FilterOption
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** The Board's "?" (spec 14). */
 val BOARD_HELP = HelpTopic(
@@ -195,11 +199,16 @@ internal fun BoardContent(
 
 private const val MOST_USED = "Most used set"
 
-/** The field in one card: a 48dp header with what is on, and the chips under it when open. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The field in one card: a 48dp header with what is on (and "Clear" while the field is set), and under it when open one labelled
+ * line of small chips per group (owner rule, no wasted space). Weather and terrain: nothing picked is none; a tap on the picked
+ * one clears it.
+ */
 @Composable
 private fun BoardFieldCard(field: BoardField, onField: (BoardField) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
+    // Clear field leaves the Intimidate switch as it is: it is how the board works, not part of the field.
+    val plain = BoardField(autoIntimidate = field.autoIntimidate)
     PixelCard(Modifier.fillMaxWidth()) {
         SectionLabel(
             "Field",
@@ -208,59 +217,66 @@ private fun BoardFieldCard(field: BoardField, onField: (BoardField) -> Unit) {
         ) {
             Row(Modifier.widthIn(max = 200.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 FitText(boardFieldSummary(field), MaterialTheme.pokiType.body, Modifier.weight(1f, fill = false), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // "Clear" sits in the header while the open field is set, never on a line of its own.
+                if (open && field != plain) SheetClearAction("Clear", { onField(plain) }, Modifier.semantics { contentDescription = "Clear field" })
                 PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
             }
         }
-        if (open) {
-            ChipRow("Weather") {
-                LabelGroup(Weather.entries.map(::enumLabel)) {
-                    Weather.entries.forEach { w -> FieldChip(enumLabel(w), field.weather == w, FieldIcons.of(w), Role.RadioButton) { onField(field.copy(weather = w)) } }
-                }
+        if (open) Column {
+            val w = filterLabelWidth(listOf("Weather", "Terrain", "Field", sideName(true), sideName(false)))
+            val weathers = Weather.entries.filter { it != Weather.NONE }
+            LabelGroup(weathers.map(::enumLabel)) {
+                CompactFilterRow(
+                    "Weather", weathers.map { wx -> fieldOption(enumLabel(wx), field.weather == wx, FieldIcons.of(wx)) { onField(field.copy(weather = if (field.weather == wx) Weather.NONE else wx)) } },
+                    labelWidth = w, single = true,
+                )
             }
-            ChipRow("Terrain") {
-                LabelGroup(Terrain.entries.map(::enumLabel)) {
-                    Terrain.entries.forEach { t -> FieldChip(enumLabel(t), field.terrain == t, FieldIcons.of(t), Role.RadioButton) { onField(field.copy(terrain = t)) } }
-                }
+            val terrains = Terrain.entries.filter { it != Terrain.NONE }
+            LabelGroup(terrains.map(::enumLabel)) {
+                CompactFilterRow(
+                    "Terrain", terrains.map { t -> fieldOption(enumLabel(t), field.terrain == t, FieldIcons.of(t)) { onField(field.copy(terrain = if (field.terrain == t) Terrain.NONE else t)) } },
+                    labelWidth = w, single = true,
+                )
             }
-            ChipRow(null) {
-                FieldChip("Trick Room", field.trickRoom, FieldIcons.trickRoom) { onField(field.copy(trickRoom = !field.trickRoom)) }
-                FieldChip("Intimidate on entry", field.autoIntimidate, null) { onField(field.copy(autoIntimidate = !field.autoIntimidate)) }
-            }
+            CompactFilterRow(
+                "Field",
+                listOf(
+                    fieldOption("Trick Room", field.trickRoom, FieldIcons.trickRoom) { onField(field.copy(trickRoom = !field.trickRoom)) },
+                    fieldOption("Intimidate on entry", field.autoIntimidate, null) { onField(field.copy(autoIntimidate = !field.autoIntimidate)) },
+                ),
+                labelWidth = w, onClear = { onField(field.copy(trickRoom = false, autoIntimidate = false)) },
+            )
             listOf(true, false).forEach { mine ->
-                ChipRow(sideName(mine)) {
-                    LabelGroup(listOf("Tailwind", "Reflect", "Light Screen")) {
-                        FieldChip("Tailwind", field.tailwind(mine), FieldIcons.tailwind) {
-                            onField(if (mine) field.copy(myTailwind = !field.myTailwind) else field.copy(foeTailwind = !field.foeTailwind))
-                        }
-                        FieldChip("Reflect", field.reflect(mine), FieldIcons.reflect) {
-                            onField(if (mine) field.copy(myReflect = !field.myReflect) else field.copy(foeReflect = !field.foeReflect))
-                        }
-                        FieldChip("Light Screen", field.lightScreen(mine), FieldIcons.lightScreen) {
-                            onField(if (mine) field.copy(myLightScreen = !field.myLightScreen) else field.copy(foeLightScreen = !field.foeLightScreen))
-                        }
-                    }
+                LabelGroup(listOf("Tailwind", "Reflect", "Light Screen")) {
+                    CompactFilterRow(
+                        sideName(mine),
+                        listOf(
+                            fieldOption("Tailwind", field.tailwind(mine), FieldIcons.tailwind) {
+                                onField(if (mine) field.copy(myTailwind = !field.myTailwind) else field.copy(foeTailwind = !field.foeTailwind))
+                            },
+                            fieldOption("Reflect", field.reflect(mine), FieldIcons.reflect) {
+                                onField(if (mine) field.copy(myReflect = !field.myReflect) else field.copy(foeReflect = !field.foeReflect))
+                            },
+                            fieldOption("Light Screen", field.lightScreen(mine), FieldIcons.lightScreen) {
+                                onField(if (mine) field.copy(myLightScreen = !field.myLightScreen) else field.copy(foeLightScreen = !field.foeLightScreen))
+                            },
+                        ),
+                        labelWidth = w,
+                        onClear = {
+                            onField(
+                                if (mine) field.copy(myTailwind = false, myReflect = false, myLightScreen = false)
+                                else field.copy(foeTailwind = false, foeReflect = false, foeLightScreen = false),
+                            )
+                        },
+                    )
                 }
             }
-            // Clear field leaves the Intimidate switch as it is: it is how the board works, not part of the field.
-            val plain = BoardField(autoIntimidate = field.autoIntimidate)
-            if (field != plain) PixelButton("Clear field", { onField(plain) }, style = PixelButtonStyle.Secondary)
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ChipRow(label: String?, chips: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (label != null) Text(label, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        chips()
-    }
-}
-
-@Composable
-private fun FieldChip(text: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector?, role: Role = Role.Checkbox, onClick: () -> Unit) {
-    PixelFilterChip(text, selected, onClick, leading = icon?.let { { FieldIcon(it) } }, role = role)
-}
+private fun fieldOption(text: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector?, onClick: () -> Unit) =
+    FilterOption(text, selected, onClick, leading = icon?.let { { FieldIcon(it, size = SmallChipIcon) } })
 
 /** One side: "Foes" or "You", each Pokémon with its moves and, for the picked move, what it does to each target. */
 @Composable
@@ -415,12 +431,11 @@ private fun MonSheet(
             Stepper("HP %", mon.side.hpPercent, { d -> onChange { it.copy(side = it.side.copy(hpPercent = (it.side.hpPercent + d * 5).coerceIn(1, 100))) } }, range = 1..100, signed = false)
             Stepper("Attack stage", mon.side.boost, { d -> onChange { it.copy(side = it.side.copy(boost = (it.side.boost + d).coerceIn(-6, 6))) } })
             Stepper("Speed stage", mon.speStage, { d -> onChange { it.copy(speStage = (it.speStage + d).coerceIn(-6, 6)) } })
-            ChipRow("Status") {
-                LabelGroup(BOARD_STATUSES.map { it.label }) {
-                    BOARD_STATUSES.forEach { s ->
-                        PixelFilterChip(s.label, mon.side.status == s, { onChange { it.copy(side = it.side.copy(status = s, burned = false)) } }, role = Role.RadioButton)
-                    }
-                }
+            LabelGroup(BOARD_STATUSES.map { it.label }) {
+                CompactFilterRow(
+                    "Status", BOARD_STATUSES.map { s -> FilterOption(s.label, mon.side.status == s, { onChange { it.copy(side = it.side.copy(status = s, burned = false)) } }) },
+                    single = true,
+                )
             }
         }
     }

@@ -79,9 +79,13 @@ internal fun Modifier.longPressReveal(onLongPress: () -> Unit): Modifier = point
  * every type icon.
  */
 @Composable
-internal fun TypeNameTip(type: String, onDismiss: () -> Unit) {
+internal fun TypeNameTip(type: String, onDismiss: () -> Unit) = NameTip(typeTipLabel(type), onDismiss)
+
+/** The same tip with any short [label]: a move's category on its small badge ([MoveCategorySymbol]). */
+@Composable
+internal fun NameTip(label: String, onDismiss: () -> Unit) {
     val dismiss by rememberUpdatedState(onDismiss)
-    LaunchedEffect(type) { delay(TYPE_TIP_MS); dismiss() }
+    LaunchedEffect(label) { delay(TYPE_TIP_MS); dismiss() }
     val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.roundToPx() }
     val position = object : PopupPositionProvider {
         override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
@@ -92,6 +96,6 @@ internal fun TypeNameTip(type: String, onDismiss: () -> Unit) {
         Box(
             Modifier.background(look.fill, PixelShapes.c2).pixelBorder(color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c2)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) { Text(typeTipLabel(type), style = MaterialTheme.pokiType.label, color = look.content, maxLines = 1) }
+        ) { Text(label, style = MaterialTheme.pokiType.label, color = look.content, maxLines = 1) }
     }
 }

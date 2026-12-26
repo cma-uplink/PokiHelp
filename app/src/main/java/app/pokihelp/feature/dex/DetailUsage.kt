@@ -84,7 +84,8 @@ private fun UsageSection(title: String, tag: String? = null, content: @Composabl
 /** How a row of a usage section looks: the first (top) row of a section is bigger and bold. */
 internal data class ShareRowStyle(val minHeight: Dp, val bar: Dp, val bold: Boolean)
 
-internal fun shareRowStyle(top: Boolean): ShareRowStyle = if (top) ShareRowStyle(48.dp, 12.dp, true) else ShareRowStyle(36.dp, 8.dp, false)
+/** Owner rule (2026-12-26, no wasted space): rows that are read, not tapped, take 40 dp (top) and 32 dp; they were 48 and 36. */
+internal fun shareRowStyle(top: Boolean): ShareRowStyle = if (top) ShareRowStyle(40.dp, 12.dp, true) else ShareRowStyle(32.dp, 8.dp, false)
 
 /** Usage tab (pro spec 8.2/10): real ladder numbers for the app's format, sets and teammates, the trend, and tournament use. */
 @Composable

@@ -60,6 +60,7 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -80,6 +81,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.teams.page.NATURE_GAP_DP
 import app.pokihelp.feature.teams.page.NatureChange
+import app.pokihelp.feature.teams.page.SetItemSheet
+import app.pokihelp.feature.teams.page.SetNatureSheet
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 
@@ -112,15 +115,8 @@ private fun <T> PickSheet(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val sections = remember(items, query) { pickSections(items, query, name, group) }
-    // Full height from the start so the results stay visible above the keyboard.
-    PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
-                clear?.let { (label, action) -> SheetClearAction(label, action) }
-            }
-            if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint)
-        }
+    PickerDialog(title, onDismiss, actions = clear?.let { (label, action) -> { SheetClearAction(label, action) } }) {
+        if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint, Modifier.padding(horizontal = 16.dp))
         LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
             // Suggestions above the list, hidden while searching (spec 8.4).
             if (normalizeForSearch(query).isEmpty()) item(key = "picker:top") { Column(content = top) }
@@ -140,27 +136,16 @@ internal fun MoveSheet(moves: List<Move>, hasMove: Boolean, onPick: (String?) ->
     ) { m -> MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onPick(m.id) }) }
 
 /**
- * Shared by the team editor and the calc. [current] gets the selected look; [megaTypes] colours the Mega Stones;
- * [notInChampions] items are listed last, greyed out and can't be picked.
+ * The item picker outside a team slot (the calc, My Pokémon builds, the counter and optimizer screens): the team editor's own frame
+ * ([SetItemSheet]: search, the current item pinned with its ×, rows with a one-line effect) without usage numbers or teammates.
+ * [megaTypes] colours the Mega Stones and groups them; [notInChampions] items are listed last, greyed out and can't be picked.
  */
 @Composable
 internal fun ItemSheet(
     items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, onPick: (String?) -> Unit, onDismiss: () -> Unit,
     notInChampions: Set<String> = emptySet(),
     suggested: @Composable ColumnScope.() -> Unit = {}, // the team brain's picks (H9), above the list while the search is empty
-) = PickSheet(
-    "Choose item", remember(items, notInChampions) { items.sortedBy { it.id in notInChampions } }, { it.id }, { it.name }, onDismiss,
-    searchHint = "Search ${items.size} items",
-    clear = if (current != null) "No item" to { onPick(null) } else null, group = { itemSections(it, megaTypes.keys) }, top = suggested,
-) { item ->
-    val available = item.id !in notInChampions
-    PickRow(item.id == current, { onPick(item.id) }, enabled = available, leading = { ItemTile(item.id, megaTypes[item.id], Modifier.alpha(if (available) 1f else 0.4f)) }) { muted ->
-        Text(item.name, style = MaterialTheme.pokiType.cardTitle, color = if (available) Color.Unspecified else muted)
-        if (!available) NotInChampionsNote(muted)
-        // The whole description wraps: it is how the player tells items apart.
-        if (item.desc.isNotEmpty()) Text(item.desc, style = MaterialTheme.pokiType.body, color = muted)
-    }
-}
+) = SetItemSheet(items, current, megaTypes, null, { null }, notInChampions, megaTypes.keys, onPick, onDismiss, suggested)
 
 /** Abilities in [abilities] first, then the rest by name, with the ones Champions lacks last of all. */
 internal fun abilitySections(all: List<Ability>, own: List<Ability>): List<Pair<String, List<Ability>>> {
@@ -207,23 +192,12 @@ internal fun AbilityField(ability: Ability, onClick: () -> Unit, modifier: Modif
     }
 
 /**
- * Shared by the team editor and the calc: natures by the stat they raise, each with its stat change and a plain hint. The four
- * Champions lacks are listed last, greyed with the items' "Not in Champions yet" mark, and can't be picked.
+ * The nature picker outside a team slot (the calc and other screens): the team editor's grid ([SetNatureSheet]: the current nature
+ * pinned with its ×, tiles by the stat they raise, the four Champions lacks greyed) without usage numbers or stat numbers.
  */
 @Composable
 internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: () -> Unit) =
-    PickSheet("Choose nature", PICKER_NATURES, { it.name }, { it.displayName }, onDismiss, group = { natureGroups() }) { n ->
-        val selected = n == current
-        val available = n.inChampions
-        PickRow(selected, { onPick(n) }, enabled = available) { muted ->
-            Text(n.displayName, style = MaterialTheme.pokiType.cardTitle, color = if (available) Color.Unspecified else muted)
-            if (!available) NotInChampionsNote(muted)
-            else {
-                if (n.plus != null) StatChangeLine(n, if (selected) muted else null)
-                Text(natureHint(n), style = MaterialTheme.pokiType.body, color = muted)
-            }
-        }
-    }
+    SetNatureSheet(current, emptyList(), null, null, onPick, onDismiss)
 
 /**
  * One pick-sheet row, at least 56dp. Selected: the selection ink with cream words and the corner notch, like a selected chip
@@ -231,14 +205,16 @@ internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: (
  */
 @Composable
 internal fun PickRow(
-    selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null, minHeight: Dp = 56.dp, role: Role = Role.Button, content: @Composable ColumnScope.(muted: Color) -> Unit,
+    selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null, minHeight: Dp = 56.dp, role: Role = Role.Button, spoken: String? = null,
+    content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val pick = MaterialTheme.selection
     val body: @Composable () -> Unit = {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 8.dp, vertical = 8.dp),
+            // [spoken]: the row reads as that one sentence, so its texts stay out of TalkBack.
+            Modifier.fillMaxWidth().heightIn(min = minHeight).then(if (spoken != null) Modifier.clearAndSetSemantics {} else Modifier).padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()
@@ -249,7 +225,7 @@ internal fun PickRow(
         }
     }
     // Both branches: Role.Button and the selected flag, so TalkBack reads a row the same either way.
-    val m = Modifier.fillMaxWidth().semantics { this.selected = selected }
+    val m = modifier.fillMaxWidth().semantics { this.selected = selected; if (spoken != null) contentDescription = spoken }
     if (!enabled) {
         Box(m.semantics { disabled() }) { body() }
     } else if (selected) {

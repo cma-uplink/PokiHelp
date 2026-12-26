@@ -3,7 +3,10 @@ package app.pokihelp.feature.tracker
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.designsystem.confidenceOf
+import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.SmallChipIcon
+import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.ConfidenceDots
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
@@ -23,11 +26,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,6 +60,9 @@ import app.pokihelp.feature.ranked.FULL_DROPS_OLDEST
 import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.abilityIds
 import androidx.compose.runtime.saveable.Saver
+import app.pokihelp.core.designsystem.components.FilterOption
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Keeps a chosen Pokémon across rotation and a theme change. */
 internal val RefSaver: Saver<Ref?, Any> = Saver(save = { r -> r?.let { listOf(it.mine, it.index) } }, restore = { l -> (l as List<*>).let { Ref(it[0] as Boolean, it[1] as Int) } })
@@ -301,43 +305,60 @@ internal fun fieldIcon(k: FieldKey): ImageVector? = when (k) {
     FieldKey.WEATHER, FieldKey.TERRAIN -> null
 }
 
-/** Every field toggle; each tap logs at once (and can be undone). */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Every field toggle; each tap logs at once (and can be undone). Owner rule (no wasted space): one labelled line of small chips per
+ * group, "+N" for the rest. Weather and terrain: nothing picked is none; a tap on the picked one clears it.
+ */
 @Composable
 internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss: () -> Unit) = LogSheetFrame("Field", onDismiss) {
+    val w = filterLabelWidth(FIELD_SHEET_ROWS)
     @Composable
-    fun group(title: String, keys: List<FieldKey>) {
-        SubHeading(title)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            LabelGroup(keys.map { it.label }) {
-                keys.forEach { k -> val on = k in read.field; PixelFilterChip(k.label, on, { log(LoggedEvent.Field(k.key, if (on) null else ON)) }, leading = fieldIcon(k)?.let { { FieldIcon(it) } }) }
-            }
+    fun group(title: String, keys: List<FieldKey>, short: (FieldKey) -> String = { it.label }) = LabelGroup(keys.map(short)) {
+        CompactFilterRow(
+            title,
+            keys.map { k ->
+                val on = k in read.field
+                FilterOption(short(k), on, { log(LoggedEvent.Field(k.key, if (on) null else ON)) }, leading = fieldIcon(k)?.let { { FieldIcon(it, size = SmallChipIcon) } }, spoken = k.label.takeIf { it != short(k) })
+            },
+            labelWidth = w,
+        )
+    }
+    Column {
+        group(FIELD_SHEET_ROWS[0], listOf(FieldKey.MY_TAILWIND, FieldKey.THEIR_TAILWIND, FieldKey.TRICK_ROOM))
+        val weather = read.field[FieldKey.WEATHER]?.value
+        val weathers = Weather.entries.filter { it != Weather.NONE }
+        LabelGroup(weathers.map { fieldName(FieldKey.WEATHER, it.name) }) {
+            CompactFilterRow(
+                FIELD_SHEET_ROWS[1],
+                weathers.map { wx ->
+                    val on = weather == wx.name
+                    FilterOption(fieldName(FieldKey.WEATHER, wx.name), on, { log(LoggedEvent.Field(FieldKey.WEATHER.key, wx.name.takeIf { !on })) }, leading = FieldIcons.of(wx)?.let { { FieldIcon(it, size = SmallChipIcon) } })
+                },
+                labelWidth = w, single = true,
+            )
         }
+        val terrain = read.field[FieldKey.TERRAIN]?.value
+        val terrains = Terrain.entries.filter { it != Terrain.NONE }
+        LabelGroup(terrains.map { fieldName(FieldKey.TERRAIN, it.name) }) {
+            CompactFilterRow(
+                FIELD_SHEET_ROWS[2],
+                terrains.map { t ->
+                    val on = terrain == t.name
+                    FilterOption(fieldName(FieldKey.TERRAIN, t.name), on, { log(LoggedEvent.Field(FieldKey.TERRAIN.key, t.name.takeIf { !on })) }, leading = FieldIcons.of(t)?.let { { FieldIcon(it, size = SmallChipIcon) } })
+                },
+                labelWidth = w, single = true,
+            )
+        }
+        val side: (FieldKey) -> String = { it.label.substringBefore(" (") }
+        group(FIELD_SHEET_ROWS[3], listOf(FieldKey.MY_REFLECT, FieldKey.MY_LIGHT_SCREEN, FieldKey.MY_VEIL), side)
+        group(FIELD_SHEET_ROWS[4], listOf(FieldKey.THEIR_REFLECT, FieldKey.THEIR_LIGHT_SCREEN, FieldKey.THEIR_VEIL), side)
     }
-    group("Speed", listOf(FieldKey.MY_TAILWIND, FieldKey.THEIR_TAILWIND, FieldKey.TRICK_ROOM))
-    SubHeading("Weather")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        val now = read.field[FieldKey.WEATHER]?.value
-        val labels = Weather.entries.map { w -> if (w == Weather.NONE) "None" else fieldName(FieldKey.WEATHER, w.name) }
-        LabelGroup(labels) { Weather.entries.forEachIndexed { i, w ->
-            val label = labels[i]
-            PixelFilterChip(label, (now ?: Weather.NONE.name) == w.name, { log(LoggedEvent.Field(FieldKey.WEATHER.key, w.name.takeIf { w != Weather.NONE })) }, leading = FieldIcons.of(w)?.let { { FieldIcon(it) } })
-        } }
-    }
-    SubHeading("Terrain")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        val now = read.field[FieldKey.TERRAIN]?.value
-        val labels = Terrain.entries.map { t -> if (t == Terrain.NONE) "None" else fieldName(FieldKey.TERRAIN, t.name) }
-        LabelGroup(labels) { Terrain.entries.forEachIndexed { i, t ->
-            val label = labels[i]
-            PixelFilterChip(label, (now ?: Terrain.NONE.name) == t.name, { log(LoggedEvent.Field(FieldKey.TERRAIN.key, t.name.takeIf { t != Terrain.NONE })) }, leading = FieldIcons.of(t)?.let { { FieldIcon(it) } })
-        } }
-    }
-    group("Screens (you)", listOf(FieldKey.MY_REFLECT, FieldKey.MY_LIGHT_SCREEN, FieldKey.MY_VEIL))
-    group("Screens (them)", listOf(FieldKey.THEIR_REFLECT, FieldKey.THEIR_LIGHT_SCREEN, FieldKey.THEIR_VEIL))
     HonestyNote("Turns left count from the turn it was set and assume no extenders such as Light Clay.")
     PixelButton("Done", onDismiss, Modifier.fillMaxWidth())
 }
+
+/** The Field sheet's row labels, in order. */
+internal val FIELD_SHEET_ROWS = listOf("Speed", "Weather", "Terrain", "Your screens", "Their screens")
 
 /** "End game": result, a note, Save (spec 8.4). Stays open with its text until the save worked; a full log asks before it drops a match. */
 @OptIn(ExperimentalLayoutApi::class)

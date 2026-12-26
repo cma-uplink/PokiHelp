@@ -218,6 +218,7 @@ data class DetailUiState(
     val commonMoves: Set<String> = emptySet(), // B13: the moves tagged "Common"
     val attackers: MetaAttackers? = null, // B12: top meta attackers that hit it super-effectively
     val targets: MetaTargets? = null, // wave 3 item 21: top meta Pokémon it hits super-effectively (the default view)
+    val matchupSets: MatchupSets = MatchupSets(doubles = true, sources = emptyList()), // where a meta row's matchup sheet takes its sets
 ) {
     /** The base form's id: favourites and the form switcher hang off it. */
     val rootId: String get() = group.first().id
@@ -431,6 +432,7 @@ fun buildDetail(
         commonMoves = common,
         attackers = metaAttackers(meta, species, data),
         targets = metaTargets(meta, species, data, usageView),
+        matchupSets = matchupSets(meta),
     )
 }
 

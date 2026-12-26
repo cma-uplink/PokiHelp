@@ -129,7 +129,9 @@ internal fun MoverRowItem(row: UsageRow, fit: MoverRowFit, showRank: Boolean, on
     Column(modifier.fillMaxWidth()) {
         PixelDivider()
         Row(
-            Modifier.fillMaxWidth().heightIn(min = dense.spriteRowMin).pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
+            // Owner rule (2026-12-26): a one-line row (COLUMNS) is 48 dp (the 40 dp sprite fits); two lines keep the sprite row's height.
+            Modifier.fillMaxWidth().heightIn(min = if (fit.layout == MoverLayout.COLUMNS) dense.rowMin else dense.spriteRowMin)
+                .pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
                 .peekOnRow(row.species.spriteId).clearAndSetSemantics { contentDescription = row.spoken },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

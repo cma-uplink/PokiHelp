@@ -8,6 +8,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.allyBlocker
 import app.pokihelp.core.domain.damage.isPriorityBlock
 import app.pokihelp.core.domain.pro.MANY_HITS
@@ -24,7 +25,6 @@ import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.feature.teams.STRONGEST
 import app.pokihelp.feature.teams.Threat
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.moveHit
@@ -34,8 +34,12 @@ import java.util.Locale
 /**
  * One attack from full HP. [fewest]..[most]: hits to the KO ([hitsToKo]); [blocked]: what makes it do nothing, when that isn't the
  * type. [hurt]: the same attack at [hurtHp] percent, the HP its user has left when it moves second; null when that changes nothing.
+ * [calc]: the calc with this attack and both sets, for a tap on its row; [spread]: it hits both foes, so it does three quarters.
  */
-data class DamageLine(val hit: Hit, val fewest: Int, val most: Int, val priority: Int, val blocked: String?, val hurt: Hit? = null, val hurtHp: Int = 100)
+data class DamageLine(
+    val hit: Hit, val fewest: Int, val most: Int, val priority: Int, val blocked: String?, val hurt: Hit? = null, val hurtHp: Int = 100,
+    val calc: CalcInputs? = null, val spread: Boolean = false,
+)
 
 /** One of the six that can be picked: its slot and what it battles as. */
 data class DamageMember(val slot: Int, val species: Species)
@@ -52,13 +56,19 @@ data class DamagePart(
 )
 
 /**
- * Both directions, strongest attack first. [field]: the conditions in force; [setters]: "Drought sets Sun"; [guards]: a partner's Armor
- * Tail and the like that stops priority here ("Your Farigiraf's Armor Tail blocks Fake Out"). [mineTurns], [theirsTurns]: turns to a likely KO, what [verdict] counts. [calc]: both sides, their best attacks and the field; null when neither can attack.
+ * Both directions, every attack of each set, the most damage first ([byDamage]). [field]: the conditions in force; [setters]: "Drought
+ * sets Sun"; [guards]: a partner's Armor Tail and the like that stops priority here ("Your Farigiraf's Armor Tail blocks Fake Out").
+ * [mineTurns], [theirsTurns]: turns to a likely KO, what [verdict] counts. [calc]: both sides, their best attacks and the field; null
+ * when neither can attack. [trickRoom]: the Speed order is turned round. [mineCause], [foeCause]: what changes each one's Speed ([speedCause]).
  */
 data class DamageDuel(
     val verdict: Duelist, val foe: Species, val mineTurns: Int?, val theirsTurns: Int?, val deals: List<DamageLine>, val takes: List<DamageLine>,
     val mySpeed: Int, val foeSpeed: Int, val field: Field, val setters: String?, val calc: CalcInputs?, val guards: String? = null,
+    val trickRoom: Boolean = false, val mineCause: String? = null, val foeCause: String? = null,
 )
+
+/** Most damage first; attacks that do nothing here go last. Status moves never get this far. */
+internal val byDamage: Comparator<DamageLine> = compareBy({ it.hit.damage.effectiveness == 0.0 }, { -it.hit.damage.max })
 
 /** The line under the Damage card saying where [foe]'s set comes from; null for a team's own set or no foe. */
 internal fun foeNote(data: GameData, foes: Foes, foe: Foe?): String? = when {
@@ -75,14 +85,24 @@ fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), che
     val list = cache.foes(input)
     val picked = input.pair.foe
     val member = members.firstOrNull { it.slot == input.pair.mine } ?: members.firstOrNull()
-    val foe = list.firstOrNull { it.key == picked }
-        ?: (input.foes as? Foes.Top)?.let { top -> picked?.let { topFoe(data, top, it) } }
-        ?: list.firstOrNull()
+    val foe = list.firstOrNull { it.key == picked } ?: picked?.let { anyFoe(data, input.foes, it) } ?: list.firstOrNull()
     val note = foeNote(data, input.foes, foe)
     val duel = if (member == null || foe == null) null
-        // Turn 1's weather and terrain, by the Speed tab's rule: your six and the foe team, or the chosen top foe.
-        else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, turnOneFor(data, input.slots, turnOneFoes(input, list, foe)), checkCancel)
+        // Turn 1's weather and terrain, by the Speed tab's rule: your six and the foe team, or the chosen top foe (or one picked from all).
+        else damageDuel(
+            data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions,
+            turnOneFor(data, input.slots, if (foe in list) turnOneFoes(input, list, foe) else listOf(foe.slot)), checkCancel,
+        )
     return DamagePart(input.foes, input.pair, input.doubles, members, list, member, foe, note, duel, assumedAbilities(data, listOfNotNull(member?.let { input.slots[it.slot] }, foe?.slot)))
+}
+
+/**
+ * A foe picked from every Pokémon (the Against row's "+"), [id] its species: from the top list its most used set as any top foe; beside
+ * a team, which keys its six by slot, the same set built as a top foe with no list. Null when the data doesn't know it.
+ */
+internal fun anyFoe(data: GameData, foes: Foes, id: String): Foe? = when (foes) {
+    is Foes.Top -> topFoe(data, foes, id)
+    is Foes.Team -> id.takeIf { it.toIntOrNull() == null }?.let { topFoe(data, Foes.Top(emptyList(), edits = foes.edits), it) }
 }
 
 private fun damageDuel(
@@ -94,28 +114,32 @@ private fun damageDuel(
     val field = Field(doubles = doubles, weather = turn.weather, terrain = turn.terrain).let {
         it.copy(
             weather = conditions.weather ?: it.weather, terrain = conditions.terrain ?: it.terrain, crit = conditions.crit,
-            helpingHand = conditions.helpingHand && doubles, reflect = conditions.screens, lightScreen = conditions.screens,
+            helpingHand = conditions.helpingHand && doubles, reflect = conditions.reflect, lightScreen = conditions.lightScreen,
         )
     }
-    val j = judge(data, me, them, field, turn)
+    val j = judge(data, me, them, field, turn, conditions.trickRoom)
     val inputs = CalcInputs(me.side, them.side, field)
-    /** [hp]: what the user has left when it moves second, else 100. */
-    fun lines(from: Threat, to: Side, hp: Int): List<DamageLine> = from.moves.map { id ->
+    /** The calc's sides: a guard beside the defender becomes its Defender's ally chip, which the calc shows. */
+    fun calcOf(attacker: Side, defender: Side) = CalcInputs(
+        attacker.copy(allyAbility = null), defender.copy(allyAbility = null),
+        defender.allyAbility?.let { field.copy(fieldAbilities = field.fieldAbilities + it) } ?: field,
+        trickRoom = conditions.trickRoom,
+    )
+    /** Every attack of [from]'s set into [to]; [hp]: what the user has left when it moves second, else 100. */
+    fun lines(from: Threat, to: Side, hp: Int): List<DamageLine> = from.moves.filter { data.movesById[it]?.category != "Status" }.map { id ->
         checkCancel()
         val hit = moveHit(data, from.side, id, to, field)
         val (fewest, most) = hitsToKo(hit.damage, hit.damage.startHp, to.item == "sitrusberry")
         val hurt = if (hp in 1..99) moveHit(data, from.side.copy(hpPercent = hp), id, to, field).takeIf { it.damage.max != hit.damage.max } else null
         val priority = priorityOf(hit.move, abilityOf(from.side, data.speciesById.getValue(from.side.speciesId)), 100.0, if (groundedSide(data, from.side)) field.terrain else Terrain.NONE)
-        DamageLine(hit, fewest, most, priority, blockedReason(data, hit.damage), hurt, hp)
-    }.sortedWith(compareBy<DamageLine> { it.hit.damage.effectiveness == 0.0 }.then { a, b -> STRONGEST.compare(a.hit, b.hit) })
+        DamageLine(
+            hit, fewest, most, priority, blockedReason(data, hit.damage), hurt, hp, calcOf(from.side.copy(moveId = id), to),
+            spread = field.doubles && field.spreadHitsMultiple && hit.move.target in SPREAD_TARGETS,
+        )
+    }.sortedWith(byDamage)
     val (mineId, theirsId) = j.bout.mine?.moveId to j.bout.theirs?.moveId
     val deals = lines(me, them.side, if (j.bout.order == Order.LAST) j.bout.mine?.hp ?: 100 else 100)
     val takes = lines(them, me.side, if (j.bout.order == Order.FIRST) j.bout.theirs?.hp ?: 100 else 100)
-    /** The calc's sides: a guard beside the defender becomes its Defender's ally chip, which the calc shows. */
-    fun calcOf(attacker: Side, defender: Side) = CalcInputs(
-        attacker.copy(allyAbility = null), defender.copy(allyAbility = null),
-        defender.allyAbility?.let { field.copy(fieldAbilities = field.fieldAbilities + it) } ?: field,
-    )
     return DamageDuel(
         duelist(member.slot, member.species, j), foe.species, j.bout.mine?.turns, j.bout.theirs?.turns,
         deals, takes, sideSpeed(data, inputs, me.side, false), sideSpeed(data, inputs, them.side, false), field, turn.line,
@@ -124,7 +148,8 @@ private fun damageDuel(
             theirsId != null -> calcOf(them.side.copy(moveId = theirsId), me.side)
             else -> null
         },
-        guardNote(turn, me.side.speciesId, them.side.speciesId, deals, takes),
+        guardNote(turn, me.side.speciesId, them.side.speciesId, deals, takes), conditions.trickRoom,
+        speedCause(data, me.side, field), speedCause(data, them.side, field),
     )
 }
 

@@ -64,7 +64,7 @@ class CalcSlotWave3Test {
     @Test fun theStatusGlyphsAreTheStatusSystemsOwn() {
         assertEquals(StatusTone.WARN, ReverseBadge.NOT_YET.tone)
         val files = File("src/main/java/app/pokihelp/feature/calc").listFiles()!!.filter { it.extension == "kt" }.map { it.readText() } +
-            listOf("ItemPicker", "PokemonPicker", "PokemonSheet", "NaturePicker", "MovePicker", "PickerSheet", "SheetHeader", "SlotStatBlock", "SlotEditorParts", "AbilityCards")
+            listOf("ItemPicker", "PokemonPicker", "PokemonSheet", "NaturePicker", "MovePicker", "PickerSheet", "SheetHeader", "SlotStatBlock", "SlotEditorParts", "AbilityCards", "AbilityChooser")
                 .map { src("feature/teams/page/$it.kt") }
         for (f in files) {
             assertFalse("PixelIcon(PixelIcons.warn" in f)
@@ -122,6 +122,5 @@ class CalcSlotWave3Test {
     @Test fun theCalcUsesTheSharedHpBar() {
         assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrus" in src("feature/calc/CalcResultCard.kt"))
         assertTrue("HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrusTick = false" in src("feature/calc/CompareCard.kt"))
-        assertTrue("HpBar(it.safe.toFloat(), it.rollEnd.toFloat()" in src("feature/teams/page/DamageTab.kt"))
     }
 }

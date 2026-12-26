@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +53,9 @@ import app.pokihelp.ui.LocalAppContainer
 
 /** Names shown under a threat count before "+N more". */
 private const val NAMES_SHOWN = 4
+
+/** The label column's width against one team column's. */
+private const val LABEL_WEIGHT = 1.3f
 
 /** Route TEAM_COMPARE (wave 2, item 4): two teams side by side. [aId]: the team it opened from; [bId]: null picks another team. */
 @Composable
@@ -120,10 +123,17 @@ fun CompareTeamsContent(
     }
 }
 
-/** Two equal columns. */
+/**
+ * Three columns: the row's [label] (empty in the header's corner; a little wider, so "Weather and terrain" keeps one line at 1.3×
+ * text), then team A, then team B. A row is one line, its label beside the values instead of a caption line over them (owner
+ * rule, 2026-12-26: no label on a line of its own).
+ */
 @Composable
-private fun Columns(left: @Composable () -> Unit, right: @Composable () -> Unit) =
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+private fun Columns(
+    left: @Composable () -> Unit, right: @Composable () -> Unit, label: (@Composable () -> Unit)? = null, align: Alignment.Vertical = Alignment.Top,
+) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = align) {
+        Column(Modifier.weight(LABEL_WEIGHT)) { label?.invoke() }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { left() }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { right() }
     }
@@ -136,20 +146,20 @@ private fun TeamHead(data: GameData, team: Team, name: String) {
     FlowRow(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         team.slots.forEach { s ->
             val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-            SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, shiny = s.shiny, contentDescription = displayName(sp), peekable = false)
+            SpriteSlot(sp.spriteId, sp.types.first(), 26.dp, shiny = s.shiny, contentDescription = displayName(sp), peekable = false)
         }
     }
 }
 
-/** A label over the two values; the side ahead is in ink, bold, with a check. Spoken as one line ([compareSpoken]). */
+/** The label, then the two values on the same line; the side ahead is in ink, bold, with a check. Spoken as one line ([compareSpoken]). */
 @Composable
 private fun RowView(row: CompareRow, nameA: String, nameB: String) {
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp).clearAndSetSemantics { contentDescription = compareSpoken(row, nameA, nameB) },
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        OneLineText(row.label, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Columns({ Value(row.a, row.ahead == Ahead.A) }, { Value(row.b, row.ahead == Ahead.B) })
+    Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = compareSpoken(row, nameA, nameB) }) {
+        Columns(
+            { Value(row.a, row.ahead == Ahead.A) }, { Value(row.b, row.ahead == Ahead.B) },
+            label = { OneLineText(row.label, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            align = Alignment.CenterVertically, // the smaller label sits level with its values
+        )
     }
 }
 

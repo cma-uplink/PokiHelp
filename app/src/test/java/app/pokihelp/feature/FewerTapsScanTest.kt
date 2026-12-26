@@ -63,12 +63,12 @@ class FewerTapsScanTest {
         assertTrue("grids[f.tab.ordinal]" in dex)
     }
 
-    /** Item 29: the long pickers open focused. */
-    @Test fun longPickersOpenReadyToType() {
-        for (f in listOf("feature/calc/CalcPickers.kt")) {
-            val s = src(f)
-            assertTrue(f, Regex("""focusRequester = (\w+)\)""").find(s)?.groupValues?.get(1)?.let { "$it.requestFocus()" in s } == true)
-        }
+    /**
+     * Item 29 had the long pickers open focused; since 0.35.0 every picker opens on its list with no keyboard over it, and the
+     * centred picker card (2026-12-26) keeps that rule: the search focuses only when tapped.
+     */
+    @Test fun longPickersOpenWithoutTheKeyboard() {
+        for (f in listOf("feature/calc/CalcPickers.kt")) assertTrue(f, "requestFocus()" !in src(f))
     }
 
     /** The owner, 2026-12-25: the team's Choose Pokémon opens on the list, with no keyboard over it. */

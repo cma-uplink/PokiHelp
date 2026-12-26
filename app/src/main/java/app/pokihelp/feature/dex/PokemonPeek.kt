@@ -238,10 +238,12 @@ private fun PeekStatLine(label: String, value: Int, bar: Boolean, spoken: String
     }
 }
 
-/** One Speed: its label over the number. */
+/** One Speed: its label beside the number, on one line (owner rule, 2026-12-26: a label doesn't take a line of its own). */
 @Composable
-private fun PeekSpeed(label: String, value: Int, modifier: Modifier) = Column(modifier.semantics(mergeDescendants = true) {}) {
-    OneLineText(label, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun PeekSpeed(label: String, value: Int, modifier: Modifier) = Row(
+    modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+) {
+    OneLineText(label, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(value.toString(), style = MaterialTheme.pokiType.numberMid, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
 }
 
