@@ -12,10 +12,11 @@ import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
-import app.pokihelp.core.domain.damage.WEATHER_NEGATE
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcSupports
+import app.pokihelp.core.domain.damage.fieldSetterOrder
+import app.pokihelp.core.domain.damage.weatherCancelled
 import app.pokihelp.core.domain.damage.finalSpeed
 import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.domain.damage.effectivePriority
@@ -86,9 +87,9 @@ data class BoardField(
 /** One place in the turn order: its move's [priority] bracket, its final [speed], and the others it [tiesWith] (same bracket, same Speed). */
 data class OrderEntry(val spot: Spot, val priority: Int, val speed: Int, val moveId: String?, val tiesWith: List<Spot>)
 
-/** Cloud Nine or Air Lock anywhere on the board: the weather does nothing. */
+/** Cloud Nine or Air Lock anywhere on the board: the weather does nothing ([weatherCancelled]). */
 private fun weatherOn(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField): Weather =
-    if (mons.values.any { abilityIn(data, it) in WEATHER_NEGATE }) Weather.NONE else field.weather
+    if (weatherCancelled(mons.values.map { abilityIn(data, it) })) Weather.NONE else field.weather
 
 private fun abilityIn(data: GameData, mon: BoardMon): String = abilityOf(mon.side, data.speciesById.getValue(mon.side.speciesId))
 
@@ -151,8 +152,9 @@ fun boardHits(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, atta
         val fieldAbilities = others.map { abilityIn(data, mons.getValue(it)) }.filterTo(HashSet()) { it in wideIds } +
             listOfNotNull(attacker.ally.takeIf { it != t }?.let(mons::get)?.let { abilityIn(data, it) }?.takeIf { it in allyIds })
         val friendGuard = t.ally != attacker && mons[t.ally]?.let { abilityIn(data, it) } == "friendguard"
+        // A Cloud Nine or Air Lock anywhere on the board cancels the weather, not only the attacker's or the target's own.
         val f = Field(
-            doubles = true, weather = field.weather, terrain = field.terrain,
+            doubles = true, weather = weatherOn(data, mons, field), terrain = field.terrain,
             reflect = field.reflect(t.mine), lightScreen = field.lightScreen(t.mine), friendGuard = friendGuard,
             spreadHitsMultiple = spread, fieldAbilities = fieldAbilities,
         )
@@ -193,6 +195,15 @@ fun withSetterOf(data: GameData, field: BoardField, mon: BoardMon): BoardField {
     val ability = abilityIn(data, mon)
     return field.copy(weather = WEATHER_SETTERS[ability] ?: field.weather, terrain = TERRAIN_SETTERS[ability] ?: field.terrain)
 }
+
+/**
+ * [field] after the Pokémon on [arrived] come in together: each setter's weather or terrain in the order their abilities go off
+ * ([fieldSetterOrder]: fastest first, slowest first under Trick Room, a Mega after the rest), so the last one's field stays, as
+ * the match notes say.
+ */
+fun withSettersOf(data: GameData, mons: Map<Spot, BoardMon>, field: BoardField, arrived: List<Spot>): BoardField =
+    fieldSetterOrder(arrived.filter { it in mons }, { boardSpeed(data, mons, field, it) }, { data.speciesById[mons.getValue(it).side.speciesId]?.isMega == true }, field.trickRoom)
+        .fold(field) { f, spot -> withSetterOf(data, f, mons.getValue(spot)) }
 
 /** A team member on the board: the calc's side for the slot (its Mega when it holds the stone) and the set's moves. Null when it can't battle. */
 fun boardMonFromSlot(data: GameData, slot: TeamSlot, source: String): BoardMon? {
