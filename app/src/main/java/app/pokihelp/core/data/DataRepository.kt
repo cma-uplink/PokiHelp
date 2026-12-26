@@ -21,6 +21,9 @@ fun interface Fetcher {
 
 enum class UpdateResult { UPDATED, UP_TO_DATE, SKIPPED_RECENT, FAILED }
 
+/** [lastCheckAt]: when a check last reached the server; [downloadSavedAt]: when the downloaded copy in use was saved, null for the built-in copy. */
+data class GameDataFileStatus(val lastCheckAt: Long?, val downloadSavedAt: Long?)
+
 class DataRepository(
     /** Opens the bundled champions.json; [load] closes it. */
     private val bundled: () -> InputStream,
@@ -103,6 +106,18 @@ class DataRepository(
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         _data.value = fresh
         return UpdateResult.UPDATED
+    }
+
+    /**
+     * The data status page: when a check last reached the server, and when the downloaded copy in use was saved (null: the copy
+     * built into the app is in use). Files only, never a request or a parse; never throws.
+     */
+    suspend fun fileStatus(): GameDataFileStatus = withContext(io) {
+        val checked = runCatching { lastCheckFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() }.getOrNull()
+        val current = _data.value?.dataVersion
+        val downloaded = runCatching { file.takeIf { it.exists() }?.inputStream()?.let { peekTopLevelLong(it, "dataVersion") } }.getOrNull()
+        val saved = if (current != null && downloaded == current) runCatching { file.lastModified() }.getOrNull()?.takeIf { it > 0 } else null
+        GameDataFileStatus(checked, saved)
     }
 
     companion object {

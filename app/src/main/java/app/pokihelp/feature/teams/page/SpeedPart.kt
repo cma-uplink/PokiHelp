@@ -10,6 +10,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
@@ -46,11 +47,32 @@ data class SpeedPart(val foes: Foes, val members: List<SpeedMember>, val lines: 
  * The weather and terrain that come up by themselves on turn 1, from an ability on switch-in or after Mega Evolution. [setters]: who
  * sets what, the one that stays first. [notes]: when two set the same kind, which one stays and why.
  */
-data class TurnOne(val weather: Weather, val terrain: Terrain, val setters: List<Pair<Species, String>>, val notes: List<String>) : java.io.Serializable {
+data class TurnOne(
+    val weather: Weather, val terrain: Terrain, val setters: List<Pair<Species, String>>, val notes: List<String>, val guards: List<Guard> = emptyList(),
+) : java.io.Serializable {
+    /** Who guards [speciesId] on its side ([mine]): another Pokémon there with Armor Tail, Queenly Majesty or Dazzling; null with none. */
+    fun guardFor(speciesId: String, mine: Boolean): Guard? = guards.firstOrNull { it.mine == mine && it.species.id != speciesId }
+
     /** "Turn 1: Rillaboom sets Grassy Terrain, Torkoal sets Sun", or null when nobody sets anything. */
     val line: String? get() = setters.takeIf { it.isNotEmpty() }?.let { s -> "Turn 1: " + s.joinToString(", ") { (sp, what) -> "${displayName(sp)} sets $what" } }
 
     companion object { val NONE = TurnOne(Weather.NONE, Terrain.NONE, emptyList(), emptyList()) }
+}
+
+/**
+ * A Pokémon whose ability stops the other side's priority moves aimed at it or its partner ([PRIORITY_BLOCKERS]); [mine] on your
+ * team. Like turn 1's terrain, Damage counts it for whoever stands beside it; [abilityName] reads "Armor Tail".
+ */
+data class Guard(val species: Species, val ability: String, val abilityName: String, val mine: Boolean) : java.io.Serializable
+
+/**
+ * The Speed tab's priority line, each part with a leading space: Psychic Terrain in [terrain], then the guards of [turn] on each
+ * side ("Your Farigiraf's Armor Tail: foe priority moves fail on your side."). Empty when nothing stops priority.
+ */
+fun priorityNote(turn: TurnOne, terrain: Terrain): String = buildString {
+    if (terrain == Terrain.PSYCHIC) append(" Psychic Terrain: priority moves don't hit grounded Pokémon.")
+    turn.guards.firstOrNull { it.mine }?.let { append(" Your ${displayName(it.species)}'s ${it.abilityName}: foe priority moves fail on your side.") }
+    turn.guards.firstOrNull { !it.mine }?.let { append(" Their ${displayName(it.species)}'s ${it.abilityName}: your priority moves fail on their side.") }
 }
 
 internal fun terrainWord(t: Terrain) = t.name.lowercase().replaceFirstChar(Char::uppercase) + " Terrain"
@@ -66,7 +88,8 @@ fun turnOne(lines: List<SpeedLine>): TurnOne {
     val megaNotes = lines.filter { it.species.isMega && firstMega[it.slot != null] !== it && setsField(it) }
         .map { "Only one Pokémon a side can Mega Evolve: ${displayName(firstMega.getValue(it.slot != null)!!.species)} does, so ${displayName(it.species)}'s ability isn't counted." }
     val setters = lines.filter { setsField(it) && (!it.species.isMega || firstMega[it.slot != null] === it) }
-    if (setters.isEmpty()) return if (megaNotes.isEmpty()) TurnOne.NONE else TurnOne(Weather.NONE, Terrain.NONE, emptyList(), megaNotes)
+    val guards = lines.mapNotNull { l -> l.battler.ability?.takeIf { it in PRIORITY_BLOCKERS }?.let { Guard(l.species, it, l.abilityName ?: it, l.slot != null) } }
+    if (setters.isEmpty()) return if (megaNotes.isEmpty() && guards.isEmpty()) TurnOne.NONE else TurnOne(Weather.NONE, Terrain.NONE, emptyList(), megaNotes, guards)
     val plain = Field()
     val lastFirst = setters.sortedWith(compareBy({ !it.species.isMega }, { finalSpeed(it.battler, false, plain) }))
     fun stays(kind: Map<String, *>) = lastFirst.firstOrNull { it.battler.ability in kind }
@@ -86,7 +109,7 @@ fun turnOne(lines: List<SpeedLine>): TurnOne {
     return TurnOne(
         weather, terrain,
         listOfNotNull(weatherBy?.let { it.species to weatherWord(weather) }, terrainBy?.let { it.species to terrainWord(terrain) }),
-        megaNotes + listOfNotNull(note(WEATHER_SETTERS, weatherBy, weatherWord(weather)), note(TERRAIN_SETTERS, terrainBy, terrainWord(terrain))),
+        megaNotes + listOfNotNull(note(WEATHER_SETTERS, weatherBy, weatherWord(weather)), note(TERRAIN_SETTERS, terrainBy, terrainWord(terrain))), guards,
     )
 }
 

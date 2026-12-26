@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 
 
@@ -81,7 +82,7 @@ val PokiDarkColors = darkColorScheme(
     onTertiary = Color(0xFF330716),
     tertiaryContainer = Color(0xFF5E2040),
     onTertiaryContainer = Color(0xFFFFD9E6),
-    error = Color(0xFFFF7466),
+    error = Color(0xFFFF8577), // was #FF7466: 4.2:1 on the night tile fill; red words (weak counts, Missing) now 4.7:1 on every fill
     onError = Color(0xFF2B0402),
     errorContainer = Color(0xFF621A14),
     onErrorContainer = Color(0xFFFFDAD4),
@@ -163,4 +164,14 @@ internal fun contrast(a: Color, b: Color): Double {
     val la = a.luminance() + 0.05
     val lb = b.luminance() + 0.05
     return maxOf(la, lb) / minOf(la, lb)
+}
+
+/**
+ * [ink] made as quiet as [alpha] over [background], stepped back up until it reads at [minRatio]:1 (WCAG AA for body text by default).
+ * Muted numbers on type tints (a dex number on the Electric header) keep their hierarchy without falling under 4.5:1.
+ */
+fun quietInk(ink: Color, background: Color, alpha: Float = 0.7f, minRatio: Double = 4.5): Color {
+    var a = alpha
+    while (a < 1f && contrast(ink.copy(alpha = a).compositeOver(background), background) < minRatio) a = minOf(1f, a + 0.05f)
+    return ink.copy(alpha = a).compositeOver(background)
 }

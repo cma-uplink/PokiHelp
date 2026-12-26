@@ -109,7 +109,11 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         ChipLabel("Defender's ally")
-                        ToggleChip("Friend Guard", FieldIcons.friendGuard, field.friendGuard) { actions.onField(field.copy(friendGuard = it)) }
+                        LabelGroup(listOf("Friend Guard", GUARD_ABILITIES.first().second)) {
+                            ToggleChip("Friend Guard", FieldIcons.friendGuard, field.friendGuard) { actions.onField(field.copy(friendGuard = it)) }
+                            // Armor Tail: priority moves into the defender fail (the result says so).
+                            GUARD_ABILITIES.first().let { (id, name) -> ToggleChip(name, null, id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
+                        }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         ChipLabel("On the field")

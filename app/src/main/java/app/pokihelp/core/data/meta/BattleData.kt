@@ -150,6 +150,17 @@ data class LiveRankings(val format: UsageFormat, val updated: String, val builtA
 /** Still fit to show at [now]: built under 7 days ago and not over an hour ahead. Checked again on showing, since a process can outlive the week. */
 fun LiveRankings.usableAt(now: Long): Boolean = now - builtAt in -FUTURE_SLACK_MS until USABLE_MS
 
+/** The load limits, for the data status page: a cached answer this young answers without a request; live data shows this long. */
+const val LIVE_FRESH_MS = FRESH_MS
+const val LIVE_USABLE_MS = USABLE_MS
+
+/**
+ * What the live cache holds for one format, read from disk with no request (the data status page). [rankingsFetchedAt]: when the
+ * phone last fetched the ladder; [rankingsBuiltAt]: when the site built it. [setsCached]: species whose sets are cached, the
+ * newest fetched at [setsNewestAt].
+ */
+data class LiveCacheInfo(val rankingsFetchedAt: Long?, val rankingsBuiltAt: Long?, val setsCached: Int, val setsNewestAt: Long?)
+
 /**
  * The championsbattledata.com client with its load limits: a cache under a day old answers without a request, at most
  * [MAX_PARALLEL] requests run at once, and after a failure no request goes out for an hour, doubling per failure up to a day.
@@ -246,9 +257,22 @@ class BattleDataSource(
 
     private suspend fun backingOff(now: Long): Boolean = backoffLock.withLock { readBackoff()?.let { waiting(it, now) } == true }
 
-    private fun waiting(last: Pair<Long, Int>, now: Long): Boolean {
-        val wait = (BACKOFF_BASE_MS shl (last.second - 1).coerceIn(0, 5)).coerceAtMost(MAX_BACKOFF_MS)
-        return now - last.first in 0 until wait
+    private fun waitMs(last: Pair<Long, Int>): Long = (BACKOFF_BASE_MS shl (last.second - 1).coerceIn(0, 5)).coerceAtMost(MAX_BACKOFF_MS)
+
+    private fun waiting(last: Pair<Long, Int>, now: Long): Boolean = now - last.first in 0 until waitMs(last)
+
+    /** When the back-off after the last failure ends (epoch ms), or null when no request is held back. Never a request. */
+    suspend fun backoffUntil(): Long? = backoffLock.withLock { readBackoff()?.takeIf { waiting(it, clock()) }?.let { it.first + waitMs(it) } }
+
+    /** What is cached for [doubles], from the files alone: never a request, never throws (but cancellation). */
+    suspend fun cacheInfo(doubles: Boolean): LiveCacheInfo {
+        val format = apiFormat(doubles).lowercase()
+        val rankings = read("rankings-$format")
+        val sets = io {
+            store.listFiles { f -> f.name.startsWith("battle-$format-") && f.name.endsWith(".time") }.orEmpty()
+                .mapNotNull { runCatching { it.readText().trim().toLongOrNull() }.getOrNull() }
+        }.orEmpty()
+        return LiveCacheInfo(rankings?.second, rankings?.first?.let(::builtAt), sets.size, sets.maxOrNull())
     }
 
     /** Counts a failure, once per burst: requests already in flight when another failed add nothing to the wait. */

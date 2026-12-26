@@ -27,20 +27,29 @@ internal fun teamMenu(canRedo: Boolean, note: String, folder: String?, canImprov
         row("Share", ShareIcons.share, "Text, picture or QR code", TeamMenuPick.SHARE),
         row("Notes", PixelIcons.news, note.lineSequence().firstOrNull { it.isNotBlank() }?.take(60) ?: "Game plan, leads, what to bring", TeamMenuPick.NOTES),
         if (HISTORY_READY) row("History", PixelIcons.clock, "Earlier versions of this team", TeamMenuPick.HISTORY) else null,
-        drawn("Tools", IconMeaning.AllTools, "Battle plan, Meta check, Team sheet, Track a battle", TeamMenuPick.TOOLS, opensList = true),
+        drawn("Tools", IconMeaning.AllTools, "Battle plan, Meta check, Compare teams, Team sheet, Track a battle", TeamMenuPick.TOOLS, opensList = true),
         row("Move to folder", ShareIcons.folder, folder ?: "No folder", TeamMenuPick.FOLDER, opensList = true),
         if (SHEET_READY) drawn("Print", IconMeaning.TeamSheet, "The team sheet or a cheat sheet", TeamMenuPick.PRINT) else null,
         row("Delete", PixelIcons.cross, "You can undo it right after.", TeamMenuPick.DELETE, destructive = true),
     )
 }
 
-internal fun toolsMenu(teamId: String, onPlan: () -> Unit, onMetaCheck: () -> Unit, onOpen: (String) -> Unit): List<SheetAction> = listOfNotNull(
-    if (BATTLE_READY) SheetAction("Battle plan", PixelIcons.teams, "Pick your 4 against a team", onPlan) else null,
-    if (BATTLE_READY) SheetAction("Meta check", IconMeaning.Meta, "This team against top teams", onMetaCheck) else null,
-    if (SHEET_READY) SheetAction("Team sheet", IconMeaning.TeamSheet, "Print this team or a cheat sheet") { onOpen(Routes.teamSheet(teamId)) } else null,
-    if (TRACKER_READY) SheetAction("Track a battle", IconMeaning.Tracker, "Log a live battle with this team") { onOpen(Routes.tracker(teamId)) } else null,
-    if (RANKED_READY) SheetAction("Match stats", IconMeaning.MatchStats, "Win rates for this team") { onOpen(Routes.matchStats(teamId)) } else null,
+/**
+ * The three battle tools (wave 2): their six to your best 4 and leads, this team against the top 20 tournament teams, and this team
+ * beside another. The team page's Tools and the Teams list's long press share them.
+ */
+internal fun battleActions(teamId: String, onPlan: () -> Unit, onMetaCheck: () -> Unit, onOpen: (String) -> Unit): List<SheetAction> = listOfNotNull(
+    if (BATTLE_READY) SheetAction("Battle plan", PixelIcons.teams, "Their 6: your best 4 and who leads", onPlan) else null,
+    if (BATTLE_READY) SheetAction("Meta check", IconMeaning.Meta, "Vs the top 20 tournament teams", onMetaCheck) else null,
+    if (BATTLE_READY) SheetAction("Compare teams", PixelIcons.compare, "This team beside another one") { onOpen(Routes.teamCompare(teamId)) } else null,
 )
+
+internal fun toolsMenu(teamId: String, onPlan: () -> Unit, onMetaCheck: () -> Unit, onOpen: (String) -> Unit): List<SheetAction> =
+    battleActions(teamId, onPlan, onMetaCheck, onOpen) + listOfNotNull(
+        if (SHEET_READY) SheetAction("Team sheet", IconMeaning.TeamSheet, "Print this team or a cheat sheet") { onOpen(Routes.teamSheet(teamId)) } else null,
+        if (TRACKER_READY) SheetAction("Track a battle", IconMeaning.Tracker, "Log a live battle with this team") { onOpen(Routes.tracker(teamId)) } else null,
+        if (RANKED_READY) SheetAction("Match stats", IconMeaning.MatchStats, "Win rates for this team") { onOpen(Routes.matchStats(teamId)) } else null,
+    )
 
 /** The Pokémon sheet's own menu, after its builds in My Pokémon. */
 internal fun slotMenu(teamId: String, slot: Int, onOpen: (String) -> Unit, onRemove: () -> Unit): List<SheetAction> = listOfNotNull(

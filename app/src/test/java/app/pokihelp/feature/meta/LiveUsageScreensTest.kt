@@ -107,7 +107,7 @@ class LiveUsageScreensTest {
     }
 
     /** The credit's caption face (Roboto Medium 12sp) on the phone; the closed header gives it the whole content width. */
-    private val captionFont = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/Roboto-Medium.ttf"))
+    private val captionFont = Font.createFont(Font.TRUETYPE_FONT, File("src/test/fonts/Roboto-Medium.ttf"))
     private val frc = FontRenderContext(null, true, true)
 
     /** Lines [text] takes when wrapped at spaces in [roomDp], at [scale]; 2% is added for rendering differences. */

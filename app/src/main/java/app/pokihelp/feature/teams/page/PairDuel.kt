@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.brain.RECHARGE_MOVES
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
 import app.pokihelp.core.domain.damage.PINCH
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
@@ -58,8 +59,12 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
         val priority = priorityOf(hit.move, from.ability, 100.0, if (from.grounded) field.terrain else Terrain.NONE) // Grassy Glide: grounded users only
         /** HP the target has left on average after turn 1, in percent; a move that charges or fails has not hit yet. */
         val leaves: Int = if (hit.catch != null) 100 else (100 - meanDamage(hit.damage) * 100 / hit.damage.defenderHp).toInt().let { if (it <= 0) (if (hit.damage.holdsOn) 1 else 0) else it }
+        // Sucker Punch fails on a foe with no attack, and is no sure answer to a support or setup Pokémon (suckerPunchSure).
         private fun turnsOf(h: Hit): Int? =
-            h.turns?.takeUnless { h.catch == FAILS_IF_HIT && foeHits || h.move.id in SELF_KO_MOVES || h.move.id in ONE_USE_MOVES && it > 1 }
+            h.turns?.takeUnless {
+                h.catch == FAILS_IF_HIT && foeHits || h.move.id in SELF_KO_MOVES || h.move.id in ONE_USE_MOVES && it > 1 ||
+                    h.move.id in NEEDS_FOE_ATTACK && (!foeHits || !to.attacksEveryTurn)
+            }
         private val atFull = turnsOf(hit)
         private val hpMatters = hit.move.id in USER_HP_MOVES || PINCH[from.ability] == hit.move.type || from.ability == "defeatist"
 
@@ -77,6 +82,7 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
         val ability: String = abilityOf(side, data.speciesById.getValue(side.speciesId))
         val grounded = groundedSide(data, side)
         val moves = threat.moves
+        val attacksEveryTurn = threat.attacksEveryTurn
     }
 
     private val a = Fighter(mine)
@@ -166,5 +172,15 @@ fun groundedSide(data: GameData, side: Side): Boolean =
     side.item == "ironball" || "Flying" !in data.speciesById.getValue(side.speciesId).types &&
         abilityOf(side, data.speciesById.getValue(side.speciesId)) !in setOf("levitate", "eelevate") && side.item != "airballoon"
 
-fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: TurnOne = TurnOne.NONE): Judged =
-    Judged(duelJudge.judge(data, mine, theirs, field), data, mine, theirs, field, turn)
+/** The duel of [mine] and [theirs] in [field]; in Doubles a partner's Armor Tail and the like from [turn] guards each side ([guarded]). */
+fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: TurnOne = TurnOne.NONE): Judged {
+    val m = guarded(mine, turn, mine = true, doubles = field.doubles)
+    val t = guarded(theirs, turn, mine = false, doubles = field.doubles)
+    return Judged(duelJudge.judge(data, m, t, field), data, m, t, field, turn)
+}
+
+/** [threat] beside the guard [turn] names for its side ([TurnOne.guardFor]), in Doubles: priority moves into it then fail. */
+fun guarded(threat: Threat, turn: TurnOne, mine: Boolean, doubles: Boolean): Threat {
+    val g = if (doubles) turn.guardFor(threat.side.speciesId, mine) else null
+    return if (g == null || threat.side.allyAbility == g.ability) threat else threat.copy(side = threat.side.copy(allyAbility = g.ability))
+}

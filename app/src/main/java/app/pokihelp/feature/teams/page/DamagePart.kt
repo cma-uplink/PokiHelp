@@ -8,6 +8,8 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
+import app.pokihelp.core.domain.damage.allyBlocker
+import app.pokihelp.core.domain.damage.isPriorityBlock
 import app.pokihelp.core.domain.pro.MANY_HITS
 import app.pokihelp.core.domain.pro.live.hitsToKo
 import app.pokihelp.core.domain.pro.priorityOf
@@ -50,11 +52,12 @@ data class DamagePart(
 )
 
 /**
- * Both directions, strongest attack first. [field]: the conditions in force; [setters]: "Drought sets Sun". [mineTurns], [theirsTurns]: turns to a likely KO, what [verdict] counts. [calc]: both sides, their best attacks and the field; null when neither can attack.
+ * Both directions, strongest attack first. [field]: the conditions in force; [setters]: "Drought sets Sun"; [guards]: a partner's Armor
+ * Tail and the like that stops priority here ("Your Farigiraf's Armor Tail blocks Fake Out"). [mineTurns], [theirsTurns]: turns to a likely KO, what [verdict] counts. [calc]: both sides, their best attacks and the field; null when neither can attack.
  */
 data class DamageDuel(
     val verdict: Duelist, val foe: Species, val mineTurns: Int?, val theirsTurns: Int?, val deals: List<DamageLine>, val takes: List<DamageLine>,
-    val mySpeed: Int, val foeSpeed: Int, val field: Field, val setters: String?, val calc: CalcInputs?,
+    val mySpeed: Int, val foeSpeed: Int, val field: Field, val setters: String?, val calc: CalcInputs?, val guards: String? = null,
 )
 
 /** The line under the Damage card saying where [foe]'s set comes from; null for a team's own set or no foe. */
@@ -83,9 +86,11 @@ fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), che
 }
 
 private fun damageDuel(
-    data: GameData, member: DamageMember, me: Threat, foe: Foe, doubles: Boolean, conditions: Conditions, turn: TurnOne, checkCancel: () -> Unit,
+    data: GameData, member: DamageMember, own: Threat, foe: Foe, doubles: Boolean, conditions: Conditions, turn: TurnOne, checkCancel: () -> Unit,
 ): DamageDuel {
-    val them = foe.threat
+    // Like turn 1's terrain, a teammate's Armor Tail (or the foe team's) guards whoever stands beside it.
+    val me = guarded(own, turn, mine = true, doubles = doubles)
+    val them = guarded(foe.threat, turn, mine = false, doubles = doubles)
     val field = Field(doubles = doubles, weather = turn.weather, terrain = turn.terrain).let {
         it.copy(
             weather = conditions.weather ?: it.weather, terrain = conditions.terrain ?: it.terrain, crit = conditions.crit,
@@ -104,17 +109,35 @@ private fun damageDuel(
         DamageLine(hit, fewest, most, priority, blockedReason(data, hit.damage), hurt, hp)
     }.sortedWith(compareBy<DamageLine> { it.hit.damage.effectiveness == 0.0 }.then { a, b -> STRONGEST.compare(a.hit, b.hit) })
     val (mineId, theirsId) = j.bout.mine?.moveId to j.bout.theirs?.moveId
+    val deals = lines(me, them.side, if (j.bout.order == Order.LAST) j.bout.mine?.hp ?: 100 else 100)
+    val takes = lines(them, me.side, if (j.bout.order == Order.FIRST) j.bout.theirs?.hp ?: 100 else 100)
+    /** The calc's sides: a guard beside the defender becomes its Defender's ally chip, which the calc shows. */
+    fun calcOf(attacker: Side, defender: Side) = CalcInputs(
+        attacker.copy(allyAbility = null), defender.copy(allyAbility = null),
+        defender.allyAbility?.let { field.copy(fieldAbilities = field.fieldAbilities + it) } ?: field,
+    )
     return DamageDuel(
         duelist(member.slot, member.species, j), foe.species, j.bout.mine?.turns, j.bout.theirs?.turns,
-        lines(me, them.side, if (j.bout.order == Order.LAST) j.bout.mine?.hp ?: 100 else 100),
-        lines(them, me.side, if (j.bout.order == Order.FIRST) j.bout.theirs?.hp ?: 100 else 100),
-        sideSpeed(data, inputs, me.side, false), sideSpeed(data, inputs, them.side, false), field, turn.line,
+        deals, takes, sideSpeed(data, inputs, me.side, false), sideSpeed(data, inputs, them.side, false), field, turn.line,
         when { // the calc's attacker always has a move; its Swap needs one on the other side too
-            mineId != null -> CalcInputs(me.side.copy(moveId = mineId), them.side.copy(moveId = theirsId), field)
-            theirsId != null -> CalcInputs(them.side.copy(moveId = theirsId), me.side, field)
+            mineId != null -> calcOf(me.side.copy(moveId = mineId), them.side.copy(moveId = theirsId))
+            theirsId != null -> calcOf(them.side.copy(moveId = theirsId), me.side)
             else -> null
         },
+        guardNote(turn, me.side.speciesId, them.side.speciesId, deals, takes),
     )
+}
+
+/**
+ * "Your Farigiraf's Armor Tail blocks Fake Out and Sucker Punch." for the foe's priority moves a guard beside [mine] stops ([takes]),
+ * and "Their …" for yours ([deals]); null when no guard stops anything here.
+ */
+internal fun guardNote(turn: TurnOne, mine: String, foe: String, deals: List<DamageLine>, takes: List<DamageLine>): String? {
+    fun line(g: Guard?, blocked: List<DamageLine>, whose: String) = g?.let {
+        val names = blocked.filter { l -> allyBlocker(l.hit.damage.hits.first().blockedBy) != null }.map { l -> l.hit.move.name }.distinct()
+        if (names.isEmpty()) null else "$whose ${displayName(g.species)}'s ${g.abilityName} blocks ${nameList(names)}."
+    }
+    return listOfNotNull(line(turn.guardFor(mine, true), takes, "Your"), line(turn.guardFor(foe, false), deals, "Their")).joinToString(" ").ifEmpty { null }
 }
 
 /**
@@ -176,7 +199,9 @@ fun effectWords(effectiveness: Double): String {
 /** What to know about an attack beside its numbers: effectiveness, a KO that only may happen, priority, accuracy, charging. */
 fun lineNotes(l: DamageLine): List<String> {
     val d = l.hit.damage
-    if (d.effectiveness == 0.0) return listOf(l.blocked?.let { if (it == "fails") "Fails here" else "No effect: $it" } ?: "No effect")
+    if (d.effectiveness == 0.0) return listOf(
+        l.blocked?.let { if (it == "fails") "Fails here" else if (isPriorityBlock(d.hits.first().blockedBy)) "Blocked by $it" else "No effect: $it" } ?: "No effect",
+    )
     val ko = l.hit.ko
     return listOfNotNull(
         effectWords(d.effectiveness),

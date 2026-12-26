@@ -13,7 +13,7 @@ import org.junit.Test
 
 /** The usage row's columns at the phone sizes the app supports, with names measured in the phone's body font (Roboto). */
 class UsageRowFitTest {
-    private val inter = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/Roboto-Regular.ttf"))
+    private val inter = Font.createFont(Font.TRUETYPE_FONT, File("src/test/fonts/Roboto-Regular.ttf"))
     private val frc = FontRenderContext(null, true, true)
 
     /** AWT can only draw the regular weight; its SemiBold instance is at most 5.2% wider on any name, so 6% is added. */

@@ -33,6 +33,9 @@ import java.nio.file.StandardCopyOption
 /** How many of the most used Pokémon a team is checked against. */
 const val TOP_THREATS = 20
 
+/** One meta file for the data status page: [downloaded] true when the copy in use is the downloaded one, saved at [savedAt]. */
+data class MetaFileOrigin(val name: String, val loaded: Boolean, val downloaded: Boolean, val savedAt: Long?)
+
 /** What a meta screen shows for one format: live ladder data when usable ([updated] "2026-12-22", the day the site built it), else the Smogon file's format. */
 data class ShownUsage(val format: UsageFormat?, val live: Boolean, val updated: String?)
 
@@ -94,6 +97,14 @@ class MetaRepository(
         } catch (e: Exception) {
             runCatching { tmp.delete() }
             UpdateResult.FAILED
+        }
+
+        /** Where the copy in use came from: the downloaded file (with when it was saved) or the copy built into the app. Never throws. */
+        fun origin(): MetaFileOrigin {
+            val current = state.value?.let(version)
+            val downloaded = runCatching { file.takeIf { it.exists() }?.let { f -> peekTopLevelLong(f.readText(), "version") } }.getOrNull()
+            val inUse = current != null && downloaded != null && downloaded == current
+            return MetaFileOrigin(name, loaded = current != null, downloaded = inUse, savedAt = if (inUse) runCatching { file.lastModified() }.getOrNull()?.takeIf { it > 0 } else null)
         }
 
         private fun write(text: String, fresh: T): UpdateResult {
@@ -225,6 +236,20 @@ class MetaRepository(
 
     /** The phone's own daily rank snapshots for [doubles], oldest first (local files only); empty when none are kept. */
     suspend fun rankSnapshots(doubles: Boolean): List<RankSnapshot> = snapshots?.all(doubles).orEmpty()
+
+    /** The data status page: where each meta file in use came from, and when the last check reached the server. Files only. */
+    suspend fun fileOrigins(): List<MetaFileOrigin> = withContext(Dispatchers.IO) { slots.map { it.origin() } }
+
+    /** When a check of the meta files last reached the server (epoch ms); null before the first. Files only. */
+    suspend fun lastFileCheck(): Long? = withContext(Dispatchers.IO) {
+        runCatching { lastCheckFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() }.getOrNull()
+    }
+
+    /** What the live cache holds for [doubles] (null with no live source). Files only, never a request. */
+    suspend fun liveCacheInfo(doubles: Boolean): LiveCacheInfo? = live?.cacheInfo(doubles)
+
+    /** When the live data's back-off ends, or null when requests may go out. Files only. */
+    suspend fun liveBackoffUntil(): Long? = live?.backoffUntil()
 
     /** Emits when live rankings or their sets change, in either format: threat lists read [topThreats] again. */
     val liveChanges: Flow<Any?> = combine(liveRankings.getValue(true), liveRankings.getValue(false)) { d, s -> d to s }

@@ -47,7 +47,7 @@ fun teamLabel(name: String): String = PLACING.matchEntire(name)?.let { (it.group
  * The name shrinks to the caption size, then ends in "…"; the field speaks it whole.
  */
 @Composable
-internal fun TeamChoiceRow(names: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun TeamChoiceRow(names: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, label: String = "Team") {
     var open by rememberSaveable { mutableStateOf(false) }
     val name = names.getOrNull(selected) ?: "Choose a team"
     val c = MaterialTheme.colorScheme
@@ -59,7 +59,7 @@ internal fun TeamChoiceRow(names: List<String>, selected: Int, onSelect: (Int) -
     PixelSurface(
         modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(interaction, null, role = Role.Button, onClickLabel = "Choose a team") { fire(Feedback.Tap); open = true }
-            .semantics { contentDescription = "Team: $name" },
+            .semantics { contentDescription = "$label: $name" },
         shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, border = c.outline, shadow = 2.dp,
         pressed = press, role = null,
     ) {
@@ -67,7 +67,7 @@ internal fun TeamChoiceRow(names: List<String>, selected: Int, onSelect: (Int) -
             Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp).clearAndSetSemantics {},
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Team", style = body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
+            Text(label, style = body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
             FitText(name, body, Modifier.weight(1f), fontWeight = FontWeight.Medium)
             PixelIcon(PixelIcons.chevronDown, null, size = 16.dp)
         }
@@ -79,5 +79,5 @@ internal fun TeamChoiceRow(names: List<String>, selected: Int, onSelect: (Int) -
 
 /** [TeamChoiceRow] over the saved teams, in the store's order; used by Stat tiers, Counters, the watchlist and the planner. */
 @Composable
-fun TeamPickerRow(teams: List<Team>, selectedId: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) =
-    TeamChoiceRow(teams.map { teamLabel(it.name) }, teams.indexOfFirst { it.id == selectedId }, { onSelect(teams[it].id) }, modifier)
+fun TeamPickerRow(teams: List<Team>, selectedId: String?, onSelect: (String) -> Unit, modifier: Modifier = Modifier, label: String = "Team") =
+    TeamChoiceRow(teams.map { teamLabel(it.name) }, teams.indexOfFirst { it.id == selectedId }, { onSelect(teams[it].id) }, modifier, label)

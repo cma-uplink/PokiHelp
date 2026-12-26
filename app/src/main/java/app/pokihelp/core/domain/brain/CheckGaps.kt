@@ -7,6 +7,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.damage.priorityLands
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
 
@@ -251,7 +252,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 else -> "One answer to ${threat.name}"
             }
             add(Gap("threat:$id", title, -r.points, fixed = { e -> answers(e.members, k) > had + 1e-9 }, cheapFixed = null,
-                moveFits = { i, m -> m.category != "Status" && (b.mult(AbilityEffects.typeAfterAbility(members[i]?.ability, m), threat.types) > 1.0 || m.priority > 0) },
+                moveFits = { i, m -> m.category != "Status" && (b.mult(AbilityEffects.typeAfterAbility(members[i]?.ability, m), threat.types) > 1.0 || priorityLands(m, members[i]?.ability, threat.ability)) },
                 moveWhy = { _, _ -> "answers ${threat.name}" },
                 // The one duel that matters, before the 12: a change that doesn't win it more is never scored in full.
                 moveFirst = { i, s ->

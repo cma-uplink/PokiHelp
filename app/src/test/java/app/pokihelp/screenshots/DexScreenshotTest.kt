@@ -1,0 +1,24 @@
+package app.pokihelp.screenshots
+
+import app.pokihelp.feature.dex.DetailActions
+import app.pokihelp.feature.dex.DetailContent
+import app.pokihelp.feature.dex.DetailTab
+import app.pokihelp.feature.dex.DexContent
+import app.pokihelp.feature.dex.DexFilters
+import app.pokihelp.feature.dex.previewDetailData
+import app.pokihelp.feature.dex.previewDetailState
+import org.junit.Test
+
+/** The Dex list and each tab of the Pokémon page, from the dex preview data. */
+class DexScreenshotTest(look: Look) : ScreenshotTest(look) {
+    @Test fun dexList() = snap("dex_list") { DexContent(previewDetailData, DexFilters(), {}, {}, {}, {}, {}, {}, {}) }
+
+    @Test fun pokemonStats() = detail(DetailTab.STATS)
+    @Test fun pokemonUsage() = detail(DetailTab.USAGE)
+    @Test fun pokemonMatchups() = detail(DetailTab.MATCHUPS)
+    @Test fun pokemonMoves() = detail(DetailTab.MOVES)
+
+    private fun detail(tab: DetailTab) = snap("pokemon_${tab.name.lowercase()}") {
+        DetailContent(previewDetailState(tab), previewDetailData, object : DetailActions {}, {}, {}, {})
+    }
+}

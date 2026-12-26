@@ -15,6 +15,10 @@ import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.feature.teams.StartFreshButton
 import kotlinx.coroutines.launch
 import app.pokihelp.feature.teams.copyText
+import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
+import app.pokihelp.feature.datastatus.LocalOpenDataStatus
+import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN
+import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN_SUBTITLE
 
 import android.os.Build
 import androidx.compose.ui.platform.LocalUriHandler
@@ -108,6 +112,7 @@ fun SettingsScreen(
         notifyUpdate = notifyUpdate, notifyRegulation = notifyRegulation, notifyWatchlist = notifyWatchlist, notifyTeams = notifyTeams,
         onNotify = alerts.onChange, notifyBlocked = alerts.blocked(notifyUpdate || notifyRegulation || notifyWatchlist || notifyTeams),
         onOpenNotificationSettings = alerts.openSettings,
+        onOpenDataStatus = LocalOpenDataStatus.current, onShowTour = vm::showTourAgain,
     )
 }
 
@@ -175,6 +180,7 @@ fun SettingsContent(
     onOpenUpdate: () -> Unit,
     notifyUpdate: Boolean = false, notifyRegulation: Boolean = false, notifyWatchlist: Boolean = false, notifyTeams: Boolean = false,
     onNotify: (NotifyKind, Boolean) -> Unit = { _, _ -> }, notifyBlocked: Boolean = false, onOpenNotificationSettings: () -> Unit = {},
+    onOpenDataStatus: (() -> Unit)? = null, onShowTour: () -> Unit = {},
 ) {
     LazyColumn(
         modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.xl),
@@ -215,7 +221,14 @@ fun SettingsContent(
             }
         }
         item {
-            SettingsGroup("Data", IconMeaning.GameData, wide) { DataCheckRow(dataText, dataCheck, onCheckData) }
+            SettingsGroup("Data", IconMeaning.GameData, wide) {
+                DataCheckRow(dataText, dataCheck, onCheckData)
+                // Wave 2 item 5: every source, live or saved, how old, with a Retry that keeps the load limits.
+                if (onOpenDataStatus != null) {
+                    PixelDivider()
+                    LinkSettingRow(DATA_STATUS_TITLE, DATA_STATUS_SUBTITLE, onOpenDataStatus)
+                }
+            }
         }
         item {
             SettingsGroup("About", IconMeaning.App, wide) {
@@ -228,6 +241,8 @@ fun SettingsContent(
                 LinkSettingRow("Terms", "Plain-language terms of use", onOpenTerms)
                 PixelDivider()
                 LinkSettingRow("Privacy", "What the app sends, and to whom", onOpenPrivacy)
+                PixelDivider()
+                LinkSettingRow(SHOW_TOUR_AGAIN, SHOW_TOUR_AGAIN_SUBTITLE, onShowTour)
             }
         }
         item {
@@ -258,6 +273,9 @@ fun SettingsContent(
 
 /** Under the Alerts switches: the job is best effort (the system may delay it); it never fetches sets. */
 internal const val ALERTS_NOTE = "Checks about every 12 hours for a new version, a new regulation and new rankings. Uses little data."
+
+/** Settings › Data › Data status: the row's second line. */
+internal const val DATA_STATUS_SUBTITLE = "What is live, what is saved, and how old"
 
 /** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
 internal val mascotLabels = listOf("Lively", "Quiet", "Off")
@@ -395,7 +413,8 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
                     onMessage("No browser found. The report link is copied: paste it into a browser.")
                 }
             },
-            shorter = listOf("Report"), spokenText = "Report a problem",
+            // Not the row's own title again: TalkBack would read "Report a problem" twice in a row (ATF DuplicateSpeakableText).
+            shorter = listOf("Report"), spokenText = "Report bug on GitHub",
         ),
     )
 }

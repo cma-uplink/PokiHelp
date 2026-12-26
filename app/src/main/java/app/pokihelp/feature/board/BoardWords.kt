@@ -1,5 +1,6 @@
 package app.pokihelp.feature.board
 
+import app.pokihelp.core.domain.damage.isPriorityBlock
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.Stat
@@ -26,8 +27,9 @@ fun monStateText(mon: BoardMon): String? = listOfNotNull(
     mon.side.status.label.takeIf { mon.side.status != Status.NONE },
 ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
-/** The KO word for a hit: "No effect" (immune), "5+ hits" (no KO in five), else the calc's badge ("2HKO", "43.8% OHKO"). */
+/** The KO word for a hit: "Blocked" (priority stopped), "No effect" (immune), "5+ hits" (no KO in five), else the calc's badge ("2HKO", "43.8% OHKO"). */
 fun koWord(h: BoardHit): String = when {
+    isPriorityBlock(h.damage.hits.first().blockedBy) -> "Blocked" // Armor Tail and the like, or Psychic Terrain
     h.damage.effectiveness == 0.0 -> "No effect"
     h.ko == null -> "5+ hits"
     else -> badgeText(h.ko)

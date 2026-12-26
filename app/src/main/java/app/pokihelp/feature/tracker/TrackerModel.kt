@@ -3,7 +3,10 @@ package app.pokihelp.feature.tracker
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.domain.damage.FIELD_TURNS
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.TAILWIND_TURNS
+import app.pokihelp.core.domain.damage.TRICK_ROOM_TURNS
 import app.pokihelp.feature.battle.EMPTY_SIX
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -49,10 +52,10 @@ const val ON = "on"
 
 /** Field keys and how many turns each lasts, counting the turn it was set (no extenders such as Light Clay). */
 enum class FieldKey(val key: String, val label: String, val turns: Int) {
-    MY_TAILWIND("tw_me", "Tailwind (you)", 4), THEIR_TAILWIND("tw_them", "Tailwind (them)", 4), TRICK_ROOM("tr", "Trick Room", 5),
-    WEATHER("weather", "Weather", 5), TERRAIN("terrain", "Terrain", 5),
-    MY_REFLECT("reflect_me", "Reflect (you)", 5), MY_LIGHT_SCREEN("ls_me", "Light Screen (you)", 5), MY_VEIL("veil_me", "Aurora Veil (you)", 5),
-    THEIR_REFLECT("reflect_them", "Reflect (them)", 5), THEIR_LIGHT_SCREEN("ls_them", "Light Screen (them)", 5), THEIR_VEIL("veil_them", "Aurora Veil (them)", 5);
+    MY_TAILWIND("tw_me", "Tailwind (you)", TAILWIND_TURNS), THEIR_TAILWIND("tw_them", "Tailwind (them)", TAILWIND_TURNS), TRICK_ROOM("tr", "Trick Room", TRICK_ROOM_TURNS),
+    WEATHER("weather", "Weather", FIELD_TURNS), TERRAIN("terrain", "Terrain", FIELD_TURNS),
+    MY_REFLECT("reflect_me", "Reflect (you)", FIELD_TURNS), MY_LIGHT_SCREEN("ls_me", "Light Screen (you)", FIELD_TURNS), MY_VEIL("veil_me", "Aurora Veil (you)", FIELD_TURNS),
+    THEIR_REFLECT("reflect_them", "Reflect (them)", FIELD_TURNS), THEIR_LIGHT_SCREEN("ls_them", "Light Screen (them)", FIELD_TURNS), THEIR_VEIL("veil_them", "Aurora Veil (them)", FIELD_TURNS);
     companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
 }
 

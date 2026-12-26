@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
@@ -134,7 +136,8 @@ class Member(
         if ("trickroom" in moveIds) add(Role.TRICK_ROOM)
         if (SPEED_DROP_MOVES.any { it in moveIds }) add(Role.SPEED_DROP)
         if (PARALYSIS_MOVES.any { it in moveIds }) add(Role.PARALYSIS)
-        if (damaging.any { it.priority > 0 && it.id != FAKE_OUT }) add(Role.PRIORITY)
+        // Gale Wings (at full HP) and Triage raise moves too.
+        if (damaging.any { effectivePriority(it, ability, 100.0, Terrain.NONE) > 0 && it.id != FAKE_OUT }) add(Role.PRIORITY)
         if (spreadMoves.isNotEmpty()) add(Role.SPREAD)
         if (hasProtect) add(Role.PROTECT)
         if (sets.keys.any { it.weather }) add(Role.WEATHER)

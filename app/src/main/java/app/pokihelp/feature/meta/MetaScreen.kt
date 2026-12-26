@@ -101,6 +101,7 @@ import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
 import app.pokihelp.feature.teams.share.CardShareSheet
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.feature.datastatus.DataStatusLink
 import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
@@ -304,6 +305,7 @@ internal fun MetaLoadProblem(checking: Boolean, onCheck: () -> Unit, modifier: M
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (checking) PixelProgressBar(null, Modifier.width(160.dp))
             PixelButton(TRY_AGAIN, onCheck, enabled = !checking)
+            DataStatusLink() // wave 2 item 5: what is live, saved and how old
         }
     }
 }
@@ -313,7 +315,7 @@ internal fun MetaLoadProblem(checking: Boolean, onCheck: () -> Unit, modifier: M
  * touching with a line between, or the tiers (Wisp idea 9) with "Share tiers", that view's one gold action.
  */
 @Composable
-private fun UsageTab(
+internal fun UsageTab(
     s: MetaState, data: GameData, list: LazyListState, fit: UsageRowFit, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
     query: String, onQuery: (String) -> Unit, view: Int, onView: (Int) -> Unit, onMessage: (String) -> Unit,
     names: Boolean = false, onNames: (Boolean) -> Unit = {},
@@ -336,7 +338,7 @@ private fun UsageTab(
             }
         }
         // Live ranks are the main source: say so whenever the Smogon fallback is on screen.
-        if (showsLiveFallbackNote(s)) item(key = "fallback") { Body(LIVE_FALLBACK_NOTE, Capped.padding(top = Spacing.xs)) }
+        if (showsLiveFallbackNote(s)) item(key = "fallback") { Column { Body(LIVE_FALLBACK_NOTE, Capped.padding(top = Spacing.xs)); DataStatusLink(Capped) } }
         // The live credit their API rules ask for, in full, linked to their site; else the Smogon or Sample lines in the same spot.
         val footer: LazyListScope.() -> Unit = {
             creditFooter {
@@ -378,7 +380,7 @@ private fun UsageTab(
  * months shown are an older regulation than the app's [appRegulation]; the source credit last.
  */
 @Composable
-private fun MoversTab(
+internal fun MoversTab(
     s: MetaState, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
     appRegulation: String = "",
 ) {
@@ -479,7 +481,7 @@ private fun MetaWeekSheet(week: MetaWeek, onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TeamsTab(
+internal fun TeamsTab(
     s: MetaState, data: GameData, list: LazyListState, checking: Boolean, onCheck: () -> Unit,
     onCopy: (Tournament, TourTeam) -> Unit, onOpen: (String) -> Unit, onPlan: (String) -> Unit,
     filter: TourFilter, onFilter: (TourFilter) -> Unit, contentDp: Float, onDoubles: () -> Unit,

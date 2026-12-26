@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,10 +76,10 @@ fun MoveRow(
         val label = "Power ${if (power > 0) power.toString() else "none"}, accuracy ${accuracy ?: "never misses"}, $pp PP"
         val numbers: @Composable (Modifier) -> Unit = { m ->
             Row(m.semantics(mergeDescendants = true) { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                val w = Modifier.width(36.dp)
-                Text(if (power > 0) power.toString() else "—", w, style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
-                if (columns >= 2) Text(accuracy?.toString() ?: "—", w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End)
-                if (columns >= 3) Text(pp.toString(), w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+                val w = Modifier.width(moveNumberCell())
+                Text(if (power > 0) power.toString() else "—", w, style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                if (columns >= 2) Text(accuracy?.toString() ?: "—", w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                if (columns >= 3) Text(pp.toString(), w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
             }
         }
         if (stacked) Column(Modifier.weight(1f)) {
@@ -92,14 +93,21 @@ fun MoveRow(
 }
 
 /** The column heads over the BP / Acc / PP columns of [MoveRow]; a screen adds it above its move list. [columns] as the rows'. */
+/**
+ * A move row's number column: 36dp up to the project's 1.3× text, then wider in step with the text, so "100" never breaks into "10"
+ * over "0" at 2× (the wave 2 large-text check).
+ */
+@Composable
+internal fun moveNumberCell(): Dp = 36.dp * maxOf(1f, LocalDensity.current.fontScale / 1.3f)
+
 @Composable
 fun MoveListHeader(modifier: Modifier = Modifier, columns: Int = 3) {
     val t = MaterialTheme.pokiType.caption
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    // Same 36dp columns and 4dp gaps as the rows, so the heads sit over their numbers.
+    // Same columns ([moveNumberCell]) and 4dp gaps as the rows, so the heads sit over their numbers.
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("BP", "Acc", "PP").take(columns.coerceIn(1, 3)).forEach { Text(it, Modifier.width(36.dp), style = t, color = ink, textAlign = TextAlign.End) }
+            listOf("BP", "Acc", "PP").take(columns.coerceIn(1, 3)).forEach { Text(it, Modifier.width(moveNumberCell()), style = t, color = ink, textAlign = TextAlign.End, maxLines = 1, softWrap = false) }
         }
     }
 }

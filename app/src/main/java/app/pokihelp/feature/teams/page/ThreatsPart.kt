@@ -54,11 +54,13 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
             checkCancel()
             val own = broughtField(data, m.threat.side, foe.threat.side, input.doubles)
             val honest = cache.pair(m.build, foe.slot, input.doubles) { judge(data, m.threat, foe.threat, own) }
-            val other = turnField(turn, input.doubles).let { t -> if (t.weather == own.weather && t.terrain == own.terrain) null else t }
+            // A teammate's Armor Tail (or theirs) changes the duel too, as turn 1's field does: it only adds a line.
+            val guards = input.doubles && (turn.guardFor(m.species.id, true) != null || turn.guardFor(foe.species.id, false) != null)
+            val other = turnField(turn, input.doubles).let { t -> if (t.weather == own.weather && t.terrain == own.terrain && !guards) null else t }
             Triple(m, honest, other?.let { f -> TurnDuel(cache.pair(m.build, foe.slot, input.doubles, turn) { judge(data, m.threat, foe.threat, f, turn) }.bout.matchup, f, own) })
         }
         val (m, best) = duels.minWith { x, y -> BEST_DUEL.compare(x.second, y.second) }.let { it.first to it.second }
-        ThreatRow(foe.key, foe.species, duels.count { it.second.bout.matchup == Matchup.WINS }, duelist(m.slot, m.species, best), turnNote(duels, turn, mine))
+        ThreatRow(foe.key, foe.species, duels.count { it.second.bout.matchup == Matchup.WINS }, duelist(m.slot, m.species, best), turnNote(duels, turn, mine, foe.species.id))
     }.sortedBy { it.level }, assumedAbilities(data, input.slots))
 }
 
@@ -66,16 +68,20 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
 /** A duel judged again in turn 1's [field], which differs from the pair's [own]. */
 private class TurnDuel(val matchup: Matchup, val field: Field, val own: Field)
 
-private fun turnNote(duels: List<Triple<Member, Judged, TurnDuel?>>, turn: TurnOne, mine: Set<String>): String? {
+private fun turnNote(duels: List<Triple<Member, Judged, TurnDuel?>>, turn: TurnOne, mine: Set<String>, foe: String): String? {
     fun flipped(win: Boolean) = duels.filter { (_, honest, t) -> t != null && (honest.bout.matchup == Matchup.WINS) != win && (t.matchup == Matchup.WINS) == win }
     val (win, who) = flipped(true).let { if (it.isNotEmpty()) true to it else false to flipped(false) }
     if (who.isEmpty()) return null
     val t = who.first().third!!
-    val what = turn.setters.filter { (_, w) -> t.field.weather != t.own.weather && w == weatherWord(t.field.weather) || t.field.terrain != t.own.terrain && w == terrainWord(t.field.terrain) }
+    val field = turn.setters.filter { (_, w) -> t.field.weather != t.own.weather && w == weatherWord(t.field.weather) || t.field.terrain != t.own.terrain && w == terrainWord(t.field.terrain) }
         .joinToString(" and ") { (sp, w) -> "${if (sp.id in mine) "your" else "their"} ${displayName(sp)}'s $w" }
+    // "with your Farigiraf's Armor Tail" when the guards beside the first of them and beside the foe are all that changed.
+    val guards = if (field.isNotEmpty()) "" else listOfNotNull(turn.guardFor(who.first().first.species.id, true), turn.guardFor(foe, false))
+        .joinToString(" and ") { g -> "${if (g.mine) "your" else "their"} ${displayName(g.species)}'s ${g.abilityName}" }
+    val what = listOfNotNull(field.ifEmpty { null }?.let { "in $it" }, guards.ifEmpty { null }?.let { "with $it" }).joinToString(" and ")
     if (what.isEmpty()) return null
     val names = who.map { displayName(it.first.species) }.distinct()
-    return "${names.joinToString(" and ")} ${if (names.size == 1) (if (win) "wins" else "loses") else (if (win) "win" else "lose")} in $what"
+    return "${names.joinToString(" and ")} ${if (names.size == 1) (if (win) "wins" else "loses") else (if (win) "win" else "lose")} $what"
 }
 
 private class Member(val slot: Int, val species: Species, val build: TeamSlot, val threat: Threat)

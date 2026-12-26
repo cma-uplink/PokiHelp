@@ -312,7 +312,8 @@ private fun TeamPage(
     }
     if (mascot != null) MascotRow(mascot.cue, mascot.state, Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, onSpotShown = mascot.onShown, content = header)
     else Row(Modifier.fillMaxWidth(), content = header)
-    BoxWithConstraints(Modifier.fillMaxWidth().pixelClickable(onClick = onOpen).clearAndSetSemantics { }) {
+    // A tap shortcut for sighted users only: cleared first, so TalkBack meets no unlabelled stop here ("Open team" below says it).
+    BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { }.pixelClickable(onClick = onOpen)) {
         val slot = teamSpriteDp(maxWidth.value).dp
         // Six reach both edges of the card.
         Row(Modifier.fillMaxWidth().heightIn(min = slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(6.dp)) {

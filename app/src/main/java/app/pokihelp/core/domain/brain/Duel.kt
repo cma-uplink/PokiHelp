@@ -1,7 +1,12 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
+import app.pokihelp.core.domain.damage.suckerPunchSure
 import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.pro.live.meanDamage
 import app.pokihelp.feature.calc.MAX_HITS
@@ -36,8 +41,11 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
     val d0 = a.drawback?.takeIf { hampered }
     val attacker = (if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker).let { if (d0?.halfAtkSpe == true) it.copy(abilityOn = true) else it }
     val power = d0?.duelPower ?: 1.0
+    // Sucker Punch counts only into a Pokémon that attacks every turn (suckerPunchSure): never a support or setup one.
+    val sucker = suckerPunchSure(b.coverage.count { it.id != FAKE_OUT }, b.status.count { it.id !in PROTECT_MOVES }, b.moves.any { it.id in SETUP_MOVES })
     var best: DuelHit? = null
     for (move in a.damaging) {
+        if (move.id in NEEDS_FOE_ATTACK && !sucker) continue
         // damageOf's own engine call, with both battlers built once per member instead of per move.
         val d = calcMoveDamage(attacker, b.defender, move, field, data.typeChart)
         if (d.effectiveness == 0.0) continue
@@ -47,7 +55,9 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         val hp = d.defenderHp
         var uses = ceil(hp / mean).toInt()
         if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / mean).toInt()
-        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, move.priority, d.minPercent * power, d.maxPercent * power)
+        // Fake Out works on the first turn out only: it counts when one use is enough.
+        if (move.id in FIRST_TURN_MOVES && uses > 1) continue
+        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power)
         val cur = best
         if (cur == null || (hit.uses ?: Int.MAX_VALUE) < (cur.uses ?: Int.MAX_VALUE) ||
             (hit.uses == cur.uses && (hit.mean > cur.mean || hit.mean == cur.mean && hit.moveId < cur.moveId))

@@ -64,9 +64,9 @@ object AbilityEffects {
 
     /** The partner's job of abilities that guard the ally (Doubles). */
     private val partnerEffects: Map<String, String> = mapOf(
-        "armortail" to "Blocks priority moves aimed at your side",
-        "queenlymajesty" to "Blocks priority moves aimed at your side",
-        "dazzling" to "Blocks priority moves aimed at your side",
+        "armortail" to "Blocks Fake Out and other priority moves aimed at your side",
+        "queenlymajesty" to "Blocks Fake Out and other priority moves aimed at your side",
+        "dazzling" to "Blocks Fake Out and other priority moves aimed at your side",
         "friendguard" to "Partner takes 25% less damage",
         "telepathy" to "Takes no damage from the partner's moves",
     )

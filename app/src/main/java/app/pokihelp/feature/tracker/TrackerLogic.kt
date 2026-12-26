@@ -7,6 +7,7 @@ import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.turnsLeft as fieldTurnsLeft
 import app.pokihelp.core.domain.pro.FieldState
 import app.pokihelp.core.domain.pro.MyMon
 import app.pokihelp.core.domain.pro.Observation
@@ -50,7 +51,7 @@ class TrackerRead(
     val history: List<GameSummary>, val gameStart: List<Int>, val speedEvidence: List<Boolean>,
 ) {
     fun fieldState(doubles: Boolean): FieldState = fieldStateOf(field, doubles)
-    fun turnsLeft(key: FieldKey): Int = field[key]?.let { key.turns - (turn - it.setTurn) } ?: 0
+    fun turnsLeft(key: FieldKey): Int = field[key]?.let { fieldTurnsLeft(key.turns, it.setTurn, turn) } ?: 0
 }
 
 fun positions(doubles: Boolean) = if (doubles) 2 else 1

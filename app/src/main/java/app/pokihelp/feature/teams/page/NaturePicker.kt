@@ -160,7 +160,7 @@ internal fun commonLineSize(texts: List<String>, maxSp: Float, floorSp: Float, s
 }
 
 @Composable
-private fun NaturePickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
+internal fun NaturePickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     Surface {
         val usage = SlotUsage(emptyList(), emptyList(), emptyList(), listOf(Nature.CAREFUL to 0.4), emptyList(), live = false, source = shortSource(usageSourceText("Smogon", previewUsageFormat)), pairingGuessed = false)
         Column(Modifier.height(520.dp)) {

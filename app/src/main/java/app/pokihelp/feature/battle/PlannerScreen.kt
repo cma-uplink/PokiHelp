@@ -52,6 +52,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import app.pokihelp.feature.teams.clipboardText
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -124,6 +127,8 @@ fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?, foe: String?
                     vm.onRestoreOpponents(before)
                 }
             }
+        }, onPasteFailed = {
+            scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(PASTE_NOTHING) }
         })
         PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
@@ -134,8 +139,12 @@ fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?, foe: String?
 fun PlannerContent(
     data: GameData, state: PlannerUiState, actions: PlannerActions, roster: List<Species>, modifier: Modifier = Modifier,
     onCleared: (before: List<TeamSlot>) -> Unit = {}, // after "Clear": what their team was, for Undo
+    onPasteFailed: () -> Unit = {}, // "Paste their team" found no Pokémon in the copied text
 ) {
     var picking by rememberSaveable { mutableIntStateOf(-1) }
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val pasteScope = rememberCoroutineScope()
     var loading by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
@@ -153,6 +162,16 @@ fun PlannerContent(
             } else null,
         ) {
             OpponentTiles(data, state.opponents, onPick = { picking = it }, onClear = actions::onClearOpponent)
+            // Wave 2: their six from team preview, a Showdown paste or a team code, in one tap.
+            PixelButton(
+                "Paste their team", {
+                    pasteScope.launch {
+                        val slots = theirTeamFromText(clipboardText(clipboard, context), data)
+                        if (slots.isEmpty()) onPasteFailed() else actions.onPaste(slots)
+                    }
+                },
+                Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Paste"),
+            )
         }
         // The meta team and where its builds come from sit under the card, not in it (frame 115).
         val source = LocalMetaSource.current
@@ -170,6 +189,7 @@ fun PlannerContent(
             val mine = sixSlots(team.slots)
             val view = remember(plan, mine) { planView(data, plan, mine) }
             BringCard(data, view, mine)
+            if (state.notes.isNotEmpty()) SectionCard("Battle notes") { ReasonList(state.notes, max = state.notes.size) }
             AnswersCard(data, plan, mine, state)
             // One of yours against one of theirs, square by square; hidden while there is no foe team. Under Trick Room when
             // the bring is built for it (a setter and slow partners), until the chip says otherwise.
