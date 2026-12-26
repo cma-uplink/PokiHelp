@@ -52,7 +52,6 @@ import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.blinkGapMs
 import app.pokihelp.core.designsystem.isLifecycleStarted
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
@@ -195,17 +194,6 @@ private fun MascotArt(state: MascotState, mood: BittoPose, size: Dp, setting: Ma
     val shown = actFrame ?: mascotFrameAt(mood, now - start, setting, reduced, rest)
     val resting = actFrame == null && !playing
     val up = rememberBobUp(resting && !reduced)
-    var blink by remember { mutableStateOf(false) }
-    val blinking = resting && !reduced && started && shown.pose.blinks
-    if (blinking) LaunchedEffect(shown.pose) {
-        blink = false // a blink cut off by a pose change or a stop must not leave the eyes shut
-        while (true) {
-            delay(blinkGapMs(Random.Default))
-            blink = true
-            delay(PokiMotion.blinkMs.toLong())
-            blink = false
-        }
-    }
     val hop = act == MascotAct.FLASH && !reduced
     val starColor = MaterialTheme.pokiColors.warning
     // Clipped, so the hop and bob never draw over text above the spot.
@@ -216,7 +204,7 @@ private fun MascotArt(state: MascotState, mood: BittoPose, size: Dp, setting: Ma
                 val lift = (if (hop) MASCOT_HOP_DP.dp.snapPx(density) else 0f) + (if (up.value) PokiMotion.bobDp.dp.snapPx(density) else 0f)
                 translationY = -lift
             },
-            shut = blink && blinking, frame = shown.frame,
+            frame = shown.frame,
         )
         if (act == MascotAct.DIZZY) Canvas(Modifier.size(size)) { drawStars(if (reduced) 0 else actFrame?.frame ?: 0, starColor) }
     }

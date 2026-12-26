@@ -5,7 +5,7 @@ import app.pokihelp.core.designsystem.KoBand
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.domain.brain.Grade
 
-/** How lively the mascot is: everything, blink and bob only (taps still work), or no corner spots. */
+/** How lively the mascot is: everything, a gentle bob only (taps still work), or no corner spots. */
 enum class MascotSetting {
     LIVELY, QUIET, OFF;
 

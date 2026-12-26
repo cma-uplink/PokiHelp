@@ -60,7 +60,7 @@ class TapCounter(val window: Long = 3000, val needed: Int = 7) {
     }
 }
 
-/** A short play a touch starts over the cue: a lantern flash on a tap, a happy loop on a long press, three dizzy loops on many taps. */
+/** A short play a touch starts over the cue: a startled hop on a tap, a happy loop on a long press, three dizzy loops on many taps. */
 enum class MascotAct(val pose: BittoPose, val durationMs: Long) {
     FLASH(BittoPose.Surprised, MASCOT_FRAME_MS),
     PET(BittoPose.Happy, BittoPose.Happy.frames * MASCOT_FRAME_MS),

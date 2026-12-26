@@ -82,7 +82,7 @@ internal const val THREATS_HANDLED = "Handled"
 internal const val THREATS_ONE = "1 answer"
 internal const val THREATS_NONE = "No answer"
 
-/** The Defense headline warns ("Open to …", Watch or Problem): the shared weak spot the mascot points its lantern at. */
+/** The Defense headline warns ("Open to …", Watch or Problem): the shared weak spot the mascot warns about. */
 fun bigWeakness(defense: DefensePart?): Boolean =
     defense != null && defenseHeadline(defense).tone.let { it == StatusTone.WARN || it == StatusTone.BAD }
 

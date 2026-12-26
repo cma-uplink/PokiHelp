@@ -279,7 +279,7 @@ internal const val DATA_STATUS_SUBTITLE = "What is live, what is saved, and how 
 /** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
 internal val mascotLabels = listOf("Lively", "Quiet", "Off")
 
-internal const val MASCOT_ROW_SUBTITLE = "Quiet: blinks only, tips on tap"
+internal const val MASCOT_ROW_SUBTITLE = "Quiet: still, tips on tap"
 
 /** B36: which wins, this or the top bar's pill (one line; the help says the rest). */
 internal const val DEFAULT_FORMAT_SUBTITLE = "The format the app opens in"

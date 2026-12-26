@@ -13,7 +13,7 @@ import org.junit.Test
 class AppIdentityTest {
     // Possessive, so a long line cannot overflow the stack.
     private val string = Regex(""""(?:[^"\\]++|\\.)*+"""")
-    private val name = Regex("(?<![A-Za-z])Wardeko(?![A-Za-z])")
+    private val name = Regex("(?<![A-Za-z])(?:Wardeko|Jushi)(?![A-Za-z])")
 
     private fun hardcoded(line: String) = string.findAll(line.substringBefore(" //")).any { name.containsMatchIn(it.value) } && !line.trimStart().startsWith("*")
     private val scanned = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "AppIdentity.kt" }
@@ -32,6 +32,7 @@ class AppIdentityTest {
         assertTrue(scanned.any { it.invariantSeparatorsPath.endsWith("core/designsystem/mascot/MascotLines.kt") })
         assertTrue(hardcoded("""        MascotMoment.HELLO to listOf("Hello, trainer.", "Wardeko's here. Ready to scout?"),"""))
         assertTrue(hardcoded("""            "Wardeko keeps a tip for every screen.","""))
+        assertTrue(hardcoded("""            "Jushi keeps a tip for every screen.","""))
         assertFalse(hardcoded("""        MascotMoment.HELLO to listOf("${'$'}{AppIdentity.MASCOT_NAME}'s here. Ready to scout?"),"""))
     }
 
