@@ -60,6 +60,8 @@ class ItemNaturePickerTest {
         val base = data.speciesById.getValue("incineroar").baseStats; val sp = Stats(32, 2, 0, 0, 32, 0)
         val from = statsAt50(base, sp, Nature.CAREFUL, 32); val to = statsAt50(base, sp, Nature.ADAMANT, 32)
         assertEquals(listOf(StatDelta(Stat.ATK, from.atk, to.atk), StatDelta(Stat.SPD, from.spd, to.spd)), natureDeltas(base, sp, Nature.CAREFUL, Nature.ADAMANT, 32))
+        // The new nature's own stats lead, so a cut-short line still shows them: Adamant to Hasty is Speed up, then Defense down.
+        assertEquals(listOf(Stat.SPE, Stat.DEF), natureDeltas(base, sp, Nature.ADAMANT, Nature.HASTY, 32).map { it.stat }.take(2))
         assertEquals("Atk ${from.atk} → ${to.atk}", deltaText(StatDelta(Stat.ATK, from.atk, to.atk)))
     }
 

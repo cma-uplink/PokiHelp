@@ -95,11 +95,15 @@ internal fun trickRoomMember(slots: List<TeamSlot>, form: Species, data: GameDat
 
 internal data class StatDelta(val stat: Stat, val from: Int, val to: Int)
 
-/** The stats whose level-50 value changes when [current] becomes [candidate], in stat order. */
+/**
+ * The stats whose level-50 value changes when [current] becomes [candidate]: the candidate's raised stat first, then its lowered
+ * one, then the rest in stat order, so a line cut short by the row's width still shows what the new nature is for.
+ */
 internal fun natureDeltas(base: Stats, sp: Stats, current: Nature, candidate: Nature, maxSpPerStat: Int): List<StatDelta> {
     val a = statsAt50(base, sp, current, maxSpPerStat)
     val b = statsAt50(base, sp, candidate, maxSpPerStat)
-    return Stat.entries.filter { a[it] != b[it] }.map { StatDelta(it, a[it], b[it]) }
+    val order = listOfNotNull(candidate.plus, candidate.minus) + Stat.entries
+    return order.distinct().filter { a[it] != b[it] }.map { StatDelta(it, a[it], b[it]) }
 }
 
 internal fun deltaText(d: StatDelta): String = "${d.stat.short} ${d.from} → ${d.to}"
