@@ -178,6 +178,9 @@ internal fun SideSwitch(
     }
 }
 
+/** The swap button's word shows up to 1.5× text; past that it no longer fits the 48 dp column. */
+internal fun swapWordShown(fontScale: Float): Boolean = fontScale <= 1.5f
+
 /** B14: a sideways ⇄ (the swap glyph turned a quarter) over the word "Swap", in the 48dp column between the tiles. */
 @Composable
 private fun SideSwapButton(enabled: Boolean, onSwap: () -> Unit) {
@@ -190,7 +193,9 @@ private fun SideSwapButton(enabled: Boolean, onSwap: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         PixelIcon(PixelIcons.swap, null, Modifier.rotate(90f), tint = ink)
-        Text("Swap", style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1, softWrap = false)
+        // The column stays 48 dp so the tiles keep their width; at very large text the word would spill onto the defender tile,
+        // so the glyph stands alone there (the button still says "Swap attacker and defender").
+        if (swapWordShown(LocalDensity.current.fontScale)) Text("Swap", style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1, softWrap = false)
     }
 }
 

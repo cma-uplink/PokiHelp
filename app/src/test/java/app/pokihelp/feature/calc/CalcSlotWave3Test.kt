@@ -90,6 +90,9 @@ class CalcSlotWave3Test {
         assertEquals("Editing", SIDE_EDITING)
         // Follow-up: the other tile says "Tap to edit" under its name, one line in the body face; the open one says nothing.
         assertEquals("Tap to edit", SIDE_HINT)
+        // At 2x text the swap word would spill onto the defender tile: the glyph stands alone.
+        assertTrue(swapWordShown(1.3f))
+        assertFalse(swapWordShown(2f))
         assertTrue("if (!selected) FitText(SIDE_HINT, MaterialTheme.pokiType.body, color = hintInk)" in sw)
     }
 
