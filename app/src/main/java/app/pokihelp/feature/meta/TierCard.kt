@@ -191,8 +191,9 @@ fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
         val box = CardRect(s.MARGIN, y, s.WIDTH - 2 * s.MARGIN, 2 * pin + maxOf(s.TILE, gridH))
         ops += CardOp.Box(box, panelFill.toArgb(), pal.edge.toArgb(), s.BORDER, s.SHADOW, pal.shadow.toArgb())
         val letter = CardRect(box.x + pin, box.y + pin, s.TILE, s.TILE)
-        ops += CardOp.Box(letter, pal.header.toArgb(), pal.edge.toArgb(), s.FRAME)
-        text(t.name, letter.x + (s.TILE - ceil(measure(t.name, CardText.Title)).toInt()) / 2, letter.y + (s.TILE - CardText.Title.lineHeight) / 2, CardText.Title, pal.headerText)
+        val swatch = tierSwatch(t.name, input.dark) // the same graded ramp as the app's tier letters
+        ops += CardOp.Box(letter, swatch.fill.toArgb(), pal.edge.toArgb(), s.FRAME)
+        text(t.name, letter.x + (s.TILE - ceil(measure(t.name, CardText.Title)).toInt()) / 2, letter.y + (s.TILE - CardText.Title.lineHeight) / 2, CardText.Title, swatch.ink)
         t.members.forEachIndexed { i, m ->
             val r = CardRect(spriteX + (i % perRow) * (s.TILE + s.TILE_GAP), box.y + pin + (i / perRow) * (s.TILE + s.TILE_GAP), s.TILE, s.TILE)
             val fill = spriteFrameFill(m.type, input.dark)

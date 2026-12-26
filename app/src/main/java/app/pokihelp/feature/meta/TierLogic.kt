@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.UsageFormat
@@ -13,6 +14,38 @@ import java.util.Locale
 val USAGE_VIEWS = listOf("List", "Tiers")
 const val TIERS_HEADING = "Tiers by usage rank"
 const val SHARE_TIERS = "Share tiers"
+/** UI wave B32: the Tiers view's switch for names under the sprites. */
+const val TIER_NAMES_CHIP = "Names"
+
+/** A tier letter's tile: [fill] behind the letter and [ink] for it. */
+data class TierSwatch(val fill: Color, val ink: Color)
+
+/**
+ * UI wave A1: the tier letters as a graded ramp instead of four golds. S is ink on light gold, A teal, B slate, C sand and D
+ * the plain card, so the colour steps down with the tier while the letter still says it. Every pair keeps 4.5:1.
+ */
+fun tierSwatch(name: String, dark: Boolean): TierSwatch = if (dark) when (name) {
+    "S" -> TierSwatch(Color(0xFFFFE38A), Color(0xFF1C1405))
+    "A" -> TierSwatch(Color(0xFF6EDAFF), Color(0xFF04212C))
+    "B" -> TierSwatch(Color(0xFF9AA6BD), Color(0xFF0C0D26))
+    "C" -> TierSwatch(Color(0xFF5B5240), Color(0xFFF6EEDA))
+    else -> TierSwatch(Color(0xFF1A1D40), Color(0xFFCACDEB))
+} else when (name) {
+    "S" -> TierSwatch(Color(0xFFFFE38A), Color(0xFF2A1F35))
+    "A" -> TierSwatch(Color(0xFF00617F), Color(0xFFFFF9EC))
+    "B" -> TierSwatch(Color(0xFF4E5B6E), Color(0xFFFFF9EC))
+    "C" -> TierSwatch(Color(0xFFE0D2B4), Color(0xFF2A1F35))
+    else -> TierSwatch(Color(0xFFFFFDF7), Color(0xFF5A4C62))
+}
+
+/**
+ * How many sprite columns a tier row [roomDp] wide gets: 6 (5 with names under them), fewer when a tile would be under [minTileDp]
+ * (a 40 dp sprite and a little air; a 360 dp phone still gets 6).
+ */
+fun tierColumns(roomDp: Float, names: Boolean, minTileDp: Float = 42f, gapDp: Float = 4f): Int {
+    val most = if (names) 5 else 6
+    return (most downTo 1).firstOrNull { n -> (roomDp - gapDp * (n - 1)) / n >= minTileDp } ?: 1
+}
 
 /** One tier of the Usage list: its letter and its rows in rank order. */
 data class Tier(val name: String, val rows: List<UsageRow>)
