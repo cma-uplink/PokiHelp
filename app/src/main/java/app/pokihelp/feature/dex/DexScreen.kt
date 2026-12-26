@@ -2,7 +2,7 @@ package app.pokihelp.feature.dex
 
 import app.pokihelp.ui.openBesideMark
 import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.feature.datastatus.StatusMark
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
@@ -277,7 +277,7 @@ fun DexContent(
                         DexControlRow(
                             f, filterCount, onQuery, onSearchUsed, focus, { focused = it },
                             onSort = { sheet = FilterKind.SORT }, onFilters = { sheet = if (pokemonTab) FilterKind.ALL else FilterKind.MOVE_FILTERS },
-                            onShowForms = onShowForms, onColumn = { sheet = FilterKind.COLUMN }, // B5 and B6 join the one control row (wave 3 item 13)
+                            onShowForms = onShowForms, // B5 joins the one control row (wave 3 item 13); B6's column is in the Sort sheet
                         )
                         // Only while typing: a field left focused after the keyboard closed must not keep pushing the list down.
                         if (pokemonTab && focused && imeOpen && f.query.isEmpty()) {
@@ -336,8 +336,13 @@ fun DexContent(
     val onRemoveFilter: (QueryFilter) -> Unit = { onQuery(removeToken(f.query, it)) }
     fun clearGroup(g: FilterGroup): () -> Unit = { onQuery(clearFilterGroup(f.query, g, data)) }
     when (sheet) {
-        FilterKind.SORT -> PickSheet("Sort by", DexOrder.entries.map { it to it.spoken }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
-        FilterKind.COLUMN -> PickSheet("Right column shows", DexColumn.entries.map { it to it.spoken }, { it == f.column }, { sheet = null }, single = true) { onColumn(it); sheet = null }
+        FilterKind.SORT -> if (pokemonTab) PickSheet(
+            listOf(
+                PickGroup("Sort by", DexOrder.entries.map { it to it.spoken }, { it == f.sort }) { onSort(it); sheet = null },
+                PickGroup(COLUMN_SHEET_TITLE, DexColumn.entries.map { it to it.spoken }, { it == f.column }) { onColumn(it); sheet = null },
+            ),
+            { sheet = null },
+        ) else PickSheet("Sort by", DexOrder.entries.map { it to it.spoken }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
         FilterKind.CATEGORY -> PickSheet("Move category", CATEGORIES.map { it to it }, { it in f.categories }, { sheet = null }, onPick = onCategory)
         FilterKind.KIND -> {
             val chips = remember(data, f.moveTypes, f.categories, f.kinds, doubles) { kindChips(filterMoves(data.moves, DexFilters(moveTypes = f.moveTypes, categories = f.categories)), f.kinds, doubles) }
@@ -378,10 +383,11 @@ fun DexContent(
 }
 
 /** Which chip-bar picker is open. */
-private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, KIND, ALL, MOVE_FILTERS, COLUMN }
+private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, KIND, ALL, MOVE_FILTERS }
 
-/** B6: the right column's chip label, "Column: BST". */
-internal fun columnChipText(column: DexColumn): String = "Column: ${column.head}"
+/** Wave 3 follow-up: the Pokémon list's Sort sheet also picks what the right column shows (it was its own button). */
+internal const val COLUMN_SHEET_TITLE = "Right column shows"
+
 
 /** The usage ranks' source under the list, or a plain note when the format has no usage list yet. */
 @Composable
@@ -404,13 +410,27 @@ internal fun ButtonPair(modifier: Modifier, buttons: @Composable RowScope.(Modif
 /** A short list of choices as full-width chips, the chosen ones gold with a check. The caller decides when it closes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T) -> Boolean, onDismiss: () -> Unit, single: Boolean = false, onPick: (T) -> Unit) = PixelBottomSheet(onDismiss) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-        Text(title, Modifier.semantics { heading() }.padding(bottom = Rhythm.header), style = MaterialTheme.pokiType.title)
-        LabelGroup(options.map { it.second }) {
-            options.forEach { (value, label) ->
-                PixelFilterChip(label, on(value), { onPick(value) }, Modifier.fillMaxWidth(), role = if (single) Role.RadioButton else Role.Checkbox)
-            }
+internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T) -> Boolean, onDismiss: () -> Unit, single: Boolean = false, onPick: (T) -> Unit) =
+    PickSheet(listOf(PickGroup(title, options, on, single, onPick)), onDismiss)
+
+/** One titled set of choices in a [PickSheet]: [single] ones are radio buttons, else checkboxes. */
+internal class PickGroup<T>(val title: String, val options: List<Pair<T, String>>, val on: (T) -> Boolean, val single: Boolean = true, val onPick: (T) -> Unit)
+
+/** A sheet of one or more [PickGroup]s, each under its own title (the Pokémon list's Sort sheet holds Sort by and the column). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PickSheet(groups: List<PickGroup<*>>, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        groups.forEach { g -> PickGroupBody(g) }
+    }
+}
+
+@Composable
+private fun <T> PickGroupBody(g: PickGroup<T>) = Column {
+    Text(g.title, Modifier.semantics { heading() }.padding(bottom = Rhythm.header), style = MaterialTheme.pokiType.title)
+    LabelGroup(g.options.map { it.second }) {
+        g.options.forEach { (value, label) ->
+            PixelFilterChip(label, g.on(value), { g.onPick(value) }, Modifier.fillMaxWidth(), role = if (g.single) Role.RadioButton else Role.Checkbox)
         }
     }
 }
