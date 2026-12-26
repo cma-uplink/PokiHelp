@@ -194,9 +194,14 @@ fun SettingsContent(
         } }
         item {
             SettingsGroup("Appearance", IconMeaning.Appearance, wide) {
+                // B36: Pro mode changes every screen, so it leads the group.
+                if (PRO_MODE_READY) {
+                    SwitchSettingRow("Pro mode", "Denser screens with more numbers. Text and buttons keep their size.", proMode, onProMode)
+                    PixelDivider()
+                }
                 ChoiceSettingRow("Theme", themeLabels, theme.ordinal, { onTheme(ThemeMode.entries[it]) })
                 PixelDivider()
-                ChoiceSettingRow("Default format", listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) })
+                ChoiceSettingRow("Default format", listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) }, subtitle = DEFAULT_FORMAT_SUBTITLE)
                 PixelDivider()
                 SwitchSettingRow("Reduce motion", "Off: animations on. On: no bobbing, count-up or slides", reducedMotion, onReducedMotion)
                 PixelDivider()
@@ -207,10 +212,6 @@ fun SettingsContent(
                 ChoiceSettingRow("Mascot", mascotLabels, mascot.ordinal, { onMascot(MascotSetting.entries[it]) }, subtitle = MASCOT_ROW_SUBTITLE)
                 PixelDivider()
                 OfflinePicturesRow(pictures, onDownloadPictures, onStopPictures)
-                if (PRO_MODE_READY) {
-                    PixelDivider()
-                    SwitchSettingRow("Pro mode", "Denser screens with more numbers. Text and buttons keep their size.", proMode, onProMode)
-                }
             }
         }
         item {
@@ -263,6 +264,9 @@ internal val mascotLabels = listOf("Lively", "Quiet", "Off")
 
 internal const val MASCOT_ROW_SUBTITLE = "Quiet: blinks only, tips on tap"
 
+/** B36: which wins, this or the top bar's pill. */
+internal const val DEFAULT_FORMAT_SUBTITLE = "Used when the app opens. Change any time from the pill at the top."
+
 /**
  * Status as an icon plus words. While pictures are still to come, the bar, the progress line (one line: it shrinks, then ends
  * in an ellipsis), the time left or "Waiting for Wi-Fi" and the note sit under the title at the card's full width. The note
@@ -284,6 +288,17 @@ private fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit, on
         }
     }
     val progress = status.progress
+    // B36: with the pixel sprites saved, the status is one line and the large pictures get their own row: "Large pictures · 16 MB" and Download.
+    val large = status.large
+    if (large != null && progress == null) {
+        ActionSettingRow("Offline pictures", null, null, status = { Status() })
+        ActionSettingRow(
+            large, null,
+            if (status.canStop) SettingButton("Stop", onStop, spokenText = "Stop downloading pictures")
+            else SettingButton("Download", onDownload, spokenText = "Download the large pictures"),
+        )
+        return
+    }
     ActionSettingRow(
         "Offline pictures", null,
         when {
