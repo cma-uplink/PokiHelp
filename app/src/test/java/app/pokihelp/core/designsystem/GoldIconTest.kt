@@ -20,10 +20,20 @@ class GoldIconTest {
         assertTrue(contrast(WardekoIcons.palette(IconColouring.Dark).getValue('o'), gold) < 3.0) // why gold can't take the dark one
     }
 
-    @Test fun theShinyTogglesSayWhenTheyAreGold() {
+    /** UI audit A1: the selection fill is the inverse surface, so an icon on it takes the other theme's colouring. */
+    @Test fun anIconOnTheSelectionTakesTheOtherColouring() {
+        assertTrue(iconColouringDark(darkTheme = false, onGold = false, onSelection = true))
+        assertFalse(iconColouringDark(darkTheme = true, onGold = false, onSelection = true))
+        val dayInk = selectionLook(PokiLightColors).fill
+        val nightCream = selectionLook(PokiDarkColors).fill
+        assertTrue(contrast(WardekoIcons.palette(IconColouring.Dark).getValue('o'), dayInk) >= 3.0)
+        assertTrue(contrast(WardekoIcons.palette(IconColouring.Light).getValue('o'), nightCream) >= 3.0)
+    }
+
+    @Test fun theShinyTogglesSayWhenTheyAreSelected() {
         fun src(f: String) = File("src/main/java/app/pokihelp/$f").readText()
-        // Phase 3 moved the toggle into the pinned header: the compact icon button and the full header's chip are both gold when on.
-        assertEquals(2, Regex(Regex.escape("appIconVector(IconMeaning.Shiny, onGold = shinyOn)")).findAll(src("feature/teams/page/SheetHeader.kt")).count())
-        assertTrue("appIconVector(IconMeaning.Shiny, onGold = entry.shiny)" in src("feature/collection/CollectionScreen.kt"))
+        // The compact header toggle and the full header's chip are both the selection ink when on (A1), and so is My Pokémon's toggle.
+        assertEquals(2, Regex(Regex.escape("appIconVector(IconMeaning.Shiny, onSelection = shinyOn)")).findAll(src("feature/teams/page/SheetHeader.kt")).count())
+        assertTrue("appIconVector(IconMeaning.Shiny, onSelection = entry.shiny)" in src("feature/collection/CollectionScreen.kt"))
     }
 }

@@ -8,7 +8,9 @@ import app.pokihelp.core.data.editedStamps
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.bestSixInfoLine
-import app.pokihelp.feature.teams.brainui.shortReason
+import app.pokihelp.core.domain.brain.fixedLine
+import app.pokihelp.core.domain.brain.isFixedLine
+import app.pokihelp.core.domain.brain.levelLine
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -88,13 +90,20 @@ class UxTeamsListWaveTest {
         assertEquals("Checked 9,000 teams · stopped at 2.0 s · none owned", bestSixInfoLine(9000, 6, "2.0"))
     }
 
+    /** B31/A8: the score diff words Best 6 (and Build around, Check gaps, history) reasons short and plain. */
     @Test fun bestSixReasonsAreShort() {
-        assertEquals("Answers Basculegion-M", shortReason("No answer to Basculegion-M → One answer to Basculegion-M: Salamence"))
-        assertEquals("Answers Garchomp", shortReason("One answer to Garchomp → Handled: Garchomp (2)"))
-        assertEquals("Adds Fake Out", shortReason("No Fake Out → fixed"))
-        assertEquals("Adds speed control", shortReason("No speed control → fixed"))
-        assertEquals("Fixes the Dragon weak spot", shortReason("Dragon: 1 weak → fixed"))
-        assertEquals("Ground: 2 weak · 1 immune", shortReason("Ground: 2 weak · 1 immune"))
-        assertEquals("Only one way to control speed → fixed", shortReason("Only one way to control speed → fixed"))
+        assertEquals("Answers Basculegion-M", fixedLine("threat:basculegionm:0", "No answer to Basculegion-M"))
+        assertEquals("Answers Garchomp", fixedLine("threat:garchomp:1", "One answer to Garchomp: Salamence"))
+        assertEquals("Answers Basculegion-M", levelLine("threat:basculegionm:1", "No answer to Basculegion-M", "One answer to Basculegion-M: Salamence", better = true))
+        assertEquals("Adds Fake Out", fixedLine("fakeout:none", "No Fake Out"))
+        assertEquals("Adds speed control", fixedLine("speed:fast", "No speed control, but 3 fast members"))
+        assertEquals("Fixes: Poison weakness", fixedLine("weak:Poison:1.0", "Poison: 1 weak"))
+        assertEquals("Fixes: only one speed control", fixedLine("speed:partial:50", "Only one way to control speed"))
+        assertEquals("Fixes: only one spread move", fixedLine("spread:1", "Only one spread move: Electroweb (Regieleki)"))
+        assertEquals("Ground: 3\u00A0weak now (was 2)", levelLine("weak:Ground:3.0", "Ground: 2 weak, 1 resist, 1 immune", "Ground: 3 weak, 1 resist, 1 immune", better = false))
+        assertEquals("Ice: 2\u00A0resist now (was 1)", levelLine("weak:Ice:1.0", "Ice: 3 weak, 1 resist", "Ice: 3 weak, 2 resist", better = true))
+        assertEquals("Now: only 3 of 4 can Protect", levelLine("protect:3/4", "Only 2 of 4 can Protect", "Only 3 of 4 can Protect", better = true))
+        for (line in listOf("Adds Fake Out", "Fixes: Poison weakness", "Answers Garchomp")) assertTrue(isFixedLine(line))
+        assertTrue(!isFixedLine("Ground: 3\u00A0weak now (was 2)"))
     }
 }

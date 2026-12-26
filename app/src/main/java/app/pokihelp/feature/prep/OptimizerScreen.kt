@@ -21,7 +21,8 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.feature.calc.FitText
 import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.components.SelectedEdge
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -468,11 +469,12 @@ internal fun threatGridColumns(availableDp: Float, longestWordDp: Float, gapDp: 
 /** The hits and roll controls share a row when each gets about 150dp at the current text scale. */
 internal fun twoChoicesShareRow(widthDp: Float, fontScale: Float): Boolean = widthDp / fontScale >= 300f
 
-/** The top threats as sprite tiles, three or two to a row; the picked one is gold with the selection edge. Outspeed adds each one's Speed under its name. */
+/** The top threats as sprite tiles, three or two to a row; the picked one is the selection ink with its notch (A1). Outspeed adds each one's Speed under its name. */
 @Composable
 private fun ThreatGrid(data: GameData, threats: List<ThreatSet>, selected: String?, speed: ((ThreatSet) -> Int?)?, onPick: (String) -> Unit) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     val tileStyle = t.caption.copy(fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -493,8 +495,8 @@ private fun ThreatGrid(data: GameData, threats: List<ThreatSet>, selected: Strin
                         val species = battleSpecies(data, th.slot)
                         PixelSurface(
                             Modifier.weight(1f).semantics { this.selected = on; contentDescription = if (sp != null) "${th.label} $sp" else th.label },
-                            shape = PixelShapes.c4, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-                            contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = { onPick(th.mon.id) },
+                            shape = PixelShapes.c4, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill,
+                            contentColor = if (on) pick.content else c.onSurface, shadow = 2.dp, onClick = { onPick(th.mon.id) },
                             role = Role.RadioButton, tileHeight = 48.dp,
                         ) {
                             Row(
@@ -507,10 +509,10 @@ private fun ThreatGrid(data: GameData, threats: List<ThreatSet>, selected: Strin
                                 Column(Modifier.weight(1f)) {
                                     // A single long word stays whole: it shrinks to the floor, then ends in an ellipsis.
                                     if (' ' in th.label) Text(th.label, style = tileStyle) else FitText(th.label, tileStyle)
-                                    if (sp != null) Text(sp.toString(), style = t.numberDense, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant)
+                                    if (sp != null) Text(sp.toString(), style = t.numberDense, color = if (on) pick.content else c.onSurfaceVariant)
                                 }
                             }
-                            if (on) SelectedEdge(PixelShapes.c4)
+                            if (on) SelectedNotch(pick.notch)
                         }
                     }
                     repeat(cols - rowThreats.size) { Spacer(Modifier.weight(1f)) }

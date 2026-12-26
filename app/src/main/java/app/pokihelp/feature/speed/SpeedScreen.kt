@@ -49,7 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
-import app.pokihelp.core.designsystem.components.SelectedEdge
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -345,13 +346,14 @@ private fun GroupLabel(text: String) =
 @Composable
 private fun ModifiersButton(summary: String, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     val on = summary != "None"
     PixelSurface(
-        modifier.semantics { contentDescription = "Modifiers: $summary. Change" }, shape = PixelShapes.c4, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
+        modifier.semantics { contentDescription = "Modifiers: $summary. Change" }, shape = PixelShapes.c4, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (on) pick.content else c.onSurface, shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
-        // Gold only while a modifier is on (selection), with the ink edge so it is not colour alone.
-        if (on) SelectedEdge(PixelShapes.c4)
+        // UI audit A1: while a modifier is on it is the selection ink with its corner notch (not colour alone); gold is the primary button only.
+        if (on) SelectedNotch(pick.notch)
         Row(
             Modifier.align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,

@@ -49,6 +49,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.FIXES_PER_GAP
+import app.pokihelp.core.domain.brain.isFixedLine
 import app.pokihelp.core.domain.brain.GAP_BUDGET_MS
 import app.pokihelp.core.domain.brain.GAP_TOTAL_MS
 import app.pokihelp.core.domain.brain.GapFix
@@ -207,10 +208,10 @@ internal fun alsoFixes(fix: GapFix, report: GapReport, gap: TeamGap): List<Strin
 internal fun alsoFixesLine(names: List<String>): String? = names.takeIf { it.isNotEmpty() }?.let { "Also fixes: ${it.joinToString(", ")}" }
 
 /**
- * A fix's why, unless it only says the gap is fixed ("No Fake Out → fixed"), which the gap's own title above it already says. The
- * expanded row shows it.
+ * A fix's why, unless it only says the gap is fixed ("Adds Fake Out", "Fixes: Poison weakness"), which the gap's own title above
+ * it already says. The expanded row shows it.
  */
-internal fun shownWhy(fix: GapFix): String? = fix.why.takeUnless { it.isBlank() || it.endsWith("→ fixed") }
+internal fun shownWhy(fix: GapFix): String? = fix.why.takeUnless { it.isBlank() || isFixedLine(it) }
 
 /**
  * The gaps as the sheet shows them (B30, A8): each gap's fixes best first; a finished gap whose only fix is one shown under another

@@ -223,7 +223,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
 
 @Composable
 private fun MoveFilterChip(label: String, onRemove: () -> Unit) =
-    PixelFilterChip(label, true, onRemove, Modifier.asButton("$label filter. Remove", onRemove), leading = { PixelIcon(PixelIcons.cross, null) })
+    PixelFilterChip(label, true, onRemove, Modifier.asButton("$label filter. Remove", onRemove), leading = { PixelIcon(PixelIcons.close, null) })
 
 /**
  * The Ability section (D9, in Stats), the team slot editor's look: a divider, the label, each Mega's fixed ability as one line

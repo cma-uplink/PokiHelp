@@ -14,7 +14,7 @@ class TypeChartStillPlacedTest {
     @Test fun everythingTheLookupShowedIsStillPlaced() {
         for (piece in listOf("HelpInTopBar(TypeChartHelp)", "SegmentedControl(", "Damage taken by", "Damage dealt by",
             "Pick one or two types to see what hurts them.", "Pick a type to see what it hits hard.", "Pick up to 2 defending types",
-            "Pick the attacking type", "CheckBadge()", "SelectedEdge(", "MultiplierBadge(", "groupsShowSymbols("))
+            "Pick the attacking type", "CheckBadge()", "MaterialTheme.selection.fill", "MultiplierBadge(", "groupsShowSymbols("))
             assertTrue("TypeChartScreen lost $piece", piece in src)
     }
 

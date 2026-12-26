@@ -379,7 +379,7 @@ private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too 
 /** An active filter, removed by a tap: a cross and its name. */
 @Composable
 private fun RemovableChip(label: String, onRemove: () -> Unit) =
-    PixelFilterChip(label, false, onRemove, Modifier.asButton("Remove filter: $label", onRemove), leading = { PixelIcon(PixelIcons.cross, null) })
+    PixelFilterChip(label, false, onRemove, Modifier.asButton("Remove filter: $label", onRemove), leading = { PixelIcon(PixelIcons.close, null) })
 
 /** "Order", the current order as a 48 dp button that opens the list of orders, and what the number at the end of each row is. */
 @Composable

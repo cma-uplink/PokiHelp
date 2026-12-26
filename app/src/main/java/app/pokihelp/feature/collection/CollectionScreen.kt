@@ -214,7 +214,7 @@ private fun EntrySheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, shiny = entry.shiny, contentDescription = null)
                     Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
-                    PixelIconButton(appIconVector(IconMeaning.Shiny, onGold = entry.shiny), "Shiny", { onShiny(!entry.shiny) }, selected = entry.shiny)
+                    PixelIconButton(appIconVector(IconMeaning.Shiny, onSelection = entry.shiny), "Shiny", { onShiny(!entry.shiny) }, selected = entry.shiny)
                 }
                 if (entry.builds.isEmpty()) Text("No build yet. A build is a saved set: moves, item, nature and Stat Points.", Modifier.padding(top = Spacing.sm), style = MaterialTheme.pokiType.body)
             }

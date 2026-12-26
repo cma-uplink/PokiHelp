@@ -81,7 +81,8 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.components.CheckBadge
-import app.pokihelp.core.designsystem.components.SelectedEdge
+import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.selection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import app.pokihelp.core.designsystem.components.CardKind
@@ -241,7 +242,8 @@ private fun TypeTile(type: String, on: Boolean, single: Boolean, stacked: Boolea
             }
         }
         if (on) {
-            SelectedEdge(PixelShapes.c4)
+            // UI audit A1: the type keeps its own colour; the chosen tile gets the selection ink edge and check, never gold.
+            Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.selection.fill, shape = PixelShapes.c4))
             CheckBadge()
         }
     }
@@ -362,13 +364,13 @@ private fun Modifier.tableEdge(color: Color, top: Boolean, bottom: Boolean): Mod
     if (bottom) drawRect(color, Offset(0f, size.height - w), Size(size.width, w))
 }
 
-/** A type-coloured axis label: the type's symbol, its full name spoken; a primary frame while its row or column is traced. */
+/** A type-coloured axis label: the type's symbol, its full name spoken; a selection-ink frame while its row or column is traced. */
 @Composable
 private fun AxisTile(type: String, role: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tc = LocalPokiTypeColors.current[type]
     val fire = rememberFeedback()
     Box(
-        modifier.background(tc.chip).then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
+        modifier.background(tc.chip).then(if (on) Modifier.border(2.dp, MaterialTheme.selection.fill) else Modifier)
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { fire(Feedback.Select); onClick() }
             .semantics { contentDescription = "$type $role"; selected = on },
         contentAlignment = Alignment.Center,
@@ -394,7 +396,7 @@ private fun Cell(m: Double, dim: Boolean, picked: Boolean, modifier: Modifier, o
                 drawRect(line, Offset(if (rtl) 0f else size.width - w, 0f), Size(w, size.height))
                 drawRect(line, Offset(0f, size.height - w), Size(size.width, w))
             }
-            .then(if (picked) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
+            .then(if (picked) Modifier.border(2.dp, MaterialTheme.selection.fill) else Modifier)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

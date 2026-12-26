@@ -27,7 +27,8 @@ import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.slabRampFor
-import app.pokihelp.core.designsystem.components.SelectedEdge
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pokiType
 
@@ -43,11 +44,12 @@ internal fun hintFits(remainingPx: Int, hintPx: Int): Boolean = remainingPx >= h
 /**
  * The stats in one line (min 52dp, 12dp sides, no track box). When [statCellsFit] the cells share the width equally (48dp at
  * least); otherwise they are fixed 48dp cells that scroll sideways, keeping the selected one in view. The selected cell is a
- * raised gold c4 slab (40dp) with the ink edge.
+ * raised c4 slab (40dp) in the selection ink with its corner notch (UI audit A1).
  */
 @Composable
 internal fun StatPicker(labels: List<String>, spoken: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     val scroll = rememberScrollState()
     val cellPx = with(LocalDensity.current) { STAT_CELL.roundToPx() }
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -61,13 +63,14 @@ internal fun StatPicker(labels: List<String>, spoken: List<String>, selected: In
                 val cell = if (share) Modifier.weight(1f).widthIn(min = STAT_CELL) else Modifier.width(STAT_CELL)
                 // The row's 52dp minimum is each cell's own minimum, never a fillMaxHeight of the scrolling page.
                 Box(cell.heightIn(min = 52.dp).selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }), contentAlignment = Alignment.Center) {
+                    // UI audit A1: the chosen stat is the selection ink with its corner notch, not gold.
                     if (on) Box(
                         Modifier.matchParentSize().padding(vertical = 6.dp, horizontal = 2.dp).pixelSurface(
-                            shape = PixelShapes.c4, fill = c.primaryContainer, borderColor = c.outline,
-                            depth = depthForShadow(2.dp), ramp = slabRampFor(c.primaryContainer),
+                            shape = PixelShapes.c4, fill = pick.fill, borderColor = c.outline,
+                            depth = depthForShadow(2.dp), ramp = slabRampFor(pick.fill),
                         ),
-                    ) { SelectedEdge(PixelShapes.c4) }
-                    PixelText(label, style = MaterialTheme.pokiType.tag, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = spoken[i])
+                    ) { SelectedNotch(pick.notch) }
+                    PixelText(label, style = MaterialTheme.pokiType.tag, color = if (on) pick.content else c.onSurfaceVariant, spokenText = spoken[i])
                 }
             }
         }
