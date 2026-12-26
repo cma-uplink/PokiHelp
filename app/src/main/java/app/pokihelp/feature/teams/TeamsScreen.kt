@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.ui.openBesideMark
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.ResultKind
 import androidx.compose.foundation.layout.Box
@@ -75,6 +76,7 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.MoreAction
 import app.pokihelp.core.designsystem.components.MoreInTopBar
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -285,14 +287,15 @@ fun TeamsContent(
     // One row at every size: the primary action, one more, and the rest behind one menu. With no team yet that one is Paste
     // (the empty state talks about it) and Best 6 leads the menu; after that it is Best 6.
     val none = items.isEmpty()
-    val menu = teamsMenu(onOpenBestSix.takeIf { none }, onImport.takeUnless { none && onOpenBestSix != null }, onScan, onOpenCollection, onBackup, onRestore)
+    val menu = teamsMenu(onOpenBestSix.takeIf { none }, onImport.takeUnless { none }, onScan, onOpenCollection, onBackup, onRestore)
     val actions: @Composable () -> Unit = {
         // Equal halves with one explicit minimum height: no intrinsic measuring (PixelButton holds a BoxWithConstraints).
         Row(Modifier.widthIn(max = ACTIONS_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             PixelButton("New team", onNew, Modifier.weight(1f).heightIn(min = 48.dp), icon = PixelIcons.plus, shorter = listOf("New"))
-            onOpenBestSix?.let { best ->
-                if (none) PixelButton("Paste", onImport, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-                else PixelButton(
+            // Wave 3 item 14: the empty state talks about pasting, so Paste is always beside New team there.
+            if (none) PixelButton("Paste", onImport, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
+            else onOpenBestSix?.let { best ->
+                PixelButton(
                     AUTO_BUILD, best, Modifier.weight(1f).heightIn(min = 48.dp), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix),
                     shorter = listOf("Auto-build", "Best 6"), spokenText = "Auto-build the best 6",
                 )
@@ -322,7 +325,7 @@ fun TeamsContent(
     }
     // Icon + words: some saved teams were written by another app version; they stay on disk untouched.
     val unreadableNote: @Composable () -> Unit = {
-        if (unreadable > 0) NoteRow("$unreadable saved ${if (unreadable == 1) "team" else "teams"} couldn't be read. They are kept and not changed.")
+        if (unreadable > 0) NoteRow(unreadableWords(unreadable), tone = StatusTone.WARN)
     }
     if (items.isEmpty()) {
         Column(modifier.fillMaxSize().padding(screenPadding())) {
@@ -350,7 +353,7 @@ fun TeamsContent(
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
             // Item 38: a long press opens the same options as the "…" button (TalkBack lists it as an action).
             TeamCard(
-                t.name, null, t.members, Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut).padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) },
+                t.name, null, t.members, Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut).padding(top = if (i < perRow) 0.dp else Rhythm.block).openBesideMark(t.id), onClick = { onOpen(t.id) },
                 onLongClick = { teamOptions = t.id }, onLongClickLabel = "Options",
                 leading = t.grade?.let { g -> { GradeSquare(g) } }, subtitle = t.lines, leadingSpoken = t.grade?.spoken,
             ) {
@@ -365,6 +368,10 @@ fun TeamsContent(
 private val ACTIONS_MAX = 420.dp
 
 /** What the Teams tab keeps behind its More button, most used first; null leaves an action out. */
+/** The list's note when saved teams couldn't be read (they stay on disk untouched); the count and the pronoun agree. */
+internal fun unreadableWords(n: Int): String =
+    if (n == 1) "1 team couldn't be read. It's kept as is." else "$n teams couldn't be read. They're kept as is."
+
 internal fun teamsMenu(
     onBestSix: (() -> Unit)?, onImport: (() -> Unit)?, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
 ): List<SheetAction> = listOfNotNull(

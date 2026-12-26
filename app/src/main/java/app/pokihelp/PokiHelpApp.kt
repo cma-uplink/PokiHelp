@@ -11,6 +11,7 @@ import app.pokihelp.core.designsystem.art.TypeIcons
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import app.pokihelp.core.crash.CrashHandler
 import app.pokihelp.core.data.sprites.SpriteFileMapper
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -29,6 +30,8 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory, Configuration.P
 
     override fun onCreate() {
         super.onCreate()
+        // First: a crash anywhere after this leaves a log on the phone (nothing is sent). Sets a handler only, no file work.
+        CrashHandler.install(this, BuildConfig.VERSION_NAME)
         container = AppContainer(this)
         // Game data starts loading now, off the main thread, so it is usually ready by the first frame. The view model's
         // load() then returns this copy (or waits for it) instead of parsing again.

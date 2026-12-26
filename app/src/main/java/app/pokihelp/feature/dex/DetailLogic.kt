@@ -217,6 +217,7 @@ data class DetailUiState(
     val kindChips: List<Pair<MoveKind, Int>> = emptyList(), // the Kind sheet: counts over the Type and Category result
     val commonMoves: Set<String> = emptySet(), // B13: the moves tagged "Common"
     val attackers: MetaAttackers? = null, // B12: top meta attackers that hit it super-effectively
+    val targets: MetaTargets? = null, // wave 3 item 21: top meta Pokémon it hits super-effectively (the default view)
 ) {
     /** The base form's id: favourites and the form switcher hang off it. */
     val rootId: String get() = group.first().id
@@ -429,6 +430,7 @@ fun buildDetail(
         favorite = group.first().id in favorites,
         commonMoves = common,
         attackers = metaAttackers(meta, species, data),
+        targets = metaTargets(meta, species, data, usageView),
     )
 }
 

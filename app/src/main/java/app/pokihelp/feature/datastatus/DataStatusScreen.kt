@@ -1,5 +1,6 @@
 package app.pokihelp.feature.datastatus
 
+import app.pokihelp.core.designsystem.components.StatusMark
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,6 +55,19 @@ import app.pokihelp.feature.settings.SettingsGroup
 import app.pokihelp.feature.settings.dataCheckText
 import app.pokihelp.feature.settings.offlineStatus
 import app.pokihelp.ui.LocalAppContainer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.feature.settings.SettingButtonView
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -105,22 +119,17 @@ internal fun DataStatusContent(
 ) {
     val now = files.now
     val wide = Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()
+    HelpInTopBar(DATA_STATUS_HELP) // wave 3 item 6: the page's explainers sit behind the top bar's "?"
     LazyColumn(
         modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item {
-            Text(
-                "What the app shows, where it comes from and how old it is. Nothing here sends a request unless you tap Try again or Check data.",
-                wide.padding(vertical = 4.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item {
             SettingsGroup("Live data", IconMeaning.Meta, wide) {
                 // The app's format first: its ladder is the one every screen shows.
                 listOf(doubles, !doubles).forEachIndexed { i, d ->
                     if (i > 0) PixelDivider()
-                    LiveRankingsRow(d, files, retry[d] ?: LiveRetryState(), onRetryLive)
+                    LiveRankingsRow(d, files, retry[d] ?: LiveRetryState(), onRetryLive, selected = i == 0)
                 }
                 PixelDivider()
                 SourceRow(liveSetsStatus(formatName(doubles), files.live[doubles], now))
@@ -141,7 +150,7 @@ internal fun DataStatusContent(
                 PixelDivider()
                 val checking = fileCheck == DataCheckState.Checking
                 ActionSettingRow(
-                    "Check for new files", filesCheckedLine(files.game.lastCheckAt, files.metaCheckAt, now),
+                    "Check for new files", filesCheckedShort(files.game.lastCheckAt, files.metaCheckAt, now),
                     SettingButton(if (checking) "Checking…" else "Check data", onCheckFiles, enabled = !checking, spokenText = if (checking) "Checking…" else "Check for new data files"),
                     below = if (dataCheckText(fileCheck).isEmpty()) null else ({ Text(dataCheckText(fileCheck), style = MaterialTheme.pokiType.body) }),
                 )
@@ -154,10 +163,6 @@ internal fun DataStatusContent(
                     if (pictures.canDownload) SettingButton("Download now", onDownloadPictures, shorter = listOf("Download")) else null,
                     below = if (pictures.note == null) null else ({ Text(pictures.note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }),
                 )
-                Text(
-                    "Sprites come from Pokémon Showdown when first shown and stay on the phone.",
-                    Modifier.padding(bottom = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -165,51 +170,81 @@ internal fun DataStatusContent(
 
 private fun formatName(doubles: Boolean) = if (doubles) "Doubles" else "Singles"
 
+/** Wave 3 item 6: what the page used to say in open paragraphs, behind the top bar's "?". */
+internal val DATA_STATUS_HELP = HelpTopic(
+    DATA_STATUS_TITLE,
+    listOf(
+        "What the app shows, where it comes from and how old it is. Nothing here sends a request unless you tap Try again or Check data.",
+        "Tap a row for its details.",
+        "Live sets: $LIVE_SETS_NOTE",
+        AUTO_CHECK_NOTE,
+        "Sprites come from Pokémon Showdown when first shown and stay on the phone.",
+    ),
+)
+
 /** A live ladder row with its Retry: the button sends only when [liveRetry] allows it; otherwise the note says when it may. */
 @Composable
-private fun LiveRankingsRow(doubles: Boolean, files: DataStatusFiles, state: LiveRetryState, onRetry: (Boolean) -> Unit) {
-    val status = liveRankingsStatus(formatName(doubles), files.live[doubles], files.now)
+private fun LiveRankingsRow(doubles: Boolean, files: DataStatusFiles, state: LiveRetryState, onRetry: (Boolean) -> Unit, selected: Boolean) {
+    val status = liveRankingsStatus(formatName(doubles), files.live[doubles], files.now, selected)
     val gate = liveRetry(files.live[doubles]?.rankingsFetchedAt, files.backoffUntil, files.now)
     val note = state.result ?: liveRetryNote(gate)
-    ActionSettingRow(
-        status.title, null,
-        SettingButton(
-            if (state.running) "Fetching…" else "Try again", { onRetry(doubles) }, enabled = !state.running && gate == LiveRetry.Allowed,
-            spokenText = "Try live rankings again, ${formatName(doubles)}",
-        ),
-        status = { SourceBody(status) },
-        below = if (note == null) null else ({ Text(note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }),
-    )
+    var open by rememberSaveable(status.title) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SourceHead(status, open, { open = !open }, Modifier.weight(1f))
+            SettingButtonView(
+                SettingButton(
+                    if (state.running) "Fetching…" else "Try again", { onRetry(doubles) }, enabled = !state.running && gate == LiveRetry.Allowed,
+                    shorter = listOf("Retry"), spokenText = "Try live rankings again, ${formatName(doubles)}",
+                ),
+            )
+        }
+        if (open) SourceLines(status)
+        if (note != null) OneLineText(note, Modifier.padding(top = 4.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
-/** A source with no action: its title, badge and lines. */
+/** A source with no action (wave 3): its title over one status line; a tap opens the full lines under it. */
 @Composable
 private fun SourceRow(status: SourceStatus) {
+    var open by rememberSaveable(status.title) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(status.title, style = MaterialTheme.pokiType.body)
-        SourceBody(status)
+        SourceHead(status, open, { open = !open }, Modifier.fillMaxWidth().heightIn(min = 48.dp))
+        if (open) SourceLines(status)
     }
 }
 
-/** The badge (an icon and a word, never colour alone), then the plain lines. */
+/**
+ * The row's head: the title, then the badge (the status ✓ / ▲ glyph and a word, never colour alone; neutral states a word only)
+ * with the age, one line each. Tapping it opens or closes the lines; the chevron says which.
+ */
 @Composable
-private fun SourceBody(status: SourceStatus) {
+private fun SourceHead(status: SourceStatus, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    val (icon, tint) = when (status.state) {
-        SourceState.LIVE -> PixelIcons.check to MaterialTheme.pokiColors.success
-        SourceState.SAVED -> PixelIcons.clock to c.onSurfaceVariant
-        SourceState.BUILT_IN -> PixelIcons.download to c.onSurfaceVariant
-        SourceState.OLD -> PixelIcons.warn to c.error
-        SourceState.NONE -> PixelIcons.info to c.onSurfaceVariant
-    }
+    val tone = sourceTone(status.state)
     Row(
-        Modifier.padding(top = 2.dp).clearAndSetSemantics { contentDescription = "Status: ${status.state.word}" },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier.pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide details" else "Show details", onClick = onToggle)
+            .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" },
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelIcon(icon, null, size = 16.dp, tint = tint)
-        OneLineText(status.state.word, style = MaterialTheme.pokiType.body, color = c.onSurface)
+        Column(Modifier.weight(1f)) {
+            OneLineText(status.title, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
+            Row(
+                Modifier.padding(top = 2.dp).clearAndSetSemantics { contentDescription = "Status: ${status.state.word}. ${sourceSummary(status).substringAfter(" · ", "")}" },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                StatusMark(tone)
+                OneLineText(sourceSummary(status), style = MaterialTheme.pokiType.body, color = if (tone == StatusTone.NEUTRAL) c.onSurfaceVariant else c.onSurface)
+            }
+        }
+        PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
     }
-    status.lines.forEach { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+}
+
+/** The full lines of an opened row, plain and wrapped (details, so they may take two lines). */
+@Composable
+private fun SourceLines(status: SourceStatus) = Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    status.lines.forEach { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 private const val PREVIEW_NOW = 1_798_286_400_000L // 26 Dec 2026, 12:00 UTC

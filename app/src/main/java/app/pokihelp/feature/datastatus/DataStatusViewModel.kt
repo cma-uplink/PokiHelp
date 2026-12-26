@@ -103,11 +103,7 @@ class DataStatusViewModel(
             val ok = try { refreshLive(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             reload()
             val fetchedNow = _files.value.live[doubles]?.rankingsFetchedAt?.let { _files.value.now - it in 0 until 60_000L } == true
-            set(doubles, LiveRetryState(result = when {
-                ok && fetchedNow -> "Fetched just now."
-                ok -> "Nothing new to fetch."
-                else -> liveRetryNote(gate(doubles))?.let { "Couldn't reach the live data. ${it.substringAfter(". ")}" } ?: "Couldn't reach the live data."
-            }))
+            set(doubles, LiveRetryState(result = liveRetryResult(ok, fetchedNow, gate(doubles))))
         }
     }
 

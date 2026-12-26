@@ -124,7 +124,11 @@ import app.pokihelp.core.designsystem.components.MoreChip
 import app.pokihelp.core.designsystem.components.OneRowChips
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.feature.calc.FitText
+import app.pokihelp.feature.calc.ToneGlyph
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.brain.roleOf
@@ -143,7 +147,7 @@ import kotlinx.coroutines.withContext
 /** A part of a Pokémon the sheet can open at: its picker shows at once, or its card comes into view. */
 enum class SheetField(val label: String) { ABILITY("Ability"), ITEM("Item"), NATURE("Nature"), MOVES("Moves"), STAT_POINTS("Stat Points") }
 
-private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
+private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE, MEGA }
 
 /**
  * The full-height editor of one filled slot: ability, item, nature, moves, Stat Points, with "Most used" beside each. Every edit
@@ -233,6 +237,8 @@ internal fun ColumnScope.PokemonSheetContent(
     // The header shrinks once the body has scrolled, and grows back at the top; both heights are measured as shown.
     val density = LocalDensity.current
     var compact by remember { mutableStateOf(false) }
+    val stoneName = { id: String -> data?.itemsById?.get(id)?.name ?: id }
+    val megaName = { id: String -> "Mega " + (data?.species?.firstOrNull { it.megaItem == id }?.let { displayName(it).removePrefix("Mega ") } ?: "form") }
     var fullHeight by remember { mutableIntStateOf(0) }
     var compactHeight by remember { mutableIntStateOf(0) }
     val startPx = with(density) { 24.dp.roundToPx() }
@@ -244,8 +250,8 @@ internal fun ColumnScope.PokemonSheetContent(
     Box(Modifier.padding(start = if (page) screenPadding() - 10.dp else screenPadding(), end = screenPadding()).padding(bottom = Spacing.sm).onSizeChanged { if (compact) compactHeight = it.height else fullHeight = it.height }) {
         SheetHeader(
             view, look, compact, own, state.megaTypes, canUndo, actions::onUndo, { actions.onItem(index, it) }, { actions.onShiny(index, it) }, { picker = Picker.MORE },
-            stoneName = { id -> data?.itemsById?.get(id)?.name ?: id },
-            megaName = { id -> "Mega " + (data?.species?.firstOrNull { it.megaItem == id }?.let { displayName(it).removePrefix("Mega ") } ?: "form") },
+            stoneName = stoneName,
+            megaName = megaName,
             baseName = displayName(species),
             onOpenPage = { onDismiss(); nav.onOpenPokemon(form.id) }, // the form shown: Mega Meganium opens Mega Meganium
             onBack = if (page) onDismiss else null,
@@ -333,7 +339,7 @@ internal fun ColumnScope.PokemonSheetContent(
                 }
             }
         }
-        if (slot.ability == null) NoteRow("Pick an ability.")
+        if (slot.ability == null) SlotNote("Pick an ability.")
         // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked (the cards mark each one themselves).
         if (data == null) view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
     }
@@ -341,7 +347,7 @@ internal fun ColumnScope.PokemonSheetContent(
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         SectionLabel("Item")
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM }, bare = true)
-        view.stoneNote?.let { NoteRow(it) }
+        view.stoneNote?.let { SlotNote(it) }
         MostUsedChips("items", share, used?.first?.items?.take(most)?.map { (item, p) -> MostUsedOption(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
     }
     PixelDivider()
@@ -382,7 +388,7 @@ internal fun ColumnScope.PokemonSheetContent(
                 }
             }
         }
-        placed.rest.forEach { NoteRow(it) }
+        placed.rest.forEach { SlotNote(it) }
         MostUsedChips("moves", share, used?.first?.moves?.take(most * 2)?.map { (m, p) ->
             val at = slot.moves.indexOf(m.id)
             MostUsedOption(m.name, p, at >= 0) {
@@ -409,9 +415,10 @@ internal fun ColumnScope.PokemonSheetContent(
     // One footer for where the numbers come from, once on the page. Live numbers: their credit in full, with the link to their site;
     // Smogon and Sample name themselves. No numbers: why the lists sort by name.
     if (used != null) UsageSourceLine(used.first.live, used.second)
-    else if (own) Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        ReasonLine(Reason("usage:none", NO_USAGE_TEXT, tone = Tone.INFO))
-        Text(noUsageWhy(LocalFormatName.current ?: "Doubles"), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Wave 3, items 6 and 7: one muted line and a "?" with the why (no blue info glyph, no open paragraph).
+    else if (own) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        FitText(NO_USAGE_TEXT, t.body, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HelpButton(HelpTopic("No usage data", listOf(noUsageWhy(LocalFormatName.current ?: "Doubles"))), boxed = false)
     }
     }
     // Its builds in My Pokémon, then the prep tools and Remove. Composed outside the menu: these rows open a picker of their own.
@@ -445,10 +452,13 @@ internal fun ColumnScope.PokemonSheetContent(
         Picker.MORE -> ActionSheet(
             displayName(species),
             // B24: Reset to most used moved here from beside Fit team, with its own ↺ (one Undo step, like Autofill).
-            listOfNotNull(reset?.let { r -> SheetAction(RESET_MOST_USED, PixelIcons.restore, RESET_DETAIL) { actions.onApplySlot(index, r) } }) +
+            // Scrolled, the compact header has no Mega or Shiny buttons: they head the menu instead (wave 3 follow-up).
+            (if (compact && own) headerToggleActions(view, stoneName, { actions.onItem(index, it) }, { picker = Picker.MEGA }, { actions.onShiny(index, it) }) else emptyList()) +
+                listOfNotNull(reset?.let { r -> SheetAction(RESET_MOST_USED, PixelIcons.restore, RESET_DETAIL) { actions.onApplySlot(index, r) } }) +
                 builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove),
             close,
         )
+        Picker.MEGA -> ActionSheet("Which Mega?", megaToggle(view)?.stones.orEmpty().map { stone -> SheetAction(megaName(stone), PixelIcons.sparkle) { actions.onItem(index, stone) } }, close)
         null -> {}
     }
 }
@@ -518,9 +528,19 @@ internal val COMPACT_SHEET_HEADER_ESTIMATE = 56.dp
 internal val LOCK_SLOT = 52.dp
 private val LOCK_GAP = 4.dp
 
+/**
+ * A note in the slot editor: the status system's amber "!" and the sentence (wave 3, item 7: the editor's notes no longer show the
+ * old yellow ⚠). The shared NoteRow keeps its glyph for the other screens' owners to switch.
+ */
+@Composable
+private fun SlotNote(text: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+    ToneGlyph(StatusTone.WARN, Modifier.padding(top = 2.dp), contentDescription = "Warning")
+    Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+}
+
 /** A rule break under its move: the warning glyph, then the sentence, in line with the move's name. */
 @Composable
 private fun MoveBreakLine(text: String) = Row(Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-    PixelIcon(PixelIcons.warn, "Warning", Modifier.padding(top = 4.dp), size = Dense.glyph, tint = MaterialTheme.pokiColors.warning)
+    ToneGlyph(StatusTone.BAD, Modifier.padding(top = 4.dp), contentDescription = "Problem") // the status system's ▲ (wave 3, item 7)
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }

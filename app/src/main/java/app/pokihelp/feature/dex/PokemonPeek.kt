@@ -1,5 +1,8 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -112,6 +115,7 @@ internal fun peekCard(species: Species, data: GameData, shown: ShownUsage?, file
 fun ProvidePokemonPeek(
     data: GameData?, doubles: Boolean, shownUsage: (Boolean) -> Flow<ShownUsage>, usageFile: StateFlow<UsageFile?>, onOpenPage: (String) -> Unit,
     onMessage: (String) -> Unit = {}, // B8: what "Add to team" did
+    onCompare: ((String) -> Unit)? = null, // item 23: opens Compare with this Pokémon on side A and side B empty
     content: @Composable () -> Unit,
 ) {
     var peeking by rememberSaveable { mutableStateOf<String?>(null) }
@@ -133,6 +137,7 @@ fun ProvidePokemonPeek(
     PokemonPeekSheet(
         card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
         onAddToTeam = newMemberSlot(data, species.id)?.let { { peeking = null; adding = species.id } },
+        onCompare = onCompare?.let { go -> { peeking = null; go(species.id) } },
     )
 }
 
@@ -141,12 +146,14 @@ fun ProvidePokemonPeek(
  * and (B8) "Add to team", which opens the team list. [onAddToTeam] is null for a Pokémon no team can hold.
  */
 @Composable
-internal fun PokemonPeekSheet(card: PeekCard, onOpenPage: () -> Unit, onDismiss: () -> Unit, onAddToTeam: (() -> Unit)? = null) = PixelBottomSheet(onDismiss, title = card.name) {
-    PeekBody(card, onOpenPage, onAddToTeam)
+internal fun PokemonPeekSheet(
+    card: PeekCard, onOpenPage: () -> Unit, onDismiss: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null,
+) = PixelBottomSheet(onDismiss, title = card.name) {
+    PeekBody(card, onOpenPage, onAddToTeam, onCompare)
 }
 
 @Composable
-private fun PeekBody(card: PeekCard, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)? = null) {
+internal fun PeekBody(card: PeekCard, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
@@ -173,18 +180,49 @@ private fun PeekBody(card: PeekCard, onOpenPage: () -> Unit, onAddToTeam: (() ->
             }
             OneLineText(peekSpeedNote(card.maxSp), style = t.caption, color = muted)
         }
-        // B8: "Add to team" beside "Open page"; it is the card's one main action. Long labels go to their short words.
-        ButtonPair(Modifier) { m ->
-            if (onAddToTeam != null) PixelButton(
-                "Add to team", onAddToTeam, m, icon = PixelIcons.plus, maxLines = 1, shorter = listOf("Add"), spokenText = "Add ${card.name} to a team",
-            )
-            PixelButton(
-                "Open page", onOpenPage, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex, maxLines = 1, shorter = listOf("Page"),
-                spokenText = "Open ${card.name}'s page",
-            )
+        PeekButtons(card.name, onOpenPage, onAddToTeam, onCompare)
+    }
+}
+
+/**
+ * B8 and item 23: "Add to team" (the card's one gold action), "Open page" and "Compare". One row when every full label fits
+ * ([peekButtonsOneRow]); else Add to team across the width above the other two, side by side. Labels never wrap.
+ */
+@Composable
+private fun PeekButtons(name: String, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)?, onCompare: (() -> Unit)?) {
+    val add: (@Composable (Modifier) -> Unit)? = onAddToTeam?.let { go ->
+        { m -> PixelButton("Add to team", go, m, icon = PixelIcons.plus, maxLines = 1, shorter = listOf("Add"), spokenText = "Add $name to a team") }
+    }
+    val page: @Composable (Modifier) -> Unit = { m ->
+        PixelButton("Open page", onOpenPage, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex, maxLines = 1, shorter = listOf("Page"), spokenText = "Open $name's page")
+    }
+    val compare: (@Composable (Modifier) -> Unit)? = onCompare?.let { go ->
+        { m -> PixelButton(PEEK_COMPARE, go, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, maxLines = 1, spokenText = "Compare $name with another Pokémon") }
+    }
+    val labels = listOfNotNull(add?.let { "Add to team" }, "Open page", compare?.let { PEEK_COMPARE })
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.pokiType.label
+    val density = LocalDensity.current
+    val labelDps = remember(labels, style, density) { labels.map { with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp().value } } }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val all = listOfNotNull(add, page, compare)
+        if (all.size < 3 || peekButtonsOneRow(maxWidth.value, labelDps)) ButtonPair(Modifier) { m -> all.forEach { it(m) } }
+        else Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            add!!(Modifier.fillMaxWidth())
+            ButtonPair(Modifier) { m -> page(m); compare!!(m) }
         }
     }
 }
+
+/** Item 23: the peek card's Compare button. */
+internal const val PEEK_COMPARE = "Compare"
+
+/**
+ * Item 23: whether the peek card's buttons fit one row of [availableDp]: each takes its label ([labelDps]), a 16 dp icon, an 8 dp
+ * gap, 14 dp padding each side and 4 dp of edge; [between] apart.
+ */
+internal fun peekButtonsOneRow(availableDp: Float, labelDps: List<Float>, between: Float = 8f): Boolean =
+    labelDps.sumOf { (it + 16f + 8f + 28f + 4f).toDouble() } + between * (labelDps.size - 1).coerceAtLeast(0) <= availableDp
 
 /** "Atk  130  [bar]"; the total row has no bar. Read as one line ("Attack 130"). */
 @Composable

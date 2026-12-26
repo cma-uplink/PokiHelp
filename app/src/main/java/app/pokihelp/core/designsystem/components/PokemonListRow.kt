@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.AnnotatedString
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -80,6 +81,7 @@ fun PokemonListRow(
     shiny: Boolean = false, // own Pokémon only: the shiny sprite, and ", shiny" after the name in the spoken row
     numberColumn: Boolean = false, // Dex list: the number in its own right-aligned cell, name and symbols on one line
     trailingSpoken: String? = null, // what TalkBack reads for the value when its label is not printed ("BST 525")
+    rowPeek: Boolean = true, // item 22: a long press anywhere on a tappable row peeks; false where the row's long press means something else
 ) {
     val t = MaterialTheme.pokiType
     val density = LocalDensity.current
@@ -87,7 +89,10 @@ fun PokemonListRow(
     val styles = remember(t) { rowStyles(t) }
     // The name gives up this much for the symbols after it.
     val symbolsPx = with(density) { symbolsRoomPx(types.size, typeIconSide(ChipSize.Symbol.symbol).roundToPx(), SYMBOL_GAP.roundToPx(), NAME_GAP.roundToPx()) }
-    val symbols: @Composable () -> Unit = { Row(horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } } }
+    // The types are in the row's spoken label, so their symbols stay silent.
+    val symbols: @Composable () -> Unit = { Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } } }
+    // Wave 3 follow-up: one label for TalkBack, name first ("Garchomp, number 445, Dragon and Ground"); the row merges it with its value and note.
+    val spoken = rowSpokenParts(name, number, types, shiny)
     val sprite: @Composable () -> Unit = {
         Box {
             SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, shiny = shiny, contentDescription = null)
@@ -97,7 +102,7 @@ fun PokemonListRow(
     // A plain Box, not BoxWithConstraints: no subcomposition per row. What the width decides is decided in [FitRowLayout]'s measure.
     Box(modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
+            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick).peekOnRow(spriteId.takeIf { rowPeek }) else Modifier)
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -106,10 +111,10 @@ fun PokemonListRow(
             val numberCell = rememberDexNumberCellWidth()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NAME_GAP)) {
                 sprite()
-                Text("#$number", Modifier.width(numberCell), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                Text("#$number", Modifier.width(numberCell).clearAndSetSemantics {}, style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, Modifier.weight(1f, fill = false).realName(if (shiny) "$name, shiny" else name), style = styles[1], maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(name, Modifier.weight(1f, fill = false).spokenParts(spoken), style = styles[1], maxLines = 1, overflow = TextOverflow.Ellipsis)
                         symbols()
                     }
                     note?.invoke()
@@ -130,11 +135,11 @@ fun PokemonListRow(
             FitRowLayout(
                 fit,
                 sprite = sprite,
-                number = { Text(number.toString(), style = t.numberDense, color = muted) },
+                number = { Text(number.toString(), Modifier.clearAndSetSemantics {}, style = t.numberDense, color = muted) },
                 // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
                 // Both sizes are composed and only the chosen one is measured; the name is spoken once, from [nameSpoken].
                 names = { styles.forEach { Text(shown, Modifier.clearAndSetSemantics {}, style = it, textAlign = TextAlign.Start) } },
-                nameSpoken = { Box(Modifier.realName(if (shiny) "$name, shiny" else name)) },
+                nameSpoken = { Box(Modifier.spokenParts(spoken)) },
                 symbols = symbols,
                 note = { note?.invoke() },
                 icon = { if (trailingValue != null && trailingIcon != null) PixelIcon(trailingIcon, null, size = TRAILING_ICON) },
@@ -270,3 +275,18 @@ internal fun PokemonRowSamples() = Column(Modifier.padding(16.dp)) {
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun RowNarrowLargeText() = PokiHelpTheme(darkTheme = false) { Surface { PokemonRowSamples() } }
 @Preview(showBackground = true) @Composable private fun RowLight() = PokiHelpTheme(darkTheme = false) { Surface { PokemonRowSamples() } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun RowDark() = PokiHelpTheme(darkTheme = true) { Surface { PokemonRowSamples() } }
+
+/**
+ * Wave 3 follow-up: what TalkBack reads for a [PokemonListRow], name first: "Garchomp", "number 445", "Dragon and Ground"
+ * ("Garchomp, shiny" for a shiny one), read as "Garchomp, number 445, Dragon and Ground". The name stays a whole text of its
+ * own, so finding the row by its name still works. The row's value, note and "owned" follow in the merged row.
+ */
+internal fun rowSpokenParts(name: String, number: Int, types: List<String>, shiny: Boolean = false): List<String> =
+    listOfNotNull(if (shiny) "$name, shiny" else name, "number $number", types.joinToString(" and ").ifEmpty { null })
+
+/** The row's spoken parts as one line, as TalkBack joins them. */
+internal fun rowSpokenLabel(name: String, number: Int, types: List<String>, shiny: Boolean = false): String =
+    rowSpokenParts(name, number, types, shiny).joinToString(", ")
+
+/** Puts [parts] on this node as its only texts, in order (the visible name, number and symbols are silent). */
+private fun Modifier.spokenParts(parts: List<String>): Modifier = clearAndSetSemantics { this[SemanticsProperties.Text] = parts.map { AnnotatedString(it) } }

@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.SafeBarsInsets
+import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.designsystem.navBarIsLight
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelImage
@@ -59,9 +61,8 @@ import kotlin.math.round
 
 /** Bar content height; the navigation-bar inset is added below it. */
 private val BAR_HEIGHT = 64.dp
-/** From the top: 2dp gold trim, 1dp dark trim. */
-private val TRIM_GOLD = 2.dp
-private val TRIM_DARK = 1.dp
+/** The edge that touches the content, on the bar (top) and the rail (side): one ink rule, not gold (wave 3 item 9). */
+private val RAIL_RULE = 1.dp
 /** The lighter upper half of the bar runs down to here. */
 private val TOP_HALF = 32.dp
 /** Keys start this far below the bar's top edge. */
@@ -90,7 +91,7 @@ internal fun navKeyHeightDp(labelLineDp: Float): Float = 32f + 3f + 1f + 3f + la
 
 enum class HorizontalEdge { Left, Right }
 
-/** The rail edge that touches the content, where the gold trim sits: right in left-to-right, left in right-to-left. */
+/** The rail edge that touches the content, where its ink rule sits: right in left-to-right, left in right-to-left. */
 internal fun railTrimEdge(rtl: Boolean): HorizontalEdge = if (rtl) HorizontalEdge.Left else HorizontalEdge.Right
 
 @Composable
@@ -107,21 +108,21 @@ private val NAV_LABEL_GAP = 4.dp
 /** Index of the first label size whose widest word fits [slotPx] (slot already less the gaps); the smallest when none does. */
 internal fun navLabelStep(widestPx: List<Int>, slotPx: Int): Int = firstFitting(widestPx, slotPx).let { if (it >= 0) it else widestPx.lastIndex }
 
-/** Bottom bar: 64dp of parchment (light) / indigo (dark) with gold trim; the bar colour also fills the nav-bar inset below. */
+/** Bottom bar: 64dp of parchment (light) / indigo (dark) under a 1dp ink rule; the bar colour also fills the nav-bar inset below. */
 @Composable
 fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
+    val ruleInk = MaterialTheme.colorScheme.outline
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val base = MaterialTheme.pokiType.pixelTag
     val styles = remember(base) { NAV_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     BoxWithConstraints(
         modifier.fillMaxWidth().drawBehind {
-            val gold = round(TRIM_GOLD.toPx()); val dark = round(TRIM_DARK.toPx())
+            val rule = round(RAIL_RULE.toPx()).coerceAtLeast(1f)
             drawRect(n.navBottom)
             drawRect(n.navTop, Offset.Zero, Size(size.width, round(TOP_HALF.toPx())))
-            drawRect(n.navTrim, Offset.Zero, Size(size.width, gold))
-            drawRect(n.navTrimDark, Offset(0f, gold), Size(size.width, dark))
+            drawRect(ruleInk, Offset.Zero, Size(size.width, rule)) // gold is kept for the one primary action
         }.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
     ) {
         // Same style and text as rendered; measured in remember with every input as a key.
@@ -141,10 +142,14 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
     }
 }
 
-/** Side rail for Medium/Expanded widths (Q7): the same keys and colours, with the gold trim on the edge that touches the content. */
+/**
+ * Side rail for Medium/Expanded widths (Q7): the same keys and colours. Wave 3 item 9: the edge that touches the content is a
+ * 1dp rule in the outline ink, not gold, since gold is kept for the one primary action.
+ */
 @Composable
 fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
+    val rule = MaterialTheme.colorScheme.outline
     val density = LocalDensity.current
     val labels = labelSizes(items)
     val labelWidth = with(density) { labels.maxOf { it.width }.toDp() }
@@ -153,16 +158,13 @@ fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int
             // The rail starts below the status bar so its icons stay on the page background; it still runs under the nav bar.
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
             .drawBehind {
-                val gold = round(TRIM_GOLD.toPx()); val dark = round(TRIM_DARK.toPx())
+                val w = round(RAIL_RULE.toPx()).coerceAtLeast(1f)
                 val right = railTrimEdge(layoutDirection == LayoutDirection.Rtl) == HorizontalEdge.Right
-                // x measured from the content edge, so the gold strip is outermost and the dark one inside it.
-                fun strip(fromEdge: Float, w: Float, c: Color) = drawRect(c, Offset(if (right) size.width - fromEdge - w else fromEdge, 0f), Size(w, size.height))
                 drawRect(n.navBottom)
-                strip(0f, gold, n.navTrim)
-                strip(gold, dark, n.navTrimDark)
+                drawRect(rule, Offset(if (right) size.width - w else 0f, 0f), Size(w, size.height))
             }
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start))
-            .padding(end = TRIM_GOLD + TRIM_DARK)
+            .padding(end = RAIL_RULE)
             .width(maxOf(80.dp, labelWidth + 16.dp)),
     ) {
         Column(
@@ -187,7 +189,7 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
     val n = MaterialTheme.pokiColors
     val fire = rememberFeedback()
     Column(
-        modifier.heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
+        modifier.tourSpot(navTourSpot(item.meaning)).heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
             selectFeedback(on)?.let(fire); onClick()
         },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
@@ -208,6 +210,13 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
         val px = with(LocalDensity.current) { labelStyle.fontSize.toPx() }
         PixelText(item.label, style = if (on) labelStyle.copy(shadow = navBoldShadow(ink, px)) else labelStyle, color = ink)
     }
+}
+
+/** The tabs the first-run tour points at (wave 3 item 15): Teams for Check gaps, Calc for the calc. */
+internal fun navTourSpot(meaning: IconMeaning): TourSpot? = when (meaning) {
+    IconMeaning.Teams -> TourSpot.Teams
+    IconMeaning.Calc -> TourSpot.Calc
+    else -> null
 }
 
 /** The active nav pill (UI audit A7, after M3's 64x32dp active indicator) and its pixel corners. */

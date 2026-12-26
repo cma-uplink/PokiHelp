@@ -28,6 +28,9 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
@@ -41,6 +44,17 @@ import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.tracker.widestDp
 
 private const val ANSWER_RULE = "An answer beats it one on one. Tap a row for all moves."
+
+/** How to read Threats, behind the headline's "?" (wave 3 item 6): the answer rule, and the clock's legend when a row shows it. */
+internal fun threatsHelp(clock: Boolean): HelpTopic = HelpTopic(
+    "Threats",
+    listOfNotNull(
+        "Each foe is grouped by how many of your team answer it: no answer, one answer, or handled.",
+        ANSWER_RULE,
+        FALLS_RULE.takeIf { clock },
+        "The percentages are each side's best hit on the other.",
+    ),
+)
 
 /** The legend for the speed glyph beside a range (B22): it replaces the words that wrapped onto a second line. */
 internal const val FALLS_RULE = "Clock: that attack's user is knocked out before it moves."
@@ -83,14 +97,10 @@ private fun ThreatsHero(part: ThreatsPart, updating: Boolean, against: @Composab
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(threatHeadline(part), Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
             UpdatingText(updating)
+            HelpButton(threatsHelp(part.rows.any { r -> fallsFirst(r.best) }), boxed = false)
         }
         onlyAnswer(part)?.let { Text(it, style = t.body) }
         part.assumed.forEach { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text(ANSWER_RULE, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (part.rows.any { r -> fallsFirst(r.best) }) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            PixelIcon(FALLS_GLYPH, null, size = Dense.glyph, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(FALLS_RULE, Modifier.weight(1f), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
         against() // B22: the Against choice as a chip inside the card, not a row of its own
     }
 }
@@ -192,7 +202,8 @@ private fun HitLine(who: String, user: String?, h: Hit?, hp: Int, other: Hit?, n
     val falls = isFallsNote(note)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Text(who, Modifier.width(widestDp(WHO, t.body).dp), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
-        Text(listOfNotNull(user, h?.move?.name ?: none, note.takeUnless { falls }).joinToString(", "), Modifier.weight(1f), style = t.body)
+        // Wave 3 item 8: one line that shrinks to the floor, then ends in an ellipsis (it wrapped at 1.3x).
+        OneLineText(listOfNotNull(user, h?.move?.name ?: none, note.takeUnless { falls }).joinToString(", "), Modifier.weight(1f), style = t.body)
         if (falls) PixelIcon(FALLS_GLYPH, null, size = Dense.glyph, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         if (h != null) Text(wholeRange(h), style = t.numberDense, softWrap = false)
     }

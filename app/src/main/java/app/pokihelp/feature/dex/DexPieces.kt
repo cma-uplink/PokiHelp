@@ -25,6 +25,14 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import app.pokihelp.core.designsystem.art.PixelArt
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
 
 /** What a [DropButton] draws besides its words: 12 dp padding each side, a 6 dp gap and the 16 dp chevron. */
 internal const val DROP_CHROME_DP = 12f * 2 + 6f + 16f
@@ -47,22 +55,42 @@ internal fun rememberDropButtonDp(texts: List<String>): Float {
 
 /**
  * B6/B13: a raised 48 dp button that opens a list: "Sort: No. ▾", "Filters ▾". One line; a long label ends in "…" and is spoken
- * whole as [spoken]. [on] draws the selected look (something is set), as the picker chips do.
+ * whole as [spoken]. [on] draws the selected look (something is set): the selection ink with its corner notch, as the picker
+ * chips do (wave 3 item 9: never gold). Wave 3 item 13: [icon] leads the words (Filters' sliders), [chevron] false for a toggle
+ * ("Forms"), which then reads as one ([toggle]).
  */
 @Composable
-internal fun DropButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, spoken: String = text, on: Boolean = false) {
+internal fun DropButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, spoken: String = text, on: Boolean = false,
+    icon: ImageVector? = null, chevron: Boolean = true, toggle: Boolean = false,
+) {
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     PixelSurface(
-        modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
-        shape = PixelShapes.c4, color = if (on) c.inverseSurface else MaterialTheme.pokiColors.raisedFill,
-        contentColor = if (on) c.inverseOnSurface else c.onSurface, border = c.outline, shadow = 2.dp, onClick = onClick,
+        modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {
+            contentDescription = spoken
+            if (toggle) { role = Role.Switch; toggleableState = ToggleableState(on) }
+        },
+        shape = PixelShapes.c4, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (on) pick.content else c.onSurface, border = c.outline, shadow = 2.dp, onClick = onClick,
+        role = if (toggle) null else Role.Button,
     ) {
+        if (on) SelectedNotch(pick.notch)
         Row(
             Modifier.align(Alignment.Center).padding(horizontal = 12.dp).clearAndSetSemantics {},
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (icon != null) PixelIcon(icon, null, size = 16.dp)
             Text(text, Modifier.weight(1f, fill = false), style = dropLabelStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            PixelIcon(PixelIcons.chevronDown, null, size = 16.dp)
+            if (chevron) PixelIcon(PixelIcons.chevronDown, null, size = 16.dp)
         }
     }
+}
+
+/** Wave 3 item 13: Filters' glyph, three sliders with their knobs (no green plus: the button opens a list, it adds nothing yet). */
+internal val SlidersIcon: ImageVector by lazy {
+    PixelArt.icon(
+        "sliders",
+        listOf("..##........", "############", "..##........", "............", "........##..", "############", "........##..", "............", ".....##.....", "############", ".....##....."),
+    )
 }

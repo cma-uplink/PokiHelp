@@ -34,6 +34,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.HelpTopic
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SnackbarDuration
@@ -180,7 +182,8 @@ fun PlannerContent(
         if (loading) ActionSheet("Load a meta team", state.metaTeams.indices.map { i ->
             choiceAction(metaName(i), state.loadedSample == i) { actions.onLoadSample(i) }
         }) { loading = false }
-        Text(theirBuildsLine(source), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Wave 3 item 6: where their builds come from is behind the top bar's "?", not a paragraph on the page.
+        HelpInTopBar(remember(source) { plannerHelp(theirBuildsLine(source)) })
         if (state.message == PICK_THEIRS) EmptyState(BittoPose.Thinking, PICK_THEIRS, body = null)
         else state.message?.let { ReasonLine(Reason("planner:message", it)) }
         val plan = state.plan
@@ -252,6 +255,12 @@ private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, 
         else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = Dense.glyphButton)
     }
 }
+
+/** The Battle plan's "?" in the top bar: where their builds come from (it was a line under the meta team) and how the plan reads. */
+internal fun plannerHelp(builds: String): HelpTopic = HelpTopic(
+    "Battle plan",
+    listOf("Add their six: paste their team, pick them one by one, or load a meta team.", builds, "The plan says which of yours to bring, who leads and why."),
+)
 
 @Composable
 private fun SubHeading(text: String) = Text(text, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)

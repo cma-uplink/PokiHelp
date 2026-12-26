@@ -38,6 +38,9 @@ data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, va
 
 private const val SHOWN = 3 // type names in a headline before "2 more"
 
+/** Types named in a one-line headline (wave 3 item 8): up to two by name ("Water not hit hard."), else how many ("17 types"); the tab lists them. */
+internal fun typesShort(types: List<String>): String = if (types.size <= 2) nameList(types) else "${types.size} types"
+
 /** Defense, Offense and Threats as their own tabs say it. A part still on its way says so. */
 fun headlines(a: TeamAnalysis): List<Headline> = listOf(
     if (TeamTab.DEFENSE in a.failed) unavailable(TeamTab.DEFENSE) else a.defense?.let(::defenseHeadline) ?: checking(TeamTab.DEFENSE),
@@ -90,7 +93,7 @@ internal fun offenseHeadline(part: OffensePart): Headline {
         part.filled == 0 -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
         !part.attacks -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Pick attacking moves to see this.")
         gaps.isEmpty() -> Headline(TeamTab.OFFENSE, "Covered", StatusTone.GOOD, "You hit all 18 types super effectively.$guess")
-        else -> Headline(TeamTab.OFFENSE, offenseWord(gaps.size), if (gaps.size >= 3) StatusTone.BAD else StatusTone.WARN, "Nothing super effective into ${nameList(gaps.map { it.type }, SHOWN)}.$guess")
+        else -> Headline(TeamTab.OFFENSE, offenseWord(gaps.size), if (gaps.size >= 3) StatusTone.BAD else StatusTone.WARN, "${typesShort(gaps.map { it.type })} not hit hard.$guess")
     }
 }
 

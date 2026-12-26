@@ -38,6 +38,11 @@ import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusIcon
+import app.pokihelp.core.designsystem.art.PixelImage
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
 
 /**
  * One reason, kept light (density pass): a 12dp tone icon (decorative: the text says it) and muted 14sp body text that wraps
@@ -47,17 +52,43 @@ import app.pokihelp.core.designsystem.components.StatusTone
 @Composable
 fun ReasonLine(reason: Reason, modifier: Modifier = Modifier, oneLine: Boolean = false) {
     val c = MaterialTheme.colorScheme
-    val (icon, tint) = when (reason.tone) {
-        Tone.GOOD -> PixelIcons.check to MaterialTheme.pokiColors.success
-        Tone.WARN -> PixelIcons.warn to MaterialTheme.pokiColors.warning
-        Tone.BAD -> PixelIcons.warn to c.error
-        Tone.INFO -> PixelIcons.info to c.onSurfaceVariant
-    }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        PixelIcon(icon, null, Modifier.padding(top = 4.dp), size = Dense.glyph, tint = tint)
+        // Wave 3 item 7: the status system's own glyphs (no yellow warning sign, no blue info circle); a plain note has none.
+        if (reason.tone != Tone.INFO) StatusGlyph(reasonTone(reason.tone), Modifier.padding(top = 1.dp))
         if (oneLine) OneLineText(reason.text, Modifier.weight(1f), MaterialTheme.pokiType.body, c.onSurfaceVariant)
         else Text(reason.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
     }
+}
+
+/** A reason's tone in the status system: Good, Watch (!), Problem (triangle); a plain note is neutral. */
+internal fun reasonTone(tone: Tone): StatusTone = when (tone) {
+    Tone.GOOD -> StatusTone.GOOD
+    Tone.WARN -> StatusTone.WARN
+    Tone.BAD -> StatusTone.BAD
+    Tone.INFO -> StatusTone.NEUTRAL
+}
+
+/** The ink of a status tone: green, amber, red, or muted for neutral. */
+@Composable
+fun toneInk(tone: StatusTone): Color = when (tone) {
+    StatusTone.GOOD -> MaterialTheme.pokiColors.success
+    StatusTone.WARN -> MaterialTheme.pokiColors.warning
+    StatusTone.BAD -> MaterialTheme.colorScheme.error
+    StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+/**
+ * The status system's glyph on its own (UI audit A5, wave 3 item 7): the check, the "!" or the triangle of [statusIcon], drawn flat
+ * in the tone's ink, the same shapes the [StatusBadge] carries. A neutral note gets no glyph, only its space when [keepSpace].
+ * Decorative unless [spoken] is given: the words beside it say the state.
+ */
+@Composable
+fun StatusGlyph(tone: StatusTone, modifier: Modifier = Modifier, size: Dp = Dense.glyph, keepSpace: Boolean = false, spoken: String? = null) {
+    if (tone == StatusTone.NEUTRAL) {
+        if (keepSpace) Spacer(modifier.size(size))
+        return
+    }
+    PixelImage(statusIcon(tone), size, spoken, modifier, tint = toneInk(tone))
 }
 
 /** Up to [max] reasons, stacked tight. */

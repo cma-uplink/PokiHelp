@@ -133,7 +133,7 @@ class SpeedLineChartTest {
     private val chart = code("src/main/java/app/pokihelp/feature/teams/page/SpeedLineChart.kt")
 
     @Test fun theLineSitsUnderTheExplainerAboveTheRows() {
-        val explainer = tab.indexOf("Text(order + part.foesNote")
+        val explainer = tab.indexOf("speedNote(switches.trickRoom") // what is in force; how to read it is behind the "?" (wave 3)
         val line = tab.indexOf("SpeedLineChart(")
         val list = tab.indexOf("SpeedRowView(r, onEdit)")
         assertTrue(explainer in 0 until line && line < list)

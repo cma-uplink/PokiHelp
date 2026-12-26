@@ -15,7 +15,7 @@ class TeamsEverythingPlacedTest {
         for (s in listOf(
             "\"New team\"", "\"New\"", "\"Best 6\"", "\"Paste\"", "\"Paste team\"", "\"More: \"", "\"Rename\"", "\"Duplicate\"", "\"Move to folder\"",
             "\"Delete\"", "\"You can undo it right after.\"", "\"Rename folder\"", "\"Delete folder\"",
-            "\"Its teams move to No folder. You can undo it right after.\"", "couldn't be read. They are kept and not changed.", "\"No teams yet\"",
+            "\"Its teams move to No folder. You can undo it right after.\"", "couldn't be read. They're kept as is.", "\"No teams yet\"",
             "\"Build a team of six, or paste one from Showdown, and see its weak spots.\"", "\"My teams\"", "\"No folder\"", "\"1 team\"", " teams\"",
             "\"Options for ", "\"Options for folder ", "\"Untitled team\"", "\"Teams couldn't be read\"", "shortenKeepingTail(", "IconMeaning.BestSix",
             "EMPTY_SLOT_NAME",

@@ -67,6 +67,7 @@ import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.TitleInTopBar
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.calcRoster
@@ -116,7 +117,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     val profile by vm.profile.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     TitleInTopBar(bestSixTitle(anchor))
-    if (anchor != null) HelpInTopBar(BuildAroundHelp)
+    if (anchor != null) HelpInTopBar(BuildAroundHelp) else HelpInTopBar(BestSixHelp)
     // Picked here from Best 6: Back goes back to Best 6. Opened around a Pokémon (the Pokémon page): Back leaves as usual.
     BackHandler(enabled = anchor != null && around == null) { vm.setAnchor(null) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -160,8 +161,8 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 if (idle && p != null) AnchorProfileSections(p)
             }
             // With nothing owned the "No Pokémon yet" state below is the one empty state.
+            // Wave 3 item 6: past the empty state the intro is behind the top bar's "?", not a paragraph over the result.
             else if (idle && owned != 0) EmptyState(BittoPose.Idle, "Build the strongest team you can", BEST_SIX_INTRO)
-            else Text(BEST_SIX_INTRO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val count = owned
             // With nothing marked the switch has nothing to limit, so it waits until there is.
             if (count != 0) OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
@@ -238,6 +239,16 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
 private enum class PickMode { WITHOUT, KEEP }
 
 private const val BEST_SIX_INTRO = "Builds the strongest team from the Pokémon you have, and says why."
+
+/** Best 6's "?" in the top bar. */
+internal val BestSixHelp = HelpTopic(
+    "Best 6",
+    listOf(
+        BEST_SIX_INTRO,
+        "Only my Pokémon limits it to the ones you marked; the rest come from all Pokémon, marked Not owned.",
+        "Leave out and Must have steer the build. Build around starts from one Pokémon.",
+    ),
+)
 internal const val NO_OWNED_TITLE = "No Pokémon marked yet"
 internal const val NO_OWNED_BODY = "Build team picks from all Pokémon for now. Mark the ones you have to build from them."
 internal const val NO_OWNED_LINE = "No Pokémon marked, so all six come from all Pokémon."

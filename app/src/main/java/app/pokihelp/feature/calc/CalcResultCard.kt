@@ -13,9 +13,7 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.LocalWidthClass
 
 import app.pokihelp.core.designsystem.Spacing
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,7 +22,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -52,8 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.HpBar
+import app.pokihelp.core.designsystem.components.StatusTone
 import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
@@ -112,12 +105,16 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             }
             Text(state.sentence, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
             state.accuracyLine?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
-            state.applied?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+            // Wave 3, item 8: a secondary line keeps one line (shrinks to the floor, then "…"); with the rolls open it shows whole.
+            state.applied?.let {
+                if (showRolls) Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                else FitText(it, MaterialTheme.pokiType.body, Modifier.semantics { contentDescription = it }, color = c.onSurfaceVariant)
+            }
             state.setterNote?.let { Text(it, style = MaterialTheme.pokiType.body) }
             // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
             state.warning?.let { w ->
                 Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    PixelIcon(PixelIcons.warn, null)
+                    ToneGlyph(StatusTone.WARN)
                     Text(w, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
                 }
             }
@@ -153,38 +150,20 @@ internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
     }
 }
 
-/** Safe segment (green), hatched roll range (yellow), the rest of the track; a tick at 50% when Sitrus is held. */
+/**
+ * The app's one HP bar ([HpBar]: the "HP" tag, dark track, green HP left, hatched roll range, a tick at 50% when Sitrus is held),
+ * fed from the calc's result; [labels] adds the captions under it. The pinned verdict passes a slim bar with no tag.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HpRollBar(
-    r: MoveDamage, sitrus: Boolean, labels: Boolean = true, height: Dp = 12.dp, shownMin: Double = r.minPercent, shownMax: Double = r.maxPercent,
+    r: MoveDamage, sitrus: Boolean, labels: Boolean = true, height: Dp = 20.dp, tag: Boolean = true, shownMin: Double = r.minPercent, shownMax: Double = r.maxPercent,
 ) {
     // [shownMin]/[shownMax]: the counting headline's numbers, so the bar follows the % and they finish together (item 12).
     val seg = hpSegmentsShown(hpSegments(r), r.startHp.toDouble() / r.defenderHp, r.minPercent, r.maxPercent, shownMin, shownMax)
-    val safe = HpBarColors.HpLeft
-    val hatch = HpBarColors.RollA
-    val stripe = Color.Black.copy(alpha = 0.25f)
-    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-    val tick = MaterialTheme.colorScheme.onSurface
     val left = hpLeftText(r)
-    val desc = "HP left after the hit: $left"
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Canvas(Modifier.fillMaxWidth().height(height).clip(RectangleShape).semantics { contentDescription = desc }) {
-            // 1 HP of a big pool is under a pixel: keep a 2dp sliver so Sturdy or a Sash still shows HP left.
-            val x0 = if (seg.safe > 0) maxOf(size.width * seg.safe.toFloat(), 2.dp.toPx()) else 0f
-            val x1 = maxOf(size.width * seg.rollEnd.toFloat(), x0)
-            drawRect(track)
-            drawRect(safe, size = Size(x0, size.height))
-            clipRect(left = x0, right = x1) {
-                drawRect(hatch, topLeft = Offset(x0, 0f), size = Size(x1 - x0, size.height))
-                var x = x0 - size.height
-                while (x < x1) {
-                    drawLine(stripe, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 2.dp.toPx())
-                    x += 6.dp.toPx()
-                }
-            }
-            if (sitrus) drawLine(tick, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2.dp.toPx())
-        }
+        HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrus, "HP left after the hit: $left", height = height, tag = tag)
         if (labels) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Caption labels so both usually share one line; the second still drops below rather than breaking a word.
             val label = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal)

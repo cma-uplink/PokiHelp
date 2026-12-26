@@ -11,6 +11,7 @@ import app.pokihelp.core.data.meta.metaCheckIntro
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.background
 import app.pokihelp.feature.ranked.OneLineText
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
@@ -60,6 +61,9 @@ import app.pokihelp.core.domain.brain.MetaMatchup
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusIcon
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.ReasonList
@@ -95,6 +99,10 @@ fun MetaCheckScreen(
 fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier = Modifier, onPlan: (metaIndex: Int) -> Unit) {
     // Expanded width: two cards a row (spec 11).
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
+    // Wave 3 item 6: the intro is behind the top bar's "?" (outside the list, so it stays while the hero scrolls away); the chip in
+    // the hero still names where the teams come from.
+    val intro = if (state.tournament) topIntro(state.matchups.size, state.matchups.firstOrNull()?.plan?.bring?.size ?: 4) else metaCheckIntro(LocalMetaSource.current)
+    HelpInTopBar(remember(intro) { metaCheckHelp(intro) })
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl),
@@ -114,8 +122,6 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
                     Text(state.summary, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.headline)
                     MatchupStrip(state.matchups)
                 }
-                val intro = if (state.tournament) topIntro(state.matchups.size, state.matchups.firstOrNull()?.plan?.bring?.size ?: 4) else metaCheckIntro(LocalMetaSource.current)
-                Text(intro, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                 // Always shown, as before: the chip names where the matchups come from.
                 SampleTag()
                 if (state.message != null) ReasonLine(Reason("meta:message", state.message))
@@ -133,16 +139,13 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MatchupCard(data: GameData, m: MetaMatchup, mine: List<app.pokihelp.core.data.TeamSlot>, tournament: Boolean, modifier: Modifier, onPlan: (Int) -> Unit) {
-    val (icon, tone) = when (m.verdict) {
-        MatchVerdict.GOOD -> PixelIcons.check to StatusTone.GOOD
-        MatchVerdict.EVEN -> PixelIcons.minus to StatusTone.WARN
-        MatchVerdict.BAD -> PixelIcons.warn to StatusTone.BAD
-    }
+    val tone = verdictTone(m.verdict)
+    val icon = statusIcon(tone) // wave 3 item 7: the status system's glyphs, no grey minus
     PixelCard(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusBadge(m.verdict.label, icon, tone)
-                Text(m.team.name, Modifier.realName(m.team.name), style = MaterialTheme.pokiType.cardTitle)
+                OneLineText(m.team.name, Modifier.realName(m.team.name), style = MaterialTheme.pokiType.cardTitle) // wave 3 item 8: one line
             }
             val from = if (tournament) "tournament team" else LocalMetaSource.current.label.lowercase()
             PixelButton("Plan", { onPlan(m.index) }, style = PixelButtonStyle.Secondary, spokenText = "Plan this battle against ${m.team.name}, $from")
@@ -159,6 +162,19 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, mine: List<app.pokihelp.
         ReasonList(m.reasons, max = 3)
     }
 }
+
+/** A matchup's tone in the status system: Good, Watch for even, Problem for bad. */
+internal fun verdictTone(v: MatchVerdict): StatusTone = when (v) {
+    MatchVerdict.GOOD -> StatusTone.GOOD
+    MatchVerdict.EVEN -> StatusTone.WARN
+    MatchVerdict.BAD -> StatusTone.BAD
+}
+
+/** The Meta check's "?" in the top bar: the intro that was a paragraph in the hero card, and how to read a card. */
+internal fun metaCheckHelp(intro: String): HelpTopic = HelpTopic(
+    "Meta check",
+    listOf(intro, "Each card says Good, Even or Bad, which of yours to bring and who leads.", "Plan opens the battle plan against that team."),
+)
 
 /** Which 4 to bring: "Bring 4" over the lead pair and the back pair, in the body font (wave 2). */
 @Composable
@@ -180,11 +196,12 @@ private fun MatchupStrip(matchups: List<MetaMatchup>) {
     val x = MaterialTheme.pokiColors
     Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         matchups.forEach { m ->
-            val (fill, ink, icon) = when (m.verdict) {
-                MatchVerdict.GOOD -> Triple(x.successContainer, x.onSuccessContainer, PixelIcons.check)
-                MatchVerdict.EVEN -> Triple(x.warningContainer, x.onWarningContainer, PixelIcons.minus)
-                MatchVerdict.BAD -> Triple(c.errorContainer, c.onErrorContainer, PixelIcons.warn)
+            val (fill, ink) = when (m.verdict) {
+                MatchVerdict.GOOD -> x.successContainer to x.onSuccessContainer
+                MatchVerdict.EVEN -> x.warningContainer to x.onWarningContainer
+                MatchVerdict.BAD -> c.errorContainer to c.onErrorContainer
             }
+            val icon = statusIcon(verdictTone(m.verdict))
             Box(Modifier.weight(1f).heightIn(min = 20.dp).background(fill).border(1.dp, c.outline), contentAlignment = Alignment.Center) {
                 PixelImage(icon, 12.dp, null, tint = ink)
             }

@@ -1,6 +1,7 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.components.HelpGlyph
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.Canvas
@@ -159,7 +160,7 @@ private fun CompareMenu(actions: CalcActions) {
         "Compare",
         listOf(
             SheetAction("Swap A and B", PixelIcons.swap, "The saved attacker becomes the live one.") { actions.onSwapCompare() },
-            SheetAction("How Compare works", PixelIcons.info) { help = true },
+            SheetAction("How Compare works", HelpGlyph.question) { help = true },
         ),
     ) { menu = false }
     if (help) HelpSheet(COMPARE_HELP) { help = false }
@@ -229,24 +230,9 @@ private val ITEM_GAP = 6.dp
 /** The result card's HP bar in small: green is left for sure, hatched yellow is the roll range, the rest is gone. */
 @Composable
 private fun MiniHpBar(r: MoveDamage) {
+    // The app's one HP bar, slim and without its tag; the tile's numbers beside it carry the words.
     val seg = hpSegments(r)
-    val safe = HpBarColors.HpLeft
-    val hatch = HpBarColors.RollA
-    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-    Canvas(Modifier.fillMaxWidth().height(8.dp)) {
-        val x0 = if (seg.safe > 0) maxOf(size.width * seg.safe.toFloat(), 2.dp.toPx()) else 0f
-        val x1 = maxOf(size.width * seg.rollEnd.toFloat(), x0)
-        drawRect(track)
-        drawRect(safe, size = Size(x0, size.height))
-        clipRect(left = x0, right = x1) {
-            drawRect(hatch, topLeft = Offset(x0, 0f), size = Size(x1 - x0, size.height))
-            var x = x0 - size.height
-            while (x < x1) {
-                drawLine(Color.Black.copy(alpha = 0.25f), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 2.dp.toPx())
-                x += 6.dp.toPx()
-            }
-        }
-    }
+    app.pokihelp.core.designsystem.components.HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrusTick = false, "HP left after the hit: ${hpLeftText(r)}", height = 10.dp, tag = false)
 }
 
 @Composable
@@ -259,7 +245,7 @@ private fun VerdictBanner(verdict: CompareVerdict) {
             Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm).clearAndSetSemantics { liveRegion = LiveRegionMode.Polite; contentDescription = spoken },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
-            PixelIcon(if (verdict.winner == CompareWinner.SAME) PixelIcons.info else PixelIcons.trophy, null)
+            PixelIcon(if (verdict.winner == CompareWinner.SAME) PixelIcons.compare else PixelIcons.trophy, null) // a tie: the ⇄ of the two sides, not an info glyph
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(verdict.text, style = MaterialTheme.pokiType.bodyLarge, fontWeight = FontWeight.Medium)
                 verdict.notes.forEach { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
@@ -349,13 +335,8 @@ private fun NatureArrows(n: Nature) {
         Text("No change", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        listOf(Triple(PixelIcons.arrowUp, plus, MaterialTheme.pokiColors.success), Triple(PixelIcons.arrowDown, minus, MaterialTheme.colorScheme.error)).forEach { (icon, stat, colour) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                PixelIcon(icon, null, tint = colour)
-                Text(stat.short, style = MaterialTheme.pokiType.body, color = colour)
-            }
-        }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+        app.pokihelp.feature.teams.page.NatureChange(n, MaterialTheme.pokiType.body)
     }
 }
 

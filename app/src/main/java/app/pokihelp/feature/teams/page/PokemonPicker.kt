@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
@@ -244,10 +245,7 @@ internal fun PokemonPicker(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
                 PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", Modifier.weight(1f), onClear = { query = "" })
-                PixelButton(
-                    "Filters", { sheet = PickerSheet.FILTERS }, style = PixelButtonStyle.Secondary, icon = PixelIcons.settings,
-                    spokenText = if (filterCount == 0) "Filters" else "Filters, $filterCount on",
-                )
+                PickerFiltersButton(filterCount, { sheet = PickerSheet.FILTERS })
             }
             if (filterCount > 0) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -421,7 +419,7 @@ private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: Strin
     val t = MaterialTheme.pokiType
     Box(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).pixelClickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 76.dp).pixelClickable(role = Role.Button, onClick = onClick).peekOnRow(s.spriteId).semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
         ) {
             Box {
@@ -493,7 +491,6 @@ private fun SourceNote(source: String, note: String) {
         Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelIcon(PixelIcons.info, null, tint = muted)
         Text(source, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = muted)
         PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, tint = muted)
     }
@@ -533,7 +530,7 @@ private fun TournamentInfo(order: PickSort, load: Load<TournamentOrder?>, double
             val o = load.value
             if (o == null) { InfoText("Add a Pokémon to your team first. Then this shows who plays beside it."); return }
             InfoText(o.basis)
-            if (o.few) StatusBadge("Few teams", PixelIcons.warn, StatusTone.WARN)
+            if (o.few) StatusBadge("Few teams", StatusTone.WARN)
             SourceNote(tournamentSource(teams), TEAM_LIST_SOURCE_NOTE)
         }
         load == Load.Failed -> InfoText("${order.label} can't be worked out right now. Sorted by number.")

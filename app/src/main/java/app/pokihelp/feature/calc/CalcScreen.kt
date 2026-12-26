@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -289,6 +292,9 @@ fun CalcContent(
                 Modifier.onSizeChanged { verdictPx = it.height }.padding(start = screenPadding(), end = screenPadding(), top = 4.dp),
             )
             if (pin.switch) SideSwitch(state, side, onSelectSide, onChangePokemon, actions::onSwap, Modifier.padding(horizontal = screenPadding(), vertical = 4.dp))
+            else Spacer(Modifier.height(4.dp))
+            // Item 4: a 1 dp ink rule under the strip, so what scrolls beneath it reads as passing under an edge, not cut off.
+            PixelDivider(color = MaterialTheme.colorScheme.outline)
         }
     }
     if (proOpen) ProToolsSheet(prepReady, { target -> proOpen = false; routeProTool(target, onSpeedTiers, onCounters, onOpenTool) }) { proOpen = false }

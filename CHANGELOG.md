@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.39.0
+
+- Pokémon page › Matchups: a "Strong against" | "Threatened by" switch. Strong against (the default) lists the top meta Pokémon it hits super-effectively with its own types and the moves its usual set runs, minus targets whose ability blocks the hit.
+- Long-press anywhere on a Pokémon row opens the peek card, which now has Compare: it opens Compare with that Pokémon on one side and a search for the other.
+- Calc, slot editor and foe set: nature arrows no longer cover the letters; ability names keep their spaces; "Tap to edit" sits inside the other tile; the top bar has an edge; the header fits at large text; Mega and Shiny in the compact header menu.
+- Team Defense and Offense share one 18-type grid; help paragraphs moved behind the ?; warnings use one set of marks (✓, !, ▲); empty Teams has Paste.
+- Dex: one control row (Sort, Filters, Forms); the right column choice is in the Sort sheet.
+- Meta: Retry right on the "live ranks not loaded" banner; a proper empty Watchlist.
+- Settings: Appearance, Alerts, Data, About, Backup; one "Send feedback or a bug" row.
+- Landscape phones get one pane with the rail; tablets open the page beside the list with a compact header and the open row marked.
+- The first-run tour points at the real buttons. The widget's date line opens Data status. Navigation edges are ink, not gold.
+- Crash log kept on the phone: after a crash, a one-time pop-up offers Report bug (you read and send the GitHub issue yourself). Settings › About › Last crash shows or clears it.
+- Data status says when the other format's live ranks load.
+- TalkBack reads Pokémon names in every list row.
+- Screenshot tests now cover Data status, Compare teams, Meta check, Battle plan, Watchlist, the tour and the crash pop-up.
+
 ## 0.38.0
 
 - Priority blockers everywhere: Armor Tail, Queenly Majesty and Dazzling (on the target or its partner), Psychic Terrain on grounded Pokémon, and Prankster status moves on Dark types. Prankster, Gale Wings, Triage and Grassy Glide priority counted right in Calc, team tabs, picks, Board and turn ideas. Calc has a "Defender's ally: Armor Tail" chip.

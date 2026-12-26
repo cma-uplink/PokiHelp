@@ -288,8 +288,8 @@ object Routes {
     fun pokemon(id: String) = "pokemon/$id"
     const val TEAM = "team/{id}"
     fun team(id: String) = "team/$id"
-    const val COMPARE = "compare/{a}/{b}"
-    fun compare(a: String, b: String) = "compare/$a/$b"
+    const val COMPARE = "compare/{a}?b={b}" // b optional: Compare from the peek card leaves side B empty (wave 3 item 23)
+    fun compare(a: String, b: String? = null) = "compare/$a" + (b?.let { "?b=$it" } ?: "")
     const val COUNTERS = "counters?threat={threat}&team={team}"
     fun counters(threat: String? = null, team: String? = null): String = buildString {
         append("counters")
@@ -522,6 +522,7 @@ fun PokiHelpAppUi(
             when (t) {
                 LaunchTarget.Meta -> goTop(Routes.META)
                 LaunchTarget.Regulation -> nav.navigate(Routes.REGULATION) { launchSingleTop = true }
+                LaunchTarget.DataStatus -> nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true }
                 is LaunchTarget.Pokemon -> nav.navigate(Routes.pokemon(t.speciesId)) { launchSingleTop = true }
                 is LaunchTarget.Team -> {
                     val saved = container.teams.teams.first().teams.firstOrNull { it.id == t.teamId }
@@ -605,13 +606,14 @@ fun PokiHelpAppUi(
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
-          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) {
+          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+            onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
               val rail = tab != null && widthClass != WidthClass.Compact
-              CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth)) {
+              CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth), LocalWindowHeight provides maxHeight) {
               Row(Modifier.fillMaxSize()) {
                 if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> barTap(tabs[i].route) })
                 Box(
@@ -627,7 +629,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), so it takes the whole width; each pane caps its own.
-                modifier = if (detail || (opensBeside(route) && widthClass != WidthClass.Compact)) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (detail || (opensBeside(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -711,8 +713,8 @@ fun PokiHelpAppUi(
                         Box {
                         NavHost(
                             nav, startDestination = Routes.HOME,
-                            // Under the first-run overlay the app is hidden from TalkBack too.
-                            modifier = if (firstRun) Modifier.clearAndSetSemantics {} else Modifier,
+                            // Under the first-run overlay and the tour's coach mark the app is hidden from TalkBack too.
+                            modifier = if (firstRun || app.pokihelp.core.designsystem.TourSpots.showing) Modifier.clearAndSetSemantics {} else Modifier,
                             // Spec §4: each destination's Dissolving wrapper draws the dissolve; reduced motion swaps in a 100ms
                             // cross-fade. Anything to or from Pokémon detail keeps None here (detail sets its own transitions).
                             enterTransition = { if (reduced && dissolves()) fadeIn(tween(PokiMotion.reducedCrossfadeMs)) else EnterTransition.None },
@@ -846,9 +848,9 @@ fun PokiHelpAppUi(
                             }
                             composable(
                                 Routes.COMPARE,
-                                arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType }),
+                                arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType; nullable = true; defaultValue = null }),
                             ) { entry -> Dissolving {
-                                data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b").orEmpty()) } ?: LoadingSkeleton()
+                                data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b")) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.ABILITY, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 data?.let { AbilityPage(it, entry.arguments?.getString("id").orEmpty(), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
@@ -1009,10 +1011,13 @@ fun PokiHelpAppUi(
             // stays in incoming), so the sheet never covers the first-run screens.
             if (!firstRun) data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
             // Never over first run; it opens on its own only once the data is ready, and at most once per launch.
-            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready)
+            // The crash pop-up comes first: the update dialog opens on its own only after it was checked and closed.
+            var crashNotice by rememberSaveable { mutableStateOf(app.pokihelp.core.crash.CrashNoticeState.CHECKING) }
+            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && whatsNewOpen) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue) { whatsNewOpen = false }
+            if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost(openIssue) { crashNotice = it } // once after a crash: Report bug or Not now
             // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
             FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE, upgrade = isUpgrade(firstInstallTime, lastUpdateTime))
           } } } }

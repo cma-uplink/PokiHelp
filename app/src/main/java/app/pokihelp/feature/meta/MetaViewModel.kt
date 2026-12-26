@@ -46,6 +46,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import app.pokihelp.feature.datastatus.LiveRetry
+import app.pokihelp.feature.datastatus.liveRetryNote
+import app.pokihelp.feature.datastatus.liveRetryResult
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -80,6 +84,16 @@ sealed interface WatchUi {
      * come from, for the source line; [trends]: its live movers (ladder places), empty for Smogon or without 7 days of history.
      */
     data class Ready(val team: Team, val rows: List<WatchRow>, val newIds: Set<String>, val best: BestUsage? = null, val trends: List<MoverRow> = emptyList()) : WatchUi
+}
+
+/**
+ * The live-ranks notice's Retry for [doubles]: [running] while it sends; [gate] null before it is read (Retry stays on); [result]
+ * the line after a try. [allowed] is the only state that sends.
+ */
+data class FallbackRetry(val doubles: Boolean = true, val running: Boolean = false, val gate: LiveRetry? = null, val result: String? = null) {
+    val allowed: Boolean get() = !running && (gate == null || gate == LiveRetry.Allowed)
+    /** The line under the notice: how the last try ended, else why Retry is off; null when it may send. */
+    val note: String? get() = result ?: gate?.let(::liveRetryNote)
 }
 
 /** The open Fixes sheet: [groups] null while the brain works. */
@@ -214,6 +228,12 @@ class MetaViewModel(
     private val liveMovers: suspend (doubles: Boolean) -> LiveMovers? = { null },
     /** The Watchlist's usage (MetaRepository.bestUsage: live sets when usable); null reads [usage], the Smogon file. */
     private val watchUsage: ((doubles: Boolean) -> Flow<BestUsage?>)? = null,
+    /** Wave 3 item 11: what Data status's Retry would do now for a format ([liveRetry] over the live cache and back-off; files only). */
+    private val liveGate: suspend (doubles: Boolean) -> LiveRetry = { LiveRetry.Allowed },
+    /** The notice's Retry: MetaRepository.refreshLive never forced, so the day cache and back-off apply, as on Data status. */
+    private val retryLive: suspend (doubles: Boolean) -> Boolean = { false },
+    /** Whether live ranks for a format were fetched in the last minute (the "Fetched just now" line). */
+    private val fetchedJustNow: suspend (doubles: Boolean) -> Boolean = { false },
 ) : ViewModel() {
     // False for the first moments of a cold start: no file yet then means "still loading", not "couldn't load".
     private val settled = flow { emit(false); delay(loadGraceMs); emit(true) }
@@ -270,6 +290,34 @@ class MetaViewModel(
     }
 
     fun onTeam(id: String) { _teamId.value = id }
+
+    private val _fallbackRetry = MutableStateFlow(FallbackRetry())
+    /** The live-ranks notice's Retry (wave 3 item 11): the same gate and words as Data status, one tap at a time. */
+    val fallbackRetry: StateFlow<FallbackRetry> = _fallbackRetry.asStateFlow()
+
+    private suspend fun gateFor(doubles: Boolean): LiveRetry? = try { liveGate(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+
+    /** Reads the gate for [doubles] again (files only): the notice calls it when it shows. A result line already shown stays. */
+    fun readFallbackGate(doubles: Boolean) {
+        viewModelScope.launch {
+            val g = gateFor(doubles)
+            _fallbackRetry.update { r -> if (r.running) r else FallbackRetry(doubles, gate = g, result = r.result.takeIf { r.doubles == doubles }) }
+        }
+    }
+
+    /** Retry on the notice: sends only when the gate allows it (a held-back tap sends nothing), never forced. */
+    fun onFallbackRetry(doubles: Boolean) {
+        if (_fallbackRetry.value.running) return
+        _fallbackRetry.value = FallbackRetry(doubles, running = true, gate = _fallbackRetry.value.gate)
+        viewModelScope.launch {
+            val g = gateFor(doubles)
+            if (g != LiveRetry.Allowed) { _fallbackRetry.value = FallbackRetry(doubles, gate = g, result = g?.let(::liveRetryNote)); return@launch }
+            val ok = try { retryLive(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            val fresh = ok && try { fetchedJustNow(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            val after = gateFor(doubles) ?: LiveRetry.Allowed
+            _fallbackRetry.value = FallbackRetry(doubles, gate = after, result = liveRetryResult(ok, fresh, after))
+        }
+    }
 
     private val _messages = MutableSharedFlow<MetaMessage>(extraBufferCapacity = 4)
     val messages: SharedFlow<MetaMessage> = _messages

@@ -40,4 +40,14 @@ class DexControlsTest {
         assertTrue(DEX_HELP.lines.any { "Sort" in it }); assertTrue(DEX_HELP.lines.any { "chips under the search box" in it })
         assertFalse(DEX_HELP.lines.any { "chip bar" in it })
     }
+    /** Wave 3 follow-up: the button row never scrolls; Column moved into the Sort sheet. */
+    @Test fun buttonsShareOneRowWithoutScrolling() {
+        assertTrue(dexButtonsFit(328f, listOf(119f, 97f, 77f)))
+        assertFalse(dexButtonsFit(328f, listOf(144f, 115f, 77f)))
+        assertTrue(dexButtonsFit(100f, emptyList()))
+        val src = java.io.File("src/main/java/app/pokihelp/feature/dex/DexControls.kt").readText()
+        assertFalse("horizontalScroll" in src)
+        assertFalse("onColumn" in src)
+        assertTrue("COLUMN_SHEET_TITLE" in java.io.File("src/main/java/app/pokihelp/feature/dex/DexScreen.kt").readText())
+    }
 }

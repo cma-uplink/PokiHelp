@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusName
+import app.pokihelp.feature.teams.brainui.StatusGlyph
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
@@ -75,6 +78,8 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.teams.page.NATURE_GAP_DP
+import app.pokihelp.feature.teams.page.NatureChange
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 
@@ -335,24 +340,19 @@ internal fun ItemField(
     Text(keepParensTogether(breakAfterHyphen(name)), Modifier.realName(name), style = MaterialTheme.pokiType.body, color = colour)
 }
 
-/** "Nature  Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". [bare]: see [PickerFrame]. */
+/** "Nature  Adamant ▲Atk ▼SpA" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". [bare]: see [PickerFrame]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier, bare: Boolean = false) =
     PickerFrame("Nature", onClick, modifier, bare = bare) { colour ->
         val style = MaterialTheme.pokiType.body
-        // The name and the parenthetical wrap as two whole pieces, like keepParensTogether.
-        FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The name and the stat change wrap as two whole pieces. The change is the nature picker's own (each arrow in its slot).
+        FlowRow(
+            Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(nature.displayName, style = style, color = colour)
-            nature.plus?.let { plus ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("(", style = style, color = colour)
-                    PixelIcon(PixelIcons.arrowUp, null, tint = MaterialTheme.pokiColors.success)
-                    Text("${plus.short} ", style = style, color = colour)
-                    PixelIcon(PixelIcons.arrowDown, null, tint = MaterialTheme.colorScheme.error)
-                    Text("${nature.minus!!.short})", style = style, color = colour)
-                }
-            }
+            if (nature.plus != null) Row(horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) { NatureChange(nature, style) }
         }
     }
 
@@ -412,9 +412,9 @@ internal fun ImportNotesSheet(notes: List<String>, onOpen: () -> Unit, onDismiss
 
 /** Warn icon + sentence: every warning reads as an icon and words, never color alone. */
 @Composable
-internal fun NoteRow(text: String, modifier: Modifier = Modifier) {
+internal fun NoteRow(text: String, modifier: Modifier = Modifier, tone: StatusTone = StatusTone.BAD) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        PixelIcon(PixelIcons.warn, "Warning", tint = MaterialTheme.colorScheme.error)
+        StatusGlyph(tone, Modifier.padding(top = 1.dp), spoken = statusName(tone) ?: "Note")
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }
 }

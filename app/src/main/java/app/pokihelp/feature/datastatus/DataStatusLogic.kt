@@ -76,6 +76,13 @@ fun liveRetryNote(r: LiveRetry): String? = when (r) {
     is LiveRetry.BackingOff -> "The last try failed. Next try ${waitText(r.waitMs)}."
 }
 
+/** How a live Retry ended, in words: the same line on Data status and on the Meta tab's notice. [gateAfter]: [liveRetry] once it ended. */
+fun liveRetryResult(ok: Boolean, fetchedNow: Boolean, gateAfter: LiveRetry): String = when {
+    ok && fetchedNow -> "Fetched just now."
+    ok -> "Nothing new to fetch."
+    else -> liveRetryNote(gateAfter)?.let { "Couldn't reach the live data. ${it.substringAfter(". ")}" } ?: "Couldn't reach the live data."
+}
+
 /** The badge on each source: a word with an icon, never colour alone. */
 enum class SourceState(val word: String) {
     /** Fetched within its refresh time (the live ladder today, a file downloaded). */
@@ -98,13 +105,15 @@ private fun dayText(ms: Long): String = dateText(Instant.ofEpochMilli(ms).atOffs
 
 /**
  * The live ladder for one format: Live when fetched under a day ago, Saved when older but built under 7 days ago (still shown),
- * Too old past that, Not loaded when nothing is cached. Ranks only: the line never offers a share.
+ * Too old past that, Not loaded when nothing is cached. Ranks only: the line never offers a share. [selected]: the app's format.
+ * The app fetches only the selected format's ladder (on each start and when the format changes), so the other one says when
+ * it loads.
  */
-fun liveRankingsStatus(formatName: String, info: LiveCacheInfo?, now: Long): SourceStatus {
+fun liveRankingsStatus(formatName: String, info: LiveCacheInfo?, now: Long, selected: Boolean = true): SourceStatus {
     val title = "Live rankings · $formatName"
     val fetched = info?.rankingsFetchedAt
     val built = info?.rankingsBuiltAt
-    if (info == null || fetched == null) return SourceStatus(title, SourceState.NONE, listOf("Nothing fetched yet. The Smogon file is shown until it arrives."))
+    if (info == null || fetched == null) return SourceStatus(title, SourceState.NONE, if (selected) listOf("Nothing fetched yet. The Smogon file is shown until it arrives.") else notChosenLines(formatName))
     val fetchedLine = "Fetched ${ageText(fetched, now)}"
     if (built == null || now - built !in -HOUR_MS until LIVE_USABLE_MS) {
         return SourceStatus(title, SourceState.OLD, listOfNotNull(built?.let { "Built ${dayText(it)}, over 7 days ago" } ?: "The saved copy can't be read", fetchedLine, "The Smogon file is shown instead."))
@@ -112,6 +121,10 @@ fun liveRankingsStatus(formatName: String, info: LiveCacheInfo?, now: Long): Sou
     val state = if (now - fetched in 0 until LIVE_FRESH_MS) SourceState.LIVE else SourceState.SAVED
     return SourceStatus(title, state, listOf("Built ${dayText(built)} · $fetchedLine", "Ranks only, no usage percentages"))
 }
+
+/** Why the other format's ladder is not loaded, and when it is. */
+internal fun notChosenLines(formatName: String) =
+    listOf("Loads when you choose $formatName as the format, or now with Try again.", "Until then $formatName uses the Smogon file.")
 
 /** The live sets cache for one format: each species' sets are fetched when a screen opens it, kept a day. */
 fun liveSetsStatus(formatName: String, info: LiveCacheInfo?, now: Long): SourceStatus {
@@ -174,6 +187,27 @@ fun gameDataStatus(dataVersion: Long?, regulation: String?, downloadSavedAt: Lon
 }
 
 /** When our own files (game data, usage, tournaments) were last checked: the newer of the two checks, in words. */
-fun filesCheckedLine(gameCheck: Long?, metaCheck: Long?, now: Long): String =
-    listOfNotNull(gameCheck, metaCheck).maxOrNull()?.let { "Checked ${ageText(it, now)}. The app checks by itself every 6 hours." }
-        ?: "Not checked yet. The app checks by itself every 6 hours."
+fun filesCheckedLine(gameCheck: Long?, metaCheck: Long?, now: Long): String = filesCheckedShort(gameCheck, metaCheck, now) + ". $AUTO_CHECK_NOTE"
+
+/** Wave 3 item 8: the row's one line, "Checked 1 h ago" or "Not checked yet"; [AUTO_CHECK_NOTE] goes in the page's help. */
+fun filesCheckedShort(gameCheck: Long?, metaCheck: Long?, now: Long): String =
+    listOfNotNull(gameCheck, metaCheck).maxOrNull()?.let { "Checked ${ageText(it, now)}" } ?: "Not checked yet"
+
+const val AUTO_CHECK_NOTE = "The app checks by itself every 6 hours."
+
+/**
+ * Wave 3 item 8: a source row's one status line, "Live · Fetched 6 min ago": the badge word, then the last part of the first
+ * line (its age or month). The full lines open under it.
+ */
+fun sourceSummary(status: SourceStatus): String {
+    val first = status.lines.firstOrNull()
+    val tail = first?.takeIf { " · " in it }?.substringAfterLast(" · ")
+    return if (tail == null) status.state.word else "${status.state.word} · $tail"
+}
+
+/** The badge's tone in the one status set: Live is good, Too old a problem, the rest neutral (a word, no glyph). */
+fun sourceTone(state: SourceState): app.pokihelp.core.designsystem.components.StatusTone = when (state) {
+    SourceState.LIVE -> app.pokihelp.core.designsystem.components.StatusTone.GOOD
+    SourceState.OLD -> app.pokihelp.core.designsystem.components.StatusTone.BAD
+    else -> app.pokihelp.core.designsystem.components.StatusTone.NEUTRAL
+}

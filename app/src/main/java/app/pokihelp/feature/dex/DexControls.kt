@@ -5,32 +5,22 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.QueryFilter
 
 /** B6: the Sort button's words, "Sort: No."; the chevron after them says it opens a list. */
@@ -39,7 +29,7 @@ internal val CATEGORIES = listOf("Physical", "Special", "Status")
 
 /** The search field needs [minSearchDp] beside the buttons; [filtersDp] is always the widest label ("Filters: 9") so a filter never flips the layout. */
 internal fun dexControlsFit(availableDp: Float, sortDp: Float, filtersDp: Float, minSearchDp: Float = 120f, gapDp: Float = 8f): Boolean =
-    minSearchDp + gapDp + sortDp + gapDp + filtersDp <= availableDp
+    dexOneRowFits(availableDp, listOf(sortDp, filtersDp), minSearchDp, gapDp)
 
 internal enum class DexControl { SORT, FILTERS }
 
@@ -75,31 +65,42 @@ internal fun activeChips(
     else -> emptyList()
 }
 
-/** The widest of [texts] as a button draws it: label width, side padding and (with an icon) 20 dp glyph and its 8 dp gap. */
-@Composable
-private fun rememberWidestButtonDp(texts: List<String>, icon: Boolean): Float {
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val label = MaterialTheme.pokiType.label
-    val pad = narrowPad(14.dp, 10.dp)
-    return remember(texts, icon, label, pad, density, measurer) {
-        val widest = texts.maxOf { measurer.measure(it, label.forLabel(it), softWrap = false, maxLines = 1).size.width }
-        with(density) { widest.toDp().value } + pad.value * 2 + if (icon) 28f else 0f
-    }
-}
+/** Wave 3 item 13: the Filters button's words, "Filters" or "Filters: 2". */
+internal fun dexFiltersText(n: Int): String = if (n == 0) "Filters" else "Filters: $n"
+
+/** Whether the search field (at least [minSearchDp]) and every control of [controlDps] fit one row of [availableDp]. */
+internal fun dexOneRowFits(availableDp: Float, controlDps: List<Float>, minSearchDp: Float = 200f, gapDp: Float = 8f): Boolean =
+    controlDps.isEmpty() || minSearchDp + controlDps.sumOf { (it + gapDp).toDouble() }.toFloat() <= availableDp
+
+/** Whether buttons of [widthsDp] fit side by side, [gapDp] apart, in [availableDp]. */
+internal fun dexButtonsFit(availableDp: Float, widthsDp: List<Float>, gapDp: Float = 8f): Boolean =
+    widthsDp.sum() + gapDp * (widthsDp.size - 1).coerceAtLeast(0) <= availableDp
 
 /**
- * Search, Sort and Filters in one row. Where they do not fit (large text, 320 dp) Sort and Filters go under the field as equal halves.
- * The width is measured outside the intrinsic-height Row, so no constraints reader sits inside it.
+ * Wave 3 item 13: the list controls in one or two rows of one height (48 dp). The search field, then Sort ▾ (wave 3 follow-up:
+ * its sheet also picks the right column), Filters (sliders, ink with its notch and a count while any is on) and Forms (a toggle),
+ * every one the same raised button. They join the search row when all fit beside a 200 dp field (tablets); else they take one
+ * row under it that never scrolls: each button as wide as its label; when that is too wide, Sort drops its "Sort: " word, and
+ * when even that is too wide, the buttons share the row by their widths and a label ends in "…" (spoken whole).
+ * No intrinsic-height row: every piece is 48 dp at least on its own.
  */
 @Composable
 internal fun DexControlRow(
     f: DexFilters, filterCount: Int, onQuery: (String) -> Unit, onSearchUsed: (String) -> Unit, focus: FocusRequester,
     onFocusChange: (Boolean) -> Unit, onSort: () -> Unit, onFilters: () -> Unit,
+    onShowForms: () -> Unit = {},
 ) {
     val controls = dexControls(f.tab)
-    val sortDp = if (DexControl.SORT in controls) rememberDropButtonDp(DexOrder.entries.map(::sortButtonText)) else 0f
-    val filtersDp = if (DexControl.FILTERS in controls) rememberWidestButtonDp(listOf("Filters: 9"), icon = true) else 0f
+    val pokemon = f.tab == DexTab.POKEMON
+    val sort = DexControl.SORT in controls
+    // Each button is as wide as its own label: the row stays as short as it can.
+    val sortDp = if (sort) rememberDropButtonDp(listOf(sortButtonText(f.sort))) else 0f
+    val sortShortDp = if (sort) rememberDropButtonDp(listOf(f.sort.label)) else 0f
+    val filtersDp = if (DexControl.FILTERS in controls) rememberDropButtonDp(listOf(dexFiltersText(filterCount))) else 0f // the chevron's room holds the icon
+    val formsDp = if (pokemon) rememberDropButtonDp(listOf(FORMS_TOGGLE)) - 22f else 0f // no chevron
+    fun slack(dps: List<Float>) = dps.filter { it > 0f }.map { it + BUTTON_SLACK_DP }
+    val widths = slack(listOf(sortDp, filtersDp, formsDp))
+    val shortWidths = slack(listOf(sortShortDp, filtersDp, formsDp))
     // A field scrolled away must not leave the recent list open.
     DisposableEffect(Unit) { onDispose { onFocusChange(false) } }
     val search: @Composable (Modifier) -> Unit = { m ->
@@ -108,34 +109,42 @@ internal fun DexControlRow(
             focusRequester = focus, onFocusChange = onFocusChange,
         )
     }
-    val sortButton: @Composable (Modifier) -> Unit = { m ->
+    // [size] gives each button its width from its measured label: fixed, or its share of a row too short for them all.
+    val buttons: @Composable RowScope.(shortSort: Boolean, size: RowScope.(Float) -> Modifier) -> Unit = { shortSort, size ->
         // "Sort" and its value are one label: the button takes one style.
-        DropButton(sortButtonText(f.sort), onSort, m, spoken = "Sort by ${f.sort.spoken}. Change")
-    }
-    val filtersButton: @Composable (Modifier) -> Unit = { m ->
-        PixelButton(
-            if (filterCount == 0) "Filters" else "Filters: $filterCount", onFilters, m,
-            if (filterCount == 0) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, icon = PixelIcons.plus,
-            spokenText = if (filterCount == 0) "Add a filter" else "Filters, $filterCount on",
+        if (sort) DropButton(
+            if (shortSort) f.sort.label else sortButtonText(f.sort), onSort, size(if (shortSort) sortShortDp else sortDp),
+            spoken = "Sort by ${f.sort.spoken}. Change",
         )
+        if (DexControl.FILTERS in controls) DropButton(
+            dexFiltersText(filterCount), onFilters, size(filtersDp), on = filterCount > 0, icon = SlidersIcon, chevron = false,
+            spoken = if (filterCount == 0) "Add a filter" else "Filters, $filterCount on",
+        )
+        if (pokemon) DropButton(FORMS_TOGGLE, onShowForms, size(formsDp), on = f.showForms, chevron = false, toggle = true, spoken = "Show forms")
     }
+    val fixed: RowScope.(Float) -> Modifier = { dp -> Modifier.width((dp + BUTTON_SLACK_DP).dp) }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        // With no Sort button there is one gap fewer: add it back so the same formula holds.
-        val room = maxWidth.value + if (DexControl.SORT in controls) 0f else 8f
-        val fits = controls.isEmpty() || dexControlsFit(room, sortDp, filtersDp)
-        if (fits) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            search(Modifier.weight(1f).fillMaxHeight())
-            if (DexControl.SORT in controls) sortButton(Modifier.fillMaxHeight())
-            if (DexControl.FILTERS in controls) filtersButton(Modifier.fillMaxHeight())
+        val avail = maxWidth.value
+        if (dexOneRowFits(avail, widths)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            search(Modifier.weight(1f))
+            buttons(false, fixed)
         } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            search(Modifier)
-            ButtonPair(Modifier) { m ->
-                if (DexControl.SORT in controls) sortButton(m)
-                if (DexControl.FILTERS in controls) filtersButton(m)
+            search(Modifier.fillMaxWidth())
+            val shortSort = !dexButtonsFit(avail, widths)
+            val squeeze = shortSort && !dexButtonsFit(avail, shortWidths)
+            val shared: RowScope.(Float) -> Modifier = { dp -> Modifier.weight(dp + BUTTON_SLACK_DP) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                buttons(shortSort, if (squeeze) shared else fixed)
             }
         }
     }
 }
+
+/** Room for the buttons' 1 dp edges and rounding, so a measured label never ends in "…". */
+private const val BUTTON_SLACK_DP = 4f
+
+/** B5: the forms toggle's words (off by default). */
+internal const val FORMS_TOGGLE = "Forms"
 
 /** The filters that are on, as chips you tap to remove. Query chips come first (they remove their own text), then [chips]. */
 @OptIn(ExperimentalLayoutApi::class)

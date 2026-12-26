@@ -72,7 +72,7 @@ class UxTeamWaveTest {
         assertEquals(18, grid.size)
         assertEquals("Normal", grid.first().type) // type order, not open first
         grid.forEach { tile ->
-            val expected = when { tile.counts.weak >= 2 -> TileEdge.WEAK; tile.resists >= 2 -> TileEdge.RESISTED; else -> TileEdge.PLAIN }
+            val expected = when { tile.counts.weak >= 2 -> TileEdge.OPEN; tile.resists >= 2 -> TileEdge.SOLID; else -> TileEdge.PLAIN }
             assertEquals(tile.type, expected, tileEdge(tile))
             val groups = exposureGroups(tile)
             assertEquals(tile.hits.size, groups.sumOf { it.second.size })
@@ -82,18 +82,17 @@ class UxTeamWaveTest {
         assertEquals(3, typeGridColumns(360f - 32, 6f))
         assertEquals(3, typeGridColumns(411f - 32, 6f))
         assertEquals(6, typeGridColumns(800f, 6f))
-        assertFalse(DEFENSE_LEGEND.any { it in "⚠◐🛡" }) // words, not glyphs
+        assertFalse(DEFENSE_HELP.lines.any { l -> l.any { it in "⚠◐🛡" } }) // words, not glyphs
+        grid.forEach { tile -> assertEquals(tile.counts.weak, defenseCell(tile).count) }
         val open = part.open.firstOrNull() ?: part.types.first()
         assertEquals(Triple("${open.counts.weak} weak", "${open.neutral} neutral", "${open.resists} resist"), openCounts(open))
     }
 
-    // B21: all covered is one line; thin types fold.
-    @Test fun offenseSaysAllCoveredOnceAndListsThinTypes() {
+    // B21: all covered is one line; a gap row ends in the team's best against it.
+    @Test fun offenseSaysAllCoveredOnceAndNamesTheBestAgainstAGap() {
         val part = offensePart(pageInput())
-        assertEquals(part.types.filter { it.hard == 1 }.map { it.type }, thinTypes(part))
         assertEquals("All 18 types hit super-effectively", ALL_COVERED)
-        assertEquals("Hit hard: 15 types", hitHardWords(15))
-        assertEquals("Hit hard: 1 type", hitHardWords(1))
+        part.gaps.forEach { gap -> assertTrue(gapBest(gap) in listOf("· best ×1", "· all resisted", "· no effect")) }
     }
 
     // B22 + B23: the Against chip and the foe picker's row.
@@ -166,8 +165,8 @@ class UxTeamWaveTest {
         assertEquals(listOf("Weak to Fairy", "Raichu"), alsoFixes(tinkaton, report, report.gaps[0]))
         assertEquals("Also fixes: Weak to Fairy, Raichu", alsoFixesLine(alsoFixes(tinkaton, report, report.gaps[0])))
         assertNull(alsoFixesLine(alsoFixes(raichu, report, report.gaps[0])))
-        assertEquals("→ 101", newScoreText(report.before, tinkaton))
-        assertEquals("→ 92", newScoreText(88.4, fix("x", 3.7)))
+        assertEquals("→ 101 pts", newScoreText(report.before, tinkaton))
+        assertEquals("→ 92 pts", newScoreText(88.4, fix("x", 3.7)))
         assertEquals("Score 72 → 78 · Grade B → A", beforeAfter(72.0, fix("x", 6.0), 6))
         assertEquals("Score 72 → 78", beforeAfter(72.0, fix("x", 6.0), 5)) // no grade before six
         assertEquals("Score 90 → 92", beforeAfter(90.0, fix("x", 2.0), 6)) // same grade: not repeated

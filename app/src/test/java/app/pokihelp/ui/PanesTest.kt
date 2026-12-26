@@ -62,4 +62,31 @@ class PanesTest {
         assertNotSame(first, stores.storeFor("garchomp"))
         assertTrue(next.cleared)
     }
+
+    /** Wave 3 item 3: a phone held sideways (wide, but under 480 dp tall) keeps one pane and the rail. */
+    @Test fun shortWindowsKeepOnePane() {
+        assertFalse(paneLayoutFor(WidthClass.Expanded, 720.dp, windowHeight = 360.dp).two) // 800 x 360 landscape phone, beside the rail
+        assertFalse(paneLayoutFor(WidthClass.Expanded, 840.dp, windowHeight = 479.dp).two)
+        assertTrue(paneLayoutFor(WidthClass.Expanded, 840.dp, windowHeight = 480.dp).two)
+        assertFalse(mayShowPageBeside(WidthClass.Medium, 412.dp))
+        assertTrue(mayShowPageBeside(WidthClass.Medium, 800.dp))
+        assertFalse(mayShowPageBeside(WidthClass.Compact, 2000.dp))
+        // With no height given (a caller outside the shell), only the width decides, as before.
+        assertTrue(paneLayoutFor(WidthClass.Medium, 720.dp).two)
+    }
+
+    /** The shell hands the window height down and the list tabs' Scaffold follows the same gate; the side page drops its arrow. */
+    @Test fun theShellAndPagesAreWired() {
+        val shell = java.io.File("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt").readText()
+        assertTrue("LocalWindowHeight provides maxHeight" in shell)
+        assertTrue("mayShowPageBeside(widthClass, LocalWindowHeight.current)" in shell)
+        val header = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailHeader.kt").readText()
+        assertEquals(1, Regex("PixelIcons.back").findAll(header).count()) // only in PageBackArrow
+        assertTrue("LocalPageBeside.current" in header)
+        assertTrue("openedCollapsed" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
+        assertTrue("LocalPageBeside.current) null" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText())
+        for (f in listOf("dex/DexScreen.kt", "teams/TeamsScreen.kt", "meta/MetaScreen.kt")) {
+            assertTrue(f, "openBesideMark(" in java.io.File("src/main/java/app/pokihelp/feature/$f").readText())
+        }
+    }
 }

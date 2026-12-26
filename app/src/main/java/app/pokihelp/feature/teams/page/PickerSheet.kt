@@ -32,6 +32,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SelectedNotch
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Motion
@@ -72,6 +81,34 @@ internal fun <T> SetPickerSheet(
     onDismiss, title = title, titleAction = clear?.let { (label, action) -> { SheetClearAction(label, action) } },
 ) { PickerSheetBody(controls, sections, key, empty, onClearFilters = onClearFilters, top = top, note = note, pinned = pinned, footer = footer, row = row) }
 
+/** The Filters button's words: "Filters", or with the count once some are on ("Filters: 2"). */
+internal fun filtersLabel(count: Int): String = if (count == 0) "Filters" else "Filters: $count"
+
+/**
+ * The pickers' Filters button (wave 3, item 9): the sliders glyph and [filtersLabel]. Off, the quiet secondary tile; with filters on,
+ * the app's one selection look (ink fill, corner notch), never gold: gold stays with the screen's one main action. 48 dp tall.
+ */
+@Composable
+internal fun PickerFiltersButton(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val on = count > 0
+    val pick = MaterialTheme.selection
+    val label = filtersLabel(count)
+    PixelSurface(
+        modifier.heightIn(min = 48.dp).clearAndSetSemantics {
+            contentDescription = if (on) "Filters, $count on" else "Add a filter"; role = Role.Button; if (on) selected = true
+            onClick { onClick(); true }
+        },
+        shape = PixelShapes.c4, color = if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, contentColor = if (on) pick.content else MaterialTheme.colorScheme.onSurface,
+        shadow = 2.dp, onClick = onClick, role = Role.Button,
+    ) {
+        if (on) SelectedNotch(pick.notch)
+        Row(Modifier.align(Alignment.Center).heightIn(min = 48.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixelIcon(PixelIcons.settings, null)
+            Text(label, style = MaterialTheme.pokiType.body, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
 /** The sheet's content without the sheet, so a preview can show it. */
 @Composable
 internal fun <T> ColumnScope.PickerSheetBody(
@@ -87,12 +124,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PixelSearchBar(controls.query, controls.onQuery, controls.hint, Modifier.weight(1f))
-            controls.filters?.let { n ->
-                PixelButton(
-                    if (n == 0) "Filters" else "Filters: $n", controls.onFilters, style = if (n == 0) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
-                    icon = PixelIcons.plus, spokenText = if (n == 0) "Add a filter" else "Filters, $n on",
-                )
-            }
+            controls.filters?.let { n -> PickerFiltersButton(n, controls.onFilters) }
         }
         controls.order?.let { order ->
             val glide = if (reduced) snap() else tween<androidx.compose.ui.unit.IntSize>(Motion.glideMs)

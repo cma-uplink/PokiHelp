@@ -1,5 +1,7 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.pixelClickable
@@ -87,10 +89,11 @@ internal fun WatchlistTab(
     val teams by vm.teamList.collectAsStateWithLifecycle()
     val fixes by vm.fixes.collectAsStateWithLifecycle()
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
-    val container = LocalAppContainer.current
+    // Previews and screenshot tests have no app container, and no live sets to load.
+    val container = if (androidx.compose.ui.platform.LocalInspectionMode.current) null else LocalAppContainer.current
     // The tab was opened: live sets for the top list and for the ladder's risers, which may sit outside it.
     val risers = remember(s.liveMovers) { s.liveMovers?.sections?.let { it.rising + it.new }?.map { it.id }.orEmpty() }
-    LaunchedEffect(container, data, s.doubles, risers) { loadWhenRanked(container.meta, container.appScope, data, s.doubles, TOP_THREATS, risers) }
+    LaunchedEffect(container, data, s.doubles, risers) { container?.let { loadWhenRanked(it.meta, it.appScope, data, s.doubles, TOP_THREATS, risers) } }
     val liveDay = (watch as? WatchUi.Ready)?.best?.updated
     MetaList(list) {
         when (val w = watch) {
@@ -104,16 +107,16 @@ internal fun WatchlistTab(
             is WatchUi.Problem -> item { EmptyState(BittoPose.Error, w.title, w.body, Capped) }
             is WatchUi.Ready -> {
                 item(key = "teams") { TeamPickerRow(teams, w.team.id, vm::onTeam, Capped) }
+                val filled = w.team.slots.any { it.speciesId != null }
                 // UI wave A4: the "?" (the source, the duel rule, Check data) beside the note; the credit is the tab's footer.
-                item(key = "note") {
+                if (filled) item(key = "note") {
                     Row(Capped, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Body(WATCH_NOTE, Modifier.weight(1f))
                         (if (liveDay != null) liveInfo(listOf(WATCH_RULE)) else usageInfo(s, listOf(WATCH_RULE)))?.let { MetaHelp(it, checking, vm::onCheck) }
                     }
                 }
-                val filled = w.team.slots.any { it.speciesId != null }
                 when {
-                    !filled -> item(key = "empty") { Body("Add Pokémon to ${w.team.name.ifBlank { "this team" }} to see its watchlist.", Capped) }
+                    !filled -> item(key = "empty") { WatchEmptyTeam(w.team.name, { onOpenTeam(w.team.id) }, Capped) }
                     w.rows.isEmpty() -> item(key = "clear") { EmptyState(BittoPose.Happy, "No gaps found", WATCH_EMPTY, Capped) }
                     else -> item(key = "rows") {
                         // One card holds every row (frame 53), a line between them; Expanded puts two side by side.
@@ -153,6 +156,17 @@ internal fun WatchlistTab(
     }
 }
 
+/** Wave 3 item 14: the chosen team has no Pokémon yet. Bitto, one line, and the one action: open that team to add some. */
+@Composable
+internal fun WatchEmptyTeam(teamName: String, onOpenTeam: () -> Unit, modifier: Modifier = Modifier) {
+    val name = teamName.ifBlank { "team" }
+    EmptyState(BittoPose.NoTeams, WATCH_EMPTY_TEAM, null, modifier) {
+        PixelButton("Open $name", onOpenTeam, shorter = listOf("Open team"), spokenText = "Open $name to add Pokémon")
+    }
+}
+
+const val WATCH_EMPTY_TEAM = "Add Pokémon to see their threats"
+
 /** The row's number (Q96 b): "#1 · 41.4%", or "#3" for a live row, which has no share. */
 internal fun watchValueText(m: UsageMon, rankOnly: Boolean): String = "#${m.rank}" + if (rankOnly) "" else " · " + percentText(m.usage)
 
@@ -175,7 +189,7 @@ private fun WatchRowItem(
     val bad = tone == StatusTone.BAD
     Row(
         modifier.heightIn(min = maxOf(72.dp, dense.spriteRowMin))
-            .pixelClickable(role = Role.Button, onClickLabel = "Fixes for ${c.threat.label}", onClick = onFixes),
+            .pixelClickable(role = Role.Button, onClickLabel = "Fixes for ${c.threat.label}", onClick = onFixes).peekOnRow(species?.spriteId),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (species != null) Box(
@@ -192,7 +206,7 @@ private fun WatchRowItem(
             }
             // The answer is a sentence naming the members, so it wraps at words like today's badge did ("No answer" stays, M12).
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                PixelIcon(if (bad) PixelIcons.cross else PixelIcons.warn, null, size = 14.dp, tint = if (bad) colors.error else MaterialTheme.pokiColors.warning)
+                StatusMark(tone, size = 14.dp) // wave 3 item 7: ▲ red or ! amber, as StatusBadge
                 Text(answer, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.Medium, color = colors.onSurface)
             }
         }
@@ -224,7 +238,7 @@ private fun AlsoWatch(rows: List<UsageRow>, onOpen: (String) -> Unit, modifier: 
             val value = alsoWatchValue(r)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${r.name}") { onOpen(r.id) }
-                    .clearAndSetSemantics { contentDescription = "${r.name}, rank ${value.removePrefix("#").replace(" · ", ", ")}" },
+                    .peekOnRow(r.species.spriteId).clearAndSetSemantics { contentDescription = "${r.name}, rank ${value.removePrefix("#").replace(" · ", ", ")}" },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SpriteSlot(r.species.spriteId, r.species.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)

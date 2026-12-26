@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,6 +93,7 @@ import app.pokihelp.core.designsystem.toggleFeedback
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.OwnedToggleButton
 import app.pokihelp.feature.teams.NotInChampionsNote
+import app.pokihelp.ui.LocalPageBeside
 import app.pokihelp.ui.navEntrySettled
 import app.pokihelp.ui.sharedPokemon
 
@@ -186,7 +188,7 @@ internal fun HeroHeader(
                 }
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
+                        PageBackArrow(onBack)
                         if (fit.ownLine) Spacer(Modifier.weight(1f))
                         else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -240,6 +242,15 @@ internal fun HeroHeader(
     }
 }
 
+/**
+ * The page's back arrow; beside a list (wave 3 item 3) there is none, as the list is on screen and system back still closes the
+ * page, so a 12 dp gap keeps the row's 16 dp start edge.
+ */
+@Composable
+private fun PageBackArrow(onBack: () -> Unit) {
+    if (LocalPageBeside.current) Spacer(Modifier.width(12.dp)) else PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
+}
+
 /** The number when the title has no room for it, then a glyph and a word (D15: no chip). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -284,7 +295,7 @@ internal fun CollapsedHeader(
                 Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
+                PageBackArrow(onBack)
                 // No shared-element key: the hero keeps the only ones, so the push from the Dex list lands there.
                 SpriteSlot(s.spriteId, s.types.first(), COLLAPSED_SPRITE, shiny = state.inputs.shiny, contentDescription = null, peekable = false)
                 Text(

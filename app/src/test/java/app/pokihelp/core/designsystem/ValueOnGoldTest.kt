@@ -23,8 +23,8 @@ class ValueOnGoldTest {
 
     @Test fun selectedPickerRowsUseIt() {
         fun src(f: String) = File("src/main/java/app/pokihelp/feature/teams/page/$f").readText()
-        // The ability cards never fill (A1: an ink edge marks the chosen one), so their share keeps the plain teal.
-        assertTrue("valueInk(" !in src("AbilityCards.kt"))
+        // Wave 3: the chosen ability card takes the selection fill too, so its share takes the teal that reads there.
+        assertTrue("valueInk(onSelection = selected)" in src("AbilityCards.kt"))
         assertTrue("valueInk(onSelection = item.id == current)" in src("ItemPicker.kt"))
         assertTrue("valueInk(onSelection = selected)" in src("NaturePicker.kt"))
     }

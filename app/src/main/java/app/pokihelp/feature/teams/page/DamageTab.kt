@@ -25,6 +25,9 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.feature.teams.brainui.StatusGlyph
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,8 +92,15 @@ import app.pokihelp.feature.tracker.hitsText
 
 private enum class DamageSheet { MINE, FOE, CONDITIONS }
 
-private const val DAMAGE_NOTE = "Attacks are shown from full HP. Who wins also counts the HP a Pokémon has left when it moves second. Misses are not counted. " +
-    "In the bar, green is the HP left and stripes are the roll."
+/** How to read Damage, behind the verdict's "?" (wave 3 item 6: this was a four-line footer). */
+internal val DAMAGE_HELP = HelpTopic(
+    "Damage",
+    listOf(
+        "Attacks are shown from full HP.",
+        "Who wins also counts the HP a Pokémon has left when it moves second. Misses are not counted.",
+        "In the bar, green is the HP left and stripes are the roll.",
+    ),
+)
 
 /** What Damage can ask for. [onFoeSet]'s null puts back the set the foe came with. */
 class DamageActions(
@@ -164,12 +174,13 @@ internal fun DamageTab(
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { StatusBadge(verdictWord(duel), icon, tone) }
                 UpdatingText(updating)
+                HelpButton(DAMAGE_HELP, boxed = false)
             }
             Text(duelSentence(duel), style = t.cardTitle)
             Text(speedSentence(duel), style = t.body)
             duel.setters?.let { Text("$it.", style = t.body, color = dim) }
             duel.guards?.let { Text(it, style = t.body, color = dim) }
-            part.assumed.forEach { NoteRow(it) }
+            part.assumed.forEach { NoteRow(it, tone = StatusTone.WARN) }
         }
     }
     if (duel != null) {
@@ -197,7 +208,6 @@ internal fun DamageTab(
             if (duel != null) ConditionsField(conditionWords(duel.field), conditionIcons(duel.field.weather, duel.field.terrain), { sheet = DamageSheet.CONDITIONS })
         }
     }
-    if (duel != null) Text(DAMAGE_NOTE, style = t.body, color = dim)
     FoesSource(part.foes)
     againstSheet(against) { against = false }
 
@@ -336,7 +346,7 @@ private fun Attack(l: DamageLine) {
         }
         l.hurt?.let { h ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Top) {
-                PixelIcon(PixelIcons.info, null)
+                StatusGlyph(StatusTone.WARN, Modifier.padding(top = 1.dp))
                 Text(hurtWords(l, h), Modifier.weight(1f), style = t.body)
             }
         }

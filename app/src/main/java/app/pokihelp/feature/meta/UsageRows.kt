@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -110,7 +111,7 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
     val arrow = shownArrow(row)
     Row(
         modifier.fillMaxWidth().heightIn(min = if (dense.spriteRowMin == Dense.spriteRowMin) 64.dp else dense.spriteRowMin)
-            .pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
+            .pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick).peekOnRow(row.species.spriteId)
             .clearAndSetSemantics { contentDescription = spoken }
             .padding(vertical = 6.dp), // text never touches the dividers
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),

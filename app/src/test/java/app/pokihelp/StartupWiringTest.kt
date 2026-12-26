@@ -34,4 +34,23 @@ class StartupWiringTest {
         assertTrue(container.contains("atBackgroundPriority { meta.load() }"))
         assertTrue(container.contains("TrackerStore(appContext.trackerDataStore).session.first()"))
     }
+
+    @Test fun wave3SpritesLeaveTheMainThreadAndHousekeepingWaitsForTheFirstFrame() {
+        val container = file("src/main/java/app/pokihelp/AppContainer.kt")
+        assertTrue(container.contains("appScope.launch(Dispatchers.IO + quiet) { sprites.runInBackground(repository.data, appOpen) }"))
+        assertTrue(container.contains("afterFirstFrame(); app.pokihelp.feature.ranked.SeasonReminders.syncStored(context)"))
+        assertTrue(container.contains("afterFirstFrame(); syncNotifyJobs()"))
+        assertTrue(file("src/main/java/app/pokihelp/MainActivity.kt").contains("container.firstFrame.complete(Unit)"))
+    }
+
+    @Test fun theCrashHandlerIsSetBeforeAnythingElseStarts() {
+        val app = file("src/main/java/app/pokihelp/PokiHelpApp.kt")
+        assertTrue(app.indexOf("CrashHandler.install(") in 0 until app.indexOf("container = AppContainer(this)"))
+    }
+
+    @Test fun theUpdateDialogWaitsForTheCrashPopUp() {
+        val ui = file("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt")
+        assertTrue(ui.contains("dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice)"))
+        assertTrue(ui.contains("CrashNoticeHost(openIssue) { crashNotice = it }"))
+    }
 }

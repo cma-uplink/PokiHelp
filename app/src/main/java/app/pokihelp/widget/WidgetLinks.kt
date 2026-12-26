@@ -11,6 +11,7 @@ object WidgetLinks {
     // The same actions and extras as notification taps: MainActivity turns them into a LaunchTarget on cold and warm starts.
     const val ACTION_META = LaunchTarget.ACTION_META
     const val ACTION_POKEMON = LaunchTarget.ACTION_POKEMON
+    const val ACTION_DATA_STATUS = LaunchTarget.ACTION_DATA_STATUS
     const val EXTRA_SPECIES = LaunchTarget.EXTRA_SPECIES
     private val SAFE = Regex("[a-z0-9-]+")
 
@@ -19,6 +20,10 @@ object WidgetLinks {
 
     // The data URI keeps each PendingIntent apart: intents that differ only in extras would otherwise be one.
     fun meta(context: Context): Intent = Intent(context, MainActivity::class.java).setAction(ACTION_META).setData("wardeko://widget/meta".toUri())
+
+    /** The "updated … · N days old" line: the data status page, where the user sees why and can try again. */
+    fun dataStatus(context: Context): Intent =
+        Intent(context, MainActivity::class.java).setAction(ACTION_DATA_STATUS).setData("wardeko://widget/data-status".toUri())
 
     fun pokemon(context: Context, id: String): Intent =
         Intent(context, MainActivity::class.java).setAction(ACTION_POKEMON).putExtra(EXTRA_SPECIES, parseSpecies(id) ?: "")

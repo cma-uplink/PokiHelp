@@ -9,6 +9,7 @@ This is a plain-language description of what Wardeko does with your data. It is 
 - No accounts, no analytics, no ads and no tracking.
 - Your teams, notes, owned Pokémon, settings and battle logs stay on your device.
 - Backups are files you save yourself. The app never uploads them.
+- If the app crashes, it keeps a crash log on your device. It stays there unless you send it yourself as a GitHub issue.
 
 ## Network requests
 

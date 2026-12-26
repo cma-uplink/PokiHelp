@@ -32,6 +32,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -114,6 +116,9 @@ fun PixelBottomSheet(
     val sheetState = rememberStillSheetState(close)
     val latestClose by rememberUpdatedState(close)
     slide.state = sheetState
+    // The sheet is a window of its own, whose root density is the context's: carry the screen's, so a sheet always scales its text
+    // as the screen under it does (wave 3 item 5: with a density set in code, as the screenshot tests do, it was lost).
+    val density = LocalDensity.current
     ModalBottomSheet(
         onDismissRequest = close,
         modifier = modifier,
@@ -126,7 +131,7 @@ fun PixelBottomSheet(
         scrimColor = c.scrim.copy(alpha = 0.55f),
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
-    ) {
+    ) { CompositionLocalProvider(LocalDensity provides density) {
         val bottomInsets = WindowInsets.navigationBars.union(WindowInsets.ime)
         Column(
             // Top inset first, outside the fill: the strip is transparent, so tall sheets stop below the status bar/cutout.
@@ -145,7 +150,7 @@ fun PixelBottomSheet(
             } else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SheetHandle() }
             content()
         }
-    }
+    } }
 }
 
 /**
