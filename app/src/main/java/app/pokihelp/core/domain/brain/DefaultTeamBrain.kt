@@ -39,6 +39,12 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         HashMap<String, Int>().apply { threatSource.usageOrder.forEachIndexed { i, id -> putIfAbsent(id, i + 1) } }
     }
 
+    /**
+     * The species a swap may bring in ([BrainThreats.usageTop]: the top usage ranks, live first); null when there is no real usage,
+     * so swaps may bring in any Pokémon.
+     */
+    internal val swapPool: Set<String>? by lazy { threatSource.usageTop.takeIf { it.isNotEmpty() }?.toHashSet() }
+
     /** [speciesId]'s usage place (1 = most used), or null when it is not in the usage order. */
     fun usageRank(speciesId: String): Int? = usageRanks[speciesId]
     internal val scorer by lazy { TeamScorer(data, doubles, threats) }

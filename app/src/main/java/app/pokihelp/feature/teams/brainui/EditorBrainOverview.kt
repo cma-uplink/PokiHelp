@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.designsystem.Feedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -90,7 +91,7 @@ fun GradeCard(
     val cue = mascotHeldCue(latest, ready, held.value)
     if (ready) SideEffect { held.value = latest } // written after the composition commits, never from a discarded one
     val counts = score != null && usesSampleThreats(score) // the threats part counts toward the grade
-    val view = countingGrade(score?.let(::gradeView)) // the score counts up (item 12)
+    val view = countingGrade(score?.let(::gradeView), SCORE_CHANGE_MS) // the score counts up (item 12), and moves to a new one after a change
     PixelCard(
         kind = CardKind.Hero, band = bandFor(view?.tone ?: StatusTone.NEUTRAL),
         contentPadding = PaddingValues(start = 18.dp, top = 12.dp, end = 12.dp, bottom = 4.dp), contentGap = 8.dp,
@@ -104,7 +105,10 @@ fun GradeCard(
         MascotRow(cue, mascot, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             GradeSquare(view)
             Column(Modifier.weight(1f)) {
-                Text(title, Modifier.semantics { heading(); contentDescription = view.spoken }, style = MaterialTheme.pokiType.headline)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.semantics { heading(); contentDescription = view.spoken }, style = MaterialTheme.pokiType.headline)
+                    ScoreDelta(score.total) // after Apply, Fit team or Undo: the change, fading out
+                }
                 subtitle?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
@@ -236,6 +240,6 @@ private fun FixRow(fix: Fix, data: GameData, state: TeamEditorUiState, onApply: 
             if (fix is Fix.AddPokemon && !fix.suggestion.candidate.owned) NotOwnedTag()
         }
         ReasonLine(fix.reason)
-        PixelButton(fixButton(fix), onApply, style = PixelButtonStyle.Secondary, spokenText = title)
+        PixelButton(fixButton(fix), onApply, style = PixelButtonStyle.Secondary, spokenText = title, feedback = Feedback.Success)
     }
 }

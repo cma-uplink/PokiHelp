@@ -67,6 +67,32 @@ fun filledFromMostUsed(slot: TeamSlot, used: MostUsed, otherItems: Set<String>):
 fun autofillFor(slot: TeamSlot, used: MostUsed, otherItems: Set<String>): TeamSlot? =
     filledFromMostUsed(slot, used, otherItems).takeIf { it != slot }
 
+/**
+ * What "Reset to most used" makes of a full [slot]: its moves, item, ability and nature replaced with the most used set, filled the
+ * way Autofill fills an empty slot (Item Clause too: never an item in [otherItems]). Stat Points stay. A part with no most used
+ * pick keeps what it has, and moves the usage lists too few of are kept after the most used ones. Null when the set already is
+ * the most used set, and then the button does not show.
+ */
+fun resetToMostUsed(slot: TeamSlot, used: MostUsed, otherItems: Set<String>): TeamSlot? {
+    val blank = TeamSlot(speciesId = slot.speciesId, moves = slot.moves.map { null })
+    val top = filledFromMostUsed(blank, used, otherItems)
+    // Kept move places (the Keep lock) never change, as in Fit team; the rest fill from most used, then the slot's own moves.
+    val kept = slot.keep.filter { it in slot.moves.indices && slot.moves[it] != null }.toSet()
+    val keptMoves = kept.mapNotNull { slot.moves[it] }.toSet()
+    val fill = (top.moves.filterNotNull() + slot.moves.filterNotNull()).distinct().filter { it !in keptMoves }
+        .take(slot.moves.size - kept.size).iterator()
+    val placed = slot.moves.indices.map { i -> if (i in kept) slot.moves[i] else if (fill.hasNext()) fill.next() else null }
+    // The same four moves in another order are the same set: the slot keeps its order.
+    val moves = if (placed.filterNotNull().toSet() == slot.moves.filterNotNull().toSet()) slot.moves else placed
+    val reset = slot.copy(
+        ability = top.ability ?: slot.ability,
+        item = top.item ?: slot.item,
+        nature = if (top.nature != blank.nature) top.nature else slot.nature,
+        moves = moves,
+    )
+    return reset.takeIf { it != slot }
+}
+
 /** One "Most used" chip: the name, its share (0..1), whether the slot has it now, and what a tap does. */
 internal class MostUsedOption(val name: String, val share: Double, val on: Boolean, val onPick: () -> Unit)
 

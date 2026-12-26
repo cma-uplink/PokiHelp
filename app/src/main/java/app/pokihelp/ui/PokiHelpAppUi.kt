@@ -125,6 +125,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.pokihelp.AppContainer
+import app.pokihelp.feature.dex.ProvidePokemonPeek
 import app.pokihelp.StartupLook
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.ThemeMode
@@ -540,6 +541,8 @@ fun PokiHelpAppUi(
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
+          // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
+          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }) {
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -958,7 +961,7 @@ fun PokiHelpAppUi(
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && whatsNewOpen) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue) { whatsNewOpen = false }
-          } } }
+          } } } }
         }
     }
 }

@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.ChangeKind
+import app.pokihelp.core.domain.brain.CoverNeed
 import app.pokihelp.core.domain.brain.FixKind
 import app.pokihelp.core.domain.brain.GapFix
 import app.pokihelp.core.domain.brain.GapReport
@@ -33,9 +34,50 @@ class FitAndGapsUiTest {
         assertFalse(sheet.contains("IntrinsicSize.Min"))
     }
 
-    @Test fun checkGapsShowsForAFullTeam() {
-        assertFalse(checkGapsShown(List(5) { TeamSlot("garchomp") } + TeamSlot()))
+    @Test fun checkGapsShowsFromThreeMembers() {
+        assertFalse(checkGapsShown(List(2) { TeamSlot("garchomp") } + List(4) { TeamSlot() }))
+        assertTrue(checkGapsShown(List(3) { TeamSlot("garchomp") } + List(3) { TeamSlot() }))
+        assertTrue(checkGapsShown(List(5) { TeamSlot("garchomp") } + TeamSlot()))
         assertTrue(checkGapsShown(List(6) { TeamSlot("garchomp") }))
+        // Fit whole team needs a teammate to fit to.
+        assertFalse(fitAllShown(listOf(TeamSlot("garchomp")) + List(5) { TeamSlot() }))
+        assertTrue(fitAllShown(List(2) { TeamSlot("garchomp") } + List(4) { TeamSlot() }))
+        assertEquals("Fitting 3 of 6…", fitAllProgress(3, 6))
+    }
+
+    @Test fun gapTitlesSplitIntoWordsAndTypes() {
+        fun gap(key: String, title: String) = TeamGap(key, title, 3.0, emptyList())
+        assertEquals(
+            listOf(TitlePart.Words("Weak to"), TitlePart.Type("Dragon"), TitlePart.Words("4 of 6")),
+            gapTitleParts(gap("weak:Dragon", "Weak to Dragon: 4 of 6")),
+        )
+        assertEquals(
+            listOf(TitlePart.Words("Offense holes:"), TitlePart.Type("Water"), TitlePart.Type("Fairy")),
+            gapTitleParts(gap("offense", "Offense holes: Water, Fairy")),
+        )
+        assertEquals(
+            listOf(TitlePart.Words("Offense hole:"), TitlePart.Type("Steel")),
+            gapTitleParts(gap("offense", "Offense hole: Steel")),
+        )
+        assertEquals(
+            listOf(TitlePart.Words("Offense holes:"), TitlePart.Type("Water"), TitlePart.Type("Fairy"), TitlePart.Type("Ice"), TitlePart.Words("+2")),
+            gapTitleParts(gap("offense", "Offense holes: Water, Fairy, Ice +2")),
+        )
+        // No type in it, or not read as expected: the title stays whole.
+        assertEquals(listOf(TitlePart.Words("No answer to Incineroar")), gapTitleParts(gap("threat:incineroar", "No answer to Incineroar")))
+        assertEquals(listOf(TitlePart.Words("No Fake Out")), gapTitleParts(gap("fakeout", "No Fake Out")))
+        assertEquals(listOf(TitlePart.Words("Weak to Shadow: 3 of 6")), gapTitleParts(gap("weak:Shadow", "Weak to Shadow: 3 of 6")))
+    }
+
+    @Test fun spokenTextStaysPlainWords() {
+        val sheet = source("GapsSheet.kt")
+        // The title is spoken as itself ("Weak to Dragon: 4 of 6"), never the badges' own words in between.
+        assertTrue(sheet.contains("clearAndSetSemantics { heading(); contentDescription = gap.title }"))
+        assertTrue(sheet.contains("clearAndSetSemantics { contentDescription = coverSpoken(cover) }"))
+        val cover = listOf(CoverNeed("weak:Dragon", "Dragon", type = "Dragon"), CoverNeed("fakeout", "Fake Out"), CoverNeed("threat:incineroar", "Incineroar"))
+        assertEquals("Your next Pokémon should cover: Dragon, Fake Out, Incineroar", coverSpoken(cover))
+        // Sprites are runtime-loaded, decorative: the line names the Pokémon.
+        assertTrue(sheet.contains("SpriteSlot(form.spriteId, form.types.first(), Sprites.inline, shiny = slot.shiny, contentDescription = null)"))
     }
 
     @Test fun theSheetReadsItsState() {
@@ -85,7 +127,12 @@ class FitAndGapsUiTest {
     @Test fun theSummaryOpensTheSheetAndAppliesAsOneEdit() {
         val summary = source("SummaryTab.kt")
         assertTrue(summary.contains("GapsSheet("))
-        assertTrue(summary.contains("actions.onReplaceTeam(state.team.copy(slots = slots))"))
+        assertTrue(summary.contains("rememberGapsRunner()"))
+        assertTrue(summary.contains("runner.update(request, now = gaps)"))
+        // Fit whole team: secondary, its whole run one Undo step.
+        assertTrue(summary.contains("actions.onReplaceTeam(state.team.copy(slots = fitted))"))
+        assertFalse(summary.contains("PixelButtonStyle.Primary"))
+        assertTrue(summary.contains("actions.onReplaceTeam(state.team.copy(slots = next))"))
         assertTrue(summary.contains("style = PixelButtonStyle.Secondary"))
         val gaps = source("GapsSheet.kt")
         assertTrue(gaps.contains("EmptyState("))
@@ -94,6 +141,7 @@ class FitAndGapsUiTest {
         // One gold action at most: "Check again"; Apply stays secondary (ActionRow).
         assertEquals(1, Regex("PixelButtonStyle\\.Primary").findAll(gaps).count())
         assertFalse(gaps.contains("IntrinsicSize.Min"))
-        assertTrue(gaps.contains("GapCheck.of("))
+        assertTrue(source("GapsRunner.kt").contains("GapCheck.of("))
+        assertTrue(source("GapsRunner.kt").contains("withContext(dispatcher)"))
     }
 }

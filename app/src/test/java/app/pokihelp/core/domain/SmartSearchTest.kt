@@ -14,26 +14,29 @@ class SmartSearchTest {
 
     // --- fuzzy matcher ---
 
-    @Test fun ranksExactPrefixSubstringThenTypos() {
-        assertEquals(0, matchRank("garchomp", "garchomp"))
-        assertEquals(1, matchRank("garchompmega", "garchomp"))
-        assertEquals(2, matchRank("garchomp", "chomp"))
-        assertEquals(4, matchRank("garchomp", "garchmp")) // one letter missing
-        assertEquals(4, matchRank("garchomp", "garhcomp")) // swapped letters cost one
+    @Test fun ranksExactPrefixWordSubstringNicknameThenTypos() {
+        assertEquals(RANK_EXACT, matchRank("garchomp", "garchomp"))
+        assertEquals(RANK_PREFIX, matchRank("Garchomp-Mega", "garchomp"))
+        assertEquals(RANK_WORD, matchRank("Rotom-Wash", "wash"))
+        assertEquals(RANK_CONTAINS, matchRank("garchomp", "chomp"))
+        assertEquals(RANK_NICKNAME, matchRank("Tyranitar", "ttar"))
+        assertEquals(RANK_TYPO + 1, matchRank("garchomp", "garchmp")) // one letter missing
+        assertEquals(RANK_TYPO + 1, matchRank("garchomp", "garhcomp")) // swapped letters cost one
         assertEquals(0, matchRank("anything", ""))
     }
 
     @Test fun typoBudgetScalesWithQueryLength() {
-        assertEquals(0, maxEdits(4)); assertEquals(1, maxEdits(5)); assertEquals(1, maxEdits(7)); assertEquals(2, maxEdits(8))
-        assertNull(matchRank("chandelure", "char")) // short queries stay exact
+        assertEquals(0, maxEdits(3)); assertEquals(1, maxEdits(4)); assertEquals(1, maxEdits(6)); assertEquals(2, maxEdits(7))
+        assertNull(matchRank("chandelure", "char")) // the whole name or a word, never a prefix: "char" is far from both
         assertNull(matchRank("pikachu", "pkchu")) // two edits are too many for five letters
         assertNull(matchRank("charizard", "chrzrd")) // two edits in six letters
-        assertEquals(5, matchRank("garchomp", "gerchomb")) // two edits in eight letters
+        assertEquals(RANK_TYPO + 2, matchRank("garchomp", "gerchomb")) // two edits in eight letters
     }
 
-    @Test fun prefixDistanceMatchesTheStartOfLongNames() {
-        assertEquals(1, prefixDistance("charizrd", "charizardmegax", 2))
-        assertNull(prefixDistance("xxxxxxxx", "charizard", 2))
+    @Test fun typosMatchAWordOfLongNames() {
+        assertEquals(RANK_TYPO + 1, matchRank("Charizard-Mega-X", "charizrd"))
+        assertEquals(1, editDistance("charizrd", "charizard", 2))
+        assertNull(editDistance("xxxxxxxx", "charizard", 2))
     }
 
     @Test fun typosFindTheRightPokemonInRealData() {

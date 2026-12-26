@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.SWAP_POOL_RANKS
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
@@ -189,10 +190,12 @@ internal fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: D
  * team-context build and best free item. The real brain's gap filler is asked directly, with fewer builds per run; another brain
  * goes through [TeamBrain.fillGaps] on the team with that slot emptied. A partner that clashes with the rest ([PickFit.clashes]: too fast
  * for Trick Room, Cloud Nine on a rain team, a second weather) is never tried. With [keep] the real brain's gap filler ranks only the
- * partners it keeps (Check gaps: not weak to the gap's type); another brain ignores it.
+ * partners it keeps (Check gaps: not weak to the gap's type); another brain ignores it. With real usage ranks, only Pokémon in the top
+ * [SWAP_POOL_RANKS] are partners ([DefaultTeamBrain.swapPool]): a swap brings in what people actually use.
  */
 internal fun partners(brain: TeamBrain, team: List<TeamSlot>, i: Int, tick: () -> Unit, keep: (Member) -> Boolean = { true }): List<TeamSlot> {
-    val (owned, notOwned) = if (brain is DefaultTeamBrain) GapFiller(brain).rank(team, i, keep, SWAP_TRIES, SWAP_BUILDS, tick)
+    val pool = (brain as? DefaultTeamBrain)?.swapPool
+    val (owned, notOwned) = if (brain is DefaultTeamBrain) GapFiller(brain).rank(team, i, { m -> (pool == null || m.species.id in pool) && keep(m) }, SWAP_TRIES, SWAP_BUILDS, tick)
     else brain.fillGaps(team.toMutableList().also { it[i] = TeamSlot() }, null, SWAP_TRIES, tick).let { it.owned to it.notOwned }
     val pick = if (brain.context.owned.isEmpty()) notOwned else owned
     val held = team.withIndex().filter { it.index != i }.mapNotNullTo(HashSet()) { it.value.item }

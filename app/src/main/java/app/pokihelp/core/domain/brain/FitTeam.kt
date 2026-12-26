@@ -16,14 +16,63 @@ import app.pokihelp.feature.teams.legalSp
 /**
  * What Fit team made for one slot: the whole set ([slot]: moves, ability, item, nature, Stat Points), the team score with the slot as
  * it was ([before]) and with the new set ([after]), and up to two short reasons in plain words ("covers Fairy", "brings Fake Out").
+ * The reasons name what the new set adds over the set the user built; for a new slot (no moves yet) over the most-used set
+ * ([vsMostUsed]), so "adds Protect" never shows when players run Protect on it anyway.
  */
-data class FitResult(val slot: TeamSlot, val before: Double, val after: Double, val reasons: List<String>, val timedOut: Boolean = false)
+data class FitResult(
+    val slot: TeamSlot, val before: Double, val after: Double, val reasons: List<String>, val timedOut: Boolean = false,
+    val vsMostUsed: Boolean = false,
+)
 
 /** The editor's line after Fit team: "Fit team: covers Fairy, brings Fake Out". */
 fun fitLine(result: FitResult, was: TeamSlot): String = when {
     result.slot == was -> "Fit team: this set already fits your team"
+    result.reasons.isEmpty() && result.vsMostUsed -> "Fit team: the most-used set, tuned for your team"
     result.reasons.isEmpty() -> "Fit team: set built for your team"
     else -> "Fit team: " + result.reasons.joinToString(", ")
+}
+
+/**
+ * Fit whole team's answer: the team with every member fitted in turn ([slots]), how many sets changed of how many members, the team
+ * score before and after, and up to two short reasons for the whole change ("adds speed control", "answers Incineroar").
+ */
+data class WholeFit(val slots: List<TeamSlot>, val changed: Int, val members: Int, val before: Double, val after: Double, val reasons: List<String>)
+
+/** "Fitted 4 of 6: adds speed control, answers Incineroar", or that every set already fits. */
+fun wholeFitLine(fit: WholeFit): String = when {
+    fit.changed == 0 -> "Every set already fits your team."
+    fit.reasons.isEmpty() -> "Fitted ${fit.changed} of ${fit.members}."
+    else -> "Fitted ${fit.changed} of ${fit.members}: " + fit.reasons.joinToString(", ")
+}
+
+/**
+ * Fit whole team (owner 2026-12-25): [fitTeam] for each member in slot order, each on the team as already fitted. Kept moves and Mega
+ * Stones stay as Fit team keeps them; a member whose set already fits stays as it is. [onMember] hears (member number, members)
+ * before each one. Null when the brain is not the real one or the team has fewer than two members. CPU work: call it off the main
+ * thread; [checkCancel] ends it.
+ */
+fun wholeFit(
+    brain: TeamBrain, slots: List<TeamSlot>, budgetMs: Long = FIT_BUDGET_MS, onMember: (Int, Int) -> Unit = { _, _ -> }, checkCancel: () -> Unit = {},
+): WholeFit? {
+    val b = brain as? DefaultTeamBrain ?: return null
+    val start = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
+    val filled = start.indices.filter { start[it].speciesId != null }
+    if (filled.size < 2) return null
+    val team = start.toMutableList()
+    var changed = 0
+    var total = b.score(team).total
+    filled.forEachIndexed { n, i ->
+        checkCancel()
+        onMember(n + 1, filled.size)
+        val r = fitTeam(b, team, i, budgetMs, checkCancel) ?: return@forEachIndexed
+        if (r.slot == team[i]) return@forEachIndexed
+        // Kept only when the team as a whole scores higher: a member's fit starts from a fresh set and may land below what it had.
+        val next = b.score(team.toMutableList().also { it[i] = r.slot }).total
+        if (next > total + FIT_MIN_GAIN) { team[i] = r.slot; total = next; changed++ }
+    }
+    val before = b.score(start)
+    val after = b.score(team)
+    return WholeFit(team, changed, filled.size, before.total, after.total, if (changed == 0) emptyList() else fitReasons(b, before, after).take(2))
 }
 
 /** About a second on a phone: the JVM run takes a fraction of it (FitTeamTest measures it). */
@@ -197,6 +246,8 @@ private class FitSearch(
     fun cheap(x: TeamSlot) = memberFacts(data, x)?.let { b.scorer.score(others + it, explain = false).total } ?: 0.0
 
     var cur: TeamSlot = now
+    /** The most-used set made to follow the rules ([popular], [repair]): what a new slot's reasons are compared with. */
+    var mostUsed: TeamSlot? = null
     var curTeam: Double = 0.0
     var curAim: Double = 0.0
 
@@ -239,7 +290,8 @@ private class FitSearch(
         val before = b.score(team).total
         var timedOut = false
         try {
-            val starts = listOfNotNull(popular(), proposal(b.builds), proposal(b.fixedBuilds)).map(::repair) +
+            mostUsed = popular()?.let(::repair)
+            val starts = listOfNotNull(mostUsed) + listOfNotNull(proposal(b.builds), proposal(b.fixedBuilds)).map(::repair) +
                 listOfNotNull(now.takeIf { rules.problems(it).isEmpty() })
             // The cleanest start wins, then the highest aim; a tie keeps the earlier (what players run first).
             val scored = starts.distinct().map { tick(); val v = value(it); Triple(it, rules.problems(it).size, v to v + quality(it)) }
@@ -263,10 +315,13 @@ private class FitSearch(
         }
         if (cur != now && rules.problems(now).isEmpty() && rules.problems(cur).isNotEmpty()) cur = now
         val after = b.score(on(cur))
-        val reasons = fitReasons(b, b.score(team), after) + listOfNotNull(
-            "slow for Trick Room".takeIf { rules.trickRoomMember && cur.nature.minus == Stat.SPE && now.nature.minus != Stat.SPE },
+        // A slot the user built is compared with itself; a new one (no moves yet) with the most-used set, so only what differs is named.
+        val base = if (now.moves.all { it == null }) mostUsed else null
+        val was = base ?: now
+        val reasons = fitReasons(b, b.score(on(was)), after) + listOfNotNull(
+            "slow for Trick Room".takeIf { rules.trickRoomMember && cur.nature.minus == Stat.SPE && was.nature.minus != Stat.SPE },
         )
-        return FitResult(cur, before, after.total, reasons.distinct().take(2), timedOut)
+        return FitResult(cur, before, after.total, reasons.distinct().take(2), timedOut, vsMostUsed = base != null)
     }
 }
 

@@ -176,16 +176,22 @@ internal fun PokemonPicker(
     val shares = remember(sources) { if (sources.live == null && sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageShares(sources.usageFormat) }
     // Smogon teammates of the current format; live data has none, so the reason only shows with the file.
     val mates = remember(sources) { if (sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageTeammates(if (sources.doubles) sources.usage?.doubles else sources.usage?.singles) }
+    // Finished scores are kept per brain (PickerScores): reopening the picker for an unchanged team shows them at once.
+    val scoreKey = remember(brain, slots, index, shares, mates) { brain?.let { pickerScoreKey(slots, index, it.context.doubles, shares, mates) } }
+    val cached = remember(brain, scoreKey) { if (brain == null || scoreKey == null) null else PickerScores.cacheFor(brain).get(scoreKey) }
     // Both passes finished: after the quick pass the state is Ready already, but most rows have no number yet.
-    var fitsDone by remember { mutableStateOf(false) }
-    val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index, shares, mates) {
+    var fitsDone by remember { mutableStateOf(cached != null) }
+    val fits by produceState<Load<Map<String, PickNumber>>>(cached?.let { Load.Ready(it) } ?: Load.Loading, brain, slots, index, shares, mates) {
+        val hit = if (brain == null || scoreKey == null) null else PickerScores.cacheFor(brain).get(scoreKey)
+        if (hit != null) { value = Load.Ready(hit); fitsDone = true; return@produceState }
         value = Load.Loading
         fitsDone = false
         if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit, shares, mates) { ensureActive() } }
+        if (brain != null && scoreKey != null) (value as? Load.Ready)?.let { PickerScores.cacheFor(brain).put(scoreKey, it.value) }
         fitsDone = brain != null
     }
     // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.
-    var fitsShown by remember { mutableStateOf<Map<String, PickNumber>?>(null) }
+    var fitsShown by remember { mutableStateOf(cached) }
     val fitsReady = (fits as? Load.Ready)?.value
     // Only a finger on the list counts as scrolled: when the order changes, the list keeps its top row in place, which would
     // otherwise carry the view halfway down (the row that was first is now below the best picks).

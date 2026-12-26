@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.Feedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -181,7 +182,7 @@ internal fun SlotHintLines(data: GameData, slots: List<TeamSlot>, index: Int, do
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(surviveText(h), Modifier.weight(1f), style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (h is SurviveHint.Plan) Box(
-                    Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = { onApply(h.sp) })
+                    Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, feedback = Feedback.Success, onClick = { onApply(h.sp) })
                         .semantics { contentDescription = "Apply: ${surviveText(h)}" }.padding(horizontal = Spacing.sm),
                     contentAlignment = Alignment.Center,
                 ) {

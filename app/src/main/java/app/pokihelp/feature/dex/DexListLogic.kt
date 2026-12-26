@@ -10,12 +10,12 @@ import app.pokihelp.core.domain.DexFilter
 import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.dexList
 import app.pokihelp.core.domain.isDirect
-import app.pokihelp.core.domain.matchRank
+import app.pokihelp.core.domain.SearchQuery
 import app.pokihelp.core.domain.matchSpecies
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.inDex
-import app.pokihelp.core.domain.normalizedName
+import app.pokihelp.core.domain.searchKey
 import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.SearchStat
@@ -88,10 +88,10 @@ fun legalSpecies(
 
 /** Normalizes each name once; direct matches by name, then typo matches closest first. */
 private fun <T> byName(list: List<T>, query: String, name: (T) -> String): List<T> {
-    val q = normalizeForSearch(query)
+    val q = SearchQuery.of(query)
     return list.mapNotNull { item ->
-        val n = normalizedName(name(item))
-        matchRank(n, q)?.let { r -> Triple(if (isDirect(r)) 0 else r, n, item) }
+        val key = searchKey(name(item))
+        q.rank(key)?.let { r -> Triple(if (isDirect(r)) 0 else r, key.text, item) }
     }.sortedWith(compareBy({ it.first }, { it.second })).map { it.third }
 }
 

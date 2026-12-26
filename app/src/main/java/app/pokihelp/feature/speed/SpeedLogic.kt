@@ -20,9 +20,8 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.doublesSpeedIn
-import app.pokihelp.core.domain.matchRank
-import app.pokihelp.core.domain.normalizeForSearch
-import app.pokihelp.core.domain.normalizedName
+import app.pokihelp.core.domain.SearchQuery
+import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.speciesAbilities
@@ -120,9 +119,10 @@ fun sortTiers(rows: List<StatRow>, ascending: Boolean): List<StatRow> {
 }
 
 fun filterRows(rows: List<StatRow>, query: String, types: Set<String>): List<StatRow> {
-    val q = normalizeForSearch(query)
-    // Typo-tolerant like the other searches; the tier order stays as sorted.
-    return rows.filter { matchRank(normalizedName(it.species.name), q) != null && it.species.types.containsAll(types) }
+    val q = SearchQuery.of(query)
+    // Forgiving like the other searches; the tier order stays as sorted, typo matches after the real ones.
+    return rows.mapNotNull { r -> q.rank(r.species.name)?.takeIf { r.species.types.containsAll(types) }?.let { r to it } }
+        .sortedBy { (_, rank) -> if (isDirect(rank)) 0 else rank }.map { it.first }
 }
 
 /** FIRST = the pinned Pokemon is ahead (higher stat, or moves first in Speed). [reversed] is Trick Room. Equal is always TIE. */

@@ -34,6 +34,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.RectangleShape
@@ -99,8 +102,16 @@ fun SpriteSlot(
     style: SpriteStyle = SpriteStyle.Pixel,
     bobUp: (() -> Boolean)? = null,
     uncropped: Boolean = false, // the sprite viewer: at large sizes the ground margin would cut rows off the sprite
+    peekable: Boolean = true, // false where a long press already means something (a drag, a long-click action)
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
+    // A long press opens the peek card (LocalSpritePeek); a tap stays the parent's.
+    val peek = LocalSpritePeek.current.takeIf { peekable && spriteId != null }
+    val fire by rememberUpdatedState(rememberFeedback())
+    val latestPeek by rememberUpdatedState(peek)
+    val peekModifier = if (peek == null) Modifier else remember(spriteId) {
+        Modifier.peekOnLongPress { latestPeek?.let { open -> fire(Feedback.LongPress); open(spriteId!!) } }
+    }
     // A form with no gen5 file (spec J §9, controller ruling) falls back in [standInStage] order: its own ani still, then
     // its base form's sprite under a Mega badge, then the crystal drawn in code.
     val base = remember(spriteId) { spriteId?.let(OwnSprites::baseOf) }
@@ -130,7 +141,7 @@ fun SpriteSlot(
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
     Box(
-        modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+        modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier)
             .pixelSurface(
                 shape = if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4, fill = containerColor ?: spriteFrameFill(primaryType, dark),
                 borderColor = MaterialTheme.colorScheme.outline, depth = SlabDepth.Raised, ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, MaterialTheme.colorScheme.outline),

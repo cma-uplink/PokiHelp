@@ -100,7 +100,7 @@ fun TeamCard(
             val slot = teamSlotDp(maxWidth.value).dp
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 cardSlots(members).forEach { m ->
-                    if (m != null) SpriteSlot(m.spriteId, m.primaryType, slot, shiny = m.shiny, contentDescription = null)
+                    if (m != null) SpriteSlot(m.spriteId, m.primaryType, slot, shiny = m.shiny, contentDescription = null, peekable = false)
                     else FreeSlotTile(slot)
                 }
             }

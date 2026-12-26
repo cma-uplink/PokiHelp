@@ -18,7 +18,13 @@ enum class FixKind(val label: String) { MOVE("Change a move"), ITEM("Change item
  * ("hits Fairy super effectively; Garchomp keeps its Ground and Dragon STAB"), [gain] is what the team score rises by. [change] is
  * Improve team's own row; apply it with [applyChanges] as one edit (one Undo step).
  */
-data class GapFix(val kind: FixKind, val line: String, val why: String, val gain: Double, val change: Change)
+data class GapFix(val kind: FixKind, val line: String, val why: String, val gain: Double, val change: Change, val swapIn: TeamSlot? = null)
+
+/**
+ * One thing the next Pokémon of a team with an empty slot could bring: a weak spot's [type] to resist (shown as its type badge), or a
+ * missing job or an unanswered threat in a few [words] ("Fake Out", "Incineroar"). [words] is also what is spoken (the type's name).
+ */
+data class CoverNeed(val key: String, val words: String, val type: String? = null)
 
 /** How far Check gaps got with one gap: its own fixes (move, item, ability, nature) not looked for yet, its swaps not looked for yet, or done. */
 enum class GapStage { OWN, SWAPS, DONE }
@@ -35,9 +41,10 @@ data class TeamGap(
 
 /**
  * Check gaps' answer: the team score now, the gaps most serious first (none: the team has no big gap), and whether time ran out.
- * [searching]: some gap is not done yet (out of time, or only its own fixes were asked for).
+ * [searching]: some gap is not done yet (out of time, or only its own fixes were asked for). [cover]: for a team with an empty slot,
+ * what its next Pokémon should cover (weak types, then missing jobs, then unanswered threats); empty for a full team.
  */
-data class GapReport(val before: Double, val gaps: List<TeamGap>, val timedOut: Boolean = false) {
+data class GapReport(val before: Double, val gaps: List<TeamGap>, val timedOut: Boolean = false, val cover: List<CoverNeed> = emptyList()) {
     val searching: Boolean get() = gaps.any { it.stage != GapStage.DONE }
 }
 
@@ -45,6 +52,10 @@ data class GapReport(val before: Double, val gaps: List<TeamGap>, val timedOut: 
 const val GAP_BUDGET_MS = 2500L
 /** The whole check, swaps included, runs at most about this long; "Check again" gets this much more. CheckGapsTest measures the JVM time. */
 const val GAP_TOTAL_MS = 8000L
+/** Check gaps runs for a team of at least this many: with fewer there is no team to judge yet. */
+const val GAPS_MIN_MEMBERS = 3
+/** Things the next Pokémon should cover, at most. */
+const val MAX_COVER = 6
 /** Gaps shown at most, most serious first. */
 const val MAX_GAPS = 6
 /** Fixes shown per gap at most. */
@@ -68,6 +79,12 @@ private const val UNSLOWED_SEVERITY = 1.5
  * with Tailwind" stays a pick hint: a slow Fake Out or Sucker Punch user on a Tailwind team is normal.
  */
 private val PLAN_CLASHES = setOf("fit:toofast", "fit:clash", "fit:negate", "fit:negated", "fit:weather")
+
+/** A threat gap's title start when no member answers it: "No answer to Incineroar". */
+private const val NO_ANSWER = "No answer to "
+
+/** The missing jobs a new member could bring, in the cover row's words. */
+private val COVER_JOBS = mapOf("fakeout" to "Fake Out", "speed" to "Speed control", "intimidate" to "Intimidate", "redirect" to "Redirection")
 
 /** Thrown by the clock; caught in [checkGaps]. No stack trace: it is control flow. */
 private class GapTimeUp : RuntimeException(null, null, false, false)
@@ -228,7 +245,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
             val had = answers(ms, k)
             fun cell(i: Int) = members[i]!!.cellsOn(ms, trickRoom, b.doubles).getOrElse(k) { 0.0 }
             val title = when {
-                r.key.endsWith(":0") -> "No answer to ${threat.name}"
+                r.key.endsWith(":0") -> "$NO_ANSWER${threat.name}"
                 r.text.startsWith("Thin") -> "Thin answers to ${threat.name}"
                 else -> "One answer to ${threat.name}"
             }
@@ -457,7 +474,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
             FixKind.SWAP -> Change(i, ChangeKind.SWAP, who, who, displayName(data, s.speciesId!!), reason) { s }
         }
         val line = if (kind == FixKind.SWAP) "${change.from} → ${change.to}" else "${change.who}: ${change.from} → ${change.to}"
-        return GapFix(kind, line, reason, gain, change)
+        return GapFix(kind, line, reason, gain, change, swapIn = s.takeIf { kind == FixKind.SWAP })
     }
 
     /** "Modest", "Quiet, 0 Speed", or with [speed] the Speed points either way ("Modest, 32 Speed"), when only the points change. */
@@ -467,8 +484,19 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         else -> ""
     }
 
-    val found: List<Gap> by lazy {
-        if (filled.isEmpty()) emptyList() else gaps().filter { it.severity >= MIN_SEVERITY }.sortedByDescending { it.severity }.take(MAX_GAPS)
+    /** Every big gap, most serious first: [found] shows the first [MAX_GAPS]; [cover] reads them all. */
+    private val big: List<Gap> by lazy {
+        if (filled.isEmpty()) emptyList() else gaps().filter { it.severity >= MIN_SEVERITY }.sortedByDescending { it.severity }
+    }
+    val found: List<Gap> by lazy { big.take(MAX_GAPS) }
+
+    /** With an empty slot: what a new member could bring, from the big gaps. Weak types first, then jobs, then threats with no answer. */
+    val cover: List<CoverNeed> by lazy {
+        if (filled.size >= TEAM_SIZE) return@lazy emptyList()
+        val types = big.filter { it.key.startsWith("weak:") }.map { val t = it.key.removePrefix("weak:"); CoverNeed(it.key, t, type = t) }
+        val jobs = big.mapNotNull { g -> COVER_JOBS[g.key]?.let { CoverNeed(g.key, it) } }
+        val threats = big.filter { it.key.startsWith("threat:") && it.title.startsWith(NO_ANSWER) }.map { CoverNeed(it.key, it.title.removePrefix(NO_ANSWER)) }
+        (types + jobs + threats).take(MAX_COVER)
     }
     private val fixes = HashMap<String, List<GapFix>>()
     /** A change shows once, under the most serious gap it fixes (its line kept): the next gap gets its own rows or none. */
@@ -519,7 +547,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 else -> GapStage.SWAPS
             }
             TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null)
-        }, timedOut)
+        }, timedOut, cover)
     }
 }
 

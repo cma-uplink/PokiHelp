@@ -60,13 +60,18 @@ class ItemNaturePickerTest {
         val base = data.speciesById.getValue("incineroar").baseStats; val sp = Stats(32, 2, 0, 0, 32, 0)
         val from = statsAt50(base, sp, Nature.CAREFUL, 32); val to = statsAt50(base, sp, Nature.ADAMANT, 32)
         assertEquals(listOf(StatDelta(Stat.ATK, from.atk, to.atk), StatDelta(Stat.SPD, from.spd, to.spd)), natureDeltas(base, sp, Nature.CAREFUL, Nature.ADAMANT, 32))
+        // The new nature's own stats lead, so a cut-short line still shows them: Adamant to Hasty is Speed up, then Defense down.
+        assertEquals(listOf(Stat.SPE, Stat.DEF), natureDeltas(base, sp, Nature.ADAMANT, Nature.HASTY, 32).map { it.stat }.take(2))
         assertEquals("Atk ${from.atk} → ${to.atk}", deltaText(StatDelta(Stat.ATK, from.atk, to.atk)))
     }
 
     // Gate finding: at 360 dp x 1.3 the line wrapped and left "→" at a line end; it shrinks to the caption size, then ends in "…".
+    // Every row shares one size (commonLineSize), so a long row such as Careful no longer looks smaller than the rest.
     @Test fun theStatChangeLineStaysOnOneLine() {
-        val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/NaturePicker.kt").readText()
-        assertTrue("FitText(d.joinToString(\" · \", transform = ::deltaText), t.numberDense)" in src)
+        val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/NaturePicker.kt").readText().replace("\r\n", "\n")
+        assertTrue("style = t.numberDense.copy(fontSize = lineSize), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis" in src)
+        assertTrue("commonLineSize(lines, t0.numberDense.fontSize.value, t0.caption.fontSize.value)" in src)
+        assertFalse("FitText(" in src) // no row shrinks on its own any more
     }
 
     @Test fun aSlowPokemonOnATrickRoomTeamIsAMember() {

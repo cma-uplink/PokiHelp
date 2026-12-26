@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
@@ -126,7 +127,7 @@ private fun TipsBody(
     tips.moves.forEach { m ->
         val move = data.movesById[m.moveId] ?: return@forEach
         val replaced = m.replaceIndex?.let { slot.moves.getOrNull(it) }?.let { data.movesById[it]?.name ?: it }
-        ActionRow("Use", { useMove(m.moveId, m.replaceIndex, species, state, index, actions, vm) }, spokenButton = "Use ${move.name}", below = {
+        ActionRow("Use", { useMove(m.moveId, m.replaceIndex, species, state, index, actions, vm) }, spokenButton = "Use ${move.name}", feedback = Feedback.Success, below = {
             if (replaced != null) Text("Replaces $replaced", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ReasonList(m.reasons, max = 3)
         }) {
@@ -148,19 +149,19 @@ private fun TipsBody(
     tips.ability?.let { id ->
         Section("Ability")
         val name = data.abilitiesById[id]?.name ?: id
-        ActionRow("Use", { if (id in abilityIds(species)) actions.onAbility(index, id) else vm.say(STALE_FIX) }, spokenButton = "Use $name", below = {
+        ActionRow("Use", { if (id in abilityIds(species)) actions.onAbility(index, id) else vm.say(STALE_FIX) }, spokenButton = "Use $name", feedback = Feedback.Success, below = {
             ReasonList(advice.abilityReasons, max = 3)
         }) { Text(name, style = t.cardTitle) }
     }
     tips.nature?.let { n ->
         Section("Nature")
-        ActionRow("Use", { actions.onNature(index, n) }, spokenButton = "Use ${n.displayName}", below = {
+        ActionRow("Use", { actions.onNature(index, n) }, spokenButton = "Use ${n.displayName}", feedback = Feedback.Success, below = {
             ReasonList(advice.natureReasons, max = 3)
         }) { Text(n.label, style = t.cardTitle) }
     }
     tips.sp?.let { sp ->
         Section("Stat Points")
-        ActionRow("Use", { actions.onApplySlot(index, state.team.slots[index].copy(sp = legalSp(data, sp))) }, spokenButton = "Use this spread", below = {
+        ActionRow("Use", { actions.onApplySlot(index, state.team.slots[index].copy(sp = legalSp(data, sp))) }, spokenButton = "Use this spread", feedback = Feedback.Success, below = {
             ReasonList(advice.spReasons, max = 3)
         }) { Text(spreadText(sp), style = t.numberDense) }
     }
@@ -238,7 +239,7 @@ private fun PlaceOptionsRow(p: PlaceOptions, data: GameData, species: Species, s
 private fun OptionRow(o: MoveSuggestion, place: Int, data: GameData, species: Species, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, vm: EditorBrainViewModel) {
     val t = MaterialTheme.pokiType
     val move = data.movesById[o.moveId] ?: return
-    ActionRow("Use", { useMove(o.moveId, place, species, state, index, actions, vm) }, spokenButton = "Use ${move.name}", below = {
+    ActionRow("Use", { useMove(o.moveId, place, species, state, index, actions, vm) }, spokenButton = "Use ${move.name}", feedback = Feedback.Success, below = {
         o.gain?.let { Text(gainText(it), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         partsLine(o.parts).takeIf { it.isNotEmpty() }?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }) {

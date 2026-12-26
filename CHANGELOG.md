@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.36.0
+
+- Check gaps is ready when you tap it: it starts working as soon as a team's Summary shows. Swap rows show both Pokémon, gap titles show type badges, and swaps only suggest Pokémon in the top 100 of the usage ranks (live first, Smogon as backup). Improve team's swaps follow the same rule.
+- Check gaps works from three members: the first row says what your next Pokémon should cover.
+- Fit whole team: on Summary, fits every member's set in turn as one Undo step, keeping a change only when the team score rises.
+- Fit team's reasons on a new Pokémon say what differs from the most-used set, not what it adds to an empty slot.
+- The team score counts up or down after a change, with a small arrow (no movement with reduced motion).
+- Search forgives typos, accents, spaces and common short names across the Dex, pickers, calc and meta lists: "garchop" finds Garchomp, "incinr" finds Incineroar, "mr mime" finds Mr. Mime, "specs" finds Choice Specs.
+- Long-press any Pokémon sprite to peek: types, rank, base stats and Speed at level 50, with Open page.
+- "Reset to most used" sits beside Fit team on a finished Pokémon, one Undo step; locked moves stay.
+- Choose Pokémon remembers its scores, so reopening it for the same team shows the ranked list at once.
+- Haptics on Apply, Autofill, Reset, Fit team and slider steps (once per step).
+- Nature rows: every stat line the same size, and the new nature's own stats come first.
+- The app ships a fuller startup profile covering the team tools. No speed change could be measured on the emulator.
+
 ## 0.35.0
 
 - Fit team: beside Autofill on a Pokémon's page, it builds the set (moves, item, ability, nature, Stat Points) for this team, not only from most used, and says what it adds ("adds speed control", "answers Incineroar"). Undo puts the old set back. Autofill still fills empty parts from most used.

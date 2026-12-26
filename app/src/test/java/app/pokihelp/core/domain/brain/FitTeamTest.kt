@@ -11,6 +11,7 @@ import app.pokihelp.core.domain.brain.BrainFixtures.six
 import app.pokihelp.feature.teams.page.autofillFor
 import app.pokihelp.feature.teams.page.mostUsed
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -116,5 +117,45 @@ class FitTeamTest {
         assertSensible(team, 1, r.slot)
         assertTrue("${cold}ms", cold < FIT_BUDGET_MS + 600)
         assertTrue("${warm}ms", warm < FIT_BUDGET_MS + 600)
+    }
+
+    @Test fun `a new slot's reasons name only what differs from the most-used set`() {
+        // Kingambit just picked beside Incineroar: players run Protect on it, so "adds Protect" is no reason to show.
+        val team = six(incineroar, TeamSlot("kingambit"))
+        val auto = autofill(team, 1)
+        assertTrue(show(auto), "protect" in auto.moves)
+        val fit = fitTeam(brain, team, 1)!!
+        assertTrue("protect" in fit.slot.moves)
+        assertTrue(fit.vsMostUsed)
+        // Against the empty set it would say so; against the most-used set it doesn't.
+        val vsEmpty = fitReasons(brain, brain.score(team), brain.score(team.toMutableList().also { it[1] = fit.slot }))
+        println("vs the empty slot: $vsEmpty; vs the most-used set: ${fit.reasons}")
+        assertTrue(vsEmpty.toString(), "adds Protect" in vsEmpty)
+        assertFalse(fit.reasons.toString(), "adds Protect" in fit.reasons)
+        // A set the user built is still compared with itself: no Protect there, so Fit team adding it says so.
+        val built = mon("garchomp", "earthquake", "dragonclaw", "rockslide", "stoneedge", item = "lifeorb", nature = Nature.JOLLY, ability = "roughskin")
+        val mine = fitTeam(brain, six(incineroar, built), 1)!!
+        assertFalse(mine.vsMostUsed)
+        if ("protect" in mine.slot.moves) assertTrue(mine.reasons.toString(), mine.reasons.isEmpty() || "adds Protect" in fitReasons(brain, brain.score(six(incineroar, built)), brain.score(six(incineroar, mine.slot))))
+        assertEquals("Fit team: the most-used set, tuned for your team", fitLine(FitResult(TeamSlot("garchomp", item = "lifeorb"), 40.0, 41.0, emptyList(), vsMostUsed = true), TeamSlot("garchomp")))
+    }
+
+    @Test fun `Fit whole team fits each member on the team as already fitted, kept moves stay`() {
+        val kept = TeamSlot("garchomp", moves = listOf("dragonclaw", null, null, null), keep = setOf(0))
+        val team = six(farigiraf, incineroar, kept)
+        val seen = ArrayList<Pair<Int, Int>>()
+        val r = wholeFit(brain, team, onMember = { n, of -> seen += n to of })!!
+        assertEquals(listOf(1 to 3, 2 to 3, 3 to 3), seen)
+        assertEquals(3, r.members)
+        assertEquals("dragonclaw", r.slots[2].moves[0])
+        assertEquals(r.changed, (0 until 3).count { r.slots[it] != team[it] })
+        assertEquals(brain.score(r.slots).total, r.after, 1e-6)
+        assertTrue(r.after >= r.before - 1e-6)
+        if (r.changed > 0) assertTrue("a change must raise the team score", r.after > r.before) // the phone saw 91 -> 90 before the guard
+        assertTrue(r.reasons.size <= 2)
+        println(wholeFitLine(r))
+        assertNull(wholeFit(brain, six(farigiraf)))
+        assertEquals("Fitted 4 of 6: adds speed control, answers Incineroar", wholeFitLine(WholeFit(team, 4, 6, 60.0, 66.0, listOf("adds speed control", "answers Incineroar"))))
+        assertEquals("Every set already fits your team.", wholeFitLine(WholeFit(team, 0, 6, 60.0, 60.0, emptyList())))
     }
 }

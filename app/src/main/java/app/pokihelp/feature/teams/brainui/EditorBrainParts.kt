@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -157,8 +158,8 @@ internal fun GradeBlock(view: GradeView, highlights: List<Reason>, cue: MascotCu
 
 /** [view] with its score counting up from 0 on first show and gliding to a new score (item 12); the spoken text stays exact. */
 @Composable
-fun countingGrade(view: GradeView?): GradeView? {
+fun countingGrade(view: GradeView?, durationMs: Int = Motion.glideMs): GradeView? {
     val score = view?.let(::gradeScore)
-    val shown = countUp(score ?: 0)
+    val shown = countUp(score ?: 0, durationMs)
     return if (view == null || score == null || shown == score) view else view.copy(headline = gradeHeadlineAt(view, shown))
 }

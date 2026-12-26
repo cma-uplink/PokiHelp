@@ -109,6 +109,7 @@ fun PixelButton(
     spokenText: String = text,
     disabledReason: String? = null,
     size: PixelButtonSize = PixelButtonSize.Regular,
+    feedback: Feedback? = Feedback.Tap, // Success for an action that changes the team at once (Apply, Autofill, Fit team)
 ) {
     val colors = buttonColors(style, enabled, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
     val compact = size == PixelButtonSize.Compact
@@ -127,6 +128,7 @@ fun PixelButton(
         m.then(if (enabled) Modifier else Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() }),
         shape = PixelShapes.c4, color = colors.fill, contentColor = colors.ink, border = colors.border,
         shadow = if (enabled) 2.dp else 0.dp, onClick = if (enabled) onClick else null, pressed = pressed && enabled, tileHeight = tile,
+        feedback = feedback,
     ) {
         @Composable
         fun Label(label: String) = Row(
