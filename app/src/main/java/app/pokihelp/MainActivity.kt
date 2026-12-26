@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
             look.value = withTimeoutOrNull(SPLASH_HOLD_CAP_MS) { container.look.filterNotNull().first() } ?: StartupLook.DEFAULT
         }
         var firstRunKnown = false
-        holdSplash(lookKnown = { look.value != null }, firstRunKnown = { firstRunKnown })
+        holdSplash(lookKnown = { look.value != null }, firstRunKnown = { firstRunKnown }, onFirstFrame = { container.firstFrame.complete(Unit) })
         setContent {
             look.value?.let { PokiHelpAppUi(container, shortcutFlow, firstInstall, lastUpdate, targetFlow, it, onFirstRunKnown = { firstRunKnown = true }) }
         }
@@ -73,13 +73,13 @@ class MainActivity : ComponentActivity() {
      * look and the first-run answer are known, so the app never shows a light first frame or a loading skeleton before the
      * welcome or Home. Capped at [SPLASH_HOLD_CAP_MS]. A cancelled draw is retried at the next frame, so this is asked again.
      */
-    private fun holdSplash(lookKnown: () -> Boolean, firstRunKnown: () -> Boolean) {
+    private fun holdSplash(lookKnown: () -> Boolean, firstRunKnown: () -> Boolean, onFirstFrame: () -> Unit) {
         val content = findViewById<View>(android.R.id.content)
         val holdUntil = SystemClock.uptimeMillis() + SPLASH_HOLD_CAP_MS
         content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 val go = splashMayEnd(lookKnown(), firstRunKnown(), SystemClock.uptimeMillis(), holdUntil)
-                if (go) content.viewTreeObserver.removeOnPreDrawListener(this)
+                if (go) { content.viewTreeObserver.removeOnPreDrawListener(this); onFirstFrame() }
                 return go
             }
         })
