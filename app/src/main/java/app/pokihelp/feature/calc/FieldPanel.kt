@@ -18,17 +18,19 @@ import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.components.OneRowChips
 import app.pokihelp.core.designsystem.components.SectionLabel
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.SmallChipIcon
+import app.pokihelp.core.designsystem.components.SmallFilterChip
+import app.pokihelp.core.designsystem.components.SheetClearAction
+import app.pokihelp.core.designsystem.components.filterLabelWidth
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -53,7 +54,6 @@ import app.pokihelp.core.designsystem.art.PixelIcons
  * The Field section ([CalcSection]): its label row is the 48dp toggle, with the summary and the chevron in the label's trailing.
  * Shut, the presets show on one line ([OneRowChips]); the "+N" arrow opens the section, whose grouped rows hold every choice.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modifier = Modifier, initiallyOpen: Boolean = false) {
     val field = inputs.field
@@ -73,26 +73,29 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
             ) {
                 Row(Modifier.widthIn(max = room.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     FitText(fieldSummary(field, inputs.tailwind, inputs.trickRoom), MaterialTheme.pokiType.body, Modifier.weight(1f, fill = false), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // "Clear" (was a "Clear all" button under the rows) sits in the header while the open field has anything on.
+                    if (open && clearField(inputs) != inputs) SheetClearAction("Clear", actions::onClearField, Modifier.semantics { contentDescription = CLEAR_FIELD })
                     PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
                 }
             }
         }
     }, modifier) {
         // Presets show while the section is shut (spec 3); open, the grouped rows below hold the same choices, so they'd repeat.
-        // One line, as many as fit, then "+N", which opens the section; terrains and "Clear all" are in the open section.
+        // One line, as many as fit, then "+N", which opens the section; terrains are in the open section, "Clear" in its header.
         if (!open) LabelGroup(COLLAPSED_PRESETS.map { it.label }) {
             OneRowChips(COLLAPSED_PRESETS.size, { hidden -> "Open Field: $hidden more presets" }, { open = true }) {
                 COLLAPSED_PRESETS.forEach { p -> PixelFilterChip(p.label, presetOn(inputs, p), { actions.onPreset(p) }, leading = { FieldIcon(p.icon) }) }
             }
         }
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-            // Density pass: each label leads its own chip row (was a line of its own), so no blank band under the header.
+            // Owner rule (no wasted space): one labelled line of small chips per group, scrolling sideways, never wrapped; "Clear"
+            // is in the header. Weather and terrain: nothing picked is none, and a tap on the picked one clears it.
             Column {
-                ChoiceChips("Weather", Weather.entries, field.weather, FieldIcons::of) { actions.onField(field.copy(weather = it)) }
-                ChoiceChips("Terrain", Terrain.entries, field.terrain, FieldIcons::of) { actions.onField(field.copy(terrain = it)) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    ChipLabel("Screens")
-                    LabelGroup(listOf("Reflect", "Light Screen", "Aurora Veil")) {
+                val w = filterLabelWidth(FIELD_ROWS)
+                ChoiceChips(FIELD_ROWS[0], Weather.entries.filter { it != Weather.NONE }, field.weather, Weather.NONE, w, FieldIcons::of) { actions.onField(field.copy(weather = it)) }
+                ChoiceChips(FIELD_ROWS[1], Terrain.entries.filter { it != Terrain.NONE }, field.terrain, Terrain.NONE, w, FieldIcons::of) { actions.onField(field.copy(terrain = it)) }
+                LabelGroup(listOf("Reflect", "Light Screen", "Aurora Veil")) {
+                    CompactFilterRow(FIELD_ROWS[2], labelWidth = w) {
                         ToggleChip("Reflect", FieldIcons.reflect, field.reflect) { actions.onField(field.copy(reflect = it)) }
                         ToggleChip("Light Screen", FieldIcons.lightScreen, field.lightScreen) { actions.onField(field.copy(lightScreen = it)) }
                         ToggleChip("Aurora Veil", FieldIcons.auroraVeil, field.auroraVeil) { actions.onField(field.copy(auroraVeil = it)) }
@@ -100,51 +103,54 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
                 }
                 // Doubles only: in Singles the only abilities in play are the two Pokémon's own, which already count.
                 if (field.doubles) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        ChipLabel("Attacker's ally")
-                        LabelGroup(listOf("Helping Hand") + ALLY_ABILITIES.map { it.second }) {
+                    LabelGroup(listOf("Helping Hand") + ALLY_ABILITIES.map { it.second }) {
+                        CompactFilterRow(FIELD_ROWS[3], labelWidth = w) {
                             ToggleChip("Helping Hand", FieldIcons.helpingHand, field.helpingHand) { actions.onField(field.copy(helpingHand = it)) }
                             ALLY_ABILITIES.forEach { (id, name) -> ToggleChip(name, FieldIcons.ability(id), id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        ChipLabel("Defender's ally")
-                        LabelGroup(listOf("Friend Guard", GUARD_ABILITIES.first().second)) {
+                    LabelGroup(listOf("Friend Guard", GUARD_ABILITIES.first().second)) {
+                        CompactFilterRow(FIELD_ROWS[4], labelWidth = w) {
                             ToggleChip("Friend Guard", FieldIcons.friendGuard, field.friendGuard) { actions.onField(field.copy(friendGuard = it)) }
                             // Armor Tail: priority moves into the defender fail (the result says so).
                             GUARD_ABILITIES.first().let { (id, name) -> ToggleChip(name, null, id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        ChipLabel("On the field")
-                        LabelGroup(FIELD_WIDE_ABILITIES.map { it.second }) {
+                    LabelGroup(FIELD_WIDE_ABILITIES.map { it.second }) {
+                        CompactFilterRow(FIELD_ROWS[5], labelWidth = w) {
                             FIELD_WIDE_ABILITIES.forEach { (id, name) -> ToggleChip(name, FieldIcons.ability(id), id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
                         }
                     }
                 }
-                SwitchRow("Critical hit", null, field.crit, FieldIcons.crit) { actions.onField(field.copy(crit = it)) }
-                SwitchRow("Tailwind", "Attacker's side doubles its Speed", inputs.tailwind, FieldIcons.tailwind, onChange = actions::onTailwind)
-                SwitchRow("Trick Room", "Slower Pokémon move first", inputs.trickRoom, FieldIcons.trickRoom, onChange = actions::onTrickRoom)
-                PixelButton("Clear all", actions::onClearField, style = PixelButtonStyle.Secondary)
+                // Crit, Tailwind and Trick Room: on/off chips in one line (were three switch rows with always-open help).
+                LabelGroup(listOf("Critical hit", "Tailwind", "Trick Room")) {
+                    CompactFilterRow(FIELD_ROWS[6], labelWidth = w) {
+                        ToggleChip("Critical hit", FieldIcons.crit, field.crit) { actions.onField(field.copy(crit = it)) }
+                        ToggleChip("Tailwind", FieldIcons.tailwind, inputs.tailwind, spoken = "Tailwind, attacker's side doubles its Speed", onToggle = actions::onTailwind)
+                        ToggleChip("Trick Room", FieldIcons.trickRoom, inputs.trickRoom, spoken = "Trick Room, slower Pokémon move first", onToggle = actions::onTrickRoom)
+                    }
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+internal const val CLEAR_FIELD = "Clear all field conditions"
+
+/** The open Field's row labels, in order (the three ally rows are Doubles only). */
+internal val FIELD_ROWS = listOf("Weather", "Terrain", "Screens", "Attacker's ally", "Defender's ally", "On the field", "Also")
+
+/** One choice of [options] in a labelled row; [none] is what nothing picked means (a tap on the picked chip goes back to it). */
 @Composable
-private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected: T, icon: (T) -> ImageVector?, onSelect: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        ChipLabel(title)
-        LabelGroup(options.map { enumLabel(it) }) { options.forEach { o -> ToggleChip(enumLabel(o), icon(o), o == selected) { onSelect(o) } } }
+private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected: T, none: T, labelWidth: Dp, icon: (T) -> ImageVector?, onSelect: (T) -> Unit) {
+    LabelGroup(options.map { enumLabel(it) }) {
+        CompactFilterRow(title, labelWidth = labelWidth, single = true) {
+            options.forEach { o -> SmallFilterChip(enumLabel(o), o == selected, { onSelect(if (o == selected) none else o) }, leading = icon(o)?.let { { FieldIcon(it, size = SmallChipIcon) } }, role = Role.RadioButton) }
+        }
     }
 }
 
 @Composable
-private fun ChipLabel(text: String) =
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) // form label: Inter (F3)
-
-@Composable
-private fun ToggleChip(text: String, icon: ImageVector?, selected: Boolean, onToggle: (Boolean) -> Unit) {
-    PixelFilterChip(text, selected, { onToggle(!selected) }, leading = icon?.let { { FieldIcon(it) } })
+private fun ToggleChip(text: String, icon: ImageVector?, selected: Boolean, spoken: String? = null, onToggle: (Boolean) -> Unit) {
+    SmallFilterChip(text, selected, { onToggle(!selected) }, leading = icon?.let { { FieldIcon(it, size = SmallChipIcon) } }, spoken = spoken)
 }
