@@ -98,6 +98,22 @@ class MetaTeamsSourceTest {
         val sample = brainThreats(true, BestUsage(null, "Smogon"), null, sampleVgc, data)
         assertEquals("Sample", sample.short); assertTrue(sample.isSample) }
 
+    @Test fun theSwapPoolIsTheLiveRanksElseSmogonElseNone() { val data = RealData.data
+        val smogon = format(mon("garchomp", 1, 0.3), mon("gholdengo", 2, 0.2))
+        // Live ranks first: every ranked species counts, sets or not.
+        val ranks = format(mon("incineroar", 1, 0.0), mon("rillaboom", 2, 0.0))
+        val live = brainThreats(true, BestUsage(format(mon("incineroar", 1, 0.0)), BATTLE_DATA_NAME, "2026-12-22", BATTLE_DATA_SITE), null, sampleVgc, data, ranks)
+        assertEquals(listOf("incineroar", "rillaboom"), live.usageTop)
+        // Live ranks while their sets still load: the threats come from Smogon, the pool from the live ranks.
+        assertEquals(listOf("incineroar", "rillaboom"), brainThreats(true, BestUsage(smogon, "Smogon"), null, sampleVgc, data, ranks).usageTop)
+        // No live ranks: Smogon's.
+        assertEquals(listOf("garchomp", "gholdengo"), brainThreats(true, BestUsage(smogon, "Smogon"), null, sampleVgc, data).usageTop)
+        // No real usage: no pool, so swaps keep today's behaviour.
+        assertTrue(brainThreats(true, BestUsage(smogon, SAMPLE_LABEL), null, sampleVgc, data).usageTop.isEmpty())
+        // At most the top SWAP_POOL_RANKS.
+        val many = format(*RealData.data.species.filter { !it.isMega }.take(SWAP_POOL_RANKS + 20).mapIndexed { i, sp -> mon(sp.id, i + 1, 0.0) }.toTypedArray())
+        assertEquals(SWAP_POOL_RANKS, usageTop(many, data).size) }
+
     @Test fun tournamentRangeText() {
         assertEquals("2–21 Dec", tournamentRange(listOf("2026-12-21", "2026-12-02"))); assertEquals("28 Nov–21 Dec", tournamentRange(listOf("2026-11-28", "2026-12-21")))
         assertEquals("21 Dec", tournamentRange(listOf("2026-12-21"))); assertEquals("28 Dec 2026–3 Jan 2027", tournamentRange(listOf("2026-12-28", "2027-01-03"))) }

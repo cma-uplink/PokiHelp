@@ -318,7 +318,7 @@ class MetaRepository(
      */
     fun brainThreats(data: GameData, doubles: Boolean, samples: SampleRepository): Flow<BrainThreats> {
         val sample = runCatching { samples.metaSample() }.getOrNull() // a broken sample file only hides the sample teams
-        return combine(usage, liveChanges, tournaments) { _, _, file -> brainThreats(doubles, bestUsage(doubles, data, BRAIN_THREATS), file, sample, data) }
+        return combine(usage, liveChanges, tournaments) { _, _, file -> brainThreats(doubles, bestUsage(doubles, data, BRAIN_THREATS), file, sample, data, liveNow(doubles)?.format) }
             .distinctUntilChanged().flowOn(Dispatchers.Default)
     }
 
