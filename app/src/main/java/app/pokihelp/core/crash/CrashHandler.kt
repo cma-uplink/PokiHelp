@@ -29,10 +29,6 @@ object CrashHandler {
         }
     }
 
-    /** "Google Pixel 8": the maker, then the model when it doesn't already start with it. */
-    private fun deviceName(): String {
-        val maker = Build.MANUFACTURER.orEmpty().trim()
-        val model = Build.MODEL.orEmpty().trim()
-        return if (maker.isEmpty() || model.startsWith(maker, ignoreCase = true)) model else "$maker $model"
-    }
+    /** The phone model only ("Pixel 8"), as Report a problem gives it. */
+    private fun deviceName(): String = Build.MODEL.orEmpty().trim()
 }

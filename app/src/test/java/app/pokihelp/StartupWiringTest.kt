@@ -47,4 +47,10 @@ class StartupWiringTest {
         val app = file("src/main/java/app/pokihelp/PokiHelpApp.kt")
         assertTrue(app.indexOf("CrashHandler.install(") in 0 until app.indexOf("container = AppContainer(this)"))
     }
+
+    @Test fun theUpdateDialogWaitsForTheCrashPopUp() {
+        val ui = file("src/main/java/app/pokihelp/ui/PokiHelpAppUi.kt")
+        assertTrue(ui.contains("dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice)"))
+        assertTrue(ui.contains("CrashNoticeHost(openIssue) { crashNotice = it }"))
+    }
 }

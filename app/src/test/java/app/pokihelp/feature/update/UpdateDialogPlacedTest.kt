@@ -17,7 +17,8 @@ class UpdateDialogPlacedTest {
 
     @Test fun hostedOnceAboveTheAppNeverOverFirstRunAndOnlyWithData() {
         assertEquals(1, Regex("""UpdateDialogHost\(""").findAll(app).count())
-        assertTrue("if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready)" in app)
+        // Wave 3: and only once the crash pop-up is out of the way (it comes first on the same launch).
+        assertTrue("if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))" in app)
         // The Home card and Settings open the same dialog; Settings' "Check app" opens it when an update is found.
         assertEquals(2, Regex("""onOpenUpdate = updateRequests::show""").findAll(app).count())
         assertTrue("onAppCheckAsked = { updateRequests.checkAsked = true }" in app)

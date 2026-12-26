@@ -41,17 +41,31 @@ const val CRASH_NOTICE_BODY = "A crash log was saved on this phone: the time, ap
 /** What Report bug does. */
 const val CRASH_NOTICE_REPORT = "Report bug opens a GitHub issue with the log filled in. You read it and send it yourself. Needs a GitHub account."
 
+/** Where the after-crash pop-up stands on this launch: the update dialog waits until it is [DONE]. */
+enum class CrashNoticeState {
+    /** The crash log is being read. */
+    CHECKING,
+    /** The pop-up is open. */
+    SHOWING,
+    /** No pop-up this launch, or it was closed. */
+    DONE,
+}
+
+/** The update dialog may open on its own only once the crash pop-up is out of the way: never both at once, the crash first. */
+fun updateDialogMayOpen(crash: CrashNoticeState): Boolean = crash == CrashNoticeState.DONE
+
 /** The prefilled GitHub issue for a crash log. */
 fun crashReportUrl(log: String): String = crashIssueUrl(ISSUES_URL, log)
 
 /**
  * After a crash, once on the next launch: "<app> closed unexpectedly" with Report bug (the GitHub issue flow, the log filled
  * in) and Not now. Shows once per crash log: it counts as seen as soon as it opens, so a second crash at start can't loop it.
- * Reads one small file off the main thread; nothing in previews and screenshot tests.
+ * Reads one small file off the main thread; nothing in previews and screenshot tests. [onState] follows the pop-up, so the
+ * caller can hold the update dialog back while it is checked or open ([updateDialogMayOpen]).
  */
 @Composable
-fun CrashNoticeHost(openIssue: (String) -> Unit) {
-    if (LocalInspectionMode.current) return
+fun CrashNoticeHost(openIssue: (String) -> Unit, onState: (CrashNoticeState) -> Unit = {}) {
+    if (LocalInspectionMode.current) { LaunchedEffect(Unit) { onState(CrashNoticeState.DONE) }; return }
     val context = LocalContext.current
     val store = remember(context) { CrashLogStore(crashDir(context.applicationContext)) }
     // The file name, so a rotation keeps the pop-up open (the log was already marked seen) and reads it again.
@@ -63,9 +77,11 @@ fun CrashNoticeHost(openIssue: (String) -> Unit) {
             if (keep != null) store.latest()?.takeIf { it.name == keep } else store.unseen()?.also(store::markSeen)
         }
         shown = log?.name
+        if (log == null) onState(CrashNoticeState.DONE)
     }
     val l = log ?: return
-    fun close() { log = null; shown = null }
+    LaunchedEffect(l.name) { onState(CrashNoticeState.SHOWING) }
+    fun close() { log = null; shown = null; onState(CrashNoticeState.DONE) }
     PixelDialog(onDismissRequest = ::close) {
         CrashNoticeBody(onReport = { openIssue(crashReportUrl(l.text)); close() }, onLater = ::close)
     }
