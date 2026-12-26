@@ -74,8 +74,8 @@ internal fun noUsageWhy(format: String): String =
 /**
  * The editor's pinned header (frames 40, 41). Full: sprite, then the name with Undo and More beside it and the type chips in one
  * row under it, then one row of outline chips (Mega, Shiny, Change, Calc) that scrolls sideways rather than wrap (wave 3, item 10).
- * [compact]: one row of back, picture, name, Undo and More: the toggles, Change and Calc wait at the top (scroll up for them), so
- * the name keeps its room. The toggles, Undo and More are for our own sets only ([own]).
+ * [compact]: one row of back, picture, name, Undo and More, so the name keeps its room: Mega and Shiny head the ⋯ menu then
+ * ([headerToggleActions], built by the editor), and Change and Calc wait at the top. The toggles, Undo and More are for our own sets only ([own]).
  * [onMega] gives the stone to hold, or null to take it off; [stoneName] and [megaName] word the choices.
  * [onOpenPage] opens the Pokémon's page from its picture (compact: the picture and the name), for foes' sets too.
  * [onBack]: the slot editor is a page (B27), and its header starts with the back arrow. [onChange] and [onCalc] (B24) are outline
@@ -156,6 +156,38 @@ internal fun SheetHeader(
         }
     }
     if (asking && mega != null) ActionSheet("Which Mega?", mega.stones.map { stone -> SheetAction(megaName(stone), PixelIcons.sparkle) { onMega(stone) } }, { asking = false })
+}
+
+/** The ⋯ menu's Mega row words for [mega] holding [held]: off with one stone, off with a choice, or on. */
+internal fun megaMenuRow(mega: MegaToggle, held: String, stoneName: (String) -> String): Pair<String, String> = when {
+    mega.on -> "Undo Mega Evolution" to "Takes off ${stoneName(held)}"
+    mega.stones.size == 1 -> "Mega Evolve" to "Gives it ${stoneName(held)}"
+    else -> "Mega Evolve" to "Choose a Mega Stone"
+}
+
+/** The ⋯ menu's Shiny row label. */
+internal fun shinyMenuLabel(shiny: Boolean): String = if (shiny) "Turn shiny off" else "Turn shiny on"
+
+/**
+ * The compact header's toggles as ⋯ menu rows (wave 3 follow-up): Mega (when it has one) and Shiny, so they work without scrolling
+ * up to the full header. [onChooseMega] opens "Which Mega?" when there are two stones.
+ */
+internal fun headerToggleActions(
+    view: SlotView, stoneName: (String) -> String, onMega: (String?) -> Unit, onChooseMega: () -> Unit, onShiny: (Boolean) -> Unit,
+): List<SheetAction> = buildList {
+    val mega = megaToggle(view)
+    val held = mega?.stones?.firstOrNull { it == view.slot.item } ?: mega?.stones?.first()
+    if (mega != null && held != null) {
+        val (label, detail) = megaMenuRow(mega, held, stoneName)
+        add(SheetAction(label, PixelIcons.sparkle, detail) {
+            when {
+                mega.on -> onMega(null)
+                mega.stones.size == 1 -> onMega(held)
+                else -> onChooseMega()
+            }
+        })
+    }
+    add(SheetAction(shinyMenuLabel(view.slot.shiny), IconMeaning.Shiny) { onShiny(!view.slot.shiny) })
 }
 
 /** The page's back arrow: a bare 48dp target at the header's start, as on every pushed page. */

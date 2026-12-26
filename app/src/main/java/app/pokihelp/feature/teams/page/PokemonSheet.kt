@@ -147,7 +147,7 @@ import kotlinx.coroutines.withContext
 /** A part of a Pokémon the sheet can open at: its picker shows at once, or its card comes into view. */
 enum class SheetField(val label: String) { ABILITY("Ability"), ITEM("Item"), NATURE("Nature"), MOVES("Moves"), STAT_POINTS("Stat Points") }
 
-private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
+private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE, MEGA }
 
 /**
  * The full-height editor of one filled slot: ability, item, nature, moves, Stat Points, with "Most used" beside each. Every edit
@@ -237,6 +237,8 @@ internal fun ColumnScope.PokemonSheetContent(
     // The header shrinks once the body has scrolled, and grows back at the top; both heights are measured as shown.
     val density = LocalDensity.current
     var compact by remember { mutableStateOf(false) }
+    val stoneName = { id: String -> data?.itemsById?.get(id)?.name ?: id }
+    val megaName = { id: String -> "Mega " + (data?.species?.firstOrNull { it.megaItem == id }?.let { displayName(it).removePrefix("Mega ") } ?: "form") }
     var fullHeight by remember { mutableIntStateOf(0) }
     var compactHeight by remember { mutableIntStateOf(0) }
     val startPx = with(density) { 24.dp.roundToPx() }
@@ -248,8 +250,8 @@ internal fun ColumnScope.PokemonSheetContent(
     Box(Modifier.padding(start = if (page) screenPadding() - 10.dp else screenPadding(), end = screenPadding()).padding(bottom = Spacing.sm).onSizeChanged { if (compact) compactHeight = it.height else fullHeight = it.height }) {
         SheetHeader(
             view, look, compact, own, state.megaTypes, canUndo, actions::onUndo, { actions.onItem(index, it) }, { actions.onShiny(index, it) }, { picker = Picker.MORE },
-            stoneName = { id -> data?.itemsById?.get(id)?.name ?: id },
-            megaName = { id -> "Mega " + (data?.species?.firstOrNull { it.megaItem == id }?.let { displayName(it).removePrefix("Mega ") } ?: "form") },
+            stoneName = stoneName,
+            megaName = megaName,
             baseName = displayName(species),
             onOpenPage = { onDismiss(); nav.onOpenPokemon(form.id) }, // the form shown: Mega Meganium opens Mega Meganium
             onBack = if (page) onDismiss else null,
@@ -450,10 +452,13 @@ internal fun ColumnScope.PokemonSheetContent(
         Picker.MORE -> ActionSheet(
             displayName(species),
             // B24: Reset to most used moved here from beside Fit team, with its own ↺ (one Undo step, like Autofill).
-            listOfNotNull(reset?.let { r -> SheetAction(RESET_MOST_USED, PixelIcons.restore, RESET_DETAIL) { actions.onApplySlot(index, r) } }) +
+            // Scrolled, the compact header has no Mega or Shiny buttons: they head the menu instead (wave 3 follow-up).
+            (if (compact && own) headerToggleActions(view, stoneName, { actions.onItem(index, it) }, { picker = Picker.MEGA }, { actions.onShiny(index, it) }) else emptyList()) +
+                listOfNotNull(reset?.let { r -> SheetAction(RESET_MOST_USED, PixelIcons.restore, RESET_DETAIL) { actions.onApplySlot(index, r) } }) +
                 builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove),
             close,
         )
+        Picker.MEGA -> ActionSheet("Which Mega?", megaToggle(view)?.stones.orEmpty().map { stone -> SheetAction(megaName(stone), PixelIcons.sparkle) { actions.onItem(index, stone) } }, close)
         null -> {}
     }
 }
