@@ -54,7 +54,11 @@ class EditorBrainLogicTest {
         assertEquals("7.5", pointsText(7.5))
         assertEquals("+7.5", gainText(7.5))
         assertEquals("−1", gainText(-1.0))
-        assertEquals("12 of 18", partLine(12.0, 18.0))
+        assertEquals("7/10", partLine(12.0, 18.0)) // A5: whole numbers out of 10 everywhere
+        assertEquals("6/10", subScore(6.0, 10.0))
+        assertEquals("3/10", subScore(3.5, 14.0)) // 2.5 rounds up
+        assertEquals("10/10", subScore(18.0, 18.0))
+        assertEquals("0/10", subScore(-1.0, 10.0))
         assertEquals("−4 penalty", partLine(-4.0, 0.0)) // the Mega part has no maximum
     }
 
@@ -72,7 +76,7 @@ class EditorBrainLogicTest {
     @Test fun highlightsNameTheStrongestAndWeakestPart() {
         val parts = listOf(PartScore(Part.TYPE_BALANCE, 18.0, 18.0, emptyList()), PartScore(Part.COVERAGE, 3.5, 14.0, emptyList()), PartScore(Part.FAKE_OUT, 2.5, 5.0, emptyList()))
         val h = partHighlights(TeamScore(24.0, parts, null, 3))
-        assertEquals(listOf("Strongest: Type balance, 18 of 18", "Weakest: Coverage, 3.5 of 14"), h.map { it.text })
+        assertEquals(listOf("Strongest: Type balance 10/10", "Weakest: Coverage 3/10"), h.map { it.text })
         assertEquals(listOf(Tone.GOOD, Tone.WARN), h.map { it.tone })
         assertTrue(partHighlights(TeamScore(0.0, parts, null, 0)).isEmpty())
         assertTrue(usesSampleThreats(TeamScore(0.0, listOf(PartScore(Part.THREATS, 0.0, 16.0, emptyList())), null, 1)))
@@ -237,6 +241,9 @@ class EditorBrainLogicTest {
         assertEquals("68 of 100" to "Grade B", gradeTitle(gradeView(TeamScore(68.4, emptyList(), Grade.B, 6))))
         val partial = gradeView(TeamScore(40.0, emptyList(), null, 4))
         assertEquals(partial.headline to null, gradeTitle(partial))
+        // A5: the box holds the letter; beside it only the score, "68" (with a muted "/100"); a partial team keeps its headline.
+        assertEquals("68", heroScore(gradeView(TeamScore(68.4, emptyList(), Grade.B, 6))))
+        assertEquals(null, heroScore(partial))
     }
 
     @Test fun theTeamsRowOpensOnlyForGradedTeams() {

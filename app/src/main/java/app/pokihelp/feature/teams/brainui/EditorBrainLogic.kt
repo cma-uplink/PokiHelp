@@ -51,6 +51,15 @@ const val NO_USAGE_TEXT = "No usage data for this Pokémon yet"
 fun pointsText(x: Double): String =
     if (abs(x - x.roundToInt()) < 0.05) x.roundToInt().toString() else String.format(Locale.ROOT, "%.1f", x)
 
+/**
+ * A part's sub-score as the status system shows it everywhere (A5): a whole number out of 10, "6/10", whatever the part's own
+ * maximum, so parts compare at a glance. Half rounds up; never below 0 or above 10.
+ */
+fun subScore(points: Double, max: Double): String = "${tenths(points, max)}/10"
+
+/** [points] of [max] on the 0-10 scale of [subScore]. */
+fun tenths(points: Double, max: Double): Int = if (max <= 0.0) 0 else (points / max * 10 + 1e-9).let { Math.floor(it + 0.5).toInt() }.coerceIn(0, 10)
+
 /** "+7.5" or "−1" (a real minus sign). */
 fun gainText(gain: Double): String = (if (gain < 0) "−" else "+") + pointsText(abs(gain))
 
@@ -81,6 +90,12 @@ fun gradeScore(view: GradeView): Int? = SCORE_IN_HEADLINE.find(view.headline)?.g
 fun gradeHeadlineAt(view: GradeView, shown: Int): String =
     SCORE_IN_HEADLINE.replace(view.headline) { m -> "· $shown ${m.groupValues[2]}" }
 
+/**
+ * The score a full grade's box shows beside its letter (A5): "68" from "Grade B · 68 of 100" (with "/100" muted after it); null for
+ * a team without a grade yet, which keeps its whole headline ("Add 2 more Pokémon for a grade · 41 so far").
+ */
+fun heroScore(view: GradeView): String? = view.headline.takeIf { it.startsWith("Grade ") }?.let { gradeScore(view)?.toString() }
+
 /** "Grade B · 68 of 100" as the hero's two lines: "68 of 100" and "Grade B"; any other headline stays whole. */
 fun gradeTitle(view: GradeView): Pair<String, String?> {
     val (grade, score) = view.headline.split(" · ").takeIf { it.size == 2 && it[0].startsWith("Grade ") } ?: return view.headline to null
@@ -93,7 +108,7 @@ fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): Li
     if (score.filled == 0 || parts.isEmpty()) return emptyList()
     val best = parts.maxBy { it.points / it.max }
     val worst = parts.minBy { it.points / it.max }
-    fun line(p: PartScore) = "${label(p.part)}, ${pointsText(p.points)} of ${pointsText(p.max)}"
+    fun line(p: PartScore) = "${label(p.part)} ${subScore(p.points, p.max)}"
     val strong = Reason("best:${best.part}", "Strongest: ${line(best)}", tone = Tone.GOOD)
     if (best == worst) return listOf(strong)
     return listOf(strong, Reason("worst:${worst.part}", "Weakest: ${line(worst)}", tone = Tone.WARN))
@@ -130,7 +145,7 @@ fun brainThreatsLabel(t: BrainThreats): String = "Threats, ${t.short}"
 
 fun brainThreatsLabel(sample: Boolean): String = if (sample) "Threats, sample teams" else "Threats, tournament teams"
 
-fun partLine(points: Double, max: Double): String = if (max <= 0.0) "${gainText(points)} penalty" else "${pointsText(points)} of ${pointsText(max)}"
+fun partLine(points: Double, max: Double): String = if (max <= 0.0) "${gainText(points)} penalty" else subScore(points, max)
 
 /** Checklist status as icon tone + word (the word is [CheckStatus.label]). */
 fun statusTone(s: CheckStatus): StatusTone = when (s) {
