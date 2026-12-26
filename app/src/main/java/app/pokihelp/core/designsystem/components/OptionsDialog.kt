@@ -48,7 +48,8 @@ fun ColumnScope.OptionsDialogBody(title: String, options: List<FilterOption>, si
     }
     FlowRow(
         Modifier.fillMaxWidth().then(if (single) Modifier.selectableGroup() else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(CHIP_GAP), verticalArrangement = Arrangement.spacedBy(CHIP_GAP),
+        // No gap between lines: each chip's 48 dp touch area already leaves 16 dp between the 32 dp chips.
+        horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
     ) {
         options.forEach { o ->
             val role = o.role ?: if (single) Role.RadioButton else Role.Checkbox

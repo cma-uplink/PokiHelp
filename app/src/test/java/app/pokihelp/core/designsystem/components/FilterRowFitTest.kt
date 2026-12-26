@@ -22,9 +22,9 @@ class FilterRowFitTest {
         assertEquals(listOf(1, 3, 4), filterRowFit(five, picked, 10, 3 * 110 + 60, 60))
     }
 
-    @Test fun theUnpickedStopAtTheFirstThatDoesNotFit() {
-        // 0 fits, 1 (wide) does not: 2 is not shown after it, so the line never skips an option.
-        assertEquals(listOf(0), filterRowFit(listOf(100, 300, 50, 50), List(4) { false }, 10, 300, 60))
+    @Test fun aWideOneIsSkippedSoAShorterLaterOneUsesTheRoom() {
+        // 0 fits, 1 (wide) does not, 2 still does; 3 then has no room left.
+        assertEquals(listOf(0, 2), filterRowFit(listOf(100, 300, 50, 100), List(4) { false }, 10, 300, 60))
     }
 
     @Test fun nothingFitsLeavesOnlyTheMoreChip() = assertEquals(emptyList<Int>(), filterRowFit(listOf(200, 200), listOf(false, false), 10, 150, 60))

@@ -82,6 +82,7 @@ import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.buildEditorState
 import app.pokihelp.feature.teams.slotWithMove
 import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.CompactFilterRow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -312,13 +313,13 @@ private fun ConditionChips(now: Conditions, field: Field, doubles: Boolean, sett
         val weather = if (field.weather == Weather.NONE) "Weather" else enumLabel(field.weather)
         val terrain = if (field.terrain == Terrain.NONE) "Terrain" else "${enumLabel(field.terrain)} Terrain"
         val options = listOfNotNull(
-            FilterOption(CRIT, now.crit, { onChange(now.copy(crit = !now.crit)) }, leading = { FieldIcon(FieldIcons.crit) }),
-            if (doubles) FilterOption(HELPING_HAND, now.helpingHand, { onChange(now.copy(helpingHand = !now.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) }) else null,
-            FilterOption(weather, field.weather != Weather.NONE, { onOpen(DamageSheet.WEATHER) }, leading = FieldIcons.of(field.weather)?.let { i -> { FieldIcon(i) } }, role = Role.Button),
-            FilterOption(terrain, field.terrain != Terrain.NONE, { onOpen(DamageSheet.TERRAIN) }, leading = FieldIcons.of(field.terrain)?.let { i -> { FieldIcon(i) } }, role = Role.Button),
-            FilterOption(TRICK_ROOM, now.trickRoom, { onChange(now.copy(trickRoom = !now.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) }),
-            FilterOption(REFLECT, now.reflect, { onChange(now.copy(reflect = !now.reflect)) }, leading = { FieldIcon(FieldIcons.reflect) }),
-            FilterOption(LIGHT_SCREEN, now.lightScreen, { onChange(now.copy(lightScreen = !now.lightScreen)) }, leading = { FieldIcon(FieldIcons.lightScreen) }),
+            FilterOption(CRIT, now.crit, { onChange(now.copy(crit = !now.crit)) }, leading = { FieldIcon(FieldIcons.crit, size = SmallChipIcon) }),
+            if (doubles) FilterOption(HELPING_HAND, now.helpingHand, { onChange(now.copy(helpingHand = !now.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand, size = SmallChipIcon) }) else null,
+            FilterOption(weather, field.weather != Weather.NONE, { onOpen(DamageSheet.WEATHER) }, leading = FieldIcons.of(field.weather)?.let { i -> { FieldIcon(i, size = SmallChipIcon) } }, role = Role.Button),
+            FilterOption(terrain, field.terrain != Terrain.NONE, { onOpen(DamageSheet.TERRAIN) }, leading = FieldIcons.of(field.terrain)?.let { i -> { FieldIcon(i, size = SmallChipIcon) } }, role = Role.Button),
+            FilterOption(TRICK_ROOM, now.trickRoom, { onChange(now.copy(trickRoom = !now.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom, size = SmallChipIcon) }),
+            FilterOption(REFLECT, now.reflect, { onChange(now.copy(reflect = !now.reflect)) }, leading = { FieldIcon(FieldIcons.reflect, size = SmallChipIcon) }),
+            FilterOption(LIGHT_SCREEN, now.lightScreen, { onChange(now.copy(lightScreen = !now.lightScreen)) }, leading = { FieldIcon(FieldIcons.lightScreen, size = SmallChipIcon) }),
         )
         LabelGroup(options.map { it.label }) { CompactFilterRow(CONDITIONS, options) }
         setters?.let { Text("$it.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }

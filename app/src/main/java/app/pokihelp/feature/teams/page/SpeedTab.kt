@@ -54,6 +54,7 @@ import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.StatChangeLine
 import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.CompactFilterRow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -166,33 +167,33 @@ private fun Switches(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) 
     CompactFilterRow(
         SPEED_SWITCH_ROWS[0],
         listOf(
-            FilterOption("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, leading = { FieldIcon(FieldIcons.tailwind) }, spoken = "Your Tailwind"),
-            FilterOption("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, leading = { ItemGlyph("choicescarf") }, spoken = "Yours as if each held a Choice Scarf"),
+            FilterOption("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, leading = { FieldIcon(FieldIcons.tailwind, size = SmallChipIcon) }, spoken = "Your Tailwind"),
+            FilterOption("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, leading = { ItemGlyph("choicescarf", size = SmallChipIcon) }, spoken = "Yours as if each held a Choice Scarf"),
         ),
         labelWidth = w, onClear = { onChange(s.copy(myTailwind = false, myScarf = false)) },
     )
     CompactFilterRow(
         SPEED_SWITCH_ROWS[1],
         listOf(
-            FilterOption("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, leading = { FieldIcon(FieldIcons.tailwind) }, spoken = "Foe Tailwind"),
-            FilterOption("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, leading = { ItemGlyph("choicescarf") }, spoken = "Foes as if each held a Choice Scarf"),
+            FilterOption("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, leading = { FieldIcon(FieldIcons.tailwind, size = SmallChipIcon) }, spoken = "Foe Tailwind"),
+            FilterOption("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, leading = { ItemGlyph("choicescarf", size = SmallChipIcon) }, spoken = "Foes as if each held a Choice Scarf"),
         ),
         labelWidth = w, onClear = { onChange(s.copy(foeTailwind = false, foeScarf = false)) },
     )
     CompactFilterRow(
-        SPEED_SWITCH_ROWS[2], listOf(FilterOption("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) })), labelWidth = w,
+        SPEED_SWITCH_ROWS[2], listOf(FilterOption("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom, size = SmallChipIcon) })), labelWidth = w,
     )
     CompactFilterRow(
         SPEED_SWITCH_ROWS[3],
         Weather.entries.drop(1).map { wx ->
-            FilterOption(weatherWord(wx), weather == wx, { onChange(s.copy(weather = if (weather == wx) Weather.NONE else wx)) }, leading = FieldIcons.of(wx)?.let { { FieldIcon(it) } })
+            FilterOption(weatherWord(wx), weather == wx, { onChange(s.copy(weather = if (weather == wx) Weather.NONE else wx)) }, leading = FieldIcons.of(wx)?.let { { FieldIcon(it, size = SmallChipIcon) } })
         },
         labelWidth = w, single = true,
     )
     CompactFilterRow(
         SPEED_SWITCH_ROWS[4],
         Terrain.entries.drop(1).map { t ->
-            FilterOption(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, leading = FieldIcons.of(t)?.let { { FieldIcon(it) } }, spoken = terrainWord(t))
+            FilterOption(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, leading = FieldIcons.of(t)?.let { { FieldIcon(it, size = SmallChipIcon) } }, spoken = terrainWord(t))
         },
         labelWidth = w, single = true,
     )

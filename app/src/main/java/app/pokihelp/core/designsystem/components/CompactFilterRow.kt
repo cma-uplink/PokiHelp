@@ -171,8 +171,8 @@ private enum class Slot { Measure, Shown }
 /**
  * Which of a row's chips show on one line of [available] px, as indices in their order. All fit: every one, and no "+N" chip.
  * Otherwise, with room kept for the "+N" chip ([more] px, the widest it gets) and a [gap] after each chip: the [selected] ones first,
- * each that fits, then the others in order until the first that does not fit (so the line never skips one and shows a later one).
- * May be empty: then the row is its label and "+N ▾" alone.
+ * each that fits, then the others in order, each that still fits (a wide one is skipped so a shorter later one can use the room: no
+ * empty end of line). May be empty: then the row is its label and "+N ▾" alone.
  */
 fun filterRowFit(widths: List<Int>, selected: List<Boolean>, gap: Int, available: Int, more: Int): List<Int> {
     if (widths.isEmpty()) return emptyList()
@@ -181,11 +181,7 @@ fun filterRowFit(widths: List<Int>, selected: List<Boolean>, gap: Int, available
     var used = 0
     val shown = sortedSetOf<Int>()
     for (i in widths.indices) if (selected[i] && used + widths[i] + gap <= room) { shown += i; used += widths[i] + gap }
-    for (i in widths.indices) {
-        if (selected[i]) continue
-        if (used + widths[i] + gap > room) break
-        shown += i; used += widths[i] + gap
-    }
+    for (i in widths.indices) if (!selected[i] && used + widths[i] + gap <= room) { shown += i; used += widths[i] + gap }
     return shown.toList()
 }
 
