@@ -27,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -70,6 +69,8 @@ import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusIcon
+import app.pokihelp.feature.teams.brainui.ExpandHeader
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.core.domain.brain.Reason
@@ -119,13 +120,15 @@ internal fun SummaryTab(
         val latest by rememberUpdatedState(slots)
         val showGaps = brain != null && data != null && checkGapsShown(slots)
         val showFit = brain != null && data != null && fitAllShown(slots)
+        // B19: Check gaps is the screen's gold action only while a check says Watch or Problem; with all Good nothing is gold.
+        val gapsGold = gapsPrimary(headlines(analysis))
         // Side by side where both labels fit (scaled by the font size), else Fit whole team goes under Check gaps.
         if (showGaps || showFit) BoxWithConstraints(Modifier.fillMaxWidth()) {
             val side = maxWidth >= SUMMARY_PAIR_MIN * LocalDensity.current.fontScale
             val gapsButton: @Composable (Modifier) -> Unit = { m ->
-                PixelButton(GAPS_BUTTON, { gaps = true }, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
+                PixelButton(GAPS_BUTTON, { gaps = true }, m, style = if (gapsGold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
             }
-            // Secondary, as Check gaps: neither is the screen's gold action. While it runs, the same place stops it.
+            // Always secondary: Check gaps is the one gold action when there is one. While it runs, the same place stops it.
             val fitButton: @Composable (Modifier) -> Unit = { m ->
                 if (fitAll.running) PixelButton(FIT_ALL_CANCEL, fitAll::stop, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Stop fitting")
                 else PixelButton(
@@ -181,39 +184,65 @@ internal fun summarySources(foes: Foes?, threats: BrainThreats?): List<SourcePar
     return listOfNotNull(against, graded)
 }
 
-private fun toneIcon(tone: StatusTone): ImageVector = when (tone) {
-    StatusTone.GOOD -> PixelIcons.check
-    StatusTone.WARN, StatusTone.BAD -> PixelIcons.warn
-    StatusTone.NEUTRAL -> PixelIcons.info
-}
+/** Check gaps is gold while any check says Watch or Problem (B19). */
+internal fun gapsPrimary(headlines: List<Headline>): Boolean = headlines.any { it.tone == StatusTone.WARN || it.tone == StatusTone.BAD }
 
-/** One check: its name and sentence, then the badge (the tone, as icon and word) and the chevron. No icon in front: the name says which check. */
+/**
+ * One check: its name and sentence, then the badge (the status system's glyph and fixed word) and the chevron. No icon in front: the
+ * name says which check. The whole row is the one 48dp+ target; badge and chevron are part of it, never targets of their own.
+ */
 @Composable
 private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 60.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${h.tab.label}", onClick = onOpen).padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics(mergeDescendants = true) {}
+        .pixelClickable(role = Role.Button, onClickLabel = "Open ${h.tab.label}", onClick = onOpen).padding(vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
         Text(h.tab.label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
         Muted(h.text)
     }
-    StatusBadge(h.word, toneIcon(h.tone), h.tone)
+    StatusBadge(h.word, h.tone)
     PixelIcon(PixelIcons.chevronRight, null)
 }
 
-/** "What your team brings": a page section, not a card. The job rows have a divider between them. */
+/**
+ * The jobs as the section shows them (A4): what is missing or partial first, the most serious first (a missing job that matters, then
+ * partly done, not yet, and a missing job that doesn't matter here), then the covered ones, which fold into "N roles covered".
+ */
+internal fun jobsShown(jobs: List<Job>): Pair<List<Job>, List<Job>> {
+    val (covered, open) = jobs.partition { it.status == JobStatus.DONE }
+    return open.sortedBy { job -> when (jobTone(job)) { StatusTone.BAD -> 0; StatusTone.WARN -> 1; else -> if (job.status == JobStatus.NOT_YET) 2 else 3 } } to covered
+}
+
+/** The folded row's words: "4 roles covered", "1 role covered". */
+internal fun coveredWords(n: Int): String = if (n == 1) "1 role covered" else "$n roles covered"
+
+/**
+ * "What your team brings": a page section, not a card. What is still missing leads; the covered roles fold into one row that opens
+ * them ("4 roles covered"). The job rows have a divider between them.
+ */
 @Composable
 private fun JobsSection(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav) {
     var fixing by rememberSaveable { mutableStateOf<CheckKind?>(null) }
+    var showCovered by rememberSaveable { mutableStateOf(false) }
     val brain = analysis.input.brain
+    val (open, covered) = jobsShown(jobs)
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         SectionLabel("What your team brings")
         Column {
             if (brain != null && data != null) Fixes(fixing, brain, data, state, actions, nav) { fixing = null }
-            jobs.forEachIndexed { i, job ->
+            open.forEachIndexed { i, job ->
                 if (i > 0) PixelDivider()
-                JobRow(job, job.kind.check?.takeIf { brain != null && data != null && job.status != JobStatus.DONE }?.let { { fixing = it } })
+                JobRow(job, job.kind.check?.takeIf { brain != null && data != null }?.let { { fixing = it } })
+            }
+            if (covered.isNotEmpty()) {
+                if (open.isNotEmpty()) PixelDivider()
+                ExpandHeader(coveredWords(covered.size), null, showCovered, inline = true) { showCovered = !showCovered }
+                if (showCovered) covered.forEach { job ->
+                    PixelDivider()
+                    JobRow(job, null)
+                }
             }
         }
     }
@@ -263,7 +292,10 @@ private fun PilotBadge(pilot: PilotLevel, onOpen: () -> Unit) = Box(
         .pixelClickable(role = Role.Button, onClickLabel = "Show why", onClick = onOpen)
         .semantics(mergeDescendants = true) { contentDescription = "${pilot.level.label} to play" },
     contentAlignment = Alignment.Center,
-) { StatusBadge(pilot.level.label, toneIcon(pilot.level.tone), pilot.level.tone) }
+) { StatusBadge(pilot.level.label, pilot.level.tone) }
+
+/** A job's word beside its glyph: "Covered" for a done job (A5), else the status's own word. */
+internal fun jobWord(status: JobStatus): String = if (status == JobStatus.DONE) "Covered" else status.label
 
 /** A missing job that doesn't matter for this team stays grey: the word says it, without an alarm. */
 private fun jobTone(job: Job): StatusTone = when (job.status) {
@@ -283,11 +315,8 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
         StatusTone.BAD -> MaterialTheme.colorScheme.error
         StatusTone.NEUTRAL -> muted
     }
-    val glyph = when {
-        job.status == JobStatus.DONE -> PixelIcons.check
-        tone == StatusTone.BAD -> PixelIcons.warn
-        else -> PixelIcons.minus
-    }
+    // The status system's glyphs; a job that doesn't matter here keeps the quiet minus.
+    val glyph = if (tone == StatusTone.NEUTRAL) PixelIcons.minus else statusIcon(tone)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 36.dp).semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top,
@@ -309,7 +338,8 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
         }
         Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             PixelIcon(glyph, null, tint = ink)
-            Text(job.status.label, style = MaterialTheme.pokiType.body, color = ink)
+            // A5: a done job is a green check and a muted "Covered", never green words that read like a button.
+            Text(jobWord(job.status), style = MaterialTheme.pokiType.body, color = if (job.status == JobStatus.DONE) muted else ink)
         }
     }
     if (onFix != null) PixelButton("Find fixes", onFix, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, spokenText = fixWords(job.kind))
