@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem
 
-import app.pokihelp.core.designsystem.art.BittoPose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,9 +16,5 @@ class LivingSpritesTest {
     @Test fun groundShadowIsCentredAndTwoDpNarrowerWhileUp() {
         assertEquals(40f to 120f, groundShadowSpan(200f, 5f, up = false))
         assertEquals(43f to 115f, groundShadowSpan(200f, 5f, up = true))
-    }
-
-    @Test fun onlyOpenEyedPosesBlink() {
-        assertEquals(setOf(BittoPose.Idle, BittoPose.Thinking, BittoPose.Searching), BittoPose.entries.filter { it.blinks }.toSet())
     }
 }

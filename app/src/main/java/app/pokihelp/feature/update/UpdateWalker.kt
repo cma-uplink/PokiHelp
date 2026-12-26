@@ -27,19 +27,19 @@ import kotlin.math.roundToInt
 /** How long each step of the walk shows: a steady stroll. */
 internal const val WALK_FRAME_MS = 150L
 
-/** With no new bytes for this long the scout stops and waits on the spot. */
+/** With no new bytes for this long Jushi stops and waits on the spot. */
 internal const val WALK_STALL_MS = 1_500L
 
-/** At the end of the bar he holds the lantern up, free arm in the air: the pose with the lifted lantern that reads best this small. */
+/** At the end of the bar he raises his arm in the air, the 14 glowing: the pose that reads best this small. */
 internal val ARRIVED_POSE = BittoPose.Celebrating
 
-/** The arrival hop plays this many times, then he holds the lantern up, still. */
+/** The arrival hop plays this many times, then he stands with his arm up, still. */
 internal const val ARRIVAL_PLAYS = 2
 
 /** The walker's box: 40dp gets the full-size frame on the 420dpi check phone. */
 internal val WALKER_SIZE = 40.dp
 
-/** How far along the bar the scout is: [percent] of the way, the start when the size is unknown. */
+/** How far along the bar Jushi is: [percent] of the way, the start when the size is unknown. */
 internal fun walkerFraction(percent: Int?): Float = (percent ?: 0).coerceIn(0, 100) / 100f
 
 /** The walker's left edge in a [trackPx] track: 0 at the start, and at the end its right edge meets the track's; never outside it. */
@@ -53,7 +53,7 @@ internal fun walkerWalking(percent: Int?, sinceBytesMs: Long, reduced: Boolean):
 /** The step of the walk [elapsedMs] in: one frame every [WALK_FRAME_MS], round and round. */
 internal fun walkFrameAt(elapsedMs: Long): Int = ((elapsedMs.coerceAtLeast(0) / WALK_FRAME_MS) % BittoPose.Walking.frames).toInt()
 
-/** What the walker shows during a download: the lantern held up once the bar is full, else the walk, standing on frame 0 when stopped. */
+/** What the walker shows during a download: the arm raised once the bar is full, else the walk, standing on frame 0 when stopped. */
 internal fun walkerFrame(percent: Int?, elapsedMs: Long, walking: Boolean): MascotFrame = when {
     (percent ?: 0) >= 100 -> MascotFrame(ARRIVED_POSE, 0)
     walking -> MascotFrame(BittoPose.Walking, walkFrameAt(elapsedMs))
@@ -71,7 +71,7 @@ internal fun arrivalFrameAt(elapsedMs: Long, reduced: Boolean): Int {
 internal fun arrivalMs(): Long = ARRIVAL_PLAYS * ARRIVED_POSE.frames * WALK_FRAME_MS
 
 /**
- * The scout walking along the top of the download bar, as far along as [percent]; [line] changes as bytes come in, so a stalled
+ * Jushi walking along the top of the download bar, as far along as [percent]; [line] changes as bytes come in, so a stalled
  * download stops him. An unknown size walks him on the spot at the start. Reduced motion: he stands still at his place.
  * Decorative: the bar carries the value for TalkBack.
  */
@@ -94,7 +94,7 @@ internal fun DownloadWalker(percent: Int?, line: String, modifier: Modifier = Mo
     WalkerOnTrack(shown, { fraction }, modifier)
 }
 
-/** At the end of the full bar: the scout holds up his lantern with a little hop, then stands holding it up. */
+/** At the end of the full bar: Jushi raises his arm with a little hop, then stands holding it up. */
 @Composable
 internal fun ArrivedWalker(modifier: Modifier = Modifier) {
     val reduced = rememberReducedMotion()

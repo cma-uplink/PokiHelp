@@ -8,18 +8,18 @@ import kotlin.random.Random
  */
 object MascotLines {
     val all: Map<MascotMoment, List<String>> = mapOf(
-        MascotMoment.CALC_KO to listOf("Clean knockout. Nice swing.", "One hit and it's done.", "That lands. Lantern's bright.", "Down in one. Well scouted."),
-        MascotMoment.CALC_COIN_FLIP to listOf("Coin flip. Hold the light up.", "Could go either way. Steady now.", "Close call. Keep the lantern high.", "A knife's edge. Stay sharp."),
+        MascotMoment.CALC_KO to listOf("Clean knockout. Nice swing.", "One hit and it's done.", "That lands. Clean hit.", "Down in one. Well read."),
+        MascotMoment.CALC_COIN_FLIP to listOf("Coin flip. Brace for it.", "Could go either way. Steady now.", "Close call. Shield up.", "A knife's edge. Stay sharp."),
         MascotMoment.CALC_WORRIED to listOf("They'd get there first. Careful.", "You're slow here. Plan around it.", "This one's a long road. Stay sharp.", "Hold on. Look for a faster way."),
         MascotMoment.CALC_WALLED to listOf("It barely notices that hit.", "Solid wall. Try another path.", "Not a scratch. Try another move.", "That one bounces right off."),
-        MascotMoment.GRADE_PROUD to listOf("Your team's sturdy. Nice.", "Strong squad. I'd follow it.", "Well built. The light's steady.", "That's a team worth carrying."),
-        MascotMoment.GRADE_WORRIED to listOf("This team needs some work.", "A few gaps in the dark. We'll fix them.", "No worries. Check what's left to do.", "Rough start. It can still shine."),
-        MascotMoment.WEAKNESS to listOf("Careful. One type could trouble you.", "I see a weak spot. Look here.", "A shared weakness. Shine a light on it.", "That gap is wide. Cover it."),
-        MascotMoment.SCOUTING to listOf("Scouting their team now.", "Hold still. Reading the sheet.", "Looking for what they're hiding.", "Lantern's out. Scanning."),
-        MascotMoment.WIN to listOf("We did it. Great battle.", "Victory. Well played.", "That's a win. Lantern's blazing.", "Nice. Ready for the next one."),
-        MascotMoment.LOSS to listOf("That one stings. Next one.", "Shake it off. We learn.", "Rough battle. Light the way again.", "Chin up. The next one's yours."),
-        MascotMoment.HELLO to listOf("Hello, trainer. Ready to scout?", "Good to see you. Lantern's lit.", "Hello again. Let's find an edge.", "Welcome back. The path's clear."),
-        MascotMoment.GOOD_NIGHT to listOf("Late already. Don't forget to rest.", "The night's quiet. Still scouting?", "Yawn. My lantern's getting low.", "Go easy tonight. Battles keep."),
+        MascotMoment.GRADE_PROUD to listOf("Your team's sturdy. Nice.", "Strong squad. I'd follow it.", "Well built. It holds the line.", "That's a team worth carrying."),
+        MascotMoment.GRADE_WORRIED to listOf("This team needs some work.", "A few gaps in the armour. We'll fix them.", "No worries. Check what's left to do.", "Rough start. It can still shine."),
+        MascotMoment.WEAKNESS to listOf("Careful. One type could trouble you.", "I see a weak spot. Look here.", "A shared weakness. Shore it up.", "That gap is wide. Cover it."),
+        MascotMoment.SCOUTING to listOf("Scouting their team now.", "Hold still. Reading the sheet.", "Looking for what they're hiding.", "Shield up. Scanning."),
+        MascotMoment.WIN to listOf("We did it. Great battle.", "Victory. Well played.", "That's a win. The line held.", "Nice. Ready for the next one."),
+        MascotMoment.LOSS to listOf("That one stings. Next one.", "Shake it off. We learn.", "Rough battle. Shields up again.", "Chin up. The next one's yours."),
+        MascotMoment.HELLO to listOf("Hello, trainer. Ready to plan?", "Good to see you. Shield's ready.", "Hello again. Let's find an edge.", "Welcome back. The path's clear."),
+        MascotMoment.GOOD_NIGHT to listOf("Late already. Don't forget to rest.", "The night's quiet. Still planning?", "Yawn. My shield arm's getting tired.", "Go easy tonight. Battles keep."),
         MascotMoment.NEW_DATA to listOf("Fresh meta just landed.", "New data came in. Take a look.", "The scouts brought news.", "Something's changed out there."),
     )
 
