@@ -44,5 +44,8 @@ class ShortcutsTest {
         assertTrue(activity.contains("<meta-data android:name=\"android.app.shortcuts\" android:resource=\"@xml/shortcuts\" />"))
     }
 
-    @Test fun compareRoute() = assertEquals("compare/garchomp/dragonite", Routes.compare("garchomp", "dragonite"))
+    @Test fun compareRoute() {
+        assertEquals("compare/garchomp?b=dragonite", Routes.compare("garchomp", "dragonite"))
+        assertEquals("compare/garchomp", Routes.compare("garchomp")) // wave 3 item 23: from the peek card, side B empty
+    }
 }

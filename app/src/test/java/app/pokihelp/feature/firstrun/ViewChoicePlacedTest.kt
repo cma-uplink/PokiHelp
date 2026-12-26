@@ -13,7 +13,7 @@ class ViewChoicePlacedTest {
     @Test fun everyTextAndPieceIsThere() {
         for (s in listOf(
             "How much detail do you want?", "\"Default\"", "Clean screens, the key numbers.", "\"Pro\"", "Denser screens with more numbers.",
-            "You can change this in Settings any time.", "\"Continue\"", "\"Selected\"", "BackHandler(onBack = choose)", "selectableGroup()",
+            "You can change this in Settings any time.", "\"Continue\"", "SelectedNotch(pick.notch)", "BackHandler(onBack = choose)", "selectableGroup()",
             "Role.RadioButton", "heightIn(min = 48.dp)", "graphicsLayer", "clearAndSetSemantics", "LocalProMode provides pro", "LocalDenseTokens provides",
         )) assertTrue(s, s in src)
     }

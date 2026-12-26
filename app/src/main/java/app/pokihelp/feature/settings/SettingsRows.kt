@@ -43,6 +43,8 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.toggleFeedback
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.feature.ranked.OneLineText
 
 /** A settings group: a header (icon and title) over one flat card. Callers put a PixelDivider between rows. */
 @Composable
@@ -70,8 +72,8 @@ internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable Co
 @Composable
 internal fun ChoiceSettingRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, subtitle: String? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.pokiType.body)
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
+        if (subtitle != null) OneLineText(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SegmentedControl(options, selected, onSelect, Modifier.fillMaxWidth())
     }
 }
@@ -85,8 +87,9 @@ internal fun SwitchSettingRow(title: String, subtitle: String, checked: Boolean,
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.pokiType.body)
-            Text(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
+            // Wave 3 item 8: one line, shrinking to the floor, then "…" (the Settings help has the long forms).
+            OneLineText(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelSwitch(checked, null)
     }
@@ -97,6 +100,13 @@ internal data class SettingButton(
     val spokenText: String? = null, val primary: Boolean = false,
 )
 
+/** A row's button as drawn: secondary unless [SettingButton.primary]. */
+@Composable
+internal fun SettingButtonView(button: SettingButton, modifier: Modifier = Modifier) = PixelButton(
+    button.text, button.onClick, modifier, style = if (button.primary) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
+    enabled = button.enabled, shorter = button.shorter, spokenText = button.spokenText ?: button.text,
+)
+
 /** Button beside the text when the text still keeps 160sp: label + 14dp padding each side + 1dp edges, 10dp gap. */
 internal fun actionBeside(rowDp: Float, labelDp: Float, fontScale: Float): Boolean =
     rowDp - (labelDp + 2 * 14f + 2f) - 10f >= 160f * fontScale
@@ -105,6 +115,7 @@ internal fun actionBeside(rowDp: Float, labelDp: Float, fontScale: Float): Boole
 internal fun ActionSettingRow(
     title: String, subtitle: String?, button: SettingButton?, modifier: Modifier = Modifier,
     status: (@Composable () -> Unit)? = null, below: (@Composable ColumnScope.() -> Unit)? = null,
+    wrapSubtitle: Boolean = false, // wave 3 item 8: one line by default; true for a sentence that must never be cut
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -116,15 +127,15 @@ internal fun ActionSettingRow(
         val beside = button != null && actionBeside(maxWidth.value, labelDp, density.fontScale)
         @Composable
         fun TheButton(m: Modifier) {
-            if (button != null) PixelButton(
-                button.text, button.onClick, m, style = if (button.primary) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
-                enabled = button.enabled, shorter = button.shorter, spokenText = button.spokenText ?: button.text,
-            )
+            if (button != null) SettingButtonView(button, m)
         }
         @Composable
         fun TextColumn(m: Modifier) = Column(m) {
-            Text(title, style = MaterialTheme.pokiType.body)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
+            if (subtitle != null) {
+                if (wrapSubtitle) Text(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else OneLineText(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             status?.invoke()
         }
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -150,8 +161,8 @@ internal fun LinkSettingRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.pokiType.body)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
+            if (subtitle != null) OneLineText(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(
             PixelIcons.chevronRight, null, Modifier.graphicsLayer { scaleX = if (rtl) -1f else 1f }, size = 16.dp,

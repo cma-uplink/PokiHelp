@@ -288,8 +288,8 @@ object Routes {
     fun pokemon(id: String) = "pokemon/$id"
     const val TEAM = "team/{id}"
     fun team(id: String) = "team/$id"
-    const val COMPARE = "compare/{a}/{b}"
-    fun compare(a: String, b: String) = "compare/$a/$b"
+    const val COMPARE = "compare/{a}?b={b}" // b optional: Compare from the peek card leaves side B empty (wave 3 item 23)
+    fun compare(a: String, b: String? = null) = "compare/$a" + (b?.let { "?b=$it" } ?: "")
     const val COUNTERS = "counters?threat={threat}&team={team}"
     fun counters(threat: String? = null, team: String? = null): String = buildString {
         append("counters")
@@ -606,7 +606,8 @@ fun PokiHelpAppUi(
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
-          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) {
+          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+            onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -847,9 +848,9 @@ fun PokiHelpAppUi(
                             }
                             composable(
                                 Routes.COMPARE,
-                                arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType }),
+                                arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType; nullable = true; defaultValue = null }),
                             ) { entry -> Dissolving {
-                                data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b").orEmpty()) } ?: LoadingSkeleton()
+                                data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b")) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.ABILITY, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 data?.let { AbilityPage(it, entry.arguments?.getString("id").orEmpty(), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()

@@ -80,6 +80,7 @@ fun PokemonListRow(
     shiny: Boolean = false, // own Pokémon only: the shiny sprite, and ", shiny" after the name in the spoken row
     numberColumn: Boolean = false, // Dex list: the number in its own right-aligned cell, name and symbols on one line
     trailingSpoken: String? = null, // what TalkBack reads for the value when its label is not printed ("BST 525")
+    rowPeek: Boolean = true, // item 22: a long press anywhere on a tappable row peeks; false where the row's long press means something else
 ) {
     val t = MaterialTheme.pokiType
     val density = LocalDensity.current
@@ -97,7 +98,7 @@ fun PokemonListRow(
     // A plain Box, not BoxWithConstraints: no subcomposition per row. What the width decides is decided in [FitRowLayout]'s measure.
     Box(modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
+            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick).peekOnRow(spriteId.takeIf { rowPeek }) else Modifier)
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
             contentAlignment = Alignment.CenterStart,
         ) {

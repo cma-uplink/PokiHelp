@@ -84,26 +84,82 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.calc.SpeciesPickerSheet
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import app.pokihelp.feature.calc.filterRoster
+import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.statName
 
-/** Compare [aId] with [bId]. Swap and Change act in place, so Back always returns to the Pokémon page. */
+/**
+ * Compare [aId] with [bId]. Swap and Change act in place, so Back always returns to the screen that opened it. Item 23: [bId] null
+ * (Compare from the peek card) leaves side B empty, with the Pokémon search right under the header; a pick there fills it.
+ */
 @Composable
-fun CompareScreen(data: GameData, aId: String, bId: String, modifier: Modifier = Modifier) {
-    var a by rememberSaveable { mutableStateOf(aId) }
+fun CompareScreen(data: GameData, aId: String, bId: String?, modifier: Modifier = Modifier) {
+    var a by rememberSaveable { mutableStateOf<String?>(aId) }
     var b by rememberSaveable { mutableStateOf(bId) }
     var picking by rememberSaveable { mutableStateOf<CompareSide?>(null) }
-    val sa = data.speciesById[a]
-    val sb = data.speciesById[b]
-    if (sa == null || sb == null) {
+    val sa = a?.let { data.speciesById[it] }
+    val sb = b?.let { data.speciesById[it] }
+    if ((a != null && sa == null) || (b != null && sb == null) || (sa == null && sb == null)) {
         EmptyState(BittoPose.NoResults, "Pokémon not found", "It isn't in the current game data.", modifier)
         return
     }
-    CompareContent(data, sa, sb, onSwap = { a = b.also { b = a } }, onChange = { picking = it }, modifier = modifier)
+    val onSwap = { a = b.also { b = a } }
+    if (sa != null && sb != null) CompareContent(data, sa, sb, onSwap = onSwap, onChange = { picking = it }, modifier = modifier)
+    else ComparePickContent(data, sa, sb, onPick = { id -> if (sa == null) a = id else b = id }, onSwap = onSwap, onChange = { picking = it }, modifier = modifier)
     picking?.let { side ->
         val other = if (side == CompareSide.A) b else a
         val roster = remember(data, other) { compareRoster(data, exclude = other) }
         SpeciesPickerSheet(roster, { id -> if (side == CompareSide.A) a = id else b = id; picking = null }, { picking = null })
+    }
+}
+
+/** Item 23: what the empty side's header says, and its search field's heading. */
+internal const val COMPARE_PICK_HINT = "Choose below"
+internal const val COMPARE_WITH = "Compare with"
+
+/**
+ * Item 23: one side set, the other empty: the header (the empty side a quiet tile and [COMPARE_PICK_HINT]), then the Pokémon
+ * picker's search and rows (the same field, roster and rows as [SpeciesPickerSheet]) right on the screen. A pick fills the empty
+ * side and the screen turns into [CompareContent].
+ */
+@Composable
+internal fun ComparePickContent(
+    data: GameData, a: Species?, b: Species?, onPick: (String) -> Unit, onSwap: () -> Unit, onChange: (CompareSide) -> Unit, modifier: Modifier = Modifier,
+) {
+    val set = a ?: b ?: return
+    var query by rememberSaveable { mutableStateOf("") }
+    val roster = remember(data, set.id) { compareRoster(data, exclude = set.id) }
+    val shown = remember(roster, query) { filterRoster(roster, query) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    LazyColumn(modifier.fillMaxSize().hideKeyboardOnDrag(), contentPadding = PaddingValues(top = Spacing.sm, bottom = Spacing.xl)) {
+        item(key = "header") {
+            Box(Modifier.padding(horizontal = screenPadding())) { Header(a, a?.let(::displayName).orEmpty(), b, b?.let(::displayName).orEmpty(), onSwap, onChange) }
+        }
+        item(key = "search") {
+            Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+                SectionLabel(COMPARE_WITH)
+                PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" })
+            }
+        }
+        items(shown, key = { it.id }) { s ->
+            // The picker's row: 32dp sprite, type symbols after the name, 48dp min.
+            PokemonListRow(
+                s.num, displayName(s), s.types, s.spriteId, Modifier.padding(horizontal = screenPadding()), onClick = { onPick(s.id) },
+                note = if (s.isUpcoming) ({ NotInChampionsNote() }) else null,
+            )
+        }
+        if (shown.isEmpty()) item(key = "none") {
+            Text("No Pokémon to choose here.", Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md), style = MaterialTheme.pokiType.body, color = muted)
+        }
     }
 }
 
@@ -146,28 +202,28 @@ fun CompareContent(data: GameData, a: Species, b: Species, onSwap: () -> Unit, o
 
 // ---- Header ----
 
-/** Two columns (A, swap, B). When a word of either name can't fit its column, the sides stack instead. */
+/** Two columns (A, swap, B). When a word of either name can't fit its column, the sides stack instead. Item 23: a null side is empty. */
 @Composable
-private fun Header(a: Species, aName: String, b: Species, bName: String, onSwap: () -> Unit, onChange: (CompareSide) -> Unit) {
+private fun Header(a: Species?, aName: String, b: Species?, bName: String, onSwap: () -> Unit, onChange: (CompareSide) -> Unit) {
     val style = nameStyle()
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val longestWord = remember(aName, bName, style, measurer) {
-        listOf(aName, bName).flatMap { it.split(NAME_PIECES) }.maxOf { measurer.measure(it, style, maxLines = 1).size.width }
+        listOf(aName.ifEmpty { COMPARE_PICK_HINT }, bName.ifEmpty { COMPARE_PICK_HINT }).flatMap { it.split(NAME_PIECES) }.maxOf { measurer.measure(it, style, maxLines = 1).size.width }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val column = (maxWidth - Dense.rowMin - Spacing.sm * 2) / 2
         if (with(density) { longestWord.toDp() } <= column) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Side(a, aName, end = false, { onChange(CompareSide.A) }, Modifier.weight(1f))
+                SideOrEmpty(a, aName, end = false, { onChange(CompareSide.A) }, Modifier.weight(1f))
                 PixelIconButton(PixelIcons.compare, "Swap sides", onSwap)
-                Side(b, bName, end = true, { onChange(CompareSide.B) }, Modifier.weight(1f))
+                SideOrEmpty(b, bName, end = true, { onChange(CompareSide.B) }, Modifier.weight(1f))
             }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Side(a, aName, end = false, { onChange(CompareSide.A) }, Modifier.fillMaxWidth())
+                SideOrEmpty(a, aName, end = false, { onChange(CompareSide.A) }, Modifier.fillMaxWidth())
                 PixelIconButton(PixelIcons.swap, "Swap sides", onSwap)
-                Side(b, bName, end = false, { onChange(CompareSide.B) }, Modifier.fillMaxWidth())
+                SideOrEmpty(b, bName, end = false, { onChange(CompareSide.B) }, Modifier.fillMaxWidth())
             }
         }
     }
@@ -178,6 +234,23 @@ private val NAME_PIECES = Regex("(?<=-)|\\s+")
 
 @Composable
 private fun nameStyle(): TextStyle = MaterialTheme.pokiType.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+
+@Composable
+private fun SideOrEmpty(s: Species?, name: String, end: Boolean, onChange: () -> Unit, modifier: Modifier) =
+    if (s != null) Side(s, name, end, onChange, modifier) else EmptySide(end, modifier)
+
+/** Item 23: the side still to pick: a quiet sprite tile and [COMPARE_PICK_HINT], mirrored like [Side]; the search sits below. */
+@Composable
+private fun EmptySide(end: Boolean, modifier: Modifier) {
+    val align = if (end) Alignment.End else Alignment.Start
+    Column(
+        modifier.clearAndSetSemantics { contentDescription = "Empty side. Choose a Pokémon below." },
+        horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        SpriteSlot(null, "Normal", Sprites.row, contentDescription = null, peekable = false)
+        OneLineText(COMPARE_PICK_HINT, style = nameStyle(), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = if (end) TextAlign.End else TextAlign.Start)
+    }
+}
 
 /** Sprite and Change, then the name and small type chips; B's side is mirrored to the right edge. */
 @OptIn(ExperimentalLayoutApi::class)

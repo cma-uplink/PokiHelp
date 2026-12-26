@@ -1,5 +1,7 @@
 package app.pokihelp.feature.firstrun
 
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,7 +64,6 @@ import app.pokihelp.core.designsystem.StandardDense
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.StatBar
-import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
@@ -102,24 +103,28 @@ fun ViewChoiceScreen(onPick: (pro: Boolean) -> Unit) {
 private const val DEFAULT_SPOKEN = "Preview: two Pokémon with a stat bar and the speed number on each row."
 private const val PRO_SPOKEN = "Preview: two Pokémon with all six base stats and the total on each row."
 
-/** One stacked choice: the live miniature above its label, a 48 dp minimum tile, the ink edge and "Selected" when chosen (never gold). */
+/**
+ * One stacked choice: the live miniature (on its own panel) above its label, a 48 dp minimum tile; when chosen, the selection's
+ * ink fill and corner notch (wave 3 item 9: the app's one selected look, never gold).
+ */
 @Composable
 private fun ViewChoice(label: String, sentence: String, preview: String, height: Dp, pro: Boolean, selected: Boolean, onClick: () -> Unit) {
+    val pick = MaterialTheme.selection
     PixelSurface(
         // One spoken line, the label first: the name, what it means, then what the picture shows.
         Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { role = Role.RadioButton; this.selected = selected; contentDescription = "$label. $sentence $preview" },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = PixelShapes.c4, color = if (selected) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (selected) pick.content else MaterialTheme.colorScheme.onSurface,
         shadow = 2.dp, onClick = onClick, role = null,
     ) {
+        if (selected) SelectedNotch(pick.notch)
         Column(Modifier.fillMaxWidth().padding(Rhythm.block).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ViewMiniature(pro, height)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(label, style = MaterialTheme.pokiType.label)
-                if (selected) Text("Selected", style = MaterialTheme.pokiType.caption)
             }
-            Text(sentence, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(sentence, style = MaterialTheme.pokiType.body, color = if (selected) pick.content else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (selected) Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onSurface, shape = PixelShapes.c4))
     }
 }
 

@@ -76,6 +76,13 @@ fun liveRetryNote(r: LiveRetry): String? = when (r) {
     is LiveRetry.BackingOff -> "The last try failed. Next try ${waitText(r.waitMs)}."
 }
 
+/** How a live Retry ended, in words: the same line on Data status and on the Meta tab's notice. [gateAfter]: [liveRetry] once it ended. */
+fun liveRetryResult(ok: Boolean, fetchedNow: Boolean, gateAfter: LiveRetry): String = when {
+    ok && fetchedNow -> "Fetched just now."
+    ok -> "Nothing new to fetch."
+    else -> liveRetryNote(gateAfter)?.let { "Couldn't reach the live data. ${it.substringAfter(". ")}" } ?: "Couldn't reach the live data."
+}
+
 /** The badge on each source: a word with an icon, never colour alone. */
 enum class SourceState(val word: String) {
     /** Fetched within its refresh time (the live ladder today, a file downloaded). */
@@ -174,6 +181,27 @@ fun gameDataStatus(dataVersion: Long?, regulation: String?, downloadSavedAt: Lon
 }
 
 /** When our own files (game data, usage, tournaments) were last checked: the newer of the two checks, in words. */
-fun filesCheckedLine(gameCheck: Long?, metaCheck: Long?, now: Long): String =
-    listOfNotNull(gameCheck, metaCheck).maxOrNull()?.let { "Checked ${ageText(it, now)}. The app checks by itself every 6 hours." }
-        ?: "Not checked yet. The app checks by itself every 6 hours."
+fun filesCheckedLine(gameCheck: Long?, metaCheck: Long?, now: Long): String = filesCheckedShort(gameCheck, metaCheck, now) + ". $AUTO_CHECK_NOTE"
+
+/** Wave 3 item 8: the row's one line, "Checked 1 h ago" or "Not checked yet"; [AUTO_CHECK_NOTE] goes in the page's help. */
+fun filesCheckedShort(gameCheck: Long?, metaCheck: Long?, now: Long): String =
+    listOfNotNull(gameCheck, metaCheck).maxOrNull()?.let { "Checked ${ageText(it, now)}" } ?: "Not checked yet"
+
+const val AUTO_CHECK_NOTE = "The app checks by itself every 6 hours."
+
+/**
+ * Wave 3 item 8: a source row's one status line, "Live · Fetched 6 min ago": the badge word, then the last part of the first
+ * line (its age or month). The full lines open under it.
+ */
+fun sourceSummary(status: SourceStatus): String {
+    val first = status.lines.firstOrNull()
+    val tail = first?.takeIf { " · " in it }?.substringAfterLast(" · ")
+    return if (tail == null) status.state.word else "${status.state.word} · $tail"
+}
+
+/** The badge's tone in the one status set: Live is good, Too old a problem, the rest neutral (a word, no glyph). */
+fun sourceTone(state: SourceState): app.pokihelp.core.designsystem.components.StatusTone = when (state) {
+    SourceState.LIVE -> app.pokihelp.core.designsystem.components.StatusTone.GOOD
+    SourceState.OLD -> app.pokihelp.core.designsystem.components.StatusTone.BAD
+    else -> app.pokihelp.core.designsystem.components.StatusTone.NEUTRAL
+}

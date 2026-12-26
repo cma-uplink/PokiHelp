@@ -2,6 +2,7 @@ package app.pokihelp.feature.home
 
 import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -120,6 +121,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.core.designsystem.components.StatusGlyphs
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.feature.ranked.headerText
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -369,12 +371,12 @@ private fun YourTeamCard(
                     Box(Modifier.heightIn(min = LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.7f else 0.5f).height(14.dp), PixelShapes.c2) }
                 }
                 glance.attention.isEmpty() -> Row(Modifier.heightIn(min = LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    PixelIcon(PixelIcons.check, null)
+                    app.pokihelp.feature.datastatus.StatusMark(StatusTone.GOOD)
                     Text(glance.fine, style = MaterialTheme.pokiType.body)
                 }
                 else -> glance.attention.forEachIndexed { i, a ->
                     if (i > 0) PixelDivider()
-                    LinkLine(a.text, PixelIcons.warn, { onOpen(a.route) }, MaterialTheme.pokiColors.warning)
+                    LinkLine(a.text, StatusGlyphs.watch, { onOpen(a.route) }, MaterialTheme.pokiColors.warning) // wave 3 item 7: amber "!", not the gold triangle
                 }
             }
         },
@@ -576,7 +578,7 @@ fun LadderRows(meta: MetaNow, onOpenPokemon: (String) -> Unit, modifier: Modifie
 private fun LadderRow(r: UsageRow, open: () -> Unit) {
     val t = MaterialTheme.pokiType
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = open)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = open).peekOnRow(r.species.spriteId)
             .clearAndSetSemantics { contentDescription = r.spoken; role = Role.Button; onClick(null) { open(); true } },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
