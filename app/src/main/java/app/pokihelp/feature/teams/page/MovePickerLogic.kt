@@ -121,8 +121,10 @@ internal fun iconLineFit(count: Int, sides: List<Int>, gap: Int, available: Int,
     return IconLineFit(floor, chipsThatFit(List(count) { sides[floor] }, gap, available, more))
 }
 
-/** The MORE section's on/off chips. [label] is the chip's words. */
-internal enum class MoveMark(val label: String) { STAB("Same type (STAB)"), PRIORITY("Priority"), BOOSTED("Ability boost"), POPULAR("Popular") }
+/** The MORE row's on/off chips. [label] is the chip's words (short, the row is one line); [spoken] what TalkBack says. */
+internal enum class MoveMark(val label: String, val spoken: String = label) {
+    STAB("STAB", "Same type (STAB)"), PRIORITY("Priority"), BOOSTED("Ability boost"), POPULAR("Popular"),
+}
 
 /** The TARGET section (our own wording), mapped from the move's target in the data ([moveTarget]). */
 internal enum class MoveTarget(val label: String) { ONE_FOE("One foe"), BOTH_FOES("Both foes"), SELF_OR_ALLY("Self or ally"), FIELD("Field") }
@@ -159,7 +161,7 @@ internal fun targetWord(target: String, doubles: Boolean = true): String = when 
     else -> "One foe"
 }
 
-/** The tag drop-down in MORE: a move's own flags in the data, plus Spread (its target). Ball and Bomb is the data's "bullet". */
+/** The tag chips at the end of the MORE row (one at a time): a move's own flags in the data, plus Spread (its target). Ball and Bomb is the data's "bullet". */
 internal enum class MoveTag(val label: String, private val flag: String?) {
     CONTACT("Contact", "contact"), SOUND("Sound", "sound"), SPREAD("Spread", null), PUNCH("Punch", "punch"), BITE("Bite", "bite"),
     BALL_BOMB("Ball and Bomb", "bullet"), PULSE("Pulse", "pulse"), SLICING("Slicing", "slicing"), WIND("Wind", "wind");
@@ -167,7 +169,7 @@ internal enum class MoveTag(val label: String, private val flag: String?) {
     fun holds(m: Move, doubles: Boolean = true): Boolean = if (flag == null) doubles && m.target in SPREAD_TARGETS else m.has(flag)
 }
 
-/** The tags any of [moves] carries, so the drop-down never offers one that empties the list on its own. */
+/** The tags any of [moves] carries, so the row never offers one that empties the list on its own. */
 internal fun availableTags(moves: List<Move>, doubles: Boolean = true): List<MoveTag> = MoveTag.entries.filter { t -> moves.any { t.holds(it, doubles) } }
 
 /** The drop-down chip's words: the tag, or "Any tag". */
