@@ -61,6 +61,7 @@ import app.pokihelp.core.domain.brain.applyChanges
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.core.domain.brain.FixKind
 import app.pokihelp.core.domain.brain.gradeOf
 import app.pokihelp.core.designsystem.pixelClickable
@@ -181,8 +182,8 @@ internal fun checkAgainShown(report: GapReport, running: Boolean): Boolean = !ru
 /** "Apply: Garchomp: Dragon Claw → Iron Head, +3.2 points". */
 internal fun applySpoken(fix: GapFix): String = "Apply: ${fix.line}, ${fixGain(fix.gain)} points"
 
-/** A fix's score as the row shows it (B30): the team score after it, "→ 92", in place of a unitless "+0.8". */
-internal fun newScoreText(before: Double, fix: GapFix): String = "→ ${(before + fix.gain).roundToInt()}"
+/** A fix's score as the row shows it (B30): the team score after it with its unit, "→ 92 pts", in place of a unitless "+0.8". */
+internal fun newScoreText(before: Double, fix: GapFix): String = "→ ${(before + fix.gain).roundToInt()} pts"
 
 /** The expanded row's before and after: "Score 88 → 92 · Grade A → S" (the grade only for a full team, and only when it changes). */
 internal fun beforeAfter(before: Double, fix: GapFix, filled: Int): String {
@@ -273,7 +274,7 @@ internal fun GapsSheet(ui: GapsUi, brain: TeamBrain, data: GameData, slots: List
                 }
             }
             // The footer wraps rather than ending in an ellipsis, so the source is always read whole.
-            Text(source, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(source, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -317,7 +318,7 @@ private fun GapTitle(gap: TeamGap) = Row(
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
     val style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold)
-    PixelIcon(PixelIcons.warn, null, size = Dense.glyph, tint = MaterialTheme.pokiColors.warning)
+    StatusGlyph(StatusTone.WARN) // wave 3 item 7: the status system's "!", not the yellow warning sign
     val parts = gapTitleParts(gap)
     val types = parts.count { it is TitlePart.Type }
     parts.forEachIndexed { i, p ->
@@ -376,7 +377,16 @@ private fun FixRow(fix: GapFix, gap: TeamGap, data: GameData, slots: List<TeamSl
                 }
                 Spacer(Modifier.width(Spacing.sm))
                 Column(Modifier.weight(1f)) {
-                    if (fix.kind != FixKind.SWAP) OneLineText(fix.kind.label, style = t.caption, color = muted)
+                    // Wave 3 item 5: "Best fix" sits inline before the kind (it had a line of its own), both at the body size, not a
+                    // 11sp caption under the 12sp floor.
+                    val kind = fix.kind.label.takeIf { fix.kind != FixKind.SWAP }
+                    if (best || kind != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (best) {
+                            PixelIcon(PixelIcons.star, null, size = 12.dp, tint = MaterialTheme.pokiColors.success)
+                            Text(BEST_FIX, style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                        }
+                        kind?.let { OneLineText(if (best) "· $it" else it, Modifier.weight(1f, fill = false), style = t.body, color = muted) }
+                    }
                     OneLineText(fix.line, style = t.body)
                 }
                 Text(newScoreText(context.report.before, fix), Modifier.padding(start = Spacing.xs), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
@@ -386,13 +396,10 @@ private fun FixRow(fix: GapFix, gap: TeamGap, data: GameData, slots: List<TeamSl
                 spokenText = applySpoken(fix), feedback = Feedback.Success,
             )
         }
-        if (best || also != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-            if (best) StatusBadge(BEST_FIX, PixelIcons.star, StatusTone.GOOD)
-            also?.let { Text(it, style = t.caption, color = muted) }
-        }
+        also?.let { Text(it, style = t.body, color = muted) }
         if (open) Column(Modifier.fillMaxWidth().padding(start = Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(beforeAfter(context.report.before, fix, context.filled), style = t.body)
-            shownWhy(fix)?.let { Text(it, style = t.caption, color = muted) }
+            shownWhy(fix)?.let { Text(it, style = t.body, color = muted) }
         }
     }
 }
