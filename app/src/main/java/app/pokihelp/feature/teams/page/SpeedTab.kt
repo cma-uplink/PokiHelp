@@ -6,25 +6,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
-import app.pokihelp.core.designsystem.components.SmallFilterChip
 import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import app.pokihelp.core.designsystem.components.HelpButton
@@ -33,7 +27,6 @@ import app.pokihelp.core.designsystem.components.HelpTopic
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +52,12 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.StatChangeLine
+import app.pokihelp.core.designsystem.components.filterLabelWidth
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.SmallChipIcon
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * The Conditions row (closed at first, the same row as Damage's), the turn order of the six and the foes under [switches] with the
@@ -163,37 +162,45 @@ private fun Conditions(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches
 private fun Switches(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) -> Unit) {
     val weather = s.weatherIn(turn)
     val terrain = s.terrainIn(turn)
-    SwitchRow("Yours") {
-        SmallFilterChip("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, Modifier.spoken("Your Tailwind"), leading = { FieldIcon(FieldIcons.tailwind) })
-        SmallFilterChip("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, Modifier.spoken("Yours as if each held a Choice Scarf"), leading = { ItemGlyph("choicescarf") })
-    }
-    SwitchRow("Foes") {
-        SmallFilterChip("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, Modifier.spoken("Foe Tailwind"), leading = { FieldIcon(FieldIcons.tailwind) })
-        SmallFilterChip("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, Modifier.spoken("Foes as if each held a Choice Scarf"), leading = { ItemGlyph("choicescarf") })
-    }
-    SwitchRow("Field") {
-        SmallFilterChip("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) })
-    }
-    SwitchRow("Weather") {
-        Weather.entries.drop(1).forEach { w ->
-            SmallFilterChip(weatherWord(w), weather == w, { onChange(s.copy(weather = if (weather == w) Weather.NONE else w)) }, leading = { FieldIcons.of(w)?.let { FieldIcon(it) } })
-        }
-    }
-    SwitchRow("Terrain") {
-        Terrain.entries.drop(1).forEach { t ->
-            SmallFilterChip(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, Modifier.spoken(terrainWord(t)), leading = { FieldIcons.of(t)?.let { FieldIcon(it) } })
-        }
-    }
+    // One labelled line each, the labels as wide so the chips line up; what does not fit is behind "+N ▾" (never sideways scrolling).
+    val w = filterLabelWidth(SPEED_SWITCH_ROWS)
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[0],
+        listOf(
+            FilterOption("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, leading = { FieldIcon(FieldIcons.tailwind, size = SmallChipIcon) }, spoken = "Your Tailwind"),
+            FilterOption("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, leading = { ItemGlyph("choicescarf", size = SmallChipIcon) }, spoken = "Yours as if each held a Choice Scarf"),
+        ),
+        labelWidth = w, onClear = { onChange(s.copy(myTailwind = false, myScarf = false)) },
+    )
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[1],
+        listOf(
+            FilterOption("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, leading = { FieldIcon(FieldIcons.tailwind, size = SmallChipIcon) }, spoken = "Foe Tailwind"),
+            FilterOption("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, leading = { ItemGlyph("choicescarf", size = SmallChipIcon) }, spoken = "Foes as if each held a Choice Scarf"),
+        ),
+        labelWidth = w, onClear = { onChange(s.copy(foeTailwind = false, foeScarf = false)) },
+    )
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[2], listOf(FilterOption("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom, size = SmallChipIcon) })), labelWidth = w,
+    )
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[3],
+        Weather.entries.drop(1).map { wx ->
+            FilterOption(weatherWord(wx), weather == wx, { onChange(s.copy(weather = if (weather == wx) Weather.NONE else wx)) }, leading = FieldIcons.of(wx)?.let { { FieldIcon(it, size = SmallChipIcon) } })
+        },
+        labelWidth = w, single = true,
+    )
+    CompactFilterRow(
+        SPEED_SWITCH_ROWS[4],
+        Terrain.entries.drop(1).map { t ->
+            FilterOption(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, leading = FieldIcons.of(t)?.let { { FieldIcon(it, size = SmallChipIcon) } }, spoken = terrainWord(t))
+        },
+        labelWidth = w, single = true,
+    )
 }
 
-private fun Modifier.spoken(words: String) = semantics { contentDescription = words }
-
-/** A muted label column, then the chips on one line that scrolls sideways (never wrapped); every label is as wide, so the chips line up. */
-@Composable
-private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-    Text(label, Modifier.widthIn(min = 52.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) { chips() }
-}
+/** The Speed conditions' row labels, in order. */
+internal val SPEED_SWITCH_ROWS = listOf("Yours", "Foes", "Field", "Weather", "Terrain")
 
 /** The line under a speed row's name: "Yours" or "Foe", then what the Speed rests on. */
 internal fun speedRowWho(r: SpeedRow): String =

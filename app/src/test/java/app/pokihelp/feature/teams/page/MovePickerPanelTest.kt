@@ -12,12 +12,15 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.Density
 import app.pokihelp.core.designsystem.components.FILTER_ROW_TAG
+import app.pokihelp.core.designsystem.components.OPTIONS_DIALOG_TAG
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -106,8 +109,8 @@ class MovePickerPanelTest {
         assertEquals(4, compose.onAllNodesWithTag(FILTER_ROW_TAG).fetchSemanticsNodes().size)
         compose.onAllNodesWithText("All").assertCountEquals(0)
         compose.onAllNodesWithText(ANY_TAG).assertCountEquals(0)
-        // The tags are chips of their own at the end of the More row.
-        compose.onNodeWithText("Contact").assertExists()
+        // The tags are options of their own at the end of the More row, behind its "+N ▾"; no row scrolls sideways.
+        compose.onNode(hasContentDescription("more More options", substring = true)).assertExists()
         // Clear only shows while a filter is on, and says what it clears.
         compose.onAllNodesWithContentDescription(CLEAR_FILTERS).assertCountEquals(0)
     }
@@ -126,7 +129,12 @@ class MovePickerPanelTest {
 
     @Test fun aTagChipFiltersAndTheClearByTheButtonEmptiesEverything() {
         show(open = true)
-        compose.onNodeWithText("Contact").performScrollTo().performClick()
+        // Contact is past the end of the More row: "+N ▾" opens every option of the row in a pop-up.
+        compose.onNode(hasContentDescription("more More options", substring = true)).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Contact") and hasAnyAncestor(hasTestTag(OPTIONS_DIALOG_TAG))).performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle()
         compose.onNodeWithText(moveCountText(moves.count { MoveTag.CONTACT.holds(it) })).assertExists()
         compose.onNode(hasContentDescription(CLEAR_FILTERS) and hasClickAction()).performClick()
         compose.onNodeWithText(moveCountText(moves.size)).assertExists()
