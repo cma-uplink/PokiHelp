@@ -610,7 +610,7 @@ private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolea
 private fun EventHeader(t: Tournament, modifier: Modifier, first: Boolean) {
     val tt = MaterialTheme.pokiType
     Column(
-        modifier.background(MaterialTheme.colorScheme.background).padding(top = if (first) 0.dp else Rhythm.section, bottom = Spacing.xs)
+        modifier.background(MaterialTheme.colorScheme.background).padding(top = if (first) 0.dp else Spacing.lg, bottom = Spacing.xs) // owner rule: 16 dp, it was 24
             .semantics(mergeDescendants = true) { heading() },
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {

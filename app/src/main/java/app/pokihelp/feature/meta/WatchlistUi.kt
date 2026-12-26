@@ -106,13 +106,14 @@ internal fun WatchlistTab(
             WatchUi.NoUsage -> item { MetaLoadProblem(checking, vm::onCheck) }
             is WatchUi.Problem -> item { EmptyState(BittoPose.Error, w.title, w.body, Capped) }
             is WatchUi.Ready -> {
-                item(key = "teams") { TeamPickerRow(teams, w.team.id, vm::onTeam, Capped) }
                 val filled = w.team.slots.any { it.speciesId != null }
-                // UI wave A4: the "?" (the source, the duel rule, Check data) beside the note; the credit is the tab's footer.
-                if (filled) item(key = "note") {
+                // UI wave A4: the "?" (what the list is, the source, the duel rule, Check data); the credit is the tab's footer.
+                // Owner rule (2026-12-26, no wasted space): the "?" sits beside the team picker and the note is behind it, not a line of its own.
+                item(key = "teams") {
                     Row(Capped, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Body(WATCH_NOTE, Modifier.weight(1f))
-                        (if (liveDay != null) liveInfo(listOf(WATCH_RULE)) else usageInfo(s, listOf(WATCH_RULE)))?.let { MetaHelp(it, checking, vm::onCheck) }
+                        TeamPickerRow(teams, w.team.id, vm::onTeam, Modifier.weight(1f))
+                        val notes = listOf(WATCH_NOTE, WATCH_RULE)
+                        if (filled) (if (liveDay != null) liveInfo(notes) else usageInfo(s, notes))?.let { MetaHelp(it, checking, vm::onCheck) }
                     }
                 }
                 when {
@@ -188,7 +189,7 @@ private fun WatchRowItem(
     val (answer, tone) = answerText(row.answers)
     val bad = tone == StatusTone.BAD
     Row(
-        modifier.heightIn(min = maxOf(72.dp, dense.spriteRowMin))
+        modifier.heightIn(min = dense.spriteRowMin) // owner rule: 56 dp, it was 72 for two lines
             .pixelClickable(role = Role.Button, onClickLabel = "Fixes for ${c.threat.label}", onClick = onFixes).peekOnRow(species?.spriteId),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -237,7 +238,7 @@ private fun AlsoWatch(rows: List<UsageRow>, onOpen: (String) -> Unit, modifier: 
             if (i > 0) PixelDivider()
             val value = alsoWatchValue(r)
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${r.name}") { onOpen(r.id) }
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${r.name}") { onOpen(r.id) }
                     .peekOnRow(r.species.spriteId).clearAndSetSemantics { contentDescription = "${r.name}, rank ${value.removePrefix("#").replace(" · ", ", ")}" },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
