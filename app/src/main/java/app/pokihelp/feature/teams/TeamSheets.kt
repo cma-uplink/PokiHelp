@@ -407,11 +407,11 @@ internal fun ImportNotesSheet(notes: List<String>, onOpen: () -> Unit, onDismiss
     }
 }
 
-/** Watch glyph + sentence: every warning reads as an icon and words, never color alone; the status system's amber "!" (wave 3, item 7). */
+/** Warn icon + sentence: every warning reads as an icon and words, never color alone. */
 @Composable
 internal fun NoteRow(text: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        app.pokihelp.feature.calc.ToneGlyph(app.pokihelp.core.designsystem.components.StatusTone.WARN, Modifier.padding(top = 2.dp), contentDescription = "Warning")
+        PixelIcon(PixelIcons.warn, "Warning", tint = MaterialTheme.colorScheme.error)
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }
 }

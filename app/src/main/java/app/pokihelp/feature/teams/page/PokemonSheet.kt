@@ -337,7 +337,7 @@ internal fun ColumnScope.PokemonSheetContent(
                 }
             }
         }
-        if (slot.ability == null) NoteRow("Pick an ability.")
+        if (slot.ability == null) SlotNote("Pick an ability.")
         // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked (the cards mark each one themselves).
         if (data == null) view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
     }
@@ -345,7 +345,7 @@ internal fun ColumnScope.PokemonSheetContent(
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         SectionLabel("Item")
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM }, bare = true)
-        view.stoneNote?.let { NoteRow(it) }
+        view.stoneNote?.let { SlotNote(it) }
         MostUsedChips("items", share, used?.first?.items?.take(most)?.map { (item, p) -> MostUsedOption(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
     }
     PixelDivider()
@@ -386,7 +386,7 @@ internal fun ColumnScope.PokemonSheetContent(
                 }
             }
         }
-        placed.rest.forEach { NoteRow(it) }
+        placed.rest.forEach { SlotNote(it) }
         MostUsedChips("moves", share, used?.first?.moves?.take(most * 2)?.map { (m, p) ->
             val at = slot.moves.indexOf(m.id)
             MostUsedOption(m.name, p, at >= 0) {
@@ -522,6 +522,16 @@ internal val COMPACT_SHEET_HEADER_ESTIMATE = 56.dp
 /** The lock's room beside a move: its 48dp target and the gap. */
 internal val LOCK_SLOT = 52.dp
 private val LOCK_GAP = 4.dp
+
+/**
+ * A note in the slot editor: the status system's amber "!" and the sentence (wave 3, item 7: the editor's notes no longer show the
+ * old yellow ⚠). The shared NoteRow keeps its glyph for the other screens' owners to switch.
+ */
+@Composable
+private fun SlotNote(text: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+    ToneGlyph(StatusTone.WARN, Modifier.padding(top = 2.dp), contentDescription = "Warning")
+    Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+}
 
 /** A rule break under its move: the warning glyph, then the sentence, in line with the move's name. */
 @Composable
