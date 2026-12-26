@@ -73,7 +73,7 @@ internal const val LABEL_LETTER_EM = 7f / 11f + 0.01f
 @Composable
 fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipSize.Full, symbol: Boolean = true) {
     if (size == ChipSize.Symbol) {
-        // No box and no name: the symbol is the whole chip, so it always shows.
+        // No box and no name: the symbol is the whole chip, so it always shows; a long press shows the name (UI audit A3).
         TypeIcon(type, modifier.layoutId(CHIP_ID).semantics { contentDescription = type.replaceFirstChar { it.uppercase() } }, size.symbol)
         return
     }
@@ -86,7 +86,7 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
         ).padding(horizontal = chipPad()),
         contentAlignment = Alignment.Center,
     ) {
-        val label = MaterialTheme.pokiType.tag
+        val label = MaterialTheme.pokiType.pixelTag // type chips stay in the pixel face (UI audit A2)
         SymbolAndName(type, size.symbol, symbol) {
             PixelText(type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() }, style = label)
         }
@@ -129,7 +129,7 @@ internal fun chipSymbolWidth(size: ChipSize): Dp = typeIconSide(size.symbol) + S
  */
 @Composable
 internal fun SymbolAndName(type: String, symbolSize: Dp, symbol: Boolean = true, name: @Composable () -> Unit) =
-    Layout({ name(); if (symbol) TypeIcon(type, size = symbolSize) }, measurePolicy = remember(type) { SymbolAndNamePolicy(type.length) })
+    Layout({ name(); if (symbol) TypeIcon(type, size = symbolSize, nameOnLongPress = false) }, measurePolicy = remember(type) { SymbolAndNamePolicy(type.length) })
 
 internal class SymbolAndNamePolicy(private val letters: Int) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
@@ -178,7 +178,7 @@ internal fun groupsFitSymbols(groups: List<List<String>>, letterPx: Float, padPx
 }
 
 @Composable
-private fun chipLetter(): TextUnit = MaterialTheme.pokiType.tag.fontSize * LABEL_LETTER_EM
+private fun chipLetter(): TextUnit = MaterialTheme.pokiType.pixelTag.fontSize * LABEL_LETTER_EM
 
 /** The width of a Full chip holding the longest type name without its symbol, at the current text size. */
 @Composable

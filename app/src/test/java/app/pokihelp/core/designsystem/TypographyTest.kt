@@ -14,7 +14,7 @@ import org.junit.Test
 class TypographyTest {
     private val poki = PokiTypography.Default
     private val pokiStyles = mapOf(
-        "label" to poki.label, "tag" to poki.tag, "eyebrow" to poki.eyebrow, "title" to poki.title, "headline" to poki.headline,
+        "label" to poki.label, "tag" to poki.tag, "pixelTag" to poki.pixelTag, "eyebrow" to poki.eyebrow, "title" to poki.title, "headline" to poki.headline,
         "display" to poki.display, "numberDense" to poki.numberDense, "numberHero" to poki.numberHero, "numberMid" to poki.numberMid,
         "textBody" to poki.textBody, "textHeading" to poki.textHeading,
         "cardTitle" to poki.cardTitle, "bodyLarge" to poki.bodyLarge, "body" to poki.body, "caption" to poki.caption,
@@ -49,8 +49,18 @@ class TypographyTest {
     @Test fun pokiTypographyUsesOnlyTheBundledFonts() = check(pokiStyles)
     @Test fun m3TypographyUsesOnlyTheBundledFonts() = check(m3)
 
-    @Test fun tagIsDepartureMono13WithSlightTracking() {
+    /** UI audit A2: control labels (tabs, segments, chips) are the body face 600 with tabular figures, at the tag size. */
+    @Test fun tagIsTheBodyFace600WithTabularFigures() {
         val s = poki.tag
+        assertEquals(AppFont.Body, s.fontFamily)
+        assertEquals(FontWeight.SemiBold, s.fontWeight)
+        assertEquals(LabelSp, s.fontSize.value); assertEquals(15f, s.lineHeight.value)
+        assertTrue(s.fontFeatureSettings.orEmpty().contains("tnum"))
+    }
+
+    /** The pixel face stays only for the bottom-nav labels and type chips: [PokiTypography.pixelTag]. */
+    @Test fun pixelTagIsDepartureMono13WithSlightTracking() {
+        val s = poki.pixelTag
         assertEquals(AppFont.Pixel, s.fontFamily)
         assertEquals(LabelSp, s.fontSize.value)
         assertEquals(13f, s.fontSize.value); assertEquals(15f, s.lineHeight.value)
@@ -62,7 +72,7 @@ class TypographyTest {
         val s = poki.label
         assertEquals(LabelSp, s.fontSize.value)
         assertEquals(13f, s.fontSize.value); assertEquals(15f, s.lineHeight.value)
-        if (PixelChrome) assertEquals(poki.tag, s)
+        if (PixelChrome) assertEquals(poki.pixelTag, s)
         else {
             assertEquals(AppFont.Body, s.fontFamily); assertEquals(FontWeight.SemiBold, s.fontWeight)
         }
@@ -102,6 +112,13 @@ class TypographyTest {
         assertEquals(15f, small.fontSize.value, 1e-4f)
     }
 
+    /** UI audit A2: numbers are the body face with tabular figures, so "+0.8" has a narrow point (no monospace). */
+    @Test fun numbersAreTheBodyFaceWithTabularFigures() {
+        assertEquals(AppFont.Body, AppFont.Numbers)
+        assertEquals(AppFont.Body, NumberStyle.fontFamily)
+        assertEquals("tnum", NumberStyle.fontFeatureSettings)
+    }
+
     @Test fun numbersUseOneFace() {
         for (s in listOf(poki.numberDense, poki.numberHero, poki.numberMid)) {
             assertEquals(AppFont.Numbers, s.fontFamily)
@@ -122,6 +139,7 @@ class TypographyTest {
 
     @Test fun pixelLabelsAreAtLeast13() {
         assertEquals(13.sp, poki.tag.fontSize)
+        assertEquals(13.sp, poki.pixelTag.fontSize)
         assertEquals(13.sp, poki.label.fontSize)
         assertEquals(13f, LabelSp)
     }
@@ -142,10 +160,10 @@ class TypographyTest {
     }
 
     @Test fun interFallbackDropsPixelTracking() {
-        val s = poki.tag.forLabel("A FOLDER NAME THAT IS LONG")
+        val s = poki.pixelTag.forLabel("A FOLDER NAME THAT IS LONG")
         assertEquals(AppFont.Body, s.fontFamily)
-        assertNotEquals(poki.tag.letterSpacing, s.letterSpacing)
-        assertEquals(poki.tag.letterSpacing, poki.tag.forLabel("Short").letterSpacing) // pixel labels keep theirs
+        assertNotEquals(poki.pixelTag.letterSpacing, s.letterSpacing)
+        assertEquals(poki.pixelTag.letterSpacing, poki.pixelTag.forLabel("Short").letterSpacing) // pixel labels keep theirs
     }
 
     /** A style that is already the body face (e.g. the eyebrow's caps tracking) keeps its own spacing on long text. */
