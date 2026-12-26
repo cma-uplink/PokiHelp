@@ -19,6 +19,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.round
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -41,12 +49,23 @@ import app.pokihelp.core.designsystem.components.EmptyState
 import androidx.compose.foundation.layout.wrapContentHeight
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.widthClassFor
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.components.notchCells
 
 /** Each pane needs this much: the 360 dp every screen is built to fit. */
 val PANE_MIN_WIDTH = 360.dp
 
 /** The list pane's widest: past it the page beside gets the room. */
 val LIST_PANE_MAX_WIDTH = 420.dp
+
+/**
+ * Wave 3 item 3: the shortest window that gets two panes. A phone held sideways (about 360-412 dp tall) has room for a header,
+ * a tab row and almost nothing else in each pane, so it keeps one pane with the rail.
+ */
+val PANE_MIN_WINDOW_HEIGHT = 480.dp
+
+/** Whether a window this wide and [windowHeight] tall may show a page beside a list at all (the panes still need [paneLayoutFor]'s width). */
+fun mayShowPageBeside(widthClass: WidthClass, windowHeight: Dp): Boolean = widthClass != WidthClass.Compact && windowHeight >= PANE_MIN_WINDOW_HEIGHT
 
 /**
  * Wave 2 item 12: whether a list tab (Dex, Teams, Meta) shows the page it opens beside it. [listWidth] is the list pane's width
@@ -59,11 +78,12 @@ data class PaneLayout(val two: Boolean, val listWidth: Dp) {
 }
 
 /**
- * Two panes only off phones (not [WidthClass.Compact]) and only when both fit at [PANE_MIN_WIDTH]: [contentWidth] is what the tab
- * has beside the rail. The list takes 40% of it, between [PANE_MIN_WIDTH] and [LIST_PANE_MAX_WIDTH].
+ * Two panes only off phones (not [WidthClass.Compact]), only in a window at least [PANE_MIN_WINDOW_HEIGHT] tall, and only when
+ * both fit at [PANE_MIN_WIDTH]: [contentWidth] is what the tab has beside the rail. The list takes 40% of it, between
+ * [PANE_MIN_WIDTH] and [LIST_PANE_MAX_WIDTH].
  */
-fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp): PaneLayout {
-    if (widthClass == WidthClass.Compact || contentWidth < PANE_MIN_WIDTH * 2) return PaneLayout.Single
+fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = Dp.Infinity): PaneLayout {
+    if (!mayShowPageBeside(widthClass, windowHeight) || contentWidth < PANE_MIN_WIDTH * 2) return PaneLayout.Single
     val list = (contentWidth * 0.4f).coerceIn(PANE_MIN_WIDTH, LIST_PANE_MAX_WIDTH)
     return PaneLayout(true, list)
 }
@@ -73,6 +93,43 @@ internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }
+
+/** Provided by the app shell: the whole window's height, for [PANE_MIN_WINDOW_HEIGHT]. Unbounded where no shell provides it. */
+val LocalWindowHeight = staticCompositionLocalOf { Dp.Infinity }
+
+/**
+ * True inside the page shown beside a list (wave 3 item 3): that page drops its back arrow (the list is right there, and system
+ * back still closes the page) and starts with its header collapsed, so its content shows at once.
+ */
+val LocalPageBeside = staticCompositionLocalOf { false }
+
+/** Inside a list shown with a page beside it: the key of the page that is open, so its row can be marked. Null otherwise. */
+val LocalOpenBeside = compositionLocalOf<String?> { null }
+
+/**
+ * Marks the list row whose page is open beside the list (wave 3 item 3): the selection ink as a 4dp leading bar and the
+ * selection's corner notch, drawn over the row, and "selected" for TalkBack. [Modifier] alone on one pane. A plain function, so a
+ * list's row takes it as `.then(app.pokihelp.ui.openBesideMark(id))` without an import.
+ */
+@Composable
+fun openBesideMark(key: String): Modifier {
+    if (LocalOpenBeside.current != key) return Modifier
+    val ink = MaterialTheme.selection.fill
+    return Modifier.semantics { selected = true }.drawWithContent {
+        drawContent()
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val bar = round(OPEN_MARK_BAR.toPx())
+        drawRect(ink, Offset(if (rtl) size.width - bar else 0f, 0f), Size(bar, size.height))
+        val step = round(2.dp.toPx()).coerceAtLeast(1f)
+        val pad = round(3.dp.toPx())
+        for ((col, row) in notchCells()) { // SelectedNotch's own stepped triangle
+            val x = if (rtl) pad + col * step else size.width - pad - (col + 1) * step
+            drawRect(ink, Offset(x, pad + row * step), Size(step, step))
+        }
+    }
+}
+
+private val OPEN_MARK_BAR = 4.dp
 
 /**
  * The list on the left at [PaneLayout.listWidth], a divider, and [detail] filling the rest. Each pane sees the width class of
@@ -156,16 +213,17 @@ fun ListWithPageBeside(
         list(onOpenPage)
     }
     val widthClass = LocalWidthClass.current
-    if (widthClass == WidthClass.Compact) { OnePane(); return }
+    val windowHeight = LocalWindowHeight.current
+    if (!mayShowPageBeside(widthClass, windowHeight)) { OnePane(); return }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val layout = paneLayoutFor(widthClass, maxWidth)
+        val layout = paneLayoutFor(widthClass, maxWidth, windowHeight)
         if (!layout.two) { OnePane(); return@BoxWithConstraints }
         val shown = beside
         BackHandler(enabled = shown != null) { beside = null }
-        ListDetailPanes(layout, maxWidth, { list { k -> beside = k } }) {
+        ListDetailPanes(layout, maxWidth, { CompositionLocalProvider(LocalOpenBeside provides shown) { list { k -> beside = k } } }) {
             if (shown == null) empty()
             // No shared-element flight between the panes: both ends would be on screen at once.
-            else CompositionLocalProvider(LocalNavAnimatedScope provides null) {
+            else CompositionLocalProvider(LocalNavAnimatedScope provides null, LocalPageBeside provides true) {
                 PaneViewModels(name, shown) { key(shown) { page(shown) { beside = null } } }
             }
         }

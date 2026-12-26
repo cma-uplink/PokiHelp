@@ -364,7 +364,7 @@ internal fun UsageTab(
         }
         if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped) }
         itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
-            Column(Capped) {
+            Column(Capped.then(app.pokihelp.ui.openBesideMark(r.id))) { // marked while its page is open beside (wave 3 item 3)
                 if (i > 0) PixelDivider()
                 MetaUsageRow(r, usageSetLine(r.mon, data), fit, { onOpen(r.id) })
             }

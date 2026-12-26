@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.pokihelp.core.designsystem.Motion
@@ -71,6 +72,7 @@ import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.LocalPageBeside
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.core.designsystem.rememberReducedMotion
 
@@ -172,8 +174,10 @@ fun DetailContent(
     var heroPx by remember { mutableIntStateOf(0) }
     var barPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    // Until the one-row header has been drawn once, its height is the status bar plus its 56 dp row.
-    val barEstimate = WindowInsets.safeDrawing.getTop(density) + with(density) { 56.dp.roundToPx() }
+    // Until the one-row header has been drawn once, its height is the status bar plus its 56 dp row. Beside a list the app's top
+    // bar already sits over the status bar, so it is the row alone.
+    val beside = LocalPageBeside.current
+    val barEstimate = (if (beside) 0 else WindowInsets.safeDrawing.getTop(density)) + with(density) { 56.dp.roundToPx() }
     val collapsed by remember(barEstimate) {
         derivedStateOf {
             heroPx > 0 && headerCollapsed(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, heroPx, if (barPx > 0) barPx else barEstimate)
@@ -191,6 +195,30 @@ fun DetailContent(
         if (jumpToTabTop) {
             jumpToTabTop = false
             listState.scrollToItem(0, tabTopScroll(heroPx, if (barPx > 0) barPx else barEstimate))
+        }
+    }
+    // Wave 3 item 3: beside a list the page opens collapsed (the one-row header over the tabs), so the tab's content shows at
+    // once and the hero is a scroll up away. Once per page, set again with the header's real height once it has drawn.
+    var openedCollapsed by rememberSaveable { mutableStateOf(!beside) }
+    // A short tab gets room at its end, so it still scrolls far enough for the one-row header to take over: the tabs and what
+    // follows fill at least the pane below that header.
+    var fillerPx by remember { mutableIntStateOf(0) }
+    // Measured only while the end of the list is on screen (else kept), afresh for each tab.
+    if (beside) LaunchedEffect(listState, state.inputs.tab) {
+        fillerPx = 0
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            val tabs = info.visibleItemsInfo.firstOrNull { it.index == 1 }
+            if (last == null || tabs == null || last.index != info.totalItemsCount - 1) null else (last.offset + last.size - tabs.offset) to info.viewportSize.height
+        }.collect { fit ->
+            fit?.let { (content, viewport) -> fillerPx = (viewport - (if (barPx > 0) barPx else barEstimate) - (content - fillerPx)).coerceAtLeast(0) }
+        }
+    }
+    LaunchedEffect(heroPx, barPx, fillerPx) {
+        if (!openedCollapsed && heroPx > 0) {
+            listState.scrollToItem(0, tabTopScroll(heroPx, if (barPx > 0) barPx else barEstimate))
+            if (barPx > 0) openedCollapsed = true
         }
     }
     // Item 11: the tab's content is items of the one list, so each of them takes the tab-content wrapper; the hero and the tabs
@@ -216,7 +244,7 @@ fun DetailContent(
             DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers) } }
             DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
         }
-        item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
+        item(contentType = "end") { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp + with(density) { fillerPx.toDp() })) }
     }
     // D12: once the hero has left the top, one header row and the tabs fade in over the list (they snap under reduced motion).
     val fade: FiniteAnimationSpec<Float> = if (reduced) snap() else tween(Motion.glideMs)

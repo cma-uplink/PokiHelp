@@ -320,7 +320,7 @@ internal fun fullNameLine(name: String, titleCut: Boolean): String? = if (titleC
 /** Back, the team's name and [actions]; also the bar of the page's loading and error states. */
 @Composable
 internal fun TeamBar(name: String, onBack: () -> Unit, onTitleCut: (Boolean) -> Unit = {}, actions: @Composable RowScope.() -> Unit = {}) = PixelTopAppBar(
-    teamTitle(name), navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp), boxed = false) }, onTitleCut = onTitleCut, actions = actions,
+    teamTitle(name), navigationIcon = if (app.pokihelp.ui.LocalPageBeside.current) null else ({ PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp), boxed = false) }), onTitleCut = onTitleCut, actions = actions, // no arrow beside the list (wave 3 item 3)
 )
 
 /**

@@ -612,7 +612,7 @@ fun PokiHelpAppUi(
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
               val rail = tab != null && widthClass != WidthClass.Compact
-              CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth)) {
+              CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth), LocalWindowHeight provides maxHeight) {
               Row(Modifier.fillMaxSize()) {
                 if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> barTap(tabs[i].route) })
                 Box(
@@ -628,7 +628,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), so it takes the whole width; each pane caps its own.
-                modifier = if (detail || (opensBeside(route) && widthClass != WidthClass.Compact)) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (detail || (opensBeside(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,

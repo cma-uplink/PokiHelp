@@ -303,7 +303,7 @@ fun DexContent(
                     DexPokemonRow(
                         s, value, dexColumnSpoken(f.column, value),
                         owned = ownedKey(s) in owned, onClick = { openFromList(s.id) }, shiny = s.id in shinySpecies,
-                        forms = rows.hiddenForms[s.id]?.let(::formsTag),
+                        forms = rows.hiddenForms[s.id]?.let(::formsTag), modifier = app.pokihelp.ui.openBesideMark(s.id), // wave 3 item 3
                     )
                 }
                 // A4/B6: where the ranks come from, once, as a quiet footer under the list.
