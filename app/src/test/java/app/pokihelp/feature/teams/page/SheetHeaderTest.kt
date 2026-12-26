@@ -49,7 +49,7 @@ class SheetHeaderTest {
     @Test fun theCreditIsTheSheetsFooter() {
         val sheet = java.io.File("src/main/java/app/pokihelp/feature/teams/page/PokemonSheet.kt").readText()
         val credit = sheet.indexOf("UsageSourceLine(used.first.live, used.second)")
-        org.junit.Assert.assertTrue(credit > sheet.indexOf("SlotTipsCard(data, state, index, actions)"))
+        org.junit.Assert.assertTrue(credit > sheet.lastIndexOf("tipsCard(data!!, state, actions, pageCredit)")) // the tips card at the bottom (B28: it rises once it has a tip)
         org.junit.Assert.assertEquals(credit, sheet.lastIndexOf("UsageSourceLine("))
         org.junit.Assert.assertFalse("nothing left to fill" in sheet)
     }

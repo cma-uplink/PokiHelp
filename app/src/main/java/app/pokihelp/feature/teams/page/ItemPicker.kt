@@ -38,8 +38,9 @@ import app.pokihelp.feature.teams.PickRow
 import app.pokihelp.feature.teams.valueInk
 
 /**
- * The team editor's item picker (spec 29): this Pokémon's top items first with their shares and source, then groups (Choice, Berries,
- * Boosts, Stones, Defensive, Utility), then what Champions lacks. Search reads names, then descriptions. [held] names the teammate
+ * The team editor's item picker (spec 29, B29): [FOR_THIS_SLOT] first (the held item, then this Pokémon's top three by share),
+ * [ALSO_USED], then groups (Choice, Berries, Boosts, Stones, Defensive, Utility), then what Champions lacks. The shares say whose
+ * they are under each used group's header ("Share of its sets · live", A10); the source's credit ends the list, once (A4/A8). Search reads names, then descriptions. [held] names the teammate
  * that already holds an item (Item Clause): the row still picks. [items] is the slot's own list, so only its own Mega Stones show.
  */
 @Composable
@@ -48,8 +49,8 @@ internal fun SetItemSheet(
     notInChampions: Set<String>, stones: Set<String>, onPick: (String?) -> Unit, onDismiss: () -> Unit, suggested: @Composable ColumnScope.() -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val sections = remember(items, query, usage, stones, notInChampions) {
-        if (query.isBlank()) itemSectionsFor(items, usage?.items.orEmpty(), stones, notInChampions).map { it.first as String? to it.second }
+    val sections = remember(items, query, usage, stones, notInChampions, current) {
+        if (query.isBlank()) itemSectionsFor(items, usage?.items.orEmpty(), stones, notInChampions, current).map { it.first as String? to it.second }
         else listOf<Pair<String?, List<Item>>>(null to searchItems(items, query))
     }
     val share = remember(usage) { usage?.items.orEmpty().associate { it.first.id to it.second } }
@@ -57,7 +58,12 @@ internal fun SetItemSheet(
         "Choose item", PickerControls(query, { query = it }, "Search ${items.size} items"), sections, { it.id }, noMatchText("item", false), onDismiss,
         clear = if (current != null) "No item" to { onPick(null) } else null,
         top = suggested,
-        note = { header -> if (header == TOP_ITEMS && usage != null) UsageSourceLine(usage.live, usage.source, Modifier.padding(bottom = 8.dp)) },
+        note = { header ->
+            if (usage != null && (header == FOR_THIS_SLOT || header == ALSO_USED) && sections.firstOrNull { it.first == header }?.second.orEmpty().any { it.id in share }) {
+                ShareCaption(shareLabel(usage.live, usage.source), Modifier.padding(bottom = 4.dp))
+            }
+        },
+        footer = { if (usage != null && share.isNotEmpty()) UsageSourceLine(usage.live, usage.source, Modifier.padding(top = 16.dp)) },
     ) { item ->
         val available = item.id !in notInChampions
         val mate = held(item.id)
@@ -83,7 +89,7 @@ internal fun SetItemSheet(
 private fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     Surface {
         val items = previewTeamData.items
-        val sections = listOf<Pair<String?, List<Item>>>(TOP_ITEMS to items)
+        val sections = listOf<Pair<String?, List<Item>>>(FOR_THIS_SLOT to items)
         Column(Modifier.height(520.dp)) {
             PickerSheetBody(PickerControls("", {}, "Search ${items.size} items"), sections, { it.id }, "No item matches") { item ->
                 PickRow(item.id == "lifeorb", {}, minHeight = 72.dp, leading = { ItemTile(item.id, null) }, trailing = { Text("63%", style = MaterialTheme.pokiType.numberMid, color = MaterialTheme.pokiColors.value) }) { muted ->

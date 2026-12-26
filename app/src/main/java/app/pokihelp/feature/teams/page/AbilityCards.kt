@@ -1,6 +1,21 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -28,8 +42,6 @@ import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.feature.teams.NotInChampionsNote
-import app.pokihelp.feature.teams.PickRow
-import app.pokihelp.feature.teams.valueInk
 import app.pokihelp.feature.teams.SlotView
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import java.util.IdentityHashMap
@@ -79,30 +91,59 @@ internal fun recommendedAbility(abilities: List<Ability>, usage: SlotUsage?, mov
 }
 
 /**
- * The base abilities as cards (spec 28): name, a small "Recommended" check tag on the pick, its effect, its share, and under the list what it
- * does for these moves. Foe sets ([own] false) show the cards without the tap.
+ * Whether an ability card shows its whole effect (A8): the selected and the recommended ones do; the others show one line (name,
+ * share) until [opened] by their arrow.
+ */
+internal fun abilityDescShown(id: String, selected: String?, recommended: String?, opened: Set<String>): Boolean =
+    id == selected || id == recommended || id in opened
+
+/**
+ * The base abilities as cards (spec 28). Each card is cream; the selected one has an ink edge (A1, never a gold fill) and the
+ * recommended one a 4 dp gold edge and a small "Pick" badge. Only the selected and the recommended cards show their effect (A8);
+ * the rest are one line (name and share) with an arrow that opens the effect in place. Under the list, what it does for these
+ * moves. Foe sets ([own] false) show the cards without the tap.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, moves: List<Move>, data: GameData, own: Boolean, onPick: (String) -> Unit) {
     val t = MaterialTheme.pokiType
+    val c = MaterialTheme.colorScheme
     val slot = view.slot
     val best = remember(view.abilities, usage, moves, form) { recommendedAbility(view.abilities, usage, moves, form) }
     val share = remember(usage) { usage?.abilities.orEmpty().associate { it.first.id to it.second } }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    var opened by rememberSaveable(slot.speciesId) { mutableStateOf(emptyList<String>()) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         view.abilities.forEach { a ->
-            PickRow(
-                slot.ability == a.id, { onPick(a.id) }, enabled = own, role = Role.RadioButton,
-                trailing = share[a.id]?.let { s -> { Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onGold = slot.ability == a.id)) } },
-            ) { muted ->
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(a.name, style = t.body, fontWeight = FontWeight.SemiBold)
-                    if (a.id == best) RecommendedTag(if (slot.ability == a.id) muted else MaterialTheme.pokiColors.success)
+            val selected = slot.ability == a.id
+            val recommended = a.id == best
+            val full = abilityDescShown(a.id, slot.ability, best, opened.toSet())
+            val canOpen = !selected && !recommended && (a.desc.isNotEmpty() || !a.champions)
+            val card = Modifier.fillMaxWidth().background(MaterialTheme.pokiColors.cardFill, PixelShapes.c4)
+                .then(if (recommended) Modifier.recommendedEdge(c.primaryContainer) else Modifier)
+                .selectedCard(selected)
+            Row(
+                card.semantics(mergeDescendants = true) { this.selected = selected }
+                    .then(if (own) Modifier.selectable(selected, role = Role.RadioButton) { onPick(a.id) } else Modifier)
+                    .heightIn(min = 48.dp).padding(start = if (recommended) 12.dp else 10.dp, end = if (canOpen) 0.dp else 10.dp, top = 6.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(a.name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        if (recommended) PickBadge()
+                        if (selected) SelectedMark()
+                    }
+                    if (full && a.desc.isNotEmpty()) Text(a.desc, style = t.body, color = c.onSurfaceVariant)
+                    if (full && !a.champions) NotInChampionsNote(c.onSurfaceVariant, text = "${a.name}: not in Champions yet")
                 }
-                if (a.desc.isNotEmpty()) Text(a.desc, style = t.body, color = muted)
-                if (!a.champions) NotInChampionsNote(muted, text = "${a.name}: not in Champions yet")
+                share[a.id]?.let { s -> Text("${Math.round(s * 100)}%", style = t.numberMid, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false) }
+                if (canOpen) {
+                    val open = a.id in opened
+                    PixelIconButton(
+                        if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, if (open) "Hide what ${a.name} does" else "What ${a.name} does",
+                        { opened = if (open) opened - a.id else opened + a.id }, Modifier.expandState(open), boxed = false,
+                    )
+                }
             }
         }
     }
@@ -111,9 +152,10 @@ internal fun AbilityCards(view: SlotView, form: Species, usage: SlotUsage?, move
     }
 }
 
-/** The pick's mark: a small check and the word in one ink, no box, so it never competes with a selected row's gold. */
+/** The selected card's word beside its name, so the choice never rests on its edge alone. */
 @Composable
-private fun RecommendedTag(ink: Color) = Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-    PixelIcon(PixelIcons.check, null, size = 16.dp, tint = ink)
-    Text("Recommended", style = MaterialTheme.pokiType.caption, color = ink)
+private fun SelectedMark() = Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    PixelIcon(PixelIcons.check, null, size = 12.dp, tint = ink)
+    Text("Chosen", style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1, softWrap = false)
 }

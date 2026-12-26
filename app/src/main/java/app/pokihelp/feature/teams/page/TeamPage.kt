@@ -154,7 +154,8 @@ fun TeamPage(
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
 
-    Column(modifier.fillMaxSize()) {
+    // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
+    if (sheet != PageSheet.POKEMON || state.slots[slot].species == null) Column(modifier.fillMaxSize()) {
         TeamBar(state.team.name, nav.onBack, { titleCut = it }) {
             UndoButton(canUndo, actions::onUndo)
             PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp), boxed = false)
@@ -193,7 +194,7 @@ fun TeamPage(
     when (sheet) {
         // An empty slot has no sheet. Right after a pick the new team can arrive a frame later; after an Undo it stays empty, so it closes.
         PageSheet.POKEMON -> if (state.slots[slot].species == null) LaunchedEffect(Unit) { delay(500); close() }
-        else PokemonSheet(
+        else SlotEditorPage(
             state, slot, actions, data, remember(state.slots[slot].slot.speciesId, state.slots[slot].slot.item, mostUsed) { mostUsed(state.slots[slot].slot) }, nav,
             onChange = { sheet = PageSheet.PICK },
             onRemove = {

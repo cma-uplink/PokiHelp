@@ -18,6 +18,7 @@ import app.pokihelp.core.domain.brain.SlotRole
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.teams.filterByName
+import app.pokihelp.feature.teams.natureGroups
 
 internal enum class ItemGroup(val label: String) {
     CHOICE("Choice"), BERRIES("Berries"), BOOSTS("Boosts"), STONES("Stones"), DEFENSIVE("Defensive"), UTILITY("Utility"),
@@ -44,18 +45,108 @@ internal fun itemGroup(item: Item, stones: Set<String>): ItemGroup = when {
     else -> ItemGroup.UTILITY
 }
 
-internal const val TOP_ITEMS = "Top for this Pokémon"
+/** The pinned group at the top of every slot picker (B29): what this slot has now, then the top three for it. */
+internal const val FOR_THIS_SLOT = "For this slot"
+/** The rest of what players run on it, after the pinned group, before the groups. */
+internal const val ALSO_USED = "Also used on it"
 internal const val NOT_IN_CHAMPIONS = "Not in Champions yet"
-internal const val RECOMMENDED = "Recommended for this Pokémon"
 
-/** The item list's sections: this Pokémon's top items, each group, then what Champions lacks. Empty sections are left out. */
-internal fun itemSectionsFor(items: List<Item>, top: List<Pair<Item, Double>>, stones: Set<String>, notInChampions: Set<String>): List<Pair<String, List<Item>>> {
-    val ids = items.mapTo(HashSet()) { it.id }
-    val topItems = top.map { it.first }.filter { it.id in ids && it.id !in notInChampions }.distinctBy { it.id }
-    val topIds = topItems.mapTo(HashSet()) { it.id }
-    val rest = items.filter { it.id !in topIds && it.id !in notInChampions }
+/** How many picks the pinned group shows after the current one. */
+internal const val PINNED_TOP = 3
+
+/**
+ * The item list's sections: [FOR_THIS_SLOT] (the [current] item, then this Pokémon's top three by share), [ALSO_USED] (its other
+ * used items, by share), each group, then what Champions lacks. Every item shows once; empty sections are left out.
+ */
+internal fun itemSectionsFor(
+    items: List<Item>, top: List<Pair<Item, Double>>, stones: Set<String>, notInChampions: Set<String>, current: String? = null,
+): List<Pair<String, List<Item>>> {
+    val byId = items.associateBy { it.id }
+    val used = top.map { it.first }.filter { it.id in byId && it.id !in notInChampions }.distinctBy { it.id }
+    val now = current?.takeIf { it !in notInChampions }?.let(byId::get)
+    val pinned = listOfNotNull(now) + used.filter { it.id != current }.take(PINNED_TOP)
+    val pinnedIds = pinned.mapTo(HashSet()) { it.id }
+    val also = used.filter { it.id !in pinnedIds }
+    val listed = pinnedIds + also.map { it.id }
+    val rest = items.filter { it.id !in listed && it.id !in notInChampions }
     val groups = ItemGroup.entries.map { g -> g.label to rest.filter { itemGroup(it, stones) == g } }
-    return (listOf(TOP_ITEMS to topItems) + groups + (NOT_IN_CHAMPIONS to items.filter { it.id in notInChampions })).filter { it.second.isNotEmpty() }
+    return (listOf(FOR_THIS_SLOT to pinned, ALSO_USED to also) + groups + (NOT_IN_CHAMPIONS to items.filter { it.id in notInChampions })).filter { it.second.isNotEmpty() }
+}
+
+/**
+ * The nature list's sections while the search is empty: [FOR_THIS_SLOT] (the [current] nature, then the first three of
+ * [recommended]: what players use, then what its role wants), then the stat groups without them.
+ */
+internal fun natureSections(current: Nature, recommended: List<Nature>): List<Pair<String, List<Nature>>> {
+    val pinned = (listOf(current).filter { it.inChampions } + recommended.filter { it != current }.take(PINNED_TOP)).distinct()
+    return (listOf(FOR_THIS_SLOT to pinned) + natureGroups().map { (h, l) -> h to l.filter { it !in pinned } }).filter { it.second.isNotEmpty() }
+}
+
+/** The words a nature search reads as a stat; "spd" is Sp. Def, as the app's stat names have it. */
+private val STAT_WORDS: Map<String, Stat> = mapOf(
+    "atk" to Stat.ATK, "attack" to Stat.ATK, "att" to Stat.ATK,
+    "def" to Stat.DEF, "defense" to Stat.DEF, "defence" to Stat.DEF,
+    "spa" to Stat.SPA, "spatk" to Stat.SPA, "spatt" to Stat.SPA, "spattack" to Stat.SPA, "specialattack" to Stat.SPA,
+    "spd" to Stat.SPD, "spdef" to Stat.SPD, "spdefense" to Stat.SPD, "specialdefense" to Stat.SPD,
+    "spe" to Stat.SPE, "speed" to Stat.SPE,
+)
+
+/** A stat a nature search names: [raise] true for "+spe" or "spe+", false for "-atk", null for a bare "spe" (either way). */
+internal data class StatWord(val stat: Stat, val raise: Boolean?)
+
+/**
+ * The query as stat words ("+spe", "-atk", "speed", "+spe -atk", "sp. atk"), or null when any part is not a stat word, so the
+ * search reads names instead. ▲ and ▼ count as + and −.
+ */
+internal fun statWords(query: String): List<StatWord>? {
+    val q = query.lowercase().replace('▲', '+').replace('▼', '-').replace('−', '-').replace('.', ' ').trim()
+    if (q.isEmpty()) return null
+    // "sp atk" is one stat: words after "sp" join it; signs stay with their word.
+    val parts = q.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }
+    val joined = mutableListOf<String>()
+    for (p in parts) if (joined.isNotEmpty() && joined.last().trimStart('+', '-') in setOf("sp", "special")) joined[joined.lastIndex] = joined.last() + p else joined += p
+    return joined.map { w ->
+        val raise = when {
+            w.startsWith("+") || w.endsWith("+") -> true
+            w.startsWith("-") || w.endsWith("-") -> false
+            else -> null
+        }
+        StatWord(STAT_WORDS[w.trim('+', '-')] ?: return null, raise)
+    }
+}
+
+/**
+ * The nature search (B29): stat words ([statWords]) keep the natures that raise ("+spe") or lower ("-atk") them, a bare stat both
+ * (raisers first); any other query reads names. Natures Champions lacks go last.
+ */
+internal fun searchNatures(natures: List<Nature>, query: String): List<Nature> {
+    val words = statWords(query) ?: return filterByName(natures, query) { it.displayName }.sortedBy { !it.inChampions }
+    val hits = natures.filter { n ->
+        words.all { w -> when (w.raise) { true -> n.plus == w.stat; false -> n.minus == w.stat; null -> n.plus == w.stat || n.minus == w.stat } }
+    }
+    return hits.sortedWith(compareBy({ !it.inChampions }, { n -> if (words.any { it.raise == null && n.plus != it.stat }) 1 else 0 }))
+}
+
+/** The attacking stat a set never uses (its damaging moves are all of the other kind); null with none, or with both kinds. */
+internal fun unusedAttackStat(moves: List<app.pokihelp.core.data.Move>): Stat? {
+    val damaging = moves.filter { it.category != "Status" }
+    val physical = damaging.any { it.category == "Physical" }
+    val special = damaging.any { it.category == "Special" }
+    return when {
+        physical && !special -> Stat.SPA
+        special && !physical -> Stat.ATK
+        else -> null
+    }
+}
+
+/**
+ * The one change a nature row's second line shows (B29): the stat [candidate] raises, unless the set never uses it ([unused]),
+ * and then the stat it lowers; the first change for a nature with neither. Null when nothing changes.
+ */
+internal fun keyDelta(deltas: List<StatDelta>, candidate: Nature, unused: Stat?): StatDelta? {
+    val plus = candidate.plus ?: return deltas.firstOrNull()
+    val wanted = if (plus == unused) candidate.minus else plus
+    return deltas.firstOrNull { it.stat == wanted } ?: deltas.firstOrNull()
 }
 
 /** The display name of the first other slot that holds [itemId] (the Item Clause), or null. */

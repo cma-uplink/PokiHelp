@@ -87,11 +87,20 @@ internal fun SetMoveSheet(moves: List<Move>, ctx: MovePickContext, hasMove: Bool
         query, { query = it }, moveSearchHint(pool), filters = filters.count, onFilters = { filtering = true },
         order = sort.label, onOrder = { choosingOrder = true }, columns = { MoveListHeader(Modifier.padding(end = 52.dp)) },
     )
+    // B29: the pinned "For this slot" group (this place's move, then the top three used) while nothing is searched or filtered.
+    val top = remember(shown, query, filters, ctx) { if (query.isBlank() && filters.count == 0) pinnedMoves(shown, ctx) else emptyList() }
+    val sections = remember(shown, top) {
+        if (top.isEmpty()) listOf<Pair<String?, List<Move>>>(null to shown)
+        else listOf<Pair<String?, List<Move>>>(FOR_THIS_SLOT to top, MORE_MOVES to shown.filter { it !in top })
+    }
+    val usage = ctx.usage?.takeIf { it.moves.isNotEmpty() }
     SetPickerSheet(
-        "Choose move", controls, listOf<Pair<String?, List<Move>>>(null to shown), { it.id }, noMatchText("move", filters.count > 0), onDismiss,
+        "Choose move", controls, sections, { it.id }, noMatchText("move", filters.count > 0), onDismiss,
         clear = if (hasMove) "Remove move" to { onPick(null) } else null,
         onClearFilters = if (filters.count > 0) ({ filters = MoveFilters() }) else null,
+        note = { header -> if (header == FOR_THIS_SLOT && usage != null) ShareCaption(shareLabel(usage.live, usage.source), Modifier.padding(bottom = 4.dp)) },
         pinned = { CoverageBlock(ctx) },
+        footer = { if (usage != null) UsageSourceLine(usage.live, usage.source, Modifier.padding(top = 16.dp)) },
     ) { m ->
         MoveOption(m, ctx, m.id in open, doubles, { open = if (m.id in open) open - m.id else open + m.id }) { onPick(m.id) }
     }
@@ -126,7 +135,7 @@ private fun MoveOption(m: Move, ctx: MovePickContext, open: Boolean, doubles: Bo
                                 PixelIcon(PixelIcons.check, null, size = Dense.glyph, tint = c.onSurfaceVariant)
                                 Text(w, style = t.caption, color = c.onSurfaceVariant)
                             }
-                            w.endsWith("%") && w.first().isDigit() -> Text(w, style = t.numberDense, color = MaterialTheme.pokiColors.value)
+                            w.endsWith(SHARE_OF_SETS) && w.first().isDigit() -> Text(w, style = t.numberDense, color = MaterialTheme.pokiColors.value)
                             w.startsWith("Adds ") -> AddsMark(marks.adds, w)
                             w.startsWith("On ") || w.startsWith("Weaker") -> Text(w, style = t.caption, color = c.onSurfaceVariant)
                             else -> Text(w, style = t.caption, color = c.onSurface)

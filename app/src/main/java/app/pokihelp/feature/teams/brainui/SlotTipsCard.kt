@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,9 +59,13 @@ import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.legalSp
 import app.pokihelp.ui.LocalAppContainer
 
-/** H7, the slot editor after the Stat Points card: what this member should run for its job on this team (spec 8.3). */
+/**
+ * H7: what this member should run for its job on this team (spec 8.3). The slot editor puts it under its header once there is a
+ * tip ([onTips] gets the count when it is worked out; B28), else after the Stat Points card. [footerCredit]: the page's own
+ * footer already carries Battle Data's credit, so the card leaves its copy out (A8: the credit once per screen).
+ */
 @Composable
-fun SlotTipsCard(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions) {
+fun SlotTipsCard(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, footerCredit: Boolean = false, onTips: (Int) -> Unit = {}) {
     val species = state.slots.getOrNull(index)?.species ?: return
     val vm = rememberEditorBrain(data, state)
     // "Rebuild from scratch" swaps the card to the full rebuild until "Back to tips".
@@ -74,6 +79,8 @@ fun SlotTipsCard(data: GameData, state: TeamEditorUiState, index: Int, actions: 
     val slot = state.team.slots[index]
     val tips = (load as? Load.Ready)?.value?.let { slotTips(it, slot) }
     val tournament = remember(slot.speciesId, tournamentFile, doubles, data) { slot.speciesId?.let { tournamentSets(it, tournamentFile, doubles, data) } }
+    val count = tips?.count
+    LaunchedEffect(count) { count?.let(onTips) }
     PixelCard {
         val summary = when (load) {
             Load.Loading -> "Checking ${displayName(species)}'s job…"
@@ -86,7 +93,7 @@ fun SlotTipsCard(data: GameData, state: TeamEditorUiState, index: Int, actions: 
         if (open) when (l) {
             Load.Loading -> BrainLoading()
             Load.Failed -> {}
-            is Load.Ready -> TipsBody(l.value, tips!!, popularLoad, tournament, rebuild, { rebuild = it }, data, state, index, actions, vm)
+            is Load.Ready -> TipsBody(l.value, tips!!, popularLoad, tournament, rebuild, { rebuild = it }, data, state, index, actions, vm, footerCredit)
         }
     }
 }
@@ -94,7 +101,7 @@ fun SlotTipsCard(data: GameData, state: TeamEditorUiState, index: Int, actions: 
 @Composable
 private fun TipsBody(
     advice: BuildAdvice, tips: SlotTips, popularLoad: Load<PopularSet?>, tournament: TournamentSets?, rebuild: Boolean, onRebuild: (Boolean) -> Unit,
-    data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, vm: EditorBrainViewModel,
+    data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, vm: EditorBrainViewModel, footerCredit: Boolean,
 ) {
     val slot = state.team.slots[index]
     val species = state.slots[index].species ?: return
@@ -166,7 +173,7 @@ private fun TipsBody(
         }) { Text(spreadText(sp), style = t.numberDense) }
     }
     // 7. Every source and date behind the card.
-    TipsFooter(advice, popular, tournament, vm)
+    TipsFooter(advice, popular, tournament, vm, footerCredit)
 }
 
 /** Puts [moveId] in [replaceIndex] (or the first free place) of the slot as it is now; [STALE_FIX] when that no longer fits. */
@@ -255,13 +262,13 @@ private fun OptionRow(o: MoveSuggestion, place: Int, data: GameData, species: Sp
  * Battle Data's verbatim credit and link show once when the threats or the usage are live.
  */
 @Composable
-private fun TipsFooter(advice: BuildAdvice, popular: PopularSet?, tournament: TournamentSets?, vm: EditorBrainViewModel) {
+private fun TipsFooter(advice: BuildAdvice, popular: PopularSet?, tournament: TournamentSets?, vm: EditorBrainViewModel, footerCredit: Boolean) {
     val t = MaterialTheme.pokiType
     val threats by remember(vm) { vm.threats() }.collectAsStateWithLifecycle(null)
     // The advice's own usage until the popular set loads (or if it fails): usage numbers in the tips never show without their source.
     val usage = popular?.usage ?: advice.usage
     val rows = tipsSourceRows(advice.sources, usage, tournament, threats?.isSample == true)
-    val credit = threats?.liveUpdated?.let { sourceLabel(live = true, updated = dateText(it)) } ?: usage?.takeIf { it.live }?.source
+    val credit = (threats?.liveUpdated?.let { sourceLabel(live = true, updated = dateText(it)) } ?: usage?.takeIf { it.live }?.source).takeIf { !footerCredit }
     if (rows.isEmpty() && credit == null) return
     PixelDivider()
     rows.forEach { r ->
