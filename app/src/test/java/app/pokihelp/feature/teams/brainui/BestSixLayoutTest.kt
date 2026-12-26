@@ -31,8 +31,9 @@ class BestSixLayoutTest {
 
     @Test fun bestSixKeepsEveryPart() {
         for (piece in listOf("Builds the strongest team from the Pokémon you have, and says why.", "Only my Pokémon", "Off lets all Pokémon in.", "NO_OWNED_TITLE, NO_OWNED_BODY", "Open team",
-            "The rest are filled from all Pokémon and marked Not owned.", "Checking teams…", "Cancel", "BrainUnavailable()", "GradeBlock(", "are not owned.",
-            "Timed out: best found in", "Checked ", "Try without…", "Keep…", "Couldn't save the team. Try again.", "Pick the Pokémon to leave out.", "BottomActionBar("))
+            "The rest are filled from all Pokémon and marked Not owned.", "Checking teams…", "Cancel", "BrainUnavailable()", "GradeBlock(",
+            // UI wave B31: owned count and time-out merged into one line with the teams checked.
+            "bestSixInfoLine(", "none owned", "stopped at ", "Checked ", "Try without…", "Keep…", "Couldn't save the team. Try again.", "Pick the Pokémon to leave out.", "BottomActionBar("))
             assertTrue("BestSixScreen lost $piece", piece in src)
     }
 

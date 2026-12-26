@@ -61,14 +61,17 @@ internal fun tournamentInfo(file: TournamentFile, events: Int): SourceInfo = Sou
     "${file.source} · ${file.regulation} · $events tournaments · top 8 teams", listOf(SP_NOTE), dateText(file.generatedAt), file.sourceUrl, file.label,
 )
 
-/** Live header: the credit block (it wraps, and opens their site) beside the info button (Q95). */
+/**
+ * Live header: the credit block (it wraps, and opens their site) beside the info button (Q95). [help] false leaves the button
+ * out: UI wave A4 puts the credit at the foot of a Meta tab and the "?" ([MetaHelp]) at its top.
+ */
 @Composable
-internal fun LiveMetaHeader(lines: LiveSourceLines, info: SourceInfo, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier) {
+internal fun LiveMetaHeader(lines: LiveSourceLines, info: SourceInfo, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier, help: Boolean = true) {
     var open by rememberSaveable(info.label) { mutableStateOf(false) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LiveSourceBlock(lines, Modifier.weight(1f))
-            HelpQuestion("About this data", { open = true })
+            if (help) HelpQuestion("About this data", { open = true })
         }
         // The credit cannot be replaced while a check runs, so the check says so under it.
         if (checking) Text(
@@ -79,10 +82,11 @@ internal fun LiveMetaHeader(lines: LiveSourceLines, info: SourceInfo, checking: 
     if (open) SourceInfoSheet(info, checking, onCheck) { open = false }
 }
 
-/** File header (Smogon, Limitless, Sample): two caption lines beside the info button. Line 1 is the longest of [shorts] that fits. */
+/** File header (Smogon, Limitless, Sample): two caption lines beside the info button. Line 1 is the longest of [shorts] that fits. [help]: as for [LiveMetaHeader]. */
 @Composable
 internal fun FileMetaHeader(
     label: String, shorts: List<String>, second: String?, info: SourceInfo, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier,
+    help: Boolean = true,
 ) {
     var open by rememberSaveable(info.label, shorts.first()) { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
@@ -106,8 +110,16 @@ internal fun FileMetaHeader(
                 color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        HelpQuestion("About this data", { open = true })
+        if (help) HelpQuestion("About this data", { open = true })
     }
+    if (open) SourceInfoSheet(info, checking, onCheck) { open = false }
+}
+
+/** UI wave A4: a Meta tab's "?" at its top, opening "About this data" ([info]: the source, every note, Check data). */
+@Composable
+internal fun MetaHelp(info: SourceInfo, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier) {
+    var open by rememberSaveable(info.label) { mutableStateOf(false) }
+    HelpQuestion("About this data", { open = true }, modifier)
     if (open) SourceInfoSheet(info, checking, onCheck) { open = false }
 }
 

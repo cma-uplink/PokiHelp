@@ -9,9 +9,12 @@ import app.pokihelp.core.domain.Nature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -56,8 +59,14 @@ val Context.teamsDataStore: DataStore<Prefs> by preferencesDataStore(name = "tea
 data class TeamsState(val teams: List<Team>, val unreadable: Int = 0, val error: Boolean = false)
 
 /** Saved teams as one JSON array in DataStore (spec: no Room). Each team decodes on its own, so one bad entry hides only itself. */
-class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: kotlin.coroutines.CoroutineContext = Dispatchers.Default) {
+class TeamsStore(
+    private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: kotlin.coroutines.CoroutineContext = Dispatchers.Default,
+    private val clock: () -> Long = System::currentTimeMillis, // when a team changed, for [edited]
+) {
     private val key = stringPreferencesKey("teams_json")
+    // Beside the list, not in Team: a saved team's JSON and its equality stay as they were (UI wave B18).
+    private val editedKey = stringPreferencesKey("teams_edited")
+    private val stampsSerializer = MapSerializer(String.serializer(), Long.serializer())
     // Own Json: defaults are written so a later change of a default never changes what a saved team means.
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -70,6 +79,15 @@ class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFil
         .let { file?.rereading(it) ?: it }
         .flowOn(io) // every team decodes per change: off the main thread
 
+    /** When each team last changed (epoch ms, by id); a team not changed since this was added has no entry. Never fails: empty instead. */
+    val edited: Flow<Map<String, Long>> = store.data.map { decodeStamps(it[editedKey]) }
+        .catch { if (it is IOException) emit(emptyMap()) else throw it }
+        .distinctUntilChanged()
+        .flowOn(io)
+
+    private fun decodeStamps(raw: String?): Map<String, Long> =
+        raw?.let { runCatching { json.decodeFromString(stampsSerializer, it) }.getOrNull() }.orEmpty()
+
     /**
      * Applies [change] to the readable teams and saves; unreadable entries are written back as they were, after the
      * readable ones (their order among themselves is kept, their place in the list is not). False when nothing was saved.
@@ -79,8 +97,10 @@ class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFil
         try {
             store.editFully(io) { p ->
                 val now = decode(p[key]) ?: return@editFully // never overwrite a list we failed to read
-                val out = change(now.teams).map { json.encodeToJsonElement(Team.serializer(), it) } + now.raw
+                val next = change(now.teams)
+                val out = next.map { json.encodeToJsonElement(Team.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
+                p[editedKey] = json.encodeToString(stampsSerializer, editedStamps(now.teams, next, decodeStamps(p[editedKey]), clock()))
                 saved = true
             }
         } catch (e: IOException) {
@@ -99,4 +119,10 @@ class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFil
         val (ok, bad) = array.map { it to runCatching { json.decodeFromJsonElement(Team.serializer(), it) }.getOrNull() }.partition { it.second != null }
         return Decoded(ok.map { it.second!! }, bad.map { it.first })
     }
+}
+
+/** Each team of [after] with its last-changed time: [now] when it is new or differs from [before], else its old stamp (none if it had none). */
+internal fun editedStamps(before: List<Team>, after: List<Team>, stamps: Map<String, Long>, now: Long): Map<String, Long> {
+    val old = before.associateBy { it.id }
+    return after.mapNotNull { t -> (if (old[t.id] == t) stamps[t.id] else now)?.let { t.id to it } }.toMap()
 }

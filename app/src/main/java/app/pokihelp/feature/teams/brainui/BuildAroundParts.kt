@@ -111,8 +111,25 @@ private val SPEED_ANCHOR_KEYS = setOf("anchor:trickroom", "anchor:tailwind")
 internal fun memberReasons(pick: MemberPick, note: Reason? = null, max: Int = 3): List<Reason> {
     val speedAnchor = pick.anchorReasons.any { it.key in SPEED_ANCHOR_KEYS }
     val fit = if (speedAnchor) emptyList() else pick.reasons.filter { it.key.startsWith("fit:") }
-    val all = (fit + pick.anchorReasons + pick.reasons).distinctBy { it.text }.filter { it.text != note?.text }
+    // UI wave B31: each reason in its short form ("Answers Basculegion-M"), then repeats dropped.
+    val all = (fit + pick.anchorReasons + pick.reasons).map { it.copy(text = shortReason(it.text)) }.distinctBy { it.text }.filter { it.text != note?.text }
     return if (note == null) all.take(max) else all.take(max - 1) + note
+}
+
+private val ANSWER_DIFF = Regex("""^(?:No|One|Only one) answers? to (.+?) → .*$""")
+private val NO_THING_FIXED = Regex("""^No (.+) → fixed$""")
+private val TYPE_FIXED = Regex("""^([A-Z][a-z]+): \d+ weak → fixed$""")
+
+/**
+ * UI wave B31: a Best 6 member's reason in a few words. The score diff reads before → after ("No answer to Basculegion-M → One
+ * answer to Basculegion-M: Salamence"); the member card only needs what this Pokémon brings: "Answers Basculegion-M",
+ * "Adds Fake Out", "Fixes the Dragon weak spot". Anything else stays as it is.
+ */
+internal fun shortReason(text: String): String {
+    ANSWER_DIFF.matchEntire(text)?.let { return "Answers ${it.groupValues[1]}" }
+    NO_THING_FIXED.matchEntire(text)?.let { return "Adds ${it.groupValues[1]}" }
+    TYPE_FIXED.matchEntire(text)?.let { return "Fixes the ${it.groupValues[1]} weak spot" }
+    return text
 }
 
 /** Best 6 idle, no anchor: opens the species picker. One 48 dp card with the teams icon and a chevron. */

@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Wisp idea 12: the Teams tab as one library of tournament teams, with "With…" and "Without…" filters. */
+/** Wisp idea 12: the Teams tab as one library of tournament teams, with "Has" and "Excludes" filters (UI wave B34; were "With…" and "Without…"). */
 class TourLibraryTest {
     private val data = RealData.data
 
@@ -75,7 +75,7 @@ class TourLibraryTest {
 
     @Test fun chipsNameThePokemon() {
         val f = TourFilter(with = listOf("sneasler"), without = listOf("garchomp"))
-        assertEquals(listOf("With Sneasler", "Without Garchomp"), filterChips(f, data).map { it.label })
+        assertEquals(listOf("Has Sneasler", "Excludes Garchomp"), filterChips(f, data).map { it.label })
         assertEquals(listOf("sneasler", "garchomp"), filterChips(f, data).map { it.id })
     }
 
