@@ -80,6 +80,9 @@ abstract class ScreenshotTest(val look: Look) {
         compose.onRoot().captureRoboImage("$GOLDENS/$name-${look.tag}.png")
     }
 
+    /** Checks what is on screen now against (or records) the golden "[name]-<look>.png": for a test that [show]s and waits first. */
+    fun snapNow(name: String) = compose.onRoot().captureRoboImage("$GOLDENS/$name-${look.tag}.png")
+
     /** As [snap], for content that opens its own window (a bottom sheet or dialog): every window on the screen is captured. */
     fun snapScreen(name: String, content: @Composable () -> Unit) {
         show(content)
