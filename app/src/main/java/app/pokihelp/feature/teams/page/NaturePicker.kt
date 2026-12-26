@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -130,20 +131,39 @@ internal const val CURRENT_NATURE = "Current nature"
 private fun NatureNameLine(n: Nature, nameTint: Color?, tint: Color?) {
     val t = MaterialTheme.pokiType
     val spoken = natureSpoken(n)
-    Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.clearAndSetSemantics { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(n.displayName, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.SemiBold, color = nameTint ?: Color.Unspecified, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        val plus = n.plus ?: return@Row
-        val minus = n.minus!!
-        ArrowStat(PixelIcons.arrowUp, plus.short, tint ?: MaterialTheme.pokiColors.success)
-        ArrowStat(PixelIcons.arrowDown, minus.short, tint ?: MaterialTheme.colorScheme.error)
+        NatureChange(n, t.body, tint)
     }
 }
 
+/** Gap between the name and each stat, and an arrow's size and its gap to the word: [natureChangeDp] measures with these. */
+internal const val NATURE_GAP_DP = 6f
+internal const val NATURE_ARROW_DP = 12f
+internal const val NATURE_ARROW_GAP_DP = 2f
+
+/** Width, in dp, the stat change takes after the name, from the two stat words' widths: two gaps, two arrows and their gaps. */
+internal fun natureChangeDp(plusWordDp: Float, minusWordDp: Float): Float =
+    2 * (NATURE_GAP_DP + NATURE_ARROW_DP + NATURE_ARROW_GAP_DP) + plusWordDp + minusWordDp
+
+/**
+ * "▲Spe ▼Atk" (no brackets): each arrow in its own 12 dp slot beside its word, the raised stat in the success colour and the
+ * lowered one in the error colour ([tint] instead, on a selected row); nothing for a neutral nature. The picker rows and every
+ * nature field draw it, so the arrows never sit on the letters. Place it in a Row spaced [NATURE_GAP_DP] after the name.
+ */
 @Composable
-private fun ArrowStat(arrow: androidx.compose.ui.graphics.vector.ImageVector, word: String, colour: Color) =
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-        PixelIcon(arrow, null, size = 12.dp, tint = colour)
-        Text(word, style = MaterialTheme.pokiType.body, color = colour, maxLines = 1, softWrap = false)
+internal fun NatureChange(n: Nature, style: TextStyle, tint: Color? = null) {
+    val plus = n.plus ?: return
+    val minus = n.minus!!
+    ArrowStat(PixelIcons.arrowUp, plus.short, tint ?: MaterialTheme.pokiColors.success, style)
+    ArrowStat(PixelIcons.arrowDown, minus.short, tint ?: MaterialTheme.colorScheme.error, style)
+}
+
+@Composable
+private fun ArrowStat(arrow: androidx.compose.ui.graphics.vector.ImageVector, word: String, colour: Color, style: TextStyle) =
+    Row(horizontalArrangement = Arrangement.spacedBy(NATURE_ARROW_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+        PixelIcon(arrow, null, size = NATURE_ARROW_DP.dp, tint = colour)
+        Text(word, style = style, color = colour, maxLines = 1, softWrap = false)
     }
 
 /**

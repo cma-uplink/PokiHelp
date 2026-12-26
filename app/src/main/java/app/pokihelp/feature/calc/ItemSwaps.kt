@@ -34,12 +34,15 @@ import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 
 /**
- * The design's `.pick` row: at least 48dp, c4. Selected: `surfaceContainerHigh` fill and on the start edge a 6dp bar in the
- * selection ink (UI audit A1: not gold; mirrored in RTL); [framed] (Pro's table) adds an `outline` border and a 1dp `outline` line
- * after the bar. On the page, with no card around it (Calc's Item swaps), the row drops that frame and keeps only the ink edge and
- * the fill. Unselected: no frame.
+ * The design's `.pick` row: at least 48dp, c4. [framed] (Pro's table), selected: `surfaceContainerHigh` fill, on the start edge a
+ * 6dp bar in the selection ink (UI audit A1: not gold; mirrored in RTL), an `outline` border and a 1dp `outline` line after the bar.
+ * On the page (Calc's Item swaps, wave 3 item 9), selected is the app's one selection look: the ink fill (cream by night) with the
+ * corner notch, its words in the selection's own ink ([LocalContentColor]). Unselected: no frame.
  * One choice of a group, so a radio button.
  */
 @Composable
@@ -49,16 +52,20 @@ internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Mo
     val shape = PixelShapes.c4
     val bar = 6.dp
     val line = 1.dp
+    val pick = MaterialTheme.selection
+    val inked = selected && !framed
     Box(
         modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)
-            .then(if (selected) Modifier.background(c.surfaceContainerHigh) else Modifier)
+            .then(if (inked) Modifier.background(pick.fill) else if (selected) Modifier.background(c.surfaceContainerHigh) else Modifier)
             .selectable(selected, role = Role.RadioButton, onClick = onClick),
     ) {
         if (selected && framed) Box(Modifier.matchParentSize().pixelBorder(color = c.outline, shape = shape))
+        if (inked) SelectedNotch(pick.notch)
+        CompositionLocalProvider(LocalContentColor provides if (inked) pick.content else LocalContentColor.current) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .then(
-                    if (!selected) Modifier else Modifier.drawBehind {
+                    if (!selected || inked) Modifier else Modifier.drawBehind {
                         val w = bar.toPx()
                         val l = line.toPx()
                         val rtl = layoutDirection == LayoutDirection.Rtl
@@ -68,6 +75,7 @@ internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Mo
                 ),
             verticalAlignment = Alignment.CenterVertically, content = content,
         )
+        }
     }
 }
 
@@ -114,6 +122,8 @@ internal fun ItemSwapTable(options: List<ItemOption>, selected: String?, caption
                 Column {
                     options.forEach { o ->
                         val on = o.id == selected
+                        // On the selected row's ink fill the verdict takes the selection's ink, a little softer than the name.
+                        val quiet = if (on) MaterialTheme.selection.content.copy(alpha = 0.8f) else c.onSurfaceVariant
                         PickedRowFrame(on, { onSelect(o.id) }, framed = false) {
                             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FitText(o.name, nameStyle, Modifier.weight(1f), fontWeight = if (on) FontWeight.SemiBold else null)
@@ -121,11 +131,11 @@ internal fun ItemSwapTable(options: List<ItemOption>, selected: String?, caption
                                 if (stacked) {
                                     Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.End) {
                                         range()
-                                        Text(o.verdict, style = verdictStyle, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+                                        Text(o.verdict, style = verdictStyle, color = quiet, textAlign = TextAlign.End)
                                     }
                                 } else {
                                     range()
-                                    Text(o.verdict, Modifier.widthIn(min = verdictMin.dp), style = verdictStyle, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+                                    Text(o.verdict, Modifier.widthIn(min = verdictMin.dp), style = verdictStyle, color = quiet, textAlign = TextAlign.End)
                                 }
                             }
                         }

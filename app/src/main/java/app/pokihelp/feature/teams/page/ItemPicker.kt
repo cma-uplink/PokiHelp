@@ -36,6 +36,13 @@ import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.PickRow
 import app.pokihelp.feature.teams.valueInk
+import app.pokihelp.feature.calc.FitText
+import app.pokihelp.feature.calc.ToneGlyph
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.pixelBorder
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 /**
  * The team editor's item picker (spec 29, B29): [FOR_THIS_SLOT] first (the held item, then this Pokémon's top three by share),
@@ -77,13 +84,24 @@ internal fun SetItemSheet(
             if (!available) NotInChampionsNote(muted)
             // The whole description wraps: it is how the player tells items apart.
             if (item.desc.isNotEmpty()) Text(item.desc, style = t.body, color = muted)
-            if (mate != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                PixelIcon(PixelIcons.warn, null, Modifier.padding(top = 4.dp), size = Dense.glyph, tint = MaterialTheme.pokiColors.warning)
-                Text("Held by $mate · Item Clause", style = t.body)
+            // Wave 3, items 7 and 8: the amber "!", one line ("Held by …" shrinks, then ends in "…") and "Item Clause" as a small tag.
+            if (mate != null) Row(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Held by $mate. Item Clause" },
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ToneGlyph(StatusTone.WARN)
+                FitText("Held by $mate", t.body, Modifier.weight(1f, fill = false))
+                Text(
+                    ITEM_CLAUSE, Modifier.pixelBorder(width = 1.dp, color = muted, shape = PixelShapes.c2).padding(horizontal = 4.dp, vertical = 1.dp),
+                    style = t.caption, color = muted, maxLines = 1, softWrap = false,
+                )
             }
         }
     }
 }
+
+/** The tag after "Held by …": a teammate holds this item, and the rules allow one of each. */
+internal const val ITEM_CLAUSE = "Item Clause"
 
 @Composable
 internal fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {

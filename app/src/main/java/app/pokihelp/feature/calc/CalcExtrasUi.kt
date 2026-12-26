@@ -46,6 +46,8 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -282,10 +284,10 @@ internal fun SpreadCard(
 ) {
     val lines = state.spread ?: return
     val oneTarget = state.oneTarget == true
-    CalcSection("Spread hit", modifier) {
-        Text("Spread moves do 75% to each target.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Wave 3, item 6: the explanations sit behind the section's "?"; the switch's label says what it does on its own.
+    CalcSection({ SectionLabel("Spread hit") { HelpButton(SPREAD_HELP, boxed = false) } }, modifier) {
         // B17: the label says what it does; the switch is the shared new style.
-        SwitchRow(ONE_TARGET_LABEL, "The other target fainted, protects or is immune", oneTarget, onChange = onOneTarget)
+        SwitchRow(ONE_TARGET_LABEL, null, oneTarget, onChange = onOneTarget)
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
         fun label(role: Partner) = if (role == Partner.FOE2) "Foe 2" else "Ally"
         roles.forEach { role -> lines.firstOrNull { it.role == label(role) }?.let { SpreadRow(it, { onPick(role) }, { onRemove(role) }) } }
@@ -301,6 +303,13 @@ internal fun SpreadCard(
         }
     }
 }
+
+/** The Spread hit section's "?": what spread damage is, and when to turn on "Only one target". */
+internal val SPREAD_HELP = HelpTopic(
+    "Spread hit",
+    listOf("Spread moves do 75% to each target when they hit more than one.", "Turn on Only one target when the other target fainted, protects or is immune: the move then does full damage."),
+    "Earthquake on two foes: 75% each.",
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

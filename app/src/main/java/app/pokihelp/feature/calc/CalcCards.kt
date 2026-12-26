@@ -261,10 +261,8 @@ internal fun MoreConditionsBody(side: Side, view: SideView, which: CalcSide, act
             }
         }
         reasons.values.filterNotNull().distinct().forEach { r ->
-            Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                PixelIcon(PixelIcons.info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(r, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            // Why a status chip is off: a muted line, no info glyph (wave 3, item 7: the status glyphs are ✓ / ! / ▲ only).
+            Text(r, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         HpSlider(side.hpPercent) { actions.onHp(which, it) }
         extra()

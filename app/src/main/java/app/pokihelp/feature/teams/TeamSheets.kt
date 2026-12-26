@@ -78,6 +78,8 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.teams.page.NATURE_GAP_DP
+import app.pokihelp.feature.teams.page.NatureChange
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 
@@ -338,24 +340,19 @@ internal fun ItemField(
     Text(keepParensTogether(breakAfterHyphen(name)), Modifier.realName(name), style = MaterialTheme.pokiType.body, color = colour)
 }
 
-/** "Nature  Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". [bare]: see [PickerFrame]. */
+/** "Nature  Adamant ▲Atk ▼SpA" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". [bare]: see [PickerFrame]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier, bare: Boolean = false) =
     PickerFrame("Nature", onClick, modifier, bare = bare) { colour ->
         val style = MaterialTheme.pokiType.body
-        // The name and the parenthetical wrap as two whole pieces, like keepParensTogether.
-        FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The name and the stat change wrap as two whole pieces. The change is the nature picker's own (each arrow in its slot).
+        FlowRow(
+            Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(nature.displayName, style = style, color = colour)
-            nature.plus?.let { plus ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("(", style = style, color = colour)
-                    PixelIcon(PixelIcons.arrowUp, null, tint = MaterialTheme.pokiColors.success)
-                    Text("${plus.short} ", style = style, color = colour)
-                    PixelIcon(PixelIcons.arrowDown, null, tint = MaterialTheme.colorScheme.error)
-                    Text("${nature.minus!!.short})", style = style, color = colour)
-                }
-            }
+            if (nature.plus != null) Row(horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) { NatureChange(nature, style) }
         }
     }
 

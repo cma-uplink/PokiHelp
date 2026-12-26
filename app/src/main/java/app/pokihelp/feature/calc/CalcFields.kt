@@ -38,6 +38,9 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.natureSpoken
+import app.pokihelp.feature.teams.page.NATURE_GAP_DP
+import app.pokihelp.feature.teams.page.NatureChange
+import app.pokihelp.feature.teams.page.natureChangeDp
 
 /*
  * The calc's own Item, Ability and Nature fields. They look like the team editor's PickerFrame (label, value, chevron) but a
@@ -52,7 +55,6 @@ private const val FIELD_LABEL_MIN = 52f
 private const val FIELD_GAP = 8f
 private const val FIELD_CHEVRON = 16f
 internal const val ITEM_ICON = 28f
-private const val NATURE_ARROW = 16f
 
 /** Width a field needs to show [valueDp] on one line: padding, the label (at least 52 dp), an optional [leadingDp] icon, the chevron. */
 internal fun fieldNeedDp(labelDp: Float, valueDp: Float, leadingDp: Float = 0f): Float =
@@ -80,10 +82,11 @@ internal fun natureFit(roomDp: Float, fullDp: Float, floorDp: Float): NatureFit 
 internal fun TextMeasurer.widthDp(text: String, style: TextStyle, density: Density): Float =
     with(density) { measure(text, style, softWrap = false, maxLines = 1).size.width.toDp().value }
 
-/** The nature on one line: name, " (", arrow, plus, " ", arrow, minus, ")". A neutral nature is its name only. */
+/** The nature on one line: name, then each changed stat with its arrow ([NatureChange]). A neutral nature is its name only. */
 internal fun natureLineDp(m: TextMeasurer, nature: Nature, style: TextStyle, density: Density): Float {
-    val plus = nature.plus ?: return m.widthDp(nature.displayName, style, density)
-    return m.widthDp("${nature.displayName} (${plus.short} ${nature.minus!!.short})", style, density) + 2 * NATURE_ARROW
+    val name = m.widthDp(nature.displayName, style, density)
+    val plus = nature.plus ?: return name
+    return name + natureChangeDp(m.widthDp(plus.short, style, density), m.widthDp(nature.minus!!.short, style, density))
 }
 
 /** One line of text that shrinks from [style] to the caption size, then ends in "…". */
@@ -133,32 +136,24 @@ internal fun CalcAbilityField(ability: Ability, onClick: () -> Unit, modifier: M
         }
     }
 
-/** "Nature  Adamant (▲Atk ▼SpA)": the name never wraps; the stat change shrinks with it or moves to a short second line ([fit]). */
+/** "Nature  Adamant ▲Atk ▼SpA": the name never wraps; the stat change shrinks with it or moves to a short second line ([fit]). */
 @Composable
 internal fun CalcNatureField(nature: Nature, fit: NatureFit, onClick: () -> Unit, modifier: Modifier = Modifier) =
     CalcFieldFrame("Nature", onClick, modifier) { colour ->
         val body = MaterialTheme.pokiType.body
         val small = MaterialTheme.pokiType.fieldFloor(body)
         val spoken = Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }
+        // The nature picker's own rendering (NatureChange): every arrow in its own slot, so none sits on a letter.
+        val gap = Arrangement.spacedBy(NATURE_GAP_DP.dp)
         when (fit) {
-            NatureFit.ONE_LINE, NatureFit.ONE_LINE_SMALL -> Row(spoken, verticalAlignment = Alignment.CenterVertically) {
+            NatureFit.ONE_LINE, NatureFit.ONE_LINE_SMALL -> Row(spoken, horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
                 val style = if (fit == NatureFit.ONE_LINE) body else small
                 Text(nature.displayName, style = style, color = colour, maxLines = 1, softWrap = false)
-                NatureChange(nature, style, colour, lead = " (")
+                NatureChange(nature, style)
             }
             NatureFit.TWO_LINES -> Column(spoken) {
                 FitText(nature.displayName, body, color = colour)
-                Row(verticalAlignment = Alignment.CenterVertically) { NatureChange(nature, small, colour, lead = "(") }
+                Row(horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) { NatureChange(nature, small) }
             }
         }
     }
-
-@Composable
-private fun NatureChange(nature: Nature, style: TextStyle, colour: Color, lead: String) {
-    val plus = nature.plus ?: return
-    Text(lead, style = style, color = colour, maxLines = 1, softWrap = false)
-    PixelIcon(PixelIcons.arrowUp, null, tint = MaterialTheme.pokiColors.success)
-    Text("${plus.short} ", style = style, color = colour, maxLines = 1, softWrap = false)
-    PixelIcon(PixelIcons.arrowDown, null, tint = MaterialTheme.colorScheme.error)
-    Text("${nature.minus!!.short})", style = style, color = colour, maxLines = 1, softWrap = false)
-}

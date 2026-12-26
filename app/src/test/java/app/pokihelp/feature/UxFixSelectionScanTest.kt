@@ -21,7 +21,7 @@ class UxFixSelectionScanTest {
     @Test fun selectedStatesUseTheSelectionInkNotGold() {
         val files = listOf(
             "feature/speed/SpeedScreen.kt", "feature/speed/StatPicker.kt", "feature/prep/OptimizerScreen.kt", "feature/teams/TeamSheets.kt",
-            "feature/teams/page/SheetHeader.kt", "feature/promode/ProSwitchBar.kt", "feature/tracker/TrackerScreen.kt", "feature/calc/ItemSwaps.kt",
+            "feature/teams/page/PickerSheet.kt", "feature/calc/SideSwitch.kt", "feature/promode/ProSwitchBar.kt", "feature/tracker/TrackerScreen.kt", "feature/calc/ItemSwaps.kt",
         )
         for (path in files) {
             val src = code(File(root, path))

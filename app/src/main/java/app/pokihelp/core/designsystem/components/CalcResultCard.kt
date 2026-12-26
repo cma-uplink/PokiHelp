@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -39,22 +41,28 @@ import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.badgeText
 
 /**
- * HP bar on the result card (fixed colors, handoff §1): ink border, track, HP left up to [hpLeft], 2dp hatch stripes
- * up to [rollEnd] (the roll range), and a tick at 50% when Sitrus is held. Fractions of max HP, 0..1.
+ * The app's one HP bar (wave 3, item 12: the calc's result card, its pinned verdict and the team Damage tab all draw this; fixed
+ * colours, handoff §1): the "HP" tag ([tag]), ink border, dark track, HP left up to [hpLeft], 2dp hatch stripes up to [rollEnd]
+ * (the roll range), and a tick at 50% when Sitrus is held. Fractions of max HP, 0..1. HP left above zero keeps at least a 2dp
+ * sliver, so 1 HP of a big pool (Sturdy, a Sash) still shows.
  */
 @Composable
-fun HpBar(hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription: String, modifier: Modifier = Modifier) {
+fun HpBar(
+    hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription: String, modifier: Modifier = Modifier,
+    height: Dp = 20.dp, tag: Boolean = true,
+) {
     Row(modifier.fillMaxWidth().semantics { this.contentDescription = contentDescription }, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.height(20.dp).background(HpBarColors.Ink).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-            Text("HP", style = MaterialTheme.pokiType.label, color = HpBarColors.RollA)
+        // The tag grows with large text rather than clipping its word; the bar keeps its height.
+        if (tag) Box(Modifier.heightIn(min = height).background(HpBarColors.Ink).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+            Text("HP", style = MaterialTheme.pokiType.label, color = HpBarColors.RollA, maxLines = 1, softWrap = false)
         }
-        Canvas(Modifier.weight(1f).height(20.dp)) {
+        Canvas(Modifier.weight(1f).height(height)) {
             val b = kotlin.math.round(PixelLines.outline.toPx()).coerceAtLeast(1f)
             drawRect(HpBarColors.Ink)
             val l = b; val t = b; val w = size.width - 2 * b; val h = size.height - 2 * b
             drawRect(HpBarColors.Track, Offset(l, t), Size(w, h))
-            val x0 = w * hpLeft.coerceIn(0f, 1f)
-            val x1 = w * rollEnd.coerceIn(0f, 1f)
+            val x0 = if (hpLeft > 0f) maxOf(w * hpLeft.coerceIn(0f, 1f), kotlin.math.round(2.dp.toPx())).coerceAtMost(w) else 0f
+            val x1 = maxOf(w * rollEnd.coerceIn(0f, 1f), x0)
             drawRect(HpBarColors.HpLeft, Offset(l, t), Size(x0, h))
             clipRect(left = l + x0, top = t, right = l + x1, bottom = t + h) {
                 val stripe = kotlin.math.round(2.dp.toPx())
