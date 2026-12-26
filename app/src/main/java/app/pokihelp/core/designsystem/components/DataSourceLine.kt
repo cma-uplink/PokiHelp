@@ -34,6 +34,7 @@ import app.pokihelp.core.data.meta.liveSourceLines
 import app.pokihelp.core.data.meta.safeLink
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.domain.usageRegulationNote
 
 /**
@@ -143,7 +144,8 @@ private fun SourceLineBody(
                 ),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PixelIcon(if (warn) PixelIcons.warn else PixelIcons.info, null, size = 16.dp, tint = if (warn) c.error else c.onSurfaceVariant)
+                // Wave 3 item 7: the status set's amber "!" for a warning, a muted info glyph otherwise (never the gold triangle or the blue circle).
+                app.pokihelp.core.designsystem.art.PixelImage(if (warn) StatusGlyphs.watch else PixelIcons.info, 16.dp, null, tint = if (warn) MaterialTheme.pokiColors.warning else c.onSurfaceVariant)
                 Text(
                     if (open) text else shown, Modifier.weight(1f, fill = false),
                     style = if (sourceTextIsBody(warn, open)) MaterialTheme.pokiType.body else MaterialTheme.pokiType.caption, color = c.onSurfaceVariant,
