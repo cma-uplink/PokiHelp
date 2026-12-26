@@ -23,19 +23,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,7 +54,6 @@ import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.SmallChipIcon
-import app.pokihelp.core.designsystem.components.SmallFilterChip
 import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -95,6 +91,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import app.pokihelp.core.designsystem.components.FilterOption
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** The Board's "?" (spec 14). */
 val BOARD_HELP = HelpTopic(
@@ -227,43 +226,57 @@ private fun BoardFieldCard(field: BoardField, onField: (BoardField) -> Unit) {
             val w = filterLabelWidth(listOf("Weather", "Terrain", "Field", sideName(true), sideName(false)))
             val weathers = Weather.entries.filter { it != Weather.NONE }
             LabelGroup(weathers.map(::enumLabel)) {
-                CompactFilterRow("Weather", labelWidth = w, single = true) {
-                    weathers.forEach { wx -> FieldChip(enumLabel(wx), field.weather == wx, FieldIcons.of(wx), Role.RadioButton) { onField(field.copy(weather = if (field.weather == wx) Weather.NONE else wx)) } }
-                }
+                CompactFilterRow(
+                    "Weather", weathers.map { wx -> fieldOption(enumLabel(wx), field.weather == wx, FieldIcons.of(wx)) { onField(field.copy(weather = if (field.weather == wx) Weather.NONE else wx)) } },
+                    labelWidth = w, single = true,
+                )
             }
             val terrains = Terrain.entries.filter { it != Terrain.NONE }
             LabelGroup(terrains.map(::enumLabel)) {
-                CompactFilterRow("Terrain", labelWidth = w, single = true) {
-                    terrains.forEach { t -> FieldChip(enumLabel(t), field.terrain == t, FieldIcons.of(t), Role.RadioButton) { onField(field.copy(terrain = if (field.terrain == t) Terrain.NONE else t)) } }
-                }
+                CompactFilterRow(
+                    "Terrain", terrains.map { t -> fieldOption(enumLabel(t), field.terrain == t, FieldIcons.of(t)) { onField(field.copy(terrain = if (field.terrain == t) Terrain.NONE else t)) } },
+                    labelWidth = w, single = true,
+                )
             }
-            CompactFilterRow("Field", labelWidth = w) {
-                FieldChip("Trick Room", field.trickRoom, FieldIcons.trickRoom) { onField(field.copy(trickRoom = !field.trickRoom)) }
-                FieldChip("Intimidate on entry", field.autoIntimidate, null) { onField(field.copy(autoIntimidate = !field.autoIntimidate)) }
-            }
+            CompactFilterRow(
+                "Field",
+                listOf(
+                    fieldOption("Trick Room", field.trickRoom, FieldIcons.trickRoom) { onField(field.copy(trickRoom = !field.trickRoom)) },
+                    fieldOption("Intimidate on entry", field.autoIntimidate, null) { onField(field.copy(autoIntimidate = !field.autoIntimidate)) },
+                ),
+                labelWidth = w, onClear = { onField(field.copy(trickRoom = false, autoIntimidate = false)) },
+            )
             listOf(true, false).forEach { mine ->
                 LabelGroup(listOf("Tailwind", "Reflect", "Light Screen")) {
-                    CompactFilterRow(sideName(mine), labelWidth = w) {
-                        FieldChip("Tailwind", field.tailwind(mine), FieldIcons.tailwind) {
-                            onField(if (mine) field.copy(myTailwind = !field.myTailwind) else field.copy(foeTailwind = !field.foeTailwind))
-                        }
-                        FieldChip("Reflect", field.reflect(mine), FieldIcons.reflect) {
-                            onField(if (mine) field.copy(myReflect = !field.myReflect) else field.copy(foeReflect = !field.foeReflect))
-                        }
-                        FieldChip("Light Screen", field.lightScreen(mine), FieldIcons.lightScreen) {
-                            onField(if (mine) field.copy(myLightScreen = !field.myLightScreen) else field.copy(foeLightScreen = !field.foeLightScreen))
-                        }
-                    }
+                    CompactFilterRow(
+                        sideName(mine),
+                        listOf(
+                            fieldOption("Tailwind", field.tailwind(mine), FieldIcons.tailwind) {
+                                onField(if (mine) field.copy(myTailwind = !field.myTailwind) else field.copy(foeTailwind = !field.foeTailwind))
+                            },
+                            fieldOption("Reflect", field.reflect(mine), FieldIcons.reflect) {
+                                onField(if (mine) field.copy(myReflect = !field.myReflect) else field.copy(foeReflect = !field.foeReflect))
+                            },
+                            fieldOption("Light Screen", field.lightScreen(mine), FieldIcons.lightScreen) {
+                                onField(if (mine) field.copy(myLightScreen = !field.myLightScreen) else field.copy(foeLightScreen = !field.foeLightScreen))
+                            },
+                        ),
+                        labelWidth = w,
+                        onClear = {
+                            onField(
+                                if (mine) field.copy(myTailwind = false, myReflect = false, myLightScreen = false)
+                                else field.copy(foeTailwind = false, foeReflect = false, foeLightScreen = false),
+                            )
+                        },
+                    )
                 }
             }
         }
     }
 }
 
-@Composable
-private fun FieldChip(text: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector?, role: Role = Role.Checkbox, onClick: () -> Unit) {
-    SmallFilterChip(text, selected, onClick, leading = icon?.let { { FieldIcon(it, size = SmallChipIcon) } }, role = role)
-}
+private fun fieldOption(text: String, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector?, onClick: () -> Unit) =
+    FilterOption(text, selected, onClick, leading = icon?.let { { FieldIcon(it, size = SmallChipIcon) } })
 
 /** One side: "Foes" or "You", each Pokémon with its moves and, for the picked move, what it does to each target. */
 @Composable
@@ -419,11 +432,10 @@ private fun MonSheet(
             Stepper("Attack stage", mon.side.boost, { d -> onChange { it.copy(side = it.side.copy(boost = (it.side.boost + d).coerceIn(-6, 6))) } })
             Stepper("Speed stage", mon.speStage, { d -> onChange { it.copy(speStage = (it.speStage + d).coerceIn(-6, 6)) } })
             LabelGroup(BOARD_STATUSES.map { it.label }) {
-                CompactFilterRow("Status", single = true) {
-                    BOARD_STATUSES.forEach { s ->
-                        SmallFilterChip(s.label, mon.side.status == s, { onChange { it.copy(side = it.side.copy(status = s, burned = false)) } }, role = Role.RadioButton)
-                    }
-                }
+                CompactFilterRow(
+                    "Status", BOARD_STATUSES.map { s -> FilterOption(s.label, mon.side.status == s, { onChange { it.copy(side = it.side.copy(status = s, burned = false)) } }) },
+                    single = true,
+                )
             }
         }
     }

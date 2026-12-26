@@ -14,7 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
@@ -30,6 +32,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.components.OPTIONS_DIALOG_TAG
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.teams.previewEditorState
@@ -128,7 +131,10 @@ class DamageTabUiTest {
         assertEquals("garchomp", seen.calc.single().defender.speciesId)
         compose.onNode(hasText("Critical hit")).performScrollTo().performClick()
         assertTrue(seen.conditions.single().crit)
-        compose.onNode(hasText("Trick Room")).performScrollTo().performClick()
+        // Trick Room is past the end of the Conditions line: "+N ▾" opens all of them in a pop-up.
+        compose.onNode(hasContentDescription("more Conditions options", substring = true)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Trick Room") and hasAnyAncestor(hasTestTag(OPTIONS_DIALOG_TAG))).performClick()
         assertTrue(seen.conditions.last().trickRoom)
         // No gold "Open calc" button and no Sample tag on this tab.
         compose.onNodeWithText("Open calc").assertDoesNotExist()

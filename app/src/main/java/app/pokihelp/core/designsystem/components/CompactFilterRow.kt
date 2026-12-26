@@ -1,30 +1,27 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -38,7 +35,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
@@ -95,55 +91,124 @@ private fun smallChipStyle(label: String) = MaterialTheme.pokiType.tag.scaledBy(
 private const val SMALL_CHIP_TEXT = 12f / 13f
 
 /**
- * One filter group on one line (owner rule, 2026-12-26): a short [label] in a fixed narrow column at the start ([labelWidth],
- * from [filterLabelWidth] so every row of a panel lines up; null for a row with no label), then the [chips] in a row that
- * scrolls sideways and never wraps, faintly faded at the end while more is off to that side. [single]: one choice (a selectable group).
- * TalkBack reads the label, then the row's chips.
+ * One option of a [CompactFilterRow]: its [label], whether it is [selected], what a tap does ([onClick]), an optional [leading]
+ * glyph, [spoken] words for TalkBack in place of the label, and [role] (null: the row's, a radio button in a one-choice row, else a
+ * checkbox; [Role.Button] for a chip that opens a list of its own, which closes the options dialog first).
+ */
+@Immutable
+class FilterOption(
+    val label: String, val selected: Boolean, val onClick: () -> Unit, val leading: (@Composable () -> Unit)? = null,
+    val spoken: String? = null, val enabled: Boolean = true, val role: Role? = null,
+)
+
+/**
+ * One filter group on one line (owner rule, 2026-12-26: never sideways scrolling, never off-screen chips): a short [label] in a
+ * fixed narrow column at the start ([labelWidth], from [filterLabelWidth] so every row of a panel lines up; null for a row with no
+ * label), then as many of the [options] as fit on the line and, when some do not, a "+N ▾" chip that opens [OptionsDialog] with every
+ * option of the row ([title], the label by default, heads it). Which show: see [filterRowFit] (picked ones first, then the rest in
+ * order); they keep their order on the line. "+N ▾" is in the selection ink while a hidden option is picked. [single]: one choice (a
+ * selectable group). [onClear]: the dialog's "Clear" for a several-choice row. TalkBack reads the label, then the row's chips, then
+ * "N more Type options, opens list".
  */
 @Composable
 fun CompactFilterRow(
-    label: String?, modifier: Modifier = Modifier, labelWidth: Dp? = null, single: Boolean = false, chips: @Composable RowScope.() -> Unit,
+    label: String?, options: List<FilterOption>, modifier: Modifier = Modifier, labelWidth: Dp? = null, single: Boolean = false,
+    title: String? = label, onClear: (() -> Unit)? = null,
 ) {
+    var open by rememberSaveable { mutableStateOf(false) }
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(FILTER_ROW_TAG).semantics { isTraversalGroup = true }, verticalAlignment = Alignment.CenterVertically) {
         if (label != null) Text(
             label, (if (labelWidth != null) Modifier.width(labelWidth) else Modifier).padding(end = 8.dp).semantics { heading() },
             style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        FadingChipRow(Modifier.weight(1f).then(if (single) Modifier.selectableGroup() else Modifier), chips)
+        FittedChips(options, single, title, Modifier.weight(1f)) { open = true }
     }
+    if (open) OptionsDialog(title ?: label ?: "Options", options, single, { open = false }, onClear)
 }
 
-/** [chips] in a sideways-scrolling row; the end fades (faintly, see [FADE_FLOOR]) while the row can still scroll that way. */
-@Composable
-fun FadingChipRow(modifier: Modifier = Modifier, chips: @Composable RowScope.() -> Unit) {
-    val scroll = rememberScrollState()
-    val fade = with(LocalDensity.current) { FADE.toPx() }
-    Box(
-        modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-            drawContent()
-            if (scroll.canScrollForward) {
-                val rtl = layoutDirection == LayoutDirection.Rtl
-                val edge = if (rtl) 0f else size.width
-                val start = if (rtl) fade else size.width - fade
-                drawRect(
-                    Brush.horizontalGradient(listOf(Color.Black, Color.Black.copy(alpha = FADE_FLOOR)), startX = start, endX = edge),
-                    topLeft = Offset(if (rtl) 0f else start, 0f), size = androidx.compose.ui.geometry.Size(fade, size.height), blendMode = BlendMode.DstIn,
-                )
-            }
-        },
-    ) {
-        Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(CHIP_GAP), verticalAlignment = Alignment.CenterVertically, content = chips)
-    }
+/** The words "+N ▾" says to TalkBack: how many more, of what ([title]), how many of them are picked, and that it opens a list. */
+internal fun moreOptionsSpoken(hidden: Int, title: String?, hiddenPicked: Int): String {
+    val what = if (title != null) "$title options" else "options"
+    val picked = if (hiddenPicked > 0) ", $hiddenPicked selected" else ""
+    return "$hidden more $what$picked, opens list"
 }
-
-private val FADE = 24.dp
 
 /**
- * How far the fade goes: words under it keep 70% of their ink, so they still pass the 4.5:1 text contrast in light and dark (a fade
- * to nothing failed the accessibility check on a chip that sat just inside the edge); the cut chip says the row goes on.
+ * The row's chips, measured here: the ones [filterRowFit] keeps, in their order, then "+N ▾" for the rest. The measuring copies
+ * carry no semantics and are never placed, so TalkBack and tests see only the chips on the line.
  */
-private const val FADE_FLOOR = 0.7f
-private val CHIP_GAP = 6.dp
+@Composable
+private fun FittedChips(options: List<FilterOption>, single: Boolean, title: String?, modifier: Modifier, onMore: () -> Unit) {
+    val defaultRole = if (single) Role.RadioButton else Role.Checkbox
+    @Composable
+    fun Chip(o: FilterOption) = SmallFilterChip(o.label, o.selected, o.onClick, enabled = o.enabled, leading = o.leading, role = o.role ?: defaultRole, spoken = o.spoken)
+    SubcomposeLayout(modifier.then(if (single) Modifier.selectableGroup() else Modifier)) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val gap = CHIP_GAP.roundToPx()
+        val sizes = subcompose(Slot.Measure) {
+            options.forEach { o -> Box(Modifier.clearAndSetSemantics {}) { Chip(o) } }
+            Box(Modifier.clearAndSetSemantics {}) { MoreFilterChip(options.size, false, "") {} }
+        }.map { it.measure(loose).width }
+        val shown = filterRowFit(sizes.dropLast(1), options.map { it.selected }, gap, constraints.maxWidth, sizes.last())
+        val hidden = options.indices.filter { it !in shown }
+        val placeables = subcompose(Slot.Shown) {
+            shown.forEach { Chip(options[it]) }
+            if (hidden.isNotEmpty()) {
+                val picked = hidden.count { options[it].selected }
+                MoreFilterChip(hidden.size, picked > 0, moreOptionsSpoken(hidden.size, title, picked), onMore)
+            }
+        }.map { it.measure(loose) }
+        val h = placeables.maxOfOrNull { it.height } ?: 0
+        layout(constraints.maxWidth, maxOf(h, constraints.minHeight)) {
+            var x = 0
+            placeables.forEach { p -> p.placeRelative(x, (h - p.height) / 2); x += p.width + gap }
+        }
+    }
+}
+
+private enum class Slot { Measure, Shown }
+
+/**
+ * Which of a row's chips show on one line of [available] px, as indices in their order. All fit: every one, and no "+N" chip.
+ * Otherwise, with room kept for the "+N" chip ([more] px, the widest it gets) and a [gap] after each chip: the [selected] ones first,
+ * each that fits, then the others in order until the first that does not fit (so the line never skips one and shows a later one).
+ * May be empty: then the row is its label and "+N ▾" alone.
+ */
+fun filterRowFit(widths: List<Int>, selected: List<Boolean>, gap: Int, available: Int, more: Int): List<Int> {
+    if (widths.isEmpty()) return emptyList()
+    if (widths.sum() + gap * (widths.size - 1) <= available) return widths.indices.toList()
+    val room = available - more
+    var used = 0
+    val shown = sortedSetOf<Int>()
+    for (i in widths.indices) if (selected[i] && used + widths[i] + gap <= room) { shown += i; used += widths[i] + gap }
+    for (i in widths.indices) {
+        if (selected[i]) continue
+        if (used + widths[i] + gap > room) break
+        shown += i; used += widths[i] + gap
+    }
+    return shown.toList()
+}
+
+/** "+N ▾": a [SmallFilterChip]'s look, a button that opens the row's options; in the selection ink while a hidden option is picked. */
+@Composable
+private fun MoreFilterChip(hidden: Int, picked: Boolean, spoken: String, onClick: () -> Unit) {
+    val pick = MaterialTheme.selection
+    PixelSurface(
+        Modifier.semantics { contentDescription = spoken }, shape = PixelShapes.c4,
+        color = if (picked) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (picked) pick.content else MaterialTheme.colorScheme.onSurface,
+        shadow = 0.dp, onClick = onClick, role = Role.Button, tileHeight = SmallChipHeight,
+    ) {
+        if (picked) SelectedNotch(pick.notch, inset = 2.dp)
+        Row(Modifier.align(Alignment.Center).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            val text = "+$hidden"
+            Text(text, style = smallChipStyle(text), maxLines = 1, softWrap = false)
+            PixelIcon(PixelIcons.chevronDown, null, size = 14.dp)
+        }
+    }
+}
+
+internal val CHIP_GAP = 6.dp
 
 /** The width of the widest of [labels] in the row label's style, capped at 96 dp: pass it to each [CompactFilterRow] of a panel. */
 @Composable
@@ -157,14 +222,9 @@ fun filterLabelWidth(labels: List<String>): Dp {
 @Composable
 internal fun CompactFilterSamples() = Column(Modifier.padding(16.dp)) {
     val w = filterLabelWidth(listOf("Category", "Type", "More"))
-    CompactFilterRow("Category", labelWidth = w, single = true) {
-        SmallFilterChip("Physical", true, {}, role = Role.RadioButton); SmallFilterChip("Special", false, {}, role = Role.RadioButton)
-        SmallFilterChip("Status", false, {}, role = Role.RadioButton)
-    }
-    CompactFilterRow("Type", labelWidth = w) {
-        listOf("Normal", "Fire", "Water", "Grass", "Electric", "Ice").forEach { SmallFilterChip(it, it == "Fire", {}) }
-    }
-    CompactFilterRow("More", labelWidth = w) { SmallFilterChip("STAB", false, {}, leading = { PixelIcon(PixelIcons.bolt, null, size = 14.dp) }); SmallFilterChip("Priority", false, {}) }
+    CompactFilterRow("Category", listOf("Physical", "Special", "Status").map { FilterOption(it, it == "Physical", {}) }, labelWidth = w, single = true)
+    CompactFilterRow("Type", listOf("Normal", "Fire", "Water", "Grass", "Electric", "Ice", "Fighting", "Poison").map { FilterOption(it, it == "Ice", {}) }, labelWidth = w)
+    CompactFilterRow("More", listOf(FilterOption("STAB", false, {}, leading = { PixelIcon(PixelIcons.bolt, null, size = 14.dp) }), FilterOption("Priority", false, {})), labelWidth = w)
 }
 
 @Preview(showBackground = true, widthDp = 360) @Composable private fun CompactLight() = PokiHelpTheme(darkTheme = false) { Surface { CompactFilterSamples() } }

@@ -9,8 +9,6 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.feature.teams.slotUsageOf
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.runtime.remember
@@ -31,17 +29,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,8 +51,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
@@ -100,6 +93,10 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** How long a pick waits for its live moves before settling on its types. */
 const val MOVES_TIMEOUT_MS = 6_000L
@@ -249,13 +246,12 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, data: Game
                 if (s.suggestions.ids.isNotEmpty()) {
                     Text("Today's top threats", style = t.label.forLabel("Today's top threats"), color = muted)
                     val names = s.suggestions.ids.mapNotNull { data.speciesById[it] }
-                    // One row that scrolls sideways, so a big font never wraps a name mid-word; one face for all six.
+                    // One line of small chips, as many as fit and "+N ▾" for the rest (never sideways scrolling); one face for all six.
                     LabelGroup(names.map { displayName(it) }) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            names.forEach { sp ->
-                                PixelFilterChip(displayName(sp), c.pick?.speciesId == sp.id, { vm.onPick(sp.id) }, role = Role.RadioButton)
-                            }
-                        }
+                        CompactFilterRow(
+                            null, names.map { sp -> FilterOption(displayName(sp), c.pick?.speciesId == sp.id, { vm.onPick(sp.id) }) },
+                            single = true, title = "Today's top threats",
+                        )
                     }
                 }
                 val pick = c.pick?.takeIf { picked != null }

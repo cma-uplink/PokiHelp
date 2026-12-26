@@ -6,7 +6,6 @@ import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.CompactFilterRow
-import app.pokihelp.core.designsystem.components.SmallFilterChip
 import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
@@ -51,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
@@ -111,6 +109,8 @@ import app.pokihelp.core.designsystem.components.tabContent
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.core.designsystem.components.FilterOption
+import androidx.compose.runtime.setValue
 
 
 @Composable
@@ -438,11 +438,7 @@ internal fun PickSheet(groups: List<PickGroup<*>>, onDismiss: () -> Unit, title:
 
 @Composable
 private fun <T> PickGroupRow(g: PickGroup<T>, label: String?, labelWidth: Dp?) = LabelGroup(g.options.map { it.second }) {
-    CompactFilterRow(label, labelWidth = labelWidth, single = g.single) {
-        g.options.forEach { (value, text) ->
-            SmallFilterChip(text, g.on(value), { g.onPick(value) }, role = if (g.single) Role.RadioButton else Role.Checkbox)
-        }
-    }
+    CompactFilterRow(label, g.options.map { (value, text) -> FilterOption(text, g.on(value), { g.onPick(value) }) }, labelWidth = labelWidth, single = g.single, title = g.title)
 }
 
 /** An Abilities or Items row: the name, the description in full, and for items the 40 dp tile. [minHeight] is a minimum, never fixed. */

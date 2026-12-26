@@ -19,11 +19,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -45,7 +43,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.SmallFilterChip
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -84,6 +81,10 @@ import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.buildEditorState
 import app.pokihelp.feature.teams.slotWithMove
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private enum class DamageSheet { ANY_FOE, WEATHER, TERRAIN }
 
@@ -301,37 +302,29 @@ private fun ChangeSetRow(foe: Foe, value: String, onOpen: () -> Unit, onUndo: ()
 }
 
 /**
- * The conditions as one sideways line of chips at the end, each for both sides: Critical hit, Helping Hand (Doubles), Weather and Terrain
- * (each opens its list; "Turn 1" is what the abilities set), Trick Room, Reflect and Light Screen. A change works the numbers out again.
+ * The conditions in one labelled line of chips, each for both sides: Critical hit, Helping Hand (Doubles), Weather and Terrain (each
+ * opens its list; "Turn 1" is what the abilities set), Trick Room, Reflect and Light Screen. As many as fit show, the ones on first,
+ * then "+N ▾" opens all of them in a pop-up (owner, 2026-12-26: never sideways scrolling). A change works the numbers out again.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConditionChips(now: Conditions, field: Field, doubles: Boolean, setters: String?, onChange: (Conditions) -> Unit, onOpen: (DamageSheet) -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Eyebrow("Conditions")
+    Column {
         val weather = if (field.weather == Weather.NONE) "Weather" else enumLabel(field.weather)
         val terrain = if (field.terrain == Terrain.NONE) "Terrain" else "${enumLabel(field.terrain)} Terrain"
-        val labels = listOfNotNull(CRIT, HELPING_HAND.takeIf { doubles }, weather, terrain, TRICK_ROOM, REFLECT, LIGHT_SCREEN)
-        // One line that scrolls sideways, never a three-line wrap of chips (owner rule, 2026-12-26).
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            LabelGroup(labels) {
-                SmallFilterChip(CRIT, now.crit, { onChange(now.copy(crit = !now.crit)) }, leading = { FieldIcon(FieldIcons.crit) })
-                if (doubles) SmallFilterChip(HELPING_HAND, now.helpingHand, { onChange(now.copy(helpingHand = !now.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) })
-                SmallFilterChip(
-                    weather, field.weather != Weather.NONE, { onOpen(DamageSheet.WEATHER) }, role = Role.Button,
-                    leading = FieldIcons.of(field.weather)?.let { i -> { FieldIcon(i) } },
-                )
-                SmallFilterChip(
-                    terrain, field.terrain != Terrain.NONE, { onOpen(DamageSheet.TERRAIN) }, role = Role.Button,
-                    leading = FieldIcons.of(field.terrain)?.let { i -> { FieldIcon(i) } },
-                )
-                SmallFilterChip(TRICK_ROOM, now.trickRoom, { onChange(now.copy(trickRoom = !now.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) })
-                SmallFilterChip(REFLECT, now.reflect, { onChange(now.copy(reflect = !now.reflect)) }, leading = { FieldIcon(FieldIcons.reflect) })
-                SmallFilterChip(LIGHT_SCREEN, now.lightScreen, { onChange(now.copy(lightScreen = !now.lightScreen)) }, leading = { FieldIcon(FieldIcons.lightScreen) })
-            }
-        }
+        val options = listOfNotNull(
+            FilterOption(CRIT, now.crit, { onChange(now.copy(crit = !now.crit)) }, leading = { FieldIcon(FieldIcons.crit) }),
+            if (doubles) FilterOption(HELPING_HAND, now.helpingHand, { onChange(now.copy(helpingHand = !now.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) }) else null,
+            FilterOption(weather, field.weather != Weather.NONE, { onOpen(DamageSheet.WEATHER) }, leading = FieldIcons.of(field.weather)?.let { i -> { FieldIcon(i) } }, role = Role.Button),
+            FilterOption(terrain, field.terrain != Terrain.NONE, { onOpen(DamageSheet.TERRAIN) }, leading = FieldIcons.of(field.terrain)?.let { i -> { FieldIcon(i) } }, role = Role.Button),
+            FilterOption(TRICK_ROOM, now.trickRoom, { onChange(now.copy(trickRoom = !now.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) }),
+            FilterOption(REFLECT, now.reflect, { onChange(now.copy(reflect = !now.reflect)) }, leading = { FieldIcon(FieldIcons.reflect) }),
+            FilterOption(LIGHT_SCREEN, now.lightScreen, { onChange(now.copy(lightScreen = !now.lightScreen)) }, leading = { FieldIcon(FieldIcons.lightScreen) }),
+        )
+        LabelGroup(options.map { it.label }) { CompactFilterRow(CONDITIONS, options) }
         setters?.let { Text("$it.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
+
+internal const val CONDITIONS = "Conditions"
 
 private const val CRIT = "Critical hit"
 private const val HELPING_HAND = "Helping Hand"

@@ -37,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -107,6 +106,8 @@ import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.previewTeamData
 import kotlinx.coroutines.launch
 import app.pokihelp.feature.dex.MoveSheet as FullMoveSheet
+import app.pokihelp.core.designsystem.components.FilterOption
+import androidx.compose.runtime.setValue
 
 private val moveFiltersSaver = listSaver<MoveFilters, String>(
     save = { listOf(it.category.orEmpty(), it.target?.name.orEmpty(), it.types.joinToString(","), it.marks.joinToString(",") { m -> m.name }, it.tag?.name.orEmpty()) },
@@ -268,7 +269,7 @@ internal val MOVE_FILTER_ROWS = listOf("Category", "Target", "Type", "More")
 
 /**
  * The inline filter panel (owner rule, 2026-12-26: no wasted space): four one-line rows of small chips, each with its short label at
- * the start and scrolling sideways, never wrapped. Category and Target are one choice each, Type and the marks several; the tags
+ * the start, as many chips as fit and then "+N ▾" for a pop-up with the rest, never wrapped or scrolled sideways. Category and Target are one choice each, Type and the marks several; the tags
  * (Contact, Sound, Spread …) end the More row, one at a time. Nothing picked in a row means all of it; a tap on a picked chip clears
  * it. "Clear" is by the Filters button. Every change filters the list under it at once.
  */
@@ -280,30 +281,31 @@ private fun MoveFilterPanel(
     val w = filterLabelWidth(MOVE_FILTER_ROWS)
     Column(Modifier.fillMaxWidth()) {
         LabelGroup(pixel = false) {
-            CompactFilterRow(MOVE_FILTER_ROWS[0], labelWidth = w, single = true) {
-                MOVE_CATEGORIES.forEach { c ->
-                    SmallFilterChip(c, f.category == c, { onChange(f.copy(category = if (f.category == c) null else c)) }, leading = { MoveCategorySymbol(c, nameOnLongPress = false) }, role = Role.RadioButton)
-                }
-            }
-            CompactFilterRow(MOVE_FILTER_ROWS[1], labelWidth = w, single = true) {
-                targets.forEach { tg -> SmallFilterChip(tg.label, f.target == tg, { onChange(f.copy(target = if (f.target == tg) null else tg)) }, role = Role.RadioButton) }
-            }
+            CompactFilterRow(
+                MOVE_FILTER_ROWS[0],
+                MOVE_CATEGORIES.map { c ->
+                    FilterOption(c, f.category == c, { onChange(f.copy(category = if (f.category == c) null else c)) }, leading = { MoveCategorySymbol(c, nameOnLongPress = false) })
+                },
+                labelWidth = w, single = true,
+            )
+            CompactFilterRow(
+                MOVE_FILTER_ROWS[1], targets.map { tg -> FilterOption(tg.label, f.target == tg, { onChange(f.copy(target = if (f.target == tg) null else tg)) }) },
+                labelWidth = w, single = true,
+            )
         }
         if (types.size > 1) LabelGroup(types) {
-            CompactFilterRow(MOVE_FILTER_ROWS[2], labelWidth = w) {
-                types.forEach { type ->
-                    SmallFilterChip(type, type in f.types, { onChange(f.copy(types = f.types.flip(type))) }, leading = { TypeIcon(type, size = 14.dp, nameOnLongPress = false) })
-                }
-            }
+            CompactFilterRow(
+                MOVE_FILTER_ROWS[2],
+                types.map { type -> FilterOption(type, type in f.types, { onChange(f.copy(types = f.types.flip(type))) }, leading = { TypeIcon(type, size = 14.dp, nameOnLongPress = false) }) },
+                labelWidth = w, onClear = { onChange(f.copy(types = emptySet())) },
+            )
         }
         LabelGroup(pixel = false) {
-            CompactFilterRow(MOVE_FILTER_ROWS[3], labelWidth = w) {
-                marks.forEach { m ->
-                    val say = if (m == MoveMark.BOOSTED) AbilityEffects.names[ctx.abilityId]?.let { "Boosted by $it" } else m.spoken.takeIf { it != m.label }
-                    SmallFilterChip(m.label, m in f.marks, { onChange(f.copy(marks = f.marks.flip(m))) }, spoken = say)
-                }
-                tags.forEach { tag -> SmallFilterChip(tag.label, f.tag == tag, { onChange(f.copy(tag = if (f.tag == tag) null else tag)) }) }
-            }
+            val more = marks.map { m ->
+                val say = if (m == MoveMark.BOOSTED) AbilityEffects.names[ctx.abilityId]?.let { "Boosted by $it" } else m.spoken.takeIf { it != m.label }
+                FilterOption(m.label, m in f.marks, { onChange(f.copy(marks = f.marks.flip(m))) }, spoken = say)
+            } + tags.map { tag -> FilterOption(tag.label, f.tag == tag, { onChange(f.copy(tag = if (f.tag == tag) null else tag)) }) }
+            CompactFilterRow(MOVE_FILTER_ROWS[3], more, labelWidth = w, onClear = { onChange(f.copy(marks = emptySet(), tag = null)) })
         }
     }
 }

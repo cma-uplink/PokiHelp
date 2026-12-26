@@ -1,5 +1,10 @@
 package app.pokihelp.screenshots
 
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.OptionsDialogBody
+import app.pokihelp.core.designsystem.components.PixelDialogSurface
 import app.pokihelp.feature.calc.CalcActions
 import app.pokihelp.feature.calc.FieldPanel
 import app.pokihelp.feature.calc.previewCalcState
@@ -27,6 +32,14 @@ class CompactPanelsScreenshotTest(look: Look) : ScreenshotTest(look) {
             ),
             {}, title = "Sort",
         )
+    }
+
+    /** A row's "+N ▾" pop-up in the middle of the screen: every Type, two picked, "Clear" and "Done". */
+    @Test fun filterOptions() = snap("filter_options") {
+        val types = listOf("Normal", "Fire", "Water", "Grass", "Electric", "Ice", "Fighting", "Poison", "Ground", "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy")
+        PixelDialogSurface {
+            OptionsDialogBody("Type", types.map { t -> FilterOption(t, t == "Ground" || t == "Fairy", {}, leading = { TypeIcon(t, size = 14.dp, nameOnLongPress = false) }) }, false, {}, onClear = {})
+        }
     }
 
     /** The battle tracker's Field sheet with nothing on yet. */

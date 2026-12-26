@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.SmallChipIcon
-import app.pokihelp.core.designsystem.components.SmallFilterChip
 import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.filterLabelWidth
 import androidx.compose.ui.semantics.contentDescription
@@ -32,13 +31,11 @@ import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -49,6 +46,9 @@ import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.FilterOption
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * The Field section ([CalcSection]): its label row is the 48dp toggle, with the summary and the chevron in the label's trailing.
@@ -88,47 +88,65 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
             }
         }
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-            // Owner rule (no wasted space): one labelled line of small chips per group, scrolling sideways, never wrapped; "Clear"
+            // Owner rule (no wasted space): one labelled line of small chips per group, "+N" for the rest, never wrapped; "Clear"
             // is in the header. Weather and terrain: nothing picked is none, and a tap on the picked one clears it.
             Column {
                 val w = filterLabelWidth(FIELD_ROWS)
                 ChoiceChips(FIELD_ROWS[0], Weather.entries.filter { it != Weather.NONE }, field.weather, Weather.NONE, w, FieldIcons::of) { actions.onField(field.copy(weather = it)) }
                 ChoiceChips(FIELD_ROWS[1], Terrain.entries.filter { it != Terrain.NONE }, field.terrain, Terrain.NONE, w, FieldIcons::of) { actions.onField(field.copy(terrain = it)) }
                 LabelGroup(listOf("Reflect", "Light Screen", "Aurora Veil")) {
-                    CompactFilterRow(FIELD_ROWS[2], labelWidth = w) {
-                        ToggleChip("Reflect", FieldIcons.reflect, field.reflect) { actions.onField(field.copy(reflect = it)) }
-                        ToggleChip("Light Screen", FieldIcons.lightScreen, field.lightScreen) { actions.onField(field.copy(lightScreen = it)) }
-                        ToggleChip("Aurora Veil", FieldIcons.auroraVeil, field.auroraVeil) { actions.onField(field.copy(auroraVeil = it)) }
-                    }
+                    CompactFilterRow(
+                        FIELD_ROWS[2],
+                        listOf(
+                            toggle("Reflect", FieldIcons.reflect, field.reflect) { actions.onField(field.copy(reflect = it)) },
+                            toggle("Light Screen", FieldIcons.lightScreen, field.lightScreen) { actions.onField(field.copy(lightScreen = it)) },
+                            toggle("Aurora Veil", FieldIcons.auroraVeil, field.auroraVeil) { actions.onField(field.copy(auroraVeil = it)) },
+                        ),
+                        labelWidth = w, onClear = { actions.onField(field.copy(reflect = false, lightScreen = false, auroraVeil = false)) },
+                    )
                 }
                 // Doubles only: in Singles the only abilities in play are the two Pokémon's own, which already count.
                 if (field.doubles) {
                     LabelGroup(listOf("Helping Hand") + ALLY_ABILITIES.map { it.second }) {
-                        CompactFilterRow(FIELD_ROWS[3], labelWidth = w) {
-                            ToggleChip("Helping Hand", FieldIcons.helpingHand, field.helpingHand) { actions.onField(field.copy(helpingHand = it)) }
-                            ALLY_ABILITIES.forEach { (id, name) -> ToggleChip(name, FieldIcons.ability(id), id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
-                        }
+                        CompactFilterRow(
+                            FIELD_ROWS[3],
+                            listOf(toggle("Helping Hand", FieldIcons.helpingHand, field.helpingHand) { actions.onField(field.copy(helpingHand = it)) }) +
+                                ALLY_ABILITIES.map { (id, name) -> toggle(name, FieldIcons.ability(id), id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } },
+                            labelWidth = w,
+                            onClear = { actions.onField(ALLY_ABILITIES.fold(field.copy(helpingHand = false)) { f, (id, _) -> withFieldAbility(f, id, false) }) },
+                        )
                     }
                     LabelGroup(listOf("Friend Guard", GUARD_ABILITIES.first().second)) {
-                        CompactFilterRow(FIELD_ROWS[4], labelWidth = w) {
-                            ToggleChip("Friend Guard", FieldIcons.friendGuard, field.friendGuard) { actions.onField(field.copy(friendGuard = it)) }
-                            // Armor Tail: priority moves into the defender fail (the result says so).
-                            GUARD_ABILITIES.first().let { (id, name) -> ToggleChip(name, null, id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
-                        }
+                        val (guardId, guardName) = GUARD_ABILITIES.first()
+                        CompactFilterRow(
+                            FIELD_ROWS[4],
+                            listOf(
+                                toggle("Friend Guard", FieldIcons.friendGuard, field.friendGuard) { actions.onField(field.copy(friendGuard = it)) },
+                                // Armor Tail: priority moves into the defender fail (the result says so).
+                                toggle(guardName, null, guardId in field.fieldAbilities) { actions.onField(withFieldAbility(field, guardId, it)) },
+                            ),
+                            labelWidth = w, onClear = { actions.onField(withFieldAbility(field.copy(friendGuard = false), guardId, false)) },
+                        )
                     }
                     LabelGroup(FIELD_WIDE_ABILITIES.map { it.second }) {
-                        CompactFilterRow(FIELD_ROWS[5], labelWidth = w) {
-                            FIELD_WIDE_ABILITIES.forEach { (id, name) -> ToggleChip(name, FieldIcons.ability(id), id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
-                        }
+                        CompactFilterRow(
+                            FIELD_ROWS[5],
+                            FIELD_WIDE_ABILITIES.map { (id, name) -> toggle(name, FieldIcons.ability(id), id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } },
+                            labelWidth = w, onClear = { actions.onField(FIELD_WIDE_ABILITIES.fold(field) { f, (id, _) -> withFieldAbility(f, id, false) }) },
+                        )
                     }
                 }
                 // Crit, Tailwind and Trick Room: on/off chips in one line (were three switch rows with always-open help).
                 LabelGroup(listOf("Critical hit", "Tailwind", "Trick Room")) {
-                    CompactFilterRow(FIELD_ROWS[6], labelWidth = w) {
-                        ToggleChip("Critical hit", FieldIcons.crit, field.crit) { actions.onField(field.copy(crit = it)) }
-                        ToggleChip("Tailwind", FieldIcons.tailwind, inputs.tailwind, spoken = "Tailwind, attacker's side doubles its Speed", onToggle = actions::onTailwind)
-                        ToggleChip("Trick Room", FieldIcons.trickRoom, inputs.trickRoom, spoken = "Trick Room, slower Pokémon move first", onToggle = actions::onTrickRoom)
-                    }
+                    CompactFilterRow(
+                        FIELD_ROWS[6],
+                        listOf(
+                            toggle("Critical hit", FieldIcons.crit, field.crit) { actions.onField(field.copy(crit = it)) },
+                            toggle("Tailwind", FieldIcons.tailwind, inputs.tailwind, spoken = "Tailwind, attacker's side doubles its Speed", onToggle = actions::onTailwind),
+                            toggle("Trick Room", FieldIcons.trickRoom, inputs.trickRoom, spoken = "Trick Room, slower Pokémon move first", onToggle = actions::onTrickRoom),
+                        ),
+                        labelWidth = w,
+                    )
                 }
             }
         }
@@ -144,13 +162,13 @@ internal val FIELD_ROWS = listOf("Weather", "Terrain", "Screens", "Attacker's al
 @Composable
 private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected: T, none: T, labelWidth: Dp, icon: (T) -> ImageVector?, onSelect: (T) -> Unit) {
     LabelGroup(options.map { enumLabel(it) }) {
-        CompactFilterRow(title, labelWidth = labelWidth, single = true) {
-            options.forEach { o -> SmallFilterChip(enumLabel(o), o == selected, { onSelect(if (o == selected) none else o) }, leading = icon(o)?.let { { FieldIcon(it, size = SmallChipIcon) } }, role = Role.RadioButton) }
-        }
+        CompactFilterRow(
+            title, options.map { o -> FilterOption(enumLabel(o), o == selected, { onSelect(if (o == selected) none else o) }, leading = icon(o)?.let { { FieldIcon(it, size = SmallChipIcon) } }) },
+            labelWidth = labelWidth, single = true,
+        )
     }
 }
 
-@Composable
-private fun ToggleChip(text: String, icon: ImageVector?, selected: Boolean, spoken: String? = null, onToggle: (Boolean) -> Unit) {
-    SmallFilterChip(text, selected, { onToggle(!selected) }, leading = icon?.let { { FieldIcon(it, size = SmallChipIcon) } }, spoken = spoken)
-}
+/** An on/off option of a Field row: a tap flips it. */
+private fun toggle(text: String, icon: ImageVector?, selected: Boolean, spoken: String? = null, onToggle: (Boolean) -> Unit) =
+    FilterOption(text, selected, { onToggle(!selected) }, leading = icon?.let { { FieldIcon(it, size = SmallChipIcon) } }, spoken = spoken)
