@@ -21,6 +21,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -115,6 +116,8 @@ fun HomeScreen(
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val page by vm.page.collectAsStateWithLifecycle()
+    // Start-up measure: the app counts as fully drawn once Home's first page replaces its skeleton (Android's TTFD).
+    ReportDrawnWhen { page != null }
     val writing by vm.writing.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
