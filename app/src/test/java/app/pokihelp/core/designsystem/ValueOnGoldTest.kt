@@ -14,7 +14,8 @@ class ValueOnGoldTest {
 
     @Test fun selectedPickerRowsUseIt() {
         fun src(f: String) = File("src/main/java/app/pokihelp/feature/teams/page/$f").readText()
-        assertTrue("valueInk(onGold = slot.ability == a.id)" in src("AbilityCards.kt"))
+        // The ability cards never fill with gold (A1: an ink edge marks the chosen one), so their share keeps the plain teal.
+        assertTrue("valueInk(" !in src("AbilityCards.kt"))
         assertTrue("valueInk(onGold = item.id == current)" in src("ItemPicker.kt"))
         assertTrue("valueInk(onGold = selected)" in src("NaturePicker.kt"))
     }
