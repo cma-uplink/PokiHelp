@@ -3,6 +3,11 @@ package app.pokihelp.feature.teams.brainui
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.SlabDepth
+import app.pokihelp.core.designsystem.pixelSurface
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,8 +90,18 @@ fun ActionRow(
 /** Rows whose title is a sprite and a name keep the button beside it only from this width (x font scale) up. */
 val WIDE_ACTION_ROW = 330.dp
 
+/** UI wave A7/B31: a plain muted tag, words in a thin outline and no dot (the old "● Not owned" read as a radio button). */
 @Composable
-fun NotOwnedTag(modifier: Modifier = Modifier) = StatusBadge("Not owned", PixelIcons.info, StatusTone.NEUTRAL, modifier)
+fun NotOwnedTag(modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        modifier.heightIn(min = 24.dp).pixelSurface(shape = PixelShapes.c2, fill = MaterialTheme.pokiColors.cardFill, borderColor = c.outlineVariant, depth = SlabDepth.None)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(NOT_OWNED, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false) }
+}
+
+const val NOT_OWNED = "Not owned"
 
 @Composable
 /** [label]: what the numbers beside it come from; by default the brain's meta teams ("Sample" or "Tournament"). */
