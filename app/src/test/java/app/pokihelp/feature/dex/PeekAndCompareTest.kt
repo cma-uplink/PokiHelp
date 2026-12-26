@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -115,6 +116,25 @@ class PeekAndCompareTest {
         assertTrue(compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty())
     }
 
+    /** Wave 3 follow-up: a list row is one TalkBack node that reads the name first, then the number and the types. */
+    @Test fun aListRowReadsItsNameFirst() {
+        show { PokemonListRow(445, "Garchomp", listOf("Dragon", "Ground"), "garchomp", onClick = {}) }
+        val node = compose.onNode(hasClickAction()).fetchSemanticsNode()
+        val texts = node.config[SemanticsProperties.Text].map { it.text }
+        // TalkBack joins them: "Garchomp, number 445, Dragon and Ground".
+        assertEquals(listOf("Garchomp", "number 445", "Dragon and Ground"), texts.take(3))
+        assertFalse(texts.toString(), texts.any { it == "445" }) // the number is spoken once, after the name
+        assertEquals("Garchomp, shiny, number 445, Dragon and Ground", rowSpokenLabelForTest("Garchomp", 445, listOf("Dragon", "Ground"), shiny = true))
+    }
+
+    @Test fun compareSearchRowsReadTheirNames() {
+        show { CompareScreen(RealData.data, "garchomp", null) }
+        compose.onNode(hasSetTextAction()).performTextInput("dragonite")
+        compose.waitForIdle()
+        val row = compose.onNode(hasClickAction() and hasText("Dragonite")).fetchSemanticsNode()
+        assertEquals(listOf("Dragonite", "number 149", "Dragon and Flying"), row.config[SemanticsProperties.Text].map { it.text }.take(3))
+    }
+
     @Test fun peekButtonsStackOnAPhone() {
         // 360 dp less the sheet's padding at 1×: three full labels don't fit one row, so Add to team goes above the other two.
         assertFalse(peekButtonsOneRow(328f, listOf(70f, 62f, 52f)))
@@ -123,4 +143,7 @@ class PeekAndCompareTest {
     }
 
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertExistsCompat() { assertExists() }
+
+    private fun rowSpokenLabelForTest(name: String, number: Int, types: List<String>, shiny: Boolean) =
+        app.pokihelp.core.designsystem.components.rowSpokenLabel(name, number, types, shiny)
 }

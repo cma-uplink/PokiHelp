@@ -96,7 +96,7 @@ private fun nameLine(slots: List<List<Measurable>>, f: RowFit, colW: Int, maxH: 
     val symbols = if (f.symbolsBelow) null else slots[SYMBOLS].single().measure(Constraints(0, run.room, 0, maxH)).also { run.add(it.width) }
     val sizes = slots[NAMES]
     val name = sizes[f.style.coerceIn(sizes.indices)].measure(Constraints(0, (colW - run.fixed).coerceAtLeast(0), 0, maxH))
-    val spoken = slots[NAME_SPOKEN].single().measure(Constraints.fixed(0, 0))
+    val spoken = slots[NAME_SPOKEN].single().measure(Constraints.fixed(name.width, name.height)) // the name's own box: a 0×0 node can drop out of the accessibility tree
     val width = (run.fixed + name.width.coerceIn(0, maxOf(0, colW - run.fixed))).coerceAtLeast(0)
     val height = maxOf(number.height, name.height, symbols?.height ?: 0)
     val xs = spacedPositions(listOfNotNull(number.width, name.width, symbols?.width), gap, width)
