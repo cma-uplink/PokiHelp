@@ -98,13 +98,15 @@ private fun dayText(ms: Long): String = dateText(Instant.ofEpochMilli(ms).atOffs
 
 /**
  * The live ladder for one format: Live when fetched under a day ago, Saved when older but built under 7 days ago (still shown),
- * Too old past that, Not loaded when nothing is cached. Ranks only: the line never offers a share.
+ * Too old past that, Not loaded when nothing is cached. Ranks only: the line never offers a share. [selected]: the app's format.
+ * The app fetches only the selected format's ladder (on each start and when the format changes), so the other one says when
+ * it loads.
  */
-fun liveRankingsStatus(formatName: String, info: LiveCacheInfo?, now: Long): SourceStatus {
+fun liveRankingsStatus(formatName: String, info: LiveCacheInfo?, now: Long, selected: Boolean = true): SourceStatus {
     val title = "Live rankings · $formatName"
     val fetched = info?.rankingsFetchedAt
     val built = info?.rankingsBuiltAt
-    if (info == null || fetched == null) return SourceStatus(title, SourceState.NONE, listOf("Nothing fetched yet. The Smogon file is shown until it arrives."))
+    if (info == null || fetched == null) return SourceStatus(title, SourceState.NONE, if (selected) listOf("Nothing fetched yet. The Smogon file is shown until it arrives.") else notChosenLines(formatName))
     val fetchedLine = "Fetched ${ageText(fetched, now)}"
     if (built == null || now - built !in -HOUR_MS until LIVE_USABLE_MS) {
         return SourceStatus(title, SourceState.OLD, listOfNotNull(built?.let { "Built ${dayText(it)}, over 7 days ago" } ?: "The saved copy can't be read", fetchedLine, "The Smogon file is shown instead."))
@@ -112,6 +114,10 @@ fun liveRankingsStatus(formatName: String, info: LiveCacheInfo?, now: Long): Sou
     val state = if (now - fetched in 0 until LIVE_FRESH_MS) SourceState.LIVE else SourceState.SAVED
     return SourceStatus(title, state, listOf("Built ${dayText(built)} · $fetchedLine", "Ranks only, no usage percentages"))
 }
+
+/** Why the other format's ladder is not loaded, and when it is. */
+internal fun notChosenLines(formatName: String) =
+    listOf("Loads when you choose $formatName as the format, or now with Try again.", "Until then $formatName uses the Smogon file.")
 
 /** The live sets cache for one format: each species' sets are fetched when a screen opens it, kept a day. */
 fun liveSetsStatus(formatName: String, info: LiveCacheInfo?, now: Long): SourceStatus {
