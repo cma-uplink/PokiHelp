@@ -112,9 +112,9 @@ fun DetailScreen(
                     container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId),
                     liveDetails = container.meta::liveDetails,
                     shinySpecies = container.preferences.shinySpecies, setShiny = container.preferences::setShinySpecies,
-                    // Item 26: opens on the tab last picked unless one was asked for; item 34: the open tab survives process death.
-                    saved = createSavedStateHandle(), rememberedTab = detailTabOf(container.preferences.detailTabNow()),
-                    lastTab = container.preferences.detailTab.map(::detailTabOf), saveLastTab = { container.preferences.setDetailTab(it.name) },
+                    // Opens on Stats unless a tab was asked for (owner 2026-12-26: the remembered last tab felt strange); item 34: the open
+                    // tab survives process death.
+                    saved = createSavedStateHandle(),
                 )
             }
         },

@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -124,8 +125,14 @@ class DetailTabMemoryTest {
         assertNull(p.detailTabNow())
         p.detailTab.first()
         assertEquals("USAGE", p.detailTabNow())
-        // The container reads it at start, so even the first Pokémon page of a run opens on it.
-        val container = java.io.File("src/main/java/app/pokihelp/AppContainer.kt").readText()
-        assertTrue(container.contains("preferences.detailTab.first()"))
+    }
+
+    @Test fun thePokemonPageOpensOnStatsNotTheLastTabPicked() {
+        // Owner 2026-12-26: opening a Pokémon from the Dex must land on Stats; only an asked-for tab or a restored page differs.
+        val screen = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText()
+        assertFalse(screen.contains("rememberedTab ="))
+        assertFalse(screen.contains("lastTab ="))
+        assertFalse(screen.contains("setDetailTab"))
+        assertEquals(DetailTab.STATS, vm().state.value.inputs.tab)
     }
 }

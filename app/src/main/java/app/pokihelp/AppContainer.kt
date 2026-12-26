@@ -185,8 +185,6 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO) { atBackgroundPriority { meta.load() }; meta.checkForUpdate() }
         // Home's pick-up row reads the battle tracker's store: read now, beside the game data, so it is in memory by Home's first page.
         appScope.launch(Dispatchers.IO) { runCatching { TrackerStore(appContext.trackerDataStore).session.first() } }
-        // The Pokémon page's remembered tab, read once now so even the first page of a run opens on it (Preferences.detailTabNow).
-        appScope.launch(Dispatchers.IO) { runCatching { preferences.detailTab.first() } }
         // Live rankings for the selected format only, each time the app comes on screen and when the toggle changes (a day apart at most).
         val liveQuiet = CoroutineExceptionHandler { _, e -> Log.w("Meta", "Live ladder data stopped until the next start", e) }
         appScope.launch(Dispatchers.IO + liveQuiet) {
