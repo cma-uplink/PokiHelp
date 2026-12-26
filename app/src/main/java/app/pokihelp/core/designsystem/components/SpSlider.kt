@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -27,7 +29,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,9 +47,11 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import kotlin.math.roundToInt
 
@@ -58,11 +65,26 @@ internal fun spTyped(text: String, max: Int): Int? = text.filter(Char::isDigit).
 /**
  * Stat Points for one stat: label, 0..[max] slider, value box, on one 48dp row. The caller enforces the total budget.
  * The box takes a typed number too: tap it, type, Done (the slider and the box show what the caller kept).
+ *
+ * [compact] (the slot editor's Stat Points): no visible label (the row it edits shows the stat, and [label] is still what
+ * TalkBack says), − and + steps of 1 around the slim slider, and a 56x36 box. [canRaise] false greys + when the caller's
+ * total budget has no room left.
  */
 @Composable
-fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier, max: Int = 32, height: Dp = 48.dp) {
-    val c = MaterialTheme.colorScheme
+fun SpSlider(
+    label: String, value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier, max: Int = 32, height: Dp = 48.dp,
+    compact: Boolean = false, canRaise: Boolean = true,
+) {
     val ext = MaterialTheme.pokiColors
+    if (compact) {
+        Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            SpStep(false, "Lower $label", value > 0) { onValueChange(value - 1) }
+            PixelSlider(value, onValueChange, max, label, "$value of $max SP", Modifier.weight(1f), height, fill = ext.success, slim = true)
+            SpStep(true, "Raise $label", value < max && canRaise) { onValueChange(value + 1) }
+            SpNumberBox(label, value, max, onValueChange, boxWidth = 56.dp, boxHeight = 36.dp)
+        }
+        return
+    }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body)
         PixelSlider(value, onValueChange, max, label, "$value of $max SP", Modifier.weight(1f), height, fill = ext.success) // green, as Stat Points are on the stat bars
@@ -70,9 +92,28 @@ fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: 
     }
 }
 
+/** A bare − or + step: a 48dp target with a 10dp ink glyph (38% when it can't step), one Step haptic per press. */
+@Composable
+private fun SpStep(plus: Boolean, spoken: String, enabled: Boolean, onStep: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface.let { if (enabled) it else it.copy(alpha = 0.38f) }
+    Box(
+        Modifier.size(48.dp)
+            .pixelClickable(enabled = enabled, role = Role.Button, feedback = Feedback.Step, onClick = onStep)
+            .semantics { contentDescription = spoken },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(10.dp)) {
+            val bar = kotlin.math.round(2.dp.toPx()).coerceAtLeast(1f)
+            val mid = kotlin.math.round((size.height - bar) / 2f)
+            drawRect(ink, Offset(0f, mid), Size(size.width, bar))
+            if (plus) drawRect(ink, Offset(kotlin.math.round((size.width - bar) / 2f), 0f), Size(bar, size.height))
+        }
+    }
+}
+
 /** The boxed number: 48dp to tap, selects all on focus so typing replaces it, tabular so the row does not shift. */
 @Composable
-private fun SpNumberBox(label: String, value: Int, max: Int, onValueChange: (Int) -> Unit) {
+private fun SpNumberBox(label: String, value: Int, max: Int, onValueChange: (Int) -> Unit, boxWidth: Dp = 40.dp, boxHeight: Dp = 32.dp) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     val focus = remember { FocusRequester() }
@@ -86,7 +127,7 @@ private fun SpNumberBox(label: String, value: Int, max: Int, onValueChange: (Int
         Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).pointerInput(focus) { detectTapGestures { focus.requestFocus() } },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.widthIn(min = 40.dp).heightIn(min = 32.dp).pixelSurface(
+        Box(Modifier.widthIn(min = boxWidth).heightIn(min = boxHeight).pixelSurface(
             shape = PixelShapes.c4, fill = ext.cardFill, borderColor = if (focused) c.primary else c.outline, depth = depthForShadow(0.dp),
         ), contentAlignment = Alignment.Center) {
             BasicTextField(
@@ -98,7 +139,7 @@ private fun SpNumberBox(label: String, value: Int, max: Int, onValueChange: (Int
                     field = if (n != null && n.toString() != digits) TextFieldValue(n.toString(), TextRange(n.toString().length)) else new.copy(text = digits)
                     if (n != null && n != value) onValueChange(n)
                 },
-                Modifier.widthIn(min = 28.dp, max = 44.dp).padding(horizontal = 6.dp).focusRequester(focus)
+                Modifier.widthIn(min = 28.dp, max = maxOf(44.dp, boxWidth - 12.dp)).padding(horizontal = 6.dp).focusRequester(focus)
                     .onFocusChanged { f ->
                         if (f.isFocused && !focused) field = field.copy(selection = TextRange(0, field.text.length))
                         focused = f.isFocused
@@ -118,6 +159,7 @@ private fun SpNumberBox(label: String, value: Int, max: Int, onValueChange: (Int
 internal fun SpSliderSamples() = Column(Modifier.padding(16.dp)) {
     SpSlider("Atk", 20, {})
     SpSlider("HP", 0, {})
+    SpSlider("Spe SP", 12, {}, compact = true)
 }
 
 @Preview(showBackground = true) @Composable private fun SpSliderLight() = PokiHelpTheme(darkTheme = false) { Surface { SpSliderSamples() } }
