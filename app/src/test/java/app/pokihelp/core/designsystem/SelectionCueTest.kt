@@ -23,9 +23,13 @@ class SelectionCueTest {
         assertTrue(Regex("""\boutlineVariant\b""").containsMatchIn(read("feature/home/HomeBand.kt"))) // the allowed band is still the one place
     }
 
-    @Test fun selectedSegmentHasATwoDpEdge() {
-        assertTrue("SelectedEdge(PixelShapes.c4)" in read("core/designsystem/components/SegmentedControl.kt"))
-        assertTrue("SelectedEdge(PixelShapes.c4)" in read("core/designsystem/components/PixelFilterChip.kt"))
+    /** UI audit A1: a selected segment or chip is the selection ink with the corner notch, never gold alone. */
+    @Test fun selectedSegmentAndChipCarryTheNotch() {
+        for (f in listOf("SegmentedControl.kt", "PixelFilterChip.kt", "PixelButton.kt", "TypePickerSheet.kt", "NatureGrid.kt")) {
+            val s = read("core/designsystem/components/$f")
+            assertTrue("$f draws the notch", "SelectedNotch(" in s)
+            assertTrue("$f uses the selection look", "selection" in s)
+        }
     }
 
     /** 26dp track - 2 x (1dp outline + 3dp gap) = the 18dp knob. */

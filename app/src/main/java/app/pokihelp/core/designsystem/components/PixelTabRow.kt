@@ -54,6 +54,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import kotlin.math.round
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.selectFeedback
+import app.pokihelp.core.designsystem.unselectedInk
 
 private val TAB_PAD = 16.dp
 /** The least padding beside a tab's word before the row has to scroll. */
@@ -78,7 +79,9 @@ internal fun squeezedTabs(availablePx: Float, textPx: List<Float>, minPadPx: Flo
 }
 
 /**
- * M3 tab row restyled: label-style words as written ([tabLabel]: Inter caps above 1.15x), a square 4dp gold block under the selected tab, a 1dp outlineVariant rule.
+ * M3 tab row restyled: the tag's words as written ([tabLabel]; the body face with tabular figures since UI audit A2), a square
+ * 4dp ink block under the selected tab (A1: gold is only the primary button), a 1dp outlineVariant rule. Selected words are the
+ * ink; unselected ones the ink at 70% ([unselectedInk], above 4.5:1).
  * The block moves at once (no wipe, no sliding indicator); screens fade their content in [PokiMotion.tabFadeMs].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,12 +95,12 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
             val on = i == selected
             Tab(
                 selected = on, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }, modifier = Modifier.height(48.dp),
-                selectedContentColor = c.onSurface, unselectedContentColor = c.onSurfaceVariant,
+                selectedContentColor = c.onSurface, unselectedContentColor = unselectedInk(c.onSurface, c.background),
             ) {
                 // Underline is drawn, not a child: a fillMaxWidth child collapses in the scrollable row (unbounded width).
                 Box(Modifier.height(48.dp).drawBehind {
                     val h = round(4.dp.toPx())
-                    if (on) drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(size.width, h))
+                    if (on) drawRect(c.onSurface, Offset(0f, size.height - h), Size(size.width, h))
                 }) {
                     val (shown, style) = tabLabelNow(t, tabs)
                     PixelText(shown, Modifier.align(Alignment.Center).padding(vertical = 4.dp), style = style, spokenText = t)
@@ -138,12 +141,12 @@ private fun PixelTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
                     .selectable(on, role = Role.Tab, onClick = { selectFeedback(on)?.let(fire); onSelect(i) })
                     .drawBehind {
                         val h = round(4.dp.toPx())
-                        if (on) drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(size.width, h))
+                        if (on) drawRect(c.onSurface, Offset(0f, size.height - h), Size(size.width, h))
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 val (shown, style) = tabLabelNow(t, tabs)
-                PixelText(shown, style = style, color = if (on) c.onSurface else c.onSurfaceVariant, spokenText = t)
+                PixelText(shown, style = style, color = if (on) c.onSurface else unselectedInk(c.onSurface, c.background), spokenText = t)
             }
         }
     }
@@ -179,7 +182,7 @@ private fun ScrollingTabs(tabs: List<String>, naturalPx: List<Float>, selected: 
             }
             // Always 28dp wide, so the scroller's width never changes as the chevron comes and goes.
             Box(Modifier.size(28.dp, 48.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-                if (scroll.canScrollForward) PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
+                if (scroll.canScrollForward) PixelIcon(PixelIcons.chevronRight, null, tint = unselectedInk(c.onSurface, c.background))
             }
         }
         divider()

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
@@ -95,14 +96,16 @@ fun NatureGrid(current: Nature, onPick: (Nature) -> Unit, modifier: Modifier = M
                     PixelSurface(
                         Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = on; contentDescription = natureSpoken(n) },
                         shape = PixelShapes.c4,
-                        color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-                        contentColor = if (on) c.onPrimaryContainer else c.onSurface,
+                        // UI audit A1: the picked nature is the selection ink with its notch, not gold.
+                        color = if (on) MaterialTheme.selection.fill else MaterialTheme.pokiColors.raisedFill,
+                        contentColor = if (on) MaterialTheme.selection.content else c.onSurface,
                         shadow = if (on || !available) 0.dp else 2.dp,
                         onClick = { onPick(n) },
                         enabled = available,
                     ) {
                         // The cell's description already says the name: the visible text stays out of TalkBack.
                         FitText(n.displayName, t.body, Modifier.align(Alignment.Center).padding(horizontal = 2.dp).clearAndSetSemantics {}, fontWeight = if (on) FontWeight.Bold else null)
+                        if (on) SelectedNotch(inset = 2.dp)
                     }
                 }
             }

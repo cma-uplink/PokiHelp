@@ -27,6 +27,7 @@ import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.labelsFitPixel
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
 
 /** The face a chip group agreed on ([LabelGroup]); null outside one, where each chip decides by its own label. */
 val LocalLabelGroupPixel = compositionLocalOf<Boolean?> { null }
@@ -43,7 +44,9 @@ fun LabelGroup(labels: List<String>, content: @Composable () -> Unit) = LabelGro
 fun LabelGroup(pixel: Boolean, content: @Composable () -> Unit) = CompositionLocalProvider(LocalLabelGroupPixel provides pixel, content = content)
 
 /**
- * 40dp (Pro 28dp; taller when the label wraps) c4 chip, 2dp slab depth (Low); selected = gold with a 2dp ink edge.
+ * 40dp (Pro 28dp; taller when the label wraps) c4 chip, 2dp slab depth (Low). UI audit A1: selected = the selection ink with
+ * cream words and a corner notch ([SelectedNotch]); unselected = the cream raised fill with its border; gold is only the
+ * primary button. The label is the tag (the body face with tabular figures, A2).
  * [leading] (an icon, decorative) sits before the label; [opensList] ends it with a down chevron.
  */
 @Composable
@@ -54,14 +57,15 @@ fun PixelFilterChip(
     role: Role = Role.Checkbox, // Role.RadioButton for one choice of several
 ) {
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     PixelSurface(
         modifier.semantics { this.selected = selected }, shape = PixelShapes.c4,
-        color = if (selected) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-        contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
+        color = if (selected) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (selected) pick.content else c.onSurface,
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = role, tileHeight = LocalDenseTokens.current.chipTile,
         toggleState = if (role == Role.Checkbox) androidx.compose.ui.state.ToggleableState(selected) else null, feedback = Feedback.Select,
     ) {
-        if (selected) SelectedEdge(PixelShapes.c4)
+        if (selected && enabled) SelectedNotch(pick.notch)
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()

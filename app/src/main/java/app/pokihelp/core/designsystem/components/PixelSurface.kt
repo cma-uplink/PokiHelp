@@ -57,6 +57,7 @@ import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
 import app.pokihelp.core.designsystem.Feedback
@@ -118,7 +119,7 @@ fun PixelSurface(
 /**
  * c8 card (wardeko.css c8). Flat by default (1dp outlineVariant edge); tappable cards sit on the slab with an outline edge and,
  * with [chevron], a trailing chevron; a Hero card is flat with a [band]-coloured 5dp leading edge and content 18dp in.
- * Selected item cards get a 1dp primary border.
+ * Selected item cards get the ink border and the selection's corner notch (UI audit A1: no gold for selection).
  */
 @Composable
 fun PixelCard(
@@ -137,11 +138,12 @@ fun PixelCard(
     val look = cardLook(kind)
     val c = MaterialTheme.colorScheme
     val fill = if (color != Color.Unspecified) color else if (kind == CardKind.Hero) c.surfaceContainer else MaterialTheme.pokiColors.cardFill
-    val edge = if (selected) c.primary else if (kind == CardKind.Flat) c.outlineVariant else c.outline
+    val edge = if (selected) c.onSurface else if (kind == CardKind.Flat) c.outlineVariant else c.outline
     PixelSurface(
         modifier.fillMaxWidth(), shape = PixelShapes.c8, color = fill, contentColor = c.onSurface,
         border = edge, depth = look.depth, onClick = onClick,
     ) {
+        if (selected) SelectedNotch(c.onSurface)
         val banded = look.bandWidth > 0.dp && band != Color.Unspecified
         val bandMod = if (banded) {
             // Drawn from the leading edge so RTL mirrors it. Clipped to the card shape and inset by the ink border,

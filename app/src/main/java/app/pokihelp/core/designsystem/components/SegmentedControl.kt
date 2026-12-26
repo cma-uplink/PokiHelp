@@ -2,9 +2,7 @@ package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.disabledLook
-import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.labelsFitPixel
@@ -45,6 +43,7 @@ import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.selectFeedback
+import app.pokihelp.core.designsystem.selection
 
 private val TRACK_BORDER = PixelLines.outline
 private val TRACK_PADDING = 3.dp
@@ -83,8 +82,9 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
 
 /**
  * Segmented control: a 48dp (Pro 36dp) c6 track (1dp outline, raisedFill, 3dp inner padding, no slab) in a 48dp-tall row, so each
- * segment is a full 48dp target. The selected block is a raised gold c4 slab with a 2dp ink edge, so selection is never colour alone.
- * Disabled is the quiet tile, never faded. Labels (the pixel tag) step 13 -> 12 -> 11sp
+ * segment is a full 48dp target. The selected block (UI audit A1) is a flat c4 block in the selection ink with cream words and
+ * a corner notch ([SelectedNotch]), so selection is never colour alone; gold stays for the primary button.
+ * Disabled is the quiet tile, never faded. Labels (the tag, the body face since A2) step 13 -> 12 -> 11sp
  * to stay side by side; only when even 11sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
@@ -93,8 +93,8 @@ fun SegmentedControl(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    selectedContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
-    selectedContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedContainerColor: Color = MaterialTheme.selection.fill,
+    selectedContentColor: Color = MaterialTheme.selection.content,
     contentDescriptions: List<String>? = null,
     /** False keeps segments side by side at any width (labels may ellipsize; the full label stays in each segment's semantics). For fixed-height bars. */
     allowStack: Boolean = true,
@@ -129,9 +129,9 @@ fun SegmentedControl(
                 if (on) Box(
                     Modifier.matchParentSize().padding(vertical = inset).pixelSurface(
                         shape = PixelShapes.c4, fill = quiet?.fill ?: selectedContainerColor, borderColor = quiet?.border ?: c.outline,
-                        enabled = enabled, depth = depthForShadow(2.dp), ramp = slabRampFor(selectedContainerColor),
+                        enabled = enabled,
                     ),
-                ) { SelectedEdge(PixelShapes.c4) }
+                ) { SelectedNotch(quiet?.content ?: selectedContentColor) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val fg = quiet?.content ?: if (on) selectedContentColor else c.onSurfaceVariant
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
