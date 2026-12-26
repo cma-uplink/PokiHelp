@@ -55,11 +55,31 @@ internal fun defenseHeadline(part: DefensePart): Headline {
         part.filled == 0 -> Headline(TeamTab.DEFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
         open.isEmpty() && part.filled < TEAM_SIZE -> Headline(TeamTab.DEFENSE, "Fine so far", StatusTone.NEUTRAL, "No shared weak spot with ${part.filled} of $TEAM_SIZE picked.")
         open.isEmpty() -> Headline(TeamTab.DEFENSE, "Solid", StatusTone.GOOD, "No shared weak spot.")
-        else -> Headline(TeamTab.DEFENSE, "Open", if (open.size >= 3) StatusTone.BAD else StatusTone.WARN, "Open to ${nameList(open.map { it.type }, SHOWN)}.")
+        else -> Headline(TeamTab.DEFENSE, defenseWord(open.size), if (open.size >= 3) StatusTone.BAD else StatusTone.WARN, "Open to ${nameList(open.map { it.type }, SHOWN)}.")
     }
 }
 
-/** The Defense headline warns ("Open", in warning or bad): the shared weak spot the mascot points its lantern at. */
+/** Defense's fixed words (UI audit A5): "Solid", then "Open to 1", "Open to 2" (Watch) and "Open to 3+" (Problem). */
+internal fun defenseWord(open: Int): String = when {
+    open <= 0 -> "Solid"
+    open >= 3 -> "Open to 3+"
+    else -> "Open to $open"
+}
+
+/** Offense's fixed words: "Covered", then "1 gap", "2 gaps" (Watch) and "3+ gaps" (Problem). */
+internal fun offenseWord(gaps: Int): String = when {
+    gaps <= 0 -> "Covered"
+    gaps >= 3 -> "3+ gaps"
+    gaps == 1 -> "1 gap"
+    else -> "$gaps gaps"
+}
+
+/** Threats' fixed words: "Handled" (Good), "1 answer" (Watch: some foe has only one) and "No answer" (Problem: some foe has none). */
+internal const val THREATS_HANDLED = "Handled"
+internal const val THREATS_ONE = "1 answer"
+internal const val THREATS_NONE = "No answer"
+
+/** The Defense headline warns ("Open to …", Watch or Problem): the shared weak spot the mascot points its lantern at. */
 fun bigWeakness(defense: DefensePart?): Boolean =
     defense != null && defenseHeadline(defense).tone.let { it == StatusTone.WARN || it == StatusTone.BAD }
 
@@ -70,7 +90,7 @@ internal fun offenseHeadline(part: OffensePart): Headline {
         part.filled == 0 -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
         !part.attacks -> Headline(TeamTab.OFFENSE, "Not yet", StatusTone.NEUTRAL, "Pick attacking moves to see this.")
         gaps.isEmpty() -> Headline(TeamTab.OFFENSE, "Covered", StatusTone.GOOD, "You hit all 18 types super effectively.$guess")
-        else -> Headline(TeamTab.OFFENSE, "Gaps", if (gaps.size >= 3) StatusTone.BAD else StatusTone.WARN, "Nothing super effective into ${nameList(gaps.map { it.type }, SHOWN)}.$guess")
+        else -> Headline(TeamTab.OFFENSE, offenseWord(gaps.size), if (gaps.size >= 3) StatusTone.BAD else StatusTone.WARN, "Nothing super effective into ${nameList(gaps.map { it.type }, SHOWN)}.$guess")
     }
 }
 
@@ -79,7 +99,7 @@ internal fun threatsHeadline(part: ThreatsPart, noMoves: Boolean): Headline = wh
     !part.hasTeam -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
     noMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this.")
     part.rows.isEmpty() -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet.")
-    part.unanswered > 0 -> Headline(TeamTab.THREATS, "At risk", if (part.unanswered * 4 >= part.rows.size) StatusTone.BAD else StatusTone.WARN, threatHeadline(part) + ".", foesLabel(part.foes))
-    !part.safe -> Headline(TeamTab.THREATS, "Thin", StatusTone.WARN, threatHeadline(part) + ".", foesLabel(part.foes))
-    else -> Headline(TeamTab.THREATS, "Handled", StatusTone.GOOD, threatHeadline(part) + ".", foesLabel(part.foes))
+    part.unanswered > 0 -> Headline(TeamTab.THREATS, THREATS_NONE, StatusTone.BAD, threatHeadline(part) + ".", foesLabel(part.foes))
+    !part.safe -> Headline(TeamTab.THREATS, THREATS_ONE, StatusTone.WARN, threatHeadline(part) + ".", foesLabel(part.foes))
+    else -> Headline(TeamTab.THREATS, THREATS_HANDLED, StatusTone.GOOD, threatHeadline(part) + ".", foesLabel(part.foes))
 }

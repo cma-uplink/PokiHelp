@@ -1,6 +1,20 @@
 package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.keepParensTogether
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -116,10 +130,50 @@ internal fun teamNames(data: GameData, slots: List<TeamSlot>): String = slots.ma
 
 private enum class FoeSheet { SOURCE, TOURNAMENT, SAVED }
 
+/** The chip's words: "vs Top 20", "vs Rain Balance". */
+internal fun foesChipText(foes: Foes): String = "vs ${foesShort(foes)}"
+
+/**
+ * The control Threats and Speed share (B22): a small "vs Top 20 ▾" chip that opens the Check against sheet (the top list, or a
+ * tournament, saved, pasted or scanned team). It sits in the tab's own summary card, not on a row of its own; the source line that
+ * goes with it is the tab's footer ([FoesSource]).
+ */
+@Composable
+internal fun FoesChip(data: GameData, foes: Foes, tournament: List<MetaTeam>, choices: FoeChoices, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+        PixelSurface(
+            Modifier.clearAndSetSemantics { contentDescription = "Against ${foesShort(foes)}, change"; role = Role.Button; onClick { open = true; true } },
+            shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = { open = true },
+        ) {
+            Row(Modifier.heightIn(min = 32.dp).padding(start = 10.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    keepParensTogether(foesChipText(foes)), Modifier.widthIn(max = 220.dp), style = MaterialTheme.pokiType.body,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                PixelIcon(PixelIcons.chevronDown, null)
+            }
+        }
+    }
+    FoesSheets(data, foes, tournament, choices, open) { open = false }
+}
+
 /** The one control Threats, Speed and Damage share: the top list, or a tournament, saved, pasted or scanned team. */
 @Composable
 internal fun FoesControl(data: GameData, foes: Foes, tournament: List<MetaTeam>, choices: FoeChoices) {
-    var sheet by rememberSaveable { mutableStateOf<FoeSheet?>(null) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    PickerField("Against", foesShort(foes), { open = true }, Modifier.fillMaxWidth())
+    FoesSheets(data, foes, tournament, choices, open) { open = false }
+}
+
+/**
+ * The Check against sheets while [open] (then the tournament or saved teams it leads to). Damage opens them from its foe picker (B23);
+ * [onClose] runs when the last one closes.
+ */
+@Composable
+internal fun FoesSheets(data: GameData, foes: Foes, tournament: List<MetaTeam>, choices: FoeChoices, open: Boolean, onClose: () -> Unit) {
+    var next by rememberSaveable { mutableStateOf<FoeSheet?>(null) }
+    val sheet = next ?: FoeSheet.SOURCE.takeIf { open }
     val sample = LocalMetaSource.current.isSample
     val teams: (List<Pair<String, List<TeamSlot>>>) -> List<SheetAction> = { list ->
         list.map { (name, slots) ->
@@ -127,17 +181,15 @@ internal fun FoesControl(data: GameData, foes: Foes, tournament: List<MetaTeam>,
             choiceAction(label, (foes as? Foes.Team)?.let { it.name == label && it.slots == slots } == true, detail = teamNames(data, slots)) { choices.onFoes(Foes.Team(label, slots)) }
         }
     }
-    PickerField("Against", foesShort(foes), { sheet = FoeSheet.SOURCE }, Modifier.fillMaxWidth())
-    // Live ladder foes carry the credit their API rules ask for, in full and linked (see foesSource).
-    FoesSource(foes)
-    val close = { sheet = null }
+    // Live ladder foes carry the credit their API rules ask for, in full and linked (see foesSource): each tab gives it as its footer.
+    val close = { next = null; onClose() }
     when (sheet) {
         FoeSheet.SOURCE -> ActionSheet("Check against", listOfNotNull(
             choiceAction("Top Pokémon", foes is Foes.Top, PixelIcons.meta, "The most used in this format") { choices.onFoes(null) }
                 .withBelow { FoeCountPicker(choices.count) { n -> choices.onCount(n); close() } },
-            SheetAction(if (sample) "A sample team" else "A tournament team", PixelIcons.teams, if (sample) "Examples, not real results" else "Top placings, with their sets") { sheet = FoeSheet.TOURNAMENT }
+            SheetAction(if (sample) "A sample team" else "A tournament team", PixelIcons.teams, if (sample) "Examples, not real results" else "Top placings, with their sets") { next = FoeSheet.TOURNAMENT }
                 .takeIf { tournament.isNotEmpty() },
-            SheetAction("One of my teams", PixelIcons.teams) { sheet = FoeSheet.SAVED }.takeIf { choices.saved.isNotEmpty() },
+            SheetAction("One of my teams", PixelIcons.teams) { next = FoeSheet.SAVED }.takeIf { choices.saved.isNotEmpty() },
             SheetAction("Paste a team", PixelIcons.copy, "Showdown text or a pokepast.es link you copied", choices.onPaste),
             SheetAction("Scan a team", ShareIcons.qr, "A QR code from a friend's phone", choices.onScan),
         ), close)

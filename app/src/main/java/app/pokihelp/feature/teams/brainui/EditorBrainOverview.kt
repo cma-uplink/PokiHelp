@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.components.CardKind
@@ -101,15 +100,13 @@ fun GradeCard(
             if (pending) BrainLoading() else BrainUnavailable()
             return@PixelCard
         }
-        val (title, subtitle) = gradeTitle(view)
+        // A5: the letter is the anchor and fills its box; "91" sits beside it with a muted "/100". The box already says the grade,
+        // so no "Grade S" line under the score.
+        val exact = gradeView(score)
         MascotRow(cue, mascot, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             GradeSquare(view)
             Column(Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, Modifier.semantics { heading(); contentDescription = view.spoken }, style = MaterialTheme.pokiType.headline)
-                    ScoreDelta(score.total) // after Apply, Fit team or Undo: the change, fading out
-                }
-                subtitle?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                GradeScoreLine(exact, view, heading = true) { ScoreDelta(score.total) } // after Apply, Fit team or Undo: the change, fading out
             }
         }
         ReasonList(partHighlights(score, partName(threats)) + listOfNotNull(weakestWhy(score)))
