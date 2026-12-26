@@ -166,5 +166,15 @@ fun groundedSide(data: GameData, side: Side): Boolean =
     side.item == "ironball" || "Flying" !in data.speciesById.getValue(side.speciesId).types &&
         abilityOf(side, data.speciesById.getValue(side.speciesId)) !in setOf("levitate", "eelevate") && side.item != "airballoon"
 
-fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: TurnOne = TurnOne.NONE): Judged =
-    Judged(duelJudge.judge(data, mine, theirs, field), data, mine, theirs, field, turn)
+/** The duel of [mine] and [theirs] in [field]; in Doubles a partner's Armor Tail and the like from [turn] guards each side ([guarded]). */
+fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: TurnOne = TurnOne.NONE): Judged {
+    val m = guarded(mine, turn, mine = true, doubles = field.doubles)
+    val t = guarded(theirs, turn, mine = false, doubles = field.doubles)
+    return Judged(duelJudge.judge(data, m, t, field), data, m, t, field, turn)
+}
+
+/** [threat] beside the guard [turn] names for its side ([TurnOne.guardFor]), in Doubles: priority moves into it then fail. */
+fun guarded(threat: Threat, turn: TurnOne, mine: Boolean, doubles: Boolean): Threat {
+    val g = if (doubles) turn.guardFor(threat.side.speciesId, mine) else null
+    return if (g == null || threat.side.allyAbility == g.ability) threat else threat.copy(side = threat.side.copy(allyAbility = g.ability))
+}
