@@ -1013,6 +1013,7 @@ fun PokiHelpAppUi(
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && whatsNewOpen) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue) { whatsNewOpen = false }
+            if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost(openIssue) // once after a crash: Report bug or Not now
             // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
             FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE, upgrade = isUpgrade(firstInstallTime, lastUpdateTime))
           } } } }
