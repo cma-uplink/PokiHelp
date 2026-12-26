@@ -22,6 +22,10 @@ internal enum class Mat(vararg val ramp: Int) {
     Lamp(0x6B5016, 0xA8832E, 0xDDBA62, 0xFFE9A6, 0xFFF5D2, 0xFFFBEC, 0xFFFFFF),
     Blush(0x7A2350, 0xA83468, 0xD9507F, 0xFF7FA6, 0xFFA3BF, 0xFFC9D9, 0xFFFFFF),
     GemGrey(0x201D33, 0x3A3654, 0x57527A, 0x7C77A0, 0xA5A1C4, 0xD2CFE4, 0xF2F0FA),
+    /** Jushi's plate: warm off-white, shaded cool grey-blue. */
+    White(0x3A3F5C, 0x777FA0, 0xA6AEC6, 0xD9DBE0, 0xF1EDE2, 0xFBF8EF, 0xFFFFFF),
+    /** Jushi's hood, gambeson and straps: dark army green. */
+    Army(0x0C170E, 0x1A2B1A, 0x284026, 0x385632, 0x4E723D, 0x759A55, 0xB2CB86),
 }
 
 /** A 2D shape in art units: [d] is the signed distance to its edge, negative inside. [w] x [h] about ([cx], [cy]) is its rough size. */
