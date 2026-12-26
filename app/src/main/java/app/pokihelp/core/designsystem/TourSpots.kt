@@ -37,14 +37,13 @@ object TourSpots {
 }
 
 /**
- * Marks this element as the target of [spot] for the tour (null: no target, nothing added). A plain function, so a screen's
- * button takes it as `.then(tourSpot(TourSpot.BestSix))`.
+ * Marks this element as the target of [spot] for the tour (null: no target, nothing added).
  */
 @Composable
-fun tourSpot(spot: TourSpot?): Modifier {
-    if (spot == null) return Modifier
+fun Modifier.tourSpot(spot: TourSpot?): Modifier {
+    if (spot == null) return this
     val token = remember { Any() }
     DisposableEffect(token, spot) { onDispose { TourSpots.drop(token) } }
     // boundsInRoot is clipped by every parent, so a target scrolled out of sight has no area and is skipped.
-    return Modifier.onGloballyPositioned { TourSpots.put(token, spot, it.boundsInRoot()) }
+    return this.onGloballyPositioned { TourSpots.put(token, spot, it.boundsInRoot()) }
 }

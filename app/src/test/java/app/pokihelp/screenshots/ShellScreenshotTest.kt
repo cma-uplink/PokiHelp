@@ -77,7 +77,7 @@ class ShellScreenshotTest(look: Look) : ScreenshotTest(look) {
                         page = { id, close -> DetailContent(previewDetailState(id = id), previewDetailData, object : DetailActions {}, close, {}, {}) },
                     ) { open ->
                         Column(Modifier.fillMaxWidth()) {
-                            species.forEach { s -> DexPokemonRow(s, null, null, owned = false, onClick = { open(s.id) }, modifier = openBesideMark(s.id)) }
+                            species.forEach { s -> DexPokemonRow(s, null, null, owned = false, onClick = { open(s.id) }, modifier = Modifier.openBesideMark(s.id)) }
                         }
                     }
                 }

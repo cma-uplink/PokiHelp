@@ -192,7 +192,7 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
     val n = MaterialTheme.pokiColors
     val fire = rememberFeedback()
     Column(
-        modifier.then(tourSpot(navTourSpot(item.meaning))).heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
+        modifier.tourSpot(navTourSpot(item.meaning)).heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
             selectFeedback(on)?.let(fire); onClick()
         },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,

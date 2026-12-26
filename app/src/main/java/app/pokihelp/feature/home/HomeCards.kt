@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -429,7 +431,7 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit,
     PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = appIconVector(IconMeaning.Add), enabled = enabled)
     Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
         PixelButton("Paste", onPaste, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-        PixelButton("Best 6", onBestSix, Modifier.weight(1f).then(app.pokihelp.core.designsystem.tourSpot(app.pokihelp.core.designsystem.TourSpot.BestSix)), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
+        PixelButton("Best 6", onBestSix, Modifier.weight(1f).tourSpot(TourSpot.BestSix), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
     }
 }
 

@@ -108,14 +108,13 @@ val LocalOpenBeside = compositionLocalOf<String?> { null }
 
 /**
  * Marks the list row whose page is open beside the list (wave 3 item 3): the selection ink as a 4dp leading bar and the
- * selection's corner notch, drawn over the row, and "selected" for TalkBack. [Modifier] alone on one pane. A plain function, so a
- * list's row takes it as `.then(app.pokihelp.ui.openBesideMark(id))` without an import.
+ * selection's corner notch, drawn over the row, and "selected" for TalkBack. Unchanged on one pane.
  */
 @Composable
-fun openBesideMark(key: String): Modifier {
-    if (LocalOpenBeside.current != key) return Modifier
+fun Modifier.openBesideMark(key: String): Modifier {
+    if (LocalOpenBeside.current != key) return this
     val ink = MaterialTheme.selection.fill
-    return Modifier.semantics { selected = true }.drawWithContent {
+    return this.semantics { selected = true }.drawWithContent {
         drawContent()
         val rtl = layoutDirection == LayoutDirection.Rtl
         val bar = round(OPEN_MARK_BAR.toPx())
