@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.ui.openBesideMark
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.ResultKind
 import androidx.compose.foundation.layout.Box
@@ -352,7 +353,7 @@ fun TeamsContent(
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
             // Item 38: a long press opens the same options as the "…" button (TalkBack lists it as an action).
             TeamCard(
-                t.name, null, t.members, Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut).padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) },
+                t.name, null, t.members, Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut).padding(top = if (i < perRow) 0.dp else Rhythm.block).openBesideMark(t.id), onClick = { onOpen(t.id) },
                 onLongClick = { teamOptions = t.id }, onLongClickLabel = "Options",
                 leading = t.grade?.let { g -> { GradeSquare(g) } }, subtitle = t.lines, leadingSpoken = t.grade?.spoken,
             ) {

@@ -37,6 +37,7 @@ fun requestCodeOf(target: LaunchTarget?): Int = when (target) {
     LaunchTarget.Regulation -> 7102
     LaunchTarget.Meta -> 7103
     is LaunchTarget.Pokemon -> 7105
+    LaunchTarget.DataStatus -> 7106
     is LaunchTarget.Team -> 710_400 + (target.teamId.hashCode() and 0xFFFF)
 }
 

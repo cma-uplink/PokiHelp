@@ -522,6 +522,7 @@ fun PokiHelpAppUi(
             when (t) {
                 LaunchTarget.Meta -> goTop(Routes.META)
                 LaunchTarget.Regulation -> nav.navigate(Routes.REGULATION) { launchSingleTop = true }
+                LaunchTarget.DataStatus -> nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true }
                 is LaunchTarget.Pokemon -> nav.navigate(Routes.pokemon(t.speciesId)) { launchSingleTop = true }
                 is LaunchTarget.Team -> {
                     val saved = container.teams.teams.first().teams.firstOrNull { it.id == t.teamId }
@@ -611,7 +612,7 @@ fun PokiHelpAppUi(
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
               val rail = tab != null && widthClass != WidthClass.Compact
-              CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth)) {
+              CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth), LocalWindowHeight provides maxHeight) {
               Row(Modifier.fillMaxSize()) {
                 if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> barTap(tabs[i].route) })
                 Box(
@@ -627,7 +628,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), so it takes the whole width; each pane caps its own.
-                modifier = if (detail || (opensBeside(route) && widthClass != WidthClass.Compact)) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (detail || (opensBeside(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -711,8 +712,8 @@ fun PokiHelpAppUi(
                         Box {
                         NavHost(
                             nav, startDestination = Routes.HOME,
-                            // Under the first-run overlay the app is hidden from TalkBack too.
-                            modifier = if (firstRun) Modifier.clearAndSetSemantics {} else Modifier,
+                            // Under the first-run overlay and the tour's coach mark the app is hidden from TalkBack too.
+                            modifier = if (firstRun || app.pokihelp.core.designsystem.TourSpots.showing) Modifier.clearAndSetSemantics {} else Modifier,
                             // Spec §4: each destination's Dissolving wrapper draws the dissolve; reduced motion swaps in a 100ms
                             // cross-fade. Anything to or from Pokémon detail keeps None here (detail sets its own transitions).
                             enterTransition = { if (reduced && dissolves()) fadeIn(tween(PokiMotion.reducedCrossfadeMs)) else EnterTransition.None },

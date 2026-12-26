@@ -88,4 +88,14 @@ class LaunchTargetTest {
         assertNull(sp("a".repeat(LaunchTarget.MAX_ID + 1)))
         assertNull(sp("kingambit", Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
     }
+
+    // Item 17b: the widget's date line opens Data status, on its own action and request code.
+    @Test fun widgetDateLineOpensDataStatus() {
+        assertEquals(LaunchTarget.DataStatus, at(LaunchTarget.ACTION_DATA_STATUS))
+        assertEquals(LaunchTarget.DataStatus, at(LaunchTarget.actionOf(LaunchTarget.DataStatus)))
+        assertEquals(LaunchTarget.ACTION_DATA_STATUS, app.pokihelp.widget.WidgetLinks.ACTION_DATA_STATUS)
+        assertNull(at(LaunchTarget.ACTION_DATA_STATUS, flags = Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        val codes = listOf(null, LaunchTarget.UpdateDialog(), LaunchTarget.Regulation, LaunchTarget.Meta, LaunchTarget.Pokemon("a"), LaunchTarget.DataStatus).map(::requestCodeOf)
+        assertEquals(codes.size, codes.toSet().size)
+    }
 }
