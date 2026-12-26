@@ -59,6 +59,11 @@ import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import app.pokihelp.core.data.meta.RankSnapshot
+import app.pokihelp.feature.datastatus.DataStatusLink
+import kotlinx.coroutines.CancellationException
 
 /**
  * A Usage section, the team slot editor's look: a divider, then the label and its [content] (no card). Call it in a column spaced
@@ -83,13 +88,14 @@ internal fun shareRowStyle(top: Boolean): ShareRowStyle = if (top) ShareRowStyle
 
 /** Usage tab (pro spec 8.2/10): real ladder numbers for the app's format, sets and teammates, the trend, and tournament use. */
 @Composable
-internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false) {
+internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false, speciesId: String? = null) {
     if (loading) {
         SkeletonCard(Modifier.padding(screenPadding()), lines = 5)
         return
     }
     if (usage == null) {
-        EmptyState(BittoPose.Sleeping, "No usage stats yet", "Meta data hasn't loaded. Open the Meta tab and tap Check now.")
+        // Wave 2 item 5: the data status page says what loaded and what didn't, with a Retry.
+        EmptyState(BittoPose.Sleeping, "No usage stats yet", "Meta data hasn't loaded. Open the Meta tab and tap Check now.") { DataStatusLink() }
         return
     }
     val e = usage.entry
@@ -142,7 +148,8 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
                     UsageCard.ITEMS -> ShareCard("Items", sets, e.items.capped(card), e.otherItems.takeIf { it > 0.001 }?.let { "Other items" to it })
                     UsageCard.ABILITIES -> ShareCard("Abilities", sets, e.abilities.capped(card))
                     UsageCard.MOVES -> ShareCard("Moves", sets, e.moves.capped(card))
-                    UsageCard.TREND -> UsageTrend(e)
+                    // Live data: the rank over the days the phone kept (ranks only); Smogon: its monthly share, labelled.
+                    UsageCard.TREND -> if (usage.rankOnly) LiveRankTrend(speciesId, usage, e.rank) else UsageTrend(e, usage.shortSource)
                     UsageCard.SPREADS -> ShareCard("Spreads", sets, e.spreads.capped(card), e.otherSpreads.takeIf { it > 0.001 }?.let { "Other spreads" to it })
                     UsageCard.TEAMMATES -> ShareCard("Teammates", shareHeaderTag(teammates = true, usage.shortSource), e.teammates.capped(card), sprites = true)
                 }
@@ -161,14 +168,35 @@ internal fun usageSummary(e: UsageEntry): String = listOfNotNull(
     e.lead?.let { "lead share ${percentText(it)}" },
 ).joinToString(" · ")
 
+/**
+ * Wave 2 item 6: the live rank over the days this phone kept ([LocalRankHistory]), as a small stepped line with rank 1 at the top.
+ * Ranks only, never a share. No history for this Pokémon (under two days), no history reader, or no id: nothing at all.
+ */
 @Composable
-private fun UsageTrend(e: UsageEntry) {
+private fun LiveRankTrend(speciesId: String?, usage: UsageView, rank: Int) {
+    val load = LocalRankHistory.current ?: return
+    if (speciesId == null) return
+    val doubles = usage.formatName == "Doubles"
+    val snapshots by produceState<List<RankSnapshot>?>(null, load, doubles) {
+        value = try { load(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() }
+    }
+    val trend = remember(snapshots, speciesId, rank, usage.updated) {
+        snapshots?.let { rankTrend(it, speciesId, RankPoint(usage.updated.take(10), rank)) }
+    } ?: return
+    UsageSection("Rank trend", rankTrendTag(usage.shortSource)) {
+        TrendChart(rankChartPoints(trend), rankTrendSpoken(trend, usage.formatName))
+        Text(rankTrendLine(trend), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun UsageTrend(e: UsageEntry, shortSource: String) {
     val points = trendPoints(e.trend) ?: return
     val months = e.months.takeLast(points.size)
     val max = points.max().takeIf { it > 0 } ?: return
     val from = months.firstOrNull()?.let(::monthText).orEmpty()
     val to = months.lastOrNull()?.let(::monthText).orEmpty()
-    UsageSection("Usage trend") {
+    UsageSection("Usage trend", usageTrendTag(shortSource)) {
         TrendChart(points.map { (it / max * 0.9).toFloat() }, "Usage trend: ${percentText(points.first())} in $from, ${percentText(points.last())} in $to")
         Text(
             "$from to $to · high ${percentText(max)} · now ${percentText(points.last())}",

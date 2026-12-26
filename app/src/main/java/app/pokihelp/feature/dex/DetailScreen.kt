@@ -212,7 +212,7 @@ fun DetailContent(
         item(contentType = "tabs") { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, selectTab) } } }
         when (state.inputs.tab) {
             DetailTab.STATS -> item(contentType = "stats") { SideInsets(tabItem) { StatsTab(state, actions, onBuildAround) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
-            DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading) } }
+            DetailTab.USAGE -> item(contentType = "usage") { SideInsets(tabItem) { UsageTab(state.usage, state.name, state.usageLoading, speciesId = state.species.id) } }
             DetailTab.MATCHUPS -> item(contentType = "matchups") { SideInsets(tabItem) { MatchupsTab(state.matchups, state.name, onOpenCounters, state.attackers) } }
             DetailTab.MOVES -> movesTab(state, actions, tabItem) { moveSheet = it }
         }

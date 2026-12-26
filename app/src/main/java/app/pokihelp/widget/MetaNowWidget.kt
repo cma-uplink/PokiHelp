@@ -1,7 +1,6 @@
 package app.pokihelp.widget
 
 import androidx.core.net.toUri
-import app.pokihelp.AppIdentity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -95,9 +94,12 @@ class MetaNowWidget : GlanceAppWidget() {
         }
         // Inner padding keeps text clear of the rounded corners (about 16 dp radius and up); rowsThatFit budgets it.
         Column(root.background(ImageProvider(R.drawable.widget_bg)).padding(horizontal = WIDGET_PAD_H.dp, vertical = WIDGET_PAD_V.dp).clickable(meta)) {
+            // The new look's header: the title in ink, the format and regulation in the selection pill (as the top bar's pill).
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("${AppIdentity.APP_NAME} · Meta now", style = small(WidgetColors.muted), maxLines = 1, modifier = GlanceModifier.defaultWeight())
-                Text(listOfNotNull(state.format, state.regulation).joinToString(" · "), style = small(WidgetColors.accent, bold = true), maxLines = 1)
+                Text(context.getString(R.string.widget_label), style = TextStyle(color = WidgetColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1, modifier = GlanceModifier.defaultWeight())
+                Box(GlanceModifier.background(WidgetColors.selectionFill).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                    Text(widgetPillText(state.format, state.regulation), style = small(WidgetColors.selectionText, bold = true), maxLines = 1)
+                }
             }
             Spacer(GlanceModifier.height(2.dp))
             when (val body = state.body) {
@@ -106,8 +108,14 @@ class MetaNowWidget : GlanceAppWidget() {
                 }
                 is WidgetBody.Ranked -> {
                     Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
-                        body.rows.take(rowsThatFit(LocalSize.current.height.value, context.resources.configuration.fontScale)).forEach { r -> LadderRow(context, r, sprites[r.id]) }
+                        val shown = body.rows.take(rowsThatFit(LocalSize.current.height.value, context.resources.configuration.fontScale))
+                        shown.forEachIndexed { i, r ->
+                            if (i > 0) Rule() // the app's list rows touch, with a hairline between
+                            LadderRow(context, r, sprites[r.id])
+                        }
                     }
+                    Rule()
+                    Spacer(GlanceModifier.height(2.dp))
                     body.updatedLine?.let { Text(it, style = small(WidgetColors.muted), maxLines = 1) }
                     Text(
                         WIDGET_CREDIT, style = small(WidgetColors.muted), // never cut: no line limit; the rows give way instead
@@ -118,6 +126,10 @@ class MetaNowWidget : GlanceAppWidget() {
         }
     }
 
+    /** A 1 dp hairline in the card's quiet line colour. */
+    @Composable
+    private fun Rule() = Spacer(GlanceModifier.fillMaxWidth().height(ROW_RULE_DP.toInt().dp).background(WidgetColors.rule))
+
     @Composable
     private fun LadderRow(context: Context, r: WidgetRow, bitmap: Bitmap?) {
         val spoken = context.getString(R.string.widget_cd_row, r.rank, r.name)
@@ -125,14 +137,15 @@ class MetaNowWidget : GlanceAppWidget() {
             GlanceModifier.fillMaxWidth().padding(vertical = 1.dp).clickable(actionStartActivity(WidgetLinks.pokemon(context, r.id))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("#${r.rank}", style = TextStyle(color = WidgetColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.width(26.dp))
+            // The rank is a plain number in ink (live data is ranks only), as the Meta tab's rows show it.
+            Text("#${r.rank}", style = TextStyle(color = WidgetColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.width(28.dp))
             val side = SPRITE_DP.dp
             Image(
                 provider = if (bitmap != null) ImageProvider(bitmap) else ImageProvider(R.drawable.widget_sprite_missing),
                 contentDescription = spoken, modifier = GlanceModifier.size(side),
             )
             Spacer(GlanceModifier.width(6.dp))
-            Text(r.name, style = TextStyle(color = WidgetColors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            Text(r.name, style = TextStyle(color = WidgetColors.text, fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
         }
     }
 

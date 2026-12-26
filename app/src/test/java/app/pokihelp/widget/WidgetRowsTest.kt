@@ -75,8 +75,22 @@ class WidgetRowsTest {
     @Test fun footerAlwaysFitsBesideRows() {
         for (h in listOf(110f, 130f, 150f, 180f, 250f)) for (fs in listOf(1f, 1.15f, 1.3f, 1.5f)) {
             val n = rowsThatFit(h, fs)
-            val fixed = 18f + (13f + 3 * 11.5f) * fs
-            assertTrue("h=$h fs=$fs", n == 1 || fixed + n * ROW_DP <= h + 0.01f)
+            // Padding 16, gap 2, the pill's 4 and the footer rule's 3, then the title and three footer lines that grow with the text.
+            val fixed = 25f + (13f + 3 * 11.5f) * fs
+            assertTrue("h=$h fs=$fs", n == 1 || fixed + n * (ROW_DP + ROW_RULE_DP) <= h + 0.01f)
         }
+    }
+
+    /** The new look's pill: the format and the regulation without "Reg ", as the top bar's pill says it. */
+    @Test fun pillSaysFormatAndShortRegulation() {
+        assertEquals("Doubles · M-D", widgetPillText("Doubles", "Reg M-D"))
+        assertEquals("Singles", widgetPillText("Singles", null))
+        assertEquals("Singles", widgetPillText("Singles", "Reg "))
+    }
+
+    /** A row is its 24 dp plus the hairline under it; large text makes it taller, never shorter. */
+    @Test fun rowBudgetHoldsTheHairline() {
+        assertEquals(ROW_DP + ROW_RULE_DP, widgetRowDp(1f), 0.001f)
+        assertTrue(widgetRowDp(1.5f) > widgetRowDp(1f))
     }
 }
