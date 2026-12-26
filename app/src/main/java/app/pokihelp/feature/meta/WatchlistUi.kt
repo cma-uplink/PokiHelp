@@ -104,16 +104,16 @@ internal fun WatchlistTab(
             is WatchUi.Problem -> item { EmptyState(BittoPose.Error, w.title, w.body, Capped) }
             is WatchUi.Ready -> {
                 item(key = "teams") { TeamPickerRow(teams, w.team.id, vm::onTeam, Capped) }
+                val filled = w.team.slots.any { it.speciesId != null }
                 // UI wave A4: the "?" (the source, the duel rule, Check data) beside the note; the credit is the tab's footer.
-                item(key = "note") {
+                if (filled) item(key = "note") {
                     Row(Capped, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Body(WATCH_NOTE, Modifier.weight(1f))
                         (if (liveDay != null) liveInfo(listOf(WATCH_RULE)) else usageInfo(s, listOf(WATCH_RULE)))?.let { MetaHelp(it, checking, vm::onCheck) }
                     }
                 }
-                val filled = w.team.slots.any { it.speciesId != null }
                 when {
-                    !filled -> item(key = "empty") { Body("Add Pokémon to ${w.team.name.ifBlank { "this team" }} to see its watchlist.", Capped) }
+                    !filled -> item(key = "empty") { WatchEmptyTeam(w.team.name, { onOpenTeam(w.team.id) }, Capped) }
                     w.rows.isEmpty() -> item(key = "clear") { EmptyState(BittoPose.Happy, "No gaps found", WATCH_EMPTY, Capped) }
                     else -> item(key = "rows") {
                         // One card holds every row (frame 53), a line between them; Expanded puts two side by side.
@@ -152,6 +152,17 @@ internal fun WatchlistTab(
         FixesSheet(f, data, vm::onApply, { onOpenCounters(f.row.candidate.id, f.teamId); vm.onCloseFixes() }, vm::onCloseFixes)
     }
 }
+
+/** Wave 3 item 14: the chosen team has no Pokémon yet. Bitto, one line, and the one action: open that team to add some. */
+@Composable
+internal fun WatchEmptyTeam(teamName: String, onOpenTeam: () -> Unit, modifier: Modifier = Modifier) {
+    val name = teamName.ifBlank { "team" }
+    EmptyState(BittoPose.NoTeams, WATCH_EMPTY_TEAM, null, modifier) {
+        PixelButton("Open $name", onOpenTeam, shorter = listOf("Open team"), spokenText = "Open $name to add Pokémon")
+    }
+}
+
+const val WATCH_EMPTY_TEAM = "Add Pokémon to see their threats"
 
 /** The row's number (Q96 b): "#1 · 41.4%", or "#3" for a live row, which has no share. */
 internal fun watchValueText(m: UsageMon, rankOnly: Boolean): String = "#${m.rank}" + if (rankOnly) "" else " · " + percentText(m.usage)
@@ -192,7 +203,7 @@ private fun WatchRowItem(
             }
             // The answer is a sentence naming the members, so it wraps at words like today's badge did ("No answer" stays, M12).
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                PixelIcon(if (bad) PixelIcons.cross else PixelIcons.warn, null, size = 14.dp, tint = if (bad) colors.error else MaterialTheme.pokiColors.warning)
+                app.pokihelp.feature.datastatus.StatusMark(tone, size = 14.dp) // wave 3 item 7: ▲ red or ! amber, as StatusBadge
                 Text(answer, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.Medium, color = colors.onSurface)
             }
         }

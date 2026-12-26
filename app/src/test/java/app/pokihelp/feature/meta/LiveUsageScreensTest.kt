@@ -96,7 +96,7 @@ class LiveUsageScreensTest {
     @Test fun theSmogonFallbackSaysLiveRanksDidNotLoad() {
         assertFalse(showsLiveFallbackNote(buildMetaState(data, smogon, null, doubles = true, shown = live)))
         assertTrue(showsLiveFallbackNote(buildMetaState(data, smogon, null, doubles = true, shown = ShownUsage(smogon.doubles, live = false, updated = null))))
-        assertTrue("Smogon" in LIVE_FALLBACK_NOTE && "Check data" in LIVE_FALLBACK_NOTE)
+        assertTrue("Smogon" in LIVE_FALLBACK_NOTE && "not loaded" in LIVE_FALLBACK_NOTE && "Tap ?" !in LIVE_FALLBACK_NOTE) // wave 3 item 11: one line, Retry beside it
     }
 
     @Test fun liveHeaderShowsTheVerbatimCredit() {

@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.pokihelp.feature.ranked.OneLineText
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -173,12 +174,13 @@ internal fun TopRiserHero(row: UsageRow, live: Boolean, onClick: () -> Unit, mod
                 Column(Modifier.weight(1f)) {
                     Text("Top riser", style = t.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(breakAfterHyphen(glueShortTail(row.name)), Modifier.realName(row.name), style = t.cardTitle)
-                    if (live) Text(liveHeroLine(row), style = t.numberDense, fontWeight = FontWeight.SemiBold, color = MaterialTheme.pokiColors.success)
+                    // Wave 3 item 8: the stat line stays one line, shrinking to the floor, then "…".
+                    if (live) OneLineText(liveHeroLine(row), style = t.numberDense.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.pokiColors.success)
                     else {
                         val (usage, change) = heroUsageLine(row.mon.usage, row.mover!!.delta, months.dropLast(1).lastOrNull())
                         val up = MaterialTheme.pokiColors.success
                         val down = MaterialTheme.colorScheme.error
-                        Text(
+                        OneLineText(
                             buildAnnotatedString {
                                 append(usage)
                                 withStyle(SpanStyle(color = if (row.mover.delta >= 0) up else down, fontWeight = FontWeight.SemiBold)) { append(change.substringBefore(" vs ")) }

@@ -103,6 +103,15 @@ import app.pokihelp.feature.teams.share.CardShareSheet
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.datastatus.DataStatusLink
 import java.util.UUID
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.feature.datastatus.liveRetry
+import app.pokihelp.feature.ranked.OneLineText
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 
@@ -147,12 +156,17 @@ fun MetaScreen(
                     refreshLive = { d -> container.meta.refreshLive(d, force = true) }, // Check now skips the back-off
                     liveMovers = container.meta::liveMovers,
                     watchUsage = { d -> container.meta.bestUsageFlow(data, TOP_THREATS).map { it.of(d) } },
+                    // Wave 3 item 11: the notice's Retry keeps Data status's limits (once a day, the back-off), never forced.
+                    liveGate = { d -> liveRetry(container.meta.liveCacheInfo(d)?.rankingsFetchedAt, container.meta.liveBackoffUntil(), System.currentTimeMillis()) },
+                    retryLive = { d -> container.meta.refreshLive(d) },
+                    fetchedJustNow = { d -> container.meta.liveCacheInfo(d)?.rankingsFetchedAt?.let { System.currentTimeMillis() - it in 0 until 60_000L } == true },
                 )
             }
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val checking by vm.checking.collectAsStateWithLifecycle()
+    val fallbackRetry by vm.fallbackRetry.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
@@ -201,6 +215,7 @@ fun MetaScreen(
                     MetaBody.USAGE -> UsageTab(
                         s!!, data, lists[0], usageFit, checking, vm::onCheck, openUsage, usageQuery, { usageQuery = it }, usageView, { usageView = it }, say,
                         tierNames, { tierNames = it },
+                        fallback = fallbackRetry, onFallbackRetry = { vm.onFallbackRetry(s.doubles) }, onFallbackShown = { vm.readFallbackGate(s.doubles) },
                     )
                     MetaBody.MOVERS -> MoversTab(s!!, lists[1], moverContent, fontScale, checking, vm::onCheck, openUsage, data.regulation)
                     MetaBody.WATCHLIST -> WatchlistTab(vm, s!!, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
@@ -260,8 +275,39 @@ fun metaBody(s: MetaState?, tab: Int): MetaBody = when {
     else -> MetaBody.WATCHLIST
 }
 
-/** Shown under the Usage header while Smogon's monthly list stands in for the live ranks. */
-const val LIVE_FALLBACK_NOTE = "Live ranks haven't loaded, so this is Smogon's monthly list. Tap ? then Check data to try again."
+/** Shown under the Usage header while Smogon's monthly list stands in for the live ranks, with Retry beside it (wave 3 item 11). */
+const val LIVE_FALLBACK_NOTE = "Smogon list · live ranks not loaded"
+const val RETRY = "Retry"
+
+/**
+ * Wave 3 item 11: one line while Smogon's list stands in for the live ranks, with an inline Retry (a text button, never gold: the
+ * tab's gold is Share tiers). Retry keeps Data status's limits; when they hold it back, the line under it says when it may.
+ */
+@Composable
+internal fun LiveFallbackNotice(retry: FallbackRetry, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            OneLineText(LIVE_FALLBACK_NOTE, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = muted)
+            InlineTextButton(if (retry.running) "Fetching…" else RETRY, onRetry, enabled = retry.allowed, spoken = "Try live ranks again")
+        }
+        retry.note?.let { OneLineText(it, Modifier.padding(bottom = Spacing.xs), style = MaterialTheme.pokiType.caption, color = muted) }
+    }
+}
+
+/** A quiet text action: the label only (semibold ink), a 48 dp target, no tile. Disabled reads muted. */
+@Composable
+internal fun InlineTextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; if (!enabled) disabled() }
+            .padding(horizontal = Spacing.sm),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold), color = if (enabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.6f), maxLines = 1, softWrap = false)
+    }
+}
 
 /** True when the Usage tab shows Smogon's list in place of the live ranks (not for the bundled sample). */
 fun showsLiveFallbackNote(s: MetaState): Boolean = s.live == null && s.file != null && s.file.label != app.pokihelp.core.data.meta.SAMPLE_LABEL
@@ -319,6 +365,7 @@ internal fun UsageTab(
     s: MetaState, data: GameData, list: LazyListState, fit: UsageRowFit, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
     query: String, onQuery: (String) -> Unit, view: Int, onView: (Int) -> Unit, onMessage: (String) -> Unit,
     names: Boolean = false, onNames: (Boolean) -> Unit = {},
+    fallback: FallbackRetry = FallbackRetry(), onFallbackRetry: () -> Unit = {}, onFallbackShown: () -> Unit = {},
 ) {
     AskForTopSets(data, s.doubles)
     val rows = s.live?.rows ?: s.rows
@@ -338,7 +385,10 @@ internal fun UsageTab(
             }
         }
         // Live ranks are the main source: say so whenever the Smogon fallback is on screen.
-        if (showsLiveFallbackNote(s)) item(key = "fallback") { Column { Body(LIVE_FALLBACK_NOTE, Capped.padding(top = Spacing.xs)); DataStatusLink(Capped) } }
+        if (showsLiveFallbackNote(s)) item(key = "fallback") {
+            LaunchedEffect(s.doubles) { onFallbackShown() } // the gate, read from files when the notice shows
+            LiveFallbackNotice(fallback, onFallbackRetry, Capped.padding(top = Spacing.xs))
+        }
         // The live credit their API rules ask for, in full, linked to their site; else the Smogon or Sample lines in the same spot.
         val footer: LazyListScope.() -> Unit = {
             creditFooter {
@@ -408,7 +458,7 @@ internal fun MoversTab(
             // Rising and Falling go by the change, so a usage rank beside them read as an unsorted list; New goes by rank and keeps it.
             moverSection("rising", "Rising", rest.rising, false, showRank = false, none = if (hero != null) null else "None this month.", contentDp, fontScale, onOpen, f.months)
             moverSection("falling", "Falling", rest.falling, false, showRank = false, none = "None this month.", contentDp, fontScale, onOpen, f.months)
-            moverSection("new", "New", rest.new, false, showRank = true, none = "None this month.", contentDp, fontScale, onOpen, f.months)
+            moverSection("new", "New", rest.new, false, showRank = true, none = null, contentDp, fontScale, onOpen, f.months) // empty: no card (wave 3)
         }
         creditFooter { UsageHeader(s, checking, onCheck, notes = notes, help = false) }
     }
@@ -432,7 +482,7 @@ internal fun AmberNotice(text: String, modifier: Modifier = Modifier) {
         modifier.pixelSurface(shape = PixelShapes.c4, fill = x.warningContainer).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        PixelIcon(PixelIcons.warn, null, Modifier.padding(top = 2.dp), size = Dense.glyph, tint = x.onWarningContainer)
+        PixelIcon(app.pokihelp.core.designsystem.components.StatusGlyphs.watch, null, Modifier.padding(top = 2.dp), size = Dense.glyph, tint = x.onWarningContainer) // wave 3 item 7: amber is "!"
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = x.onWarningContainer)
     }
 }
@@ -454,7 +504,7 @@ private fun LiveMoversTab(
             // Rising and Falling go by places moved; New goes by rank and keeps it, as with Smogon's movers.
             moverSection("rising", "Rising", rest.rising, true, showRank = false, none = if (hero != null) null else LIVE_NONE, contentDp, fontScale, onOpen)
             moverSection("falling", "Falling", rest.falling, true, showRank = false, none = LIVE_NONE, contentDp, fontScale, onOpen)
-            moverSection("new", "New", rest.new, true, showRank = true, none = LIVE_NONE, contentDp, fontScale, onOpen)
+            moverSection("new", "New", rest.new, true, showRank = true, none = null, contentDp, fontScale, onOpen)
         }
         creditFooter { LiveRanksHeader(m.updated, doubles, checking, onCheck, help = false) }
     }
@@ -563,7 +613,7 @@ private fun EventHeader(t: Tournament, modifier: Modifier, first: Boolean) {
             .semantics(mergeDescendants = true) { heading() },
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(t.name, style = tt.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        OneLineText(t.name, style = tt.cardTitle) // wave 3 item 8: one line, then "…"; the full name is in the row's sheet
         Text(eventLine(t), style = tt.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         PixelDivider(Modifier.padding(top = Spacing.xs))
     }
