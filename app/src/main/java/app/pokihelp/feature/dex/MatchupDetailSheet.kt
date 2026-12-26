@@ -47,14 +47,16 @@ import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.ranked.OneLineText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 
 /**
  * What a Matchups meta row needs to open its detail sheet: the game data, the page's Pokémon, where sets come from, the Calc
- * handoff (null hides "Open in Calc") and [onOpen], told the row's id when a sheet opens (the page asks for live sets).
+ * handoff (null hides "Open in Calc") and [onOpen], told the row's id when a sheet opens (the page asks for live sets). [work]
+ * is where the numbers are worked out; tests pass EmptyCoroutineContext so it happens in the effect.
  */
 class MatchupSheetHost(
     val data: GameData, val page: Species, val sets: MatchupSets,
-    val onOpenCalc: ((CalcInputs) -> Unit)?, val onOpen: (String) -> Unit = {},
+    val onOpenCalc: ((CalcInputs) -> Unit)?, val onOpen: (String) -> Unit = {}, val work: CoroutineContext = Dispatchers.Default,
 )
 
 /** The sheet's "?": where the sets and numbers come from. */
@@ -75,7 +77,7 @@ internal fun MatchupDetailSheet(host: MatchupSheetHost, other: Species, view: Me
     LaunchedEffect(other.id) { host.onOpen(other.id) }
     // Kept across key changes: live sets arriving while the sheet is open swap the numbers in without a blank frame.
     val detail by produceState<MatchupDetail?>(null, host.data, host.page.id, other.id, view, host.sets, qualifying) {
-        value = withContext(Dispatchers.Default) { matchupDetail(host.data, host.page.id, other.id, view, host.sets, qualifying) }
+        value = withContext(host.work) { matchupDetail(host.data, host.page.id, other.id, view, host.sets, qualifying) }
     }
     PixelBottomSheet(onDismiss, title = "${displayName(host.page)} vs ${displayName(other)}", titleAction = { HelpButton(MATCHUP_DETAIL_HELP, boxed = false) }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
