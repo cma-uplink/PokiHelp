@@ -4,6 +4,10 @@ import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -62,9 +66,13 @@ import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.calc.FitText
 import app.pokihelp.ui.LocalAppContainer
+import kotlin.math.roundToLong
 
 const val WATCH_NOTE = "Rising and popular Pokémon your team has one answer or none to."
 const val WATCH_EMPTY = "Your team has 2 or more answers to every rising threat."
+/** UI wave B35: the risers just past the list, by rank only. */
+const val ALSO_WATCH = "Also watch: next 3 risers"
+
 const val WATCH_RULE = "An answer wins the duel against the threat's most used set: it KOs in fewer turns, or in as many and moves first. " +
     "A move that charges takes two turns. " +
     "A speed tie counts half."
@@ -85,8 +93,6 @@ internal fun WatchlistTab(
     LaunchedEffect(container, data, s.doubles, risers) { loadWhenRanked(container.meta, container.appScope, data, s.doubles, TOP_THREATS, risers) }
     val liveDay = (watch as? WatchUi.Ready)?.best?.updated
     MetaList(list) {
-        // No header while loading: the Smogon line flashed before a live list replaced it.
-        if (watch != WatchUi.Loading) item(key = "header") { liveDay?.let { LiveRanksHeader(it, s.doubles, checking, vm::onCheck, notes = listOf(WATCH_RULE)) } ?: UsageHeader(s, checking, vm::onCheck, notes = listOf(WATCH_RULE)) }
         when (val w = watch) {
             WatchUi.Loading -> item { SkeletonRows(Capped, count = 3) }
             WatchUi.NoTeams -> item {
@@ -98,7 +104,13 @@ internal fun WatchlistTab(
             is WatchUi.Problem -> item { EmptyState(BittoPose.Error, w.title, w.body, Capped) }
             is WatchUi.Ready -> {
                 item(key = "teams") { TeamPickerRow(teams, w.team.id, vm::onTeam, Capped) }
-                item(key = "note") { Body(WATCH_NOTE, Capped) }
+                // UI wave A4: the "?" (the source, the duel rule, Check data) beside the note; the credit is the tab's footer.
+                item(key = "note") {
+                    Row(Capped, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Body(WATCH_NOTE, Modifier.weight(1f))
+                        (if (liveDay != null) liveInfo(listOf(WATCH_RULE)) else usageInfo(s, listOf(WATCH_RULE)))?.let { MetaHelp(it, checking, vm::onCheck) }
+                    }
+                }
                 val filled = w.team.slots.any { it.speciesId != null }
                 when {
                     !filled -> item(key = "empty") { Body("Add Pokémon to ${w.team.name.ifBlank { "this team" }} to see its watchlist.", Capped) }
@@ -123,7 +135,17 @@ internal fun WatchlistTab(
                         }
                     }
                 }
+                // UI wave B35: the next risers off the list, rank only, so the tab says what to keep an eye on next.
+                if (filled) {
+                    val next = alsoWatch(risersOf(s, live = liveDay != null), w.rows.mapTo(HashSet()) { it.candidate.id } + w.team.slots.mapNotNull { it.speciesId })
+                    if (next.isNotEmpty()) item(key = "also") { AlsoWatch(next, onOpenPokemon, Capped) }
+                }
             }
+        }
+        // No credit while loading: the Smogon line flashed before a live list replaced it.
+        if (watch != WatchUi.Loading) creditFooter {
+            liveDay?.let { LiveRanksHeader(it, s.doubles, checking, vm::onCheck, notes = listOf(WATCH_RULE), help = false) }
+                ?: UsageHeader(s, checking, vm::onCheck, notes = listOf(WATCH_RULE), help = false)
         }
     }
     fixes?.let { f ->
@@ -136,7 +158,8 @@ internal fun watchValueText(m: UsageMon, rankOnly: Boolean): String = "#${m.rank
 
 /**
  * One watchlist row (frame 53): sprite, the name with its rank, share, trend and "New on list", the answer under it, and
- * "Find fixes". The row opens the Pokémon; the name stays on one line and shrinks, then ends in "…".
+ * "Find fixes". UI wave B35: the whole row opens the fixes, as the button does; the sprite opens the Pokémon. The name stays on
+ * one line and shrinks, then ends in "…".
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -152,10 +175,14 @@ private fun WatchRowItem(
     val bad = tone == StatusTone.BAD
     Row(
         modifier.heightIn(min = maxOf(72.dp, dense.spriteRowMin))
-            .pixelClickable(role = Role.Button, onClickLabel = "Open ${c.threat.label}", onClick = onOpen),
+            .pixelClickable(role = Role.Button, onClickLabel = "Fixes for ${c.threat.label}", onClick = onFixes),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (species != null) SpriteSlot(species.spriteId, species.types.first(), dense.listSprite, contentDescription = null)
+        if (species != null) Box(
+            Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${c.threat.label}", onClick = onOpen)
+                .semantics { contentDescription = "Open ${c.threat.label}" },
+            contentAlignment = Alignment.Center,
+        ) { SpriteSlot(species.spriteId, species.types.first(), dense.listSprite, contentDescription = null) }
         Column(Modifier.weight(1f).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 FitText(c.threat.label, t.body, Modifier.realName(c.threat.label), fontWeight = FontWeight.SemiBold)
@@ -170,6 +197,41 @@ private fun WatchRowItem(
             }
         }
         PixelButton("Find fixes", onFixes, style = PixelButtonStyle.Secondary, shorter = listOf("Fixes"), spokenText = "Fixes for ${c.threat.label}")
+    }
+}
+
+/** The risers the Watchlist may suggest next: a [live] list takes live movers (ladder places) only, never Smogon's months; else Smogon's risers. */
+internal fun risersOf(s: MetaState, live: Boolean): List<UsageRow> = if (live) s.liveMovers?.sections?.rising.orEmpty() else s.movers.rising
+
+/** UI wave B35: the first [n] of [risers] not already shown ([shown]: listed threats and the team's own members), best rank first. */
+internal fun alsoWatch(risers: List<UsageRow>, shown: Set<String>, n: Int = 3): List<UsageRow> =
+    risers.filter { it.id !in shown }.sortedWith(compareBy({ it.mon.rank }, { it.id })).take(n)
+
+/** "#14 · ▲ 3 places" for a live riser, "#14" for a Smogon one: rank only, never a share. */
+internal fun alsoWatchValue(row: UsageRow): String =
+    "#${row.mon.rank}" + (row.mover?.takeIf { row.rankOnly && it.places }?.let { m ->
+        val n = kotlin.math.abs(m.delta).roundToLong()
+        " · ▲ $n ${if (n == 1L) "place" else "places"}"
+    } ?: "")
+
+/** The "Also watch" card: sprite, name and rank for each riser; a tap opens the Pokémon. */
+@Composable
+private fun AlsoWatch(rows: List<UsageRow>, onOpen: (String) -> Unit, modifier: Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Text(ALSO_WATCH, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    MetaBox(vertical = 0.dp) {
+        rows.forEachIndexed { i, r ->
+            if (i > 0) PixelDivider()
+            val value = alsoWatchValue(r)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${r.name}") { onOpen(r.id) }
+                    .clearAndSetSemantics { contentDescription = "${r.name}, rank ${value.removePrefix("#").replace(" · ", ", ")}" },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SpriteSlot(r.species.spriteId, r.species.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
+                FitText(r.name, MaterialTheme.pokiType.body, Modifier.weight(1f).realName(r.name), fontWeight = FontWeight.SemiBold)
+                Text(value, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 

@@ -12,12 +12,13 @@ import org.junit.Test
 class UsageRowsTest {
     private val data = RealData.data
 
-    @Test fun setLineNamesTheTopItemItsShareAndTheTopMove() =
-        assertEquals("Sitrus Berry 50.0% · Fake Out", usageSetLine(mon("incineroar", 1, 0.4, items = listOf(Share("sitrusberry", 0.5)), moves = listOf(Share("fakeout", 0.9))), data))
+    // UI wave A10: the share reads as a share of its sets; the move shows only without an item (one line, no cut).
+    @Test fun setLineNamesTheTopItemAndItsShareOfSets() =
+        assertEquals("Sitrus Berry 50% of its sets", usageSetLine(mon("incineroar", 1, 0.4, items = listOf(Share("sitrusberry", 0.5)), moves = listOf(Share("fakeout", 0.9))), data))
 
     @Test fun setLineWithOnlyAnItemOrOnlyAMove() {
-        assertEquals("Life Orb 20.0%", usageSetLine(mon("garchomp", 2, 0.3, items = listOf(Share("lifeorb", 0.2))), data))
-        assertEquals("Earthquake", usageSetLine(mon("garchomp", 2, 0.3, moves = listOf(Share("earthquake", 0.9))), data))
+        assertEquals("Life Orb 20% of its sets", usageSetLine(mon("garchomp", 2, 0.3, items = listOf(Share("lifeorb", 0.2))), data))
+        assertEquals("Earthquake 90% of its sets", usageSetLine(mon("garchomp", 2, 0.3, moves = listOf(Share("earthquake", 0.9))), data))
     }
 
     @Test fun rowWithoutSetsHasNoSetLine() = assertNull(usageSetLine(mon("garchomp", 4, 0.0, null), data))
