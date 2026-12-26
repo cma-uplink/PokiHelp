@@ -20,7 +20,7 @@ const val BEST_SIX_FIT_WEIGHT = 1.0
 /** How many times the anchor's own [PickFit.rank] counts in a Build around search: its Speed decides the team's speed mode. */
 const val ANCHOR_FIT_WEIGHT = 3.0
 /** The most team score an Iron Ball may cost a fast member of a Trick Room Best 6 (it replaces the item it held). */
-const val IRON_BALL_GRADE_SLACK = 1.0
+const val IRON_BALL_GRADE_SLACK = 1.25 // 1.0 cost the male Indeedee its Iron Ball once Psychic Surge stopped its own Fake Out
 /** Items a build relies on: an Iron Ball never replaces them (Mega Stones are checked apart). */
 val IRON_BALL_KEEPS = setOf("choiceband", "choicespecs", "choicescarf", "focussash")
 

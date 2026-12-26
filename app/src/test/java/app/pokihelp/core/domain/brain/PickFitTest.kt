@@ -61,12 +61,13 @@ class PickFitTest {
         assertEquals(listOf("indeedeef", "indeedee"), forms.map { it.candidate.speciesId })
         assertEquals(listOf("indeedeef"), forms.oneFormEach(data).map { it.candidate.speciesId })
         assertTrue("followme" in forms.first().candidate.slot.moves)
-        // The fast form offered alone: its own Psychic Surge stops Fake Out on grounded foes on turn 1, so its build runs none (owner
-        // 2026-12-26). Its all-attack set then holds an Expert Belt the Iron Ball can't beat (the ball costs 1.07 grade points, slack 1.0).
-        // The female form still gains more.
+        // The fast form offered alone: its own Psychic Surge stops Fake Out on grounded foes, so its build runs none, and it still comes
+        // with an Iron Ball and says so (owner 2026-12-25). The female form still gains more.
         val (_, male) = GapFiller(b).rank(trTeam, 3, { it.id == "indeedee" }, 1)
         assertFalse(FAKE_OUT in male.single().candidate.slot.moves)
         assertEquals("psychicsurge", male.single().candidate.slot.ability)
+        assertEquals(IRON_BALL, male.single().candidate.slot.item)
+        assertEquals(IRON_BALL_LINE, male.single().reasons.first().text)
         assertTrue(forms.first().gain > male.single().gain)
     }
 
