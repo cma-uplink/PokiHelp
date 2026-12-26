@@ -1,5 +1,8 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.statusIcon
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
@@ -427,13 +430,16 @@ private data class Tone(val fill: Color, val ink: Color, val icon: ImageVector)
 private fun tone(m: Double): Tone {
     val c = MaterialTheme.colorScheme
     val x = MaterialTheme.pokiColors
-    // Same ramp as the Pokémon page's matchup groups: stronger fill for ×4 and ×¼.
+    // Same ramp as the Pokémon page's matchup groups: stronger fill for ×4 and ×¼. Wave 3 item 7: the one status vocabulary,
+    // ▲ for weak and ✓ for resists and immune, drawn in the cell's ink (no gold ⚠, no shields).
+    val weak = statusIcon(StatusTone.BAD)
+    val fine = statusIcon(StatusTone.GOOD)
     return when {
-        m >= 4.0 -> Tone(c.error, c.onError, PixelIcons.warnDouble)
-        m > 1.0 -> Tone(c.errorContainer, c.onErrorContainer, PixelIcons.warn)
-        m == 0.0 -> Tone(c.inverseSurface, c.inverseOnSurface, PixelIcons.immune)
-        m < 0.5 -> Tone(x.success, x.onSuccess, PixelIcons.shieldDouble)
-        else -> Tone(x.successContainer, x.onSuccessContainer, PixelIcons.shield)
+        m >= 4.0 -> Tone(c.error, c.onError, weak)
+        m > 1.0 -> Tone(c.errorContainer, c.onErrorContainer, weak)
+        m == 0.0 -> Tone(c.inverseSurface, c.inverseOnSurface, fine)
+        m < 0.5 -> Tone(x.success, x.onSuccess, fine)
+        else -> Tone(x.successContainer, x.onSuccessContainer, fine)
     }
 }
 
@@ -457,7 +463,7 @@ private fun Legend(ability: Boolean) {
         listOf(2.0 to "Weak", 0.5 to "Resists", 0.0 to "Immune").forEach { (m, word) ->
             val t = tone(m)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Box(Modifier.size(20.dp).background(t.fill, PixelShapes.c2), contentAlignment = Alignment.Center) { PixelIcon(t.icon, null, tint = t.ink) }
+                Box(Modifier.size(20.dp).background(t.fill, PixelShapes.c2), contentAlignment = Alignment.Center) { PixelImage(t.icon, 16.dp, null, tint = t.ink) }
                 Text(word, style = MaterialTheme.pokiType.body)
             }
         }
@@ -509,9 +515,15 @@ private fun Cell(m: Double, ability: Boolean, modifier: Modifier) {
         modifier.heightIn(min = ROW).background(t.fill, PixelShapes.c2).padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelIcon(t.icon, null, tint = t.ink)
+        PixelImage(t.icon, 16.dp, null, tint = t.ink) // tinted always: the status glyphs keep the cell's ink
         PixelNumber(text, t.ink, style = MaterialTheme.pokiType.numberDense)
     }
+}
+
+/** The Damage taken card alone, for its screenshot (the full screen puts it below the first page). */
+@Composable
+internal fun DamageTakenPreview(data: GameData, a: Species, b: Species) = Column(Modifier.padding(16.dp)) {
+    DamageCard(matchupTable(data, a, b), a, displayName(a), b, displayName(b))
 }
 
 @Composable

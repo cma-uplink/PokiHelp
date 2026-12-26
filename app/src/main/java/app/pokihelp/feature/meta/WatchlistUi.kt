@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.SkeletonRows
@@ -205,7 +206,7 @@ private fun WatchRowItem(
             }
             // The answer is a sentence naming the members, so it wraps at words like today's badge did ("No answer" stays, M12).
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                app.pokihelp.feature.datastatus.StatusMark(tone, size = 14.dp) // wave 3 item 7: ▲ red or ! amber, as StatusBadge
+                StatusMark(tone, size = 14.dp) // wave 3 item 7: ▲ red or ! amber, as StatusBadge
                 Text(answer, Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.Medium, color = colors.onSurface)
             }
         }

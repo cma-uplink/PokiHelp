@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.feature.dex.CompareScreen
+import app.pokihelp.feature.dex.DamageTakenPreview
 import app.pokihelp.feature.dex.MatchupsTab
 import app.pokihelp.feature.dex.MetaAttacker
 import app.pokihelp.feature.dex.MetaAttackers
@@ -21,7 +22,7 @@ import app.pokihelp.feature.dex.PeekRank
 import app.pokihelp.feature.dex.matchupGroups
 import org.junit.Test
 
-/** Wave 3 items 21 and 23: the Matchups meta section ("It hits" first), the peek card's buttons, and Compare with side B empty. */
+/** Wave 3 items 21 and 23: the Matchups meta section ("Strong against" first), the peek card's buttons, and Compare with side B empty. */
 class WaveThreeDexScreenshotTest(look: Look) : ScreenshotTest(look) {
     private val data = RealData.data
 
@@ -54,4 +55,9 @@ class WaveThreeDexScreenshotTest(look: Look) : ScreenshotTest(look) {
     }
 
     @Test fun compareSideBEmpty() = snap("compare_pick") { CompareScreen(data, "garchomp", null) }
+
+    /** Wave 3 follow-up: the Damage taken legend and cells in the status vocabulary (▲ weak, ✓ resists and immune). */
+    @Test fun compareDamageTaken() = snap("compare_damage") {
+        DamageTakenPreview(data, data.speciesById.getValue("garchomp"), data.speciesById.getValue("rotomwash"))
+    }
 }
