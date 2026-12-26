@@ -88,10 +88,11 @@ internal fun WatchlistTab(
     val teams by vm.teamList.collectAsStateWithLifecycle()
     val fixes by vm.fixes.collectAsStateWithLifecycle()
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
-    val container = LocalAppContainer.current
+    // Previews and screenshot tests have no app container, and no live sets to load.
+    val container = if (androidx.compose.ui.platform.LocalInspectionMode.current) null else LocalAppContainer.current
     // The tab was opened: live sets for the top list and for the ladder's risers, which may sit outside it.
     val risers = remember(s.liveMovers) { s.liveMovers?.sections?.let { it.rising + it.new }?.map { it.id }.orEmpty() }
-    LaunchedEffect(container, data, s.doubles, risers) { loadWhenRanked(container.meta, container.appScope, data, s.doubles, TOP_THREATS, risers) }
+    LaunchedEffect(container, data, s.doubles, risers) { container?.let { loadWhenRanked(it.meta, it.appScope, data, s.doubles, TOP_THREATS, risers) } }
     val liveDay = (watch as? WatchUi.Ready)?.best?.updated
     MetaList(list) {
         when (val w = watch) {

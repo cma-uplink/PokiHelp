@@ -242,6 +242,7 @@ fun SettingsContent(
                 ReportProblemRow(versionName, onMessage)
                 PixelDivider()
                 SendFeedbackRow(versionName, onMessage)
+                LastCrashRow(rememberIssueOpener(onMessage), onMessage) // only while a crash log is on the phone
                 PixelDivider()
                 LinkSettingRow("Terms", "Plain-language terms of use", onOpenTerms)
                 PixelDivider()

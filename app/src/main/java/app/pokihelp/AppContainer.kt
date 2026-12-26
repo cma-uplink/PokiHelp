@@ -46,6 +46,7 @@ import app.pokihelp.feature.drills.drillsDataStore
 import app.pokihelp.feature.ranked.SeasonStore
 import app.pokihelp.feature.ranked.seasonsDataStore
 import app.pokihelp.feature.teams.BackupStores
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,6 +66,9 @@ import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
+
+/** The longest start-up housekeeping (alarms, the alert job) waits for the first frame before it runs anyway. */
+const val HOUSEKEEPING_WAIT_MS = 5_000L
 
 /** Manual dependency wiring for the whole app. */
 class AppContainer(context: Context) {
@@ -127,6 +131,12 @@ class AppContainer(context: Context) {
     /** The saved theme and format, kept current off the main thread; null until first read. MainActivity's first frame waits for it. */
     val look = MutableStateFlow<StartupLook?>(null)
 
+    /** Completed by MainActivity when its first frame draws. Start-up housekeeping that no screen waits for runs after it. */
+    val firstFrame = CompletableDeferred<Unit>()
+
+    /** Waits for [firstFrame], at most [HOUSEKEEPING_WAIT_MS]: a receiver that wakes the process draws no frame. */
+    private suspend fun afterFirstFrame() { withTimeoutOrNull(HOUSEKEEPING_WAIT_MS) { firstFrame.await() } }
+
     init {
         // Pictures are extras: whatever goes wrong with them is logged, never a crash.
         val quiet = CoroutineExceptionHandler { _, e -> Log.w("Sprites", "Offline pictures stopped until the next start", e) }
@@ -135,7 +145,9 @@ class AppContainer(context: Context) {
         // Saved-picture ids into memory before the first sprite asks, so Coil's main-thread lookups never touch the disk.
         appScope.launch(Dispatchers.IO + quiet) { spriteStore.warm() }
         // The pixel sprites download by themselves (owner ruling), from when the app first opens: a receiver waking the process fetches nothing.
-        appScope.launch(quiet) { sprites.runInBackground(repository.data, appOpen) }
+        // Off the main thread: when the app opens, it reads the network and registers a callback (binder calls), which the
+        // trace showed on the main thread between the activity start and its first frame.
+        appScope.launch(Dispatchers.IO + quiet) { sprites.runInBackground(repository.data, appOpen) }
     }
     val teamSaver = TeamSaver(teams, appScope)
     /** The Board's one writer: the newest board goes to settings, so it comes back on the next visit. */
@@ -182,9 +194,10 @@ class AppContainer(context: Context) {
             refreshOnForeground(appOpen, doubles) { meta.refreshLive(it) }
         }
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.
-        appScope.launch(Dispatchers.IO) { app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
+        // After the first frame, as is the alert job below: on a busy phone the start-up threads took the cores from the main thread.
+        appScope.launch(Dispatchers.IO) { afterFirstFrame(); app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
         // The alert job: an update cancels jobs, so each start puts it back when a switch is on.
-        appScope.launch(Dispatchers.IO) { syncNotifyJobs() }
+        appScope.launch(Dispatchers.IO) { afterFirstFrame(); syncNotifyJobs() }
     }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
     // Lazy: built by the first screen that asks, not during the app start.

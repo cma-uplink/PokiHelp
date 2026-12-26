@@ -1011,10 +1011,13 @@ fun PokiHelpAppUi(
             // stays in incoming), so the sheet never covers the first-run screens.
             if (!firstRun) data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
             // Never over first run; it opens on its own only once the data is ready, and at most once per launch.
-            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready)
+            // The crash pop-up comes first: the update dialog opens on its own only after it was checked and closed.
+            var crashNotice by rememberSaveable { mutableStateOf(app.pokihelp.core.crash.CrashNoticeState.CHECKING) }
+            if (!firstRun) UpdateDialogHost(container.updates, container.apkUpdater, prefs, updateRequests, dataReady = dataState is DataState.Ready && app.pokihelp.core.crash.updateDialogMayOpen(crashNotice))
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && whatsNewOpen) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue) { whatsNewOpen = false }
+            if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost(openIssue) { crashNotice = it } // once after a crash: Report bug or Not now
             // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
             FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE, upgrade = isUpgrade(firstInstallTime, lastUpdateTime))
           } } } }

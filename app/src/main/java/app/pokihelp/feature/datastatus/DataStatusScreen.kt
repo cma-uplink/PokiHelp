@@ -128,7 +128,7 @@ internal fun DataStatusContent(
                 // The app's format first: its ladder is the one every screen shows.
                 listOf(doubles, !doubles).forEachIndexed { i, d ->
                     if (i > 0) PixelDivider()
-                    LiveRankingsRow(d, files, retry[d] ?: LiveRetryState(), onRetryLive)
+                    LiveRankingsRow(d, files, retry[d] ?: LiveRetryState(), onRetryLive, selected = i == 0)
                 }
                 PixelDivider()
                 SourceRow(liveSetsStatus(formatName(doubles), files.live[doubles], now))
@@ -183,8 +183,8 @@ internal val DATA_STATUS_HELP = HelpTopic(
 
 /** A live ladder row with its Retry: the button sends only when [liveRetry] allows it; otherwise the note says when it may. */
 @Composable
-private fun LiveRankingsRow(doubles: Boolean, files: DataStatusFiles, state: LiveRetryState, onRetry: (Boolean) -> Unit) {
-    val status = liveRankingsStatus(formatName(doubles), files.live[doubles], files.now)
+private fun LiveRankingsRow(doubles: Boolean, files: DataStatusFiles, state: LiveRetryState, onRetry: (Boolean) -> Unit, selected: Boolean) {
+    val status = liveRankingsStatus(formatName(doubles), files.live[doubles], files.now, selected)
     val gate = liveRetry(files.live[doubles]?.rankingsFetchedAt, files.backoffUntil, files.now)
     val note = state.result ?: liveRetryNote(gate)
     var open by rememberSaveable(status.title) { mutableStateOf(false) }
