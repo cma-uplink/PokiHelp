@@ -135,7 +135,7 @@ internal fun SummaryTab(
             val fitButton: @Composable (Modifier) -> Unit = { m ->
                 if (fitAll.running) PixelButton(FIT_ALL_CANCEL, fitAll::stop, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.close, spokenText = "Stop fitting")
                 else PixelButton(
-                    FIT_ALL, { fitAll.start(brain!!, slots, { latest }) { fitted -> actions.onReplaceTeam(state.team.copy(slots = fitted)); feedback(Feedback.Success) } },
+                    FIT_ALL, { fitAll.start(brain!!, slots) { latest } },
                     m, style = PixelButtonStyle.Secondary, icon = PixelIcons.star, spokenText = FIT_ALL_SPOKEN,
                 )
             }
@@ -154,6 +154,12 @@ internal fun SummaryTab(
             }
         }
         fitAll.message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("fitall", it), oneLine = true) } }
+        // Nothing changes until the preview's Apply changes: the ticked members' new sets, as one Undo step.
+        fitAll.preview?.let { p ->
+            FitPreviewSheet(p, data ?: return@let, FIT_ALL, brain, { chosen ->
+                fitAll.accept(chosen, { latest }) { fitted -> actions.onReplaceTeam(state.team.copy(slots = fitted)); feedback(Feedback.Success) }
+            }, fitAll::cancel)
+        }
         if (gaps && brain != null && data != null) {
             val ui by runner.state.collectAsStateWithLifecycle()
             GapsSheet(ui, brain, data, slots, runner::again, { next -> actions.onReplaceTeam(state.team.copy(slots = next)) }) { gaps = false }

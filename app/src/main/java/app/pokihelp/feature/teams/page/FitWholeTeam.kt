@@ -7,7 +7,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.brain.FitPreview
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.fitPreview
 import app.pokihelp.core.domain.brain.WholeFit
 import app.pokihelp.core.domain.brain.wholeFit
 import app.pokihelp.core.domain.brain.wholeFitLine
@@ -34,31 +36,41 @@ internal fun fitAllShown(slots: List<TeamSlot>): Boolean = slots.count { it.spec
 internal fun fitAllProgress(member: Int, of: Int): String = "Fitting $member of $of…"
 
 /**
- * Fit whole team's run (owner 2026-12-25): [wholeFit] off the main thread, one member at a time, its progress in [progress]. [stop]
- * ends it with the team untouched. When it ends, [apply] gets the whole fitted team once (one Undo step), only when some set changed
- * and the team is still the one it started from ([current]); [message] then holds the one-line result.
+ * Fit whole team's run (owner 2026-12-25, preview 2026-12-26): [wholeFit] off the main thread, one member at a time, its progress in
+ * [progress], then the [FitPreview] of what would change (still under the progress line). [stop] ends it with the team untouched.
+ * Nothing changes until [accept]: when some set would change and the team is still the one it started from ([current]), [preview]
+ * holds the proposal for the sheet; [accept] gives [apply] the team with the chosen members' new sets once (one Undo step), [cancel]
+ * drops it. [message] holds the one-line result: nothing to change, stopped, failed, or what was applied.
  */
 internal class WholeFitRun(
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val fit: (TeamBrain, List<TeamSlot>, (Int, Int) -> Unit, () -> Unit) -> WholeFit? = { b, s, on, cancel -> wholeFit(b, s, onMember = on, checkCancel = cancel) },
+    private val explain: (TeamBrain, List<TeamSlot>, List<TeamSlot>, () -> Unit) -> FitPreview = { b, was, now, cancel -> fitPreview(b, was, now, cancel) },
 ) {
     /** (member, members) while running; null otherwise. */
     var progress by mutableStateOf<Pair<Int, Int>?>(null)
         private set
     var message by mutableStateOf<String?>(null)
         private set
+    /** What would change, while the preview sheet is open; null otherwise. */
+    var preview by mutableStateOf<FitPreview?>(null)
+        private set
     private var job: Job? = null
+    private var result: WholeFit? = null
+    private var started: List<TeamSlot> = emptyList()
     val running: Boolean get() = progress != null
 
-    fun start(brain: TeamBrain, slots: List<TeamSlot>, current: () -> List<TeamSlot>, apply: (List<TeamSlot>) -> Unit) {
+    fun start(brain: TeamBrain, slots: List<TeamSlot>, current: () -> List<TeamSlot>) {
         if (job?.isActive == true) return
         message = null
+        preview = null
         progress = 0 to slots.count { it.speciesId != null }
         job = scope.launch {
-            val result = try {
+            val done = try {
                 withContext(dispatcher) {
-                    fit(brain, slots, { n, of -> scope.launch { if (job?.isActive == true) progress = n to of } }) { ensureActive() }
+                    val r = fit(brain, slots, { n, of -> scope.launch { if (job?.isActive == true) progress = n to of } }) { ensureActive() }
+                    r?.let { it to if (it.changed > 0) explain(brain, slots, it.slots) { ensureActive() } else null }
                 }
             } catch (e: CancellationException) {
                 progress = null
@@ -68,19 +80,47 @@ internal class WholeFitRun(
                 null
             }
             progress = null
+            val (r, p) = done ?: (null to null)
             message = when {
-                result == null -> FIT_ALL_FAILED
-                result.changed == 0 -> wholeFitLine(result)
+                r == null -> FIT_ALL_FAILED
+                p == null || p.members.isEmpty() -> wholeFitLine(r.copy(changed = 0))
                 current() != slots -> FIT_ALL_MOVED
-                else -> { apply(result.slots); wholeFitLine(result) }
+                else -> { result = r; started = slots; preview = p; null }
             }
         }
+    }
+
+    /**
+     * Applies the [chosen] members' new sets as one change, when the team is still the one the preview was made from; otherwise
+     * nothing changes and [message] says why. All chosen keeps the run's own line ("Fitted 4 of 6: …").
+     */
+    fun accept(chosen: Set<Int>, current: () -> List<TeamSlot>, apply: (List<TeamSlot>) -> Unit) {
+        val p = preview ?: return
+        preview = null
+        val r = result
+        message = when {
+            chosen.isEmpty() -> null
+            current() != started -> FIT_ALL_MOVED
+            else -> {
+                apply(p.team(chosen))
+                if (chosen.containsAll(p.slots) && r != null) wholeFitLine(r) else fitAppliedLine(chosen.size, p.filled)
+            }
+        }
+    }
+
+    /** Closes the preview: the team is not changed. */
+    fun cancel() {
+        preview = null
+        message = null
     }
 
     fun stop() {
         job?.cancel()
     }
 }
+
+/** After applying some of the proposed sets: "Fitted 2 of 6." */
+internal fun fitAppliedLine(applied: Int, members: Int): String = "Fitted $applied of $members."
 
 @Composable
 internal fun rememberWholeFitRun(): WholeFitRun {

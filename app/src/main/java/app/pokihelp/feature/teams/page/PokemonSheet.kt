@@ -138,6 +138,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.fitLine
 import app.pokihelp.core.domain.brain.fitTeam
+import app.pokihelp.core.domain.brain.FitPreview
+import app.pokihelp.core.domain.brain.FitResult
+import app.pokihelp.core.domain.brain.fitPreview
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -190,6 +194,8 @@ internal const val FIT_TEAM = "Fit team"
 internal const val FIT_WORKING = "Fitting…"
 internal const val FIT_SPOKEN = "Fill this Pokémon for your team"
 internal const val FIT_FAILED = "Fit team can't run right now. Your Pokémon is not changed."
+internal const val FIT_MOVED = "Your team changed meanwhile, so nothing was applied."
+internal const val FIT_ALREADY = "Fit team: this set already fits your team"
 
 internal const val AUTOFILL = "Autofill"
 internal const val AUTOFILL_SPOKEN = "Fill the empty parts from most used"
@@ -266,6 +272,9 @@ internal fun ColumnScope.PokemonSheetContent(
     val reset = if (filled != null) null else used?.let { u -> remember(slot, u, others) { resetToMostUsed(slot, u.first, others) } }
     val fit = own && brain != null && data != null && fitTeamShown(state.team.slots, index)
     var fitting by remember(index) { mutableStateOf(false) }
+    // Fit team's proposal while its preview is open (owner 2026-12-26): nothing changes until Apply changes.
+    var proposal by remember(index) { mutableStateOf<FitProposal?>(null) }
+    val latestTeam by rememberUpdatedState(state.team.slots)
     val scope = rememberCoroutineScope()
     val fire = rememberFeedback()
     Column(
@@ -283,7 +292,11 @@ internal fun ColumnScope.PokemonSheetContent(
                 val team = state.team.slots
                 scope.launch {
                     val result = try {
-                        withContext(Dispatchers.Default) { fitTeam(brain!!, team, index) { ensureActive() } }
+                        withContext(Dispatchers.Default) {
+                            fitTeam(brain!!, team, index) { ensureActive() }?.let { r ->
+                                FitProposal(r, team, if (r.slot == team[index]) null else fitPreview(brain, team, team.toMutableList().also { it[index] = r.slot }) { ensureActive() })
+                            }
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -292,8 +305,8 @@ internal fun ColumnScope.PokemonSheetContent(
                     fitting = false
                     message = when {
                         result == null -> { fire(Feedback.Reject); FIT_FAILED }
-                        result.slot == team[index] -> fitLine(result, team[index])
-                        else -> { actions.onApplySlot(index, result.slot); fire(Feedback.Success); fitLine(result, team[index]) }
+                        result.preview == null || result.preview.members.isEmpty() -> FIT_ALREADY
+                        else -> { proposal = result; null }
                     }
                 }
             },
@@ -304,6 +317,15 @@ internal fun ColumnScope.PokemonSheetContent(
             icon = PixelIcons.sparkle, spokenText = AUTOFILL_SPOKEN, feedback = Feedback.Success,
         )
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
+    }
+    proposal?.let { p ->
+        if (p.preview != null && data != null) FitPreviewSheet(p.preview, data, FIT_TEAM, brain, {
+            proposal = null
+            // One Undo step, and only onto the team the proposal was made from.
+            message = if (latestTeam != p.team) FIT_MOVED else {
+                actions.onApplySlot(index, p.result.slot); fire(Feedback.Success); fitLine(p.result, p.team[index])
+            }
+        }) { proposal = null }
     }
     // B28: the tips come up here, under the header, once there is a tip; until then (and with none) they stay at the bottom.
     // One card, moved whole: it keeps its state and its brain work when it changes place.
@@ -544,3 +566,6 @@ private fun MoveBreakLine(text: String) = Row(Modifier.fillMaxWidth().padding(st
     ToneGlyph(StatusTone.BAD, Modifier.padding(top = 4.dp), contentDescription = "Problem") // the status system's ▲ (wave 3, item 7)
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }
+
+/** Fit team's answer for the preview: the result, the team it was made from, and what would change (null when nothing would). */
+internal class FitProposal(val result: FitResult, val team: List<TeamSlot>, val preview: FitPreview?)
