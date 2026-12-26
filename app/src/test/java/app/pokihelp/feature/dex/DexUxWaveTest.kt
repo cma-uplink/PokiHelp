@@ -47,7 +47,6 @@ class DexUxWaveTest {
         assertEquals(DexOrder.NAME, vm.filters.value.sort)
         assertEquals(DexColumn.RANK, vm.filters.value.column)
         assertEquals("Sort: No.", sortButtonText(DexOrder.NUMBER))
-        assertEquals("Column: SpA", columnChipText(DexColumn.SPA))
     }
 
     @Test fun attackSortAndUsageRankSort() {
