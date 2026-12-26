@@ -25,7 +25,9 @@ import app.pokihelp.core.domain.brain.SETUP_MOVES
 import app.pokihelp.core.domain.brain.SPEED_CONTROL
 import app.pokihelp.core.domain.brain.SWITCH_MOVES
 import app.pokihelp.core.domain.brain.memberFacts
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
+import app.pokihelp.core.domain.damage.choiceLocked
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.feature.teams.abilityIds
 import kotlin.math.ceil
@@ -161,12 +163,17 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
     }
 
     private fun protect(): Job {
-        val who = lines { m -> m.moves.filter { it.id in PROTECT_MOVES }.map { it.name } }
+        // A Choice holder can't switch moves (choiceLocked): its Protect would lock it into Protect, so it never counts as cover.
+        val locked = team.filter { it.hasProtect && choiceLocked(it.slot.item) }
+        val who = lines { m -> if (m in locked) emptyList() else m.moves.filter { it.id in PROTECT_MOVES }.map { it.name } }
         // A Choice or Assault Vest holder has a reason not to carry Protect.
-        val exempt = team.filter { !it.hasProtect && it.slot.item in NO_PROTECT_ITEMS }
+        val exempt = team.filter { !it.hasProtect && it.slot.item in NO_PROTECT_ITEMS || it in locked }
         val without = team.filter { !it.hasProtect && it !in exempt }
         val open = open { it.id in PROTECT_MOVES }
-        val why = if (exempt.isEmpty()) "" else "Choice and Assault Vest holders don't need it"
+        val why = listOfNotNull(
+            "Choice and Assault Vest holders don't need it".takeIf { exempt.any { it !in locked } },
+            locked.takeIf { it.isNotEmpty() }?.let { l -> "${nameList(l.map { it.name })} can't use Protect and attack: a Choice item locks one move" },
+        ).joinToString(". ")
         return when {
             team.size - without.size >= ceil(team.size * 2 / 3.0).toInt() -> Job(JobKind.PROTECT, JobStatus.DONE, who, why.ifEmpty { null })
             who.isNotEmpty() || exempt.isNotEmpty() -> Job(JobKind.PROTECT, JobStatus.PARTLY, who, "Not on ${nameList(without.map { it.name })}." + if (why.isEmpty()) "" else " $why.")
@@ -287,7 +294,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
 private const val PSYCHIC_SURGE = "psychicsurge"
 
 /** Items that make Protect a poor fit: Choice items lock a move, the Assault Vest bars status moves. */
-private val NO_PROTECT_ITEMS = setOf("choiceband", "choicespecs", "choicescarf", "assaultvest")
+private val NO_PROTECT_ITEMS = CHOICE_ITEMS + "assaultvest"
 
 /** What beats Trick Room outright, and what only blunts it. */
 private val TR_ANSWERS = setOf("taunt", "imprison", "trickroom")

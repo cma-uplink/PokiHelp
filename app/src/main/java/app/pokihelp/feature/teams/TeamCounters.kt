@@ -23,7 +23,11 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.koByUse
+import app.pokihelp.core.domain.brain.FAKE_OUT
+import app.pokihelp.core.domain.brain.SETUP_MOVES
 import app.pokihelp.core.domain.damage.koResultOf
+import app.pokihelp.core.domain.damage.fieldSetterOrder
+import app.pokihelp.core.domain.damage.suckerPunchSure
 import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.MAX_HITS
@@ -134,7 +138,9 @@ fun broughtField(data: GameData, a: Side, b: Side, doubles: Boolean): Field {
     fun species(s: Side) = data.speciesById.getValue(s.speciesId)
     val setters = listOf(a, b).filter { s -> abilityOf(s, species(s)).let { it in WEATHER_SETTERS || it in TERRAIN_SETTERS } }
     if (setters.isEmpty()) return plain
-    val lastFirst = setters.sortedWith(compareBy({ !species(it).isMega }, { sideSpeed(data, CalcInputs(a, b, plain), it, false) }, { it.speciesId })).map { abilityOf(it, species(it)) }
+    // fieldSetterOrder: the order the abilities go off (a Speed tie goes to the lower species id).
+    val lastFirst = fieldSetterOrder(setters.sortedByDescending { it.speciesId }, { sideSpeed(data, CalcInputs(a, b, plain), it, false) }, { species(it).isMega })
+        .reversed().map { abilityOf(it, species(it)) }
     return plain.copy(
         weather = lastFirst.firstNotNullOfOrNull(WEATHER_SETTERS::get) ?: Weather.NONE, terrain = lastFirst.firstNotNullOfOrNull(TERRAIN_SETTERS::get) ?: Terrain.NONE,
     )
@@ -152,8 +158,11 @@ val STRONGEST: Comparator<Hit> = compareBy({ it.catch == FAILS_IF_HIT }, { it.tu
 private fun supportedMoves(data: GameData, species: Species): Set<String> =
     moveOptions(data, species).filter { it.supported }.mapTo(LinkedHashSet()) { it.move.id }
 
-/** The threat as the finder sees it: its calc side, the damaging moves it may use, and its Speed. */
-data class Threat(val side: Side, val moves: List<String>, val speed: Int)
+/**
+ * The threat as the finder sees it: its calc side, the damaging moves it may use, and its Speed. [attacksEveryTurn]: its set has
+ * two attacks or more besides Fake Out and no setup move ([suckerPunchSure]), so Sucker Punch into it lands.
+ */
+data class Threat(val side: Side, val moves: List<String>, val speed: Int, val attacksEveryTurn: Boolean = true)
 
 /** Spec ruling 16's hard-hitting build ([threatSide]) using every supported damaging move it learns. */
 fun defaultThreat(data: GameData, species: Species): Threat {
@@ -169,9 +178,12 @@ fun threatOf(data: GameData, slot: TeamSlot): Threat? {
     val species = battleSpecies(data, slot) ?: return null
     val stats = slotStats(data, slot, species) ?: return null
     val supported = supportedMoves(data, species)
+    val all = slot.moves.filterNotNull().distinct().mapNotNull(data.movesById::get)
+    val attacks = all.count { it.category != "Status" && it.id != FAKE_OUT }
     return Threat(
         memberSide(data, slot, species), slot.moves.filterNotNull().filter { it in supported }.distinct(),
         effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf")),
+        attacksEveryTurn = all.isEmpty() || suckerPunchSure(attacks, all.any { it.id in SETUP_MOVES }),
     )
 }
 
