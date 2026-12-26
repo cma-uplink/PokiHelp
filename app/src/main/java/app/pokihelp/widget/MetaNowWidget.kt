@@ -116,7 +116,10 @@ class MetaNowWidget : GlanceAppWidget() {
                     }
                     Rule()
                     Spacer(GlanceModifier.height(2.dp))
-                    body.updatedLine?.let { Text(it, style = small(WidgetColors.muted), maxLines = 1) }
+                    // Item 17b: the date line ("· 3 days old" once stale) opens Data status, which says why and offers Try again.
+                    body.updatedLine?.let {
+                        Text(it, style = small(WidgetColors.muted), maxLines = 1, modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(WidgetLinks.dataStatus(context))))
+                    }
                     Text(
                         WIDGET_CREDIT, style = small(WidgetColors.muted), // never cut: no line limit; the rows give way instead
                         modifier = GlanceModifier.fillMaxWidth().clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, BATTLE_DATA_SITE.toUri()))),

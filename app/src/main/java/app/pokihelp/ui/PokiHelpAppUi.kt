@@ -522,6 +522,7 @@ fun PokiHelpAppUi(
             when (t) {
                 LaunchTarget.Meta -> goTop(Routes.META)
                 LaunchTarget.Regulation -> nav.navigate(Routes.REGULATION) { launchSingleTop = true }
+                LaunchTarget.DataStatus -> nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true }
                 is LaunchTarget.Pokemon -> nav.navigate(Routes.pokemon(t.speciesId)) { launchSingleTop = true }
                 is LaunchTarget.Team -> {
                     val saved = container.teams.teams.first().teams.firstOrNull { it.id == t.teamId }
