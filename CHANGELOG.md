@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.37.2
+
+- Teams: long-press a team for Share picture (the team card in the app's own style) or Share (copy Showdown text or team code, share as text, or show the QR code).
+
 ## 0.37.1
 
 - Damage tab: Change set opens the foe's set as a full page with a back arrow, like your own Pokémon's editor.
