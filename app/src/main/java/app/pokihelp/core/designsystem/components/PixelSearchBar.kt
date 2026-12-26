@@ -71,9 +71,9 @@ fun PixelSearchBar(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearch() }),
             )
         }
-        // The bar glyph (square press, Tap feedback) instead of Material's round IconButton.
+        // The bar glyph (square press, Tap feedback) instead of Material's round IconButton; the ink cross (A7: never red).
         if (onClear != null && query.isNotEmpty()) CompositionLocalProvider(LocalContentColor provides c.onSurface) {
-            PixelIconButton(PixelIcons.cross, "Clear search", onClear, boxed = false)
+            PixelIconButton(PixelIcons.close, "Clear search", onClear, boxed = false)
         }
     }
 }

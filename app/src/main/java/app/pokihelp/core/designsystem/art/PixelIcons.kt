@@ -137,6 +137,14 @@ object PixelIcons {
     // The status marks are 2.5D, drawn by [StatusArt] on every grid.
     val check by lazy { StatusArt.check(16) }
     val cross by lazy { StatusArt.cross(16) }
+    /**
+     * UI audit A7: the dismiss cross, one colour (tinted at the call site, the ink by default), for close and clear buttons.
+     * The red [cross] stays for wrong answers and knocked-out marks. Not in [all]: it is a utility glyph, not a contract icon.
+     */
+    val close by lazy {
+        b("close", "#.........#", ".#.......#.", "..#.....#..", "...#...#...", "....#.#....", ".....#.....",
+            "....#.#....", "...#...#...", "..#.....#..", ".#.......#.", "#.........#")
+    }
     val info by lazy { StatusArt.info(16) }
     val gift by lazy {
         i("gift", "..###..###..", ".#..#..#..#.", "..###..###..", "############", "#....##....#",
