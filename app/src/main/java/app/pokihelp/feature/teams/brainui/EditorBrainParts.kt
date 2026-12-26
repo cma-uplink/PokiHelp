@@ -78,7 +78,7 @@ internal fun BrainLoading(rows: Int = 2) = Column(verticalArrangement = Arrangem
 }
 
 @Composable
-internal fun BrainUnavailable() = ReasonLine(Reason("unavailable", UNAVAILABLE))
+internal fun BrainUnavailable() = ReasonLine(Reason("unavailable", UNAVAILABLE), oneLine = true)
 
 /**
  * The header title's style: the chrome label follows the font scale only to 1.15x while the body subtitle follows all of it, so at
@@ -120,13 +120,9 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, inline
     }
 }
 
-/** Icon + word for a checklist status: check "Done", minus "Partly", warn "Missing" (spec 8.1). */
+/** Icon + word for a checklist status (spec 8.1), in the status system's glyphs: check "Done", "!" "Partly", triangle "Missing". */
 @Composable
-internal fun CheckStatusTag(status: CheckStatus) = StatusBadge(
-    status.label,
-    when (status) { CheckStatus.DONE -> PixelIcons.check; CheckStatus.PARTIAL -> PixelIcons.minus; CheckStatus.MISSING -> PixelIcons.warn },
-    statusTone(status),
-)
+internal fun CheckStatusTag(status: CheckStatus) = StatusBadge(status.label, statusTone(status))
 
 /** The grade box's side: the letter fills it. */
 internal val GRADE_BOX = 64.dp
