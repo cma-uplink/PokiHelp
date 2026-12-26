@@ -140,7 +140,7 @@ internal fun guardNote(turn: TurnOne, mine: String, foe: String, deals: List<Dam
     return listOfNotNull(line(turn.guardFor(mine, true), takes, "Your"), line(turn.guardFor(foe, false), deals, "Their")).joinToString(" ").ifEmpty { null }
 }
 
-/**
+/**
  * A calc can't leave an ability out: while nobody has picked one it counts the likeliest ([defaultAbility]). This names it for each
  * of [slots] where that changes a number. Intimidate doesn't: it only counts when it is picked.
  */
