@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.components.peekOnRow
@@ -371,7 +372,7 @@ private fun YourTeamCard(
                     Box(Modifier.heightIn(min = LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.7f else 0.5f).height(14.dp), PixelShapes.c2) }
                 }
                 glance.attention.isEmpty() -> Row(Modifier.heightIn(min = LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    app.pokihelp.feature.datastatus.StatusMark(StatusTone.GOOD)
+                    StatusMark(StatusTone.GOOD)
                     Text(glance.fine, style = MaterialTheme.pokiType.body)
                 }
                 else -> glance.attention.forEachIndexed { i, a ->

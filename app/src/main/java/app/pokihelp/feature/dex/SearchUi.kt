@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -129,7 +130,7 @@ fun SearchFilterChips(filters: List<QueryFilter>, onRemove: (QueryFilter) -> Uni
                 val unknown = f is QueryFilter.Unknown
                 PixelFilterChip(
                     f.label, false, { onRemove(f) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f) },
-                    leading = { if (unknown) app.pokihelp.feature.datastatus.StatusMark(app.pokihelp.core.designsystem.components.StatusTone.WARN) else PixelIcon(PixelIcons.close, null) }, // wave 3 item 7
+                    leading = { if (unknown) StatusMark(app.pokihelp.core.designsystem.components.StatusTone.WARN) else PixelIcon(PixelIcons.close, null) }, // wave 3 item 7
                 )
             }
         }
