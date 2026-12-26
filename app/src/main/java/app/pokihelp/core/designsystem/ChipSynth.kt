@@ -25,6 +25,7 @@ object ChipSynth {
         Feedback.Step -> listOf(ChipNote(1760, 12, 0.125f))
         Feedback.Success -> listOf(ChipNote(784, 40), ChipNote(988, 40), ChipNote(1175, 40), ChipNote(1568, 80))
         Feedback.Reject -> listOf(ChipNote(220, 60, 0.5f), ChipNote(196, 90, 0.5f))
+        Feedback.LongPress -> listOf(ChipNote(660, 40, 0.25f))
     }
 
     /** The notes back to back; each gets a 2ms linear attack and a 6ms linear release, so no note clicks. */

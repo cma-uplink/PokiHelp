@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.Feedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -145,7 +146,7 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
                     clash?.let { ReasonLine(Reason("improve:clash", it, tone = Tone.WARN), oneLine = true) }
                     PixelButton(
                         "Apply", { onApply(next) }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty() && clash == null,
-                        disabledReason = clash ?: "Tick a change to apply it",
+                        disabledReason = clash ?: "Tick a change to apply it", feedback = Feedback.Success,
                     )
                 }
             }

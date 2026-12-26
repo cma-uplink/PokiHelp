@@ -194,7 +194,7 @@ internal fun HeroHeader(
                                 s.spriteId, s.types.first(), HERO_SPRITE, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
                                 shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
                                 contentDescription = "View larger: ${state.name}" + if (state.inputs.shiny) ", shiny" else "",
-                                bobUp = { bob.value },
+                                bobUp = { bob.value }, peekable = false, // this page is the Pokémon already
                             )
                             if (state.inputs.shiny) AppIcon(IconMeaning.Shiny, null, Modifier.align(Alignment.TopEnd), size = Dense.glyph)
                         }
@@ -264,7 +264,7 @@ internal fun CollapsedHeader(
             ) {
                 PixelIconButton(PixelIcons.back, "Back", onBack, boxed = false)
                 // No shared-element key: the hero keeps the only ones, so the push from the Dex list lands there.
-                SpriteSlot(s.spriteId, s.types.first(), COLLAPSED_SPRITE, shiny = state.inputs.shiny, contentDescription = null)
+                SpriteSlot(s.spriteId, s.types.first(), COLLAPSED_SPRITE, shiny = state.inputs.shiny, contentDescription = null, peekable = false)
                 Text(
                     title, Modifier.weight(1f).padding(start = 8.dp).clearAndSetSemantics { heading(); text = AnnotatedString("${state.name}, $number") },
                     style = t.cardTitle.copy(letterSpacing = (-0.02).em), color = tint.onTint, maxLines = 1, overflow = TextOverflow.Ellipsis,

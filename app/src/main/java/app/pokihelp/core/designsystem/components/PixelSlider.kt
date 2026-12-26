@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -61,6 +62,23 @@ internal fun sliderThumbX(value: Int, max: Int, widthPx: Float, thumbPx: Float, 
 }
 
 /**
+ * The slider's haptic tick: one Step per whole-value change, never per pixel. It keeps the last value it sent, so the pointer
+ * events that land before the new value is drawn do not tick again for the same step. [sync] takes the value on screen.
+ */
+internal class SliderStepper(private val fire: (Feedback) -> Unit) {
+    private var last: Int? = null
+
+    fun sync(value: Int) { last = value }
+
+    fun step(next: Int, onChange: (Int) -> Unit) {
+        if (next == last) return
+        last = next
+        fire(Feedback.Step)
+        onChange(next)
+    }
+}
+
+/**
  * Value after a key press (spec §6.1): left/right arrows (and D-pad) -1/+1, mirrored in RTL so the thumb moves the way the
  * arrow points; Page Up/Down +4/-4; clamped to 0..[max]. Null for any other key.
  */
@@ -89,11 +107,13 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val current by rememberUpdatedState(value)
     val onChange by rememberUpdatedState(onValueChange)
-    val fire = rememberFeedback()
+    val fire by rememberUpdatedState(rememberFeedback())
     val focus = remember { MutableInteractionSource() }
     val focused by focus.collectIsFocusedAsState()
     // One Step per value change from a user (drag, tap, keys, TalkBack adjust); the player rate-limits the sound.
-    fun emit(v: Int) { if (v != current) { fire(Feedback.Step); onChange(v) } }
+    val stepper = remember { SliderStepper { fire(it) } }
+    SideEffect { stepper.sync(value) }
+    fun emit(v: Int) = stepper.step(v) { onChange(it) }
     Canvas(
         modifier.fillMaxWidth().height(height)
             .semantics {

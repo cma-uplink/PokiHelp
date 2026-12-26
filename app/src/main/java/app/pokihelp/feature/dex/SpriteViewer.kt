@@ -102,7 +102,7 @@ private fun SpriteViewerContent(data: GameData, species: Species, openShiny: Boo
                     form.types.forEach { TypeChip(it, size = ChipSize.Full) }
                     if (form.isUpcoming) NotInChampionsNote()
                 }
-                SpriteSlot(form.spriteId, form.types.first(), tile, shiny = shiny, contentDescription = if (shiny) "$name, shiny" else name, uncropped = true)
+                SpriteSlot(form.spriteId, form.types.first(), tile, shiny = shiny, contentDescription = if (shiny) "$name, shiny" else name, uncropped = true, peekable = false)
                 SegmentedControl(listOf("Normal", "Shiny"), if (shiny) 1 else 0, { shiny = it == 1 }, Modifier.fillMaxWidth())
                 if (forms.size > 1) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     LabelGroup(forms.map { f -> viewerFormLabel(f) + if (f.isUpcoming) " · Upcoming" else "" }) { forms.forEach { f ->

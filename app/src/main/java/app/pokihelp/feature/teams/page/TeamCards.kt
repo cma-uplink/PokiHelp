@@ -222,7 +222,7 @@ internal fun TeamStrip(
                     Box(Modifier.size(sprite), contentAlignment = Alignment.Center) {
                         val look = slotLook(v)
                         if (look != null) {
-                            SpriteSlot(look.spriteId, look.types.first(), sprite, shiny = look.shiny, contentDescription = null)
+                            SpriteSlot(look.spriteId, look.types.first(), sprite, shiny = look.shiny, contentDescription = null, peekable = false) // long press drags the slot
                             if (!compact) v.slot.item?.let { ItemTile(it, megaTypes[it], Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 3.dp), size = 20.dp) }
                         } else {
                             Box(Modifier.size(sprite).pixelSurface(PixelShapes.c4, MaterialTheme.pokiColors.raisedFill), contentAlignment = Alignment.Center) { PixelIcon(PixelIcons.plus, null) }

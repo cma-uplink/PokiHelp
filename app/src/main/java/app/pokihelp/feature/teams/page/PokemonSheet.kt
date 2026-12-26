@@ -110,6 +110,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.onSizeChanged
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.core.designsystem.components.MoveListHeader
@@ -161,6 +163,12 @@ internal const val FIT_TEAM = "Fit team"
 internal const val FIT_WORKING = "Fitting…"
 internal const val FIT_SPOKEN = "Fill this Pokémon for your team"
 internal const val FIT_FAILED = "Fit team can't run right now. Your Pokémon is not changed."
+
+internal const val AUTOFILL = "Autofill"
+internal const val AUTOFILL_SPOKEN = "Fill the empty parts from most used"
+internal const val RESET_MOST_USED = "Reset to most used"
+internal const val RESET_SHORT = "Most used"
+internal const val RESET_SPOKEN = "Reset moves, item, ability and nature to the most used set"
 
 /** Fit team shows once slot [index] has at least one teammate: with none there is no team to fit, and Autofill stays the gold action. */
 internal fun fitTeamShown(slots: List<TeamSlot>, index: Int): Boolean =
@@ -231,10 +239,13 @@ internal fun ColumnScope.PokemonSheetContent(
         }
         val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
         val filled = used?.let { u -> remember(slot, u, others) { autofillFor(slot, u.first, others) } }
+        // A full set gets "Reset to most used" in Autofill's place; neither shows once the set is the most used one.
+        val reset = if (filled != null) null else used?.let { u -> remember(slot, u, others) { resetToMostUsed(slot, u.first, others) } }
         val fit = own && brain != null && data != null && fitTeamShown(state.team.slots, index)
         var fitting by remember(index) { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
-        if (fit || filled != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        val fire = rememberFeedback()
+        if (fit || filled != null || reset != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             if (fit) PixelButton(
                 if (fitting) FIT_WORKING else FIT_TEAM,
                 {
@@ -250,17 +261,22 @@ internal fun ColumnScope.PokemonSheetContent(
                         }
                         fitting = false
                         message = when {
-                            result == null -> FIT_FAILED
+                            result == null -> { fire(Feedback.Reject); FIT_FAILED }
                             result.slot == team[index] -> fitLine(result, team[index])
-                            else -> { actions.onApplySlot(index, result.slot); fitLine(result, team[index]) }
+                            else -> { actions.onApplySlot(index, result.slot); fire(Feedback.Success); fitLine(result, team[index]) }
                         }
                     }
                 },
                 Modifier.weight(1f), icon = PixelIcons.star, enabled = !fitting, spokenText = FIT_SPOKEN, disabledReason = FIT_WORKING,
             )
             if (filled != null) PixelButton(
-                "Autofill", { actions.onApplySlot(index, filled) }, Modifier.weight(1f), style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
-                icon = PixelIcons.sparkle, spokenText = "Fill the empty parts from most used",
+                AUTOFILL, { actions.onApplySlot(index, filled) }, Modifier.weight(1f), style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
+                icon = PixelIcons.sparkle, spokenText = AUTOFILL_SPOKEN, feedback = Feedback.Success,
+            )
+            // One Undo step, like Autofill: the whole most used set at once.
+            else if (reset != null) PixelButton(
+                RESET_MOST_USED, { actions.onApplySlot(index, reset) }, Modifier.weight(1f), style = if (fit) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
+                icon = PixelIcons.sparkle, shorter = listOf(RESET_SHORT), spokenText = RESET_SPOKEN, feedback = Feedback.Success,
             )
         }
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
