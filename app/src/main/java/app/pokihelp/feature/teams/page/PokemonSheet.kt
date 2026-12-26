@@ -160,10 +160,10 @@ private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE, MEGA }
 internal fun PokemonSheet(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
-    doubles: Boolean = true, brain: TeamBrain? = null,
+    doubles: Boolean = true, brain: TeamBrain? = null, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null },
 ) = PixelBottomSheet(onDismiss) {
     Column(Modifier.fillMaxHeight()) { // bounded: the sheet's max height is the screen
-        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own, doubles = doubles, brain = brain)
+        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own, doubles = doubles, brain = brain, mostUsedOf = mostUsedOf)
     }
 }
 
@@ -175,14 +175,14 @@ internal fun PokemonSheet(
 internal fun SlotEditorPage(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
-    doubles: Boolean = true, brain: TeamBrain? = null, own: Boolean = true,
+    doubles: Boolean = true, brain: TeamBrain? = null, own: Boolean = true, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null },
 ) {
     BackHandler(onBack = onDismiss)
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding(),
     ) {
-        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own = own, doubles = doubles, brain = brain, page = true)
+        PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own = own, doubles = doubles, brain = brain, page = true, mostUsedOf = mostUsedOf)
     }
 }
 
@@ -209,6 +209,7 @@ internal fun ColumnScope.PokemonSheetContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
     scroll: ScrollState = rememberScrollState(), doubles: Boolean = true, brain: TeamBrain? = null, page: Boolean = false,
+    mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null },
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -225,6 +226,13 @@ internal fun ColumnScope.PokemonSheetContent(
         mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; SheetField.ABILITY, SheetField.STAT_POINTS, null -> null })
     }
     var replacement by rememberSaveable { mutableStateOf<String?>(null) } // a most used move waiting for a place
+    // Item Clause by hand: an item another member holds moves here after a confirm, never a second copy (owner, 2026-12-26).
+    var moving by remember { mutableStateOf<ItemMove?>(null) }
+    var afterMove by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val pickItem: (String?, () -> Unit) -> Unit = { id, done ->
+        val move = if (own && data != null) itemMoveFor(id, state.team.slots, index) else null
+        if (move == null) { actions.onItem(index, id); done() } else { moving = move; afterMove = done }
+    }
     var message by remember { mutableStateOf<String?>(null) } // the app's own snackbar would be under this sheet
     val abilityCard = remember { BringIntoViewRequester() }
     val pointsCard = remember { BringIntoViewRequester() }
@@ -249,7 +257,7 @@ internal fun ColumnScope.PokemonSheetContent(
     }
     Box(Modifier.padding(start = if (page) screenPadding() - 10.dp else screenPadding(), end = screenPadding()).padding(bottom = Spacing.sm).onSizeChanged { if (compact) compactHeight = it.height else fullHeight = it.height }) {
         SheetHeader(
-            view, look, compact, own, state.megaTypes, canUndo, actions::onUndo, { actions.onItem(index, it) }, { actions.onShiny(index, it) }, { picker = Picker.MORE },
+            view, look, compact, own, state.megaTypes, canUndo, actions::onUndo, { pickItem(it) {} }, { actions.onShiny(index, it) }, { picker = Picker.MORE },
             stoneName = stoneName,
             megaName = megaName,
             baseName = displayName(species),
@@ -348,7 +356,7 @@ internal fun ColumnScope.PokemonSheetContent(
         SectionLabel("Item")
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM }, bare = true)
         view.stoneNote?.let { SlotNote(it) }
-        MostUsedChips("items", share, used?.first?.items?.take(most)?.map { (item, p) -> MostUsedOption(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
+        MostUsedChips("items", share, used?.first?.items?.take(most)?.map { (item, p) -> MostUsedOption(item.name, p, slot.item == item.id) { pickItem(item.id) {} } })
     }
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
@@ -422,14 +430,18 @@ internal fun ColumnScope.PokemonSheetContent(
     }
     }
     // Its builds in My Pokémon, then the prep tools and Remove. Composed outside the menu: these rows open a picker of their own.
-    val builds = if (COLLECTION_READY && data != null) ownedBuildActions(slot, data, { actions.onApplySlot(index, it) }, { message = it }) else emptyList()
+    // A saved build whose item a teammate holds goes through the same Item Clause move (one change with the build).
+    val builds = if (COLLECTION_READY && data != null) ownedBuildActions(slot, data, { b ->
+        val move = if (own) itemMoveFor(b.item, state.team.slots, index, b) else null
+        if (move == null) actions.onApplySlot(index, b) else { moving = move; afterMove = null }
+    }, { message = it }) else emptyList()
     val close = { picker = null }
     when (picker) {
         Picker.ITEM -> if (data != null) SetItemSheet(
             itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, usage, { heldBy(it, state.team.slots, index, data) },
-            state.notInChampionsItems, state.megaTypes.keys, { actions.onItem(index, it); close() }, close,
+            state.notInChampionsItems, state.megaTypes.keys, { pickItem(it, close) }, close,
             suggested = {
-                if (EDITOR_BRAIN_READY) SuggestedItems(data, state, index, skip = usage?.items.orEmpty().mapTo(HashSet()) { it.first.id }, showSource = usage?.items.isNullOrEmpty()) { actions.onItem(index, it); close() }
+                if (EDITOR_BRAIN_READY) SuggestedItems(data, state, index, skip = usage?.items.orEmpty().mapTo(HashSet()) { it.first.id }, showSource = usage?.items.isNullOrEmpty()) { pickItem(it, close) }
             },
         ) else ItemSheet(
             itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
@@ -453,13 +465,20 @@ internal fun ColumnScope.PokemonSheetContent(
             displayName(species),
             // B24: Reset to most used moved here from beside Fit team, with its own ↺ (one Undo step, like Autofill).
             // Scrolled, the compact header has no Mega or Shiny buttons: they head the menu instead (wave 3 follow-up).
-            (if (compact && own) headerToggleActions(view, stoneName, { actions.onItem(index, it) }, { picker = Picker.MEGA }, { actions.onShiny(index, it) }) else emptyList()) +
+            (if (compact && own) headerToggleActions(view, stoneName, { pickItem(it) {} }, { picker = Picker.MEGA }, { actions.onShiny(index, it) }) else emptyList()) +
                 listOfNotNull(reset?.let { r -> SheetAction(RESET_MOST_USED, PixelIcons.restore, RESET_DETAIL) { actions.onApplySlot(index, r) } }) +
                 builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove),
             close,
         )
-        Picker.MEGA -> ActionSheet("Which Mega?", megaToggle(view)?.stones.orEmpty().map { stone -> SheetAction(megaName(stone), PixelIcons.sparkle) { actions.onItem(index, stone) } }, close)
+        Picker.MEGA -> ActionSheet("Which Mega?", megaToggle(view)?.stones.orEmpty().map { stone -> SheetAction(megaName(stone), PixelIcons.sparkle) { pickItem(stone) {} } }, close)
         null -> {}
+    }
+    moving?.let { m ->
+        if (data != null) ItemMoveDialog(
+            m, state.team.slots, data, brain, state.megaTypes, mostUsedOf,
+            onMove = { r -> moveItem(actions, state.team, m, r); moving = null; afterMove?.invoke(); afterMove = null },
+            onDismiss = { if (m.set != null) message = null; moving = null; afterMove = null }, // a cancelled build was not used
+        )
     }
 }
 

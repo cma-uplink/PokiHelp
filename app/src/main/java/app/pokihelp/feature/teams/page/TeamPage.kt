@@ -232,7 +232,7 @@ fun TeamPage(
                 actions.onClearSlot(at)
                 onRemoved("Removed ${removed.species?.let(::displayName)}") { actions.onPutBack(at, removed.slot) }
             },
-            onDismiss = close, field = field, canUndo = canUndo, doubles = picker.doubles, brain = brain,
+            onDismiss = close, field = field, canUndo = canUndo, doubles = picker.doubles, brain = brain, mostUsedOf = mostUsed,
         )
         // Picking goes on to the new Pokémon's own sheet, where its build starts.
         PageSheet.PICK -> if (data != null) PokemonPicker(
