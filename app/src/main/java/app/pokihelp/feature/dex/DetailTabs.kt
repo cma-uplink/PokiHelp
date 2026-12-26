@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.peekOnRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.core.designsystem.art.IconMeaning
@@ -155,7 +158,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
  * abilities count only when every ability the species can have does it), the rows, then the counter finder's button.
  */
 @Composable
-internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String, onOpenCounters: () -> Unit, attackers: MetaAttackers? = null) {
+internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String, onOpenCounters: () -> Unit, attackers: MetaAttackers? = null, targets: MetaTargets? = null) {
     // B12: a multiplier no type hits for (often ×4 and ×0) takes no row; the "?" still counts every type.
     val shown = visibleMatchups(groups)
     // Measured outside the rows: every group shows symbols or none does (the chips get what the badge and word leave).
@@ -167,16 +170,17 @@ internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String,
                 if (shown.isEmpty()) Text("Every type hits $name for ×1.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
                 shown.forEach { (m, types) -> MatchupRow(m, types, symbols) } // each row ends in its own divider
             }
-            // B12: who in the meta hits it hard (usage ranks only), then the counter finder under that list.
-            if (attackers != null) MetaAttackersSection(attackers, name)
+            // Item 21: who in the meta it hits hard (the default) or who hits it hard (usage ranks only), then the counter finder.
+            if (attackers != null || targets != null) MetaMatchupSection(attackers, targets, name)
             PixelButton(
                 "Find counters", onOpenCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
                 icon = appIconVector(IconMeaning.Counters), spokenText = "Open counter finder",
             )
             // A4: where the ranks come from, once, at the bottom of the tab.
-            if (attackers != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val credit = attackers?.let { Triple(it.label, it.source, it.url) } ?: targets?.let { Triple(it.label, it.source, it.url) }
+            if (credit != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelDivider()
-                SourceLine(attackers.label, attackers.source, attackers.url)
+                SourceLine(credit.first, credit.second, credit.third)
             }
         }
     }
@@ -185,29 +189,110 @@ internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String,
 /** B12: the groups that have a type in them; an empty multiplier row says nothing the "?" doesn't. */
 internal fun visibleMatchups(groups: List<Pair<Double, List<String>>>): List<Pair<Double, List<String>>> = groups.filter { it.second.isNotEmpty() }
 
-/** B12: "Top meta attackers": rank, sprite, name and the types of its own that hit for ×2 or more. Ranks only, never a share. */
+/** Item 21: the two views of the meta section, "It hits" (the default: who this Pokémon hits hard) and "Hits it". */
+internal val META_VIEWS = listOf("It hits", "Hits it")
+
+/** Item 21: the view the meta section opens on: the meta Pokémon this one hits super-effectively. */
+internal const val META_VIEW_IT_HITS = 0
+
+/** Item 21: the section title follows the switch. */
+internal fun metaSectionTitle(view: Int): String = if (view == META_VIEW_IT_HITS) "Top meta targets" else "Top meta attackers"
+
+/** Item 21: "It hits" with no target in the top of the list; no button, the counter finder stays under the section. */
+internal const val NO_META_TARGETS = "Doesn't hit any top meta Pokémon super-effectively"
+
+/** Item 21: the "?" beside "Top meta targets": what counts, the ability rule and where the ranks come from. */
+internal fun metaTargetsHelp(name: String, source: String): HelpTopic = HelpTopic(
+    "Top meta targets",
+    listOf(
+        "Most used Pokémon that $name hits super-effectively with its own types and the attacking moves at least a quarter of its sets run. Its own types only when there are no set numbers.",
+        "Each target's usual ability counts: no Ground into Levitate, Water into Water Absorb, Fire into Flash Fire and the like.",
+        "Tap a row to see the moves that do it.",
+        "Ranks: $source.",
+    ),
+)
+
+/** Item 21: the "?" beside "Top meta attackers" (the line that used to sit open under the title) and where the ranks come from. */
+internal fun metaAttackersHelp(name: String, source: String): HelpTopic = HelpTopic(
+    "Top meta attackers",
+    listOf("Most used Pokémon with a type of their own that hits $name super-effectively.", "Ranks: $source."),
+)
+
+/**
+ * Item 21: the meta section under "Damage taken": the "It hits" | "Hits it" switch (the standard segmented control, ink fill and
+ * notch), then the list it picks under a title that follows it, with its explanation behind the title's "?".
+ */
 @Composable
-private fun MetaAttackersSection(attackers: MetaAttackers, name: String) {
-    val t = MaterialTheme.pokiType
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Column {
-        SectionLabel("Top meta attackers")
-        Text("Most used Pokémon with a type of their own that hits $name super-effectively.", Modifier.padding(bottom = 4.dp), style = t.body, color = ink)
-        if (attackers.list.isEmpty()) Text("None of the most used Pokémon does.", Modifier.padding(vertical = 8.dp), style = t.body)
-        attackers.list.forEach { a ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = "${a.name}, usage rank ${a.rank}, hits with ${a.hits.joinToString(" and ")}" },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text("#${a.rank}", Modifier.widthIn(min = 36.dp), style = t.numberDense, color = ink, maxLines = 1, softWrap = false)
-                SpriteSlot(a.spriteId, a.type, Sprites.inline, contentDescription = null)
-                OneLineText(a.name, Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.SemiBold))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { a.hits.forEach { TypeChip(it, size = ChipSize.Symbol) } }
-            }
-            PixelDivider()
+private fun MetaMatchupSection(attackers: MetaAttackers?, targets: MetaTargets?, name: String) {
+    var view by rememberSaveable { mutableIntStateOf(META_VIEW_IT_HITS) }
+    val itHits = view == META_VIEW_IT_HITS
+    val source = (targets?.label ?: attackers?.label).orEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+        SegmentedControl(
+            META_VIEWS, view, { view = it }, Modifier.fillMaxWidth(),
+            contentDescriptions = listOf("Meta Pokémon $name hits super-effectively", "Meta Pokémon that hit $name super-effectively"),
+        )
+        Column {
+            SectionLabel(metaSectionTitle(view)) { HelpButton(if (itHits) metaTargetsHelp(name, source) else metaAttackersHelp(name, source), boxed = false) }
+            if (itHits) MetaTargetRows(targets?.list.orEmpty(), name) else MetaAttackerRows(attackers?.list.orEmpty())
         }
     }
 }
+
+/** Item 21 "It hits": rank, sprite, name and the types that hit for ×2 or more; a tap shows the moves behind them. Ranks only, never a share. */
+@Composable
+private fun MetaTargetRows(targets: List<MetaTarget>, name: String) {
+    val t = MaterialTheme.pokiType
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    if (targets.isEmpty()) Text(NO_META_TARGETS, Modifier.padding(vertical = 8.dp), style = t.body)
+    targets.forEach { tg ->
+        val moves = tg.hits.mapNotNull { it.move }
+        var open by rememberSaveable(tg.id) { mutableStateOf(false) }
+        val spoken = "${tg.name}, usage rank ${tg.rank}, $name hits it with " + tg.hits.joinToString(" and ") { h -> h.move?.let { "$it, ${h.type}" } ?: h.type }
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (moves.isEmpty()) Modifier else Modifier.pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide the moves" else "Show the moves") { open = !open })
+                .peekOnRow(tg.spriteId).clearAndSetSemantics { contentDescription = spoken },
+        ) {
+            MetaRankRow(tg.rank, tg.spriteId, tg.type, tg.name, tg.hits.map { it.type })
+            if (open) OneLineText(
+                "With ${moves.joinToString(", ")}", Modifier.fillMaxWidth().padding(start = META_NAME_INSET, bottom = 8.dp), style = t.caption, color = ink,
+            )
+        }
+        PixelDivider()
+    }
+}
+
+/** B12 "Hits it": rank, sprite, name and the types of its own that hit for ×2 or more. Ranks only, never a share. */
+@Composable
+private fun MetaAttackerRows(attackers: List<MetaAttacker>) {
+    if (attackers.isEmpty()) Text("None of the most used Pokémon does.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
+    attackers.forEach { a ->
+        MetaRankRow(
+            a.rank, a.spriteId, a.type, a.name, a.hits,
+            Modifier.peekOnRow(a.spriteId).clearAndSetSemantics { contentDescription = "${a.name}, usage rank ${a.rank}, hits with ${a.hits.joinToString(" and ")}" },
+        )
+        PixelDivider()
+    }
+}
+
+/** One 48 dp meta row: "#4", the sprite, the name (one line, shrinks then ellipsis) and a type symbol per hit. */
+@Composable
+private fun MetaRankRow(rank: Int, spriteId: String, type: String, name: String, hits: List<String>, modifier: Modifier = Modifier) {
+    val t = MaterialTheme.pokiType
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("#$rank", Modifier.widthIn(min = 36.dp), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+        SpriteSlot(spriteId, type, Sprites.inline, contentDescription = null)
+        OneLineText(name, Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.SemiBold))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { hits.forEach { TypeChip(it, size = ChipSize.Symbol) } }
+    }
+}
+
+/** Where a meta row's name starts: the rank (36) and the sprite (40) with their 10 dp gaps. */
+private val META_NAME_INSET = 96.dp
 
 /** What the badge, the word and the gaps take from a matchup row's width: badge 40, word 52, two 12 dp gaps (the rows sit on the page, no card padding). */
 private val MATCHUP_CHIPS_INSET = 116.dp
