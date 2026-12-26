@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -159,6 +160,7 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
 /** The Usage tab was opened: ask for the live top 20's sets (BattleDataSource keeps it to one request a day each). Nothing on a passive screen calls this. */
 @Composable
 internal fun AskForTopSets(data: GameData, doubles: Boolean) {
+    if (LocalInspectionMode.current) return // previews and screenshot tests: no app container, nothing to load
     val container = LocalAppContainer.current
     LaunchedEffect(container, data, doubles) { loadWhenRanked(container.meta, container.appScope, data, doubles, TOP_THREATS) }
 }

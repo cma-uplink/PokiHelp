@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.quietInk
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.TypeColor
@@ -154,7 +155,7 @@ internal fun HeroHeader(
     val t = MaterialTheme.pokiType
     val cardTitle = t.cardTitle.copy(letterSpacing = (-0.02).em)
     val numberStyle = t.numberDense.copy(fontWeight = FontWeight.Normal)
-    val numberColor = tint.onTint.copy(alpha = 0.7f)
+    val numberColor = quietInk(tint.onTint, tint.tint) // muted, but 4.5:1 on every type tint (Electric at 70% was 3.2:1)
     val number = dexNumber(s.num)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current

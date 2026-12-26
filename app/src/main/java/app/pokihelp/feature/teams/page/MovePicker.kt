@@ -259,7 +259,7 @@ private fun MoveFilterSheet(f: MoveFilters, marks: List<MoveMark>, ctx: MovePick
 }
 
 @Composable
-private fun MovePickerPreview(dark: Boolean, speciesId: String, current: List<String?>) = PokiHelpTheme(darkTheme = dark) {
+internal fun MovePickerPreview(dark: Boolean, speciesId: String, current: List<String?>) = PokiHelpTheme(darkTheme = dark) {
     Surface {
         val d = previewTeamData
         val sp = d.speciesById.getValue(speciesId)

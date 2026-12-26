@@ -315,7 +315,7 @@ internal fun MetaLoadProblem(checking: Boolean, onCheck: () -> Unit, modifier: M
  * touching with a line between, or the tiers (Wisp idea 9) with "Share tiers", that view's one gold action.
  */
 @Composable
-private fun UsageTab(
+internal fun UsageTab(
     s: MetaState, data: GameData, list: LazyListState, fit: UsageRowFit, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
     query: String, onQuery: (String) -> Unit, view: Int, onView: (Int) -> Unit, onMessage: (String) -> Unit,
     names: Boolean = false, onNames: (Boolean) -> Unit = {},
@@ -380,7 +380,7 @@ private fun UsageTab(
  * months shown are an older regulation than the app's [appRegulation]; the source credit last.
  */
 @Composable
-private fun MoversTab(
+internal fun MoversTab(
     s: MetaState, list: LazyListState, contentDp: Float, fontScale: Float, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit,
     appRegulation: String = "",
 ) {
@@ -481,7 +481,7 @@ private fun MetaWeekSheet(week: MetaWeek, onDismiss: () -> Unit) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TeamsTab(
+internal fun TeamsTab(
     s: MetaState, data: GameData, list: LazyListState, checking: Boolean, onCheck: () -> Unit,
     onCopy: (Tournament, TourTeam) -> Unit, onOpen: (String) -> Unit, onPlan: (String) -> Unit,
     filter: TourFilter, onFilter: (TourFilter) -> Unit, contentDp: Float, onDoubles: () -> Unit,

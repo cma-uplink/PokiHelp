@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Species
@@ -36,6 +37,11 @@ fun OwnedToggleButton(
     render: (@Composable (owned: Boolean, ready: Boolean, spoken: String, onClick: () -> Unit) -> Unit)? = null,
 ) {
     if (species.isUpcoming) return
+    if (LocalInspectionMode.current) { // previews and screenshot tests have no app container: the "not owned yet" look
+        if (render != null) render(false, true, "Add to My Pokémon", {})
+        else CompositionLocalProvider(LocalContentColor provides tint) { PixelIconButton(PixelIcons.plus, "Add to My Pokémon", {}, boxed = false) }
+        return
+    }
     val container = LocalAppContainer.current
     val state by container.collection.state.collectAsStateWithLifecycle(null)
     val writer = remember(container) { CollectionWriter(container.collection) }

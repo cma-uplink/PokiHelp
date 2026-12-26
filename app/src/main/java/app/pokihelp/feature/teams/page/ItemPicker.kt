@@ -86,13 +86,13 @@ internal fun SetItemSheet(
 }
 
 @Composable
-private fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
+internal fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     Surface {
         val items = previewTeamData.items
         val sections = listOf<Pair<String?, List<Item>>>(FOR_THIS_SLOT to items)
         Column(Modifier.height(520.dp)) {
             PickerSheetBody(PickerControls("", {}, "Search ${items.size} items"), sections, { it.id }, "No item matches") { item ->
-                PickRow(item.id == "lifeorb", {}, minHeight = 72.dp, leading = { ItemTile(item.id, null) }, trailing = { Text("63%", style = MaterialTheme.pokiType.numberMid, color = MaterialTheme.pokiColors.value) }) { muted ->
+                PickRow(item.id == "lifeorb", {}, minHeight = 72.dp, leading = { ItemTile(item.id, null) }, trailing = { Text("63%", style = MaterialTheme.pokiType.numberMid, color = valueInk(item.id == "lifeorb")) }) { muted ->
                     Text(item.name, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
                     Text("Held by Incineroar · Item Clause", style = MaterialTheme.pokiType.body, color = muted)
                 }

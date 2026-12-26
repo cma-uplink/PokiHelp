@@ -9,7 +9,7 @@ object AppFonts {
     private val frc = FontRenderContext(null, true, true)
     private fun load(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/$file"))
     /** Test-only copies of what a stock Android phone draws: Roboto for the body, Droid Sans Mono for numbers. */
-    private fun test(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/$file"))
+    private fun test(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/test/fonts/$file"))
     private val roboto by lazy { test("Roboto-Regular.ttf") }
     private val pixel by lazy { load("app_pixel.ttf") }
     private val mono by lazy { test("DroidSansMono.ttf") }

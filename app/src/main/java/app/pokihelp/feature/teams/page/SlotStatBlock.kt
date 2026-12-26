@@ -76,14 +76,17 @@ internal fun SlotStatBlock(rows: List<StatRow>, active: Stat, onActive: (Stat) -
 /** The rows' side room: the active row's ink edge sits in it. */
 private val ROW_PAD = 6.dp
 
-/** What a stat row says when it is not the one being edited: its numbers, then how to edit it. */
+/** What a stat row says: its numbers. How to edit it is the click label ([EDIT_STAT_POINTS]), not words in the description. */
 internal fun statRowSpoken(row: StatRow, active: Boolean): String {
     val raised = row.value > row.withSp
     val lowered = row.value < row.withSp
     val note = (if (row.value > row.zeroSp) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") +
         (if (raised) ", nature raises it" else if (lowered) ", nature lowers it" else "")
-    return "${statName(row.stat)} ${row.value}, base ${row.base}$note" + if (active) "" else ". Tap to edit its Stat Points"
+    return "${statName(row.stat)} ${row.value}, base ${row.base}$note"
 }
+
+/** TalkBack: "double-tap to edit its Stat Points" on a stat row that is not the open one. */
+internal const val EDIT_STAT_POINTS = "edit its Stat Points"
 
 @Composable
 private fun ActiveStatLine(row: StatRow, active: Boolean, onClick: () -> Unit) {
@@ -99,7 +102,7 @@ private fun ActiveStatLine(row: StatRow, active: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .selectable(active, role = Role.Tab, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = spoken; selected = active; role = Role.Tab; onClick { onClick(); true } }
+            .clearAndSetSemantics { contentDescription = spoken; selected = active; role = Role.Tab; onClick(if (active) null else EDIT_STAT_POINTS) { onClick(); true } }
             .padding(horizontal = ROW_PAD),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

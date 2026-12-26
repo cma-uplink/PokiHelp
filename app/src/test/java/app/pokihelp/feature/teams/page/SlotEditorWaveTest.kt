@@ -128,7 +128,7 @@ class SlotEditorWaveTest {
     // B26: a stat row is a target that says how to edit it, until it is the one being edited.
     @Test fun aStatRowSaysHowToEditIt() {
         val row = StatRow(Stat.SPE, 160, 146, 94, 146)
-        assertEquals("Speed 160, base 94, raised from 146, nature raises it. Tap to edit its Stat Points", statRowSpoken(row, active = false))
+        assertEquals("Speed 160, base 94, raised from 146, nature raises it", statRowSpoken(row, active = false))
         assertEquals("Speed 160, base 94, raised from 146, nature raises it", statRowSpoken(row, active = true))
     }
 }

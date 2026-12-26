@@ -13,8 +13,8 @@ class SidePanelTest {
     private val data = RealData.data
 
     @Test fun sideTilesStillSayItemAndNature() {
-        assertEquals("Attacker, Garchomp, Life Orb, Adamant, selected", sideTileSpoken(CalcSide.ATTACKER, "Garchomp", "Life Orb", "Adamant", true))
-        assertEquals("Defender, Incineroar, Sitrus Berry, Impish", sideTileSpoken(CalcSide.DEFENDER, "Incineroar", "Sitrus Berry", "Impish", false))
+        assertEquals("Attacker, Garchomp, Life Orb, Adamant", sideTileSpoken(CalcSide.ATTACKER, "Garchomp", "Life Orb", "Adamant"))
+        assertEquals("Defender, Incineroar, Sitrus Berry, Impish", sideTileSpoken(CalcSide.DEFENDER, "Incineroar", "Sitrus Berry", "Impish"))
     }
 
     // Panel widths, on the page since the compact look (no card): 411 dp → 379, 360 dp → 328 (screen − 2×16 page).

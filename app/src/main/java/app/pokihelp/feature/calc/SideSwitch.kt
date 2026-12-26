@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -69,9 +70,14 @@ import kotlin.math.round
 import kotlin.math.sin
 import kotlinx.coroutines.flow.collectLatest
 
-/** What a screen reader hears for a side tile: the side, name, item and nature (the visual line under the name is gone, C9). */
-internal fun sideTileSpoken(side: CalcSide, name: String, item: String, nature: String, selected: Boolean): String =
-    "${if (side == CalcSide.ATTACKER) "Attacker" else "Defender"}, $name, $item, $nature" + if (selected) ", selected" else ""
+/**
+ * What a screen reader hears for a side tile: the side, name, item and nature (the visual line under the name is gone, C9). The open
+ * side's state is its state description ([SIDE_EDITING], the visual tag's word), not "selected" in the label.
+ */
+internal fun sideTileSpoken(side: CalcSide, name: String, item: String, nature: String): String =
+    "${if (side == CalcSide.ATTACKER) "Attacker" else "Defender"}, $name, $item, $nature"
+
+internal const val SIDE_EDITING = "Editing"
 
 /** 40dp sprite on a normal tile, 32dp when the tile is under 150dp wide. */
 internal fun sideSpriteDp(tileWidthDp: Float): Float = if (tileWidthDp >= 150f) 40f else 32f
@@ -213,7 +219,7 @@ private fun SideTile(
     val view = if (attacker) state.attacker else state.defender
     val s = if (attacker) state.inputs.attacker else state.inputs.defender
     val name = displayName(view.species)
-    val spoken = sideTileSpoken(side, name, view.itemName, s.nature.displayName, selected)
+    val spoken = sideTileSpoken(side, name, view.itemName, s.nature.displayName)
     val who = if (attacker) "attacker" else "defender"
     val label = if (selected) "Change Pokémon" else "Show the $who panel"
     val tap = { if (selected) onChangePokemon(side) else onSelect(side) }
@@ -227,8 +233,8 @@ private fun SideTile(
         Modifier.fillMaxSize().padding(top = TAG_HALF).heightIn(min = minHeight)
             .then(if (selected) Modifier.border(3.dp, c.onSurface, PixelShapes.c6) else Modifier)
             .semantics {
-                // The open tile is a Button whose spoken text says "selected"; a selected flag on a Button would read as "checked".
-                if (!selected) this.selected = false
+                // The open tile is a Button whose state says "Editing"; a selected flag on a Button would read as "checked".
+                if (!selected) this.selected = false else stateDescription = SIDE_EDITING
                 onClick(label) { tap(); true }
             },
         shape = PixelShapes.c6, color = MaterialTheme.pokiColors.raisedFill,

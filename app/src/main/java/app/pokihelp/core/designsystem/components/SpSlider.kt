@@ -1,7 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -82,7 +82,8 @@ private fun SpNumberBox(label: String, value: Int, max: Int, onValueChange: (Int
     // Dragging the slider (or the caller keeping a smaller number for the budget) shows here; while typing, an empty box stays empty.
     LaunchedEffect(value, focused) { if (!focused || spTyped(field.text, max) != null) field = TextFieldValue(value.toString(), if (focused) TextRange(value.toString().length) else TextRange.Zero) }
     Box(
-        Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clickable(remember { MutableInteractionSource() }, null) { focus.requestFocus() },
+        // The 48 dp area takes taps for the field, without a second node: TalkBack (and ATF) meet the labelled field alone.
+        Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).pointerInput(focus) { detectTapGestures { focus.requestFocus() } },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.widthIn(min = 40.dp).heightIn(min = 32.dp).pixelSurface(

@@ -413,7 +413,8 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
                     onMessage("No browser found. The report link is copied: paste it into a browser.")
                 }
             },
-            shorter = listOf("Report"), spokenText = "Report a problem",
+            // Not the row's own title again: TalkBack would read "Report a problem" twice in a row (ATF DuplicateSpeakableText).
+            shorter = listOf("Report"), spokenText = "Report bug on GitHub",
         ),
     )
 }

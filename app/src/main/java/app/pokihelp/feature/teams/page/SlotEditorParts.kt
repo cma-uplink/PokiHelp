@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +80,7 @@ internal fun LockToggle(locked: Boolean, moveName: String, onToggle: (Boolean) -
     val fire = rememberFeedback()
     val ink = if (locked) c.inverseOnSurface else c.onSurfaceVariant
     Box(
-        modifier.size(48.dp)
+        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp) // grows with very large text, so "Lock" is never cut to "Loc"
             .toggleable(locked, role = Role.Checkbox) { fire(Feedback.Tap); onToggle(it) }
             .semantics { contentDescription = lockSpoken(moveName) },
         contentAlignment = Alignment.Center,
