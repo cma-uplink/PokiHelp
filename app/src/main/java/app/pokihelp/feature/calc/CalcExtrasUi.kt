@@ -50,6 +50,7 @@ import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -224,12 +225,8 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
         val rest = all.filter { it.id !in ownIds }.sortedBy { it.name }
         if (normalizeForSearch(query).isEmpty()) rest else rankByName(rest, query, rest.size) { it.name }
     }
-        // Full height from the start: a state that changed with "Show all" would rebuild the sheet and animate it again.
-    PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Choose ability", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            if (showAll) PixelSearchBar(query, { query = it }, "Search other abilities", onClear = { query = "" })
-        }
+    PickerDialog("Choose ability", onDismiss) {
+        if (showAll) PixelSearchBar(query, { query = it }, "Search other abilities", Modifier.padding(horizontal = 16.dp), onClear = { query = "" })
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
             items(own, key = { it.id }) { AbilityRow(it, it.id == current, legal = true) { onPick(it.id) }; PixelDivider() }
             if (!showAll) item(key = "all") {

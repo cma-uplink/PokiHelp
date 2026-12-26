@@ -37,7 +37,7 @@ import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.NatureGrid
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -145,7 +145,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
         }
         AbilitiesTab(state.abilities, state.megaNotes, onOpenAbility)
     }
-    if (natureOpen) PixelBottomSheet({ natureOpen = false }, title = "Nature") {
+    if (natureOpen) PickerDialog("Nature", { natureOpen = false }) {
         NatureGrid(
             state.inputs.picked ?: state.nature ?: Nature.SERIOUS, { actions.onNature(it); natureOpen = false },
             Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),

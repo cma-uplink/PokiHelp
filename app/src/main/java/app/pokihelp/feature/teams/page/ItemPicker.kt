@@ -5,10 +5,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Surface
 import androidx.compose.ui.tooling.preview.Preview
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.feature.teams.previewTeamData
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -173,8 +171,8 @@ internal const val MOVE_TAG = "Move"
 internal fun heldBySpoken(mate: String) = "Held by $mate. Item Clause: choosing it moves it to this Pokémon"
 
 @Composable
-internal fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
-    Surface {
+internal fun ItemPickerPreview(dark: Boolean) = PickerDialogPreview("Choose item", dark) {
+    run {
         val all = previewTeamData.items + listOf(
             Item("choicescarf", "Choice Scarf", "Holder's Speed is 1.5×, but it can only select the first move it executes."),
             Item("focussash", "Focus Sash", "If holder's HP is full, will survive an attack that would KO it with 1 HP. Single use."),
@@ -187,17 +185,15 @@ internal fun ItemPickerPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) 
         val share = mapOf("sitrusberry" to 0.41, "choicescarf" to 0.12)
         val sections = itemSectionsFor(all, share.mapNotNull { (id, s) -> byId[id]?.let { it to s } }, emptySet(), emptySet(), "lifeorb")
             .map { it.first as String? to it.second }
-        Column(Modifier.height(640.dp)) {
-            PickerSheetBody(
-                PickerControls("", {}, "Search ${all.size} items"), sections, { it.id }, "No item matches",
-                note = { h -> if (h == FOR_THIS_SLOT) ShareCaption(shareLabel(true, ""), Modifier.padding(bottom = 4.dp)) },
-                pinned = { byId["lifeorb"]?.let { ChosenItem(it, null, 0.63, {}, Modifier.padding(top = 4.dp, bottom = 8.dp)) } },
-            ) { item ->
-                ItemRow(item, null, share[item.id], true, if (item.id == "sitrusberry") "Incineroar" else null, false, {}, {})
-            }
+        PickerSheetBody(
+            PickerControls("", {}, "Search ${all.size} items"), sections, { it.id }, "No item matches",
+            note = { h -> if (h == FOR_THIS_SLOT) ShareCaption(shareLabel(true, ""), Modifier.padding(bottom = 4.dp)) },
+            pinned = { byId["lifeorb"]?.let { ChosenItem(it, null, 0.63, {}, Modifier.padding(top = 4.dp, bottom = 8.dp)) } },
+        ) { item ->
+            ItemRow(item, null, share[item.id], true, if (item.id == "sitrusberry") "Incineroar" else null, false, {}, {})
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun ItemPickerSmall() = ItemPickerPreview(false)
-@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun ItemPickerSmallDark() = ItemPickerPreview(true)
+@Preview(showBackground = true, widthDp = 360, heightDp = 740, fontScale = 1.3f) @Composable private fun ItemPickerSmall() = ItemPickerPreview(false)
+@Preview(showBackground = true, widthDp = 360, heightDp = 740, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun ItemPickerSmallDark() = ItemPickerPreview(true)

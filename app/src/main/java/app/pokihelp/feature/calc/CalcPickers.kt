@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.focus.FocusRequester
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SpriteDisc
@@ -40,7 +38,7 @@ import app.pokihelp.core.designsystem.components.chipSymbolWidth
 import app.pokihelp.core.designsystem.components.longestChipName
 import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.components.PokemonListRow
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.teams.NotInChampionsNote
@@ -76,15 +74,10 @@ internal fun SpeciesPickerSheet(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(roster, query) { filterRoster(roster, query) }
-    // Item 29: a long list, so it opens ready to type (the owner accepted that the keyboard covers part of the list).
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    // Full height from the start so the results stay visible above the keyboard; the pixel sheet handles the keyboard inset.
-    PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", onClear = { query = "" }, focusRequester = focus)
-        }
+    // A centred card (owner 2026-12-26). It opens on the list with no keyboard over it, as every picker does since 0.35.0
+    // (item 29's open-ready-to-type gave way to that rule): tap the search to type, and the card moves up above the keyboard.
+    PickerDialog("Choose Pokémon", onDismiss) {
+        PixelSearchBar(query, { query = it }, "Search ${roster.size} Pokémon", Modifier.padding(horizontal = 16.dp), onClear = { query = "" })
         LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             if (fromTeams.isNotEmpty() && query.isBlank()) {
                 item(key = "from-teams") { MovePickerHeading("From your teams") }
@@ -135,8 +128,7 @@ internal fun MovePickerSheet(
     moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true, setMoves: List<String> = emptyList(),
 ) {
     val (fromSet, rest) = remember(moves, setMoves) { movePickerGroups(moves, setMoves) }
-    PixelBottomSheet(onDismiss) {
-        Text("Choose move", Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.pokiType.title)
+    PickerDialog("Choose move", onDismiss) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             val headings = movePickerHeadings(fromSet, rest)
             if (headings.isNotEmpty()) item(key = "set-heading") { MovePickerHeading(headings[0]) }

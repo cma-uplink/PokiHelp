@@ -21,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,7 +30,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.pokiType
@@ -73,8 +72,7 @@ internal fun ownedBuildActions(slot: TeamSlot, data: GameData, onApply: (TeamSlo
 /** The Pokémon's builds, one row each; tapping one picks it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BuildPickSheet(data: GameData, builds: List<OwnedBuild>, onPick: (Int) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
-    Text("Use my build", Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.pokiType.title)
+private fun BuildPickSheet(data: GameData, builds: List<OwnedBuild>, onPick: (Int) -> Unit, onDismiss: () -> Unit) = PickerDialog("Use my build", onDismiss) {
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
         itemsIndexed(builds, key = { _, b -> b.id }) { i, b ->
             Column(

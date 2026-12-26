@@ -60,6 +60,7 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -114,15 +115,8 @@ private fun <T> PickSheet(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val sections = remember(items, query) { pickSections(items, query, name, group) }
-    // Full height from the start so the results stay visible above the keyboard.
-    PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
-                clear?.let { (label, action) -> SheetClearAction(label, action) }
-            }
-            if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint)
-        }
+    PickerDialog(title, onDismiss, actions = clear?.let { (label, action) -> { SheetClearAction(label, action) } }) {
+        if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint, Modifier.padding(horizontal = 16.dp))
         LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
             // Suggestions above the list, hidden while searching (spec 8.4).
             if (normalizeForSearch(query).isEmpty()) item(key = "picker:top") { Column(content = top) }
