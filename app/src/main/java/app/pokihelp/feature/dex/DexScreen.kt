@@ -79,7 +79,6 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
-import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.ParsedQuery
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
@@ -133,7 +132,12 @@ fun DexScreen(
     val favourites by container.preferences.favoriteSpecies.collectAsStateWithLifecycle(emptySet())
     val shinySpecies by container.preferences.shinySpecies.collectAsStateWithLifecycle(emptySet())
     val doubles by remember(container) { container.preferences.format.map { it == BattleFormat.DOUBLES }.distinctUntilChanged() }.collectAsStateWithLifecycle(true)
-    LaunchedEffect(vm, data, owned, favourites) { vm.setSources(data, owned, favourites) }
+    // B6: the usage the app shows for this format (live ranks first, then Smogon), for the Usage order and column.
+    val shown by remember(container, doubles) { container.meta.shownUsage(doubles) }.collectAsStateWithLifecycle(null)
+    val usageFile by container.meta.usage.collectAsStateWithLifecycle()
+    val rankSource = remember(shown, usageFile) { dexRankSource(shown, usageFile) }
+    val ranks = rankSource?.ranks.orEmpty()
+    LaunchedEffect(vm, data, owned, favourites, ranks) { vm.setSources(data, owned, favourites, ranks) }
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
         onKind = vm::onKind, doubles = doubles,
@@ -141,6 +145,7 @@ fun DexScreen(
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
         onOpenAbility = onOpenAbility, onOpenItem = onOpenItem, favourites = favourites, onFavouritesOnly = vm::onFavouritesOnly,
         shinySpecies = shinySpecies, results = results, scrollToTop = scrollToTop,
+        onColumn = vm::onColumn, onShowForms = vm::onShowForms, rankSource = rankSource,
     )
 }
 
@@ -150,7 +155,7 @@ fun DexContent(
     f: DexFilters,
     onTab: (DexTab) -> Unit,
     onQuery: (String) -> Unit,
-    onSort: (DexSort) -> Unit,
+    onSort: (DexOrder) -> Unit,
     onTypes: (Set<String>) -> Unit,
     onCategory: (String) -> Unit,
     onClear: () -> Unit,
@@ -173,6 +178,9 @@ fun DexContent(
     doubles: Boolean = true, // the Kind sheet lists the spread kinds only in Doubles
     results: DexResults? = null, // DexViewModel's list, worked out off the main thread; null (previews, the first frame) works it out here
     scrollToTop: Flow<Unit> = emptyFlow(), // item 24: back to the top, or into the search box when already there
+    onColumn: (DexColumn) -> Unit = {}, // B6: what the right column shows
+    onShowForms: () -> Unit = {}, // B5: the "Show forms" chip
+    rankSource: DexRankSource? = null, // B6: usage ranks and where they come from
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
@@ -180,7 +188,8 @@ fun DexContent(
     // Parsed once per keystroke; only the Pokémon tab understands filters. Item 9: DexViewModel does it off the main thread, after
     // a short pause while typing; until its first answer (or without one) it is worked out here. A list for another tab is not
     // shown: for the frame or two until the new tab's list lands, the list is blank rather than the old tab's rows.
-    val local = if (results == null) remember(data, f, owned, favourites) { dexResults(data, f, owned, favourites) } else null
+    val ranks = rankSource?.ranks.orEmpty()
+    val local = if (results == null) remember(data, f, owned, favourites, ranks) { dexResults(data, f, owned, favourites, ranks) } else null
     val shown = results ?: local!!
     val pending = shown.filters.tab != f.tab
     val parsed = if (pending) ParsedQuery(f.query, emptyList()) else shown.parsed
@@ -227,7 +236,8 @@ fun DexContent(
     val columns = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     val showHeads = !rows.isEmpty && (pokemonTab || f.tab == DexTab.MOVES)
     val headsKind = if (pokemonTab) DexHead.POKEMON else DexHead.MOVES
-    val valueHead = dexValueHead(f.sort)
+    val valueHead = dexValueHead(f.column)
+    val showsRanks = pokemonTab && (f.column == DexColumn.RANK || f.sort == DexOrder.RANK)
     val filterCount = if (pokemonTab) dexFilterCount(filters, f) else f.moveTypes.size + f.categories.size + f.kinds.size
     // One head per grid column, each over its own column (the grid's gap is 16 dp).
     val heads: @Composable () -> Unit = {
@@ -282,16 +292,23 @@ fun DexContent(
                         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
                             Modifier.padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                         ) { PixelIcon(PixelIcons.check, null); Text("Has all selected types", style = MaterialTheme.pokiType.body) }
+                        // B5 and B6: the forms chip and what the right column shows, on the Pokémon tab only.
+                        if (pokemonTab) DexViewRow(f, onShowForms) { sheet = FilterKind.COLUMN }
                     }
                 }
                 if (showHeads) item(key = "heads", span = { GridItemSpan(maxLineSpan) }, contentType = "heads") { heads() }
                 if (rows.isEmpty && !pending) item(key = "empty", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") { empty() }
                 items(species, key = { it.id }, contentType = { "pokemon" }) { s ->
-                    val value = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString()
+                    val value = dexColumnValue(s, f.column, ranks)
                     DexPokemonRow(
-                        s, value, dexValueSpoken(f.sort, value),
+                        s, value, dexColumnSpoken(f.column, value),
                         owned = ownedKey(s) in owned, onClick = { openFromList(s.id) }, shiny = s.id in shinySpecies,
+                        forms = rows.hiddenForms[s.id]?.let(::formsTag),
                     )
+                }
+                // A4/B6: where the ranks come from, once, as a quiet footer under the list.
+                if (showsRanks && species.isNotEmpty()) item(key = "rankSource", span = { GridItemSpan(maxLineSpan) }, contentType = "source") {
+                    RankFooter(rankSource)
                 }
                 items(moves, key = { it.id }, contentType = { "move" }) { m ->
                     Column {
@@ -317,7 +334,8 @@ fun DexContent(
     val onRemoveFilter: (QueryFilter) -> Unit = { onQuery(removeToken(f.query, it)) }
     fun clearGroup(g: FilterGroup): () -> Unit = { onQuery(clearFilterGroup(f.query, g, data)) }
     when (sheet) {
-        FilterKind.SORT -> PickSheet("Sort by", SORTS.mapIndexed { i, s -> s.first to SORT_SPOKEN[i] }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
+        FilterKind.SORT -> PickSheet("Sort by", DexOrder.entries.map { it to it.spoken }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
+        FilterKind.COLUMN -> PickSheet("Right column shows", DexColumn.entries.map { it to it.spoken }, { it == f.column }, { sheet = null }, single = true) { onColumn(it); sheet = null }
         FilterKind.CATEGORY -> PickSheet("Move category", CATEGORIES.map { it to it }, { it in f.categories }, { sheet = null }, onPick = onCategory)
         FilterKind.KIND -> {
             val chips = remember(data, f.moveTypes, f.categories, f.kinds, doubles) { kindChips(filterMoves(data.moves, DexFilters(moveTypes = f.moveTypes, categories = f.categories)), f.kinds, doubles) }
@@ -358,7 +376,30 @@ fun DexContent(
 }
 
 /** Which chip-bar picker is open. */
-private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, KIND, ALL, MOVE_FILTERS }
+private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, KIND, ALL, MOVE_FILTERS, COLUMN }
+
+/** B6: the right column's chip label, "Column: BST". */
+internal fun columnChipText(column: DexColumn): String = "Column: ${column.head}"
+
+/** B5 and B6 under the search row: "Show forms" (off by default) and the right column's picker. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DexViewRow(f: DexFilters, onShowForms: () -> Unit, onColumn: () -> Unit) =
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelFilterChip("Show forms", f.showForms, onShowForms)
+        PixelFilterChip(columnChipText(f.column), false, onColumn, opensList = true)
+    }
+
+/** The usage ranks' source under the list, or a plain note when the format has no usage list yet. */
+@Composable
+private fun RankFooter(source: DexRankSource?) = Column(Modifier.fillMaxWidth().padding(top = Spacing.md, bottom = Spacing.sm)) {
+    if (source == null) Text("No usage ranks for this format yet.", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else app.pokihelp.feature.pro.SourceLine(source.label, source.source, source.url)
+}
 
 /** Filters on the Pokémon list: the query's, the picked types, Owned and Favourites. */
 internal fun dexFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = filters.size + f.pokemonTypes.size + listOf(f.ownedOnly, f.favouritesOnly).count { it }

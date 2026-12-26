@@ -48,7 +48,7 @@ class PokemonPagePlacedTest {
         for (gone in listOf("EyebrowCard(", "PixelCard(", "megaNotes.forEach { InfoCallout", "HonestyNote(note)", "spInfo", "spCaption", "spHeader", "Who beats", "BittoImage(")) assertFalse(gone, gone in all)
         assertTrue("SectionLabel(\"Stat Points\")" in all && "SectionLabel(\"Ability\")" in all)
         assertEquals(2, Regex("""HelpButton\((spHelp|matchupHelp)\(""").findAll(all).count())
-        assertTrue("NatureField(" in all && "bare = true" in all)
+        assertTrue("NatureField(" in all) // B10: the field names itself, "Nature" (no longer bare)
         assertTrue("InfoCallout(it)" in File("src/main/java/app/pokihelp/feature/dex/MoveSheetContent.kt").readText()) // its one remaining place
     }
 

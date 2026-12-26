@@ -542,7 +542,7 @@ fun PokiHelpAppUi(
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
-          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }) {
+          ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) {
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -1032,6 +1032,7 @@ internal enum class BarTab { Home, Dex, Calc, Teams, Meta }
 internal fun barActions(tab: BarTab, help: Boolean = true, pushed: Boolean = false): List<String> = when (tab) {
     BarTab.Home -> listOfNotNull("search", "whatsNew".takeUnless { pushed }, "settings")
     BarTab.Teams -> listOf("search", "more")
+    BarTab.Dex -> listOfNotNull("help".takeIf { help }) // A3: the Dex's own search field is its one search
     else -> listOfNotNull("help".takeIf { help }, "search")
 }
 

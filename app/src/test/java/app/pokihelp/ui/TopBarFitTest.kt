@@ -35,6 +35,7 @@ class TopBarFitTest {
         assertEquals(listOf("search", "whatsNew", "settings"), barActions(BarTab.Home))
         assertEquals(listOf("search", "more"), barActions(BarTab.Teams))
         assertEquals(listOf("help", "search"), barActions(BarTab.Calc))
+        assertEquals(listOf("help"), barActions(BarTab.Dex)) // A3: the Dex has its own search field
         for (t in BarTab.entries) for (help in listOf(true, false)) {
             val a = barActions(t, help)
             // Home's third is the what's-new bell; every other bar keeps two besides More.
@@ -59,7 +60,7 @@ class TopBarFitTest {
 
     /** Home is measured with three actions (search, the bell, Settings), every other tab with two: what the bar draws is what the width model counts. */
     @Test fun theBarListCountsWhatEachTabDraws() {
-        assertEquals(listOf(3, 2, 2, 2, 2), bars(1f).map { it.actions })
+        assertEquals(listOf(3, 1, 2, 2, 2), bars(1f).map { it.actions })
         for ((i, spec) in bars(1f).withIndex()) assertEquals(barActions(BarTab.entries[i]).size, spec.actions)
     }
 

@@ -39,6 +39,8 @@ interface DetailActions {
     fun onMoveType(type: String?) {}
     fun onMoveCategory(category: String) {}
     fun onMoveKind(kind: MoveKind) {}
+    fun onMoveQuery(query: String) {}
+    fun onMoveSort(sort: MoveSort) {}
     fun onFavorite() {}
 }
 
@@ -172,6 +174,8 @@ class DetailViewModel(
     }
 
     override fun onMoveKind(kind: MoveKind) = edit { it.copy(kinds = it.kinds.toggled(kind)) }
+    override fun onMoveQuery(query: String) = edit { it.copy(moveQuery = query) }
+    override fun onMoveSort(sort: MoveSort) = edit { it.copy(moveSort = sort) }
 
     override fun onFavorite() {
         val s = _state.value

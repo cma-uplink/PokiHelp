@@ -33,7 +33,8 @@ import app.pokihelp.core.designsystem.pokiType
 
 /**
  * Shaded pixel badge, drawn on a pixel grid like the type icons ([CategoryBadge]): 1-cell outline, lit top and left, dark
- * bottom and right, and the category glyph (burst / ringed orb / half circle) in ink. Our own drawing.
+ * bottom and right, and the category glyph (sword Physical / wizard's hat Special / scroll Status) in ink. Our own drawing.
+ * One set for both themes: the badge's colours are fixed ([app.pokihelp.core.designsystem.MoveCategoryColors]), never the theme's.
  */
 @Composable
 fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {

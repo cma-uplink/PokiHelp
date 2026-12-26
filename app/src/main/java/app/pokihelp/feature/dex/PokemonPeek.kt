@@ -111,11 +111,15 @@ internal fun peekCard(species: Species, data: GameData, shown: ShownUsage?, file
 @Composable
 fun ProvidePokemonPeek(
     data: GameData?, doubles: Boolean, shownUsage: (Boolean) -> Flow<ShownUsage>, usageFile: StateFlow<UsageFile?>, onOpenPage: (String) -> Unit,
+    onMessage: (String) -> Unit = {}, // B8: what "Add to team" did
     content: @Composable () -> Unit,
 ) {
     var peeking by rememberSaveable { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf<String?>(null) }
     val open = remember { { spriteId: String -> peeking = spriteId } }
     CompositionLocalProvider(LocalSpritePeek provides if (data != null) open else null, content = content)
+    // B8: the team list replaces the peek card; it outlives it, so it is drawn before the card's own early returns.
+    adding?.let { add -> data?.let { AddToTeamSheet(it, add, onMessage) { adding = null } } }
     val id = peeking ?: return
     val species = data?.let { d -> remember(d, id) { speciesForSprite(d, id) } }
     if (data == null || species == null) {
@@ -126,17 +130,23 @@ fun ProvidePokemonPeek(
     val shown by usage.collectAsStateWithLifecycle(null)
     val file by usageFile.collectAsStateWithLifecycle()
     val card = remember(species, data, shown, file, doubles) { peekCard(species, data, shown, file?.label, doubles) }
-    PokemonPeekSheet(card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null })
+    PokemonPeekSheet(
+        card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
+        onAddToTeam = newMemberSlot(data, species.id)?.let { { peeking = null; adding = species.id } },
+    )
 }
 
-/** The peek card: sprite, types and rank; the six base stats as small bars with the total; the level-50 Speeds; a way to the page. */
+/**
+ * The peek card: sprite, types and rank; the six base stats as small bars with the total; the level-50 Speeds; a way to the page
+ * and (B8) "Add to team", which opens the team list. [onAddToTeam] is null for a Pokémon no team can hold.
+ */
 @Composable
-internal fun PokemonPeekSheet(card: PeekCard, onOpenPage: () -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss, title = card.name) {
-    PeekBody(card, onOpenPage)
+internal fun PokemonPeekSheet(card: PeekCard, onOpenPage: () -> Unit, onDismiss: () -> Unit, onAddToTeam: (() -> Unit)? = null) = PixelBottomSheet(onDismiss, title = card.name) {
+    PeekBody(card, onOpenPage, onAddToTeam)
 }
 
 @Composable
-private fun PeekBody(card: PeekCard, onOpenPage: () -> Unit) {
+private fun PeekBody(card: PeekCard, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)? = null) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
@@ -163,7 +173,16 @@ private fun PeekBody(card: PeekCard, onOpenPage: () -> Unit) {
             }
             OneLineText(peekSpeedNote(card.maxSp), style = t.caption, color = muted)
         }
-        PixelButton("Open page", onOpenPage, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.dex, spokenText = "Open ${card.name}'s page")
+        // B8: "Add to team" beside "Open page"; it is the card's one main action. Long labels go to their short words.
+        ButtonPair(Modifier) { m ->
+            if (onAddToTeam != null) PixelButton(
+                "Add to team", onAddToTeam, m, icon = PixelIcons.plus, maxLines = 1, shorter = listOf("Add"), spokenText = "Add ${card.name} to a team",
+            )
+            PixelButton(
+                "Open page", onOpenPage, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex, maxLines = 1, shorter = listOf("Page"),
+                spokenText = "Open ${card.name}'s page",
+            )
+        }
     }
 }
 
@@ -197,7 +216,8 @@ private fun PeekPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
                     "garchomp", "garchomp", "Garchomp", listOf("dragon", "ground"), Stats(108, 130, 95, 80, 85, 102),
                     neutralSpeed = 154, maxSpeed = 169, maxSp = 32, rank = PeekRank(4, doubles = true, live = true, source = BATTLE_DATA_CREDIT),
                 ),
-            ) {}
+                {}, onAddToTeam = {},
+            )
         }
     }
 }

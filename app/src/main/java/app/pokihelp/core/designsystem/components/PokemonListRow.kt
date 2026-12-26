@@ -106,7 +106,7 @@ fun PokemonListRow(
             val numberCell = rememberDexNumberCellWidth()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NAME_GAP)) {
                 sprite()
-                Text(number.toString().padStart(4, '0'), Modifier.width(numberCell), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                Text("#$number", Modifier.width(numberCell), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, Modifier.weight(1f, fill = false).realName(if (shiny) "$name, shiny" else name), style = styles[1], maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -186,17 +186,17 @@ private fun TrailingValue(value: String, label: String?, icon: ImageVector?, sta
     }
 }
 
-/** The Dex row's number cell: 34dp, or wider when four digits of the number style need more at this text size. */
+/** The Dex row's number cell: 34dp, or wider when "#" and four digits of the number style need more at this text size (B7: "#3", muted). */
 internal fun dexNumberCellWidth(fourDigitsPx: Int, density: Density): Dp = with(density) { maxOf(34.dp, fourDigitsPx.toDp()) }
 
-/** One width for the Dex rows' number cells and the "No." head, measured from the widest number ("0000"). */
+/** One width for the Dex rows' number cells and the "No." head, measured from the widest number ("#0000"). */
 @Composable
 fun rememberDexNumberCellWidth(): Dp {
     val t = MaterialTheme.pokiType
     val metrics = rowMetrics()
     val density = LocalDensity.current
     // The shared metrics measure "0000" once for the whole list; each row only looks it up.
-    return remember(t, metrics, density) { dexNumberCellWidth(metrics.width("0000", t.numberDense.copy(fontWeight = FontWeight.Normal), density), density) }
+    return remember(t, metrics, density) { dexNumberCellWidth(metrics.width("#0000", t.numberDense.copy(fontWeight = FontWeight.Normal), density), density) }
 }
 
 internal val TRAILING_ICON = 16.dp

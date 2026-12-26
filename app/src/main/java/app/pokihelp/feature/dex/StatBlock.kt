@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import app.pokihelp.core.designsystem.components.BarSegmentKind
 import app.pokihelp.core.designsystem.components.StatBar
 import app.pokihelp.core.designsystem.pokiColors
@@ -47,6 +49,26 @@ internal fun StatBlock(rows: List<StatRow>, modifier: Modifier = Modifier) {
     }
 }
 
+/** B9: a base stat's tier for its bar colour: under 60, 60 to 99, 100 and up. */
+enum class StatTier(val label: String) { LOW("Under 60"), MID("60\u201399"), HIGH("100+") }
+
+fun statTier(base: Int): StatTier = when {
+    base < 60 -> StatTier.LOW
+    base < 100 -> StatTier.MID
+    else -> StatTier.HIGH
+}
+
+/** The bar colour of a tier: low a pale teal, mid the value teal, high a deep one (deeper in light mode, brighter in dark). */
+@Composable
+internal fun statTierColor(tier: StatTier): Color {
+    val p = MaterialTheme.pokiColors
+    return when (tier) {
+        StatTier.LOW -> lerp(p.track, p.value, 0.55f)
+        StatTier.MID -> p.value
+        StatTier.HIGH -> lerp(p.value, MaterialTheme.colorScheme.onSurface, 0.4f)
+    }
+}
+
 /** The block's column heads: the base, the bar (Champions' stats), the level-50 value. "Level 50" is said once, by the last. */
 internal val STAT_BLOCK_HEAD = listOf("Base", "Champions", "Lv 50")
 
@@ -61,13 +83,21 @@ internal fun statName(s: Stat) = when (s) {
 internal val STAT_NAME_WIDTH = 48.dp
 internal val STAT_NUMBER_WIDTH = 52.dp
 
-/** The bars' key: only the parts that apply, one line (shrinks to a floor, then ends in an ellipsis), squares in the bar colours. */
+/**
+ * The bars' key: only the parts that apply, one line (shrinks to a floor, then ends in an ellipsis), squares in the bar colours.
+ * With no Stat Points or nature on, it keys the stat tiers instead (B9).
+ */
 @Composable
 private fun StatLegend(kinds: List<BarSegmentKind>) {
-    if (kinds.isEmpty()) return
     val p = MaterialTheme.pokiColors
     val err = MaterialTheme.colorScheme.error
+    val tiers = StatTier.entries.map { it to statTierColor(it) }
     val text = buildAnnotatedString {
+        if (kinds.isEmpty()) tiers.forEachIndexed { i, (tier, color) ->
+            if (i > 0) append("  ")
+            withStyle(SpanStyle(color = color)) { append("\u25A0") }
+            append(" ${tier.label}")
+        }
         kinds.forEachIndexed { i, k ->
             if (i > 0) append("  ")
             val (color, label) = when (k) {
@@ -101,7 +131,7 @@ private fun StatLine(row: StatRow) {
     ) {
         OneLineText(row.stat.short, Modifier.width(STAT_NAME_WIDTH), style = t.body)
         OneLineText("${row.base}", Modifier.width(STAT_NUMBER_WIDTH), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-        StatBar(row.segments(), Modifier.weight(1f))
+        StatBar(row.segments(), Modifier.weight(1f), baseColor = statTierColor(statTier(row.base)))
         val shown = buildAnnotatedString {
             if (raised || lowered) withStyle(SpanStyle(fontSize = t.numberDense.fontSize * 0.7f)) { append(if (raised) "\u25B2" else "\u25BC") }
             append("${row.value}")

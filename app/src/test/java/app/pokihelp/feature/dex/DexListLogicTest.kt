@@ -2,7 +2,6 @@ package app.pokihelp.feature.dex
 
 import app.pokihelp.TestData
 import app.pokihelp.core.data.Move
-import app.pokihelp.core.domain.DexSort
 import org.junit.Test
 import org.junit.Assert.assertEquals
 
@@ -14,7 +13,7 @@ class DexListLogicTest {
     }
 
     @Test fun `species sorts by speed and filters by query and type`() {
-        assertEquals("garchomp", legalSpecies(data, DexFilters(sort = DexSort.SPEED)).first().id)
+        assertEquals("garchomp", legalSpecies(data, DexFilters(sort = DexOrder.SPEED)).first().id)
         assertEquals(listOf("flabebe"), legalSpecies(data, DexFilters(query = "flabebe")).map { it.id })
         assertEquals(listOf("gardevoir"), legalSpecies(data, DexFilters(pokemonTypes = listOf("Psychic"))).map { it.id })
     }
@@ -70,7 +69,7 @@ class DexListLogicTest {
     @Test fun `typo matches follow direct matches and query filters apply`() {
         assertEquals(listOf("garchomp", "garchompmega"), legalSpecies(data, DexFilters(query = "garchmp")).map { it.id })
         // Direct matches keep the chosen sort (Speed: Garchomp 102 before the Mega's 92).
-        assertEquals(listOf("garchomp", "garchompmega"), legalSpecies(data, DexFilters(query = "gar", sort = DexSort.SPEED)).filter { it.id.startsWith("garchomp") }.map { it.id })
+        assertEquals(listOf("garchomp", "garchompmega"), legalSpecies(data, DexFilters(query = "gar", sort = DexOrder.SPEED)).filter { it.id.startsWith("garchomp") }.map { it.id })
         assertEquals(listOf("garchompmega"), legalSpecies(data, DexFilters(query = "atk>=150")).map { it.id })
         assertEquals(listOf("garchomp"), legalSpecies(data, DexFilters(query = "move:earthquake")).map { it.id })
         assertEquals(listOf("gardevoir"), legalSpecies(data, DexFilters(query = "type:fairy spa>100")).map { it.id })
