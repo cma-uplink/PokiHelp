@@ -77,7 +77,7 @@ class FitAndGapsUiTest {
         val cover = listOf(CoverNeed("weak:Dragon", "Dragon", type = "Dragon"), CoverNeed("fakeout", "Fake Out"), CoverNeed("threat:incineroar", "Incineroar"))
         assertEquals("Your next Pokémon should cover: Dragon, Fake Out, Incineroar", coverSpoken(cover))
         // Sprites are runtime-loaded, decorative: the line names the Pokémon.
-        assertTrue(sheet.contains("SpriteSlot(form.spriteId, form.types.first(), Sprites.inline, shiny = slot.shiny, contentDescription = null)"))
+        assertTrue(sheet.contains("SpriteSlot(form.spriteId, form.types.first(), Sprites.inline, Modifier.alpha(if (greyed) 0.45f else 1f), shiny = slot.shiny, contentDescription = null)"))
     }
 
     @Test fun theSheetReadsItsState() {
@@ -131,15 +131,16 @@ class FitAndGapsUiTest {
         assertTrue(summary.contains("runner.update(request, now = gaps)"))
         // Fit whole team: secondary, its whole run one Undo step.
         assertTrue(summary.contains("actions.onReplaceTeam(state.team.copy(slots = fitted))"))
-        assertFalse(summary.contains("PixelButtonStyle.Primary"))
+        // B19: Check gaps is gold only while a check says Watch or Problem; Fit whole team stays secondary (UxTeamWaveTest).
+        assertTrue(summary.contains("if (gapsGold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary"))
         assertTrue(summary.contains("actions.onReplaceTeam(state.team.copy(slots = next))"))
         assertTrue(summary.contains("style = PixelButtonStyle.Secondary"))
         val gaps = source("GapsSheet.kt")
         assertTrue(gaps.contains("EmptyState("))
         assertTrue(gaps.contains("HelpButton("))
         assertFalse(gaps.contains("win %"))
-        // One gold action at most: "Check again"; Apply stays secondary (ActionRow).
-        assertEquals(1, Regex("PixelButtonStyle\\.Primary").findAll(gaps).count())
+        // One gold action at a time (B30): the best fix's Apply, else "Check again".
+        assertEquals(2, Regex("PixelButtonStyle\\.Primary").findAll(gaps).count())
         assertFalse(gaps.contains("IntrinsicSize.Min"))
         assertTrue(source("GapsRunner.kt").contains("GapCheck.of("))
         assertTrue(source("GapsRunner.kt").contains("withContext(dispatcher)"))
