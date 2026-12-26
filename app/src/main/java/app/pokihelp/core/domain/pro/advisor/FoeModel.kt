@@ -2,6 +2,7 @@ package app.pokihelp.core.domain.pro.advisor
 
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.choiceLocked
 import app.pokihelp.core.domain.pro.FAKE_OUT
 import app.pokihelp.core.domain.pro.PROTECT_MOVES
 import app.pokihelp.core.domain.pro.live.BattleContext
@@ -62,7 +63,9 @@ fun foeActions(ctx: BattleContext, checkCancel: () -> Unit = {}): List<FoeAction
                 ctx.field.doubles && pick.first.target in SPREAD_TARGETS -> mine.map { it.pos }
                 else -> listOf(pick.third.pos)
             }
-            FoeAction(foe, pick?.first, targets, if (protects) FOE_PROTECT_P else 0.0, false, threat)
+            // A Choice item holder can't Protect and attack (choiceLocked): Protect counts only for the sets without one.
+            val free = foe.mon.belief.sets.sumOf { w -> if (choiceLocked(w.value.item, foe.mon.state.itemGone)) 0.0 else w.p }
+            FoeAction(foe, pick?.first, targets, if (protects) FOE_PROTECT_P * free else 0.0, false, threat)
         }
     }
 }

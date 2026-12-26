@@ -3,6 +3,17 @@ package app.pokihelp.core.domain.pro.advisor
 import app.pokihelp.core.domain.damage.PRANKSTER_DARK_BLOCK
 import app.pokihelp.core.domain.damage.PSYCHIC_TERRAIN_BLOCK
 import app.pokihelp.core.domain.damage.allyBlocker
+import app.pokihelp.core.domain.damage.GOOD_AS_GOLD
+import app.pokihelp.core.domain.damage.GRASS_POWDER_BLOCK
+import app.pokihelp.core.domain.damage.OVERCOAT
+import app.pokihelp.core.domain.damage.SAFETY_GOGGLES
+import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
+import app.pokihelp.core.domain.damage.cannotFlinch
+import app.pokihelp.core.domain.damage.choiceLocked
+import app.pokihelp.core.domain.damage.goodAsGoldBlocks
+import app.pokihelp.core.domain.damage.powderBlock
+import app.pokihelp.core.domain.damage.suckerPunchSure
+import app.pokihelp.core.domain.brain.SETUP_MOVES
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.brain.Reason
@@ -26,7 +37,6 @@ import app.pokihelp.core.domain.pro.live.charges
 import app.pokihelp.core.domain.pro.mySide
 import app.pokihelp.core.domain.pro.mySpeed
 import app.pokihelp.core.domain.pro.theirSpeed
-import app.pokihelp.core.domain.pro.abilityShares
 import app.pokihelp.core.domain.pro.live.BattleContext
 import app.pokihelp.core.domain.pro.live.Foe
 import app.pokihelp.core.domain.pro.live.Me
@@ -55,6 +65,8 @@ private const val OVERKILL_KO = 0.9
 private const val SWITCH_WHEN = 0.4
 private const val PARTNER_KO = 0.5
 private const val INNER_FOCUS_P = 0.5
+/** What Sucker Punch is worth into a support or setup foe: it may use a status move, and then Sucker Punch fails. */
+private const val SUCKER_UNSURE = 0.5
 /** The risk line says "can KO" from this chance; below it, "a small chance". */
 const val LIKELY_KO = 0.5
 const val LOW_RISK_BELOW = 0.15
@@ -164,7 +176,8 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         val out = ArrayList<Cand>()
         val topThreat = actions.maxWithOrNull(compareBy<FoeAction> { it.threat }.thenByDescending { it.foe.pos })?.foe?.pos
         for (mv in ctx.myMoves(m)) when {
-            mv.id in PROTECT_MOVES -> out += Cand(m, Kind.PROTECT, mv, null)
+            // A Choice item holder can't switch moves: Protect would lock it there, so it is never offered (choiceLocked).
+            mv.id in PROTECT_MOVES -> if (!choiceLocked(m.mon.slot.item, m.mon.itemGone)) out += Cand(m, Kind.PROTECT, mv, null)
             mv.id == FAKE_OUT -> if (m.mon.firstTurnOut && topThreat != null) out += Cand(m, Kind.FAKE_OUT, mv, topThreat)
             mv.id == TAILWIND || mv.id == TRICK_ROOM -> out += Cand(m, Kind.SPEED, mv, null)
             mv.id == THUNDER_WAVE -> foes.forEach { out += Cand(m, Kind.SPEED, mv, it.pos) }
@@ -203,7 +216,9 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
             }
             val m = c.me
             val pr = ctx.myPriority(m, c.move)
-            val fb = koChance(attacksOn(m.pos, m.side, land) { a, h -> before(a, h, m, pr) }, m.hp, m.mon.maxHp, m.sitrus)
+            // Their Sucker Punch fails into my status move: it needs me to attack.
+            val landOnMe = { a: FoeAction -> if (c.move?.category == "Status" && a.move?.id in NEEDS_FOE_ATTACK) 0.0 else land(a) }
+            val fb = koChance(attacksOn(m.pos, m.side, landOnMe) { a, h -> before(a, h, m, pr) }, m.hp, m.mon.maxHp, m.sitrus)
             val flinched = actions.filter { it.fakeOut && m.pos in it.targets && fakeOutHits(it, m) }
                 .fold(1.0) { keep, a -> keep * (1.0 - land(a) * a.foe.sets.indices.sumOf { h -> a.foe.sets[h].p * before(a, h, m, pr) }) }
             faintBefore[m.pos] = fb
@@ -227,7 +242,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
                 Kind.FAKE_OUT -> {
                     val f = foeAt(c.target!!) ?: continue
                     priorityBlockOn(c.me, c.move!!, f)?.let { by -> v.lines += Reason("advisor:fakeout:${f.pos}", "Fake Out fails on ${foeName(f)}: ${blockWords(by)}", 0.0, Tone.WARN) }
-                    val worth = if (fakeOutWorks(c.me, c.move!!, f) > 0.0 && innerFocus(f) < INNER_FOCUS_P) W_FAKE_OUT * actionOf(f).threat * pAct else 0.0
+                    val worth = if (fakeOutWorks(c.me, c.move!!, f) > 0.0 && innerFocus(f, c.me) < INNER_FOCUS_P) W_FAKE_OUT * actionOf(f).threat * pAct else 0.0
                     v.score += worth
                     if (worth > 0) v.lines += Reason("advisor:fakeout:${f.pos}", "Fake Out on ${foeName(f)}: it can't attack this turn", worth, Tone.GOOD)
                 }
@@ -235,7 +250,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
                 Kind.ATTACK, Kind.SPREAD -> if (c.move!!.id in SPEED_DROP_MOVES) speedValue(c, pAct, v)
                 Kind.STATUS -> {
                     val f = c.target?.let { foeAt(it) }
-                    val by = f?.let { priorityBlockOn(c.me, c.move!!, it) }
+                    val by = f?.let { priorityBlockOn(c.me, c.move!!, it) ?: statusBlockOn(c.me, c.move, it) }
                     if (f != null && by != null) {
                         v.lines += Reason("advisor:status:${c.me.pos}", "${c.move!!.name} fails on ${foeName(f)}: ${blockWords(by)}", 0.0, Tone.WARN)
                         continue
@@ -256,24 +271,45 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
     /** Why my [move] fails on [f] for its priority, judged on its likeliest set; null when it lands. */
     private fun priorityBlockOn(m: Me, move: Move, f: Foe): String? = f.sets.maxByOrNull { it.p }?.let { ctx.myPriorityBlock(m, move, it) }
 
-    /** "Armor Tail blocks priority", "its partner's Armor Tail blocks priority", "Psychic Terrain blocks priority", "Dark types ignore Prankster moves". */
+    /**
+     * Why my status [move] does nothing to [f], judged on its likeliest set: Good as Gold ([goodAsGoldBlocks]), or a powder move on a
+     * Grass type, Overcoat or Safety Goggles ([powderBlock]); null when it lands.
+     */
+    private fun statusBlockOn(m: Me, move: Move, f: Foe): String? = f.sets.maxByOrNull { it.p }?.let { s ->
+        if (goodAsGoldBlocks(move, s.ability, m.ability)) GOOD_AS_GOLD
+        else powderBlock(move, s.form.types, s.ability, s.set.item.takeUnless { f.mon.state.itemGone }, m.ability)
+    }
+
+    /**
+     * "Armor Tail blocks priority", "its partner's Armor Tail blocks priority", "Psychic Terrain blocks priority", "Dark types ignore
+     * Prankster moves", "Good as Gold blocks status moves", "Grass types ignore powder moves", "Overcoat ignores powder moves".
+     */
     private fun blockWords(by: String): String = when (by) {
         PRANKSTER_DARK_BLOCK -> "Dark types ignore Prankster moves"
         PSYCHIC_TERRAIN_BLOCK -> "Psychic Terrain blocks priority"
+        GOOD_AS_GOLD -> "Good as Gold blocks status moves"
+        GRASS_POWDER_BLOCK -> "Grass types ignore powder moves"
+        OVERCOAT, SAFETY_GOGGLES -> "${data.abilitiesById[by]?.name ?: data.itemsById[by]?.name ?: by} ignores powder moves"
         else -> allyBlocker(by)?.let { "its partner's ${data.abilitiesById[it]?.name ?: it} blocks priority" } ?: "${data.abilitiesById[by]?.name ?: by} blocks priority"
     }
 
-    /** 1 when my Fake Out can make [f] flinch (it hits, no Inner Focus), else the chance it has no Inner Focus; 0 when immune. */
+    /**
+     * 1 when my Fake Out can make [f] flinch (it hits, nothing stops the flinch), else the chance it can; 0 when immune. Inner Focus,
+     * Shield Dust and a Covert Cloak stop the flinch ([cannotFlinch]), over the whole belief.
+     */
     private fun fakeOutWorks(m: Me, move: Move, f: Foe): Double {
         if (f.sets.all { ctx.mine(m, move, it).effectiveness == 0.0 }) return 0.0
-        return 1.0 - innerFocus(f)
+        return 1.0 - innerFocus(f, m)
     }
 
-    private fun innerFocus(f: Foe) = f.mon.belief.abilityShares().firstOrNull { it.value == "innerfocus" }?.p ?: 0.0
+    /** The chance [f] can't flinch from my [m]'s Fake Out: its ability or its item (while it still holds one) stops it. */
+    private fun innerFocus(f: Foe, m: Me) = f.mon.belief.sets.sumOf { w ->
+        if (cannotFlinch(w.value.ability, w.value.item.takeUnless { f.mon.state.itemGone }, m.ability)) w.p else 0.0
+    }
 
-    /** A foe's Fake Out makes my [m] flinch unless it is immune (Ghost) or has Inner Focus. */
+    /** A foe's Fake Out makes my [m] flinch unless it is immune (Ghost) or can't flinch (Inner Focus, Shield Dust, Covert Cloak). */
     private fun fakeOutHits(a: FoeAction, m: Me): Boolean =
-        m.ability != "innerfocus" && a.foe.sets.any { ctx.theirs(it, a.move!!, m.side).effectiveness > 0.0 }
+        !cannotFlinch(m.ability, m.mon.slot.item.takeUnless { m.mon.itemGone }) && a.foe.sets.any { ctx.theirs(it, a.move!!, m.side).effectiveness > 0.0 }
 
     /** Progress and KO for every attack in [plan]; double-targeting is valued as one combined KO per foe. */
     private fun attackValues(plan: List<Cand>, act: Map<Int, Double>, v: Value) {
@@ -284,6 +320,11 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
                 Kind.SPREAD -> foes.map { Hit(c, it, foes.size > 1) }
                 else -> emptyList()
             }
+        }.filter { h ->
+            // Sucker Punch fails on a foe that isn't attacking: every move it is known or likely to use is a status move.
+            val fails = h.c.move!!.id in NEEDS_FOE_ATTACK && suckerChance(h.foe) == 0.0
+            if (fails) v.lines += Reason("advisor:hit:${h.c.me.pos}:${h.foe.pos}", "${h.c.move.name} fails on ${foeName(h.foe)}: it isn't attacking", 0.0, Tone.WARN)
+            !fails
         }
         allyPenalty(plan, act, v)
         val spreadBest = LinkedHashMap<Cand, Triple<Foe, Double, Double>>() // per spread move: the foe it most likely KOs, that chance, summed points
@@ -294,7 +335,8 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
             val open = 1.0 - fa.protectP
             // A charge move lands next turn at best: half its worth now, so a hit that lands this turn wins.
             fun attack(h: Hit, set: Int, full: Boolean = false): Attack =
-                dist(ctx.mine(h.c.me, h.c.move!!, foe.sets[set])).scaled((act[h.c.me.pos] ?: 1.0) * if (h.c.charging && !full) CHARGE_WORTH else 1.0)
+                dist(ctx.mine(h.c.me, h.c.move!!, foe.sets[set])).scaled((act[h.c.me.pos] ?: 1.0) * (if (h.c.charging && !full) CHARGE_WORTH else 1.0) *
+                    if (h.c.move.id in NEEDS_FOE_ATTACK) suckerChance(foe) else 1.0)
             fun kos(which: List<Hit>, full: Boolean = false) = foe.sets.indices.sumOf { s ->
                 val f = foe.sets[s]
                 f.p * koChance(which.map { attack(it, s, full) }, f.hp, f.maxHp, f.sitrus)
@@ -333,6 +375,24 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         spreadBest.forEach { (c, t) ->
             val text = if (t.second >= 0.05) "${c.move!!.name} hits both: ${chance(t.second, t.first.share)} to KO ${foeName(t.first)}" else "${c.move!!.name} hits both foes"
             v.lines += Reason("advisor:spread:${c.me.pos}", text, t.third, Tone.GOOD)
+        }
+    }
+
+    /**
+     * The chance Sucker Punch lands on [f]: 0 when every move it is known or likely to use is a status move, [SUCKER_UNSURE] for a
+     * support or setup set ([suckerPunchSure] false: it may use a status move instead), else 1.
+     */
+    private fun suckerChance(f: Foe): Double {
+        val known = f.mon.belief.moves.filter { it.revealed || it.p >= LIKELY_MOVE_P }.mapNotNull { data.movesById[it.moveId] }
+        if (known.isEmpty()) return 1.0
+        val attacks = known.count { it.category != "Status" && it.id != FAKE_OUT }
+        // Protect is the foe model's own chance; the other status moves are turns it may not attack.
+        val support = known.count { it.category == "Status" && it.id !in PROTECT_MOVES } >= 2
+        val setup = known.any { it.id in SETUP_MOVES }
+        return when {
+            attacks == 0 -> 0.0 // Fake Out alone goes first anyway: the target has moved, so Sucker Punch fails
+            (support || setup) && !suckerPunchSure(attacks, setup) -> SUCKER_UNSURE
+            else -> 1.0
         }
     }
 
@@ -392,8 +452,8 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
                     v.lines += Reason("advisor:speed:${c.me.pos}:${move.id}", "${move.name} can't paralyse ${foeName(target)}", 0.0, Tone.WARN)
                     return
                 }
-                // A Prankster Thunder Wave meets Armor Tail and the like, Psychic Terrain and Dark types.
-                priorityBlockOn(c.me, move, target)?.let { by ->
+                // A Prankster Thunder Wave meets Armor Tail and the like, Psychic Terrain and Dark types; Good as Gold stops any.
+                (priorityBlockOn(c.me, move, target) ?: statusBlockOn(c.me, move, target))?.let { by ->
                     v.lines += Reason("advisor:speed:${c.me.pos}:${move.id}", "${move.name} fails on ${foeName(target)}: ${blockWords(by)}", 0.0, Tone.WARN)
                     return
                 }
