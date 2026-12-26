@@ -107,7 +107,7 @@ class CrashLogStore(private val dir: File) {
 internal const val CRASH_ISSUE_URL_MAX = 7_000
 
 /** Ends a trimmed log in the issue body. */
-const val CRASH_LOG_TRIMMED = "… trimmed to fit the link. The whole log is in Settings › About › Last crash: Copy, then paste it here."
+const val CRASH_LOG_TRIMMED = "… trimmed to fit the link. The whole log is in Settings, About, Last crash: Copy, then paste it here."
 
 /**
  * A new GitHub issue at [issuesUrl] for [log]: the title names the exception's class only, and the body holds a question
