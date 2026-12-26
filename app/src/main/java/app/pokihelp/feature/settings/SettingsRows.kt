@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,14 +74,40 @@ internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable Co
     }
 }
 
+/**
+ * Owner rule (2026-12-26, no wasted space): the label sits beside its segmented control when both fit ([choiceBeside]); else
+ * the label goes over the control, at the full width. A row's longer explanation is in the Settings help, not a line of its own.
+ */
 @Composable
-internal fun ChoiceSettingRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit, subtitle: String? = null) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
-        if (subtitle != null) OneLineText(subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SegmentedControl(options, selected, onSelect, Modifier.fillMaxWidth())
+internal fun ChoiceSettingRow(label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val labelStyle = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium)
+    val optionStyle = MaterialTheme.pokiType.tag
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val (labelDp, optionDp) = remember(label, options, labelStyle, optionStyle, density, measurer) {
+        with(density) {
+            measurer.measure(label, labelStyle, maxLines = 1).size.width.toDp().value to
+                options.maxOf { measurer.measure(it, optionStyle.forLabel(it), maxLines = 1).size.width.toDp().value }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (choiceBeside(maxWidth.value, labelDp, optionDp, options.size)) Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, Modifier.weight(1f), style = labelStyle, maxLines = 1)
+            SegmentedControl(options, selected, onSelect, Modifier.width(choiceControlDp(optionDp, options.size).dp))
+        } else Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, style = labelStyle)
+            SegmentedControl(options, selected, onSelect, Modifier.fillMaxWidth())
+        }
     }
 }
+
+/** A choice row's control beside its label: each segment holds the widest option and 32 dp, plus the track's 8 dp. */
+internal fun choiceControlDp(optionDp: Float, n: Int): Float = n * (optionDp + 32f) + 8f
+
+/** Whether a choice row [rowDp] wide holds its label ([labelDp]), a 12 dp gap and the control ([choiceControlDp]) on one line. */
+internal fun choiceBeside(rowDp: Float, labelDp: Float, optionDp: Float, n: Int): Boolean = labelDp + 12f + choiceControlDp(optionDp, n) <= rowDp
 
 @Composable
 internal fun SwitchSettingRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -146,7 +173,8 @@ internal fun ActionSettingRow(
             if (beside) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextColumn(Modifier.weight(1f))
                 TheButton(Modifier)
-            } else Column(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // No button, nothing to tap: the text takes only its own height (owner rule, no empty band under it).
+            } else Column(Modifier.fillMaxWidth().then(if (button != null) Modifier.heightIn(min = 48.dp) else Modifier), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextColumn(Modifier.fillMaxWidth())
                 TheButton(Modifier)
             }
