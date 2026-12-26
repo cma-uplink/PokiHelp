@@ -2,20 +2,38 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.domain.damage.FakeOutStop
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
+import app.pokihelp.core.domain.damage.QUICK_GUARD
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.WEATHER_NEGATE
+import app.pokihelp.core.domain.damage.WIDE_GUARD
+import app.pokihelp.core.domain.damage.alwaysIgnoresRedirection
+import app.pokihelp.core.domain.damage.effectivePriority
+import app.pokihelp.core.domain.damage.fieldSetterOrder
+import app.pokihelp.core.domain.damage.fieldWarTie
+import app.pokihelp.core.domain.damage.goodAsGoldBlocks
+import app.pokihelp.core.domain.damage.ignoresRedirection
+import app.pokihelp.core.domain.damage.isPowder
+import app.pokihelp.core.domain.damage.powderBlock
+import app.pokihelp.core.domain.damage.quickGuardBlocks
+import app.pokihelp.core.domain.damage.wideGuardBlocks
 import app.pokihelp.feature.teams.abilityIds
 
 /**
  * Short battle notes for one bring against their team (wave 2, items 2 and 3): what each side's mechanics do to the other.
  * Priority blockers (Armor Tail, Queenly Majesty, Dazzling, Psychic Terrain), Trick Room against a fast plan, the weather and
  * terrain war (the slower setter's field stays when both come in together), Intimidate and the abilities it powers up, and
- * Pokémon Fake Out cannot flinch. Plain words, one fact per line; the planner and the Meta check show them as they are.
+ * Pokémon Fake Out cannot flinch, then side guards (Wide Guard, Quick Guard), status moves that fail (Good as Gold, powder on Grass
+ * types, Overcoat and Safety Goggles) and redirection their Pokémon ignore. Plain words, one fact per line; the planner and the Meta
+ * check show them as they are. Every rule comes from its core/domain/damage file.
  */
 
 /** Abilities that stop priority moves aimed at their holder's side. */
-private val NOTE_PRIORITY_BLOCKERS = setOf("armortail", "queenlymajesty", "dazzling")
+private val NOTE_PRIORITY_BLOCKERS = PRIORITY_BLOCKERS
 
 /** Abilities that cancel weather while their holder is in. */
-private val NOTE_WEATHER_CANCEL = setOf("cloudnine", "airlock")
+private val NOTE_WEATHER_CANCEL = WEATHER_NEGATE
 
 /** Targets that aim at the other side's Pokémon: a priority move with one of these is stopped by a blocker. */
 private val NOTE_FOE_TARGETS = setOf("normal", "adjacentFoe", "allAdjacent", "allAdjacentFoes", "any", "randomNormal")
@@ -28,10 +46,9 @@ const val MATCH_NOTES_MAX = 4
 
 private fun Member.abilityName(data: GameData): String = ability?.let { data.abilitiesById[it]?.name } ?: ""
 
-/** Its priority moves that aim at foes: positive-priority moves, Prankster status moves and Gale Wings Flying moves (at full HP). */
+/** Its priority moves that aim at foes ([effectivePriority] at full HP: Prankster status moves, Gale Wings Flying moves, Triage heals). */
 internal fun priorityMoves(m: Member): List<Move> = m.moves.filter { mv ->
-    if (mv.target !in NOTE_FOE_TARGETS) return@filter false
-    mv.priority > 0 || (m.ability == "prankster" && mv.category == "Status") || (m.ability == "galewings" && mv.type == "Flying")
+    mv.target in NOTE_FOE_TARGETS && effectivePriority(mv, m.ability, 100.0, Terrain.NONE) > 0
 }
 
 /** [m]'s ability when it is a blocker; with no ability chosen yet, a blocker it may have. Second: whether it is only possible. */
@@ -46,8 +63,6 @@ private fun inWordsNote(list: List<String>): String = if (list.size < 2) list.jo
 
 private fun moveNames(moves: List<Move>, max: Int = 2): String = inWordsNote(moves.map { it.name }.distinct().take(max))
 
-/** Inner Focus, Shield Dust or a Covert Cloak: Fake Out still hits but does not flinch. */
-private fun cannotFlinch(m: Member) = m.ability == "innerfocus" || m.ability == "shielddust" || m.slot.item == "covertcloak"
 
 /** Psychic Terrain on [m]'s side: Psychic Surge, or the move. */
 private fun setsPsychicTerrain(m: Member) = m.sets.containsKey(FieldKind.PSYCHIC)
@@ -64,6 +79,9 @@ fun matchNotes(data: GameData, bring: List<Member>, theirs: List<Member>, max: I
     fieldNotes(data, bring, theirs).let { notes += it }
     intimidateNotes(data, bring, theirs).let { notes += it }
     fakeOutNote(data, bring, theirs)?.let { notes += it }
+    notes += guardNotes(bring, theirs)
+    notes += statusNotes(data, bring, theirs)
+    notes += redirectNotes(data, bring, theirs)
     return notes.take(max)
 }
 
@@ -82,6 +100,10 @@ private fun priorityNotes(data: GameData, bring: List<Member>, theirs: List<Memb
             else Reason("note:block:${t.id}", "Their ${t.name}'s $ability blocks your $moves", 0.0, Tone.WARN)
         } else theirs.firstOrNull(::setsPsychicTerrain)?.let { t ->
             out += Reason("note:psychic:${t.id}", "Their ${t.name}'s Psychic Terrain blocks your $moves on grounded targets", 0.0, Tone.WARN)
+        } ?: theirs.firstOrNull { QUICK_GUARD in it.moveIds }?.let { t ->
+            // Quick Guard stops every priority move aimed at its side for the turn (quickGuardBlocks).
+            val stopped = mine.filter { (m, mv) -> quickGuardBlocks(mv, effectivePriority(mv, m.ability, 100.0, Terrain.NONE)) }.map { it.second }
+            if (stopped.isNotEmpty()) out += Reason("note:quickguard:${t.id}", "Their ${t.name}'s Quick Guard blocks your ${moveNames(stopped)} for a turn", 0.0, Tone.WARN)
         }
         // Prankster status moves fail on Dark types (when the Prankster boost is what makes them priority).
         val prankster = bring.firstOrNull { m -> m.ability == "prankster" && m.moves.any { it.category == "Status" && it.target in NOTE_FOE_TARGETS } }
@@ -111,8 +133,8 @@ private fun trickRoomNote(bring: List<Member>, theirs: List<Member>): Reason? {
         }
         val fakeOut = bring.firstOrNull { Role.FAKE_OUT in it.roles }
         // A setter with a blocker of its own stops Fake Out (another blocker only does while it stands beside it), as does
-        // their Psychic Terrain on a grounded setter, and a setter that can't flinch shrugs it off.
-        val shielded = blockerOf(theirSetter)?.second == false || (theirSetter.grounded && theirs.any(::setsPsychicTerrain)) || cannotFlinch(theirSetter)
+        // their Psychic Terrain on a grounded setter; a Ghost-type setter takes nothing and one that can't flinch shrugs it off.
+        val shielded = fakeOut != null && fakeOutStopOn(fakeOut, theirSetter) != null || (theirSetter.grounded && theirs.any(::setsPsychicTerrain))
         if (fakeOut != null && !shielded) {
             return Reason(key, "$who: Fake Out it with ${fakeOut.name} on turn 1", 0.0, Tone.WARN)
         }
@@ -131,7 +153,10 @@ private fun trickRoomNote(bring: List<Member>, theirs: List<Member>): Reason? {
     return null
 }
 
-/** The weather war and the terrain war (the slower setter's field stays when both lead), and weather cancelled by Cloud Nine or Air Lock. */
+/**
+ * The weather war and the terrain war (the setter whose ability goes last keeps its field when both lead: the slower one, or a Mega
+ * setter, which goes when it Mega Evolves; [fieldSetterOrder]), and weather cancelled by Cloud Nine or Air Lock.
+ */
 private fun fieldNotes(data: GameData, bring: List<Member>, theirs: List<Member>): List<Reason> {
     val out = mutableListOf<Reason>()
     for (weather in listOf(true, false)) {
@@ -141,12 +166,14 @@ private fun fieldNotes(data: GameData, bring: List<Member>, theirs: List<Member>
         if (mine.second == their.second) continue
         val war = if (weather) "Weather war" else "Terrain war"
         val key = "note:${if (weather) "weather" else "terrain"}:${mine.first.id}:${their.first.id}"
+        val speed = { m: Member -> m.speed }
+        val mega = { m: Member -> m.isMega }
+        val why = { m: Member -> if (m.isMega) "Mega Evolves after both are out" else "is slower" }
         out += when {
-            mine.first.speed < their.first.speed ->
-                Reason(key, "$war: your ${mine.first.name} is slower, so your ${mine.second.label} stays if both lead", 0.0, Tone.GOOD)
-            mine.first.speed > their.first.speed ->
-                Reason(key, "$war: their ${their.first.name} is slower, so their ${their.second.label} stays if both lead", 0.0, Tone.WARN)
-            else -> Reason(key, "$war with their ${their.first.name}: a Speed tie decides it", 0.0, Tone.WARN)
+            fieldWarTie(mine.first, their.first, speed, mega) -> Reason(key, "$war with their ${their.first.name}: a Speed tie decides it", 0.0, Tone.WARN)
+            fieldSetterOrder(listOf(mine.first, their.first), speed, mega).last() === mine.first ->
+                Reason(key, "$war: your ${mine.first.name} ${why(mine.first)}, so your ${mine.second.label} stays if both lead", 0.0, Tone.GOOD)
+            else -> Reason(key, "$war: their ${their.first.name} ${why(their.first)}, so their ${their.second.label} stays if both lead", 0.0, Tone.WARN)
         }
     }
     val usesWeather = bring.any { m -> m.sets.keys.any { it.weather } || m.uses.keys.any { it.weather } }
@@ -179,10 +206,10 @@ private fun intimidateNotes(data: GameData, bring: List<Member>, theirs: List<Me
 private fun fakeOutNote(data: GameData, bring: List<Member>, theirs: List<Member>): Reason? {
     val fakers = bring.filter { Role.FAKE_OUT in it.roles }
     if (fakers.isEmpty()) return null
-    // Scrappy and Mind's Eye let Normal moves hit Ghost types.
-    val scrappy = fakers.all { it.ability == "scrappy" || it.ability == "mindseye" }
-    val ghost = if (scrappy) emptyList() else theirs.filter { "Ghost" in it.types }
-    val steady = theirs.filter { it !in ghost && cannotFlinch(it) }
+    // Scrappy and Mind's Eye let Normal moves hit Ghost types (fakeOutStop): a foe counts when every Fake Out user meets the same wall.
+    fun all(t: Member, stop: FakeOutStop) = fakers.all { fakeOutStopOn(it, t) == stop }
+    val ghost = theirs.filter { all(it, FakeOutStop.GHOST) }
+    val steady = theirs.filter { it !in ghost && all(it, FakeOutStop.NO_FLINCH) }
     if (ghost.isEmpty() && steady.isEmpty()) return null
     val parts = listOfNotNull(
         ghost.takeIf { it.isNotEmpty() }?.let { "does nothing to their ${names(it.take(2))}" },
@@ -192,4 +219,58 @@ private fun fakeOutNote(data: GameData, bring: List<Member>, theirs: List<Member
         },
     )
     return Reason("note:fakeout:${(ghost + steady).first().id}", "Fake Out ${parts.joinToString(" and ")}", 0.0, Tone.INFO)
+}
+
+/** Their Wide Guard against your spread attacks ([wideGuardBlocks]); Quick Guard is a priority note. */
+private fun guardNotes(bring: List<Member>, theirs: List<Member>): List<Reason> {
+    val guard = theirs.firstOrNull { WIDE_GUARD in it.moveIds } ?: return emptyList()
+    val spread = bring.flatMap { m -> m.damaging.filter(::wideGuardBlocks) }
+    if (spread.isEmpty()) return emptyList()
+    return listOf(Reason("note:wideguard:${guard.id}", "Their ${guard.name}'s Wide Guard blocks your ${moveNames(spread)} for a turn", 0.0, Tone.WARN))
+}
+
+/**
+ * Your status moves that fail on one of theirs: Good as Gold stops Taunt, Encore, Thunder Wave, Will-O-Wisp and Spore aimed at it
+ * ([goodAsGoldBlocks]); Spore and the other powder moves do nothing to Grass types, Overcoat and Safety Goggles ([powderBlock]).
+ * Rage Powder is a redirection note.
+ */
+private fun statusNotes(data: GameData, bring: List<Member>, theirs: List<Member>): List<Reason> {
+    val out = mutableListOf<Reason>()
+    val status = bring.flatMap { m -> m.status.map { m to it } }
+    theirs.firstNotNullOfOrNull { t -> status.filter { (m, mv) -> goodAsGoldBlocks(mv, t.ability, m.ability) }.map { it.second }.takeIf { it.isNotEmpty() }?.let { t to it } }
+        ?.let { (t, moves) -> out += Reason("note:gold:${t.id}", "Their ${t.name}'s ${t.abilityName(data)} blocks your ${moveNames(moves)}", 0.0, Tone.WARN) }
+    val powder = status.filter { (_, mv) -> isPowder(mv) && mv.target in NOTE_FOE_TARGETS }
+    if (powder.isNotEmpty()) {
+        val safe = theirs.filter { t -> powder.all { (m, mv) -> powderBlock(mv, t.types, t.ability, t.slot.item, m.ability) != null } }
+        if (safe.isNotEmpty()) {
+            out += Reason("note:powder:${safe.first().id}", "Your ${moveNames(powder.map { it.second })} can't touch their ${names(safe.take(2))} (${powderWhy(data, safe.first())})", 0.0, Tone.WARN)
+        }
+    }
+    return out
+}
+
+/** "Grass type", "Overcoat" or "Safety Goggles": why powder moves miss [t]. */
+private fun powderWhy(data: GameData, t: Member): String = when {
+    "Grass" in t.types -> "Grass type"
+    t.slot.item == "safetygoggles" -> data.itemsById["safetygoggles"]?.name ?: "Safety Goggles"
+    else -> t.abilityName(data)
+}
+
+/**
+ * Their Pokémon your Follow Me or Rage Powder can't pull: Stalwart and Propeller Tail always ignore it, Snipe Shot too
+ * ([alwaysIgnoresRedirection]); Rage Powder, a powder move, misses Grass types, Overcoat and Safety Goggles ([powderBlock]).
+ */
+private fun redirectNotes(data: GameData, bring: List<Member>, theirs: List<Member>): List<Reason> {
+    val redirector = bring.firstOrNull { Role.REDIRECTION in it.roles } ?: return emptyList()
+    val move = redirector.moves.first { it.id in REDIRECT_MOVES }
+    fun aimsPast(t: Member) = t.moves.firstOrNull { ignoresRedirection(it, null) }
+    val ignore = theirs.filter { t -> alwaysIgnoresRedirection(t.ability) || aimsPast(t) != null || isPowder(move) && powderBlock(move, t.types, t.ability, t.slot.item) != null }
+    if (ignore.isEmpty()) return emptyList()
+    val t = ignore.first()
+    val why = when {
+        alwaysIgnoresRedirection(t.ability) -> t.abilityName(data)
+        aimsPast(t) != null -> aimsPast(t)!!.name
+        else -> powderWhy(data, t)
+    }
+    return listOf(Reason("note:redirect:${t.id}", "Your ${redirector.name}'s ${move.name} can't pull their ${names(ignore.take(2))} ($why)", 0.0, Tone.WARN))
 }
