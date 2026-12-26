@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -86,11 +87,12 @@ internal fun DexControlRow(
 ) {
     val controls = dexControls(f.tab)
     val pokemon = f.tab == DexTab.POKEMON
-    val sortDp = if (DexControl.SORT in controls) rememberDropButtonDp(DexOrder.entries.map(::sortButtonText)) else 0f
-    val filtersDp = if (DexControl.FILTERS in controls) rememberDropButtonDp(listOf(dexFiltersText(9))) else 0f // the chevron's room holds the icon
+    // Each button is as wide as its own label: the row stays as short as it can, so more of it shows before it scrolls.
+    val sortDp = if (DexControl.SORT in controls) rememberDropButtonDp(listOf(sortButtonText(f.sort))) else 0f
+    val filtersDp = if (DexControl.FILTERS in controls) rememberDropButtonDp(listOf(dexFiltersText(filterCount))) else 0f // the chevron's room holds the icon
     val formsDp = if (pokemon) rememberDropButtonDp(listOf(FORMS_TOGGLE)) - 22f else 0f // no chevron
-    val columnDp = if (pokemon) rememberDropButtonDp(DexColumn.entries.map(::columnChipText)) else 0f
-    val widths = listOf(sortDp, filtersDp, formsDp, columnDp).filter { it > 0f }
+    val columnDp = if (pokemon) rememberDropButtonDp(listOf(columnChipText(f.column))) else 0f
+    val widths = listOf(sortDp, filtersDp, formsDp, columnDp).filter { it > 0f }.map { it + BUTTON_SLACK_DP }
     // A field scrolled away must not leave the recent list open.
     DisposableEffect(Unit) { onDispose { onFocusChange(false) } }
     val search: @Composable (Modifier) -> Unit = { m ->
@@ -99,16 +101,18 @@ internal fun DexControlRow(
             focusRequester = focus, onFocusChange = onFocusChange,
         )
     }
+    // A button in the sideways scroll needs a bounded width, so its label (weighted, to end in "…" when squeezed) is drawn.
+    fun w(dp: Float) = Modifier.width((dp + BUTTON_SLACK_DP).dp)
     val buttons: @Composable () -> Unit = {
         // "Sort" and its value are one label: the button takes one style.
-        if (DexControl.SORT in controls) DropButton(sortButtonText(f.sort), onSort, spoken = "Sort by ${f.sort.spoken}. Change")
+        if (DexControl.SORT in controls) DropButton(sortButtonText(f.sort), onSort, w(sortDp), spoken = "Sort by ${f.sort.spoken}. Change")
         if (DexControl.FILTERS in controls) DropButton(
-            dexFiltersText(filterCount), onFilters, on = filterCount > 0, icon = SlidersIcon, chevron = false,
+            dexFiltersText(filterCount), onFilters, w(filtersDp), on = filterCount > 0, icon = SlidersIcon, chevron = false,
             spoken = if (filterCount == 0) "Add a filter" else "Filters, $filterCount on",
         )
         if (pokemon) {
-            DropButton(FORMS_TOGGLE, onShowForms, on = f.showForms, chevron = false, toggle = true, spoken = "Show forms")
-            DropButton(columnChipText(f.column), onColumn, spoken = "Right column shows ${f.column.spoken}. Change")
+            DropButton(FORMS_TOGGLE, onShowForms, w(formsDp), on = f.showForms, chevron = false, toggle = true, spoken = "Show forms")
+            DropButton(columnChipText(f.column), onColumn, w(columnDp), spoken = "Right column shows ${f.column.spoken}. Change")
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -124,6 +128,9 @@ internal fun DexControlRow(
         }
     }
 }
+
+/** Room for the buttons' 1 dp edges and rounding, so a measured label never ends in "…". */
+private const val BUTTON_SLACK_DP = 4f
 
 /** B5: the forms toggle's words (off by default). */
 internal const val FORMS_TOGGLE = "Forms"

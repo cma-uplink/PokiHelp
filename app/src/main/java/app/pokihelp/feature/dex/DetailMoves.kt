@@ -10,7 +10,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.HelpGlyph
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.Spacing
 import androidx.compose.foundation.layout.Arrangement
@@ -142,7 +141,7 @@ internal fun MoveHeads(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text("Cat", style = t, color = ink)
-            PixelIcon(HelpGlyph.question, null, size = 14.dp, tint = ink) // wave 3 item 7: the pixel "?", not the blue info circle
+            PixelIcon(SmallQuestion, null, size = 14.dp, tint = ink) // wave 3 item 7: the pixel "?", not the blue info circle
         }
         MoveListHeader(Modifier.weight(1f))
     }
@@ -159,6 +158,13 @@ internal fun MoveHeads(modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** Wave 3 item 7: a small pixel "?" on the 16 grid for the "Cat" head (the help "?" is drawn for 48 dp buttons). */
+private val SmallQuestion: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    app.pokihelp.core.designsystem.art.PixelArt.icon(
+        "small-question", listOf(".####.", "##..##", "....##", "...##.", "..##..", "..##..", "......", "..##..", "..##.."),
+    )
 }
 
 /** The category key's lines, in badge order. */
