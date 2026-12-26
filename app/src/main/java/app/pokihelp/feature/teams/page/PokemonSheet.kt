@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
@@ -58,7 +59,6 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
-import androidx.compose.foundation.layout.heightIn
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
@@ -87,7 +87,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.dex.statRows
-import app.pokihelp.feature.dex.spSpent
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.ownedBuildActions
@@ -438,12 +437,16 @@ internal fun ColumnScope.PokemonSheetContent(
             }
         }, Role.Checkbox)
     }
-    // The Pokémon page's stat block (base, Stat Points, nature up and down in colour); tap a stat and its slider opens under it (B26).
-    PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
-        SectionLabel("Stat Points") { Text(spSpent(slot.sp.total, state.rules.maxSpTotal), style = t.numberDense) }
+    // The compact stat grid (owner, 2026-12-26): six light tiles in two columns; tap one and the slim slider under the grid edits it.
+    // The column heads and the bar key are behind the "?" by the title.
+    PixelCard(Modifier.bringIntoViewRequester(pointsCard).testTag(STAT_POINTS_CARD_TAG)) {
+        SectionLabel("Stat Points") { StatPointsTrailing(slot.sp.total, state.rules.maxSpTotal, state.rules.maxSpPerStat) }
         var spStat by rememberSaveable(index) { mutableStateOf(Stat.HP) }
-        SlotStatBlock(statRows(view.form ?: species, slot.sp, slot.nature.plus, slot.nature.minus, state.rules.maxSpPerStat), spStat, { spStat = it }) { stat ->
-            SpSlider("${stat.short} SP", slot.sp[stat], { actions.onSp(index, stat, it) }, Modifier.heightIn(min = 48.dp), max = state.rules.maxSpPerStat)
+        SlotStatBlock(statRows(view.form ?: species, slot.sp, slot.nature.plus, slot.nature.minus, state.rules.maxSpPerStat), slot.sp, spStat, { spStat = it }) { stat ->
+            SpSlider(
+                "${stat.short} SP", slot.sp[stat], { actions.onSp(index, stat, it) }, max = state.rules.maxSpPerStat,
+                compact = true, canRaise = slot.sp.total < state.rules.maxSpTotal,
+            )
         }
         // Where this Speed sits in the meta, and the SP to survive the most used threat that KOs it now ("Apply" is one undo step).
         if (own && data != null) SlotHintLines(data, state.team.slots, index, doubles, used?.second) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)) }
