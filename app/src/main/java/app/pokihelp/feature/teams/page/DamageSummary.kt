@@ -134,6 +134,8 @@ internal fun rowNotes(l: DamageLine): List<String> {
     if (d.effectiveness == 0.0) return lineNotes(l)
     return listOfNotNull(
         koWords(l.hit),
+        // Owner 2026-12-26: a 155% hit that reads "2HKO" needs its reason on the row.
+        d.takeIf { it.holdsOn }?.let { if (it.sturdy) "Sturdy holds at 1 HP" else "Focus Sash holds at 1 HP" },
         effectWords(d.effectiveness).takeIf { d.effectiveness != 1.0 },
         l.priority.takeIf { it != 0 }?.let { "priority ${if (it > 0) "+$it" else "−${-it}"}" },
         d.accuracy?.takeIf { it < 100 }?.let { "$it% accurate" },
