@@ -21,10 +21,10 @@ import kotlin.math.ceil
 
 /** Moves that block attacks for a turn and fail more often when used twice in a row. */
 val PROTECT_MOVES: Set<String> = setOf("protect", "detect", "spikyshield", "kingsshield", "banefulbunker", "silktrap", "burningbulwark", "obstruct")
-val CHOICE_ITEMS: Set<String> = setOf("choiceband", "choicespecs", "choicescarf")
+val CHOICE_ITEMS: Set<String> = app.pokihelp.core.domain.damage.CHOICE_ITEMS
 const val FAKE_OUT = "fakeout"
-/** Moves that work only on the user's first turn out. */
-val FIRST_TURN_MOVES: Set<String> = setOf(FAKE_OUT, "firstimpression")
+/** Moves that work only on the user's first turn out (core/domain/damage/FakeOut.kt). */
+val FIRST_TURN_MOVES: Set<String> = app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 const val TAILWIND = "tailwind"
 const val TRICK_ROOM = "trickroom"
 const val THUNDER_WAVE = "thunderwave"
