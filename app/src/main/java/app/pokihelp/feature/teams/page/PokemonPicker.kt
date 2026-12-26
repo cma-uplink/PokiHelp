@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
@@ -421,7 +422,7 @@ private fun PickerRow(s: Species, n: PickNumber?, owned: Boolean, missing: Strin
     val t = MaterialTheme.pokiType
     Box(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).pixelClickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
+            Modifier.fillMaxWidth().heightIn(min = 76.dp).pixelClickable(role = Role.Button, onClick = onClick).peekOnRow(s.spriteId).semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
         ) {
             Box {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.components.peekOnRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,7 +93,7 @@ private fun TierTile(row: UsageRow, data: GameData, megaTypes: Map<String, List<
         val sprite = minOf(maxWidth - 4.dp, TIER_SPRITE_MAX).coerceAtLeast(TIER_SPRITE)
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick)
+                .pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick).peekOnRow(row.species.spriteId)
                 .clearAndSetSemantics { contentDescription = tileSpoken(row, data) },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

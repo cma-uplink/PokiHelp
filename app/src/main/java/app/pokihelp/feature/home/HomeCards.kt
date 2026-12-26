@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.AppIdentity
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -575,7 +576,7 @@ fun LadderRows(meta: MetaNow, onOpenPokemon: (String) -> Unit, modifier: Modifie
 private fun LadderRow(r: UsageRow, open: () -> Unit) {
     val t = MaterialTheme.pokiType
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = open)
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = open).peekOnRow(r.species.spriteId)
             .clearAndSetSemantics { contentDescription = r.spoken; role = Role.Button; onClick(null) { open(); true } },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {

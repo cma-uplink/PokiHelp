@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.pixelClickable
@@ -186,7 +187,7 @@ private fun WatchRowItem(
     val bad = tone == StatusTone.BAD
     Row(
         modifier.heightIn(min = maxOf(72.dp, dense.spriteRowMin))
-            .pixelClickable(role = Role.Button, onClickLabel = "Fixes for ${c.threat.label}", onClick = onFixes),
+            .pixelClickable(role = Role.Button, onClickLabel = "Fixes for ${c.threat.label}", onClick = onFixes).peekOnRow(species?.spriteId),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (species != null) Box(
@@ -235,7 +236,7 @@ private fun AlsoWatch(rows: List<UsageRow>, onOpen: (String) -> Unit, modifier: 
             val value = alsoWatchValue(r)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button, onClickLabel = "Open ${r.name}") { onOpen(r.id) }
-                    .clearAndSetSemantics { contentDescription = "${r.name}, rank ${value.removePrefix("#").replace(" · ", ", ")}" },
+                    .peekOnRow(r.species.spriteId).clearAndSetSemantics { contentDescription = "${r.name}, rank ${value.removePrefix("#").replace(" · ", ", ")}" },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 SpriteSlot(r.species.spriteId, r.species.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)

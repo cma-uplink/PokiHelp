@@ -2,8 +2,14 @@ package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -42,11 +48,36 @@ internal fun Modifier.peekOnLongPress(onPeek: () -> Unit): Modifier = this
                 true
             }
             if (ended != null) return@awaitEachGesture
-            onPeek()
+            // Item 22: a row and the sprite tile in it both watch the same press; only the first opens the card (one haptic).
+            val first = down.uptimeMillis != lastPeekDown
+            if (first) {
+                lastPeekDown = down.uptimeMillis
+                onPeek()
+            }
             // Taken in the main pass, before the parents see it: the release is no click and the list does not scroll.
             do {
                 val event = awaitPointerEvent(PointerEventPass.Main)
                 event.changes.forEach { it.consume() }
             } while (event.changes.any { it.pressed })
+            if (first) lastPeekDown = -1L
         }
     }
+
+/** The press holding an open peek, by its down time, until its release: nested long presses (a row and its sprite) open it once. */
+private var lastPeekDown = -1L
+
+/**
+ * Item 22: a long press anywhere on a Pokémon row opens its peek card, with the same haptic as the sprite tile, and TalkBack
+ * offers it as the row's long-click action [PEEK_ACTION]. The row's tap stays its own. Nothing without a peek host
+ * ([LocalSpritePeek]) or a sprite. Don't use it on a row whose long press already means something (a drag, "Compare as You").
+ */
+@Composable
+fun Modifier.peekOnRow(spriteId: String?): Modifier {
+    val peek = LocalSpritePeek.current
+    val fire by rememberUpdatedState(rememberFeedback())
+    val latest by rememberUpdatedState(peek)
+    val row = remember(spriteId) {
+        if (spriteId == null) Modifier else Modifier.peekOnLongPress { latest?.let { open -> fire(Feedback.LongPress); open(spriteId) } }
+    }
+    return if (peek == null || spriteId == null) this else this then row
+}
