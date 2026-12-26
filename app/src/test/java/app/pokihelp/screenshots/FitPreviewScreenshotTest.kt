@@ -41,7 +41,7 @@ class FitPreviewScreenshotTest(look: Look) : ScreenshotTest(look) {
             mapOf(2 to incineroar, 4 to garchomp),
             mapOf(
                 2 to listOf("Answers Amoonguss", "Hits, then switches out"),
-                4 to listOf("Halves damage from one Ice attack", "Speed 154 (was 122): outspeeds Kingambit", "Attack 182 (was 150): hits harder"),
+                4 to listOf("Halves damage from one Ice attack", "Attack 182 (was 165): hits harder", "HP 215 (was 185): takes more hits"),
             ),
             70.0, 76.0,
         )
@@ -49,7 +49,7 @@ class FitPreviewScreenshotTest(look: Look) : ScreenshotTest(look) {
     }
 
     @Test fun oneSlot() {
-        val p = preview(mapOf(4 to garchomp), mapOf(4 to listOf("Halves damage from one Ice attack", "Speed 154 (was 122): outspeeds Kingambit", "Attack 182 (was 150): hits harder")), 70.0, 72.4)
+        val p = preview(mapOf(4 to garchomp), mapOf(4 to listOf("Halves damage from one Ice attack", "Attack 182 (was 165): hits harder", "HP 215 (was 185): takes more hits")), 70.0, 72.4)
         snapScreen("fit_team_preview") { FitPreviewSheet(p.copy(unchanged = emptyList()), data, FIT_TEAM, null, {}, {}) }
     }
 }
