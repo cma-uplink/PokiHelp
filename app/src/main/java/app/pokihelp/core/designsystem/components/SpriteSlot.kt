@@ -55,7 +55,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -81,19 +85,21 @@ import coil3.compose.AsyncImage
 import coil3.network.HttpException
 import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
-import app.pokihelp.core.designsystem.pixelClickable
-import androidx.compose.ui.semantics.Role
 import app.pokihelp.core.designsystem.art.PixelIcons
 import kotlinx.coroutines.delay
 
 /** Pixel = Showdown gen5 pixel sprites, integer-scaled and unfiltered (HOME fallback); Smooth = HOME renders. */
 enum class SpriteStyle { Pixel, Smooth }
 
+/** TalkBack's action on a picture that failed to load. */
+internal const val RETRY_PICTURE = "Retry picture"
+
 /**
  * Type-tinted tile + sprite with a cast shadow, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot).
  * UI audit A9: while a picture loads, a pixel shimmer ([SkeletonBlock]) for at most [SPRITE_SHIMMER_MS], then the quiet
  * silhouette; when every source has failed, the silhouette in the type's colour with a small retry glyph, and a tap on the
- * slot tries again (TalkBack: "Retry picture").
+ * slot tries again (TalkBack: the "Retry picture" action). Not a second clickable: a slot inside a tappable row or header
+ * would else be two stops at the same spot (ATF DuplicateClickableBounds), so the tap is a gesture and TalkBack gets an action.
  * [bobUp] set (the detail hero only): the sprite lifts 2dp whenever it returns true, over a flat pixel ground shadow that
  * replaces the cast shadow. A graphicsLayer translation in whole pixels, so the layout never moves.
  */
@@ -149,7 +155,8 @@ fun SpriteSlot(
     val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
     // A9: nothing left to try (a network failure waiting for a retry, or both the pixel sprite and the HOME render failed).
     val dead = spriteId != null && !crystal && spriteFailed(passing, gen5Failed = useHome, homeFailed = homeFailed)
-    val retry = if (!dead) Modifier else Modifier.pixelClickable(role = Role.Button, onClickLabel = "Retry picture") { attempt++ }
+    val retry = if (!dead) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { attempt++ } }
+        .semantics { customActions = listOf(CustomAccessibilityAction(RETRY_PICTURE) { attempt++; true }) }
     Box(
         modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier).then(retry)
             .pixelSurface(
