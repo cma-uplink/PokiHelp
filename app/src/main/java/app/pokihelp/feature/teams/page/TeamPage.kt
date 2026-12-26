@@ -42,6 +42,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -68,7 +69,6 @@ import app.pokihelp.feature.teams.TeamFolderState
 import app.pokihelp.feature.teams.TeamNoteCard
 import app.pokihelp.feature.teams.brainui.Fixes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
@@ -300,7 +300,7 @@ private fun EmptyTeam(onAdd: () -> Unit, onAround: (() -> Unit)?, onBestSix: () 
  */
 @Composable
 internal fun TeamUndo(canUndo: Boolean, onUndo: () -> Unit) = Box(
-    Modifier.size(48.dp).clickable(enabled = canUndo, role = Role.Button, onClick = onUndo)
+    Modifier.size(48.dp).pixelClickable(enabled = canUndo, role = Role.Button, onClick = onUndo)
         .semantics { contentDescription = if (canUndo) "Undo" else "Undo, unavailable" },
     contentAlignment = Alignment.Center,
 ) {
