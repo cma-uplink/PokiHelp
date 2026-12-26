@@ -1,6 +1,7 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.data.Abilities
+import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
@@ -26,7 +27,10 @@ internal val previewCalcData = GameData(
         Move("earthquake", "Earthquake", "Ground", "Physical", 100, 100, 10, 0, "allAdjacent", ""),
         Move("lowkick", "Low Kick", "Fighting", "Physical", 0, 100, 20, 0, "normal", ""),
     ),
-    abilities = emptyList(),
+    // Named, so the fields show "Sand Veil" and never the id.
+    abilities = listOf(
+        Ability("sandveil", "Sand Veil", ""), Ability("roughskin", "Rough Skin", ""), Ability("blaze", "Blaze", ""), Ability("intimidate", "Intimidate", ""),
+    ),
     items = listOf(
         Item("lifeorb", "Life Orb", ""), Item("expertbelt", "Expert Belt", ""), Item("choiceband", "Choice Band", ""),
         Item("choicespecs", "Choice Specs", ""), Item("sitrusberry", "Sitrus Berry", ""),
