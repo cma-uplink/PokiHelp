@@ -18,6 +18,7 @@
 - Meta: tier letters have their own colours and the grid can show names; Movers starts with the top riser and says when it shows an older regulation; Teams are grouped under each event with "Has" and "Excludes" filters; Watchlist rows open their fixes and suggest the next risers to watch.
 - Item, ability and move percentages from live data say they are a share of that Pokémon's sets. Data credits sit once at the bottom of each screen.
 - Best 6 and other reasons read plainly: "Answers Basculegion-M", "Fixes: Poison weakness", "Ground: 3 weak now (was 2)".
+- Choose Pokémon: "Fits my team" always lists the highest points first, even if you scrolled while it was still working them out.
 - Settings: Pro mode is first under Appearance, and Default format explains how it relates to the format pill.
 
 ## 0.36.0
