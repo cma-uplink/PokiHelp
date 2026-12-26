@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.baselineprofile)
+    alias(libs.plugins.roborazzi) // screenshot tests only (JVM, Robolectric); adds nothing to the APK
 }
 
 // Bump this to publish an update; the release tag must be "v" + this value.
@@ -72,6 +73,18 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Robolectric (screenshot tests) reads the merged resources: fonts, strings, drawables.
+    testOptions { unitTests.isIncludeAndroidResources = true }
+}
+
+// Screenshot tests (app/src/test/java/app/pokihelp/screenshots) lock the look in PNGs under src/test/screenshots:
+//   ./gradlew recordRoborazziDebug   rewrites the goldens after an intended change
+//   ./gradlew verifyRoborazziDebug   fails when a screen no longer matches its golden (diffs in build/outputs/roborazzi)
+// They start Robolectric, so the plain testDebugUnitTest run leaves them out and stays fast; any *Roborazzi* task brings them in.
+roborazzi { outputDir.set(layout.projectDirectory.dir("src/test/screenshots")) }
+val screenshotRun = gradle.startParameter.taskNames.any { "Roborazzi" in it }
+tasks.withType<Test>().configureEach {
+    if (!screenshotRun) filter { excludeTestsMatching("app.pokihelp.screenshots.*"); isFailOnNoMatchingTests = false }
 }
 
 // The release APK carries a baseline profile (assets/dexopt/baseline.prof) and profileinstaller compiles it on sideloaded
@@ -138,6 +151,14 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Screenshot and accessibility tests on the JVM (owner approved, 0.39); test classpath only.
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.roborazzi.accessibility.check)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.junit)

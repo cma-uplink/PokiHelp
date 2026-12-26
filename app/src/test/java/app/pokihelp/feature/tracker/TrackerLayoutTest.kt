@@ -33,7 +33,7 @@ class TrackerLayoutTest {
     private object Fonts {
         private val ctx = FontRenderContext(null, true, true)
         private fun load(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/$file"))
-        private fun test(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/$file"))
+        private fun test(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/test/fonts/$file"))
         val inter = test("Roboto-Regular.ttf")
         val mono = test("DroidSansMono.ttf")
         val pixel = load("app_pixel.ttf")

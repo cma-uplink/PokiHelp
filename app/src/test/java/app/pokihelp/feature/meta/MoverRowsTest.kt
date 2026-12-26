@@ -19,7 +19,7 @@ import org.junit.Test
 /** Frame 51: mover rows fit 360dp at 1.3x text, and the top riser is the hero, never repeated in the list. */
 class MoverRowsTest {
     private val data = RealData.data
-    private val roboto = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/Roboto-Regular.ttf"))
+    private val roboto = Font.createFont(Font.TRUETYPE_FONT, File("src/test/fonts/Roboto-Regular.ttf"))
     private val frc = FontRenderContext(null, true, true)
 
     /** Roboto Regular is the only weight AWT draws; SemiBold is at most 5.2% wider, so 6% is added (as UsageRowFitTest does). */
