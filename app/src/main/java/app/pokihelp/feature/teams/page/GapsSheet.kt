@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -379,17 +380,18 @@ private fun FixRow(fix: GapFix, gap: TeamGap, data: GameData, slots: List<TeamSl
                 Column(Modifier.weight(1f)) {
                     // Wave 3 item 5: "Best fix" sits inline before the kind (it had a line of its own), both at the body size, not a
                     // 11sp caption under the 12sp floor.
+                    // The score ends this first line, so the fix's own line below gets the row's whole width (it was cut at 1.3x).
                     val kind = fix.kind.label.takeIf { fix.kind != FixKind.SWAP }
-                    if (best || kind != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (best) {
                             PixelIcon(PixelIcons.star, null, size = 12.dp, tint = MaterialTheme.pokiColors.success)
                             Text(BEST_FIX, style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
                         }
-                        kind?.let { OneLineText(if (best) "· $it" else it, Modifier.weight(1f, fill = false), style = t.body, color = muted) }
+                        Box(Modifier.weight(1f)) { kind?.let { OneLineText(if (best) "· $it" else it, style = t.body, color = muted) } }
+                        Text(newScoreText(context.report.before, fix), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
                     }
                     OneLineText(fix.line, style = t.body)
                 }
-                Text(newScoreText(context.report.before, fix), Modifier.padding(start = Spacing.xs), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
             }
             PixelButton(
                 "Apply", onApply, style = if (best) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,

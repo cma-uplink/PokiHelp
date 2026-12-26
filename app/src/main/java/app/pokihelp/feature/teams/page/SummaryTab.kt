@@ -338,7 +338,8 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
             val note = job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() && job.status != JobStatus.DONE && tone != StatusTone.NEUTRAL }
             note?.let { Text(it, style = MaterialTheme.pokiType.body, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
-        Row(Modifier.heightIn(min = 36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Level with the title's line, so a one-line row ("Priority ... None") keeps its word beside its title.
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             // Wave 3 item 7: the status system's glyph (check, "!", triangle); a job that doesn't matter here has none.
             StatusGlyph(tone)
             // A5: a done job is a green check and a muted "Covered", never green words that read like a button.
