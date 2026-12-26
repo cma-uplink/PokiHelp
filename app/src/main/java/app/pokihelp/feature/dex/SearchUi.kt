@@ -129,7 +129,7 @@ fun SearchFilterChips(filters: List<QueryFilter>, onRemove: (QueryFilter) -> Uni
                 val unknown = f is QueryFilter.Unknown
                 PixelFilterChip(
                     f.label, false, { onRemove(f) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f) },
-                    leading = { PixelIcon(if (unknown) PixelIcons.warn else PixelIcons.close, null) },
+                    leading = { if (unknown) app.pokihelp.feature.datastatus.StatusMark(app.pokihelp.core.designsystem.components.StatusTone.WARN) else PixelIcon(PixelIcons.close, null) }, // wave 3 item 7
                 )
             }
         }

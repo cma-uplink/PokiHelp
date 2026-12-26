@@ -10,6 +10,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.HelpGlyph
+import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -140,7 +142,7 @@ internal fun MoveHeads(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text("Cat", style = t, color = ink)
-            PixelIcon(PixelIcons.info, null, size = 14.dp, tint = ink)
+            PixelIcon(HelpGlyph.question, null, size = 14.dp, tint = ink) // wave 3 item 7: the pixel "?", not the blue info circle
         }
         MoveListHeader(Modifier.weight(1f))
     }
@@ -188,7 +190,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
     val sortDp = rememberDropButtonDp(MoveSort.entries.map(::moveSortText))
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val filters: @Composable (Modifier) -> Unit = { m ->
-            DropButton(moveFiltersText(n), { sheet = "all" }, m, spoken = if (n == 0) "Filters. Add a filter" else "Filters, $n on", on = n > 0)
+            DropButton(moveFiltersText(n), { sheet = "all" }, m, spoken = if (n == 0) "Filters. Add a filter" else "Filters, $n on", on = n > 0, icon = SlidersIcon, chevron = false) // as on the Dex list
         }
         val sort: @Composable (Modifier) -> Unit = { m -> DropButton(moveSortText(state.inputs.moveSort), { sheet = "sort" }, m, spoken = "Sort by ${state.inputs.moveSort.spoken}. Change") }
         val search: @Composable (Modifier) -> Unit = { m -> PixelSearchBar(state.inputs.moveQuery, actions::onMoveQuery, "Search moves", m) }
@@ -259,7 +261,8 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<MegaNote>, onO
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(r.name, style = t.body.copy(fontWeight = FontWeight.SemiBold))
-                            if (r.desc.isNotBlank()) Text(r.desc, style = t.body, color = ink)
+                            // Wave 3 item 8: one line, shrinking to the floor, then "…"; the row's sheet has the whole text.
+                            if (r.desc.isNotBlank()) OneLineText(r.desc, style = t.body, color = ink)
                         }
                         PixelIcon(PixelIcons.chevronRight, null, tint = ink)
                     }
@@ -275,10 +278,8 @@ internal fun InfoCallout(text: String) {
         Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PixelIcon(PixelIcons.info, null)
-            Text(text, style = MaterialTheme.pokiType.body)
-        }
+        // Wave 3 item 7: a note is neutral, so no glyph (the blue info circle is not in the status set).
+        Text(text, Modifier.padding(12.dp), style = MaterialTheme.pokiType.body)
     }
 }
 

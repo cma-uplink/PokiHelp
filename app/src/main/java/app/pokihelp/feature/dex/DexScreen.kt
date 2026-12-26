@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.feature.datastatus.StatusMark
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.HelpInTopBar
@@ -274,6 +276,7 @@ fun DexContent(
                         DexControlRow(
                             f, filterCount, onQuery, onSearchUsed, focus, { focused = it },
                             onSort = { sheet = FilterKind.SORT }, onFilters = { sheet = if (pokemonTab) FilterKind.ALL else FilterKind.MOVE_FILTERS },
+                            onShowForms = onShowForms, onColumn = { sheet = FilterKind.COLUMN }, // B5 and B6 join the one control row (wave 3 item 13)
                         )
                         // Only while typing: a field left focused after the keyboard closed must not keep pushing the list down.
                         if (pokemonTab && focused && imeOpen && f.query.isEmpty()) {
@@ -285,15 +288,13 @@ fun DexContent(
                         )
                         emptyStatRange(filters)?.let { stat ->
                             Row(Modifier.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                                PixelIcon(PixelIcons.warn, null)
+                                StatusMark(StatusTone.WARN) // wave 3 item 7
                                 Text("No Pokémon fits both ${stat.label} filters. Remove one.", style = MaterialTheme.pokiType.body)
                             }
                         }
                         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
                             Modifier.padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-                        ) { PixelIcon(PixelIcons.check, null); Text("Has all selected types", style = MaterialTheme.pokiType.body) }
-                        // B5 and B6: the forms chip and what the right column shows, on the Pokémon tab only.
-                        if (pokemonTab) DexViewRow(f, onShowForms) { sheet = FilterKind.COLUMN }
+                        ) { StatusMark(StatusTone.GOOD); Text("Has all selected types", style = MaterialTheme.pokiType.body) }
                     }
                 }
                 if (showHeads) item(key = "heads", span = { GridItemSpan(maxLineSpan) }, contentType = "heads") { heads() }
@@ -380,19 +381,6 @@ private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, KIND,
 
 /** B6: the right column's chip label, "Column: BST". */
 internal fun columnChipText(column: DexColumn): String = "Column: ${column.head}"
-
-/** B5 and B6 under the search row: "Show forms" (off by default) and the right column's picker. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DexViewRow(f: DexFilters, onShowForms: () -> Unit, onColumn: () -> Unit) =
-    androidx.compose.foundation.layout.FlowRow(
-        Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        PixelFilterChip("Show forms", f.showForms, onShowForms)
-        PixelFilterChip(columnChipText(f.column), false, onColumn, opensList = true)
-    }
 
 /** The usage ranks' source under the list, or a plain note when the format has no usage list yet. */
 @Composable
