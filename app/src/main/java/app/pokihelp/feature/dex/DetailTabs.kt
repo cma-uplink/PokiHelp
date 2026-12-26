@@ -280,7 +280,7 @@ internal fun metaRowHits(view: MetaView, id: String, targets: MetaTargets?, atta
 private fun MetaTargetRows(targets: List<MetaTarget>, name: String, onOpen: ((String) -> Unit)?) {
     if (targets.isEmpty()) Text(NO_META_TARGETS, Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
     targets.forEach { tg ->
-        MetaRankRow(tg.rank, tg.spriteId, tg.type, tg.name, tg.hits.map { it.type }, metaRowModifier(tg.id, tg.spriteId, metaTargetSpoken(tg, name), onOpen))
+        MetaRankRow(tg.rank, tg.spriteId, tg.type, tg.name, tg.hits.map { it.type }, Modifier.metaRow(tg.id, tg.spriteId, metaTargetSpoken(tg, name), onOpen))
         PixelDivider()
     }
 }
@@ -290,15 +290,15 @@ private fun MetaTargetRows(targets: List<MetaTarget>, name: String, onOpen: ((St
 private fun MetaAttackerRows(attackers: List<MetaAttacker>, name: String, onOpen: ((String) -> Unit)?) {
     if (attackers.isEmpty()) Text(noMetaAttackers(name), Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
     attackers.forEach { a ->
-        MetaRankRow(a.rank, a.spriteId, a.type, a.name, a.hits, metaRowModifier(a.id, a.spriteId, metaAttackerSpoken(a, name), onOpen))
+        MetaRankRow(a.rank, a.spriteId, a.type, a.name, a.hits, Modifier.metaRow(a.id, a.spriteId, metaAttackerSpoken(a, name), onOpen))
         PixelDivider()
     }
 }
 
 /** A meta row: a tap opens its matchup sheet (when [onOpen] is given), a long press peeks, and TalkBack reads [spoken]. */
 @Composable
-private fun metaRowModifier(id: String, spriteId: String, spoken: String, onOpen: ((String) -> Unit)?): Modifier =
-    (if (onOpen == null) Modifier else Modifier.pixelClickable(role = Role.Button, onClickLabel = META_ROW_ACTION) { onOpen(id) })
+private fun Modifier.metaRow(id: String, spriteId: String, spoken: String, onOpen: ((String) -> Unit)?): Modifier =
+    (if (onOpen == null) this else this.pixelClickable(role = Role.Button, onClickLabel = META_ROW_ACTION) { onOpen(id) })
         .peekOnRow(spriteId).clearAndSetSemantics { contentDescription = spoken }
 
 /** What TalkBack says a meta row's tap does. */
