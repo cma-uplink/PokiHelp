@@ -8,6 +8,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.feature.teams.abilityIds
@@ -28,7 +29,6 @@ internal const val SUPPORT_BULK = 0.85
 /** Body Press fits when base Defense is at least this share of the better attack. */
 private const val BODY_PRESS_DEF = 0.9
 
-internal val CHOICE_ITEMS = setOf("choicescarf", "choiceband", "choicespecs")
 internal const val ASSAULT_VEST = "assaultvest"
 
 /**

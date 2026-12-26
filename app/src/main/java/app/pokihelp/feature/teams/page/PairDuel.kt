@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.brain.RECHARGE_MOVES
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
 import app.pokihelp.core.domain.damage.PINCH
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
@@ -58,8 +59,12 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
         val priority = priorityOf(hit.move, from.ability, 100.0, if (from.grounded) field.terrain else Terrain.NONE) // Grassy Glide: grounded users only
         /** HP the target has left on average after turn 1, in percent; a move that charges or fails has not hit yet. */
         val leaves: Int = if (hit.catch != null) 100 else (100 - meanDamage(hit.damage) * 100 / hit.damage.defenderHp).toInt().let { if (it <= 0) (if (hit.damage.holdsOn) 1 else 0) else it }
+        // Sucker Punch fails on a foe with no attack, and is no sure answer to a support or setup Pokémon (suckerPunchSure).
         private fun turnsOf(h: Hit): Int? =
-            h.turns?.takeUnless { h.catch == FAILS_IF_HIT && foeHits || h.move.id in SELF_KO_MOVES || h.move.id in ONE_USE_MOVES && it > 1 }
+            h.turns?.takeUnless {
+                h.catch == FAILS_IF_HIT && foeHits || h.move.id in SELF_KO_MOVES || h.move.id in ONE_USE_MOVES && it > 1 ||
+                    h.move.id in NEEDS_FOE_ATTACK && (!foeHits || !to.attacksEveryTurn)
+            }
         private val atFull = turnsOf(hit)
         private val hpMatters = hit.move.id in USER_HP_MOVES || PINCH[from.ability] == hit.move.type || from.ability == "defeatist"
 
@@ -77,6 +82,7 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
         val ability: String = abilityOf(side, data.speciesById.getValue(side.speciesId))
         val grounded = groundedSide(data, side)
         val moves = threat.moves
+        val attacksEveryTurn = threat.attacksEveryTurn
     }
 
     private val a = Fighter(mine)

@@ -43,7 +43,8 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         var v = 10 * b.opp.indices.sumOf { b.s(set, it) } / b.opp.size
         val outspeeders = opp.count { o -> ms.count { it.speed < o.speed } >= 2 }
         if (ms.any { it.speedSources.isNotEmpty() } && outspeeders >= 2) v += 2
-        if (doubles && ms.any { Role.FAKE_OUT in it.roles }) v += 1.5
+        // Fake Out counts for the foes it makes flinch: not Ghost types, Inner Focus, Covert Cloak or Armor Tail-type holders.
+        if (doubles) v += 1.5 * fakeOutWorth(ms, opp)
         val proof = opp.count { it.ability in INTIMIDATE_PROOF || it.ability in INTIMIDATE_PUNISHERS }
         if (ms.any { Role.INTIMIDATE in it.roles } && opp.count { it.physical } >= 2 && proof < 2) v += 1.5
         for (t in ALL_TYPES.indices) {
@@ -56,12 +57,32 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     private fun leadValue(b: Board, lead: List<Int>): Double {
         val ms = lead.map { b.mine[it].second }
         var v = if (b.opp.isEmpty()) 0.0 else lead.sumOf { a -> b.opp.indices.sumOf { b.cells[a][it].value } } / (lead.size * b.opp.size) * 4
-        if (ms.any { Role.FAKE_OUT in it.roles }) v += 2
+        // A Fake Out lead is worth it only into foes it makes flinch (fakeOutWorth): never into Armor Tail, Psychic Terrain or Inner Focus.
+        v += 2 * fakeOutWorth(ms, b.opp.map { it.second })
         if (ms.any { Role.TAILWIND in it.roles || Role.TRICK_ROOM in it.roles }) v += 2
         if (ms.any { Role.INTIMIDATE in it.roles }) v += 1
         if (ms.any { it.spreadMoves.isNotEmpty() }) v += 1
         if (ms.size == 2) v -= 1.5 * ALL_TYPES.indices.count { t -> ms.all { it.takes[t] > 1.0 } }
         return v
+    }
+
+    /**
+     * The lead's Fake Out line: "Fake Out pressure" when it makes most of their Pokémon flinch, the foes it can't when some stop it
+     * ("Fake Out pressure, not on Gengar"), and the partner that stops it beside them ("..., unless their Farigiraf leads"). Null
+     * with no Fake Out or nothing it makes flinch.
+     */
+    private fun fakeOutReason(lead: List<Member>, opp: List<Member>): String? {
+        val faker = lead.firstOrNull { Role.FAKE_OUT in it.roles } ?: return null
+        if (opp.isEmpty()) return "Fake Out pressure"
+        val works = fakeOutTargets(lead, opp)
+        if (works.isEmpty()) return null
+        val not = opp.filter { it !in works }
+        val side = fakeOutSideStop(faker, opp)
+        return "Fake Out pressure" + when {
+            side != null -> ", unless their ${side.name} leads"
+            not.isNotEmpty() -> ", not on ${inWords(not.take(2).map { it.name })}"
+            else -> ""
+        }
     }
 
     private val byIndices = Comparator<List<Int>> { a, b -> a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0 }
@@ -87,7 +108,7 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         val why = listOfNotNull(
             leadMs.firstOrNull { Role.TAILWIND in it.roles }?.let { "Tailwind on turn 1" },
             leadMs.firstOrNull { Role.TRICK_ROOM in it.roles }?.let { "Trick Room on turn 1" },
-            leadMs.firstOrNull { Role.FAKE_OUT in it.roles }?.let { "Fake Out pressure" },
+            fakeOutReason(leadMs, b.opp.map { it.second }),
             leadMs.firstOrNull { Role.INTIMIDATE in it.roles }?.let { "Intimidate on entry" },
         ).ifEmpty { listOf("the best start against their team") }
         reasons += Reason("lead:${leadMs.joinToString("+") { it.id }}", "Lead ${lead.joinToString(" and ") { name(it) }}: ${why.joinToString(", ")}", 0.0, Tone.GOOD)

@@ -116,10 +116,11 @@ class BoardViewModel : ViewModel() {
         for (mine in listOf(true, false)) {
             val picks = autoPicks(data, teams, format, usageSource, mine)
             if (picks.isEmpty()) continue
-            val before = next
             next = autoFill(next, Spot.entries.filter { it.mine == mine }, touched, picks)
-            next.forEach { (spot, mon) -> if (before[spot]?.side?.speciesId != mon.side.speciesId) field = withSetterOf(data, field, mon) }
         }
+        // Everyone new comes in together: the setter whose ability goes last keeps its field (withSettersOf), on both sides at once.
+        val arrived = next.filter { (spot, mon) -> mons[spot]?.side?.speciesId != mon.side.speciesId }.keys.toList()
+        field = withSettersOf(data, next, field, arrived)
         mons = next
     }
 

@@ -13,6 +13,11 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.MOLD_BREAKERS
+import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
+import app.pokihelp.core.domain.damage.goodAsGoldBlocks
+import app.pokihelp.core.domain.damage.ignoresRedirection
+import app.pokihelp.core.domain.damage.powderBlock
+import app.pokihelp.core.domain.damage.redirectMiss
 import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.effectivePriority
@@ -214,7 +219,8 @@ class BuildAdvisor(
                 return Pick(move, points, listOf(usageReason(move, share, points)), if (explain) listOf(usagePart(share, points)) else emptyList())
             }
             // A table value of 0 is a clash (Tailwind under Trick Room, setup with nothing to boost): usage never lifts it.
-            return if (table.value == 0.0) table.asRole(explain) else withUsage(table.asRole(explain), share, explain)
+            val picked = if (table.value == 0.0) table.asRole(explain) else withUsage(table.asRole(explain), share, explain)
+            return if (explain) picked.copy(reasons = picked.reasons + mechanicWarnings(move, ability)) else picked
         }
         val dmg = damageUtility(move, picks, form, ability, needs, slower, explain)
         return withUsage(if (table != null && table.value > dmg.value) table.asRole(explain) else dmg, share, explain)
@@ -344,6 +350,7 @@ class BuildAdvisor(
             else { u += 8; texts?.add("Priority: hits before faster foes"); parts?.add(ScorePart(ScoreKind.ROLE, 8.0, "Priority")) }
             if (explain) guardWarning(move, ability)?.let { warns += it }
         }
+        if (explain && move.id in NEEDS_FOE_ATTACK) warns += warn(move, "Fails if the foe uses a status move or Protect")
         if (move.id in PIVOT_MOVES) { u += 10; texts?.add("Switches out after the hit"); parts?.add(ScorePart(ScoreKind.ROLE, 10.0, "Switches out")) }
         if (sameType) u -= 35
         val charged = WEATHER_CHARGE_MOVES[move.id]?.let { it in needs.setters || FIELD_SETTER_ABILITIES[ability] == it } == true
@@ -364,6 +371,23 @@ class BuildAdvisor(
     }
 
     private fun warn(move: Move, text: String) = Reason("move:${move.id}", text, 0.0, Tone.WARN)
+
+    /**
+     * Common foes a status [move] from an [ability] user does nothing to, said and not scored: Good as Gold ([goodAsGoldBlocks]),
+     * powder and spore moves on Grass types, Overcoat and Safety Goggles ([powderBlock]), and Follow Me or Rage Powder that
+     * Stalwart, Propeller Tail and Snipe Shot ignore ([redirectMiss], [ignoresRedirection]).
+     */
+    private fun mechanicWarnings(move: Move, ability: String?): List<Reason> = buildList {
+        fun names(ms: List<Member>) = ms.take(2).joinToString(" and ") { it.name }
+        threats.firstOrNull { goodAsGoldBlocks(move, it.ability, ability) }?.let { add(warn(move, "${it.name}'s Good as Gold blocks it ($threatTag)")) }
+        if (move.id in REDIRECT_MOVES) {
+            val miss = threats.filter { t -> redirectMiss(move, t.types, t.ability, t.slot.item) != null || t.moves.any { ignoresRedirection(it, null) } }
+            if (miss.isNotEmpty()) add(warn(move, "${names(miss)} can't be pulled by it ($threatTag)"))
+        } else if (move.category == "Status") {
+            val immune = threats.filter { powderBlock(move, it.types, it.ability, it.slot.item, ability) != null }
+            if (immune.isNotEmpty()) add(warn(move, "Does nothing to ${names(immune)} ($threatTag): Grass types, Overcoat and Safety Goggles ignore powder"))
+        }
+    }
 
     /** Spec 5.6 status table, Doubles / Singles; null for moves it does not list. */
     private fun statusValue(move: Move, picks: List<Pick>, form: Species, needs: TeamNeeds, trTeam: Boolean, current: Set<String>, ability: String? = null): Pick? {
