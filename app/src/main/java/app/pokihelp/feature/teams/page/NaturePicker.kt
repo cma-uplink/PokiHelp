@@ -195,10 +195,11 @@ internal fun ChosenNature(current: Nature, effect: List<StatDelta>?, share: Doub
     PinnedChoice(
         "Chosen: " + natureTileSpoken(current, effect, share), modifier, onClear, clearSpoken = "Reset to ${DEFAULT_NATURE.displayName}, no stat change",
     ) { muted ->
-        Row(horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-            FitText(current.displayName, t.body, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold)
-            NatureChange(current, t.body, MaterialTheme.selection.content)
-            Spacer(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NATURE_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+                FitText(current.displayName, t.body, Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold)
+                NatureChange(current, t.body, MaterialTheme.selection.content)
+            }
             share?.let { Text("${sharePercent(it)}%", style = t.numberMid, color = valueInk(onSelection = true), maxLines = 1, softWrap = false) }
         }
         FitText(natureEffectLine(current, effect), t.numberDense, color = muted)

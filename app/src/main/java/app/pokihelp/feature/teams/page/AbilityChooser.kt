@@ -205,11 +205,11 @@ internal fun ColumnScope.AbilityPickBody(abilities: List<Ability>, selected: Str
 private fun AbilityRowText(a: Ability, share: Double?, recommended: Boolean, muted: Color, onSelection: Boolean) {
     val t = MaterialTheme.pokiType
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        FitText(a.name, t.body, Modifier.weight(1f, fill = false), color = if (a.champions) Color.Unspecified else muted, fontWeight = FontWeight.SemiBold)
-        if (recommended) RecommendedStar()
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-            share?.let { Text("${sharePercent(it)}%", style = t.numberMid, color = valueInk(onSelection), maxLines = 1, softWrap = false) }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            FitText(a.name, t.body, Modifier.weight(1f, fill = false), color = if (a.champions) Color.Unspecified else muted, fontWeight = FontWeight.SemiBold)
+            if (recommended) RecommendedStar()
         }
+        share?.let { Text("${sharePercent(it)}%", style = t.numberMid, color = valueInk(onSelection), maxLines = 1, softWrap = false) }
     }
     if (!a.champions) NotInChampionsNote(muted)
     else if (a.desc.isNotEmpty()) FitText(a.desc, t.body, color = muted)
