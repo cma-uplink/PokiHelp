@@ -65,10 +65,17 @@ class CalcControlsTest {
 
 
 
-    @Test fun spSummaryListsAllSix() {
+    @Test fun spreadLineDropsZerosAndEndsInTheStat() {
 
-        assertEquals("2/32/0/0/0/32", spSummary(Stats(2, 32, 0, 0, 0, 32)))
+        assertEquals("HP 2 · Atk 32 · Spe 32 → Atk 200", spreadLine(Stats(2, 32, 0, 0, 0, 32), "Atk 200"))
+        assertEquals("No SP → HP 155 · Def 100", spreadLine(Stats.ZERO, "HP 155 · Def 100"))
 
+    }
+
+    @Test fun theOneTargetSwitchSaysWhatItDoes() = assertEquals("Only one target (full damage)", ONE_TARGET_LABEL)
+
+    @Test fun theSideTagsSayWhichCardIsBeingEdited() {
+        assertEquals("Editing", sideTagText(selected = true)); assertEquals("Tap to edit", sideTagText(selected = false))
     }
 
 

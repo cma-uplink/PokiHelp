@@ -12,7 +12,7 @@ class CalcFormatTest {
     }
 
     @Test fun headlineIsUpperCase() {
-        assertEquals("GARCHOMP EARTHQUAKE → INCINEROAR", headline("Garchomp", "Earthquake", "Incineroar"))
+        assertEquals("Garchomp Earthquake → Incineroar", headline("Garchomp", "Earthquake", "Incineroar"))
     }
 
     @Test fun hpSegmentsSplitTheBar() {

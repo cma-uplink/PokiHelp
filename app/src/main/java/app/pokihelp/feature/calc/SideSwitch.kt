@@ -3,7 +3,7 @@ package app.pokihelp.feature.calc
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,6 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pixelSurface
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -51,7 +58,6 @@ import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pokiColors
@@ -155,9 +161,45 @@ internal fun SideSwitch(
         }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight().then(crossing(true)))
-            PixelIconButton(PixelIcons.swap, "Swap attacker and defender", { cross.armed = true; onSwap() }, enabled = state.canSwap, boxed = false)
+            SwapButton(state.canSwap) { cross.armed = true; onSwap() }
             SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight().then(crossing(false)))
         }
+    }
+}
+
+/** B14: a sideways ⇄ (the swap glyph turned a quarter) over the word "Swap", in the 48dp column between the tiles. */
+@Composable
+private fun SwapButton(enabled: Boolean, onSwap: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val ink = if (enabled) c.onSurface else c.onSurface.copy(alpha = 0.38f)
+    Column(
+        Modifier.width(48.dp).heightIn(min = 48.dp)
+            .pixelClickable(role = Role.Button, enabled = enabled, onClick = onSwap)
+            .clearAndSetSemantics { contentDescription = "Swap attacker and defender"; role = Role.Button; if (enabled) onClick { onSwap(); true } else disabled() },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        PixelIcon(PixelIcons.swap, null, Modifier.rotate(90f), tint = ink)
+        Text("Swap", style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1, softWrap = false)
+    }
+}
+
+/** A7: the tag on a side tile's top edge: "Editing" (ink, cream words) on the open side, "Tap to edit" (quiet) on the other. */
+internal fun sideTagText(selected: Boolean): String = if (selected) "Editing" else "Tap to edit"
+
+/** Half the tag's height: the tile starts this far down so the tag sits on its top border, inside the switch's own bounds. */
+private val TAG_HALF = 8.dp
+
+@Composable
+private fun SideTag(selected: Boolean, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val fill = if (selected) c.onSurface else MaterialTheme.pokiColors.raisedFill
+    val ink = if (selected) c.surface else c.onSurfaceVariant
+    Box(
+        modifier.heightIn(min = TAG_HALF * 2).pixelSurface(PixelShapes.c2, fill, borderColor = if (selected) c.onSurface else c.outline)
+            .padding(horizontal = 6.dp).clearAndSetSemantics { },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(sideTagText(selected), style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1, softWrap = false)
     }
 }
 
@@ -178,15 +220,20 @@ private fun SideTile(
     // The Pro rows are denser: the tile follows the density's row minimum there, else the design's 60dp.
     val dense = LocalDenseTokens.current.rowMin
     val minHeight = if (dense < 48.dp) dense else 60.dp
+    // A7: both tiles stay fully opaque on the same fill; the open one has a 3dp ink border and the "Editing" tag on its top edge,
+    // the other "Tap to edit". The tag hangs over the tile's top border, so the tile starts half a tag down.
+    Box(modifier) {
     PixelSurface(
-        modifier.heightIn(min = minHeight).semantics {
-            // The open tile is a Button whose spoken text says "selected"; a selected flag on a Button would read as "checked".
-            if (!selected) this.selected = false
-            onClick(label) { tap(); true }
-        },
-        shape = PixelShapes.c6, color = if (selected) MaterialTheme.pokiColors.raisedFill else c.background,
+        Modifier.fillMaxSize().padding(top = TAG_HALF).heightIn(min = minHeight)
+            .then(if (selected) Modifier.border(3.dp, c.onSurface, PixelShapes.c6) else Modifier)
+            .semantics {
+                // The open tile is a Button whose spoken text says "selected"; a selected flag on a Button would read as "checked".
+                if (!selected) this.selected = false
+                onClick(label) { tap(); true }
+            },
+        shape = PixelShapes.c6, color = MaterialTheme.pokiColors.raisedFill,
         // A selected Tab exposes no click to TalkBack, so the open side is a Button: its tap changes the Pokémon.
-        border = if (selected) c.outline else c.outlineVariant, onClick = tap, role = if (selected) Role.Button else Role.Tab,
+        border = c.outline, onClick = tap, role = if (selected) Role.Button else Role.Tab,
     ) {
         // Eyebrow and name keep one line each: the name shrinks to the caption size, then ends in "…" (the tile says it in full).
         val eyebrow: @Composable (Modifier) -> Unit = { m ->
@@ -196,7 +243,7 @@ private fun SideTile(
         val spriteSlot: @Composable () -> Unit = {
             SpriteSlot(view.species.spriteId, view.species.types.first(), sprite, shiny = shownShiny(side, s), contentDescription = null)
         }
-        val content = Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 8.dp, end = 6.dp, bottom = if (selected) 5.dp else 0.dp)
+        val content = Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 8.dp, end = 6.dp, top = 4.dp)
             .clearAndSetSemantics { contentDescription = spoken }
         if (stacked) Column(content.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -215,7 +262,8 @@ private fun SideTile(
             }
             if (selected) PixelIcon(PixelIcons.chevronDown, null)
         }
-        // The gold bar marks the open side, inside the bottom border.
-        if (selected) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 1.dp, vertical = 1.dp).height(5.dp).background(c.primaryContainer))
+        // The open side is the ink border and the tag now, not a gold bar: gold stays with the one main action (A1).
+    }
+    SideTag(selected, Modifier.align(Alignment.TopEnd).padding(end = 8.dp))
     }
 }

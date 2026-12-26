@@ -61,10 +61,6 @@ import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.koBandOf
-import app.pokihelp.core.designsystem.mascot.MascotRow
-import app.pokihelp.core.designsystem.mascot.MascotScreen
-import app.pokihelp.core.designsystem.mascot.calcCue
-import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.countUp
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.damage.MoveDamage
@@ -78,8 +74,6 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val r = state.result
     var showRolls by rememberSaveable { mutableStateOf(false) }
-    // Taps only: an automatic bubble would move the inputs below while the user steps them.
-    val mascot = rememberMascotState(MascotScreen.CALC, autoLines = false)
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
     // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).
@@ -89,14 +83,12 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         val compact = LocalWidthClass.current == WidthClass.Compact
         // The toggle row's own 48dp touch height supplies the bottom space.
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            // The mascot sits beside the headline, never beside the numbers, so the percentage keeps the card's full width.
-            MascotRow(calcCue(koBandOf(state.verdict.kind, state.ko?.hits), state.ko?.chance, state.attackerMovesLast), mascot) {
-                Text(
-                    headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.pokiType.body, // a sentence with Pokémon names: Inter, not the pixel font
-                )
-            }
+            // B16: the title in sentence case and ink, and no mascot in the result card (A8: the numbers speak for themselves).
+            Text(
+                headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
+                Modifier.fillMaxWidth().semantics { heading() },
+                style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold, color = c.onSurface, // a sentence with Pokémon names: Inter, not the pixel font
+            )
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
             HpRollBar(r, state.sitrus, shownMin = min, shownMax = max)
             // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).

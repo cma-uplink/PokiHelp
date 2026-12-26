@@ -8,9 +8,9 @@ import java.util.Locale
 fun formatRange(minPercent: Double, maxPercent: Double): String =
     String.format(Locale.ROOT, "%.1f–%.1f%%", minPercent, maxPercent)
 
-/** "GARCHOMP EARTHQUAKE → INCINEROAR". */
+/** "Garchomp Earthquake → Incineroar": sentence case, the names as the game writes them (B16). */
 fun headline(attacker: String, move: String, defender: String): String =
-    "$attacker $move → $defender".uppercase(Locale.ROOT)
+    "$attacker $move → $defender"
 
 /** HP bar as fractions of max HP from the left: [0, safe) is left even after the top roll; [safe, rollEnd) is the roll range. */
 data class HpSegments(val safe: Double, val rollEnd: Double)

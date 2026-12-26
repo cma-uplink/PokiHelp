@@ -24,7 +24,9 @@ fun moveLine(move: Move, supported: Boolean = move.power > 0, doubles: Boolean =
     if (!supported) "Not supported yet"
     else "${move.power} BP" + if (doubles && move.target in SPREAD_TARGETS) " · spread" else ""
 
-fun spSummary(sp: Stats): String = "${sp.hp}/${sp.atk}/${sp.def}/${sp.spa}/${sp.spd}/${sp.spe}"
+/** B15: the spread with the zeros dropped, then the stat it makes: "HP 2 · Atk 32 · Spe 32 → Atk 200" ("No SP → Atk 200" with none). */
+fun spreadLine(sp: Stats, stats: String): String =
+    (Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short} ${sp[it]}" }.ifEmpty { "No SP" }) + " → " + stats
 
 fun spSpoken(sp: Stats): String = "HP ${sp.hp}, Atk ${sp.atk}, Def ${sp.def}, SpA ${sp.spa}, SpD ${sp.spd}, Spe ${sp.spe}"
 
