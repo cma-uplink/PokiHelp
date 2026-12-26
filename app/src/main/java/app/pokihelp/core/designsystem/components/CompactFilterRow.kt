@@ -97,7 +97,7 @@ private const val SMALL_CHIP_TEXT = 12f / 13f
 /**
  * One filter group on one line (owner rule, 2026-12-26): a short [label] in a fixed narrow column at the start ([labelWidth],
  * from [filterLabelWidth] so every row of a panel lines up; null for a row with no label), then the [chips] in a row that
- * scrolls sideways and never wraps, faded at the end while more is off to that side. [single]: one choice (a selectable group).
+ * scrolls sideways and never wraps, faintly faded at the end while more is off to that side. [single]: one choice (a selectable group).
  * TalkBack reads the label, then the row's chips.
  */
 @Composable
@@ -113,7 +113,7 @@ fun CompactFilterRow(
     }
 }
 
-/** [chips] in a sideways-scrolling row; the end fades out while the row can still scroll that way. */
+/** [chips] in a sideways-scrolling row; the end fades (faintly, see [FADE_FLOOR]) while the row can still scroll that way. */
 @Composable
 fun FadingChipRow(modifier: Modifier = Modifier, chips: @Composable RowScope.() -> Unit) {
     val scroll = rememberScrollState()
@@ -126,7 +126,7 @@ fun FadingChipRow(modifier: Modifier = Modifier, chips: @Composable RowScope.() 
                 val edge = if (rtl) 0f else size.width
                 val start = if (rtl) fade else size.width - fade
                 drawRect(
-                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = start, endX = edge),
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Black.copy(alpha = FADE_FLOOR)), startX = start, endX = edge),
                     topLeft = Offset(if (rtl) 0f else start, 0f), size = androidx.compose.ui.geometry.Size(fade, size.height), blendMode = BlendMode.DstIn,
                 )
             }
@@ -137,6 +137,12 @@ fun FadingChipRow(modifier: Modifier = Modifier, chips: @Composable RowScope.() 
 }
 
 private val FADE = 24.dp
+
+/**
+ * How far the fade goes: words under it keep 70% of their ink, so they still pass the 4.5:1 text contrast in light and dark (a fade
+ * to nothing failed the accessibility check on a chip that sat just inside the edge); the cut chip says the row goes on.
+ */
+private const val FADE_FLOOR = 0.7f
 private val CHIP_GAP = 6.dp
 
 /** The width of the widest of [labels] in the row label's style, capped at 96 dp: pass it to each [CompactFilterRow] of a panel. */
