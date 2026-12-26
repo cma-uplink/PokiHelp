@@ -16,6 +16,25 @@ import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.feature.teams.filterByName
 
+/** A move's share mark reads "85% of its sets" (A10): the share is of this Pokémon's sets, never of all teams. */
+internal const val SHARE_OF_SETS = "% of its sets"
+
+/**
+ * The move picker's pinned group (B29): the move in this place now, then the three most used on this Pokémon that are in [moves]
+ * (what the search and filters leave) and in no other place. Empty with neither.
+ */
+internal fun pinnedMoves(moves: List<Move>, ctx: MovePickContext): List<Move> {
+    val current = ctx.current.getOrNull(ctx.place)
+    val byId = moves.associateBy { it.id }
+    val elsewhere = ctx.current.withIndex().filter { it.index != ctx.place }.mapNotNullTo(HashSet()) { it.value?.id }
+    val top = ctx.usage?.moves.orEmpty().sortedByDescending { it.second }.mapNotNull { byId[it.first.id] }
+        .filter { it.id != current?.id && it.id !in elsewhere }.take(PINNED_TOP)
+    return listOfNotNull(current?.takeIf { it.id in byId }) + top
+}
+
+/** The list under the pinned group. */
+internal const val MORE_MOVES = "More moves"
+
 /** "No move matches these filters" with a filter on, else "No move matches". */
 internal fun noMatchText(what: String, filtered: Boolean): String = if (filtered) "No $what matches these filters" else "No $what matches"
 
@@ -57,7 +76,7 @@ private fun isStab(move: Move, ctx: MovePickContext) =
 /** The row's words, in this order: its place, share, STAB, boost, what it adds, teammates, a weaker attack stat. */
 internal fun markWords(m: MoveMarks): List<String> = listOfNotNull(
     m.inPlace?.let { "In move ${it + 1}" },
-    m.usage?.let { "${Math.round(it * 100)}%" },
+    m.usage?.let { "${Math.round(it * 100)}$SHARE_OF_SETS" },
     "STAB".takeIf { m.stab },
     m.boost,
     "Adds ${m.adds.joinToString(", ")}".takeIf { m.adds.isNotEmpty() },

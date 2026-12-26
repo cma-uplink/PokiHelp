@@ -35,6 +35,22 @@ internal fun moveListStacked(rowWidth: Dp, fontScale: Float, names: List<String>
     moveRowStacked(rowWidth, fontScale) ||
         names.any { nameFit(it.length, moveNameRoom(rowWidth, stacked = false).value, startSp, floorSp, fontScale) == NameFit.ELLIPSIS }
 
+/** One number column of a move row: 36dp and its 4dp gap. */
+private const val MOVE_COLUMN_DP = 40
+
+/**
+ * How many of the BP / Acc / PP columns the editor's one-line move rows keep (B25): all three while every one of [names] fits at
+ * least at [floorSp]; else PP goes, then accuracy, so a name is cut with "…" only when power alone still leaves it too little room.
+ * The rows never stack: name, type and numbers stay on one line, under heads that line up.
+ */
+internal fun moveColumns(rowWidth: Dp, fontScale: Float, names: List<String>, startSp: Float, floorSp: Float): Int {
+    for (columns in 3 downTo 1) {
+        val room = moveNameRoom(rowWidth, stacked = false).value + (3 - columns) * MOVE_COLUMN_DP
+        if (names.none { nameFit(it.length, room, startSp, floorSp, fontScale) == NameFit.ELLIPSIS }) return columns
+    }
+    return 1
+}
+
 /** The compact editor header's name: whether the sprite stays, and how the name sits. */
 internal data class CompactName(val sprite: Boolean, val fit: NameFit)
 

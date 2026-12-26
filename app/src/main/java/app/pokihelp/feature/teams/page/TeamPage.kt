@@ -170,7 +170,8 @@ fun TeamPage(
     // A9: an empty team has nothing to analyse, so it shows no tabs, only the ways to start.
     val empty = teamIsEmpty(state.slots.map { it.species?.id })
 
-    Column(modifier.fillMaxSize()) {
+    // The slot editor is a page in the team page's place (B27): the page itself steps aside while it is open.
+    if (sheet != PageSheet.POKEMON || state.slots[slot].species == null) Column(modifier.fillMaxSize()) {
         TeamBar(state.team.name, nav.onBack, { titleCut = it }) {
             // A6: while the header is shrunk, Undo sits at the end of the mini strip instead.
             if (!compact) TeamUndo(canUndo, actions::onUndo)
@@ -218,7 +219,7 @@ fun TeamPage(
     when (sheet) {
         // An empty slot has no sheet. Right after a pick the new team can arrive a frame later; after an Undo it stays empty, so it closes.
         PageSheet.POKEMON -> if (state.slots[slot].species == null) LaunchedEffect(Unit) { delay(500); close() }
-        else PokemonSheet(
+        else SlotEditorPage(
             state, slot, actions, data, remember(state.slots[slot].slot.speciesId, state.slots[slot].slot.item, mostUsed) { mostUsed(state.slots[slot].slot) }, nav,
             onChange = { sheet = PageSheet.PICK },
             onRemove = {

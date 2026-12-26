@@ -29,12 +29,12 @@ class ItemNaturePickerTest {
 
     @Test fun topForThisPokemonComesFirstAndOnce() {
         val s = itemSectionsFor(data.items, usage(listOf("sitrusberry" to 0.63, "chopleberry" to 0.11)).items, stones, emptySet())
-        assertEquals(TOP_ITEMS to listOf(i("sitrusberry"), i("chopleberry")), s.first())
+        assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry")), s.first())
         assertTrue(s.drop(1).none { (_, l) -> i("sitrusberry") in l })
-        assertEquals(listOf(TOP_ITEMS, "Choice", "Berries", "Boosts", "Stones", "Defensive", "Utility"), s.map { it.first })
+        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Boosts", "Stones", "Defensive", "Utility"), s.map { it.first })
     }
 
-    @Test fun noUsageHasNoTopSection() = assertFalse(itemSectionsFor(data.items, emptyList(), stones, emptySet()).any { it.first == TOP_ITEMS })
+    @Test fun noUsageHasNoTopSection() = assertFalse(itemSectionsFor(data.items, emptyList(), stones, emptySet()).any { it.first == FOR_THIS_SLOT })
 
     @Test fun notInChampionsComeLast() {
         val s = itemSectionsFor(data.items, emptyList(), stones, setOf("lifeorb"))

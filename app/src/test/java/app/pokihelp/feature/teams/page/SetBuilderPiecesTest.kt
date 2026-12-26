@@ -17,7 +17,7 @@ class SetBuilderPiecesTest {
         val lines = placed(PAGE)
         val pieces = listOf(
             "slotLook(", "megaAbilityLabel(", "Before it Mega Evolves", "onShiny(", "LocalSlotShiny provides", "LocalSlotShiny.current(", // Mega and shiny
-            "onKeep(", "\"Keep\"", "stoneNote", "itemsForSlot(", "megaInfo(", "SlotTipsCard(", // locks, stones, 2+ Megas, tips
+            "onKeep(", "LockToggle(", "stoneNote", "itemsForSlot(", "megaInfo(", "SlotTipsCard(", // locks (the Keep chip is the Lock toggle since B25), stones, 2+ Megas, tips
         )
         assertEquals(emptyList<String>(), pieces.filter { p -> lines.none { p in it } })
         assertTrue("LoadSheetSets(" in File("$PAGE/PokemonSheet.kt").readText()) // the on-open fetch stays in the sheet
