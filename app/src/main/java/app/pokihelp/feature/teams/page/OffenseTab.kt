@@ -61,14 +61,21 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.feature.teams.brainui.ExpandHeader
+import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.domain.ALL_TYPES
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
 import app.pokihelp.feature.teams.weakness.timesText
 
-/** The 18 defending types and how many of the six hit each super effectively, the gaps first. [fixes]: the sheet with moves that would close the gaps, while its argument is true; null without the brain. */
+/**
+ * The 18 defending types and how many of the six hit each super effectively, in the grid Defense shares ([TypeCountGrid], wave 3
+ * item 12): the gaps get a row each on top (up to [SUMMARY_ROWS_MAX]) with "Find moves", then every type as a tile whose red edge
+ * says a gap and teal edge two or more. [fixes]: the sheet with moves that would close the gaps, while its argument is true; null
+ * without the brain.
+ */
 @Composable
 internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composable (open: Boolean, onClose: () -> Unit) -> Unit)? = null) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -78,44 +85,26 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
         return
     }
     UpdatingText(updating)
-    Muted("How many of your team hit each type super effectively with a move they carry.")
-    if (part.guessed.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val gaps = part.gaps
+    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        OneLineText(if (gaps.isEmpty()) ALL_COVERED else NOTHING_SE, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
+        StatusBadge(offenseWord(gaps.size), if (gaps.isEmpty()) StatusTone.GOOD else if (gaps.size >= 3) StatusTone.BAD else StatusTone.WARN)
+    }
+    if (part.guessed.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         GuessTag()
-        Text("${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+        OneLineText("${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }
     fixes?.invoke(fixing) { fixing = false }
-    val gaps = part.gaps
-    val rows: @Composable (List<OffenseTile>) -> Unit = { tiles ->
-        tiles.forEachIndexed { i, tile ->
-            if (i > 0) PixelDivider()
-            OffenseRow(tile) { opened = tile.type }
-        }
+    if (gaps.isNotEmpty() && gaps.size <= SUMMARY_ROWS_MAX) Column(verticalArrangement = Arrangement.spacedBy(CELL_GAP)) {
+        gaps.forEach { tile -> ProblemTypeRow(tile.type, "0 hit it", gapBest(tile), offenseWords(tile)) { opened = tile.type } }
     }
-    // B21: all covered is one line and a folded row of the thin types; otherwise only the uncovered types are listed. The full list
-    // stays one tap away, folded, so every type's sheet is still reachable.
-    var showAll by rememberSaveable { mutableStateOf(false) }
-    if (gaps.isEmpty()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(ALL_COVERED, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-            StatusBadge(offenseWord(0), StatusTone.GOOD)
-        }
-        val thin = thinTypes(part)
-        if (thin.isNotEmpty()) ThinRow(thin) { opened = it }
-    } else {
-        OffenseCard("Nothing super effective", PixelIcons.warn, MaterialTheme.colorScheme.error) {
-            rows(gaps)
-            if (fixes != null) PixelButton(
-                "Find moves", { fixing = true }, Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                style = PixelButtonStyle.Secondary, icon = PixelIcons.search,
-                spokenText = if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard",
-            )
-        }
-    }
-    val rest = part.types - gaps.toSet()
-    if (rest.isNotEmpty()) PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), contentGap = 0.dp) {
-        ExpandHeader(hitHardWords(rest.size), null, showAll, inline = true) { showAll = !showAll }
-        if (showAll) rows(rest)
-    }
+    if (gaps.isNotEmpty() && fixes != null) PixelButton(
+        "Find moves", { fixing = true }, Modifier.fillMaxWidth(),
+        style = PixelButtonStyle.Secondary, icon = PixelIcons.search,
+        spokenText = if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard",
+    )
+    GridHeader("All types", OFFENSE_HELP)
+    TypeCountGrid(gridOffense(part).map(::offenseCell)) { type -> opened = type }
 
     part.types.firstOrNull { it.type == opened }?.let { tile ->
         TypeSheet(tile.type, "Hitting ${tile.type}", { opened = null }) {
@@ -132,31 +121,38 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
 /** The one line when every type is hit hard (B21). */
 internal const val ALL_COVERED = "All 18 types hit super-effectively"
 
-/** Types only one member hits hard: thin coverage, a knockout away from a gap. */
-internal fun thinTypes(part: OffensePart): List<String> = part.types.filter { it.hard == 1 }.map { it.type }
+/** The headline when some type is not. */
+internal const val NOTHING_SE = "Nothing super effective"
 
-/** The folded list's row: "Hit hard: 15 types". */
-internal fun hitHardWords(n: Int): String = if (n == 1) "Hit hard: 1 type" else "Hit hard: $n types"
+/** What the grid's numbers and edges mean, behind the tab's "?" (wave 3 item 6: the intro sentence moved here). */
+internal val OFFENSE_HELP = HelpTopic(
+    "Offense",
+    listOf(
+        "Each tile is a defending type. The number is how many of your team hit it super effectively with a move they carry.",
+        "Red edge: nobody does, a gap. Teal edge: two or more do.",
+        "A Pokémon with no moves yet counts by its own types until you pick moves.",
+        "Tap a type to see each one's best move against it.",
+    ),
+)
 
-/** The folded thin row's summary: "only one member: Normal, Water". */
-internal fun thinSummary(types: List<String>): String = "only one member: ${types.joinToString(", ")}"
+/** The grid's tiles in type order, so a type is in the same place as on Defense. */
+internal fun gridOffense(part: OffensePart): List<OffenseTile> = ALL_TYPES.mapNotNull { t -> part.types.firstOrNull { it.type == t } }
 
-/** "Thin coverage (only one member)": folded at first; open, a row of type chips, each opening its type. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ThinRow(types: List<String>, onOpen: (String) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), contentGap = 0.dp) {
-        ExpandHeader("Thin coverage", thinSummary(types), open, inline = true) { open = !open } // a short title keeps the chevron on screen at 1.3x
-        if (open) FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-            types.forEach { type ->
-                Box(
-                    Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show the team") { onOpen(type) },
-                    contentAlignment = Alignment.Center,
-                ) { TypeChip(type) }
-            }
-        }
-    }
+/** An Offense tile's edge: open for a gap, solid when two or more hit it hard, else plain (one member: thin). */
+internal fun offenseEdge(tile: OffenseTile): TileEdge = when {
+    tile.gap -> TileEdge.OPEN
+    tile.hard >= 2 -> TileEdge.SOLID
+    else -> TileEdge.PLAIN
+}
+
+/** An Offense tile as the shared grid shows it: how many hit it hard ("2 hit it"), its edge, and the words for TalkBack. */
+internal fun offenseCell(tile: OffenseTile): GridCell = GridCell(tile.type, tile.hard, "hit it", offenseEdge(tile), offenseWords(tile))
+
+/** A gap row's muted end: the team's best against it ("best ×1", "all resisted", "no effect"). */
+internal fun gapBest(tile: OffenseTile): String = when {
+    tile.best >= 1.0 -> "· best ×1"
+    tile.best > 0.0 -> "· all resisted"
+    else -> "· no effect"
 }
 
 /** "3 of 6 hit it super effectively, 1 is a guess", for TalkBack. */
@@ -179,64 +175,6 @@ private fun reachTag(r: Reach): Triple<String, ImageVector, StatusTone> {
         m == 1.0 -> Triple("$times Normal", PixelIcons.status, StatusTone.NEUTRAL)
         m > 0.0 -> Triple("$times Resisted", PixelIcons.shield, StatusTone.WARN)
         else -> Triple("$times No effect", PixelIcons.immune, StatusTone.BAD)
-    }
-}
-
-/** One step of the six: a Pokémon that hits it hard for sure, one that is a guess from its types, or none. */
-internal enum class Step { Hit, Guess, None }
-
-/** Always [TEAM_SIZE] steps (Q44): the sure hits, then the guesses, then the empty ones. */
-internal fun hitSteps(tile: OffenseTile): List<Step> =
-    List(TEAM_SIZE) { i -> if (i < tile.hard - tile.guesses) Step.Hit else if (i < tile.hard) Step.Guess else Step.None }
-
-/** A card with its glyph and title; [content] holds the rows. */
-@Composable
-private fun OffenseCard(title: String, icon: ImageVector, tint: Color, content: @Composable ColumnScope.() -> Unit) =
-    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp), contentGap = 0.dp) {
-        Row(Modifier.heightIn(min = 44.dp).semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelIcon(icon, null, tint = tint)
-            Text(title, style = MaterialTheme.pokiType.cardTitle)
-        }
-        content()
-    }
-
-/** A type, its six steps and how many hit it; a row opens the six. */
-@Composable
-private fun OffenseRow(tile: OffenseTile, onOpen: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = offenseWords(tile); role = Role.Button; onClick("Show the team") { onOpen(); true } }
-            .pixelClickable(role = Role.Button, onClick = onOpen),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(104.dp)) { TypeChip(tile.type) }
-        Box(Modifier.weight(1f)) { HitPips(tile) }
-        Text(
-            "${tile.hard}", Modifier.widthIn(min = 20.dp), style = MaterialTheme.pokiType.numberDense.copy(fontWeight = if (tile.gap) FontWeight.Bold else FontWeight.Medium),
-            color = if (tile.gap) c.error else c.onSurface, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
-        )
-    }
-}
-
-private val STEP = 12.dp
-
-/** Six steps, one per team slot: filled for a hit, dashed for a guess, empty for the rest. */
-@Composable
-private fun HitPips(tile: OffenseTile) = Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-    val x = MaterialTheme.pokiColors
-    val edge = MaterialTheme.colorScheme.outline
-    hitSteps(tile).forEach { step ->
-        Box(
-            Modifier.size(STEP).background(if (step == Step.Hit) x.value else x.track).pixelBorder(1.dp, edge, PixelShapes.c2).then(
-                if (step == Step.Guess) Modifier.drawBehind {
-                    val inset = 1.dp.toPx() + 0.5.dp.toPx()
-                    drawRect(
-                        x.value, topLeft = Offset(inset, inset), size = Size(size.width - 2 * inset, size.height - 2 * inset),
-                        style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))),
-                    )
-                } else Modifier,
-            ),
-        )
     }
 }
 
