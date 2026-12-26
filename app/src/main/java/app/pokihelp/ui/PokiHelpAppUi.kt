@@ -231,6 +231,11 @@ import app.pokihelp.feature.firstrun.ViewChoiceScreen
 import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
 import app.pokihelp.feature.firstrun.firstRunStep
 import app.pokihelp.feature.firstrun.isUpgrade
+import app.pokihelp.feature.firstrun.FirstRunTourHost
+import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
+import app.pokihelp.feature.datastatus.DataStatusScreen
+import app.pokihelp.feature.datastatus.LocalOpenDataStatus
+import app.pokihelp.feature.dex.LocalRankHistory
 import app.pokihelp.feature.firstrun.shouldHandleExternalNav
 import app.pokihelp.core.data.sprites.offlinePictureCount
 import androidx.compose.ui.input.pointer.pointerInput
@@ -274,6 +279,7 @@ object Routes {
     fun regulationDetail(id: String) = "regulation/$id"
     const val TERMS = "terms"
     const val PRIVACY = "privacy"
+    const val DATA_STATUS = "datastatus"
     const val SPEED = "speed"
     const val TYPE_CHART = "typechart"
     const val POKEMON = "pokemon/{id}"
@@ -534,10 +540,14 @@ fun PokiHelpAppUi(
     val topBarHelp = remember { TopBarHelp() }
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
+    // Wave 2: the data status page, opened from Settings and from "data is old / couldn't load" notes; the Usage tab's rank history.
+    val openDataStatus = remember(nav) { { nav.navigate(Routes.DATA_STATUS) { launchSingleTop = true } } }
+    val rankHistory = remember(container) { container.meta::rankSnapshots }
     CompositionLocalProvider(
         LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore, LocalTopBarTitle provides topBarTitle,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_TOGGLE[format.ordinal].second,
+        LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
@@ -590,6 +600,7 @@ fun PokiHelpAppUi(
                             Routes.SETTINGS -> "Settings"
                             Routes.TERMS -> "Terms"
                             Routes.PRIVACY -> "Privacy"
+                            Routes.DATA_STATUS -> DATA_STATUS_TITLE
                             Routes.SPEED -> "Stat tiers"
                             Routes.COUNTERS -> "Counters"
                             Routes.TYPE_CHART -> "Type chart"
@@ -755,6 +766,7 @@ fun PokiHelpAppUi(
                             } }
                             composable(Routes.TERMS) { Dissolving { LegalScreen(LegalPage.Terms) } }
                             composable(Routes.PRIVACY) { Dissolving { LegalScreen(LegalPage.Privacy) } }
+                            composable(Routes.DATA_STATUS) { Dissolving { DataStatusScreen(data) } }
                             composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { handoff(entry, Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,
@@ -961,6 +973,8 @@ fun PokiHelpAppUi(
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && whatsNewOpen) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue) { whatsNewOpen = false }
+            // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
+            FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE, upgrade = isUpgrade(firstInstallTime, lastUpdateTime))
           } } } }
         }
     }

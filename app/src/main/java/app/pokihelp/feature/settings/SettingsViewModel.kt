@@ -46,6 +46,8 @@ class SettingsViewModel(
     fun setMascot(v: MascotSetting) = save { prefs.setMascot(v) }
     fun setFormat(v: BattleFormat) = save { prefs.setFormat(v) }
     fun setProMode(v: Boolean) = save { prefs.setProMode(v) }
+    /** Settings › Show tour again: the tour opens over Settings at once (FirstRunTourHost), from its first card. */
+    fun showTourAgain() = save { prefs.setTourSeen(false) }
     /** An alert switch: turning one on first forgets its old memory (a silent baseline), then it is saved, then the job follows. */
     private fun saveAlert(kind: NotifyKind, on: Boolean, write: suspend () -> Boolean) {
         viewModelScope.launch {
