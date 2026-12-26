@@ -36,18 +36,22 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.statusIcon
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.tracker.widestDp
 
 private const val ANSWER_RULE = "An answer beats it one on one. Tap a row for all moves."
+
+/** The legend for the speed glyph beside a range (B22): it replaces the words that wrapped onto a second line. */
+internal const val FALLS_RULE = "Clock: that attack's user is knocked out before it moves."
 
 /** The foes in their groups, No answer, One answer, Handled, each row in its given order; a group with no rows is left out. */
 internal fun threatGroups(rows: List<ThreatRow>): List<Pair<ThreatLevel, List<ThreatRow>>> =
     listOf(ThreatLevel.DANGER, ThreatLevel.WATCH, ThreatLevel.HANDLED).mapNotNull { level -> rows.filter { it.level == level }.takeIf { it.isNotEmpty() }?.let { level to it } }
 
 /**
- * The headline, the Against control, then each foe under how many of the team answer it. A row opens Damage for that pair.
- * [updating]: newer rows are on their way.
+ * The headline with its "vs Top 20" chip ([against]), then each foe under how many of the team answer it, and the source as the
+ * footer (A4). A row opens Damage for that pair. [updating]: newer rows are on their way.
  */
 @Composable
 internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit, onOpen: (ThreatRow) -> Unit) {
@@ -62,15 +66,15 @@ internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, against: @Composab
             PixelCard { Text("There is nobody to check against yet. Pick a team above.", style = t.body) }
         }
         else -> {
-            ThreatsHero(part, updating)
-            against()
+            ThreatsHero(part, updating, against)
             threatGroups(part.rows).forEach { (level, rows) -> ThreatGroup(level, rows, onOpen) }
         }
     }
+    FoesSource(part.foes)
 }
 
 @Composable
-private fun ThreatsHero(part: ThreatsPart, updating: Boolean) {
+private fun ThreatsHero(part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit) {
     val t = MaterialTheme.pokiType
     PixelCard(
         kind = CardKind.Hero, band = bandFor(threatsHeadline(part, false).tone),
@@ -83,6 +87,11 @@ private fun ThreatsHero(part: ThreatsPart, updating: Boolean) {
         onlyAnswer(part)?.let { Text(it, style = t.body) }
         part.assumed.forEach { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(ANSWER_RULE, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (part.rows.any { r -> fallsFirst(r.best) }) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            PixelIcon(FALLS_GLYPH, null, size = Dense.glyph, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(FALLS_RULE, Modifier.weight(1f), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        against() // B22: the Against choice as a chip inside the card, not a row of its own
     }
 }
 
@@ -91,7 +100,7 @@ private fun ThreatGroup(level: ThreatLevel, rows: List<ThreatRow>, onOpen: (Thre
     val (icon, tone) = threatBadge(level)
     PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), contentGap = 0.dp) {
         Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            StatusBadge(level.label, icon, tone)
+            StatusBadge(threatWord(level), icon, tone)
             Text("${rows.size} Pokémon", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         rows.forEachIndexed { i, row ->
@@ -101,11 +110,31 @@ private fun ThreatGroup(level: ThreatLevel, rows: List<ThreatRow>, onOpen: (Thre
     }
 }
 
-private fun threatBadge(level: ThreatLevel) = when (level) {
-    ThreatLevel.DANGER -> PixelIcons.warn to StatusTone.BAD
-    ThreatLevel.WATCH -> PixelIcons.shield to StatusTone.WARN // one answer: thin cover, not "time"
-    ThreatLevel.HANDLED -> PixelIcons.check to StatusTone.GOOD
+/** The status system (A5): no answer is a Problem, one answer a Watch, handled Good; each with its own glyph. */
+private fun threatBadge(level: ThreatLevel) = threatTone(level).let { statusIcon(it) to it }
+
+internal fun threatTone(level: ThreatLevel): StatusTone = when (level) {
+    ThreatLevel.DANGER -> StatusTone.BAD
+    ThreatLevel.WATCH -> StatusTone.WARN
+    ThreatLevel.HANDLED -> StatusTone.GOOD
 }
+
+/** Threats' fixed words (A5): "No answer", "1 answer", "Handled". */
+internal fun threatWord(level: ThreatLevel): String = when (level) {
+    ThreatLevel.DANGER -> THREATS_NONE
+    ThreatLevel.WATCH -> THREATS_ONE
+    ThreatLevel.HANDLED -> THREATS_HANDLED
+}
+
+/** The glyph for "falls first": a clock, the attack comes too late. */
+private val FALLS_GLYPH get() = PixelIcons.clock
+
+/** The notes a glyph stands in for beside the range ([hitNote]): the user is knocked out before it moves. */
+internal fun isFallsNote(note: String?): Boolean = note == "falls first" || note == "may fall first"
+
+/** Either side of the row's duel falls before it moves, so the legend line shows. */
+private fun fallsFirst(b: Duelist): Boolean =
+    b.mine?.let { isFallsNote(hitNote(it, b.mineHp, b.theirs)) } == true || b.theirs?.let { isFallsNote(hitNote(it, b.theirsHp, b.mine)) } == true
 
 /** "63–75%": whole percents rounded down, so a hit that falls just short never reads as 100. */
 internal fun wholeRange(h: Hit): String = "${h.damage.minPercent.toInt()}–${h.damage.maxPercent.toInt()}%"
@@ -152,13 +181,19 @@ private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
 
 private val WHO = listOf("You", "Foe")
 
-/** "You  Garchomp, Earthquake    159–188%": who hits, with what, and the range in the value column. */
+/**
+ * "You  Garchomp, Earthquake    159–188%": who hits, with what, and the range in the value column. "Falls first" is the clock glyph
+ * beside the range (B22), so the line stays one line; the row's spoken text keeps the words.
+ */
 @Composable
 private fun HitLine(who: String, user: String?, h: Hit?, hp: Int, other: Hit?, none: String) {
     val t = MaterialTheme.pokiType
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val note = h?.let { hitNote(it, hp, other) }
+    val falls = isFallsNote(note)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Text(who, Modifier.width(widestDp(WHO, t.body).dp), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
-        Text(listOfNotNull(user, h?.move?.name ?: none, h?.let { hitNote(it, hp, other) }).joinToString(", "), Modifier.weight(1f), style = t.body)
+        Text(listOfNotNull(user, h?.move?.name ?: none, note.takeUnless { falls }).joinToString(", "), Modifier.weight(1f), style = t.body)
+        if (falls) PixelIcon(FALLS_GLYPH, null, size = Dense.glyph, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         if (h != null) Text(wholeRange(h), style = t.numberDense, softWrap = false)
     }
 }
