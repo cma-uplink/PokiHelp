@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.38.0
+
+- Priority blockers everywhere: Armor Tail, Queenly Majesty and Dazzling (on the target or its partner), Psychic Terrain on grounded Pokémon, and Prankster status moves on Dark types. Prankster, Gale Wings, Triage and Grassy Glide priority counted right in Calc, team tabs, picks, Board and turn ideas. Calc has a "Defender's ally: Armor Tail" chip.
+- Full mechanics check: Fake Out flinch (Inner Focus, Shield Dust, Covert Cloak, Ghost types), redirection (Stalwart, Propeller Tail, Snipe Shot; Rage Powder vs Grass, Overcoat, Safety Goggles), powder moves, Sucker Punch into support Pokémon, Wide Guard, Quick Guard, Good as Gold, the weather and terrain war, Cloud Nine, Choice lock, and Trick Room and Tailwind turns.
+- Battle plan leads: Fake Out only counts against Pokémon it can make flinch.
+- Meta check now tests your team against the top 20 tournament teams, with which 4 to bring, who leads, and Plan.
+- Battle plan: Paste their team (team code, Showdown text or names) and Battle notes.
+- Compare teams: two teams side by side (grade, gaps, meta threats, speed).
+- Data status page: every data source, where it comes from and how old it is (Settings › Data).
+- Rank trend on the Pokémon page from your phone's daily live ranks.
+- Widget in the new look.
+- A three-card tour on first run (Settings › About › Show tour again).
+- Dark mode and accessibility fixes: clearer muted text and night red, TalkBack labels, bigger controls at large text.
+- Tablets and landscape: the Pokémon or team page opens beside the list.
+- Faster team history read on Home.
+
 ## 0.37.2
 
 - Teams: long-press a team for Share picture (the team card in the app's own style) or Share (copy Showdown text or team code, share as text, or show the QR code).
