@@ -95,17 +95,14 @@ class SlotEditorWaveTest {
         assertNull(unusedAttackStat(listOf(mv("protect"))))
     }
 
-    @Test fun movePickerPinsThisPlaceAndTheTopThree() {
+    @Test fun movePickerPinsThisPlacesMoveAsChosen() {
         val inc = data.speciesById.getValue("incineroar")
-        val moves = inc.learnset.mapNotNull(data.movesById::get)
-        val usage = SlotUsage(
-            listOf("fakeout" to 0.9, "knockoff" to 0.8, "partingshot" to 0.7, "flareblitz" to 0.6, "protect" to 0.5, "darkestlariat" to 0.4, "uturn" to 0.3).map { mv(it.first) to it.second },
-            emptyList(), emptyList(), emptyList(), emptyList(), true, "x", false,
-        )
+        val usage = SlotUsage(listOf("fakeout" to 0.9, "protect" to 0.5).map { mv(it.first) to it.second }, emptyList(), emptyList(), emptyList(), emptyList(), true, "x", false)
         val ctx = MovePickContext(inc, "intimidate", 100, 80, listOf(mv("fakeout"), mv("protect"), null, null), 1, emptyList(), usage, data.typeChart)
-        // Place 2 holds Protect; Fake Out is in place 1, so it is not offered again.
-        assertEquals(listOf("protect", "partingshot", "flareblitz", "darkestlariat"), pinnedMoves(moves, ctx).map { it.id }) // Knock Off is not in its Champions learnset
-        assertTrue(pinnedMoves(moves, ctx.copy(usage = null, current = listOf(null, null, null, null))).isEmpty())
+        // Place 2 holds Protect: it is the CHOSEN move; Fake Out is in place 1, so its row says so and can't be picked.
+        assertEquals("protect", chosenMove(ctx)?.id)
+        assertNull(chosenMove(ctx.copy(place = 2)))
+        assertEquals(0, moveMarks(mv("fakeout"), ctx).inPlace)
         assertEquals("90$SHARE_OF_SETS", markWords(moveMarks(mv("fakeout"), ctx.copy(place = 0))).first { it.endsWith(SHARE_OF_SETS) })
     }
 

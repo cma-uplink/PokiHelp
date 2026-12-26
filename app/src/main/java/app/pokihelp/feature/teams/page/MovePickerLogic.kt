@@ -19,21 +19,14 @@ import app.pokihelp.feature.teams.filterByName
 /** A move's share mark reads "85% of its sets" (A10): the share is of this Pokémon's sets, never of all teams. */
 internal const val SHARE_OF_SETS = "% of its sets"
 
-/**
- * The move picker's pinned group (B29): the move in this place now, then the three most used on this Pokémon that are in [moves]
- * (what the search and filters leave) and in no other place. Empty with neither.
- */
-internal fun pinnedMoves(moves: List<Move>, ctx: MovePickContext): List<Move> {
-    val current = ctx.current.getOrNull(ctx.place)
-    val byId = moves.associateBy { it.id }
-    val elsewhere = ctx.current.withIndex().filter { it.index != ctx.place }.mapNotNullTo(HashSet()) { it.value?.id }
-    val top = ctx.usage?.moves.orEmpty().sortedByDescending { it.second }.mapNotNull { byId[it.first.id] }
-        .filter { it.id != current?.id && it.id !in elsewhere }.take(PINNED_TOP)
-    return listOfNotNull(current?.takeIf { it.id in byId }) + top
-}
+/** The move in the place being chosen for, pinned first in its own block (CHOSEN) with a × that clears the place; null when empty. */
+internal fun chosenMove(ctx: MovePickContext): Move? = ctx.current.getOrNull(ctx.place)
 
-/** The list under the pinned group. */
-internal const val MORE_MOVES = "More moves"
+/** The CHOSEN block's eyebrow. */
+internal const val CHOSEN = "Chosen"
+
+/** The count left of the sort chips: "52 moves", "1 move". */
+internal fun moveCountText(count: Int): String = if (count == 1) "1 move" else "$count moves"
 
 /** "No move matches these filters" with a filter on, else "No move matches". */
 internal fun noMatchText(what: String, filtered: Boolean): String = if (filtered) "No $what matches these filters" else "No $what matches"
@@ -128,21 +121,83 @@ internal fun iconLineFit(count: Int, sides: List<Int>, gap: Int, available: Int,
     return IconLineFit(floor, chipsThatFit(List(count) { sides[floor] }, gap, available, more))
 }
 
-internal enum class MoveMark(val label: String) { STAB("STAB"), BOOSTED("Ability boost"), POPULAR("Popular"), SPREAD("Spread"), PRIORITY("Priority") }
+/** The MORE section's on/off chips. [label] is the chip's words. */
+internal enum class MoveMark(val label: String) { STAB("Same type (STAB)"), PRIORITY("Priority"), BOOSTED("Ability boost"), POPULAR("Popular") }
 
-/** The "Kind" chips: a move's own flags. */
-internal val MOVE_FLAGS = listOf("contact", "pulse", "punch", "sound", "bite")
+/** The TARGET section (our own wording), mapped from the move's target in the data ([moveTarget]). */
+internal enum class MoveTarget(val label: String) { ONE_FOE("One foe"), BOTH_FOES("Both foes"), SELF_OR_ALLY("Self or ally"), FIELD("Field") }
 
-internal data class MoveFilters(
-    val categories: Set<String> = emptySet(), val types: Set<String> = emptySet(), val marks: Set<MoveMark> = emptySet(), val flags: Set<String> = emptySet(),
-) {
-    val count: Int get() = categories.size + types.size + marks.size + flags.size
+private val SPREAD_TARGETS = setOf("allAdjacentFoes", "allAdjacent")
+
+/**
+ * Which TARGET group a move's data target falls in. A spread move hits both foes in Doubles; in Singles there is one foe to hit.
+ * Side conditions and whole-field moves (screens, Tailwind, hazards, weather, Trick Room) are Field.
+ */
+internal fun moveTarget(target: String, doubles: Boolean = true): MoveTarget = when (target) {
+    in SPREAD_TARGETS -> if (doubles) MoveTarget.BOTH_FOES else MoveTarget.ONE_FOE
+    "self", "adjacentAlly", "adjacentAllyOrSelf", "allies", "allyTeam" -> MoveTarget.SELF_OR_ALLY
+    "all", "allySide", "foeSide" -> MoveTarget.FIELD
+    else -> MoveTarget.ONE_FOE // normal, any, adjacentFoe, randomNormal, scripted (Counter and the like hit the attacker)
 }
+
+/** The TARGET chips worth offering: Both foes only in Doubles. */
+internal fun moveTargets(doubles: Boolean): List<MoveTarget> = MoveTarget.entries.filter { doubles || it != MoveTarget.BOTH_FOES }
+
+/** The target as the meta line says it ("One foe", "Both foes + ally", "Your side"), in our own words. */
+internal fun targetWord(target: String, doubles: Boolean = true): String = when (target) {
+    "allAdjacentFoes" -> if (doubles) "Both foes" else "One foe"
+    "allAdjacent" -> if (doubles) "Both foes + ally" else "One foe"
+    "self" -> "Self"
+    "adjacentAlly" -> "Ally"
+    "adjacentAllyOrSelf" -> "Self or ally"
+    "allies" -> "Self and ally"
+    "allyTeam" -> "Your team"
+    "allySide" -> "Your side"
+    "foeSide" -> "Foe's side"
+    "all" -> "Field"
+    "randomNormal" -> "Random foe"
+    else -> "One foe"
+}
+
+/** The tag drop-down in MORE: a move's own flags in the data, plus Spread (its target). Ball and Bomb is the data's "bullet". */
+internal enum class MoveTag(val label: String, private val flag: String?) {
+    CONTACT("Contact", "contact"), SOUND("Sound", "sound"), SPREAD("Spread", null), PUNCH("Punch", "punch"), BITE("Bite", "bite"),
+    BALL_BOMB("Ball and Bomb", "bullet"), PULSE("Pulse", "pulse"), SLICING("Slicing", "slicing"), WIND("Wind", "wind");
+
+    fun holds(m: Move, doubles: Boolean = true): Boolean = if (flag == null) doubles && m.target in SPREAD_TARGETS else m.has(flag)
+}
+
+/** The tags any of [moves] carries, so the drop-down never offers one that empties the list on its own. */
+internal fun availableTags(moves: List<Move>, doubles: Boolean = true): List<MoveTag> = MoveTag.entries.filter { t -> moves.any { t.holds(it, doubles) } }
+
+/** The drop-down chip's words: the tag, or "Any tag". */
+internal fun tagChipLabel(tag: MoveTag?): String = tag?.label ?: ANY_TAG
+internal const val ANY_TAG = "Any tag"
+
+/** The move types in [moves], in chart order: the TYPE chips. */
+internal fun typesIn(moves: List<Move>): List<String> = moves.mapTo(HashSet()) { it.type }.let { have -> ALL_TYPES.filter { it in have } }
+
+/**
+ * The filter panel's state. CATEGORY, TARGET and the tag are one choice each (null: All / Any); TYPE and MORE are several.
+ * [count] is what the Filters button shows: one per section choice, one per type and one per MORE chip.
+ */
+internal data class MoveFilters(
+    val category: String? = null, val target: MoveTarget? = null, val types: Set<String> = emptySet(), val marks: Set<MoveMark> = emptySet(),
+    val tag: MoveTag? = null,
+) {
+    val count: Int get() = (if (category != null) 1 else 0) + (if (target != null) 1 else 0) + types.size + marks.size + (if (tag != null) 1 else 0)
+}
+
+/** The Filters button's words: "Filters", or with the count once some are on ("Filters · 2"). */
+internal fun moveFiltersLabel(count: Int): String = if (count == 0) "Filters" else "Filters · $count"
+
+/** The CATEGORY choices after All. */
+internal val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 
 /** The marks worth offering for [moves]: Ability boost only when the ability boosts one of them, Popular only with usage. */
 internal fun availableMarks(moves: List<Move>, ctx: MovePickContext): List<MoveMark> = MoveMark.entries.filter {
     when (it) {
-        MoveMark.STAB, MoveMark.SPREAD, MoveMark.PRIORITY -> true
+        MoveMark.STAB, MoveMark.PRIORITY -> true
         MoveMark.BOOSTED -> moves.any { m -> AbilityEffects.powerMultiplier(ctx.abilityId, m, ctx.form) > 1.0 }
         MoveMark.POPULAR -> !ctx.usage?.moves.isNullOrEmpty()
     }
@@ -152,16 +207,16 @@ private fun holds(mark: MoveMark, m: Move, ctx: MovePickContext): Boolean = when
     MoveMark.STAB -> isStab(m, ctx)
     MoveMark.BOOSTED -> AbilityEffects.powerMultiplier(ctx.abilityId, m, ctx.form) > 1.0
     MoveMark.POPULAR -> (ctx.usage?.moves?.firstOrNull { it.first.id == m.id }?.second ?: 0.0) >= POPULAR_SHARE
-    MoveMark.SPREAD -> m.target == "allAdjacentFoes" || m.target == "allAdjacent"
     MoveMark.PRIORITY -> MoveKind.PRIORITY in MoveKinds.of(m)
 }
 
-/** Categories, types and flags each match any of their picks; the groups and every mark must all hold. */
-internal fun filterMoves(moves: List<Move>, f: MoveFilters, ctx: MovePickContext): List<Move> = moves.filter { m ->
-    (f.categories.isEmpty() || m.category in f.categories) &&
+/** Every section must hold: the category, the target group, any one of the types, every MORE chip and the tag. */
+internal fun filterMoves(moves: List<Move>, f: MoveFilters, ctx: MovePickContext, doubles: Boolean = true): List<Move> = moves.filter { m ->
+    (f.category == null || m.category == f.category) &&
+        (f.target == null || moveTarget(m.target, doubles) == f.target) &&
         (f.types.isEmpty() || m.type in f.types) &&
-        (f.flags.isEmpty() || f.flags.any { m.has(it) }) &&
-        f.marks.all { holds(it, m, ctx) }
+        f.marks.all { holds(it, m, ctx) } &&
+        (f.tag == null || f.tag.holds(m, doubles))
 }
 
 /** Names first (ranked as the other pickers), then the moves whose effect text holds the query; blank: all of them. */
@@ -173,40 +228,53 @@ internal fun searchMoves(moves: List<Move>, query: String): List<Move> {
     return byName + moves.filter { it.id !in seen && q in normalizeForSearch(it.desc) }
 }
 
-internal enum class MoveSort(val label: String) { USAGE("Usage"), COVERAGE("Coverage"), POWER("Power"), ACCURACY("Accuracy"), NAME("Name") }
+/** The sort chips. Most used shows only with usage numbers (live first, Smogon as the fallback: the slot's [SlotUsage]). */
+internal enum class MoveSort(val label: String) { USAGE("Most used"), POWER("Power"), NAME("Name") }
+
+/** The sort chips to show: Most used only when [usage] has move shares. */
+internal fun moveSorts(usage: SlotUsage?): List<MoveSort> = MoveSort.entries.filter { it != MoveSort.USAGE || !usage?.moves.isNullOrEmpty() }
 
 internal fun defaultMoveSort(usage: SlotUsage?): MoveSort = if (usage?.moves.isNullOrEmpty()) MoveSort.NAME else MoveSort.USAGE
 
-/** [ctx] is needed only for [MoveSort.COVERAGE]: most newly hit types first, ties in usage order. */
-internal fun sortMoves(moves: List<Move>, sort: MoveSort, usage: SlotUsage?, ctx: MovePickContext? = null): List<Move> = when (sort) {
+/** Most used: share of its sets, highest first, then the rest by name. Power: attacks by power, highest first, status moves last. Name: A to Z. */
+internal fun sortMoves(moves: List<Move>, sort: MoveSort, usage: SlotUsage?): List<Move> = when (sort) {
     MoveSort.USAGE -> {
         val share = usage?.moves.orEmpty().associate { it.first.id to it.second }
         moves.sortedWith(compareBy<Move> { if (it.id in share) 0 else 1 }.thenByDescending { share[it.id] ?: 0.0 }.thenBy { it.name })
     }
-    MoveSort.COVERAGE -> {
-        val covered = ctx?.let(::coveredTypes).orEmpty()
-        sortMoves(moves, MoveSort.USAGE, usage).sortedByDescending { m -> ctx?.let { c -> superEffective(m, c.abilityId, c.chart).count { it !in covered } } ?: 0 }
-    }
     MoveSort.POWER -> moves.sortedWith(compareBy<Move> { if (it.category == "Status") 1 else 0 }.thenByDescending { it.power }.thenBy { it.name })
-    MoveSort.ACCURACY -> moves.sortedWith(compareByDescending<Move> { it.accuracy ?: 101 }.thenByDescending { it.power }.thenBy { it.name })
     MoveSort.NAME -> moves.sortedBy { it.name }
 }
 
-/** What a move is, for the open row: its kinds, its reach (Doubles only for the partner) and its flags, joined " · ". */
-internal fun moveWhat(move: Move, doubles: Boolean): String {
-    val kinds = MoveKinds.of(move).sortedBy { it.ordinal }.map { KIND_WORDS.getValue(it) }
-    val reach = when (move.target) {
-        "allAdjacentFoes" -> "Hits both foes".takeIf { doubles }
-        "allAdjacent" -> "Hits both foes and your partner".takeIf { doubles }
-        else -> null
-    }
-    val flags = MOVE_FLAGS.filter { move.has(it) }.map { it.replaceFirstChar(Char::uppercase) }
-    return (kinds + listOfNotNull(reach) + flags).joinToString(" · ")
-}
+/**
+ * A row's second line: "Special · 80 BP · 100% · 16 PP · One foe". Priority, when not 0, follows the category ("Priority +3");
+ * no BP for a move without power; a damaging move that never misses says so, a status move without accuracy says nothing.
+ */
+internal fun moveMeta(m: Move, doubles: Boolean = true): String = listOfNotNull(
+    m.category,
+    m.priority.takeIf { it != 0 }?.let { "Priority ${signed(it)}" },
+    m.power.takeIf { it > 0 }?.let { "$it BP" },
+    m.accuracy?.let { "$it%" } ?: NEVER_MISSES.takeIf { m.category != "Status" },
+    "${m.pp} PP",
+    targetWord(m.target, doubles),
+).joinToString(" · ")
 
-private val KIND_WORDS = mapOf(
-    MoveKind.PROTECT to "Protect", MoveKind.SPEED_CONTROL to "Speed control", MoveKind.TRICK_ROOM to "Trick Room", MoveKind.TAILWIND to "Tailwind",
-    MoveKind.REDIRECT to "Redirect", MoveKind.FAKE_OUT to "Fake Out", MoveKind.HELPING_HAND to "Helping Hand", MoveKind.STAT_DROP to "Lowers stats",
-    MoveKind.STATUS to "Status", MoveKind.TERRAIN to "Terrain", MoveKind.WEATHER to "Weather", MoveKind.PIVOT to "Pivot",
-    MoveKind.PRIORITY to "Priority", MoveKind.SETUP to "Setup", MoveKind.RECOVERY to "Recovery", MoveKind.IMPRISON to "Imprison",
-)
+/** [moveMeta] as TalkBack says it: "Special, power 80, accuracy 100%, 16 PP, one foe". */
+internal fun moveMetaSpoken(m: Move, doubles: Boolean = true): String = listOfNotNull(
+    m.category,
+    m.priority.takeIf { it != 0 }?.let { "priority ${signed(it)}" },
+    m.power.takeIf { it > 0 }?.let { "power $it" },
+    m.accuracy?.let { "accuracy $it%" } ?: NEVER_MISSES.lowercase().takeIf { m.category != "Status" },
+    "${m.pp} PP",
+    targetWord(m.target, doubles).lowercase(),
+).joinToString(", ")
+
+private const val NEVER_MISSES = "Never misses"
+private fun signed(n: Int) = if (n > 0) "+$n" else "−${-n}"
+
+/** One row as one TalkBack sentence: name, type and category; the meta line; the effect; then the row's marks ([markWords]). */
+internal fun moveRowSpoken(m: Move, marks: MoveMarks, doubles: Boolean = true): String = buildList {
+    add("${m.name}, ${m.type}, ${moveMetaSpoken(m, doubles)}")
+    m.desc.trim().trimEnd('.').takeIf { it.isNotEmpty() }?.let(::add)
+    addAll(markWords(marks))
+}.joinToString(". ", postfix = ".")

@@ -480,7 +480,7 @@ internal fun ColumnScope.PokemonSheetContent(
             val teammates = state.slots.filterIndexed { i, v -> i != index && v.species != null }.map { v -> displayName(v.species!!) to v.slot.moves }
             SetMoveSheet(
                 view.learnable, MovePickContext(form, battleAbility(slot, form), view.stats?.atk ?: form.baseStats.atk, view.stats?.spa ?: form.baseStats.spa, view.moves, moveIndex, teammates, usage, data.typeChart),
-                slot.moves.getOrNull(moveIndex) != null, { actions.onMove(index, moveIndex, it); close() }, close, doubles,
+                { actions.onMove(index, moveIndex, it); close() }, close, doubles, data,
             )
         } else MoveSheet(view.learnable, slot.moves.getOrNull(moveIndex) != null, { actions.onMove(index, moveIndex, it); close() }, close)
         Picker.REPLACE -> ActionSheet("Replace which move?", view.moves.mapIndexed { i, m ->

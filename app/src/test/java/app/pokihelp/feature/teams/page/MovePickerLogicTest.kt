@@ -62,15 +62,6 @@ class MovePickerLogicTest {
         assertEquals(emptyList<String>(), superEffective(m("protect"), "roughskin", data.typeChart))
     }
 
-    @Test fun coverageSortPutsMostAddedTypesFirstThenUsage() {
-        val c = ctx(sp("garchomp"), "roughskin", listOf("earthquake", "dragonclaw", null, "protect"), 2)
-        val moves = listOf(m("protect"), m("shadowclaw"), m("rockslide"), m("waterfall"), m("earthquake"), m("icebeam"))
-        val u = usage("earthquake" to 0.9, "protect" to 0.8, "waterfall" to 0.1, "icebeam" to 0.05)
-        // Ice Beam and Rock Slide add 3 (Ice Beam has usage), Shadow Claw 2, Waterfall 1, then the rest by usage.
-        assertEquals(listOf("icebeam", "rockslide", "shadowclaw", "waterfall", "earthquake", "protect"), sortMoves(moves, MoveSort.COVERAGE, u, c).map { it.id })
-        assertEquals("Coverage", MoveSort.COVERAGE.label)
-    }
-
     @Test fun coverageCountAndSpokenText() {
         assertEquals("5/18", coverageCount(setOf("Fire", "Water", "Grass", "Ice", "Rock")))
         assertEquals("5 of 18 types", coverageCountSpoken(setOf("Fire", "Water", "Grass", "Ice", "Rock")))
@@ -112,21 +103,6 @@ class MovePickerLogicTest {
         assertTrue("fakeout" in searchMoves(moves, "flinch").map { it.id }) // its desc: "Hits first. First turn out only. 100% flinch chance."
     }
 
-    @Test fun sortsByUsagePowerAccuracyAndName() {
-        val moves = listOf(m("protect"), m("flareblitz"), m("fakeout"), m("knockoff"))
-        val u = usage("fakeout" to 0.98, "flareblitz" to 0.95)
-        assertEquals(listOf("fakeout", "flareblitz", "knockoff", "protect"), sortMoves(moves, MoveSort.USAGE, u).map { it.id })
-        assertEquals(listOf("flareblitz", "knockoff", "fakeout", "protect"), sortMoves(moves, MoveSort.POWER, u).map { it.id })
-        assertEquals(listOf("fakeout", "flareblitz", "knockoff", "protect"), sortMoves(moves, MoveSort.NAME, null).map { it.id })
-    }
-
-    @Test fun aFilterCanEmptyTheList() {
-        val c = ctx(sp("incineroar"), "intimidate", List(4) { null }, 0)
-        assertTrue(filterMoves(learnableMoves(data, sp("incineroar")), MoveFilters(categories = setOf("Status"), flags = setOf("punch")), c).isEmpty())
-        assertEquals("No move matches these filters", noMatchText("move", filtered = true))
-        assertEquals("No move matches", noMatchText("move", filtered = false))
-    }
-
     @Test fun noUsageHidesPopularAndSortsByName() {
         val c = ctx(claw, "megalauncher", List(4) { null }, 0)
         assertEquals(MoveSort.NAME, defaultMoveSort(null)); assertEquals(MoveSort.USAGE, defaultMoveSort(usage("waterpulse" to 0.5)))
@@ -135,17 +111,113 @@ class MovePickerLogicTest {
         assertFalse(MoveMark.BOOSTED in availableMarks(learnableMoves(data, sp("incineroar")), ctx(sp("incineroar"), "intimidate", List(4) { null }, 0)))
     }
 
-    @Test fun theSearchHintCountsWhatTheFiltersLeave() {
-        assertEquals("Search 77 moves", moveSearchHint(77))
-        assertEquals("Search 1 move", moveSearchHint(1))
-        val src = java.io.File("src/main/java/app/pokihelp/feature/teams/page/MovePicker.kt").readText()
-        assertTrue("moveSearchHint(pool)" in src && "filterMoves(moves, filters, ctx).size" in src)
+    @Test fun sortsByMostUsedPowerAndName() {
+        val moves = listOf(m("protect"), m("flareblitz"), m("fakeout"), m("knockoff"), m("uturn"))
+        val u = usage("fakeout" to 0.98, "flareblitz" to 0.95, "protect" to 0.4)
+        // Most used: share first, highest first; the moves without a share follow by name.
+        assertEquals(listOf("fakeout", "flareblitz", "protect", "knockoff", "uturn"), sortMoves(moves, MoveSort.USAGE, u).map { it.id })
+        // Power: attacks by power, highest first (ties by name); status moves last.
+        assertEquals(listOf("flareblitz", "uturn", "knockoff", "fakeout", "protect"), sortMoves(moves, MoveSort.POWER, u).map { it.id })
+        assertEquals(listOf("fakeout", "flareblitz", "knockoff", "protect", "uturn"), sortMoves(moves, MoveSort.NAME, null).map { it.id })
+        assertEquals(listOf("Most used", "Power", "Name"), MoveSort.entries.map { it.label })
+        assertEquals(listOf(MoveSort.POWER, MoveSort.NAME), moveSorts(null)) // no numbers: no Most used chip
+        assertEquals(MoveSort.entries, moveSorts(u))
     }
 
-    @Test fun theOpenRowSaysWhatTheMoveIs() {
-        assertTrue(moveWhat(m("fakeout"), doubles = true).startsWith("Fake Out"))
-        assertEquals("Protect", moveWhat(m("protect"), doubles = true))
-        assertTrue(moveWhat(m("earthquake"), doubles = true).contains("Hits both foes and your partner"))
-        assertFalse(moveWhat(m("earthquake"), doubles = false).contains("partner"))
+    @Test fun mostUsedReadsLiveSetsFirstAndSmogonWithoutThem() {
+        val slot = TeamSlot("incineroar")
+        val smogon = app.pokihelp.core.data.meta.parseUsageFile(java.io.File("src/main/assets/meta/usage.json").readText())
+        val liveMon = app.pokihelp.core.data.meta.UsageMon(
+            "incineroar", 1, 0.5, abilities = emptyList(), items = emptyList(), spreads = emptyList(), teammates = emptyList(),
+            moves = listOf(app.pokihelp.core.data.meta.Share("throatchop", 0.97), app.pokihelp.core.data.meta.Share("fakeout", 0.5)),
+        )
+        val ladder = app.pokihelp.core.data.meta.MetaFixtures.format(liveMon)
+        val best = app.pokihelp.core.data.meta.BestUsage(ladder, app.pokihelp.core.data.meta.BATTLE_DATA_NAME, "2026-12-22", app.pokihelp.core.data.meta.BATTLE_DATA_SITE)
+        val live = pickerUsage(app.pokihelp.feature.teams.mostUsedFor(slot, best, smogon, true, data))!!
+        assertTrue(live.live)
+        val moves = learnableMoves(data, sp("incineroar"))
+        assertEquals(listOf("throatchop", "fakeout"), sortMoves(moves, MoveSort.USAGE, live).take(2).map { it.id }) // the live shares, not Smogon's
+        val fallback = pickerUsage(app.pokihelp.feature.teams.mostUsedFor(slot, best = null, usage = smogon, doubles = true, data = data))!!
+        assertFalse(fallback.live)
+        val top = fallback.moves.maxBy { it.second }.first.id
+        assertEquals(top, sortMoves(moves, MoveSort.USAGE, fallback).first().id)
+    }
+
+    @Test fun eachFilterSectionNarrowsTheList() {
+        val inc = sp("incineroar")
+        val c = ctx(inc, "intimidate", List(4) { null }, 0)
+        val moves = learnableMoves(data, inc)
+        fun ids(f: MoveFilters, doubles: Boolean = true) = filterMoves(moves, f, c, doubles).map { it.id }.toSet()
+        assertTrue(ids(MoveFilters(category = "Status")).let { "protect" in it && "fakeout" !in it })
+        assertTrue(ids(MoveFilters(category = "Physical")).all { m(it).category == "Physical" })
+        // Target: Protect is Self or ally, Fake Out one foe, Heat Wave both foes in Doubles and one foe in Singles.
+        assertTrue("protect" in ids(MoveFilters(target = MoveTarget.SELF_OR_ALLY)))
+        assertTrue("fakeout" in ids(MoveFilters(target = MoveTarget.ONE_FOE)))
+        assertTrue("heatwave" in ids(MoveFilters(target = MoveTarget.BOTH_FOES)))
+        assertTrue("heatwave" in ids(MoveFilters(target = MoveTarget.ONE_FOE), doubles = false))
+        assertTrue(ids(MoveFilters(types = setOf("Fire", "Dark"))).all { m(it).type in setOf("Fire", "Dark") })
+        assertTrue(ids(MoveFilters(types = setOf("Fire", "Dark"))).containsAll(setOf("flareblitz", "darkestlariat")))
+        // More: Same type (STAB) is the Pokémon's own type, attacks only; Priority is a damaging move that goes first.
+        assertEquals(setOf("Fire", "Dark"), ids(MoveFilters(marks = setOf(MoveMark.STAB))).map { m(it).type }.toSet())
+        assertTrue(ids(MoveFilters(marks = setOf(MoveMark.STAB))).none { m(it).category == "Status" })
+        assertTrue("fakeout" in ids(MoveFilters(marks = setOf(MoveMark.PRIORITY))) && "protect" !in ids(MoveFilters(marks = setOf(MoveMark.PRIORITY))))
+    }
+
+    @Test fun tagsComeFromTheDataAndSpreadFromTheTarget() {
+        val inc = sp("incineroar")
+        val c = ctx(inc, "intimidate", List(4) { null }, 0)
+        val moves = learnableMoves(data, inc)
+        assertTrue(filterMoves(moves, MoveFilters(tag = MoveTag.CONTACT), c).all { it.has("contact") })
+        assertTrue("fakeout" in filterMoves(moves, MoveFilters(tag = MoveTag.CONTACT), c).map { it.id })
+        assertEquals(setOf("allAdjacentFoes", "allAdjacent"), filterMoves(moves, MoveFilters(tag = MoveTag.SPREAD), c).map { it.target }.toSet())
+        assertTrue(MoveTag.BALL_BOMB.holds(m("shadowball")) && !MoveTag.BALL_BOMB.holds(m("thunderbolt")))
+        assertTrue(MoveTag.WIND.holds(m("heatwave")) && MoveTag.SLICING.holds(m("leafblade")) && MoveTag.SOUND.holds(m("hypervoice")))
+        assertFalse(MoveTag.SPREAD.holds(m("heatwave"), doubles = false))
+        // The drop-down offers only tags this Pokémon has a move for; Singles never offers Spread.
+        assertTrue(MoveTag.PUNCH in availableTags(moves))
+        assertFalse(MoveTag.PUNCH in availableTags(learnableMoves(data, claw)))
+        assertFalse(MoveTag.SPREAD in availableTags(moves, doubles = false))
+        assertEquals("Any tag", tagChipLabel(null)); assertEquals("Ball and Bomb", tagChipLabel(MoveTag.BALL_BOMB))
+    }
+
+    @Test fun sectionsCombineAndCanEmptyTheList() {
+        val inc = sp("incineroar")
+        val c = ctx(inc, "intimidate", List(4) { null }, 0)
+        val moves = learnableMoves(data, inc)
+        val f = MoveFilters(category = "Physical", types = setOf("Dark"), marks = setOf(MoveMark.STAB), tag = MoveTag.CONTACT)
+        val found = filterMoves(moves, f, c)
+        assertTrue(found.isNotEmpty() && found.all { it.category == "Physical" && it.type == "Dark" && it.has("contact") })
+        assertEquals(4, f.count)
+        assertEquals(6, f.copy(types = setOf("Dark", "Fire"), target = MoveTarget.ONE_FOE).count)
+        assertTrue(filterMoves(moves, MoveFilters(category = "Status", tag = MoveTag.PUNCH), c).isEmpty())
+        assertEquals("No move matches these filters", noMatchText("move", filtered = true))
+        assertEquals("No move matches", noMatchText("move", filtered = false))
+    }
+
+    @Test fun targetsMapToOurOwnWords() {
+        assertEquals(MoveTarget.ONE_FOE, moveTarget("normal")); assertEquals(MoveTarget.ONE_FOE, moveTarget("any")); assertEquals(MoveTarget.ONE_FOE, moveTarget("scripted"))
+        assertEquals(MoveTarget.BOTH_FOES, moveTarget("allAdjacent")); assertEquals(MoveTarget.ONE_FOE, moveTarget("allAdjacentFoes", doubles = false))
+        assertEquals(MoveTarget.SELF_OR_ALLY, moveTarget("adjacentAlly")); assertEquals(MoveTarget.FIELD, moveTarget("allySide")); assertEquals(MoveTarget.FIELD, moveTarget("all"))
+        assertEquals(listOf("One foe", "Self or ally", "Field"), moveTargets(doubles = false).map { it.label })
+        assertEquals("Both foes + ally", targetWord("allAdjacent")); assertEquals("Foe's side", targetWord("foeSide"))
+    }
+
+    @Test fun theMetaLineAndTheSpokenRow() {
+        assertEquals("Physical · Priority +3 · 40 BP · 100% · 10 PP · One foe", moveMeta(m("fakeout")))
+        assertEquals("Status · Priority +4 · ${m("protect").pp} PP · Self", moveMeta(m("protect")))
+        assertEquals("Special · 95 BP · 90% · 10 PP · Both foes", moveMeta(m("heatwave")))
+        assertEquals("Special · 95 BP · 90% · 10 PP · One foe", moveMeta(m("heatwave"), doubles = false))
+        assertTrue(moveMeta(m("aerialace")).contains("Never misses"))
+        val c = ctx(sp("incineroar"), "intimidate", listOf(null, "flareblitz", null, null), 0, usage = usage("fakeout" to 0.9))
+        val spoken = moveRowSpoken(m("fakeout"), moveMarks(m("fakeout"), c))
+        assertTrue(spoken, spoken.startsWith("Fake Out, Normal, Physical, priority +3, power 40, accuracy 100%, 10 PP, one foe. "))
+        assertTrue(spoken, "90% of its sets" in spoken && spoken.endsWith("."))
+        assertTrue(moveRowSpoken(m("flareblitz"), moveMarks(m("flareblitz"), c.copy(place = 3))).contains("In move 2"))
+    }
+
+    @Test fun countAndFilterButtonWords() {
+        assertEquals("52 moves", moveCountText(52)); assertEquals("1 move", moveCountText(1)); assertEquals("0 moves", moveCountText(0))
+        assertEquals("Filters", moveFiltersLabel(0)); assertEquals("Filters · 2", moveFiltersLabel(2))
+        assertEquals(listOf("Fire", "Dark"), typesIn(listOf(m("knockoff"), m("flareblitz"), m("throatchop"))))
     }
 }
