@@ -5,6 +5,9 @@ import app.pokihelp.feature.teams.page.NATURE_ARROW_DP
 import app.pokihelp.feature.teams.page.NATURE_ARROW_GAP_DP
 import app.pokihelp.feature.teams.page.NATURE_GAP_DP
 import app.pokihelp.feature.teams.page.filtersLabel
+import app.pokihelp.feature.teams.page.MegaToggle
+import app.pokihelp.feature.teams.page.megaMenuRow
+import app.pokihelp.feature.teams.page.shinyMenuLabel
 import app.pokihelp.feature.teams.page.natureChangeDp
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -85,6 +88,22 @@ class CalcSlotWave3Test {
         assertFalse("Modifier.border(3.dp" in sw)
         assertFalse("SideTag(" in sw)
         assertEquals("Editing", SIDE_EDITING)
+        // Follow-up: the other tile says "Tap to edit" under its name, one line in the body face; the open one says nothing.
+        assertEquals("Tap to edit", SIDE_HINT)
+        assertTrue("if (!selected) FitText(SIDE_HINT, MaterialTheme.pokiType.body, color = hintInk)" in sw)
+    }
+
+    // Follow-up: scrolled, the slot editor's ⋯ menu starts with Mega (when it has one) and Shiny.
+    @Test fun theCompactHeadersTogglesAreInTheMenu() {
+        val stone = { id: String -> if (id == "garchompite") "Garchompite" else "Garchompite Z" }
+        assertEquals("Mega Evolve" to "Gives it Garchompite", megaMenuRow(MegaToggle(false, listOf("garchompite")), "garchompite", stone))
+        assertEquals("Mega Evolve" to "Choose a Mega Stone", megaMenuRow(MegaToggle(false, listOf("garchompite", "garchompitez")), "garchompite", stone))
+        assertEquals("Undo Mega Evolution" to "Takes off Garchompite Z", megaMenuRow(MegaToggle(true, listOf("garchompite", "garchompitez")), "garchompitez", stone))
+        assertEquals("Turn shiny on", shinyMenuLabel(false))
+        assertEquals("Turn shiny off", shinyMenuLabel(true))
+        val sheet = src("feature/teams/page/PokemonSheet.kt")
+        assertTrue("(if (compact && own) headerToggleActions(view, stoneName" in sheet)
+        assertTrue("Picker.MEGA -> ActionSheet(\"Which Mega?\"" in sheet)
     }
 
     // Item 10: the expanded header's actions are one scrolling row of chips; the compact row keeps only Undo and More.
