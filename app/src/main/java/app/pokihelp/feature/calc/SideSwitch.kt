@@ -161,7 +161,7 @@ internal fun SideSwitch(
         }
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight().then(crossing(true)))
-            SwapButton(state.canSwap) { cross.armed = true; onSwap() }
+            SideSwapButton(state.canSwap) { cross.armed = true; onSwap() }
             SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight().then(crossing(false)))
         }
     }
@@ -169,7 +169,7 @@ internal fun SideSwitch(
 
 /** B14: a sideways ⇄ (the swap glyph turned a quarter) over the word "Swap", in the 48dp column between the tiles. */
 @Composable
-private fun SwapButton(enabled: Boolean, onSwap: () -> Unit) {
+private fun SideSwapButton(enabled: Boolean, onSwap: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val ink = if (enabled) c.onSurface else c.onSurface.copy(alpha = 0.38f)
     Column(
