@@ -3,7 +3,8 @@ package app.pokihelp.feature.calc
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.border
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.components.SelectedNotch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -189,26 +190,6 @@ private fun SideSwapButton(enabled: Boolean, onSwap: () -> Unit) {
     }
 }
 
-/** A7: the tag on a side tile's top edge: "Editing" (ink, cream words) on the open side, "Tap to edit" (quiet) on the other. */
-internal fun sideTagText(selected: Boolean): String = if (selected) "Editing" else "Tap to edit"
-
-/** Half the tag's height: the tile starts this far down so the tag sits on its top border, inside the switch's own bounds. */
-private val TAG_HALF = 8.dp
-
-@Composable
-private fun SideTag(selected: Boolean, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
-    val fill = if (selected) c.onSurface else MaterialTheme.pokiColors.raisedFill
-    val ink = if (selected) c.surface else c.onSurfaceVariant
-    Box(
-        modifier.heightIn(min = TAG_HALF * 2).pixelSurface(PixelShapes.c2, fill, borderColor = if (selected) c.onSurface else c.outline)
-            .padding(horizontal = 6.dp).clearAndSetSemantics { },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(sideTagText(selected), style = MaterialTheme.pokiType.caption, color = ink, maxLines = 1, softWrap = false)
-    }
-}
-
 @Composable
 private fun SideTile(
     side: CalcSide, state: CalcUiState, selected: Boolean, sprite: Dp, stacked: Boolean, onSelect: (CalcSide) -> Unit, onChangePokemon: (CalcSide) -> Unit,
@@ -226,24 +207,28 @@ private fun SideTile(
     // The Pro rows are denser: the tile follows the density's row minimum there, else the design's 60dp.
     val dense = LocalDenseTokens.current.rowMin
     val minHeight = if (dense < 48.dp) dense else 60.dp
-    // A7: both tiles stay fully opaque on the same fill; the open one has a 3dp ink border and the "Editing" tag on its top edge,
-    // the other "Tap to edit". The tag hangs over the tile's top border, so the tile starts half a tag down.
+    // Wave 3 (items 9, 17a): the open side wears the app's one selection look, the ink fill with the corner notch (cream by night),
+    // like a segmented control; the other stays on the raised fill. No tags on the border any more, so nothing can collide with
+    // the eyebrow at large text; TalkBack still says "Editing" for the open side.
+    val pick = MaterialTheme.selection
     Box(modifier) {
     PixelSurface(
-        Modifier.fillMaxSize().padding(top = TAG_HALF).heightIn(min = minHeight)
-            .then(if (selected) Modifier.border(3.dp, c.onSurface, PixelShapes.c6) else Modifier)
+        Modifier.fillMaxSize().heightIn(min = minHeight)
             .semantics {
                 // The open tile is a Button whose state says "Editing"; a selected flag on a Button would read as "checked".
                 if (!selected) this.selected = false else stateDescription = SIDE_EDITING
                 onClick(label) { tap(); true }
             },
-        shape = PixelShapes.c6, color = MaterialTheme.pokiColors.raisedFill,
+        shape = PixelShapes.c6, color = if (selected) pick.fill else MaterialTheme.pokiColors.raisedFill,
+        contentColor = if (selected) pick.content else c.onSurface,
         // A selected Tab exposes no click to TalkBack, so the open side is a Button: its tap changes the Pokémon.
-        border = c.outline, onClick = tap, role = if (selected) Role.Button else Role.Tab,
+        border = if (selected) pick.fill else c.outline, onClick = tap, role = if (selected) Role.Button else Role.Tab,
     ) {
+        if (selected) SelectedNotch(pick.notch)
         // Eyebrow and name keep one line each: the name shrinks to the caption size, then ends in "…" (the tile says it in full).
+        val eyebrowInk = if (selected) pick.content.copy(alpha = 0.8f) else c.onSurfaceVariant
         val eyebrow: @Composable (Modifier) -> Unit = { m ->
-            Text(if (attacker) "ATTACKER" else "DEFENDER", m, style = MaterialTheme.pokiType.eyebrow, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            Text(if (attacker) "ATTACKER" else "DEFENDER", m, style = MaterialTheme.pokiType.eyebrow, color = eyebrowInk, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
         val shownName: @Composable (Modifier) -> Unit = { m -> FitText(name, MaterialTheme.pokiType.body, m, fontWeight = FontWeight.SemiBold) }
         val spriteSlot: @Composable () -> Unit = {
@@ -268,8 +253,7 @@ private fun SideTile(
             }
             if (selected) PixelIcon(PixelIcons.chevronDown, null)
         }
-        // The open side is the ink border and the tag now, not a gold bar: gold stays with the one main action (A1).
+        // The open side is the selection ink, not a gold bar: gold stays with the one main action (A1).
     }
-    SideTag(selected, Modifier.align(Alignment.TopEnd).padding(end = 8.dp))
     }
 }

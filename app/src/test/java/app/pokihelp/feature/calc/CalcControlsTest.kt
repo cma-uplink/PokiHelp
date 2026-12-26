@@ -74,9 +74,7 @@ class CalcControlsTest {
 
     @Test fun theOneTargetSwitchSaysWhatItDoes() = assertEquals("Only one target (full damage)", ONE_TARGET_LABEL)
 
-    @Test fun theSideTagsSayWhichCardIsBeingEdited() {
-        assertEquals("Editing", sideTagText(selected = true)); assertEquals("Tap to edit", sideTagText(selected = false))
-    }
+    @Test fun theOpenSideIsSaidAsEditing() = assertEquals("Editing", SIDE_EDITING)
 
 
 
