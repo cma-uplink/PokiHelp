@@ -64,6 +64,8 @@ private val TRIM_GOLD = 2.dp
 private val TRIM_DARK = 1.dp
 /** The lighter upper half of the bar runs down to here. */
 private val TOP_HALF = 32.dp
+/** The rail's content edge: one ink rule (wave 3 item 9). */
+private val RAIL_RULE = 1.dp
 /** Keys start this far below the bar's top edge. */
 private val KEY_TOP = 5.dp
 private val ICON = 32.dp
@@ -90,7 +92,7 @@ internal fun navKeyHeightDp(labelLineDp: Float): Float = 32f + 3f + 1f + 3f + la
 
 enum class HorizontalEdge { Left, Right }
 
-/** The rail edge that touches the content, where the gold trim sits: right in left-to-right, left in right-to-left. */
+/** The rail edge that touches the content, where its ink rule sits: right in left-to-right, left in right-to-left. */
 internal fun railTrimEdge(rtl: Boolean): HorizontalEdge = if (rtl) HorizontalEdge.Left else HorizontalEdge.Right
 
 @Composable
@@ -141,28 +143,29 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
     }
 }
 
-/** Side rail for Medium/Expanded widths (Q7): the same keys and colours, with the gold trim on the edge that touches the content. */
+/**
+ * Side rail for Medium/Expanded widths (Q7): the same keys and colours. Wave 3 item 9: the edge that touches the content is a
+ * 1dp rule in the outline ink, not gold, since gold is kept for the one primary action.
+ */
 @Composable
 fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val labels = labelSizes(items)
+    val rule = MaterialTheme.colorScheme.outline
     val labelWidth = with(density) { labels.maxOf { it.width }.toDp() }
     Box(
         modifier.fillMaxHeight()
             // The rail starts below the status bar so its icons stay on the page background; it still runs under the nav bar.
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
             .drawBehind {
-                val gold = round(TRIM_GOLD.toPx()); val dark = round(TRIM_DARK.toPx())
+                val w = round(RAIL_RULE.toPx()).coerceAtLeast(1f)
                 val right = railTrimEdge(layoutDirection == LayoutDirection.Rtl) == HorizontalEdge.Right
-                // x measured from the content edge, so the gold strip is outermost and the dark one inside it.
-                fun strip(fromEdge: Float, w: Float, c: Color) = drawRect(c, Offset(if (right) size.width - fromEdge - w else fromEdge, 0f), Size(w, size.height))
                 drawRect(n.navBottom)
-                strip(0f, gold, n.navTrim)
-                strip(gold, dark, n.navTrimDark)
+                drawRect(rule, Offset(if (right) size.width - w else 0f, 0f), Size(w, size.height))
             }
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Start))
-            .padding(end = TRIM_GOLD + TRIM_DARK)
+            .padding(end = RAIL_RULE)
             .width(maxOf(80.dp, labelWidth + 16.dp)),
     ) {
         Column(
