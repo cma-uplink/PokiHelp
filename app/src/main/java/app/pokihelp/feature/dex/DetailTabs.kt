@@ -170,7 +170,7 @@ internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String,
                 if (shown.isEmpty()) Text("Every type hits $name for ×1.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
                 shown.forEach { (m, types) -> MatchupRow(m, types, symbols) } // each row ends in its own divider
             }
-            // Item 21: who in the meta it hits hard (the default) or who hits it hard (usage ranks only), then the counter finder.
+            // Item 21: the meta Pokémon it is strong against (the default) or threatened by (usage ranks only), then the counter finder.
             if (attackers != null || targets != null) MetaMatchupSection(attackers, targets, name)
             PixelButton(
                 "Find counters", onOpenCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
@@ -189,57 +189,69 @@ internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String,
 /** B12: the groups that have a type in them; an empty multiplier row says nothing the "?" doesn't. */
 internal fun visibleMatchups(groups: List<Pair<Double, List<String>>>): List<Pair<Double, List<String>>> = groups.filter { it.second.isNotEmpty() }
 
-/** Item 21: the two views of the meta section, "It hits" (the default: who this Pokémon hits hard) and "Hits it". */
-internal val META_VIEWS = listOf("It hits", "Hits it")
+/** Item 21: the two views of the meta section, "Strong against" (the default: who this Pokémon is super effective against) and "Threatened by". */
+internal val META_VIEWS = listOf("Strong against", "Threatened by")
 
-/** Item 21: the view the meta section opens on: the meta Pokémon this one hits super-effectively. */
-internal const val META_VIEW_IT_HITS = 0
+/** Item 21: the view the meta section opens on: the meta Pokémon this one is super effective against. */
+internal const val META_VIEW_STRONG_AGAINST = 0
 
-/** Item 21: the section title follows the switch. */
-internal fun metaSectionTitle(view: Int): String = if (view == META_VIEW_IT_HITS) "Top meta targets" else "Top meta attackers"
+/** Item 21: one title for both views ("TOP META POKÉMON" in caps); the switch says which list it is. */
+internal const val META_SECTION_TITLE = "Top meta Pokémon"
 
-/** Item 21: "It hits" with no target in the top of the list; no button, the counter finder stays under the section. */
-internal const val NO_META_TARGETS = "Doesn't hit any top meta Pokémon super-effectively"
+/** Item 21: "Strong against" with no target in the top of the list; no button, the counter finder stays under the section. */
+internal const val NO_META_TARGETS = "Not super effective against any top meta Pokémon"
 
-/** Item 21: the "?" beside "Top meta targets": what counts, the ability rule and where the ranks come from. */
+/** Item 21: "Threatened by" with no attacker in the top of the list. */
+internal fun noMetaAttackers(name: String): String = "No top meta Pokémon has a type that is super effective against $name"
+
+/** Item 21: the "?" in the "Strong against" view: what counts, the ability rule and where the ranks come from. */
 internal fun metaTargetsHelp(name: String, source: String): HelpTopic = HelpTopic(
-    "Top meta targets",
+    "Strong against",
     listOf(
-        "Most used Pokémon that $name hits super-effectively with its own types and the attacking moves at least a quarter of its sets run. Its own types only when there are no set numbers.",
-        "Each target's usual ability counts: no Ground into Levitate, Water into Water Absorb, Fire into Flash Fire and the like.",
-        "Tap a row to see the moves that do it.",
+        "The most used Pokémon that $name is super effective against, in usage rank order.",
+        "It counts $name's own types and the attacking moves in at least a quarter of its sets. Without set data, only its own types count.",
+        "Each target's usual ability is respected: a Ground move doesn't count against Levitate, nor Water against Water Absorb or Fire against Flash Fire.",
+        "Tap a row to see the moves.",
         "Ranks: $source.",
     ),
 )
 
-/** Item 21: the "?" beside "Top meta attackers" (the line that used to sit open under the title) and where the ranks come from. */
+/** Item 21: the "?" in the "Threatened by" view and where the ranks come from. */
 internal fun metaAttackersHelp(name: String, source: String): HelpTopic = HelpTopic(
-    "Top meta attackers",
-    listOf("Most used Pokémon with a type of their own that hits $name super-effectively.", "Ranks: $source."),
+    "Threatened by",
+    listOf("The most used Pokémon with a type of their own that is super effective against $name, in usage rank order.", "Ranks: $source."),
 )
 
+/** Item 21: what TalkBack reads for a "Strong against" row: "Rillaboom, usage rank 1, Charizard is super effective with Heat Wave (Fire) and Flying". */
+internal fun metaTargetSpoken(t: MetaTarget, name: String): String =
+    "${t.name}, usage rank ${t.rank}, $name is super effective with " + t.hits.joinToString(" and ") { h -> h.move?.let { "$it (${h.type})" } ?: h.type }
+
+/** Item 21: what TalkBack reads for a "Threatened by" row: "Primarina, usage rank 5, super effective on Charizard with Water". */
+internal fun metaAttackerSpoken(a: MetaAttacker, name: String): String =
+    "${a.name}, usage rank ${a.rank}, super effective on $name with ${a.hits.joinToString(" and ")}"
+
 /**
- * Item 21: the meta section under "Damage taken": the "It hits" | "Hits it" switch (the standard segmented control, ink fill and
- * notch), then the list it picks under a title that follows it, with its explanation behind the title's "?".
+ * Item 21: the meta section under "Damage taken": the "Strong against" | "Threatened by" switch (the standard segmented control,
+ * ink fill and notch), then the list it picks under "Top meta Pokémon", with its explanation behind the title's "?".
  */
 @Composable
 private fun MetaMatchupSection(attackers: MetaAttackers?, targets: MetaTargets?, name: String) {
-    var view by rememberSaveable { mutableIntStateOf(META_VIEW_IT_HITS) }
-    val itHits = view == META_VIEW_IT_HITS
+    var view by rememberSaveable { mutableIntStateOf(META_VIEW_STRONG_AGAINST) }
+    val strong = view == META_VIEW_STRONG_AGAINST
     val source = (targets?.label ?: attackers?.label).orEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         SegmentedControl(
             META_VIEWS, view, { view = it }, Modifier.fillMaxWidth(),
-            contentDescriptions = listOf("Meta Pokémon $name hits super-effectively", "Meta Pokémon that hit $name super-effectively"),
+            contentDescriptions = listOf("Top meta Pokémon $name is strong against", "Top meta Pokémon $name is threatened by"),
         )
         Column {
-            SectionLabel(metaSectionTitle(view)) { HelpButton(if (itHits) metaTargetsHelp(name, source) else metaAttackersHelp(name, source), boxed = false) }
-            if (itHits) MetaTargetRows(targets?.list.orEmpty(), name) else MetaAttackerRows(attackers?.list.orEmpty())
+            SectionLabel(META_SECTION_TITLE) { HelpButton(if (strong) metaTargetsHelp(name, source) else metaAttackersHelp(name, source), boxed = false) }
+            if (strong) MetaTargetRows(targets?.list.orEmpty(), name) else MetaAttackerRows(attackers?.list.orEmpty(), name)
         }
     }
 }
 
-/** Item 21 "It hits": rank, sprite, name and the types that hit for ×2 or more; a tap shows the moves behind them. Ranks only, never a share. */
+/** Item 21 "Strong against": rank, sprite, name and the types that are super effective; a tap shows the moves behind them. Ranks only, never a share. */
 @Composable
 private fun MetaTargetRows(targets: List<MetaTarget>, name: String) {
     val t = MaterialTheme.pokiType
@@ -248,7 +260,7 @@ private fun MetaTargetRows(targets: List<MetaTarget>, name: String) {
     targets.forEach { tg ->
         val moves = tg.hits.mapNotNull { it.move }
         var open by rememberSaveable(tg.id) { mutableStateOf(false) }
-        val spoken = "${tg.name}, usage rank ${tg.rank}, $name hits it with " + tg.hits.joinToString(" and ") { h -> h.move?.let { "$it, ${h.type}" } ?: h.type }
+        val spoken = metaTargetSpoken(tg, name)
         Column(
             Modifier.fillMaxWidth()
                 .then(if (moves.isEmpty()) Modifier else Modifier.pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide the moves" else "Show the moves") { open = !open })
@@ -263,15 +275,12 @@ private fun MetaTargetRows(targets: List<MetaTarget>, name: String) {
     }
 }
 
-/** B12 "Hits it": rank, sprite, name and the types of its own that hit for ×2 or more. Ranks only, never a share. */
+/** B12 "Threatened by": rank, sprite, name and the types of its own that are super effective. Ranks only, never a share. */
 @Composable
-private fun MetaAttackerRows(attackers: List<MetaAttacker>) {
-    if (attackers.isEmpty()) Text("None of the most used Pokémon does.", Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
+private fun MetaAttackerRows(attackers: List<MetaAttacker>, name: String) {
+    if (attackers.isEmpty()) Text(noMetaAttackers(name), Modifier.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
     attackers.forEach { a ->
-        MetaRankRow(
-            a.rank, a.spriteId, a.type, a.name, a.hits,
-            Modifier.peekOnRow(a.spriteId).clearAndSetSemantics { contentDescription = "${a.name}, usage rank ${a.rank}, hits with ${a.hits.joinToString(" and ")}" },
-        )
+        MetaRankRow(a.rank, a.spriteId, a.type, a.name, a.hits, Modifier.peekOnRow(a.spriteId).clearAndSetSemantics { contentDescription = metaAttackerSpoken(a, name) })
         PixelDivider()
     }
 }

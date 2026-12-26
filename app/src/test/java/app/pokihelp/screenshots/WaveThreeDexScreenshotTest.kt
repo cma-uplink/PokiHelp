@@ -22,7 +22,7 @@ import app.pokihelp.feature.dex.PeekRank
 import app.pokihelp.feature.dex.matchupGroups
 import org.junit.Test
 
-/** Wave 3 items 21 and 23: the Matchups meta section ("It hits" first), the peek card's buttons, and Compare with side B empty. */
+/** Wave 3 items 21 and 23: the Matchups meta section ("Strong against" first), the peek card's buttons, and Compare with side B empty. */
 class WaveThreeDexScreenshotTest(look: Look) : ScreenshotTest(look) {
     private val data = RealData.data
 

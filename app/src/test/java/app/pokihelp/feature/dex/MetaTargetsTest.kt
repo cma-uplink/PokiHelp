@@ -11,7 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Wave 3 item 21: the Matchups tab's "It hits" view, the meta Pokémon this one hits super-effectively, and the switch's default. */
+/** Wave 3 item 21: the Matchups tab's "Strong against" view, the meta Pokémon this one is super effective against, and the switch's default. */
 class MetaTargetsTest {
     private val data = RealData.data
     private fun sp(id: String) = data.speciesById.getValue(id)
@@ -24,12 +24,18 @@ class MetaTargetsTest {
 
     private fun targets(meta: DetailMeta, id: String = "garchomp") = metaTargets(meta, sp(id), data, usageView(meta, sp(id), data))!!
 
-    @Test fun theSwitchOpensOnItHits() {
-        assertEquals(0, META_VIEW_IT_HITS)
-        assertEquals(listOf("It hits", "Hits it"), META_VIEWS)
-        assertEquals("It hits", META_VIEWS[META_VIEW_IT_HITS])
-        assertEquals("Top meta targets", metaSectionTitle(META_VIEW_IT_HITS))
-        assertEquals("Top meta attackers", metaSectionTitle(1))
+    @Test fun theSwitchOpensOnStrongAgainst() {
+        assertEquals(0, META_VIEW_STRONG_AGAINST)
+        assertEquals(listOf("Strong against", "Threatened by"), META_VIEWS)
+        assertEquals("Strong against", META_VIEWS[META_VIEW_STRONG_AGAINST])
+        assertEquals("Top meta Pokémon", META_SECTION_TITLE)
+        val target = MetaTarget("rillaboom", "Rillaboom", "rillaboom", "Grass", 1, listOf(MetaHit("Fire", "Heat Wave"), MetaHit("Flying")))
+        assertEquals("Rillaboom, usage rank 1, Charizard is super effective with Heat Wave (Fire) and Flying", metaTargetSpoken(target, "Charizard"))
+        val attacker = MetaAttacker("primarina", "Primarina", "primarina", "Water", 5, listOf("Water"))
+        assertEquals("Primarina, usage rank 5, super effective on Charizard with Water", metaAttackerSpoken(attacker, "Charizard"))
+        // Neither view's words are the old "It hits" / "Hits it".
+        val src = java.io.File("src/main/java/app/pokihelp/feature/dex/DetailTabs.kt").readText()
+        assertTrue("It hits" !in src && "Hits it" !in src)
         assertTrue(metaTargetsHelp("Garchomp", "Smogon").lines.last().contains("Smogon"))
     }
 
@@ -85,7 +91,7 @@ class MetaTargetsTest {
         // Dragonite's Dragon and Flying hit none of these for ×2 or more.
         val t = targets(meta(mon("kingambit", 1, 0.3), mon("corviknight", 2, 0.3), mon("dragonite", 3, 0.2)), "dragonite")
         assertTrue(t.list.isEmpty())
-        assertEquals("Doesn't hit any top meta Pokémon super-effectively", NO_META_TARGETS)
+        assertEquals("Not super effective against any top meta Pokémon", NO_META_TARGETS)
         assertNull(metaTargets(DetailMeta(), sp("garchomp"), data, null))
     }
 }
