@@ -82,7 +82,10 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.TeamCard
 import app.pokihelp.core.designsystem.components.TeamMember
+import app.pokihelp.feature.teams.share.NEEDS_A_POKEMON
 import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.feature.teams.share.TeamEditorWithShare
+import app.pokihelp.feature.teams.share.teamCodeToCopy
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.delay
@@ -140,6 +143,9 @@ fun TeamsScreen(
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var moving by rememberSaveable { mutableStateOf<String?>(null) }
     var renamingFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    var sharing by rememberSaveable { mutableStateOf<String?>(null) } // the team whose Share sheet (and picture or QR) is open
+    var shareMenu by rememberSaveable { mutableStateOf(false) }
+    var pictureNow by rememberSaveable { mutableStateOf(false) } // "Share picture": straight to the team card
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // One Undo at a time: a new snackbar replaces the old one instead of queueing behind its 10 seconds.
     fun showUndo(message: String, removed: RemovedTeam, kind: ResultKind = ResultKind.Neutral) {
@@ -181,16 +187,9 @@ fun TeamsScreen(
         onOpen = onOpenTeam,
         onRename = { renaming = it },
         onDuplicate = vm::duplicate,
-        // The team page's own Copy as Showdown text, offered on the card's long press too.
-        onExport = { id ->
-            list.firstOrNull { it.id == id }?.let { team ->
-                scope.launch {
-                    val text = formatShowdownTeam(team, data)
-                    if (text.isBlank()) snackbar.showResult("Add a Pokémon to export this team", ResultKind.Failure)
-                    else { copyText(clipboard, team.name, text); snackbar.showResult("Team copied as Showdown text", ResultKind.Success) }
-                }
-            }
-        },
+        // The team page's own Share sheet (copy text or code, share text, picture or QR), offered on the card's long press too.
+        onShare = { id -> sharing = id; shareMenu = true },
+        onSharePicture = { id -> sharing = id; pictureNow = true },
         onDelete = { id -> vm.delete(id) { showUndo("Deleted ${it.team.name.ifBlank { "team" }}", it) } },
         modifier = modifier,
         onMove = { moving = it },
@@ -216,6 +215,29 @@ fun TeamsScreen(
     renamingFolder?.let { f -> FolderNameSheet(f, { vm.renameFolder(f, it); renamingFolder = null }, { renamingFolder = null }) }
     renaming?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         RenameSheet(team.name, { vm.rename(team.id, it); renaming = null }, { renaming = null })
+    }
+    // The owner (2026-12-26): Share from the long press, the same choices as the team page's Share.
+    sharing?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
+        val say: (String) -> Unit = { m -> scope.launch { snackbar.showSnackbar(m) } }
+        TeamEditorWithShare(team, data, say) { onShareImage, onShowQr ->
+            if (pictureNow) LaunchedEffect(team.id) { pictureNow = false; onShareImage() }
+            if (shareMenu) ActionSheet("Share ${team.name.ifBlank { "team" }}", shareActions(
+                onCopy = {
+                    scope.launch {
+                        val text = formatShowdownTeam(team, data)
+                        if (text.isBlank()) say(NEEDS_A_POKEMON) else { copyText(clipboard, team.name, text); say("Team copied as Showdown text") }
+                    }
+                },
+                onCopyCode = {
+                    scope.launch {
+                        val code = teamCodeToCopy(team, data) ?: return@launch say(NEEDS_A_POKEMON)
+                        copyText(clipboard, team.name, code)
+                        say("Team code copied")
+                    }
+                },
+                onShareText = { shareShowdownText(context, team, data, say) }, onShareImage = onShareImage, onShowQr = onShowQr,
+            )) { shareMenu = false }
+        }
     }
     imported?.let { i -> ImportNotesSheet(i.notes, { vm.dismissImported(); onOpenTeam(i.id) }, vm::dismissImported) }
 }
@@ -248,7 +270,8 @@ fun TeamsContent(
     onOpenCollection: (() -> Unit)? = null,
     onOpenBestSix: (() -> Unit)? = null,
     grid: LazyGridState = rememberLazyGridState(),
-    onExport: (String) -> Unit = {},
+    onShare: (String) -> Unit = {},
+    onSharePicture: (String) -> Unit = {},
 ) {
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
@@ -274,10 +297,11 @@ fun TeamsContent(
     MoreInTopBar(MoreAction("More: " + menu.joinToString { it.label }) { more = true }) // the header's More; the same sheet opens
     if (more) ActionSheet("More", menu) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
-        // UI wave B18: Duplicate, Export and Delete (with Undo) lead the long press; Rename and Move stay.
+        // UI wave B18: Duplicate, Share and Delete (with Undo) lead the long press; Rename and Move stay (Share replaced Export, 2026-12-26).
         ActionSheet(t.name, listOf(
             SheetAction("Duplicate", PixelIcons.copy) { onDuplicate(t.id) },
-            SheetAction("Export", ShareIcons.share, "Copy as Showdown text") { onExport(t.id) },
+            SheetAction("Share picture", ShareIcons.image, "The team card in ${AppIdentity.APP_NAME}'s style") { onSharePicture(t.id) },
+            SheetAction("Share", ShareIcons.share, "Text, team code or QR code") { onShare(t.id) },
             SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
             SheetAction("Move to folder", ShareIcons.folder) { onMove(t.id) },
             SheetAction("Delete", PixelIcons.cross, "You can undo it right after.", null, destructive = true) { onDelete(t.id) },
