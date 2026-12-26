@@ -1,7 +1,9 @@
 package app.pokihelp.feature.firstrun
 
 import org.junit.Assert.assertEquals
+import app.pokihelp.core.designsystem.TourSpot
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,5 +53,54 @@ class TourLogicTest {
         val settings = java.io.File("src/main/java/app/pokihelp/feature/settings/SettingsScreen.kt").readText()
         assertTrue("SHOW_TOUR_AGAIN" in settings)
         assertTrue("prefs.setTourSeen(false)" in java.io.File("src/main/java/app/pokihelp/feature/settings/SettingsViewModel.kt").readText())
+    }
+
+    /** Wave 3 item 15: each card points at its own spot (Best 6 on Home, the Teams tab, the Calc tab). */
+    @Test fun eachCardHasItsSpot() {
+        assertEquals(listOf(TourSpot.BestSix, TourSpot.Teams, TourSpot.Calc), TOUR_CARDS.map { it.spot })
+        // The nav bar and rail mark their Teams and Calc keys; Home's first-team card marks its Best 6 button.
+        assertEquals(TourSpot.Teams, app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Teams))
+        assertEquals(TourSpot.Calc, app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Calc))
+        assertNull(app.pokihelp.core.designsystem.components.navTourSpot(app.pokihelp.core.designsystem.art.IconMeaning.Home))
+        assertTrue("TourSpot.BestSix" in java.io.File("src/main/java/app/pokihelp/feature/home/HomeCards.kt").readText())
+    }
+
+    // A 360 x 800 phone, 24 px status bar and 48 px nav bar; a 300 x 200 card.
+    private fun place(hole: IntArray?) = tourPlacement(hole, 360, 800, safeTop = 24, safeBottom = 752, cardW = 300, cardH = 200, gap = 0, margin = 24)
+
+    @Test fun noTargetCentresTheCard() {
+        val p = place(null)
+        assertEquals(30, p.cardX)
+        assertEquals(24 + (728 - 200) / 2, p.cardY)
+        assertNull(p.pointerX)
+    }
+
+    @Test fun aTargetHighUpGetsTheCardBelowIt() {
+        val p = place(intArrayOf(20, 100, 180, 148)) // Home's Best 6 button
+        assertTrue(p.below)
+        assertEquals(148, p.cardY)
+        assertEquals(100, p.pointerX) // the button's centre
+        assertEquals(24, p.cardX) // centred on the button, kept the margin from the left
+    }
+
+    @Test fun aNavTabGetsTheCardAboveIt() {
+        val p = place(intArrayOf(144, 690, 216, 752)) // the Calc tab, middle of the bar
+        assertFalse(p.below)
+        assertEquals(690 - 200, p.cardY)
+        assertEquals(180, p.pointerX)
+        assertEquals(30, p.cardX)
+    }
+
+    @Test fun thePointerStaysOnTheCard() {
+        val p = place(intArrayOf(330, 690, 360, 752)) // a tab at the far end
+        assertEquals(36, p.cardX) // pushed in from the right edge
+        assertEquals(36 + 300 - 24, p.pointerX)
+    }
+
+    @Test fun noRoomEitherSidePicksTheLarger() {
+        // 300 px above and 200 below, neither fits 320: the larger side, clamped to the top.
+        val p = tourPlacement(intArrayOf(0, 300, 100, 400), 360, 600, 0, 600, 300, 320, 0, 24)
+        assertFalse(p.below)
+        assertEquals(0, p.cardY)
     }
 }

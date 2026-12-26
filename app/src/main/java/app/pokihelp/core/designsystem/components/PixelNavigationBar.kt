@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.SafeBarsInsets
+import app.pokihelp.core.designsystem.TourSpot
+import app.pokihelp.core.designsystem.tourSpot
 import app.pokihelp.core.designsystem.navBarIsLight
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelImage
@@ -62,10 +64,10 @@ private val BAR_HEIGHT = 64.dp
 /** From the top: 2dp gold trim, 1dp dark trim. */
 private val TRIM_GOLD = 2.dp
 private val TRIM_DARK = 1.dp
-/** The lighter upper half of the bar runs down to here. */
-private val TOP_HALF = 32.dp
 /** The rail's content edge: one ink rule (wave 3 item 9). */
 private val RAIL_RULE = 1.dp
+/** The lighter upper half of the bar runs down to here. */
+private val TOP_HALF = 32.dp
 /** Keys start this far below the bar's top edge. */
 private val KEY_TOP = 5.dp
 private val ICON = 32.dp
@@ -150,9 +152,9 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
 @Composable
 fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
+    val rule = MaterialTheme.colorScheme.outline
     val density = LocalDensity.current
     val labels = labelSizes(items)
-    val rule = MaterialTheme.colorScheme.outline
     val labelWidth = with(density) { labels.maxOf { it.width }.toDp() }
     Box(
         modifier.fillMaxHeight()
@@ -190,7 +192,7 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
     val n = MaterialTheme.pokiColors
     val fire = rememberFeedback()
     Column(
-        modifier.heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
+        modifier.then(tourSpot(navTourSpot(item.meaning))).heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
             selectFeedback(on)?.let(fire); onClick()
         },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
@@ -211,6 +213,13 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modif
         val px = with(LocalDensity.current) { labelStyle.fontSize.toPx() }
         PixelText(item.label, style = if (on) labelStyle.copy(shadow = navBoldShadow(ink, px)) else labelStyle, color = ink)
     }
+}
+
+/** The tabs the first-run tour points at (wave 3 item 15): Teams for Check gaps, Calc for the calc. */
+internal fun navTourSpot(meaning: IconMeaning): TourSpot? = when (meaning) {
+    IconMeaning.Teams -> TourSpot.Teams
+    IconMeaning.Calc -> TourSpot.Calc
+    else -> null
 }
 
 /** The active nav pill (UI audit A7, after M3's 64x32dp active indicator) and its pixel corners. */

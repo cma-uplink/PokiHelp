@@ -712,8 +712,8 @@ fun PokiHelpAppUi(
                         Box {
                         NavHost(
                             nav, startDestination = Routes.HOME,
-                            // Under the first-run overlay the app is hidden from TalkBack too.
-                            modifier = if (firstRun) Modifier.clearAndSetSemantics {} else Modifier,
+                            // Under the first-run overlay and the tour's coach mark the app is hidden from TalkBack too.
+                            modifier = if (firstRun || app.pokihelp.core.designsystem.TourSpots.showing) Modifier.clearAndSetSemantics {} else Modifier,
                             // Spec §4: each destination's Dissolving wrapper draws the dissolve; reduced motion swaps in a 100ms
                             // cross-fade. Anything to or from Pokémon detail keeps None here (detail sets its own transitions).
                             enterTransition = { if (reduced && dissolves()) fadeIn(tween(PokiMotion.reducedCrossfadeMs)) else EnterTransition.None },
