@@ -348,7 +348,7 @@ fun TeamsContent(
         val foldered = groups.any { it.folder != null }
         groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") { Box(Modifier.animateItem(motion.fadeIn, motion.placement, motion.fadeOut)) {
             if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
-            else TeamsGroupHeader("My teams", null, null, null, Modifier.padding(top = Rhythm.section))
+            else TeamsGroupHeader("My teams", null, null, null, Modifier.padding(top = Spacing.sm)) // no 24dp band under New team (owner rule)
         } }
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
             // Item 38: a long press opens the same options as the "…" button (TalkBack lists it as an action).
