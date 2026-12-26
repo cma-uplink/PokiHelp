@@ -124,8 +124,8 @@ private fun Reason.withoutWho(): Reason {
 fun bringLine(data: GameData, plan: BringPlan, mine: List<TeamSlot>): String =
     plan.bring.mapNotNull(mine::getOrNull).joinToString(", ") { nameOf(data, it) }
 
-/** Bad first, then Even, then Good (spec 9.3); the engine's order is kept within a verdict. */
-fun sortedMatchups(list: List<MetaMatchup>): List<MetaMatchup> = list.sortedByDescending { it.verdict.ordinal }
+/** Bad first, then Even, then Good (spec 9.3); worst value first within a verdict (wave 2), else the engine's order. */
+fun sortedMatchups(list: List<MetaMatchup>): List<MetaMatchup> = list.sortedWith(compareByDescending<MetaMatchup> { it.verdict.ordinal }.thenBy { it.value })
 
 /** The meta-check hero leans to the bigger side: Bad when more bad than good, Good when more good, else neutral (null). */
 fun metaCheckTone(good: Int, bad: Int): StatusTone? = when {
@@ -147,3 +147,7 @@ fun gridSideLine(data: GameData, who: String, side: GridSide?): String =
 
 /** What a row's sprite says aloud: "Garchomp, in your 4" for the planner's picks, else the name. */
 fun gridRowSpoken(name: String, picked: Boolean, pickSize: Int): String = if (picked) "$name, in your $pickSize" else name
+
+/** The Meta check's hero line for tournament teams: "How your team does against the top 20 tournament teams from Limitless, worst first. Each card says which 4 to bring." */
+fun topIntro(teams: Int, pick: Int): String =
+    "How your team does against the top $teams tournament teams from Limitless, worst first. Each card says which $pick to bring."

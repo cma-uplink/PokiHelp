@@ -66,20 +66,28 @@ import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.ui.LocalAppContainer
 
-/** H13, route META_CHECK. */
+/**
+ * H13, route META_CHECK: the team against the top 20 tournament teams (wave 2). [onPlan] opens a sample team by index,
+ * [onPlanFoe] a tournament team by its library key.
+ */
 @Composable
-fun MetaCheckScreen(data: GameData, teamId: String, onPlan: (teamId: String, metaIndex: Int) -> Unit) {
+fun MetaCheckScreen(
+    data: GameData, teamId: String, onPlan: (teamId: String, metaIndex: Int) -> Unit,
+    onPlanFoe: (teamId: String, foe: String) -> Unit = { _, _ -> },
+) {
     val container = LocalAppContainer.current
     val vm: MetaCheckViewModel = viewModel(
         key = "metacheck-$teamId-${data.dataVersion}",
         factory = viewModelFactory {
-            initializer { MetaCheckViewModel(savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), teamId) }
+            initializer {
+                MetaCheckViewModel(savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), teamId, container.meta.tournaments)
+            }
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
     if (s == null) SkeletonPage(Modifier.padding(screenPadding()))
-    else MetaCheckContent(data, s, onPlan = { onPlan(teamId, it) })
+    else MetaCheckContent(data, s, onPlan = { i -> s.foeKeys[i]?.let { onPlanFoe(teamId, it) } ?: onPlan(teamId, i) })
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -106,7 +114,8 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
                     Text(state.summary, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.headline)
                     MatchupStrip(state.matchups)
                 }
-                Text(metaCheckIntro(LocalMetaSource.current), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                val intro = if (state.tournament) topIntro(state.matchups.size, state.matchups.firstOrNull()?.plan?.bring?.size ?: 4) else metaCheckIntro(LocalMetaSource.current)
+                Text(intro, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                 // Always shown, as before: the chip names where the matchups come from.
                 SampleTag()
                 if (state.message != null) ReasonLine(Reason("meta:message", state.message))
@@ -114,7 +123,7 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
         }
         items(state.matchups.chunked(perRow), key = { row -> row.first().index }) { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                row.forEach { MatchupCard(data, it, Modifier.weight(1f), onPlan) }
+                row.forEach { MatchupCard(data, it, state.team?.slots.orEmpty(), state.tournament, Modifier.weight(1f), onPlan) }
                 repeat(perRow - row.size) { Row(Modifier.weight(1f)) {} }
             }
         }
@@ -123,7 +132,7 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPlan: (Int) -> Unit) {
+private fun MatchupCard(data: GameData, m: MetaMatchup, mine: List<app.pokihelp.core.data.TeamSlot>, tournament: Boolean, modifier: Modifier, onPlan: (Int) -> Unit) {
     val (icon, tone) = when (m.verdict) {
         MatchVerdict.GOOD -> PixelIcons.check to StatusTone.GOOD
         MatchVerdict.EVEN -> PixelIcons.minus to StatusTone.WARN
@@ -135,7 +144,8 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
                 StatusBadge(m.verdict.label, icon, tone)
                 Text(m.team.name, Modifier.realName(m.team.name), style = MaterialTheme.pokiType.cardTitle)
             }
-            PixelButton("Plan", { onPlan(m.index) }, style = PixelButtonStyle.Secondary, spokenText = "Plan this battle against ${m.team.name}, ${LocalMetaSource.current.label.lowercase()}")
+            val from = if (tournament) "tournament team" else LocalMetaSource.current.label.lowercase()
+            PixelButton("Plan", { onPlan(m.index) }, style = PixelButtonStyle.Secondary, spokenText = "Plan this battle against ${m.team.name}, $from")
         }
         FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             m.team.slots.forEach { s ->
@@ -144,8 +154,22 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
             }
         }
         // Real teams are named at the top of the screen; sample ones say so on every card.
-        if (LocalMetaSource.current.isSample) SampleTag()
-        ReasonList(m.reasons, max = 2)
+        if (!tournament && LocalMetaSource.current.isSample) SampleTag()
+        BringLines(data, m, sixSlots(mine))
+        ReasonList(m.reasons, max = 3)
+    }
+}
+
+/** Which 4 to bring: "Bring 4" over the lead pair and the back pair, in the body font (wave 2). */
+@Composable
+private fun BringLines(data: GameData, m: MetaMatchup, mine: List<app.pokihelp.core.data.TeamSlot>) {
+    if (m.plan.bring.isEmpty()) return
+    val (lead, back) = leadBackLines(data, m.plan, mine)
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.padding(bottom = 6.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Bring ${m.plan.bring.size}", style = MaterialTheme.pokiType.cardTitle)
+        Text(lead, style = MaterialTheme.pokiType.body)
+        back?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
     }
 }
 

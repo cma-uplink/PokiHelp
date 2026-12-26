@@ -9,6 +9,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.brainui.UNAVAILABLE
 import app.pokihelp.feature.teams.slotWithSpecies
@@ -43,6 +44,8 @@ data class PlannerUiState(
     val opponentIndex: List<Int> = emptyList(),
     /** The tournament team the route loaded ("1st · <Event>") while their team is still exactly it; else null. */
     val foeName: String? = null,
+    /** Battle notes for the plan's bring against their team (priority blockers, Trick Room, weather, Intimidate); wave 2. */
+    val notes: List<Reason> = emptyList(),
 ) {
     /** The sample team the opponents match exactly, for the chip's selected state. */
     val loadedSample: Int get() = metaTeams.indexOfFirst { sixSlots(it.slots) == opponents }
@@ -61,6 +64,8 @@ interface PlannerActions {
     fun onClearAll() {}
     fun onRestoreOpponents(before: List<TeamSlot>) {}
     fun onLoadSample(index: Int) {}
+    /** Their team from copied text ([theirTeamFromText]); nothing changes when it is empty. */
+    fun onPaste(slots: List<TeamSlot>) {}
 }
 
 /** Bring-4 planner (spec 9.2). A new brain (format or owned list changed) recomputes; a newer choice cancels an older run. */
@@ -101,8 +106,13 @@ class PlannerViewModel(
                 else -> {
                     val index = opp.indices.filter { opp[it].speciesId != null }
                     try {
-                        val plan = withContext(work) { brain.bringFour(sixSlots(team.slots), index.map(opp::get)) { ensureActive() } }
-                        base.copy(plan = plan, opponentIndex = index)
+                        val (plan, notes) = withContext(work) {
+                            val mine = sixSlots(team.slots)
+                            val theirs = index.map(opp::get)
+                            val plan = brain.bringFour(mine, theirs) { ensureActive() }
+                            plan to planNotes(data, brain, mine, plan, theirs)
+                        }
+                        base.copy(plan = plan, opponentIndex = index, notes = notes)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -125,6 +135,8 @@ class PlannerViewModel(
     override fun onClearOpponent(index: Int) { opponents.value = opponents.value.toMutableList().also { it[index] = TeamSlot() } }
     override fun onClearAll() { opponents.value = EMPTY_SIX }
     override fun onRestoreOpponents(before: List<TeamSlot>) { opponents.value = restoredOpponents(opponents.value, before) }
+
+    override fun onPaste(slots: List<TeamSlot>) { if (slots.isNotEmpty()) opponents.value = sixSlots(slots) }
 
     override fun onLoadSample(index: Int) {
         viewModelScope.launch { samplePreset(brains.first().context.metaTeams, index)?.let { opponents.value = it } }
