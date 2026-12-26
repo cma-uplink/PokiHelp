@@ -1,8 +1,6 @@
 package app.pokihelp.core.designsystem
 
 import app.pokihelp.feature.calc.FIELD_WIDE_ABILITIES
-import app.pokihelp.feature.teams.page.MOVE_FLAGS
-import app.pokihelp.feature.teams.page.MoveMark
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,7 +49,6 @@ class LabelGroupTest {
             listOf("Tailwind", "Scarf", "Trick Room"), // optimizer
             listOf("My Tailwind", "Their Tailwind", "Trick Room"), listOf("Choice Scarf", "Paralysis"), // Speed tiers
             listOf("Tailwind", "Choice Scarf", "Trick Room"), // Team page Speed tab
-            listOf("Physical", "Special", "Status"), MoveMark.entries.map { it.label }, MOVE_FLAGS.map { it.replaceFirstChar(Char::uppercase) },
         ).forEach { assertTrue(it.toString(), uniform(it)) }
         // Why these rows need their group: they mix on their own.
         assertFalse(uniform(FIELD_WIDE_ABILITIES.map { it.second }))
@@ -66,7 +63,7 @@ class LabelGroupTest {
         assertEquals(2, Regex("LabelGroup\\(pixel = false\\)").findAll(read("feature/teams/page/PokemonSheet.kt")).count())
         for (p in listOf(
             "feature/calc/FieldPanel.kt", "feature/teams/page/DamageTab.kt", "feature/teams/CounterScreen.kt", "feature/teams/TeamDataUi.kt",
-            "feature/tracker/TrackerSheets.kt", "feature/ranked/MatchLogScreen.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
+            "feature/tracker/TrackerSheets.kt", "feature/teams/page/MovePicker.kt", "feature/ranked/MatchLogScreen.kt", "feature/dex/SpriteViewer.kt", "feature/teams/weakness/MatchFinderScreen.kt",
         )) assertTrue(p, "LabelGroup(" in read(p))
     }
 

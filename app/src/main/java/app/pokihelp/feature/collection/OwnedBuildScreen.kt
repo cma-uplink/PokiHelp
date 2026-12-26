@@ -59,7 +59,6 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.teams.ItemField
 import app.pokihelp.feature.teams.ItemSheet
-import app.pokihelp.feature.teams.MoveSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.feature.teams.NoteRow
@@ -68,6 +67,16 @@ import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.learnableMoves
 import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.mostUsedFor
+import app.pokihelp.feature.teams.slotStats
+import app.pokihelp.feature.teams.page.MovePickContext
+import app.pokihelp.feature.teams.page.SetMoveSheet
+import app.pokihelp.feature.teams.page.pickerUsage
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.domain.brain.battleAbility
+import kotlinx.coroutines.flow.map
 import app.pokihelp.ui.LocalAppContainer
 
 private enum class BuildSheet { ITEM, NATURE, MOVE }
@@ -103,6 +112,13 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
     var sheet by rememberSaveable { mutableStateOf<BuildSheet?>(null) }
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
+    // The move picker's shares: live sets first, Smogon as the fallback, as the team editor reads them (wave 4: one move picker).
+    val container = LocalAppContainer.current
+    val usageFile by container.meta.usage.collectAsStateWithLifecycle()
+    val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
+    val doubles = format == BattleFormat.DOUBLES
+    rememberBestUsage(data, doubles, fetch = false) // loads cached live sets into liveNow; fetches nothing
+    val live by remember(container, doubles) { container.meta.liveChanges.map { container.meta.liveNow(doubles) } }.collectAsStateWithLifecycle(null)
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
@@ -152,7 +168,16 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
     when (sheet) {
         BuildSheet.ITEM -> ItemSheet(items, slot.item, megaTypes, { vm.onItem(it); sheet = null }, { sheet = null }, data.notInChampionsItems)
         BuildSheet.NATURE -> NatureSheet(slot.nature, { vm.onNature(it); sheet = null }, { sheet = null })
-        BuildSheet.MOVE -> MoveSheet(learnable, slot.moves.getOrNull(moveIndex) != null, { vm.onMove(moveIndex, it); sheet = null }, { sheet = null })
+        BuildSheet.MOVE -> {
+            val form = battleSpecies(data, slot) ?: species
+            val stats = remember(slot, form) { slotStats(data, slot, form) }
+            val usage = remember(slot, live, usageFile, doubles) { pickerUsage(mostUsedFor(slot, live, usageFile, doubles, data)) }
+            val ctx = MovePickContext(
+                form, battleAbility(slot, form), stats?.atk ?: form.baseStats.atk, stats?.spa ?: form.baseStats.spa, slot.moves.map { it?.let(data.movesById::get) },
+                moveIndex, emptyList(), usage, data.typeChart,
+            )
+            SetMoveSheet(learnable, ctx, { vm.onMove(moveIndex, it); sheet = null }, { sheet = null }, doubles, data)
+        }
         null -> {}
     }
 }

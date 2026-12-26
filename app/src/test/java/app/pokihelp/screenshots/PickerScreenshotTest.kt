@@ -13,13 +13,16 @@ import app.pokihelp.feature.teams.page.GapsSheet
 import app.pokihelp.feature.teams.page.GapsUi
 import app.pokihelp.feature.teams.page.ItemPickerPreview
 import app.pokihelp.feature.teams.page.MovePickerPreview
+import app.pokihelp.feature.teams.page.MoveFilters
+import app.pokihelp.feature.teams.page.MoveMark
 import app.pokihelp.feature.teams.page.NaturePickerPreview
 import org.junit.Test
 
 /** The set pickers (their preview bodies) and the Check gaps sheet with two gaps and their fixes. */
 class PickerScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun itemPicker() = snap("picker_item") { ItemPickerPreview(look.dark) }
-    @Test fun movePicker() = snap("picker_move") { MovePickerPreview(look.dark, "incineroar", listOf("fakeout", "earthquake", null, null)) }
+    @Test fun movePicker() = snap("picker_move") { MovePickerPreview(look.dark) }
+    @Test fun movePickerFilters() = snap("picker_move_filters") { MovePickerPreview(look.dark, filtersOpen = true, filters = MoveFilters(category = "Physical", marks = setOf(MoveMark.STAB))) }
     @Test fun naturePicker() = snap("picker_nature") { NaturePickerPreview(look.dark) }
 
     @Test fun checkGaps() {
