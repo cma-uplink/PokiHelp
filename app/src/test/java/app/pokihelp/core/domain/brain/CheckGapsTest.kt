@@ -17,6 +17,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.data.meta.SWAP_POOL_RANKS
+import app.pokihelp.core.data.meta.parseUsageFile
+import app.pokihelp.core.data.meta.usageTop
+import app.pokihelp.core.data.sample.metaThreats
+import java.io.File
 
 /** Check gaps (owner 2026-12-25): the team's real gaps, most serious first, each with fixes that really raise the team score. */
 class CheckGapsTest {
@@ -206,5 +212,57 @@ class CheckGapsTest {
         val ms = (System.nanoTime() - t1) / 1_000_000
         println("Check gaps, owner team, all: ${ms}ms, timedOut=${r.timedOut}")
         assertTrue("${ms}ms", ms < GAP_TOTAL_MS + 1000)
+    }
+
+    /** The bundled Smogon usage file's top [SWAP_POOL_RANKS] (it holds fewer), and a brain that reads it as its swap pool. */
+    private val usageFile by lazy { parseUsageFile(File("src/main/assets/meta/usage.json").readText()) }
+    private val pool by lazy { usageTop(usageFile.doubles!!, data) }
+    private val pooled by lazy {
+        val threats = BrainThreats(metaThreats(BrainFixtures.meta), "Sample", "Sample teams, not real usage", isSample = true, fromTeams = true, usageTop = pool)
+        DefaultTeamBrain(BrainContext(data, true, emptyList(), BrainFixtures.meta, threats, SlotUsageLookup(UsageInputs(usageFile, null, null), true, data)))
+    }
+
+    private fun swapIns(r: GapReport) = r.gaps.flatMap { it.fixes }.filter { it.kind == FixKind.SWAP }.map { it.change.to to it.swapIn!!.speciesId!! }
+
+    @Test fun `swaps only bring in Pokemon in the top usage ranks, and any Pokemon without usage`() {
+        assertTrue(pool.size <= SWAP_POOL_RANKS)
+        assertEquals(SWAP_POOL_RANKS, 100)
+        val r = checkGaps(pooled, phone, anchor = "garchomp", budgetMs = 60_000)
+        print("phone team, swaps from the top $SWAP_POOL_RANKS", phone, r, 0)
+        val ins = swapIns(r)
+        assertTrue("some swap is proposed", ins.isNotEmpty())
+        ins.forEach { (name, id) -> assertTrue("$name is not in the usage ranks", id in pool) }
+        assertTrue(ins.none { it.second == "mrmime" })
+        assertHonest(phone, r)
+        // Improve team shares the partners: its swaps come from the same pool.
+        val improved = improveTeam(pooled, phone, emptySet(), "garchomp", budgetMs = 60_000) {}
+        improved.changes.filter { it.kind == ChangeKind.SWAP }.forEach { c ->
+            val id = applyChanges(phone, listOf(c))[c.slot].speciesId!!
+            assertTrue(c.to, id in pool)
+        }
+        // No usage ranks at all: today's behaviour, any Pokémon may come in.
+        assertNull(brain.swapPool)
+        val free = swapIns(checkGaps(brain, phone, anchor = "garchomp", budgetMs = 60_000))
+        assertTrue(free.isNotEmpty())
+        println("without usage: ${free.map { it.first }}; with usage: ${ins.map { it.first }}")
+    }
+
+    @Test fun `a team with empty slots skips them and says what the next Pokemon should cover`() {
+        val three = phone.take(3) + List(3) { TeamSlot() }
+        val r = checkGaps(brain, three, anchor = "garchomp", budgetMs = 60_000)
+        print("first three of the phone team", three, r, 0)
+        assertHonest(three, r)
+        // No swap fills (or takes out) an empty slot, and nothing else changes one.
+        assertTrue(r.gaps.flatMap { it.fixes }.all { three[it.change.slot].speciesId != null })
+        assertTrue(r.cover.isNotEmpty())
+        assertTrue(r.cover.size <= MAX_COVER)
+        // Weak types first (as badges), then the jobs and threats.
+        val firstWord = r.cover.indexOfFirst { it.type == null }.takeIf { it >= 0 } ?: r.cover.size
+        assertTrue(r.cover.drop(firstWord).none { it.type != null })
+        r.cover.filter { it.type != null }.forEach { assertTrue(it.type, it.type in ALL_TYPES && it.words == it.type) }
+        // Garchomp, Salamence and Arcanine: Garchomp and Salamence are weak to Ice and Dragon.
+        println("cover: ${r.cover.map { it.words }}")
+        // A full team has no cover row.
+        assertTrue(checkGaps(brain, phone, anchor = "garchomp", budgetMs = 0).cover.isEmpty())
     }
 }

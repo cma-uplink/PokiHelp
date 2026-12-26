@@ -16,6 +16,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import app.pokihelp.core.designsystem.components.PixelProgressBar
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +46,8 @@ import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.feature.ranked.OneLineText
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.Rhythm
@@ -95,12 +103,51 @@ internal fun SummaryTab(
             settled = TeamTab.SUMMARY !in analysis.pending && TeamTab.DEFENSE !in analysis.pending && analysis.defense != null,
             threats = part.threats, teams = teams,
         )
-        // A full team gets "Check gaps": where it is weak and the one change that fixes each, in its own sheet (one Undo step per Apply).
+        // From three members, "Check gaps": where it is weak and the one change that fixes each, in its own sheet (one Undo step per
+        // Apply). The check starts here, ahead of the tap, so the sheet opens on what is ready; leaving the tab stops it.
         val brain = analysis.input.brain
         var gaps by rememberSaveable { mutableStateOf(false) }
-        if (brain != null && data != null && checkGapsShown(state.team.slots)) {
-            PixelButton(GAPS_BUTTON, { gaps = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
-            if (gaps) GapsSheet(brain, data, state.team.slots, state.team.name, { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)) }) { gaps = false }
+        val runner = rememberGapsRunner()
+        val slots = state.team.slots
+        val anchor = remember(data, state.team.name, slots) { data?.let { anchorFromName(it, state.team.name, slots) } }
+        val request = if (brain != null && data != null) GapRequest(brain, slots, anchor) else null
+        LaunchedEffect(request) { runner.update(request, now = gaps) }
+        val fitAll = rememberWholeFitRun()
+        val latest by rememberUpdatedState(slots)
+        val showGaps = brain != null && data != null && checkGapsShown(slots)
+        val showFit = brain != null && data != null && fitAllShown(slots)
+        // Side by side where both labels fit (scaled by the font size), else Fit whole team goes under Check gaps.
+        if (showGaps || showFit) BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val side = maxWidth >= SUMMARY_PAIR_MIN * LocalDensity.current.fontScale
+            val gapsButton: @Composable (Modifier) -> Unit = { m ->
+                PixelButton(GAPS_BUTTON, { gaps = true }, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Check gaps and fixes")
+            }
+            // Secondary, as Check gaps: neither is the screen's gold action. While it runs, the same place stops it.
+            val fitButton: @Composable (Modifier) -> Unit = { m ->
+                if (fitAll.running) PixelButton(FIT_ALL_CANCEL, fitAll::stop, m, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Stop fitting")
+                else PixelButton(
+                    FIT_ALL, { fitAll.start(brain!!, slots, { latest }) { fitted -> actions.onReplaceTeam(state.team.copy(slots = fitted)) } },
+                    m, style = PixelButtonStyle.Secondary, icon = PixelIcons.star, spokenText = FIT_ALL_SPOKEN,
+                )
+            }
+            if (side) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                if (showGaps) gapsButton(Modifier.weight(1f))
+                if (showFit) fitButton(Modifier.weight(1f))
+            } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (showGaps) gapsButton(Modifier.fillMaxWidth())
+                if (showFit) fitButton(Modifier.fillMaxWidth())
+            }
+        }
+        fitAll.progress?.let { (n, of) ->
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                OneLineText(fitAllProgress(n.coerceAtLeast(1), of), Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PixelProgressBar(if (of > 0) (n - 1).coerceAtLeast(0) / of.toFloat() else null)
+            }
+        }
+        fitAll.message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("fitall", it), oneLine = true) } }
+        if (gaps && brain != null && data != null) {
+            val ui by runner.state.collectAsStateWithLifecycle()
+            GapsSheet(ui, brain, data, slots, runner::again, { next -> actions.onReplaceTeam(state.team.copy(slots = next)) }) { gaps = false }
         }
     }
     PixelCard(contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -199,6 +246,9 @@ private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel) {
         }
     }
 }
+
+/** Check gaps and Fit whole team sit side by side from this width (times the font scale); narrower, one under the other. */
+private val SUMMARY_PAIR_MIN = 300.dp
 
 /** Members but no plan the section can name yet. */
 internal const val NO_PLAN_YET = "No clear plan yet."
