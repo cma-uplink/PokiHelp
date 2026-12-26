@@ -81,7 +81,7 @@ import coil3.compose.AsyncImage
 import coil3.network.HttpException
 import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
-import androidx.compose.foundation.clickable
+import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.ui.semantics.Role
 import app.pokihelp.core.designsystem.art.PixelIcons
 import kotlinx.coroutines.delay
@@ -149,8 +149,7 @@ fun SpriteSlot(
     val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
     // A9: nothing left to try (a network failure waiting for a retry, or both the pixel sprite and the HOME render failed).
     val dead = spriteId != null && !crystal && spriteFailed(passing, gen5Failed = useHome, homeFailed = homeFailed)
-    val fireRetry = rememberFeedback()
-    val retry = if (!dead) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = "Retry picture") { fireRetry(Feedback.Tap); attempt++ }
+    val retry = if (!dead) Modifier else Modifier.pixelClickable(role = Role.Button, onClickLabel = "Retry picture") { attempt++ }
     Box(
         modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier).then(retry)
             .pixelSurface(
