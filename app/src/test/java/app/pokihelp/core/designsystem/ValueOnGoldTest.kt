@@ -12,11 +12,20 @@ class ValueOnGoldTest {
         assertTrue(contrast(PokiDarkExtended.value, gold) < 1.5) // why the night teal can't sit on gold
     }
 
+    /** UI audit A1: a selected picker row is now the selection fill (ink by day, cream by night), so its share takes the teal that reads there. */
+    @Test fun selectionTakesTheTealThatReads() {
+        for (scheme in listOf(PokiLightColors, PokiDarkColors)) {
+            val fill = selectionLook(scheme).fill
+            val teal = app.pokihelp.feature.teams.valueOnSelection(fill)
+            assertTrue("share on $fill is ${contrast(teal, fill)}", contrast(teal, fill) >= 3.0) // large text (numberMid 18 sp)
+        }
+    }
+
     @Test fun selectedPickerRowsUseIt() {
         fun src(f: String) = File("src/main/java/app/pokihelp/feature/teams/page/$f").readText()
-        // The ability cards never fill with gold (A1: an ink edge marks the chosen one), so their share keeps the plain teal.
+        // The ability cards never fill (A1: an ink edge marks the chosen one), so their share keeps the plain teal.
         assertTrue("valueInk(" !in src("AbilityCards.kt"))
-        assertTrue("valueInk(onGold = item.id == current)" in src("ItemPicker.kt"))
-        assertTrue("valueInk(onGold = selected)" in src("NaturePicker.kt"))
+        assertTrue("valueInk(onSelection = item.id == current)" in src("ItemPicker.kt"))
+        assertTrue("valueInk(onSelection = selected)" in src("NaturePicker.kt"))
     }
 }

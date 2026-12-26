@@ -33,16 +33,19 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
 
 /**
- * The design's `.pick` row: at least 48dp, c4. Selected: `surfaceContainerHigh` fill and on the start edge a 6dp gold bar
- * (mirrored in RTL); [framed] (Pro's table) adds an `outline` border and a 1dp `outline` line after the bar. On the page, with no
- * card around it (Calc's Item swaps), the row drops that frame and keeps only the gold edge and the fill. Unselected: no frame.
+ * The design's `.pick` row: at least 48dp, c4. Selected: `surfaceContainerHigh` fill and on the start edge a 6dp bar in the
+ * selection ink (UI audit A1: not gold; mirrored in RTL); [framed] (Pro's table) adds an `outline` border and a 1dp `outline` line
+ * after the bar. On the page, with no card around it (Calc's Item swaps), the row drops that frame and keeps only the ink edge and
+ * the fill. Unselected: no frame.
  * One choice of a group, so a radio button.
  */
 @Composable
 internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, framed: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
+    val edge = MaterialTheme.selection.fill
     val shape = PixelShapes.c4
     val bar = 6.dp
     val line = 1.dp
@@ -59,7 +62,7 @@ internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Mo
                         val w = bar.toPx()
                         val l = line.toPx()
                         val rtl = layoutDirection == LayoutDirection.Rtl
-                        drawRect(c.primaryContainer, Offset(if (rtl) size.width - w else 0f, 0f), Size(w, size.height))
+                        drawRect(edge, Offset(if (rtl) size.width - w else 0f, 0f), Size(w, size.height))
                         if (framed) drawRect(c.outline, Offset(if (rtl) size.width - w - l else w, 0f), Size(l, size.height))
                     },
                 ),

@@ -43,7 +43,8 @@ import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
-import app.pokihelp.core.designsystem.components.SelectedEdge
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -115,7 +116,7 @@ internal fun SheetHeader(
               FitText(look.name, t.cardTitle, Modifier.weight(1f).realName(look.name))
             }
             if (mega != null && held != null) CompactToggle(mega.on, megaWords, toggleMega) { ItemTile(held, megaTypes[held], size = 24.dp) }
-            if (own) CompactToggle(shinyOn, "Shiny", { onShiny(!shinyOn) }) { PixelImage(appIconVector(IconMeaning.Shiny, onGold = shinyOn), targetDp = 24.dp, contentDescription = null) }
+            if (own) CompactToggle(shinyOn, "Shiny", { onShiny(!shinyOn) }) { PixelImage(appIconVector(IconMeaning.Shiny, onSelection = shinyOn), targetDp = 24.dp, contentDescription = null) }
             if (own) UndoButton(canUndo, onUndo, tile = HEADER_TILE)
             if (own) PixelIconButton(PixelIcons.more, "More for $baseName", onMore, boxed = false)
           }
@@ -138,7 +139,7 @@ internal fun SheetHeader(
                     "Mega", mega.on, toggleMega, Modifier.semantics { contentDescription = megaWords },
                     leading = { ItemTile(held, megaTypes[held], size = 20.dp) }, role = Role.Checkbox,
                 )
-                if (own) PixelFilterChip("Shiny", shinyOn, { onShiny(!shinyOn) }, leading = { PixelImage(appIconVector(IconMeaning.Shiny, onGold = shinyOn), targetDp = 20.dp, contentDescription = null) }, role = Role.Checkbox)
+                if (own) PixelFilterChip("Shiny", shinyOn, { onShiny(!shinyOn) }, leading = { PixelImage(appIconVector(IconMeaning.Shiny, onSelection = shinyOn), targetDp = 20.dp, contentDescription = null) }, role = Role.Checkbox)
                 onChange?.let { HeaderTextButton("Change", PixelIcons.swap, it, spoken = "Change $baseName") }
                 onCalc?.let { HeaderTextButton("Calc", PixelIcons.calc, it, spoken = "Open $baseName in the calc") }
             }
@@ -149,17 +150,18 @@ internal fun SheetHeader(
 
 /**
  * The compact header's Mega and Shiny toggles: a [HEADER_TILE] tile like Undo beside them, in a 48dp target. On, the tile takes
- * the gold fill and ink edge of a selected icon button; off, it is the plain tile. (Full 48dp blocks looked far too heavy.)
+ * the selection ink and corner notch of a selected icon button (UI audit A1); off, it is the plain tile. (Full 48dp blocks looked far too heavy.)
  */
 @Composable
 private fun CompactToggle(selected: Boolean, words: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     PixelSurface(
         Modifier.semantics { contentDescription = words },
-        shape = PixelShapes.c4, color = if (selected) c.primaryContainer else MaterialTheme.pokiColors.tileFill, contentColor = c.onSurface,
+        shape = PixelShapes.c4, color = if (selected) pick.fill else MaterialTheme.pokiColors.tileFill, contentColor = if (selected) pick.content else c.onSurface,
         shadow = 2.dp, onClick = onClick, role = Role.Checkbox, tileHeight = HEADER_TILE, tileWidth = HEADER_TILE, toggleState = ToggleableState(selected),
     ) {
-        if (selected) SelectedEdge(PixelShapes.c4)
+        if (selected) SelectedNotch(pick.notch)
         Box(Modifier.align(Alignment.Center)) { content() }
     }
 }

@@ -48,6 +48,7 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.brain.GridCell
 import app.pokihelp.core.domain.brain.GridTone
 import app.pokihelp.core.domain.brain.MatchupGrid
@@ -148,14 +149,15 @@ private fun GridSprite(data: GameData, slot: TeamSlot?, size: Dp) {
 /** A row's sprite; one of the planner's picks gets a framed tile and a check in its corner. */
 @Composable
 private fun RowSprite(data: GameData, slot: TeamSlot?, picked: Boolean, pickSize: Int, name: String) {
-    val c = MaterialTheme.colorScheme
-    val frame = if (picked) Modifier.pixelSurface(PixelShapes.c2, MaterialTheme.pokiColors.raisedFill, c.primary) else Modifier
+    // UI audit A1: a pick is framed and checked in the selection ink, not gold.
+    val ink = MaterialTheme.selection.fill
+    val frame = if (picked) Modifier.pixelSurface(PixelShapes.c2, MaterialTheme.pokiColors.raisedFill, ink) else Modifier
     Box(
         Modifier.width(GRID_SPRITE_COL).height(GRID_CELL_HEIGHT).then(frame).semantics { contentDescription = gridRowSpoken(name, picked, pickSize) },
         contentAlignment = Alignment.Center,
     ) {
         GridSprite(data, slot, GRID_SPRITE)
-        if (picked) PixelImage(PixelIcons.check, 10.dp, null, Modifier.align(Alignment.TopEnd).padding(1.dp), tint = c.primary)
+        if (picked) PixelImage(PixelIcons.check, 10.dp, null, Modifier.align(Alignment.TopEnd).padding(1.dp), tint = ink)
     }
 }
 
@@ -176,7 +178,7 @@ private fun toneColours(tone: GridTone): Pair<Color, Color> {
 @Composable
 private fun GridSquare(square: GridCell, width: Dp, chosen: Boolean, spoken: String, onTap: () -> Unit) {
     val (fill, ink) = toneColours(square.tone)
-    val edge = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    val edge = if (chosen) MaterialTheme.selection.fill else MaterialTheme.colorScheme.outline
     Box(
         Modifier.width(width).height(GRID_CELL_HEIGHT).pixelSurface(PixelShapes.c2, fill, edge)
             .pixelClickable(role = Role.Button, onClickLabel = if (chosen) "Hide details" else "Show details", onClick = onTap)

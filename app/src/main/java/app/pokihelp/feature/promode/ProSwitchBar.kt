@@ -31,6 +31,8 @@ import app.pokihelp.core.designsystem.components.segmentsFitSideBySide
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.Routes
@@ -76,6 +78,7 @@ fun ProSwitchBar(current: String, onGo: (String) -> Unit) {
     val tools = remember { proSwitchTools() }
     val selected = proSwitchIndex(current, tools)
     val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
     val style = MaterialTheme.pokiType.tag
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -97,13 +100,14 @@ fun ProSwitchBar(current: String, onGo: (String) -> Unit) {
                         Modifier.weight(1f).fillMaxHeight().selectable(on, role = Role.RadioButton) { if (!on) onGo(t.route) },
                         contentAlignment = Alignment.Center,
                     ) {
+                        // UI audit A1: the open tool is the selection ink with its corner notch, not gold.
                         if (on) Box(
                             Modifier.matchParentSize().padding(vertical = inset + PixelLines.outline + 2.dp)
-                                .background(c.primaryContainer, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2),
-                        )
+                                .background(pick.fill, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2),
+                        ) { SelectedNotch(pick.notch, inset = 2.dp) }
                         Row(horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
-                            if (icons) AppIcon(meaningOf(t.route), null, size = ICON)
-                            PixelText(t.label, style = style, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = t.spoken)
+                            if (icons) AppIcon(meaningOf(t.route), null, size = ICON, onSelection = on)
+                            PixelText(t.label, style = style, color = if (on) pick.content else c.onSurfaceVariant, spokenText = t.spoken)
                         }
                     }
                 }

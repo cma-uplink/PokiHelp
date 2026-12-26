@@ -95,7 +95,7 @@ private fun ColumnScope.SetNatureBody(current: Nature, recommended: List<Nature>
             selected, { onPick(n) }, enabled = available,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    share[n]?.let { s -> Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onGold = selected), maxLines = 1, softWrap = false) }
+                    share[n]?.let { s -> Text("${Math.round(s * 100)}%", style = t.numberMid, color = valueInk(onSelection = selected), maxLines = 1, softWrap = false) }
                     if (available && n.plus != null) PixelIconButton(
                         if (expanded) PixelIcons.chevronUp else PixelIcons.chevronDown, if (expanded) "Hide ${n.displayName}'s details" else "${n.displayName}: all changes",
                         { open = if (expanded) open - n else open + n }, Modifier.expandState(expanded), boxed = false,
