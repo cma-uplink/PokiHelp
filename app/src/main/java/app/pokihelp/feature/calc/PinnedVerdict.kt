@@ -24,6 +24,7 @@ import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.koBandOf
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scales
@@ -57,13 +58,13 @@ internal fun PinnedVerdict(state: CalcUiState, onExpand: () -> Unit, modifier: M
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = pinnedBadgeCompact(maxWidth.value, fontScale)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                if (state.warning != null) PixelIcon(PixelIcons.warn, null)
+                if (state.warning != null) ToneGlyph(StatusTone.WARN)
                 Text(formatRange(r.minPercent, r.maxPercent), Modifier.weight(1f), style = MaterialTheme.pokiType.numberMid, color = c.onSurface)
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind, compact = compact, hits = state.ko?.hits)
                 PixelIcon(PixelIcons.chevronDown, null)
             }
         }
-        HpRollBar(r, state.sitrus, labels = false, height = 10.dp)
+        HpRollBar(r, state.sitrus, labels = false, height = 12.dp, tag = false)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = caption, color = c.onSurfaceVariant)
             Text(state.speedLine, style = caption, color = c.onSurfaceVariant)

@@ -70,7 +70,7 @@ fun reverseQuestion(goal: ReverseGoal, hits: Int, attacker: String, move: String
 
 /** The answer's verdict word and tone (frame 24): what the badge says, so the card never leans on colour alone. */
 internal enum class ReverseBadge(val text: String, val tone: StatusTone) {
-    SURVIVES("Survives", StatusTone.GOOD), KOS("KOs", StatusTone.GOOD), NOT_YET("Not yet", StatusTone.NEUTRAL), NOT_POSSIBLE("Not possible", StatusTone.BAD),
+    SURVIVES("Survives", StatusTone.GOOD), KOS("KOs", StatusTone.GOOD), NOT_YET("Not yet", StatusTone.WARN), NOT_POSSIBLE("Not possible", StatusTone.BAD),
 }
 
 internal fun reverseBadge(r: ReverseResult): ReverseBadge = when {
@@ -84,11 +84,7 @@ internal fun reverseBadge(r: ReverseResult): ReverseBadge = when {
 /** Only the first build gets the gold main action (colour meaning). */
 internal fun planUseStyle(index: Int): PixelButtonStyle = if (index == 0) PixelButtonStyle.Primary else PixelButtonStyle.Secondary
 
-private fun ReverseBadge.glyph(): ImageVector = when (this) {
-    ReverseBadge.SURVIVES, ReverseBadge.KOS -> PixelIcons.check
-    ReverseBadge.NOT_YET -> PixelIcons.info
-    ReverseBadge.NOT_POSSIBLE -> PixelIcons.warn
-}
+// The badge's glyph is its tone's own (StatusBadge): ✓ done, ! not yet (a build gets there), ▲ not possible.
 
 /**
  * Spec 4, on the live calc: pick a plain question; the answer is a compact table per build. The search runs off the main
@@ -161,7 +157,7 @@ private fun ReverseAnswer(r: ReverseResult, state: CalcUiState, actions: CalcAct
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusBadge(badge.text, badge.glyph(), badge.tone)
+            StatusBadge(badge.text, badge.tone)
             Text(reverseStatus(r, state.move.name, state.maxSpPerStat, state.maxSpTotal), Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         }
         r.closest?.let { Text(it, style = MaterialTheme.pokiType.body) }
