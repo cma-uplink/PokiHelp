@@ -61,6 +61,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.MetaSpeedEntry
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.normalizeForSearch
+import app.pokihelp.core.domain.rankByName
 import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
@@ -218,8 +219,8 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
     var query by rememberSaveable { mutableStateOf("") }
     val ownIds = remember(own) { own.mapTo(HashSet()) { it.id } }
     val others = remember(all, ownIds, query) {
-        val q = normalizeForSearch(query)
-        all.filter { it.id !in ownIds && (q.isEmpty() || q in normalizeForSearch(it.name)) }.sortedBy { it.name }
+        val rest = all.filter { it.id !in ownIds }.sortedBy { it.name }
+        if (normalizeForSearch(query).isEmpty()) rest else rankByName(rest, query, rest.size) { it.name }
     }
         // Full height from the start: a state that changed with "Show all" would rebuild the sheet and animate it again.
     PixelBottomSheet(onDismiss) {

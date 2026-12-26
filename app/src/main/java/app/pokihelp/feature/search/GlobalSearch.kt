@@ -25,11 +25,11 @@ fun searchTools(): List<SearchTool> = listOf(
 
 /** Tools whose name or extra words match [query], best first. */
 fun matchTools(query: String, tools: List<SearchTool>, limit: Int = 5): List<SearchTool> =
-    normalizeForSearch(query).let { q -> if (q.isEmpty()) emptyList() else rankByName(tools, q, limit) { "${it.name} ${it.words}" } }
+    if (normalizeForSearch(query).isEmpty()) emptyList() else rankByName(tools, query, limit) { "${it.name} ${it.words}" }
 
 /** Saved teams whose name matches [query], best first. */
 fun matchTeams(query: String, teams: List<TeamListItem>, limit: Int = 5): List<TeamListItem> =
-    normalizeForSearch(query).let { q -> if (q.isEmpty()) emptyList() else rankByName(teams, q, limit) { it.name } }
+    if (normalizeForSearch(query).isEmpty()) emptyList() else rankByName(teams, query, limit) { it.name }
 
 /** The search that lists the Pokémon that can have [ability] (the Dex's "Has an ability" filter). */
 fun abilityQuery(ability: Ability): String = "ability:${ability.id}"
