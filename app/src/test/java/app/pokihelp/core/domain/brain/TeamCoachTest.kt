@@ -70,7 +70,7 @@ class TeamCoachTest {
         for (i in owner.indices) {
             val goals = spreadGoals(brain, owner, i)
             println("SPREAD GOALS | ${owner[i].speciesId}: " + goals.joinToString(" | ") { "${it.label} (${it.now})" })
-            val pick = SpreadKinds.map { k -> goals.firstOrNull { k.isInstance(it.goal) } }.filterNotNull().map { it.goal }
+            val pick = SpreadKinds.map { k -> goals.firstOrNull { k.isInstance(it.goal) && it.state == app.pokihelp.core.domain.brain.GoalState.REACH } }.filterNotNull().map { it.goal }
             if (pick.isEmpty()) continue
             val made = makeSpread(brain, owner, i, pick)!!
             println("  MADE ${made.sp} | ${made.rest}")

@@ -21,103 +21,147 @@ sealed interface SpreadGoal {
     data class Ko(override val threatId: String, val moveId: String, val hits: Int) : SpreadGoal
 }
 
+/** Where a goal stands for the set as it is: [REACH] Stat Points can meet it, [MET] it already holds, [NO] no legal spread meets it. */
+enum class GoalState { REACH, MET, NO }
+
 /**
- * A goal to offer, with its label ("Survive Sneasler's Close Combat"), where the set stands now ("now 112%") and its [chip]: the short
- * name a one-line goal row shows ("Sneasler").
+ * A goal to offer, with its label ("Survive Sneasler's Close Combat"), where the set stands now ("now 112%"), its [chip]: the short
+ * name a one-line goal row shows ("Sneasler"), its [state] and, for [GoalState.NO], [why] ("No spread survives Sneasler's Dire Claw:
+ * top roll 131% at full bulk, 4× weak"). [detail]: the threat's attack or the Speed it is about, for the full list ("Dire Claw").
  */
-data class GoalOption(val goal: SpreadGoal, val label: String, val now: String, val chip: String = label)
+data class GoalOption(
+    val goal: SpreadGoal, val label: String, val now: String, val chip: String = label, val state: GoalState = GoalState.REACH,
+    val why: String? = null, val detail: String = "",
+)
 
 /** One goal's result: [met], with the numbers ("Survives Sneasler's Close Combat: top roll 91%"), or why not. */
 data class GoalResult(val goal: SpreadGoal, val met: Boolean, val text: String)
 
-/** The made spread (legal: each stat at most the rules' cap, the total at most the rules' total), its results and where the rest went. */
-data class MadeSpread(val sp: Stats, val results: List<GoalResult>, val rest: String)
+/**
+ * The made spread (legal: each stat at most the rules' cap, the total at most the rules' total), its results and where the rest went.
+ * [need]: the points the met goals need; [spare]: the rest, which [rest] placed (so [sp] is always the full spread).
+ */
+data class MadeSpread(val sp: Stats, val results: List<GoalResult>, val rest: String, val spare: Int = 0, val need: Stats = sp)
 
-/** Goals offered per kind at most. */
-private const val GOALS_PER_KIND = 8
-
-/** How the spread maker sees one goal: the least SP in the stat(s) it needs, read off the calc. */
-private class Need(val goal: SpreadGoal, val label: String)
+/** The most threats a goal list reads (the shared Top 10–50 choice). */
+const val SPREAD_THREATS_MAX = 50
 
 private fun Stats.with(stat: Stat, v: Int): Stats = when (stat) {
     Stat.HP -> copy(hp = v); Stat.ATK -> copy(atk = v); Stat.DEF -> copy(def = v)
     Stat.SPA -> copy(spa = v); Stat.SPD -> copy(spd = v); Stat.SPE -> copy(spe = v)
 }
 
-private fun threat(b: DefaultTeamBrain, id: String): Member? = b.threats.firstOrNull { it.id == id }
+/** The first [top] threats as members (the brain's scored 20 when that is enough). */
+internal fun topThreats(b: DefaultTeamBrain, top: Int): List<Member> =
+    if (top <= b.threats.size) b.threats.take(top) else b.allThreats.take(minOf(top, SPREAD_THREATS_MAX)).mapNotNull(b::member)
 
-/** [th]'s hit with [move] on [def] as a percent of HP: (lowest roll, top roll). Intimidate on [def] lowers a physical hit, as in duels. */
-private fun hitPercent(b: DefaultTeamBrain, att: Member, def: Member, move: Move): Pair<Double, Double> {
-    val attacker = if (def.ability == INTIMIDATE) att.attackerIntimidated else att.attacker
-    val d = calcMoveDamage(attacker, def.defender, move, Field(doubles = b.doubles, weather = duelWeather(att, def)), b.data.typeChart)
-    return d.minPercent to d.maxPercent
-}
+private fun threat(b: DefaultTeamBrain, id: String): Member? =
+    b.threats.firstOrNull { it.id == id } ?: topThreats(b, SPREAD_THREATS_MAX).firstOrNull { it.id == id }
+
+private fun hit(b: DefaultTeamBrain, att: Member, def: Member, move: Move) = calcMoveDamage(
+    if (def.ability == INTIMIDATE) att.attackerIntimidated else att.attacker, def.defender, move,
+    Field(doubles = b.doubles, weather = duelWeather(att, def)), b.data.typeChart,
+)
+
+/** [att]'s hit with [move] on [def] as a percent of HP: (lowest roll, top roll). Intimidate on [def] lowers a physical hit, as in duels. */
+private fun hitPercent(b: DefaultTeamBrain, att: Member, def: Member, move: Move): Pair<Double, Double> =
+    hit(b, att, def, move).let { it.minPercent to it.maxPercent }
 
 private fun pct(v: Double) = "${v.roundToInt()}%"
 
 /** [slot] with Stat Points [sp] as a member; null when it is not in the data. */
 private fun withSp(b: DefaultTeamBrain, slot: TeamSlot, sp: Stats): Member? = memberFacts(b.data, slot.copy(sp = sp))
 
+/** How [me] reads Speed on team [ms]: the team's mode, but a member too fast for Trick Room (not its setter) plays outside it. */
+internal fun memberSpeedMode(me: Member, ms: List<Member>): SpeedMode = when (speedPlan(ms)) {
+    SpeedPlan.TRICK_ROOM -> if (me.planSpeed < TRICK_ROOM_TOO_FAST || Role.TRICK_ROOM in me.roles) SpeedMode.TRICK_ROOM else SpeedMode.PLAIN
+    SpeedPlan.TAILWIND -> SpeedMode.TAILWIND
+    else -> SpeedMode.PLAIN
+}
+
+private class SpeedGoal(val label: String, val met: Boolean, val reach: Boolean, val why: String)
+
 /**
- * The goals to offer for slot [i] (top threats only, live top moves only): survive a top threat's strongest live attack that KOs it now
- * and that some spread can survive; outspeed a top threat it can pass with Speed SP (under the team's Tailwind, or move before it under
- * the team's Trick Room); KO a top threat it can reach an OHKO or 2HKO on with its best move. Most used threats first.
+ * Every goal for slot [i] against the first [top] threats (owner 2026-12-27: all three kinds, every threat, never capped): survive
+ * each threat's strongest live attack, move before it under the member's speed mode (under Trick Room: be slower), and KO it with
+ * the member's best move (OHKO when full investment reaches it, else 2HKO). Each says whether it already holds, Stat Points can meet
+ * it, or it can't be met and why. Within a kind: reachable first, then met, then impossible, most used first in each.
  */
-fun spreadGoals(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int): List<GoalOption> {
+fun spreadGoals(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, top: Int = SCORED_THREATS): List<GoalOption> {
     val slot = team.getOrNull(i)?.takeIf { it.speciesId != null } ?: return emptyList()
     val me = b.member(slot) ?: return emptyList()
     val ms = b.membersOf(team)
     val max = b.data.rules.maxSpPerStat
     val zero = Stats.ZERO
-    val out = ArrayList<GoalOption>()
-    // Survive: the strongest live move of each threat, OHKO now, survivable at full HP and defence investment.
+    val threats = topThreats(b, top).filter { it.id != me.id }
+    val survive = ArrayList<GoalOption>()
+    val speed = ArrayList<GoalOption>()
+    val ko = ArrayList<GoalOption>()
+    // Survive: each threat's strongest live move into the set as it is; full HP and the matching defence is the most any spread does.
     val bulkyPhys = withSp(b, slot, zero.copy(hp = max, def = max)) ?: return emptyList()
     val bulkySpec = withSp(b, slot, zero.copy(hp = max, spd = max)) ?: return emptyList()
-    for (th in b.threats) {
-        if (out.size >= GOALS_PER_KIND) break
-        if (th.id == me.id) continue
+    for (th in threats) {
         val move = th.damaging.filter { liveMove(b, th, it.id) }.maxByOrNull { hitPercent(b, th, me, it).second } ?: continue
         val now = hitPercent(b, th, me, move).second
-        val bulky = if (move.category == "Physical") bulkyPhys else bulkySpec
-        if (now < 100.0 || hitPercent(b, th, bulky, move).second >= 100.0) continue
-        out += GoalOption(SpreadGoal.Survive(th.id, move.id), "Survive ${th.name}'s ${move.name}", "now ${pct(now)}", th.name)
+        val best = hit(b, th, if (move.category == "Physical") bulkyPhys else bulkySpec, move)
+        val label = "Survive ${th.name}'s ${move.name}"
+        val goal = SpreadGoal.Survive(th.id, move.id)
+        survive += when {
+            now < 100.0 -> GoalOption(goal, label, "top roll ${pct(now)}", th.name, GoalState.MET, detail = move.name)
+            best.maxPercent < 100.0 -> GoalOption(goal, label, "now ${pct(now)}", th.name, detail = move.name)
+            else -> {
+                val eff = best.hits.firstOrNull()?.effectiveness ?: 1.0
+                val weak = if (eff >= 4.0) ", 4× weak" else if (eff >= 2.0) ", 2× weak" else ""
+                val why = "No spread survives ${th.name}'s ${move.name}: top roll ${pct(best.maxPercent)} at full bulk$weak"
+                GoalOption(goal, label, "now ${pct(now)}", th.name, GoalState.NO, why, move.name)
+            }
+        }
     }
-    // Outspeed, by the team's mode.
-    val mode = when (speedPlan(ms)) { SpeedPlan.TRICK_ROOM -> SpeedMode.TRICK_ROOM; SpeedPlan.TAILWIND -> SpeedMode.TAILWIND; else -> SpeedMode.PLAIN }
-    val slowest = withSp(b, slot, slot.sp.copy(spe = 0))?.speed ?: return out
-    val fastest = withSp(b, slot, slot.sp.copy(spe = max))?.speed ?: return out
-    var speedGoals = 0
-    for (th in b.threats) {
-        if (speedGoals >= GOALS_PER_KIND) break
-        if (th.id == me.id) continue
+    // Move before, by the member's speed mode (Trick Room: be slower; Tailwind: doubled).
+    val mode = memberSpeedMode(me, ms)
+    val slowest = withSp(b, slot, slot.sp.copy(spe = 0))?.speed ?: me.speed
+    val fastest = withSp(b, slot, slot.sp.copy(spe = max))?.speed ?: me.speed
+    for (th in threats) {
         val s = th.speed
-        val (ok, label) = when (mode) {
-            SpeedMode.TRICK_ROOM -> (me.planSpeed < TRICK_ROOM_TOO_FAST && Role.TRICK_ROOM !in me.roles && slowest < s && me.speed >= s) to "Move before ${th.name} under Trick Room"
-            SpeedMode.TAILWIND -> (me.speed * 2 <= s && fastest * 2 > s) to "Outspeed ${th.name} under Tailwind"
-            SpeedMode.PLAIN -> (me.speed <= s && fastest > s) to "Outspeed ${th.name}"
+        val goal = SpreadGoal.Outspeed(th.id, mode)
+        val g = when (mode) {
+            SpeedMode.TRICK_ROOM -> SpeedGoal(
+                "Move before ${th.name} under Trick Room", me.speed < s, slowest < s,
+                "Can't be slower than ${th.name}: Speed $slowest at 0 SP vs $s" + if (slot.nature.minus != Stat.SPE) "; a −Speed nature helps" else "",
+            )
+            SpeedMode.TAILWIND -> SpeedGoal("Outspeed ${th.name} under Tailwind", me.speed * 2 > s, fastest * 2 > s, "Can't outspeed ${th.name} under Tailwind: ${fastest * 2} at 32 SP vs $s")
+            SpeedMode.PLAIN -> SpeedGoal("Outspeed ${th.name}", me.speed > s, fastest > s, "Can't outspeed ${th.name}: Speed $fastest at 32 SP vs $s")
         }
-        if (!ok) continue
-        out += GoalOption(SpreadGoal.Outspeed(th.id, mode), label, "Speed ${me.speed} vs ${s}", th.name)
-        speedGoals++
-    }
-    // KO: its best move by lowest roll, reachable with full investment in that move's stat, not reached now.
-    if (!me.support) {
-        var koGoals = 0
-        val stat = if (me.physical) Stat.ATK else Stat.SPA
-        val strong = withSp(b, slot, slot.sp.with(stat, max).let { legalTotal(b, it, keep = stat) }) ?: return out
-        for (th in b.threats) {
-            if (koGoals >= GOALS_PER_KIND) break
-            if (th.id == me.id) continue
-            val moves = me.damaging.filter { it.category == (if (stat == Stat.ATK) "Physical" else "Special") && it.id != FAKE_OUT }
-            val move = moves.maxByOrNull { hitPercent(b, strong, th, it).first } ?: continue
-            val nowMin = hitPercent(b, me, th, move).first
-            val topMin = hitPercent(b, strong, th, move).first
-            val hits = when { topMin >= 100.0 && nowMin < 100.0 -> 1; topMin >= 50.0 && nowMin < 50.0 -> 2; else -> continue }
-            out += GoalOption(SpreadGoal.Ko(th.id, move.id, hits), "${if (hits == 1) "OHKO" else "2HKO"} ${th.name} with ${move.name}", "now ${pct(nowMin)}", th.name)
-            koGoals++
+        val numbers = "Speed ${me.speed} vs $s"
+        speed += when {
+            g.met -> GoalOption(goal, g.label, numbers, th.name, GoalState.MET, detail = "Speed $s")
+            g.reach -> GoalOption(goal, g.label, numbers, th.name, detail = "Speed $s")
+            else -> GoalOption(goal, g.label, numbers, th.name, GoalState.NO, g.why, "Speed $s")
         }
     }
-    return out
+    // KO: its best damaging move into each threat by lowest roll at full investment in that move's stat (Fake Out left out).
+    val moves = me.damaging.filter { it.id != FAKE_OUT }
+    fun statOf(m: Move) = if (m.category == "Physical") Stat.ATK else Stat.SPA
+    val strong = listOf(Stat.ATK, Stat.SPA).associateWith { st -> withSp(b, slot, legalTotal(b, slot.sp.with(st, max), keep = st)) }
+    for (th in threats) {
+        val move = moves.maxByOrNull { m -> strong[statOf(m)]?.let { hitPercent(b, it, th, m).first } ?: 0.0 } ?: break
+        val stat = statOf(move)
+        val nowMin = hitPercent(b, me, th, move).first
+        val top2 = strong[stat]?.let { hitPercent(b, it, th, move) } ?: (nowMin to nowMin)
+        val hits = if (top2.first >= 100.0) 1 else 2
+        val goal = SpreadGoal.Ko(th.id, move.id, hits)
+        val label = "${if (hits == 1) "OHKO" else "2HKO"} ${th.name} with ${move.name}"
+        ko += when {
+            nowMin * hits >= 100.0 -> GoalOption(goal, label, "lowest roll ${pct(nowMin)}", th.name, GoalState.MET, detail = move.name)
+            top2.first * hits >= 100.0 -> GoalOption(goal, label, "now ${pct(nowMin)}", th.name, detail = move.name)
+            else -> GoalOption(
+                goal, label, "now ${pct(nowMin)}", th.name, GoalState.NO,
+                "No 2HKO on ${th.name}: ${move.name} does ${pct(top2.first)}–${pct(top2.second)} at 32 ${stat.short}", move.name,
+            )
+        }
+    }
+    fun List<GoalOption>.ordered() = sortedBy { it.state.ordinal }
+    return survive.ordered() + speed.ordered() + ko.ordered()
 }
 
 /** [sp] cut to the rules' total, taking points off the stats other than [keep] (HP last). */
@@ -156,7 +200,7 @@ fun makeSpread(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, goals: List<Sp
     val (sp, rest) = fillRest(b, me, base, max, total, speedMode(wanted))
     val final = withSp(b, slot, sp) ?: return null
     val results = wanted.map { g -> result(b, final, g, g in met || cheapest(b, slot, me, listOf(g), max, total) != null, slot) }
-    return MadeSpread(sp, results, rest)
+    return MadeSpread(sp, results, rest, total - base.total, base)
 }
 
 private fun speedMode(goals: List<SpreadGoal>): SpeedMode? = goals.filterIsInstance<SpreadGoal.Outspeed>().firstOrNull()?.mode
