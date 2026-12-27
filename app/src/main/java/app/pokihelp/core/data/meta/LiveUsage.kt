@@ -13,7 +13,12 @@ import app.pokihelp.feature.teams.threatSide
  * [format] is null when there is no usage for the format at all. [url] is the source's link: their site when live, else the
  * usage file's. Read it through MetaRepository.bestUsage.
  */
-data class BestUsage(val format: UsageFormat?, val label: String?, val updated: String? = null, val url: String? = null) {
+data class BestUsage(
+    val format: UsageFormat?, val label: String?, val updated: String? = null, val url: String? = null,
+    // Live only: the Smogon file under its own label, for a Pokémon the ladder ranks but whose live set is not held yet (data
+    // policy: live first, Smogon fallback, a typical build only when neither has one). Null for Smogon or sample usage.
+    val fallback: BestUsage? = null,
+) {
     val live: Boolean get() = updated != null
 }
 
@@ -97,6 +102,34 @@ fun liveSetMon(mon: UsageMon, smogon: UsageMon?, data: GameData): UsageMon {
         ?: data.speciesById[mon.base ?: mon.id]?.let { species -> threatSide(data, species).let { listOf(SpreadShare("${it.nature.name}:${spText(it.sp)}", 0.0)) } }
         ?: emptyList()
     return mon.copy(spreads = spreads)
+}
+
+/**
+ * [best]'s format for set readers (threat lists): a ranked Pokémon whose live set is not held yet takes its Smogon entry from
+ * [BestUsage.fallback], keeping its live rank (data policy: Smogon is the fallback); one with no set in either is left out.
+ */
+fun setsWithFallback(best: BestUsage): UsageFormat? {
+    val f = best.format ?: return null
+    val smogon = best.fallback?.format?.pokemon.orEmpty().associateBy { it.id }
+    return f.copy(pokemon = f.pokemon.mapNotNull { m -> if (hasSets(m)) m else smogon[m.id]?.takeIf(::hasSets)?.copy(rank = m.rank) })
+}
+
+/** Where a live Pokémon's spread for maths comes from, in [liveSetMon]'s order: the ladder's own rows, its Smogon set, or a typical build. */
+enum class SpreadFrom { LADDER, SMOGON, TYPICAL }
+
+/** [SpreadFrom] for [mon] (a live entry), with [smogon] its Smogon entry, if any: the same choice [liveSetMon] makes. */
+fun liveSpreadFrom(mon: UsageMon, smogon: UsageMon?, data: GameData): SpreadFrom = when {
+    pairedSpread(mon, data) != null -> SpreadFrom.LADDER
+    smogon?.spreads?.any { parseSpread(it.spread, data.rules) != null } == true -> SpreadFrom.SMOGON
+    else -> SpreadFrom.TYPICAL
+}
+
+/** For live [best]: where each of [ids]' spreads came from ([liveSpreadFrom], the Smogon entry read from [BestUsage.fallback]); empty when not live. */
+fun spreadSources(data: GameData, best: BestUsage?, ids: Collection<String>): Set<SpreadFrom> {
+    if (best?.live != true) return emptySet()
+    val live = best.format?.pokemon.orEmpty().associateBy { it.id }
+    val smogon = best.fallback?.format?.pokemon.orEmpty().associateBy { it.id }
+    return ids.mapNotNullTo(HashSet()) { id -> live[id]?.let { liveSpreadFrom(it, smogon[id], data) } }
 }
 
 /** [mon]'s most common nature and most common SP spread, paired (a guess, see [liveSetMon]); null when either is missing or the SP break the rules. */

@@ -271,7 +271,9 @@ class MetaRepository(
      */
     fun speedUsage(doubles: Boolean, data: GameData, n: Int): BestUsage {
         val file = usage.value
-        return liveSpeedUsage(liveNow(doubles), if (doubles) file?.doubles else file?.singles, data, n) ?: file.asBest(doubles)
+        val smogon = file.asBest(doubles)
+        return liveSpeedUsage(liveNow(doubles), smogon.format, data, n)?.copy(fallback = smogon.takeIf { it.format != null && it.label != SAMPLE_LABEL })
+            ?: smogon
     }
 
     /** [speedUsage] for both formats, read again whenever the usage file, live ranks or live sets change (as [bestUsageFlow]). */

@@ -181,7 +181,13 @@ data class SpreadLine(val role: String, val species: Species, val range: String,
  * The top real-usage sets for both sides; [source] reads "Smogon, Nov 2026", "Sample" or the live source. [attackerNote] and
  * [defenderNote]: a side that holds its live set says how the ladder's set was read (liveSetNote); null otherwise.
  */
-data class MetaSets(val source: String, val attacker: Side?, val defender: Side?, val attackerNote: String? = null, val defenderNote: String? = null)
+data class MetaSets(
+    val source: String, val attacker: Side?, val defender: Side?, val attackerNote: String? = null, val defenderNote: String? = null,
+    // A side whose set is the Smogon fallback (its live set not held yet): that source, in place of [source]; null = [source].
+    val attackerSource: String? = null, val defenderSource: String? = null,
+) {
+    fun sourceOf(side: CalcSide): String = (if (side == CalcSide.ATTACKER) attackerSource else defenderSource) ?: source
+}
 
 data class CalcUiState(
     val inputs: CalcInputs,
@@ -706,13 +712,15 @@ fun buildState(
         attackerSpeed = aSpeed,
         metaSpeed = metaSpeed,
         metaSpeedNote = metaSpeed?.let { MetaMemo.note(data, best, it) },
-        meta = format?.let { f ->
-            val ma = metaSet(data, f, a)
-            val md = metaSet(data, f, d)
+        meta = format?.let {
+            // Live first; a Pokémon whose live set is not held yet takes its Smogon set, labelled as such (data policy).
+            val ma = sourcedMetaSet(data, best, a)
+            val md = sourcedMetaSet(data, best, d)
+            fun note(s: SourcedSet?, side: Side) = s?.takeIf { it.side == side }?.let { if (it.from === best) liveSetNote(data, best, side.speciesId) else fallbackSetNote(it.from) }
+            fun source(s: SourcedSet?) = s?.from?.takeIf { it !== best }?.let(::metaSourceText)
             MetaSets(
-                metaSourceText(best), ma, md,
-                attackerNote = ma?.takeIf { it == a }?.let { liveSetNote(data, best, a.speciesId) },
-                defenderNote = md?.takeIf { it == d }?.let { liveSetNote(data, best, d.speciesId) },
+                metaSourceText(best), ma?.side, md?.side, attackerNote = note(ma, a), defenderNote = note(md, d),
+                attackerSource = source(ma), defenderSource = source(md),
             )
         },
         usage = best,

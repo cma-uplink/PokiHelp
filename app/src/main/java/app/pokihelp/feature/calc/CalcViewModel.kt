@@ -239,9 +239,9 @@ class CalcViewModel(
         if (side == CalcSide.ATTACKER && species !in attackers) return
         // Its meta set, as the Meta set button fills it: the old build (Life Orb, its SP) would make the result meaningless.
         edit { i ->
-            val format = best?.of(i.field.doubles)?.format
-            if (side == CalcSide.ATTACKER) i.copy(attacker = newSpeciesSide(data, i.attacker, species, format))
-            else i.copy(defender = newSpeciesSide(data, i.defender, species, format))
+            val b = best?.of(i.field.doubles)
+            if (side == CalcSide.ATTACKER) i.copy(attacker = newSpeciesSide(data, i.attacker, species, b))
+            else i.copy(defender = newSpeciesSide(data, i.defender, species, b))
         }
         edit { withSetter(it, data, side) }
     }
@@ -310,11 +310,10 @@ class CalcViewModel(
         val i = _state.value?.inputs ?: return
         // Worked out for the side as it is now, as buildState does: the card's own set may still be the last Pokémon's.
         val b = best?.of(i.field.doubles) ?: return
-        val format = b.format ?: return
-        val set = metaSet(data, format, if (side == CalcSide.ATTACKER) i.attacker else i.defender) ?: return
-        editSide(side) { set }
+        val set = sourcedMetaSet(data, b, if (side == CalcSide.ATTACKER) i.attacker else i.defender) ?: return
+        editSide(side) { set.side }
         edit { withSetter(it, data, side) }
-        _messages.trySend("Meta set filled · ${metaSourceText(b)}")
+        _messages.trySend("Meta set filled · ${metaSourceText(set.from)}") // names Smogon when its live set isn't held yet
     }
 
     /** The attacker's 2–5 hit range from its move now (null for other moves), as buildState works it out. */
@@ -351,7 +350,7 @@ class CalcViewModel(
         edit { i ->
             val side = species?.let { sp ->
                 val blank = withSpecies(Side(sp.id, Nature.SERIOUS, Stats.ZERO, null, null), sp, data)
-                best?.of(i.field.doubles)?.format?.let { metaSet(data, it, blank) } ?: blank
+                sourcedMetaSet(data, best?.of(i.field.doubles), blank)?.side ?: blank
             }
             if (role == Partner.FOE2) i.copy(foe2 = side) else i.copy(ally = side)
         }

@@ -7,6 +7,8 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.SpreadFrom
+import app.pokihelp.core.data.meta.spreadSources
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.liveSpreadPaired
@@ -61,6 +63,24 @@ fun calcAttackerFromSlot(data: GameData, slot: TeamSlot): Side? {
     return side.copy(intimidate = false, shiny = slot.shiny, setMoves = slot.moves.filterNotNull())
 }
 
+/** A meta set and the usage it came from (for its source line): [best] itself, or its Smogon [BestUsage.fallback]. */
+data class SourcedSet(val side: Side, val from: BestUsage)
+
+/**
+ * Data policy (live first, Smogon fallback, a typical build only when neither exists): [side]'s meta set from [best]; for a live
+ * Pokémon whose live set is not held yet (loading, or offline with cached ranks) its Smogon set from [BestUsage.fallback]. Null
+ * when neither has one: the caller then uses the plain build.
+ */
+fun sourcedMetaSet(data: GameData, best: BestUsage?, side: Side): SourcedSet? {
+    best ?: return null
+    best.format?.let { metaSet(data, it, side) }?.let { return SourcedSet(it, best) }
+    val fallback = best.fallback ?: return null
+    return fallback.format?.let { metaSet(data, it, side) }?.let { SourcedSet(it, fallback) }
+}
+
+/** The note under a side holding a [SourcedSet] from the Smogon fallback: "Smogon, Nov 2026 set: its live set isn't loaded yet". */
+fun fallbackSetNote(from: BestUsage): String = "${metaSourceText(from)} set: its live set isn't loaded yet"
+
 /** B1: the most used real set for [side]'s Pokémon in [format], on top of [side]; null when the format has no entry for it. */
 fun metaSet(data: GameData, format: UsageFormat, side: Side): Side? =
     TopSetMemo.get(data, format, side.speciesId)?.let { calcSideFromSlot(data, keepBaseForm(data, format, side, it), side) }
@@ -85,6 +105,12 @@ private fun keepBaseForm(data: GameData, format: UsageFormat, side: Side, slot: 
  * ruling 16: +nature, 32 SP in the better attack and Speed, no item; a Mega holds its stone). The old Pokémon's item, nature
  * and SP never carry over: they were chosen for it. Status and HP stay, as on any species change.
  */
+fun newSpeciesSide(data: GameData, side: Side, species: Species, best: BestUsage?): Side {
+    val blank = withSpecies(side, species, data)
+    return sourcedMetaSet(data, best, blank)?.side ?: threatSide(data, species).let { blank.copy(nature = it.nature, sp = it.sp, item = it.item) }
+}
+
+/** [newSpeciesSide] from one usage format, with no Smogon fallback. */
 fun newSpeciesSide(data: GameData, side: Side, species: Species, format: UsageFormat?): Side {
     val blank = withSpecies(side, species, data)
     return format?.let { metaSet(data, it, blank) } ?: threatSide(data, species).let { blank.copy(nature = it.nature, sp = it.sp, item = it.item) }
@@ -125,11 +151,18 @@ fun liveSpreadGuessed(data: GameData, best: BestUsage?, ids: Collection<String>)
     best?.live == true && ids.any { liveSetNote(data, best, it) == LIVE_GUESS_NOTE }
 
 /** How the meta speed list reads each Pokémon's Speed: the most used spread on Smogon, the ladder's most common choices when live. */
-fun metaSpeedSetsNote(data: GameData, best: BestUsage?, m: MetaSpeedShare): String = when {
-    best?.live != true -> "Each uses its most used nature and Speed SP, with no boosts."
-    liveSpreadGuessed(data, best, (m.outspeeds + m.ties + m.outspedBy).map { it.id }) ->
-        "Each uses the most common choices on the ladder, with no boosts. Some have a typical nature and SP instead."
-    else -> "Each uses the most common choices on the ladder, with no boosts."
+fun metaSpeedSetsNote(data: GameData, best: BestUsage?, m: MetaSpeedShare): String {
+    if (best?.live != true) return "Each uses its most used nature and Speed SP, with no boosts."
+    val from = spreadSources(data, best, (m.outspeeds + m.ties + m.outspedBy).map { it.id })
+    val smogon = SpreadFrom.SMOGON in from
+    val typical = SpreadFrom.TYPICAL in from
+    val head = "Each uses the most common choices on the ladder, with no boosts."
+    return when {
+        smogon && typical -> "$head Some use their Smogon spread or a typical nature and SP instead."
+        smogon -> "$head Some use their Smogon spread instead."
+        typical -> "$head Some have a typical nature and SP instead."
+        else -> head
+    }
 }
 
 /** [side] as a team slot for Showdown text: a Mega is its base form holding the stone, as Showdown writes it. */

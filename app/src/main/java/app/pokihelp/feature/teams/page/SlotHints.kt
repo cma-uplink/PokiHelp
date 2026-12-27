@@ -46,9 +46,10 @@ import app.pokihelp.feature.calc.bulkToSurvive
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.koWithin
 import app.pokihelp.feature.meta.rememberSpeedUsage
-import app.pokihelp.core.data.meta.hasSets
+import app.pokihelp.core.data.meta.setsWithFallback
 import app.pokihelp.core.data.meta.BestUsage
-import app.pokihelp.feature.calc.liveSpreadGuessed
+import app.pokihelp.core.data.meta.SpreadFrom
+import app.pokihelp.core.data.meta.spreadSources
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.battleSpecies
@@ -179,8 +180,8 @@ internal fun SlotHintLines(data: GameData, slots: List<TeamSlot>, index: Int, do
         value = null
         delay(HINT_SETTLE_MS)
         value = withContext(Dispatchers.Default) {
-            // Sets only: a ranked Pokémon whose sets are not held yet has a spread for the speed line, but no moves to hit with.
-            val threats = threatSets(format.copy(pokemon = format.pokemon.filter(::hasSets)), data, TOP_THREATS).map { ThreatPick(it.label, it.slot) }
+            // Live sets first; a ranked Pokémon whose live set is not held yet uses its Smogon set (setsWithFallback), never a moveless one.
+            val threats = threatSets(setsWithFallback(best) ?: format, data, TOP_THREATS).map { ThreatPick(it.label, it.slot) }
             surviveHint(data, slot, threats, doubles) { ensureActive() }
         }
     }
@@ -208,12 +209,18 @@ internal fun SlotHintLines(data: GameData, slots: List<TeamSlot>, index: Int, do
     }
 }
 
-/** [label] for the speed line: with [TYPICAL_SPREADS] after it when some compared live Pokémon run a typical spread (liveSpreadGuessed). */
+/**
+ * [label] for the speed line, saying where the spreads came from when not all are the ladder's own (spreadSources): live Pokémon
+ * whose sets are not held yet run their Smogon spread ([SMOGON_SPREADS]), else a typical one ([TYPICAL_SPREADS]).
+ */
 internal fun speedSourceLabel(label: String, data: GameData, best: BestUsage, share: MetaSpeedShare?): String {
     val ids = share?.let { (it.outspeeds + it.ties + it.outspedBy).map { e -> e.id } }.orEmpty()
-    return if (liveSpreadGuessed(data, best, ids)) "$label · $TYPICAL_SPREADS" else label
+    val from = spreadSources(data, best, ids)
+    val notes = listOfNotNull(SMOGON_SPREADS.takeIf { SpreadFrom.SMOGON in from }, TYPICAL_SPREADS.takeIf { SpreadFrom.TYPICAL in from })
+    return (listOf(label) + notes).joinToString(" · ")
 }
 
+internal const val SMOGON_SPREADS = "some spreads from Smogon"
 internal const val TYPICAL_SPREADS = "some spreads typical"
 
 /** The survive line's mark: "!" when a re-split can make it survive (Apply), the triangle when no spread can. */
