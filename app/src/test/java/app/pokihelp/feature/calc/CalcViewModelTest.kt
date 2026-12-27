@@ -210,23 +210,45 @@ class CalcViewModelTest {
         assertFalse(s.inputs.defender.intimidate) // Garchomp has no Intimidate
     }
 
-    @Test fun itemsAreLimitedAndMegasKeepTheirStone() = runTest(dispatcher) {
+    @Test fun itemsAreLimitedAndOwnStonesMegaEvolve() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
-        vm.onItem(CalcSide.ATTACKER, "garchompite") // a Mega Stone: the calc gives each Mega its own
-        assertEquals("lifeorb", vm.state.value!!.inputs.attacker.item)
+        val a = { vm.state.value!!.inputs.attacker }
+        vm.onItem(CalcSide.ATTACKER, "charizarditex") // another Pokémon's Mega Stone does nothing
+        assertEquals("lifeorb", a().item)
         vm.onItem(CalcSide.ATTACKER, "nosuchitem")
-        assertEquals("lifeorb", vm.state.value!!.inputs.attacker.item)
+        assertEquals("lifeorb", a().item)
         vm.onItem(CalcSide.ATTACKER, "leftovers") // any other item: Knock Off and Poltergeist care
-        assertEquals("leftovers", vm.state.value!!.inputs.attacker.item)
+        assertEquals("leftovers", a().item)
         vm.onItem(CalcSide.ATTACKER, "choiceband")
-        assertEquals("choiceband", vm.state.value!!.inputs.attacker.item)
-        vm.onSpecies(CalcSide.ATTACKER, "garchompmega")
+        assertEquals("choiceband", a().item)
+        val build = a()
+        // Owner, 0.43: its own stone makes it the Mega, with its build; another item, or none, makes it the base form again.
+        vm.onItem(CalcSide.ATTACKER, "garchompite")
+        assertEquals("garchompmega" to "garchompite", a().speciesId to a().item)
+        assertEquals(build.nature to build.sp, a().nature to a().sp)
+        assertEquals(build.moveId, a().moveId)
+        assertTrue(vm.state.value!!.itemStrip.any { it.id == "garchompite" } && vm.state.value!!.itemStrip.any { it.id == "lifeorb" })
         vm.onItem(CalcSide.ATTACKER, "lifeorb")
-        assertEquals("garchompite", vm.state.value!!.inputs.attacker.item)
-        assertTrue(vm.state.value!!.itemStrip.isEmpty())
+        assertEquals("garchomp" to "lifeorb", a().speciesId to a().item)
+        vm.onItem(CalcSide.ATTACKER, "garchompite")
+        vm.onItem(CalcSide.ATTACKER, null)
+        assertEquals("garchomp" to null, a().speciesId to a().item)
+        vm.onSpecies(CalcSide.ATTACKER, "garchompmega")
+        assertEquals("garchompite", a().item)
         vm.onSpecies(CalcSide.ATTACKER, "garchomp")
-        assertNull(vm.state.value!!.inputs.attacker.item)
+        assertNull(a().item)
+    }
+
+    @Test fun charizardYsStoneSetsTheSun() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onSpecies(CalcSide.DEFENDER, "charizard")
+        vm.onItem(CalcSide.DEFENDER, "charizarditey")
+        assertEquals("charizardmegay", vm.state.value!!.inputs.defender.speciesId)
+        assertEquals(Weather.SUN, vm.state.value!!.inputs.field.weather) // Drought, as on switching in
+        vm.onItem(CalcSide.DEFENDER, "charizarditex")
+        assertEquals("charizardmegax", vm.state.value!!.inputs.defender.speciesId)
     }
 
     @Test fun spEditsRespectTheBudget() = runTest(dispatcher) {

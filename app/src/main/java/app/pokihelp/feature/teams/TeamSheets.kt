@@ -138,14 +138,16 @@ internal fun MoveSheet(moves: List<Move>, hasMove: Boolean, onPick: (String?) ->
 /**
  * The item picker outside a team slot (the calc, My Pokémon builds, the counter and optimizer screens): the team editor's own frame
  * ([SetItemSheet]: search, the current item pinned with its ×, rows with a one-line effect) without usage numbers or teammates.
- * [megaTypes] colours the Mega Stones and groups them; [notInChampions] items are listed last, greyed out and can't be picked.
+ * [megaTypes] colours the Mega Stones and groups them ([items] should hold only the Pokémon's own: [itemsForSlot]); [notInChampions]
+ * items are listed last, greyed out and can't be picked. [popular]: its top items by rank (the Popular section and chip).
  */
 @Composable
 internal fun ItemSheet(
     items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, onPick: (String?) -> Unit, onDismiss: () -> Unit,
     notInChampions: Set<String> = emptySet(),
     suggested: @Composable ColumnScope.() -> Unit = {}, // the team brain's picks (H9), above the list while the search is empty
-) = SetItemSheet(items, current, megaTypes, null, { null }, notInChampions, megaTypes.keys, onPick, onDismiss, suggested)
+    popular: List<String> = emptyList(),
+) = SetItemSheet(items, current, megaTypes, null, { null }, notInChampions, megaTypes.keys, onPick, onDismiss, suggested, popular)
 
 /** Abilities in [abilities] first, then the rest by name, with the ones Champions lacks last of all. */
 internal fun abilitySections(all: List<Ability>, own: List<Ability>): List<Pair<String, List<Ability>>> {

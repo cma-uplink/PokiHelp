@@ -52,6 +52,7 @@ import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.megaTeamForm
+import app.pokihelp.feature.teams.usageMon
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import java.util.Locale
@@ -62,10 +63,52 @@ fun megaStones(data: GameData): Set<String> = data.species.mapNotNullTo(HashSet(
 /** Every item but Mega Stones can be held in the calc: Knock Off and Poltergeist care that there is one, whatever it is. */
 fun isCalcItem(data: GameData, id: String?): Boolean = id == null || id in data.itemsById && id !in megaStones(data)
 
-/** The items the calc's item picker offers, by name. */
+/** The items the calc's item picker offers, by name. A Pokémon with a Mega also gets its own stones ([calcMegaStones]). */
 fun calcItems(data: GameData): List<Item> {
     val stones = megaStones(data)
     return data.items.filter { it.id !in stones }.sortedBy { it.name }
+}
+
+/** [species]' base form: a Mega's team form (megaTeamForm), else itself. */
+fun calcBaseForm(data: GameData, species: Species): Species =
+    if (species.isMega) data.speciesById[megaTeamForm(data, species)] ?: species else species
+
+/** The Megas [species] (or, for a Mega, its base form) can become in the calc: legal ones, each with its stone. Charizard: X and Y. */
+fun calcMegas(data: GameData, species: Species): List<Species> {
+    val base = calcBaseForm(data, species)
+    return data.species.filter { it.isMega && it.megaItem != null && it.status == "legal" && megaTeamForm(data, it) == base.id }
+}
+
+/** The Mega Stones of [calcMegas], by name: the only stones the calc's item picker lists for this Pokémon. */
+fun calcMegaStones(data: GameData, species: Species): List<Item> =
+    calcMegas(data, species).mapNotNull { data.itemsById[it.megaItem] }.distinctBy { it.id }.sortedBy { it.name }
+
+/**
+ * [side] holding [id], as the calc's item picker sets it (owner, 0.43): its own Mega Stone makes it that Mega; on a Mega, any other
+ * item, or none, makes it its base form again. The build stays (nature, SP, boosts, its move when the new form has it); the ability
+ * goes back to the form's default, as on any form change. Null for an item the data lacks or another Pokémon's stone.
+ */
+fun withItem(data: GameData, side: Side, id: String?): Side? {
+    val species = data.speciesById[side.speciesId] ?: return null
+    if (id != null && id !in data.itemsById) return null
+    val megas = calcMegas(data, species)
+    val mega = id?.let { stone -> megas.firstOrNull { it.megaItem == stone } }
+    if (id != null && mega == null && id in megaStones(data)) return null
+    val target = mega ?: calcBaseForm(data, species)
+    if (target.id == species.id) return side.copy(item = id)
+    val supported = moveOptions(data, target).filter { it.supported }.mapTo(HashSet()) { it.move.id }
+    val ability = side.ability?.takeIf { it in speciesAbilities(target) }
+    return side.copy(
+        speciesId = target.id, item = id, ability = ability, abilityOn = false,
+        moveId = side.moveId?.takeIf { it in supported } ?: defaultMoveId(data, target), hits = null,
+        intimidate = (ability ?: defaultAbility(target)) == "intimidate",
+    )
+}
+
+/** [species]' top items in [format] by rank (live or Smogon, read for its base form), for the item picker's Popular chip. */
+fun popularItems(data: GameData, format: UsageFormat?, species: Species): List<String> {
+    val mon = usageMon(format, calcBaseForm(data, species).id) ?: usageMon(format, species.id) ?: return emptyList()
+    return mon.items.sortedByDescending { it.p }.map { it.id }.filter { it in data.itemsById }.distinct()
 }
 
 /** koChance looks this many hits ahead; past it the verdict is "Survives 5+ hits". */
@@ -124,6 +167,8 @@ data class CalcInputs(
 data class SideView(
     val species: Species, val stats: Stats, val itemName: String,
     val ability: Ability, val abilities: List<Ability>, // the ability in use, and the species' own
+    // The item picker: the species' own Mega Stones (calcMegaStones), their Megas' types for the stone art, and its top items by rank.
+    val stones: List<Item> = emptyList(), val megaTypes: Map<String, List<String>> = emptyMap(), val popular: List<String> = emptyList(),
 )
 data class MoveOption(val move: Move, val supported: Boolean)
 data class ItemOption(val id: String?, val name: String, val minPercent: Double, val maxPercent: Double, val verdict: String)
@@ -136,7 +181,13 @@ data class SpreadLine(val role: String, val species: Species, val range: String,
  * The top real-usage sets for both sides; [source] reads "Smogon, Nov 2026", "Sample" or the live source. [attackerNote] and
  * [defenderNote]: a side that holds its live set says how the ladder's set was read (liveSetNote); null otherwise.
  */
-data class MetaSets(val source: String, val attacker: Side?, val defender: Side?, val attackerNote: String? = null, val defenderNote: String? = null)
+data class MetaSets(
+    val source: String, val attacker: Side?, val defender: Side?, val attackerNote: String? = null, val defenderNote: String? = null,
+    // A side whose set is the Smogon fallback (its live set not held yet): that source, in place of [source]; null = [source].
+    val attackerSource: String? = null, val defenderSource: String? = null,
+) {
+    fun sourceOf(side: CalcSide): String = (if (side == CalcSide.ATTACKER) attackerSource else defenderSource) ?: source
+}
 
 data class CalcUiState(
     val inputs: CalcInputs,
@@ -544,6 +595,9 @@ fun withLegalStatuses(inputs: CalcInputs, data: GameData): CalcInputs = inputs.c
     compare = inputs.compare?.let { withLegalStatus(it, data) }, foe2 = inputs.foe2?.let { withLegalStatus(it, data) }, ally = inputs.ally?.let { withLegalStatus(it, data) },
 )
 
+/** Each of [species]' own Mega Stones to its Mega's types (the stone art's colours). */
+private fun stoneTypes(data: GameData, species: Species): Map<String, List<String>> = calcMegas(data, species).associate { it.megaItem!! to it.types }
+
 private fun stripItems(physical: Boolean): List<String?> =
     listOf(null, "lifeorb", if (physical) "choiceband" else "choicespecs", "expertbelt")
 
@@ -570,8 +624,13 @@ fun buildState(
     }
     val (result, ko) = run(a.item)
     val immune = result.effectiveness == 0.0
-    val strip = if (aSpecies.isMega) emptyList() else stripItems(physical(raw)).map { id ->
-        val (r, k) = run(id)
+    // Item swaps (owner, 0.43): the usual items, plus its own Mega Stones (the Mega's hit). On a Mega the other items are its base
+    // form's hits, as picking one makes it (withItem). A row whose form lacks this move, or can't attack in the calc, is left out.
+    val strip = (stripItems(physical(raw)) + calcMegaStones(data, aSpecies).map { it.id }).distinct().mapNotNull { id ->
+        val side = withItem(data, a, id)?.takeIf { it.moveId == a.moveId && (it.speciesId == a.speciesId || data.speciesById[it.speciesId] in attackers) }
+            ?: return@mapNotNull null
+        val r = damageOf(data, inputs, side)
+        val k = koOf(r, sitrus)
         ItemOption(id, itemName(data, id), r.minPercent, r.maxPercent, shortVerdict(k, immune))
     }
     // Display only (Weather Ball in Rain reads "Water · 100 BP"); the engine always gets the data move.
@@ -607,8 +666,14 @@ fun buildState(
     val metaSpeed = MetaMemo.speed(aSpeed, data, format)
     return CalcUiState(
         inputs = inputs,
-        attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) }),
-        defender = SideView(dSpecies, defender.stats, itemName(data, d.item), abilityById(data, dAbility), speciesAbilities(dSpecies).map { abilityById(data, it) }),
+        attacker = SideView(
+            aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) },
+            calcMegaStones(data, aSpecies), stoneTypes(data, aSpecies), popularItems(data, format, aSpecies),
+        ),
+        defender = SideView(
+            dSpecies, defender.stats, itemName(data, d.item), abilityById(data, dAbility), speciesAbilities(dSpecies).map { abilityById(data, it) },
+            calcMegaStones(data, dSpecies), stoneTypes(data, dSpecies), popularItems(data, format, dSpecies),
+        ),
         move = move,
         moves = moveOptions(data, aSpecies),
         result = result,
@@ -647,13 +712,15 @@ fun buildState(
         attackerSpeed = aSpeed,
         metaSpeed = metaSpeed,
         metaSpeedNote = metaSpeed?.let { MetaMemo.note(data, best, it) },
-        meta = format?.let { f ->
-            val ma = metaSet(data, f, a)
-            val md = metaSet(data, f, d)
+        meta = format?.let {
+            // Live first; a Pokémon whose live set is not held yet takes its Smogon set, labelled as such (data policy).
+            val ma = sourcedMetaSet(data, best, a)
+            val md = sourcedMetaSet(data, best, d)
+            fun note(s: SourcedSet?, side: Side) = s?.takeIf { it.side == side }?.let { if (it.from === best) liveSetNote(data, best, side.speciesId) else fallbackSetNote(it.from) }
+            fun source(s: SourcedSet?) = s?.from?.takeIf { it !== best }?.let(::metaSourceText)
             MetaSets(
-                metaSourceText(best), ma, md,
-                attackerNote = ma?.takeIf { it == a }?.let { liveSetNote(data, best, a.speciesId) },
-                defenderNote = md?.takeIf { it == d }?.let { liveSetNote(data, best, d.speciesId) },
+                metaSourceText(best), ma?.side, md?.side, attackerNote = note(ma, a), defenderNote = note(md, d),
+                attackerSource = source(ma), defenderSource = source(md),
             )
         },
         usage = best,

@@ -482,6 +482,7 @@ internal fun ColumnScope.PokemonSheetContent(
             suggested = {
                 if (EDITOR_BRAIN_READY) SuggestedItems(data, state, index, skip = usage?.items.orEmpty().mapTo(HashSet()) { it.first.id }, showSource = usage?.items.isNullOrEmpty()) { pickItem(it, close) }
             },
+            megaMate = if (own) megaTeammate(data, state.team.slots, index) else null,
         ) else ItemSheet(
             itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
         )

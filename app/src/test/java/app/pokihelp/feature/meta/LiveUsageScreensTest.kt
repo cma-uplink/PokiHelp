@@ -209,7 +209,10 @@ class LiveUsageScreensTest {
         assertEquals(1, count("container.meta.usage.map { it }"))
     }
 
-    /** Every feature that needs sets reads bestUsage (live once its sets are held, else the Smogon file), never the file directly. */
+    /**
+     * Every feature that needs sets reads bestUsage (live once its sets are held, else the Smogon file), or for the speed tiers
+     * speedUsage (live as soon as the ranks show), never the file directly.
+     */
     @Test fun featuresWithSetsReadBestUsage() = runBlocking {
         val migrated = listOf(
             "feature/calc/CalcScreen.kt", "feature/drills/DrillsScreen.kt", "feature/export/TeamSheetScreen.kt",
@@ -218,7 +221,7 @@ class LiveUsageScreensTest {
         )
         for (path in migrated) {
             val text = src(path)
-            assertTrue("$path must read bestUsage", Regex("""bestUsage|rememberBestUsage|bestUsageFlow""").containsMatchIn(text))
+            assertTrue("$path must read bestUsage", Regex("""bestUsage|rememberBestUsage|bestUsageFlow|speedUsageFlow""").containsMatchIn(text))
             assertFalse("$path reads the Smogon file for maths", Regex("""meta\.usage\b|meta\.usageFor\(|rememberUsage\(""").containsMatchIn(text))
             assertFalse("$path shows ranks where it needs sets", "shownUsage" in text)
         }
