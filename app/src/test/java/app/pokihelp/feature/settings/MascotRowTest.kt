@@ -11,5 +11,5 @@ class MascotRowTest {
         assertEquals(listOf("Lively", "Quiet", "Off"), mascotLabels)
     }
 
-    @Test fun subtitleSaysWhatQuietDoes() = assertEquals("Quiet: blinks only, tips on tap", MASCOT_ROW_SUBTITLE)
+    @Test fun subtitleSaysWhatQuietDoes() = assertEquals("Quiet: still, tips on tap", MASCOT_ROW_SUBTITLE)
 }

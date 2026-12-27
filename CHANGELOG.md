@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.41.0
+
+- New mascot: Jushi, a hooded guardian in white and gold plate with the 14 on his chest. 19 poses; his mood shows in the gold 14.
+- New app icon: a gold data orb with 1, 0 and 4 orbiting it. The splash shows Jushi and alerts use his hood mark.
+- Improve team finds real gains: it tries pairs of changes and single move, ability, nature and item fixes, and runs fast on first open. It is never empty: each change has its gain and reason, other options show what they fix and cost, and "Held back by" names what no change can move. Stopped early? Keep looking.
+
 ## 0.40.0
 
 - Pickers open as a card in the middle of the screen: move, item, nature, ability, Pokémon, type and the Calc pickers. They open without the keyboard and close with ×, Back or a tap outside.

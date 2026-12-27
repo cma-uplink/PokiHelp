@@ -4,6 +4,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.PokiDarkColors
 import app.pokihelp.core.designsystem.PokiLightColors
+import java.awt.Color
+import java.awt.Font
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -83,47 +89,54 @@ class ArtPreviewTest {
         assertTrue(ArtPreview.sheet("multiplier-glyphs.png", glyphs, PokiLightColors.background.toArgb(), columns = 6).exists())
     }
 
-    /** Every pose and blink at both sizes, with the light rim on the dark page as the app draws it. */
+    /**
+     * Every pose and loop frame of Jushi at 6x (the big slot on the check phone): one pose per row, the light page on the left and
+     * the dark page (charcoal outline) on the right. Written to build/art-preview/jushi-poses.png.
+     */
     @Test fun bittoSheets() {
-        for ((name, bg, _) in themes) {
-            fun drawn(p: BittoPose, size: Int, shut: Boolean) = bittoPixels(stance(p), size, shut).let { px ->
-                if (name == "dark") Array(px.size) { y -> IntArray(px[y].size) { x -> if (px[y][x] == Bitto.INK) Bitto.RIM else px[y][x] } } else px
+        val k = 6; val cell = Bitto.GRID * k; val pad = 12; val label = 110; val cols = BittoPose.entries.maxOf { it.frames }
+        val half = label + cols * (cell + pad) + pad
+        val img = BufferedImage(half * 2, BittoPose.entries.size * (cell + pad) + pad, BufferedImage.TYPE_INT_ARGB)
+        val g = img.createGraphics()
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        g.font = Font(Font.SANS_SERIF, Font.PLAIN, 15)
+        for ((side, theme) in themes.withIndex()) {
+            val (name, bg, ink) = theme
+            val left = side * half
+            g.color = Color(bg, true); g.fillRect(left, 0, half, img.height)
+            for ((row, pose) in BittoPose.entries.withIndex()) {
+                val top = pad + row * (cell + pad)
+                g.color = Color(ink, true); g.drawString(pose.name, left + pad, top + cell / 2)
+                for (f in 0 until pose.frames) {
+                    val px = Bitto.pixels(pose, f, dark = name == "dark")
+                    val x0 = left + label + f * (cell + pad)
+                    for (i in px.indices) if (px[i] != 0) { g.color = Color(px[i], true); g.fillRect(x0 + i % Bitto.GRID * k, top + i / Bitto.GRID * k, k, k) }
+                }
             }
-            val cells = BittoPose.entries.filter { it !in UNDRAWN }.flatMap { p -> listOfNotNull(p to false, if (p.blinks) p to true else null) }.map { (p, shut) ->
-                p.name + (if (shut) " blink" else "") to
-                    sideBySide(drawn(p, Bitto.FULL, shut).scaled(4), drawn(p, Bitto.SMALL, shut).scaled(4))
-            }
-            assertTrue(ArtPreview.sheet("bitto-$name.png", cells, bg, columns = 4).exists())
         }
+        g.dispose()
+        ArtPreview.dir.mkdirs()
+        assertTrue(ImageIO.write(img, "png", File(ArtPreview.dir, "jushi-poses.png")))
     }
 
-    /**
-     * The update dialog's walk: the four Walking frames and the pose it ends on, the full size x2 beside the small one x4, on the
-     * light page then the dark one (with the light rim).
-     */
+    /** The update dialog's walk: the four Walking frames and the pose it ends on, at 3x (the small slot), light page then dark. */
     @Test fun walkSheet() {
         val shown = (0 until BittoPose.Walking.frames).map { BittoPose.Walking to it } + (BittoPose.Celebrating to 0)
         val cells = themes.flatMap { (name, bg, _) ->
             shown.map { (p, f) ->
-                fun drawn(size: Int) = bittoPixels(stance(p, f), size).let { px -> if (name == "dark") px.map { r -> r.map { if (it == Bitto.INK) Bitto.RIM else it }.toIntArray() }.toTypedArray() else px }
-                val px = sideBySide(drawn(Bitto.FULL).scaled(2), drawn(Bitto.SMALL).scaled(4), gap = 8)
-                "$name ${p.name} f$f" to Array(px.size + 16) { y -> IntArray(px[0].size + 16) { x -> px.getOrNull(y - 8)?.getOrNull(x - 8)?.takeIf { it != 0 }?.let { c -> if (c ushr 24 == 255) c else blend(c, bg) } ?: bg } }
+                val flat = Bitto.pixels(p, f, dark = name == "dark")
+                val px: Pixels = Array(Bitto.GRID) { y -> IntArray(Bitto.GRID) { x -> flat[y * Bitto.GRID + x] } }.scaled(3)
+                "$name ${p.name} f$f" to Array(px.size + 16) { y -> IntArray(px[0].size + 16) { x -> px.getOrNull(y - 8)?.getOrNull(x - 8)?.takeIf { it != 0 } ?: bg } }
             }
         }
         assertTrue(ArtPreview.sheet("walk-frames.png", cells, themes[0].second, columns = shown.size).exists())
     }
 
-    /** [c], a see-through ink pixel, over [bg]. */
-    private fun blend(c: Int, bg: Int): Int {
-        val a = (c ushr 24) / 255f
-        fun ch(s: Int) = (((c shr s) and 0xFF) * a + ((bg shr s) and 0xFF) * (1 - a)).toInt() shl s
-        return (0xFF shl 24) or ch(16) or ch(8) or ch(0)
-    }
-
     /** The launcher foreground on its background with the 66dp safe zone in red, at 1dp per unit, x4. */
     @Test fun launcherSheet() {
         val red = 0xFFFF0000.toInt()
-        val bg = IconXml.cells(IconXml.BG).scaled(IconXml.CELL); val fg = IconXml.cells(IconXml.FG).scaled(IconXml.CELL)
+        val bg = IconXml.cells(IconXml.BG, DataOrbIcon.BG_PALETTE).scaled(IconXml.CELL); val o = IconXml.FG_ORIGIN
+        val fg = IconXml.cells(IconXml.FG).scaled(IconXml.CELL).let { px -> Array(108) { y -> IntArray(108) { x -> px.getOrNull(y - o)?.getOrNull(x - o) ?: 0 } } }
         val canvas = Array(108) { y ->
             IntArray(108) { x ->
                 val edge = (x == IconXml.SAFE_MIN || x == IconXml.SAFE_MAX) && y in IconXml.SAFE_MIN..IconXml.SAFE_MAX ||

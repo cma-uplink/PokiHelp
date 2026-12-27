@@ -5,8 +5,8 @@
 
 ```
 APP_NAME=Wardeko
-MASCOT_NAME=Wardeko
-MASCOT_CONCEPT=wick
+MASCOT_NAME=Jushi
+MASCOT_CONCEPT=jushi
 ICON_CONCEPT=lantern-glow
 ```
 
@@ -23,3 +23,7 @@ ICON_CONCEPT=lantern-glow
 - **Clearance status:** a web sweep only (GREEN; .com, .app and GitHub were free on 2026-12-21). It is not a registry search. A trademark search by a professional is required before a Play launch.
 - **Backup name:** Todabi.
 - **Also rename:** `docs/legal/` and `app/src/main/assets/legal/` say "Bitto" and must change too.
+
+## Mascot update (2026-12-26)
+
+The owner replaced the lantern scout with **Jushi**: a hooded shield guardian in white, grey, gold and army green, with a shield on its back and a gold "14" on the chest. The app name stays Wardeko and the Lantern glow icon is unchanged. Jushi is a 32 x 32 pixel grid (`app/src/main/java/app/pokihelp/core/designsystem/art/JushiSprite.kt`) drawn at whole scales only. The gold 14 carries the mood: bright when glad, dim when asleep or offline, red on an error. The lantern notes above apply to the icon only.

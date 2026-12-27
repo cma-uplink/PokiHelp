@@ -6,17 +6,13 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The owner's chosen art (docs/superpowers/specs/2026-12-21-naming-decision.md): the Wardeko mascot and the Lantern glow icon. */
+/** The owner's chosen art (docs/superpowers/specs/2026-12-21-naming-decision.md): the Jushi mascot and the Data orb icon. */
 class BrandArtTest {
     private val res = File("src/main/res/drawable")
 
     @Test fun everyPoseIsDrawn() {
-        for (pose in BittoPose.entries) for (size in listOf(Bitto.SMALL, Bitto.FULL)) {
-            for (shut in listOfNotNull(false, if (pose.blinks) true else null)) {
-                val key = Bitto.key(pose, size, shut)
-                assertTrue("$key is missing", key in BittoFrames.data)
-                assertTrue("$key is empty", Bitto.pixels(pose, size, shut).count { it != 0 } > size * size / 8)
-            }
+        for (pose in BittoPose.entries) for (frame in 0 until pose.frames) {
+            assertTrue("$pose f$frame is empty", Bitto.pixels(pose, frame).count { it != 0 } > Bitto.GRID * Bitto.GRID / 8)
         }
     }
 
@@ -32,10 +28,10 @@ class BrandArtTest {
         }
     }
 
+    /** The robot's frames, as hashed before the Wardeko redraw, are gone: the idle pose is Jushi's. */
     @Test fun framesChangedFromBitto() {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(BittoFrames.data.toSortedMap().entries.joinToString("") { "${it.key}=${it.value}\n" }.toByteArray())
-        assertNotEquals("BittoFrames still holds the old robot", OLD_BITTO_HASH, digest.joinToString("") { "%02x".format(it) })
+        val digest = MessageDigest.getInstance("SHA-256").digest(Bitto.pixels(BittoPose.Idle).joinToString(",").toByteArray())
+        assertNotEquals(OLD_BITTO_HASH, digest.joinToString("") { "%02x".format(it) })
     }
 
     /** The corners an SVG path visits: M, L, H and V, absolute or relative, and Z. */

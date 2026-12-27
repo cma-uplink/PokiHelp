@@ -81,7 +81,7 @@ internal fun UpdateDialogBody(release: AppRelease, settled: UpdateDialogState?, 
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val notes = remember(release.notes) { whatsNew(release.notes) }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        // While the scout walks the bar (downloading, then arrived) he is not also drawn up here: one mascot at a time.
+        // While Jushi walks the bar (downloading, then arrived) he is not also drawn up here: one mascot at a time.
         poseFor(settled)?.let { BittoImage(it, 48.dp) }
         Column(Modifier.weight(1f)) {
             OneLineText("Update available", style = t.eyebrow, color = muted)
@@ -152,7 +152,7 @@ private fun StateArea(release: AppRelease, settled: UpdateDialogState?, state: (
 }
 
 /**
- * The scout walking over the bar, the bar, "67%" and "12.4 of 18.5 MB · 8s left". The only part that reads the moving numbers, so a
+ * Jushi walking over the bar, the bar, "67%" and "12.4 of 18.5 MB · 8s left". The only part that reads the moving numbers, so a
  * tick redraws just this. Both texts are sized once from a fixed widest sample, with tabular digits, so they neither re-shrink nor
  * jitter per tick; the walker's track has a fixed height, so the rows never jump.
  */
@@ -175,7 +175,7 @@ private fun DownloadProgress(state: () -> UpdateDialogState) {
     SampleFitText(if (d.percent == null) "${d.percentText} ${d.line}" else d.line, PROGRESS_SAMPLE, t.body, color = muted)
 }
 
-/** Ready: the full bar with the scout at its end, holding up his lantern. */
+/** Ready: the full bar with Jushi at its end, raising his arm. */
 @Composable
 private fun ArrivedProgress() = Column {
     WalkerTrack { ArrivedWalker(it) }
@@ -255,7 +255,7 @@ internal fun poseFor(settled: UpdateDialogState?): BittoPose? = when (settled) {
     null, is UpdateDialogState.Downloading -> null // the walker below is the mascot
     UpdateDialogState.Offer -> BittoPose.Wave
     UpdateDialogState.NeedsPermission -> BittoPose.Thinking
-    UpdateDialogState.Ready -> null // the walker below holds his lantern up
+    UpdateDialogState.Ready -> null // the walker below raises his arm
     UpdateDialogState.Installing -> BittoPose.Determined
     is UpdateDialogState.Failed -> BittoPose.Worried
 }

@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -34,18 +35,22 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.DeltaText
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Change
+import app.pokihelp.core.domain.brain.IMPROVE_BUDGET_MS
 import app.pokihelp.core.domain.brain.Improvement
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.applyChanges
+import app.pokihelp.core.domain.brain.heldBackLine
 import app.pokihelp.core.domain.brain.improveClash
 import app.pokihelp.core.domain.brain.improveTeam
 import app.pokihelp.core.domain.brain.threatSource
@@ -62,8 +67,13 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 internal const val IMPROVE_TITLE = "Improve team"
-internal const val IMPROVE_EMPTY = "No change scored higher. Your team is already tuned for these checks."
-internal const val IMPROVE_HELP_LINE = "Tries swaps, sets and items and keeps what raises the team score. A guide, not a rule."
+internal const val IMPROVE_EMPTY = "no change raises it"
+internal const val IMPROVE_NOTHING = "Nothing to suggest for this team yet."
+internal const val IMPROVE_OPTIONS = "Other options: trade a little score for a fix"
+internal const val IMPROVE_TIMED_OUT = "Stopped at the time limit."
+internal const val IMPROVE_AGAIN = "Keep looking"
+internal const val IMPROVE_AGAIN_SPOKEN = "Keep looking for more changes"
+internal const val IMPROVE_HELP_LINE = "Tries swaps, sets, moves and items, alone and two at a time, and keeps what raises the team score. Other options fix a gap for a little score. A guide, not a rule."
 private val IMPROVE_HELP = HelpTopic(IMPROVE_TITLE, listOf(IMPROVE_HELP_LINE))
 
 /** "Team score 69 → 76"; a gain too small to show in whole points gets one decimal ("Team score 69.2 → 69.6"). */
@@ -96,18 +106,23 @@ private sealed interface ImproveUi {
     data object Failed : ImproveUi
 }
 
+/** The headline: "Team score 69 → 76" with something ticked, else "Team score 78: no change raises it". */
+internal fun improveTitle(result: Improvement, after: Double, anyChosen: Boolean): String =
+    if (result.changes.isEmpty() && !anyChosen) "Team score ${result.before.roundToInt()}: $IMPROVE_EMPTY" else improveHeadline(result.before, after)
+
 /**
- * Improve team (Wisp ideas spec 5): runs [improveTeam] off the main thread when it opens (3 s at most; closing the sheet stops it),
- * then shows the score before → after, one row per change with a checkbox and its reason, and one gold "Apply". [onApply] gets the
- * whole team with the ticked changes, for one undo step. A pick that would break a team rule names it and holds Apply back.
+ * Improve team (Wisp ideas spec 5; owner 2026-12-26): runs [improveTeam] off the main thread when it opens ([IMPROVE_BUDGET_MS] at
+ * most; closing the sheet stops it), then shows [ImproveBody]. [onApply] gets the whole team with the ticked changes and options, for
+ * one undo step. "Keep looking" runs the search again: the brain's caches are warm, so it gets further.
  */
 @Composable
 internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot>, teamName: String, onApply: (List<TeamSlot>) -> Unit, onDismiss: () -> Unit) {
     val anchor = remember(data, teamName, slots) { anchorFromName(data, teamName, slots) }
-    val ui by produceState<ImproveUi>(ImproveUi.Working, brain, slots, anchor) {
+    var runs by remember { mutableIntStateOf(0) }
+    val ui by produceState<ImproveUi>(ImproveUi.Working, brain, slots, anchor, runs) {
         value = ImproveUi.Working
         value = try {
-            ImproveUi.Done(withContext(Dispatchers.Default) { improveTeam(brain, slots, emptySet(), anchor) { ensureActive() } })
+            ImproveUi.Done(withContext(Dispatchers.Default) { improveTeam(brain, slots, emptySet(), anchor, IMPROVE_BUDGET_MS) { ensureActive() } })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -115,13 +130,14 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
         }
     }
     val result = (ui as? ImproveUi.Done)?.result
-    var off by remember(result) { mutableStateOf(emptySet<Int>()) } // the rows the user unticked
-    val chosen = remember(result, off) { result?.changes?.filterIndexed { i, _ -> i !in off }.orEmpty() }
+    var off by remember(result) { mutableStateOf(emptySet<Int>()) } // the change rows the user unticked
+    var on by remember(result) { mutableStateOf(emptySet<Int>()) } // the option rows the user ticked
+    val chosen = remember(result, off, on) { result?.let { chosenChanges(it, off, on) }.orEmpty() }
     val next = remember(slots, chosen) { applyChanges(slots, chosen) }
     val after by produceState(result?.after, result, chosen) {
         value = when {
             result == null -> null
-            chosen.size == result.changes.size -> result.after
+            on.isEmpty() && chosen.size == result.changes.size -> result.after
             chosen.isEmpty() -> result.before
             else -> withContext(Dispatchers.Default) { brain.score(next).total }
         }
@@ -139,25 +155,61 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
                     PixelProgressBar(null)
                 }
                 ImproveUi.Failed -> NoteRow("Improve team can't run for this team right now. Your team is not changed.")
-                is ImproveUi.Done -> if (u.result.changes.isEmpty()) Text(IMPROVE_EMPTY, style = t.body) else {
-                    val clash = improveClash(data, next, slots)
-                    Text(improveHeadline(u.result.before, after ?: u.result.after), style = t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    u.result.changes.forEachIndexed { i, c -> ChangeRow(c, i !in off) { on -> off = if (on) off - i else off + i } }
-                    clash?.let { ReasonLine(Reason("improve:clash", it, tone = Tone.WARN), oneLine = true) }
-                    PixelButton(
-                        "Apply", { onApply(next) }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty() && clash == null,
-                        disabledReason = clash ?: "Tick a change to apply it", feedback = Feedback.Success,
-                    )
-                }
+                is ImproveUi.Done -> ImproveBody(
+                    u.result, off, on, after ?: u.result.after, improveClash(data, next, slots),
+                    onChange = { i, tick -> off = if (tick) off - i else off + i },
+                    onOption = { i, tick -> on = if (tick) on + i else on - i },
+                    onApply = { onApply(next) }, onAgain = { runs++ },
+                )
             }
             Text(source, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** One change on one row: its checkbox, "who: from → to", and its reason under it, each one line. */
+/** The ticked rows: every change not in [off], then every option in [on]. */
+internal fun chosenChanges(result: Improvement, off: Set<Int>, on: Set<Int>): List<Change> =
+    result.changes.filterIndexed { i, _ -> i !in off } + result.options.filterIndexed { i, _ -> i in on }
+
+/**
+ * What Improve team found, compact (owner rule 2026-12-26): the headline, one row per change (ticked) with its gain and reason, the
+ * line on what holds the score back, the options that trade a little score for a fix (unticked), one gold "Apply" and, when the search
+ * stopped at its time limit, "Keep looking". A filled team always gets something: changes, options, or at least the held-back line.
+ */
 @Composable
-private fun ChangeRow(change: Change, checked: Boolean, onToggle: (Boolean) -> Unit) {
+internal fun ImproveBody(
+    result: Improvement, off: Set<Int>, on: Set<Int>, after: Double, clash: String?,
+    onChange: (Int, Boolean) -> Unit, onOption: (Int, Boolean) -> Unit, onApply: () -> Unit, onAgain: () -> Unit,
+) {
+    val t = MaterialTheme.pokiType
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val held = heldBackLine(result.heldBack, result.changes.isEmpty())
+    if (result.changes.isEmpty() && result.options.isEmpty() && held == null) {
+        Text(IMPROVE_NOTHING, style = t.body)
+    } else {
+        val chosen = result.changes.size - off.size + on.size
+        Text(improveTitle(result, after, on.isNotEmpty()), style = t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        result.changes.forEachIndexed { i, c -> ChangeRow(c, i !in off, reasonLines = 1) { tick -> onChange(i, tick) } }
+        held?.let { Text(it, style = t.body, color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        if (result.options.isNotEmpty()) {
+            Text(IMPROVE_OPTIONS, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            result.options.forEachIndexed { i, c -> ChangeRow(c, i in on, reasonLines = 2) { tick -> onOption(i, tick) } }
+        }
+        clash?.let { ReasonLine(Reason("improve:clash", it, tone = Tone.WARN), oneLine = true) }
+        PixelButton(
+            "Apply", onApply, Modifier.fillMaxWidth(), enabled = chosen > 0 && clash == null,
+            disabledReason = clash ?: "Tick a change to apply it", feedback = Feedback.Success,
+        )
+    }
+    if (result.timedOut) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Text(IMPROVE_TIMED_OUT, Modifier.weight(1f), style = t.body, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        PixelButton(IMPROVE_AGAIN, onAgain, style = PixelButtonStyle.Secondary, spokenText = IMPROVE_AGAIN_SPOKEN)
+    }
+}
+
+/** One change on one row: its checkbox, "who: from → to" and its score change, and its reason under it ([reasonLines] lines). */
+@Composable
+private fun ChangeRow(change: Change, checked: Boolean, reasonLines: Int, onToggle: (Boolean) -> Unit) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
     Row(
@@ -168,8 +220,11 @@ private fun ChangeRow(change: Change, checked: Boolean, onToggle: (Boolean) -> U
             if (checked) PixelIcon(PixelIcons.check, null, tint = c.primary)
         }
         Column(Modifier.weight(1f)) {
-            Text(changeLine(change), style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(change.reason, style = t.caption, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Text(changeLine(change), Modifier.weight(1f), style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                DeltaText(change.gain)
+            }
+            Text(change.reason, style = t.body, color = c.onSurfaceVariant, maxLines = reasonLines, overflow = TextOverflow.Ellipsis)
         }
     }
 }

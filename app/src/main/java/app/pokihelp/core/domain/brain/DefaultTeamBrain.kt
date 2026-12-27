@@ -117,6 +117,15 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         roster.filter { it.id !in ownedIds }.map { PoolEntry(Candidate(proposed(it), false, BuildSource.PROPOSED), emptyList()) }
     }
 
+    /**
+     * [notOwnedPool] cut to the [swapPool] (all of it when there is no swap pool), built without proposing a build for the rest of
+     * the roster: the swaps of Improve team and Check gaps only ever bring in these.
+     */
+    internal val swapNotOwnedPool: List<PoolEntry> by lazy {
+        val pool = swapPool ?: return@lazy notOwnedPool
+        roster.filter { it.id !in ownedIds && it.id in pool }.map { PoolEntry(Candidate(proposed(it), false, BuildSource.PROPOSED), emptyList()) }
+    }
+
     override fun score(slots: List<TeamSlot>): TeamScore = scorer.score(membersOf(slots))
 
     override fun checklist(slots: List<TeamSlot>): List<CheckItem> = Checklist(this).items(slots)
