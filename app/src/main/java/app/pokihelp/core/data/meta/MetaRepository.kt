@@ -353,12 +353,12 @@ class MetaRepository(
     }
 
     /**
-     * The brain's threats for one format, read again when the usage file, live ranks or the tournament file change. Reads
-     * [bestUsage] and the bundled files only: never a request.
+     * The brain's top [n] threats for one format (the user's Top N), read again when the usage file, live ranks or the tournament file
+     * change. Reads [bestUsage] for the same [n] as [topThreats], so the brain and the Threats tab agree on the source. Never a request.
      */
-    fun brainThreats(data: GameData, doubles: Boolean, samples: SampleRepository): Flow<BrainThreats> {
+    fun brainThreats(data: GameData, doubles: Boolean, samples: SampleRepository, n: Int = TOP_THREATS): Flow<BrainThreats> {
         val sample = runCatching { samples.metaSample() }.getOrNull() // a broken sample file only hides the sample teams
-        return combine(usage, liveChanges, tournaments) { _, _, file -> brainThreats(doubles, bestUsage(doubles, data, BRAIN_THREATS), file, sample, data, liveNow(doubles)?.format) }
+        return combine(usage, liveChanges, tournaments) { _, _, file -> brainThreats(doubles, bestUsage(doubles, data, n), file, sample, data, liveNow(doubles)?.format, n) }
             .distinctUntilChanged().flowOn(Dispatchers.Default)
     }
 

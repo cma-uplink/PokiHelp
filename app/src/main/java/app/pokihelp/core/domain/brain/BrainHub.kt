@@ -19,26 +19,32 @@ import kotlinx.coroutines.flow.map
 /**
  * Hands out brains. [metaTeams] is a Flow so a live source (the pro tools' tournament teams) can replace the sample file
  * without changing this class; a failing source gives no meta teams, a failing format gives Doubles. [threats] gives the
- * format's threats and their source (null: the sample teams); a failing one gives null. [usage] gives one usage snapshot at a
- * time (compared by identity); a failing one gives none.
+ * format's top N threats and their source (null: the sample teams); a failing one gives null. [usage] gives one usage snapshot at a
+ * time (compared by identity); a failing one gives none. [foeCount] is the user's Top N (Preferences.teamFoeCount, shared with the
+ * Threats tab): a new N gives a new brain whose threats are the top N, and every open screen collecting [brains] gets it.
  */
 class BrainHub(
     owned: Flow<CollectionState>, format: Flow<BattleFormat>, metaTeams: Flow<List<MetaTeam>>,
-    private val threats: (GameData, Boolean) -> Flow<BrainThreats?> = { _, _ -> flowOf(null) },
+    private val threats: (GameData, Boolean, Int) -> Flow<BrainThreats?> = { _, _, _ -> flowOf(null) },
     usage: Flow<UsageInputs> = flowOf(UsageInputs.NONE),
+    foeCount: Flow<Int> = flowOf(SCORED_THREATS),
 ) {
     /** No usage: keeps `BrainHub(owned, format, metaTeams) { data, doubles -> threats }` working, since a trailing lambda binds the last parameter. */
     constructor(owned: Flow<CollectionState>, format: Flow<BattleFormat>, metaTeams: Flow<List<MetaTeam>>, threats: (GameData, Boolean) -> Flow<BrainThreats?>) :
-        this(owned, format, metaTeams, threats, flowOf(UsageInputs.NONE))
+        this(owned, format, metaTeams, { d, doubles, _ -> threats(d, doubles) }, flowOf(UsageInputs.NONE))
 
-    private class Inputs(val owned: List<OwnedEntry>, val doubles: Boolean, val meta: List<MetaTeam>, val usage: UsageInputs)
+    private class Inputs(val owned: List<OwnedEntry>, val doubles: Boolean, val meta: List<MetaTeam>, val usage: UsageInputs, val topN: Int)
+
+    /** One duel cache for the session's brains: a new Top N or owned list keeps the duels already worked out. */
+    private val duels = DuelCache()
 
     private val inputs = combine(
         owned.map { it.entries }.distinctUntilChanged(),
         format.catch { emit(BattleFormat.DOUBLES) }.distinctUntilChanged(),
         metaTeams.catch { emit(emptyList()) }.distinctUntilChanged(),
         usage.catch { emit(UsageInputs.NONE) }.distinctUntilChanged(),
-    ) { o, f, m, u -> Inputs(o, f == BattleFormat.DOUBLES, m, u) }
+        foeCount.catch { emit(SCORED_THREATS) }.distinctUntilChanged(),
+    ) { o, f, m, u, n -> Inputs(o, f == BattleFormat.DOUBLES, m, u, n) }
 
     private var last: TeamBrain? = null // guarded by this
 
@@ -48,13 +54,13 @@ class BrainHub(
         // Downloaded teams with ids or builds this data can't use are dropped here, where the data is known.
         inputs.flatMapLatest { i ->
             val usageFor = if (i.usage === UsageInputs.NONE) NoUsage else SlotUsageLookup(i.usage, i.doubles, data)
-            threats(data, i.doubles).catch { emit(null) }.distinctUntilChanged()
-                .map { t -> brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor)) }
+            threats(data, i.doubles, i.topN).catch { emit(null) }.distinctUntilChanged()
+                .map { t -> brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN)) }
         }.distinctUntilChanged()
 
     /** The last brain is reused while its context is the same, so screens share one brain and its lazy caches. */
     private fun brainFor(ctx: BrainContext): TeamBrain = synchronized(this) {
         // Data by identity: comparing two parsed copies field by field would walk the whole data set.
-        last?.takeIf { it.context.data === ctx.data && it.context == ctx } ?: BrainFactory.create(ctx).also { last = it }
+        last?.takeIf { it.context.data === ctx.data && it.context == ctx } ?: BrainFactory.create(ctx, duels).also { last = it }
     }
 }

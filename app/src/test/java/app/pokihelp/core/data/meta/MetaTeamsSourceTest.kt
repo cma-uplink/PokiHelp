@@ -118,5 +118,23 @@ class MetaTeamsSourceTest {
         assertEquals("2–21 Dec", tournamentRange(listOf("2026-12-21", "2026-12-02"))); assertEquals("28 Nov–21 Dec", tournamentRange(listOf("2026-11-28", "2026-12-21")))
         assertEquals("21 Dec", tournamentRange(listOf("2026-12-21"))); assertEquals("28 Dec 2026–3 Jan 2027", tournamentRange(listOf("2026-12-28", "2027-01-03"))) }
 
-    @Test fun brainThreatCountMatchesTheBrain() = assertEquals(app.pokihelp.core.domain.brain.SCORED_THREATS, BRAIN_THREATS)
+    @Test fun brainThreatsFollowTheTopN() { val data = RealData.data
+        val many = format(*data.species.filter { !it.isMega }.take(60).mapIndexed { i, sp -> mon(sp.id, i + 1, 0.0) }.toTypedArray())
+        for (n in listOf(10, 20, 50)) {
+            val live = brainThreats(true, BestUsage(many, BATTLE_DATA_NAME, "2026-12-22", BATTLE_DATA_SITE), null, sampleVgc, data, n = n)
+            assertEquals("Battle Data top $n", live.short)
+            assertTrue("${live.slots.size} slots for $n", live.slots.size <= n)
+        }
+        val smogon = brainThreats(true, BestUsage(many, "Smogon"), null, sampleVgc, data, n = 50)
+        assertEquals("Smogon top 50", smogon.short)
+        assertEquals(app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT, 20)
+    }
+
+    /** Data source policy: without live data the Doubles brain reads the Smogon file, as the Threats tab does, not the Limitless teams. */
+    @Test fun doublesThreatsFallBackToSmogonBeforeTournamentTeams() { val data = RealData.data
+        val file = tournamentFile(tournaments = listOf(tournament("a", 64, "2026-12-02", listOf(team(1, "incineroar")))))
+        val s = brainThreats(true, BestUsage(format(mon("garchomp", 1, 0.3), mon("gholdengo", 2, 0.2)), "Smogon"), file, sampleVgc, data)
+        assertEquals(listOf("garchomp", "gholdengo"), s.slots.map { it.speciesId })
+        assertEquals("Smogon top 20", s.short); assertFalse(s.fromTeams)
+    }
 }

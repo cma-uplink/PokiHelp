@@ -202,8 +202,10 @@ class AppContainer(context: Context) {
     val brainHub by lazy {
         BrainHub(
             collection.state, preferences.format, meta.brainMetaTeams(samples),
-            threats = { data, doubles -> meta.brainThreats(data, doubles, samples) },
+            threats = { data, doubles, n -> meta.brainThreats(data, doubles, samples, n) },
             usage = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) },
+            // The Threats tab's Top N: every brain feature scores against the same list.
+            foeCount = preferences.teamFoeCount,
         )
     }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */

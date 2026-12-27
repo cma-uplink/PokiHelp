@@ -26,8 +26,8 @@ class TeamScorerTest {
             val free = Math.ceil(n / 3.0).toInt()
             return if (beaten <= free || n <= free) 1.0 else (1.0 - (beaten - free).toDouble() / (n - free)).coerceIn(0.0, 1.0)
         }
-        val sum = (0 until t).sumOf { k -> threatWeight(k, t) * answerLevel(cells.sumOf { it[k] }) * pressure(cells.count { it[k] == 0.0 }) }
-        return max * sum / (0 until t).sumOf { threatWeight(it, t) }
+        val sum = (0 until t).sumOf { k -> threatWeight(k) * answerLevel(cells.sumOf { it[k] }) * pressure(cells.count { it[k] == 0.0 }) }
+        return max * sum / (0 until t).sumOf { threatWeight(it) }
     }
 
     @Test fun typeBalanceThreeGroundWeakAndOneLevitate() {
