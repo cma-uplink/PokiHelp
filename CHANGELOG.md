@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.44.1
+
+- Optimize vs meta: Bulk, Defensive, Stall and Support no longer give up Speed that a Pokémon needs to move first. Outside Trick Room, every spread keeps each top-N foe it already moves before. Trick Room members still get minimum Speed.
+
 ## 0.44.0
 
 - Item picker: a Pokémon's own Mega Stone is listed first. Picking it turns it into the Mega, and removing it turns it back. A one-line filter row narrows the list: Popular, Mega Stone, Choice, Berries, Boosting, Defensive, Speed, Weather/Terrain and Other.
