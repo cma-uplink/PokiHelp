@@ -64,7 +64,8 @@ class AbilityDrawbacksTest {
         val plain = total("clearbody")
         val defeatist = plain - total("defeatist")
         val slowStart = plain - total("slowstart")
-        assertTrue("defeatist $defeatist", defeatist > 0.0 && defeatist < 0.5)
+        // About one duel cell (2026-12-27: with accuracy in duels plain Regigigas wins a little more, so the gap is 1.4 of 100).
+        assertTrue("defeatist $defeatist", defeatist > 0.0 && defeatist < 1.5)
         assertTrue("slow start $slowStart vs defeatist $defeatist", slowStart > defeatist * 3)
     }
 

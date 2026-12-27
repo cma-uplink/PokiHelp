@@ -151,16 +151,16 @@ class CheckGapsTest {
         assertEquals(checkGaps(brain, phone, anchor = "garchomp", budgetMs = 60_000).gaps.map { g -> g.fixes.map { it.line } }, all.gaps.map { g -> g.fixes.map { it.line } })
     }
 
-    @Test fun `a weak-spot swap can take out a member that is not one of the weakest`() {
+    @Test fun `a weak-spot swap takes out a weak member or brings in one that takes the type`() {
         val r = checkGaps(brain, phone, anchor = "garchomp", budgetMs = 60_000)
-        val total = brain.score(phone).total
-        val weakest = (1 until 6).sortedBy { contribution(brain, phone, it, total) }.take(2)
         val swaps = r.gaps.filter { it.key.startsWith("weak:") }.flatMap { g -> g.fixes.filter { it.kind == FixKind.SWAP }.map { g to it } }
-        assertTrue(swaps.map { it.second.line }.toString(), swaps.any { it.second.change.slot !in weakest })
-        // Each takes out a member weak to that type.
+        assertTrue(swaps.map { it.second.line }.toString(), swaps.isNotEmpty())
+        // Each takes out a member weak to that type, or (a swap of a weakest member) brings in one that resists it: 2026-12-26 weights
+        // make Regigigas this team's weakest member, and Whimsicott in its place is immune to Dragon.
         swaps.forEach { (g, f) ->
             val t = ALL_TYPES.indexOf(g.key.removePrefix("weak:"))
-            assertTrue(f.line, brain.member(phone[f.change.slot])!!.takes[t] > 1.0)
+            val incoming = brain.member(f.change.apply(phone[f.change.slot]))!!
+            assertTrue("${g.key}: ${f.line}", brain.member(phone[f.change.slot])!!.takes[t] > 1.0 || incoming.takes[t] < 1.0)
         }
     }
 

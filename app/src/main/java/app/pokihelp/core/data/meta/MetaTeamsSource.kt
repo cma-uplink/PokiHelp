@@ -45,7 +45,7 @@ private fun pickedTournamentTeams(file: TournamentFile?): List<Pair<Tournament, 
 }
 
 /** How many threats the brain takes from usage; the brain scores the same number (SCORED_THREATS). */
-const val BRAIN_THREATS = 12
+const val BRAIN_THREATS = 20
 
 /** How many species [BrainThreats.usageOrder] keeps: the usage-proven bonus reaches 0 at rank 50. */
 const val USAGE_ORDER = 50

@@ -46,8 +46,9 @@ data class Reason(val key: String, val text: String, val points: Double = 0.0, v
 
 enum class Part(val label: String) {
     TYPE_BALANCE("Type balance"), COVERAGE("Coverage"), THREATS("Meta threats"), SPEED_CONTROL("Speed control"),
-    FAKE_OUT("Fake Out"), INTIMIDATE("Intimidate"), REDIRECTION("Redirection"), PROTECT("Protect"),
+    FAKE_OUT("Turn-1 support"), INTIMIDATE("Intimidate"), REDIRECTION("Redirection"), PROTECT("Protect"),
     SPREAD("Spread moves"), FIELD("Weather and terrain"), POWER("Power"), MEGA("Mega Evolution"),
+    META_TEAMS("Top teams"), DISRUPTION("Disruption"), WIN_CONDITION("Win condition"),
 }
 
 data class PartScore(val part: Part, val points: Double, val max: Double, val reasons: List<Reason>)

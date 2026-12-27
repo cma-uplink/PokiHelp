@@ -23,6 +23,8 @@ enum class ChangeKind { ADD, SWAP, SET, ITEM }
  */
 data class Change(
     val slot: Int, val kind: ChangeKind, val who: String, val from: String, val to: String, val reason: String, val gain: Double = 0.0,
+    /** Where a swapped-in Pokémon comes from (owner 2026-12-26): "Often paired with Farigiraf (live teammates #2)", "Not owned"; null for others. */
+    val source: String? = null,
     val apply: (TeamSlot) -> TeamSlot,
 )
 
@@ -41,6 +43,10 @@ data class HeldBack(val part: Part, val text: String, val lost: Double, val mova
 data class Improvement(
     val before: Double, val after: Double, val changes: List<Change>, val timedOut: Boolean = false,
     val options: List<Change> = emptyList(), val heldBack: List<HeldBack> = emptyList(),
+    /** The team's plan and how it wins, one line: "Trick Room · Trick Room window: Farigiraf sets it for Heatran and Clawitzer". */
+    val plan: String? = null,
+    /** With nothing to suggest: what the team does well and the risk left, honestly ("Beats 14 of the top 20; risk: their Sylveon …"). */
+    val verdict: String? = null,
 )
 
 /** Improve team's whole search runs about this long at most (as Check gaps); "Keep looking" gets this much again. */
@@ -60,8 +66,24 @@ private const val PAIR_TOP = 12
 private const val GAP_SEED_MS = 1500L
 /** Options shown at most, one per slot. */
 private const val MAX_OPTIONS = 4
-/** An option may cost the team score at most this many points. */
-internal const val OPTION_SLACK = 4.0
+/**
+ * An option that answers a thin top-10 threat may cost the team score at most this many points (coordinator 2026-12-27: "Whimsicott →
+ * Milotic −2.7" on a Tailwind team read as a joke).
+ */
+internal const val OPTION_SLACK = 1.0
+/** A step of the search is kept only when it raises the score by more than this: smaller moves are noise. */
+internal const val STEP_MIN = 0.5
+/**
+ * A change shown must add at least this much to the end score and win a real duel ([matchupFacts]), or give the team an answer to a
+ * top-[TOP_FIX] threat it had fewer than 2 answers to (owner 2026-12-26: fewer, correct options beat many wrong ones).
+ */
+internal const val CHANGE_MIN = 2.0
+/** Trading the Mega for another Mega must add this much: the team was built around its Mega. */
+internal const val MEGA_TRADE_MIN = 4.0
+/** Members swapped out at most per run (owner 2026-12-26: improve this team, don't build another); "Keep looking" may swap more. */
+internal const val MAX_MEMBER_SWAPS = 2
+/** Partners from real pairing data (teammate ranks, tournament teams) tried per slot, ahead of the score search's own. */
+private const val PAIRED_TRIES = 4
 /** A part that loses less than this is not named as holding the team back. */
 private const val HELD_BACK_MIN = 1.0
 /** Parts named as holding the team back, at most. */
@@ -101,22 +123,46 @@ fun improveTeam(
     val team = start.toMutableList()
     var best = before
     var timedOut = false
+    val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
+    val startPlan = archetypeOf(data, start)
+    val megaAt = start.indices.firstOrNull { battleSpecies(data, start[it])?.isMega == true }
+    val facts: (TeamSlot) -> Member? = (brain as? DefaultTeamBrain)?.let { db -> { s: TeamSlot -> db.member(s) } } ?: { s: TeamSlot -> memberFacts(data, s) }
     // Every change scored in the running pass: when the pass kept none, all of them were scored against the team as it is.
     val tried = ArrayList<Pair<Tried, Double>>()
     // Every change ever scored, for the options and the held-back parts (scored again against the end team).
     val seen = LinkedHashSet<Tried>()
+    // Where each swapped-in partner came from, for its row.
+    val sources = HashMap<TeamSlot, String>()
 
-    /** The option for slot [i] that scores highest, kept when it beats the team now; false when none does. */
+    /**
+     * The team rules plus Improve's own (owner 2026-12-26 hard rules): the Mega stays a Mega (another Mega only, for
+     * [MEGA_TRADE_MIN]), the plan stays, every job stays on the team ([jobBreak]: no only setter, Fake Out or screens taken away,
+     * attacker for attacker, no fast Pokémon into Trick Room), at most [MAX_MEMBER_SWAPS] new members.
+     */
+    fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true): Boolean {
+        if (improveClash(data, next, start) != null) return false
+        if (megaAt != null && battleSpecies(data, next[megaAt])?.isMega != true) return false
+        if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > MAX_MEMBER_SWAPS) return false
+        // The plan stays the plan (2026-12-26): a balance team is not made a Tailwind team either.
+        if (archetypeOf(data, next) != startPlan) return false
+        for (j in next.indices) {
+            if (next[j] == start[j] || start[j].speciesId == null || next[j].speciesId == null) continue
+            if (jobBreak(next.toMutableList().also { it[j] = start[j] }, j, next[j], facts) != null) return false
+        }
+        return true
+    }
+
+    /** The option for slot [i] that scores highest, kept when it beats the team now by more than [STEP_MIN]; false when none does. */
     fun tryBest(i: Int, options: List<TeamSlot>): Boolean {
         var top: Pair<TeamSlot, Double>? = null
         for (s in options.distinct()) {
             if (s == team[i]) continue
             val next = team.toMutableList().also { it[i] = s }
-            if (improveClash(data, next, start) != null) continue
+            if (!allowed(next, capSwaps = false)) continue
             tick()
             val v = brain.score(next).total
             Tried(i, s).also { tried += it to v; seen += it }
-            if (v > best + EPS && (top == null || v > top.second)) top = s to v
+            if (v > best + STEP_MIN && (top == null || v > top.second) && allowed(next)) top = s to v
         }
         val (s, v) = top ?: return false
         team[i] = s
@@ -139,15 +185,19 @@ fun improveTeam(
             .sortedBy { i -> if (team[i].speciesId == null) Double.NEGATIVE_INFINITY else contribution(brain, team, i, best) }
         for (i in order) {
             tick()
-            moved = tryBest(i, partners(brain, team, i, tick)) || moved
+            moved = tryBest(i, swapCandidates(brain, team, i, tick, sources)) || moved
         }
+        val trickRoom = team.any { "trickroom" in it.moves }
         for (i in team.indices) {
             if (i in frozen || team[i].speciesId == null) continue
             tick()
-            val options = arrayListOf(rebuilt(data, team[i], brain.buildFor(team, i, team[i].keep)))
+            val options = arrayListOf(quiet(brain, team[i], rebuilt(data, team[i], brain.buildFor(team, i, team[i].keep)), trickRoom))
             tick()
-            val held = team.withIndex().filter { it.index != i }.mapNotNullTo(HashSet()) { it.value.item }
-            brain.itemsFor(team, i, ITEM_TRIES).suggested.map { it.itemId }.filter { it !in held }.forEach { options += team[i].copy(item = it) }
+            // A Mega Stone holder keeps its stone: no item change is tried on it.
+            if (team[i].item !in stones) {
+                val held = team.withIndex().filter { it.index != i }.mapNotNullTo(HashSet()) { it.value.item }
+                brain.itemsFor(team, i, ITEM_TRIES).suggested.map { it.itemId }.filter { it !in held && it !in stones }.forEach { options += team[i].copy(item = it) }
+            }
             // A fix was found on the set as it came in: after a new set its move may already be in another place.
             if (team[i].speciesId == start[i].speciesId) gapFixes.filter { it.slot == i }.map { it.apply(team[i]) }
                 .filterTo(options) { s -> s.moves.filterNotNull().let { it.size == it.distinct().size } }
@@ -165,11 +215,11 @@ fun improveTeam(
             val y = top[b]
             if (x.slot == y.slot) continue
             val next = team.toMutableList().also { it[x.slot] = x.next; it[y.slot] = y.next }
-            if (improveClash(data, next, start) != null) continue
+            if (!allowed(next)) continue
             tick()
             val v = brain.score(next).total
             // The plan check builds member facts: only for a pair that would be kept.
-            if (v > best + EPS && (bestPair == null || v > bestPair.second) && fitsPlan(data, next, x.slot, team) && fitsPlan(data, next, y.slot, team)) bestPair = next to v
+            if (v > best + STEP_MIN && (bestPair == null || v > bestPair.second) && fitsPlan(data, next, x.slot, team) && fitsPlan(data, next, y.slot, team)) bestPair = next to v
         }
         val (next, v) = bestPair ?: return false
         next.forEachIndexed { i, s -> team[i] = s }
@@ -188,27 +238,60 @@ fun improveTeam(
         timedOut = true
     }
 
-    // Drop what adds nothing to the end score, one at a time, so every row left pulls its weight.
+    val b = brain as? DefaultTeamBrain
+    val trickRoom = team.any { "trickroom" in it.moves }
+    /** The benchmarks a set change crosses with its nature and Stat Points (none for other changes). */
+    fun benchOf(c: Change, end: List<TeamSlot>): List<String> {
+        if (b == null || c.kind != ChangeKind.SET) return emptyList()
+        val now = end[c.slot]
+        val was = start[c.slot]
+        if (now.nature == was.nature && now.sp == was.sp) return emptyList()
+        return benchmarks(b, now.copy(nature = was.nature, sp = was.sp), now, trickRoom)
+    }
+
+    /** The duel facts of [c] on [end] against [end] without it; null without the real brain (no duels to read). */
+    fun factsOf(c: Change, without: List<TeamSlot>, end: List<TeamSlot>): MatchupFacts? = b?.let { matchupFacts(it, without, end, c.slot, benchOf(c, end)) }
+
+    /** True when [next] brings in a Pokémon nobody plays ([DefaultTeamBrain.useLine] is null): it needs a strong duel case. */
+    fun unused(next: TeamSlot, was: TeamSlot): Boolean = b != null && next.speciesId != was.speciesId && next.speciesId?.let(b::useLine) == null
+
+    /**
+     * True when [c] clears the floor: [CHANGE_MIN] and a duel it wins, or an answer to a thin top threat; a Mega trade, or a Pokémon
+     * nobody plays, [MEGA_TRADE_MIN].
+     */
+    fun clears(c: Change, gain: Double, f: MatchupFacts?, end: List<TeamSlot>, base: List<TeamSlot>): Boolean {
+        if (f == null) return gain >= CHANGE_MIN
+        val keyMember = c.slot == megaAt || keptJobNote(base, c.slot, end[c.slot], facts) != null
+        if (keyMember && end[c.slot].speciesId != base[c.slot].speciesId) return gain >= MEGA_TRADE_MIN && f.hasFact
+        if (unused(end[c.slot], base[c.slot])) return gain >= MEGA_TRADE_MIN && f.hasFact
+        return f.fixesTop && gain > 0.0 || gain >= CHANGE_MIN && f.hasFact
+    }
+
+    // Drop what doesn't clear the floor, smallest first, so every row left wins a real matchup and pulls its weight.
     var kept = changesBetween(data, start, team)
-    var top = best
     while (true) {
         checkCancel()
-        val drop = kept.firstOrNull { c ->
+        val end = applyChanges(start, kept)
+        val top = brain.score(end).total
+        val drop = kept.mapNotNull { c ->
             val without = applyChanges(start, kept.filterNot { it === c })
-            improveClash(data, without, start) == null && brain.score(without).total >= top - EPS
-        } ?: break
+            if (!allowed(without)) return@mapNotNull null
+            val loss = top - brain.score(without).total
+            if (!clears(c, loss, factsOf(c, without, end), end, start)) c to loss else null
+        }.minByOrNull { it.second }?.first ?: break
         kept = kept.filterNot { it === drop }
-        top = brain.score(applyChanges(start, kept)).total
     }
-    if (top <= before) kept = emptyList()
+    if (brain.score(applyChanges(start, kept)).total <= before) kept = emptyList()
 
     val end = applyChanges(start, kept)
     val final = brain.score(end)
     val explained = kept.map { c ->
         checkCancel()
-        val without = brain.score(applyChanges(start, kept.filterNot { it === c }))
-        val line = diffReasons(without, final, 3).firstOrNull { it.points > 0 }?.text ?: "Raises the team score"
-        c.copy(reason = line, gain = final.total - without.total)
+        val withoutTeam = applyChanges(start, kept.filterNot { it === c })
+        val without = brain.score(withoutTeam)
+        val megaNote = if (c.slot == megaAt && end[c.slot].speciesId != start[c.slot].speciesId) megaLine(data, start[c.slot], end) else null
+        val reason = factsOf(c, withoutTeam, end)?.reason(listOfNotNull(megaNote, keptJobNote(start, c.slot, end[c.slot], facts))) ?: "Raises the team score"
+        c.copy(reason = reason, gain = final.total - without.total, source = swapSource(b, sources, end[c.slot]).takeIf { c.kind == ChangeKind.SWAP || c.kind == ChangeKind.ADD })
     }
     // Everything tried, on a slot no kept change touches, scored again against the end team.
     val touched = kept.mapTo(HashSet()) { it.slot }
@@ -216,31 +299,85 @@ fun improveTeam(
         checkCancel()
         if (t.slot in touched || t.next == end[t.slot]) return@mapNotNull null
         val next = end.toMutableList().also { it[t.slot] = t.next }
-        if (improveClash(data, next, start) != null || !fitsPlan(data, next, t.slot, end)) return@mapNotNull null
+        if (!allowed(next, capSwaps = false) || !fitsPlan(data, next, t.slot, end)) return@mapNotNull null
         t to brain.score(next)
     }
+    val options = optionsFor(brain, end, final, scored, sources, megaAt)
     return Improvement(
         before, if (explained.isEmpty()) before else final.total, explained, timedOut,
-        optionsFor(data, end, final, scored), heldBackOf(final, scored.map { it.second }),
+        options, heldBackOf(brain, end, final, scored.map { it.second }), planLine(brain, end, final),
+        if (explained.isEmpty() && options.isEmpty()) verdictLine(brain, end) else null,
     )
 }
 
 /**
- * The options: per slot the best change that fixes something on the end team ([diffReasons] has a gain) and costs at most
- * [OPTION_SLACK]; a new Pokémon when there is one (owner 2026-12-26: "new mons and why"), else a set or item change. [MAX_OPTIONS]
- * at most, the cheapest first.
+ * "Nothing clears the bar. Beats 14 of the top 20 in duels; risk: their Sylveon beats 5 of your 6": what the team does well and
+ * the threat that beats most of it, when Improve has nothing worth suggesting.
  */
-private fun optionsFor(data: GameData, end: List<TeamSlot>, final: TeamScore, scored: List<Pair<Tried, TeamScore>>): List<Change> =
-    scored.mapNotNull { (t, s) ->
+private fun verdictLine(brain: TeamBrain, end: List<TeamSlot>): String? {
+    val b = brain as? DefaultTeamBrain ?: return null
+    val ms = b.membersOf(end)
+    if (ms.size < TEAM_SIZE || b.threats.isEmpty()) return null
+    val tr = ms.any { Role.TRICK_ROOM in it.roles }
+    val cells = ms.map { it.cellsOn(ms, tr, b.doubles) }
+    val answers = b.scorer.answers(ms)
+    val handled = b.threats.indices.count { answers[it] >= 2.0 }
+    val worst = b.threats.indices.maxByOrNull { k -> cells.count { it.getOrElse(k) { 0.0 } == 0.0 } }
+    val risk = worst?.let { k -> " Risk: their ${b.threats[k].name} beats ${cells.count { it.getOrElse(k) { 0.0 } == 0.0 }} of your ${ms.size}." } ?: ""
+    return "No change clears the bar: each costs a job or wins no real matchup. Two or more answers to $handled of the top ${b.threats.size}.$risk"
+}
+
+/** The source line of a swapped-in Pokémon, found by its species: a later set change on the slot keeps where it came from. */
+private fun sourceOf(sources: Map<TeamSlot, String>, slot: TeamSlot): String? =
+    sources[slot] ?: sources.entries.firstOrNull { it.key.speciesId == slot.speciesId }?.value
+
+/** A swap's source line: where it shows up in real play ([DefaultTeamBrain.useLine]) first, then its pairing line. */
+private fun swapSource(b: DefaultTeamBrain?, sources: Map<TeamSlot, String>, slot: TeamSlot): String? =
+    listOfNotNull(slot.speciesId?.let { b?.useLine(it) }, sourceOf(sources, slot)).joinToString(" · ").ifEmpty { null }
+
+/** "Gives up the Mega: Meganium adds the least to this team", or "Trades Mega Meganium for Mega Charizard Y". */
+private fun megaLine(data: GameData, was: TeamSlot, end: List<TeamSlot>): String {
+    val name = displayName(data, was.speciesId!!)
+    val other = end.firstNotNullOfOrNull { s -> battleSpecies(data, s)?.takeIf { it.isMega } }
+    return if (other != null) "Trades Mega $name for ${displayName(other)}" else "Gives up the Mega: $name adds the least to this team"
+}
+
+/** "Trick Room · Trick Room window: Farigiraf sets it for Heatran and Clawitzer": the plan and its win condition, or the gap. */
+private fun planLine(brain: TeamBrain, end: List<TeamSlot>, score: TeamScore): String? {
+    if (end.count { it.speciesId != null } < TEAM_SIZE) return null
+    val win = score.parts.firstOrNull { it.part == Part.WIN_CONDITION }?.reasons?.firstOrNull()?.text
+    return listOfNotNull(archetypeOf(brain.context.data, end).label, win).joinToString(" · ")
+}
+
+/**
+ * The options: per slot the best change on the end team that clears the same floor as a change (owner 2026-12-26): it adds
+ * [CHANGE_MIN] and wins a real duel, or it answers a top-[TOP_FIX] threat the team had fewer than 2 answers to (then it may cost up to
+ * [OPTION_SLACK]); a Mega trade [MEGA_TRADE_MIN]. [MAX_OPTIONS] at most, the best first. Each reason is its duel facts and its cost.
+ */
+private fun optionsFor(
+    brain: TeamBrain, end: List<TeamSlot>, final: TeamScore, scored: List<Pair<Tried, TeamScore>>, sources: Map<TeamSlot, String>, megaAt: Int?,
+): List<Change> {
+    val data = brain.context.data
+    val b = brain as? DefaultTeamBrain ?: return emptyList()
+    return scored.mapNotNull { (t, s) ->
         val gain = s.total - final.total
         if (gain < -OPTION_SLACK) return@mapNotNull null
-        val diff = diffReasons(final, s, 6)
-        val fixes = diff.filter { it.points > 0 }
-        if (fixes.isEmpty()) return@mapNotNull null
-        val change = changesBetween(data, end, end.toMutableList().also { it[t.slot] = t.next }).singleOrNull() ?: wholeSlot(data, end, t)
-        change.copy(reason = optionReason(fixes, diff.filter { it.points < 0 }), gain = gain)
-    }.groupBy { it.slot }.values.map { list -> list.maxWith(compareBy({ it.kind == ChangeKind.SWAP }, { it.gain })) }
+        val next = end.toMutableList().also { it[t.slot] = t.next }
+        val trickRoom = next.any { "trickroom" in it.moves }
+        val bench = if (t.next.speciesId == end[t.slot].speciesId && (t.next.nature != end[t.slot].nature || t.next.sp != end[t.slot].sp))
+            benchmarks(b, t.next.copy(nature = end[t.slot].nature, sp = end[t.slot].sp), t.next, trickRoom) else emptyList()
+        val f = matchupFacts(b, end, next, t.slot, bench)
+        val mega = t.slot == megaAt && t.next.speciesId != end[t.slot].speciesId
+        val kept = keptJobNote(end, t.slot, t.next, b::member)
+        val unused = t.next.speciesId != end[t.slot].speciesId && t.next.speciesId?.let(b::useLine) == null
+        val ok = if (mega || kept != null || unused) gain >= MEGA_TRADE_MIN && f.hasFact else f.fixesTop || gain >= CHANGE_MIN && f.hasFact
+        if (!ok) return@mapNotNull null
+        val change = changesBetween(data, end, next).singleOrNull() ?: wholeSlot(data, end, t)
+        val megaNote = if (mega) megaLine(data, end[t.slot], next) else null
+        change.copy(reason = f.reason(listOfNotNull(megaNote, kept)), gain = gain, source = swapSource(b, sources, t.next).takeIf { change.kind == ChangeKind.SWAP })
+    }.groupBy { it.slot }.values.map { list -> list.maxWith(compareBy({ it.gain }, { it.kind == ChangeKind.SWAP })) }
         .sortedWith(compareBy({ -it.gain }, { it.slot })).take(MAX_OPTIONS)
+}
 
 /** A set and an item change on one slot as one row (an option is one tick): "Grimmsnarl: Light Clay · Reflect → …". */
 private fun wholeSlot(data: GameData, end: List<TeamSlot>, t: Tried): Change {
@@ -253,16 +390,31 @@ internal fun optionReason(fixes: List<Reason>, costs: List<Reason>): String =
     (fixes.take(2).map { it.text } + listOfNotNull(costs.firstOrNull()?.let { "Costs: ${it.text}" })).joinToString(" · ")
 
 /**
- * The parts [final] loses at least [HELD_BACK_MIN] on, most first, [HELD_BACK_MAX] at most, each with its worst line. A part is
- * [HeldBack.movable] when one of the [tried] teams scored it higher.
+ * The parts [final] loses at least [HELD_BACK_MIN] on, most first, [HELD_BACK_MAX] at most, each with its worst line in battle terms
+ * ([battleWeakLine] for a weak spot). A part is [HeldBack.movable] when one of the [tried] teams scored it higher.
  */
-private fun heldBackOf(final: TeamScore, tried: List<TeamScore>): List<HeldBack> =
+private fun heldBackOf(brain: TeamBrain, end: List<TeamSlot>, final: TeamScore, tried: List<TeamScore>): List<HeldBack> =
     final.parts.filter { it.max - it.points >= HELD_BACK_MIN }.sortedByDescending { it.max - it.points }.take(HELD_BACK_MAX).map { p ->
         // Its worst line; a part with none (Power, a neutral field) by its first line ("Average base stats 520"), else its name.
-        val text = p.reasons.minByOrNull { it.points }?.takeIf { it.points < 0 }?.text ?: p.reasons.firstOrNull()?.text?.substringBefore(": ") ?: p.part.label
+        val worst = p.reasons.minByOrNull { it.points }?.takeIf { it.points < 0 }
+        val text = worst?.let { battleWeakLine(brain, end, it) ?: theirLine(it) ?: it.text } ?: p.reasons.firstOrNull()?.text?.substringBefore(": ") ?: p.part.label
         val movable = tried.any { s -> (s.parts.firstOrNull { it.part == p.part }?.points ?: 0.0) > p.points + EPS }
         HeldBack(p.part, text, p.max - p.points, movable)
     }
+
+/**
+ * A threat line as the foe's ("Their Incineroar beats 4 of your 6", "No answer to their Garchomp"): after Improve brings in an
+ * Incineroar, "Thin answers to Incineroar" would read as the team's own. Null for any other line.
+ */
+private fun theirLine(r: Reason): String? {
+    if (!r.key.startsWith("threat:")) return null
+    Regex("""^Thin answers to (.+): it beats (\d+) of your (\d+)$""").find(r.text)?.let { m ->
+        return "Their ${m.groupValues[1]} beats ${m.groupValues[2]} of your ${m.groupValues[3]}"
+    }
+    if (r.text.startsWith("No answer to ")) return "No answer to their ${r.text.removePrefix("No answer to ")}"
+    if (r.text.startsWith("One answer to ")) return "One answer to their ${r.text.removePrefix("One answer to ")}"
+    return null
+}
 
 /**
  * One line on what holds the team back: "Held back by: No Intimidate (−5), Steel: 3 weak, 2 resist (−2.1)." When [noGain] (nothing
@@ -278,7 +430,8 @@ fun heldBackLine(held: List<HeldBack>, noGain: Boolean): String? {
         held.all { it.movable } -> if (held.size == 1) " Each fix costs as much elsewhere." else " No single change fixes these without costing as much elsewhere."
         else -> " No change tried fixes ${held.first { !it.movable }.text}; the other fixes cost as much elsewhere."
     }
-    return "Held back by: $parts.$why"
+    // With changes the parts are read on the team with all of them (owner 2026-12-26): said so, as unticking one changes it.
+    return (if (noGain) "Held back by: " else "With these changes, still held back by: ") + "$parts.$why"
 }
 
 /** "5", "2.1": whole points without a decimal. */
@@ -349,7 +502,7 @@ internal fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: D
     now - brain.score(team.toMutableList().also { it[i] = TeamSlot() }).total
 
 /**
- * Partners for slot [i] (empty or a swap), best first: owned ones, or all Pokémon when no collection is marked. Each comes with its
+ * Partners for slot [i] (empty or a swap), best first: owned ones first, then the rest (Improve tags those "Not owned"). Each comes with its
  * team-context build and best free item. The real brain's gap filler is asked directly, with fewer builds per run; another brain
  * goes through [TeamBrain.fillGaps] on the team with that slot emptied. A partner that clashes with the rest ([PickFit.clashes]: too fast
  * for Trick Room, Cloud Nine on a rain team, a second weather) is never tried. With [keep] the real brain's gap filler ranks only the
@@ -360,7 +513,8 @@ internal fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: D
 internal fun partners(brain: TeamBrain, team: List<TeamSlot>, i: Int, tick: () -> Unit, keep: (Member) -> Boolean = { true }): List<TeamSlot> {
     val (owned, notOwned) = if (brain is DefaultTeamBrain) GapFiller(brain).rank(team, i, keep, SWAP_TRIES, SWAP_BUILDS, tick, swapPoolOnly = true)
     else brain.fillGaps(team.toMutableList().also { it[i] = TeamSlot() }, null, SWAP_TRIES, tick).let { it.owned to it.notOwned }
-    val pick = if (brain.context.owned.isEmpty()) notOwned else owned
+    // Owned first, then the rest (owner 2026-12-26: a collection of only the team's six left Improve with no swap at all).
+    val pick = owned + notOwned
     val held = team.withIndex().filter { it.index != i }.mapNotNullTo(HashSet()) { it.value.item }
     val data = brain.context.data
     val others = team.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNull { memberFacts(data, it) }
@@ -400,6 +554,6 @@ private fun setChange(data: GameData, i: Int, who: String, a: TeamSlot, b: TeamS
         old += a.moves.getOrNull(p)?.let { data.movesById[it]?.name ?: it } ?: "Empty"
         new += b.moves[p]?.let { data.movesById[it]?.name ?: it } ?: "Empty"
     }
-    if (a.sp != b.sp) { old += "Stat Points"; new += "new Stat Points" }
+    if (a.sp != b.sp) { old += spShort(a.sp); new += spShort(b.sp) }
     return Change(i, ChangeKind.SET, who, old.joinToString(" · "), new.joinToString(" · "), "") { it.copy(moves = b.moves, ability = b.ability, nature = b.nature, sp = b.sp) }
 }

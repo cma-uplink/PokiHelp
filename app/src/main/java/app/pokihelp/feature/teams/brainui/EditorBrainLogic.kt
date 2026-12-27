@@ -102,21 +102,29 @@ fun gradeTitle(view: GradeView): Pair<String, String?> {
     return score to grade
 }
 
-/** The strongest and the weakest part by share of their maximum; none for an empty team. */
+/**
+ * The strongest part (highest share of its maximum among the big parts, [BIG_PART] points and up, the larger first on a tie) and the
+ * weakest (the most points lost, owner 2026-12-26: "Weakest: Redirection 0/3" said nothing about the meta); none for an empty team.
+ */
 fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): List<Reason> {
     val parts = score.parts.filter { it.max > 0 }
     if (score.filled == 0 || parts.isEmpty()) return emptyList()
-    val best = parts.maxBy { it.points / it.max }
-    val worst = parts.minBy { it.points / it.max }
+    val big = parts.filter { it.max >= BIG_PART }.ifEmpty { parts }
+    val best = big.maxWith(compareBy<PartScore>({ it.points / it.max }, { it.max }))
+    val worst = parts.maxWith(compareBy<PartScore>({ it.max - it.points }, { -it.points / it.max }))
     fun line(p: PartScore) = "${label(p.part)} ${subScore(p.points, p.max)}"
     val strong = Reason("best:${best.part}", "Strongest: ${line(best)}", tone = Tone.GOOD)
     if (best == worst) return listOf(strong)
     return listOf(strong, Reason("worst:${worst.part}", "Weakest: ${line(worst)}", tone = Tone.WARN))
 }
 
+/** A part this big or bigger can be named strongest: a full 3-point part says little. */
+private const val BIG_PART = 5.0
+
 /** What costs the weakest part most, in the part's own words ("Ice: 3 weak, 3 resist"); null when nothing costs it. */
 fun weakestWhy(score: TeamScore): Reason? {
-    val worst = score.parts.filter { it.max > 0 }.minByOrNull { it.points / it.max }?.takeIf { score.filled > 0 && it.points < it.max } ?: return null
+    val worst = score.parts.filter { it.max > 0 }.maxWithOrNull(compareBy<PartScore>({ it.max - it.points }, { -it.points / it.max }))
+        ?.takeIf { score.filled > 0 && it.points < it.max } ?: return null
     // "No redirection" under "Weakest: Redirection" says nothing new.
     val lines = worst.reasons.filter { it.points < 0 && !it.text.equals("No ${worst.part.label}", ignoreCase = true) }.sortedBy { it.points }.take(2)
     if (lines.isEmpty()) return null

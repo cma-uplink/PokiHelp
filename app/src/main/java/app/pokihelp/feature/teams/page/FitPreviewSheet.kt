@@ -199,6 +199,8 @@ private fun ChangeLine(name: String, c: FieldChange) = Row(
             },
             Modifier.fillMaxWidth(), style = nums,
         )
-        c.why?.let { OneLineText(it, Modifier.fillMaxWidth(), style = t.body, color = muted) }
+        // Each reason line wraps to three lines and the cost to two (coordinator 2026-12-27): a shrunk one-liner hid the duel's key part.
+        c.why?.lines()?.forEach { Text(it, Modifier.fillMaxWidth(), style = t.body, color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        c.cost?.let { Text(it, Modifier.fillMaxWidth(), style = t.body, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }
