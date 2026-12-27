@@ -21,11 +21,12 @@ import app.pokihelp.core.data.TeamSlot
 fun bestSixViaSearch(
     brain: DefaultTeamBrain, options: BestSixOptions, search: TeamSearch = TeamSearch(brain),
     checkCancel: () -> Unit = {}, onProgress: (Float) -> Unit = {},
+    styles: Set<TeamStyle> = emptySet(), tuning: SearchTuning? = null,
 ): Pair<List<BestTeam>, String?> {
     val owned = brain.ownedIds
     val only = if (options.ownedOnly && owned.size >= TEAM_SIZE) owned + options.mustInclude + listOfNotNull(options.anchor) else null
-    val c = SearchConstraints(anchors = listOfNotNull(options.anchor) + options.mustInclude.sorted(), exclude = options.exclude, only = only)
-    val r = search.run(c, SearchTuning(budgetMs = maxOf(options.budgetMs, 2000)), checkCancel, onProgress)
+    val c = SearchConstraints(anchors = listOfNotNull(options.anchor) + options.mustInclude.sorted(), exclude = options.exclude, only = only, styles = styles)
+    val r = search.run(c, tuning ?: SearchTuning(budgetMs = maxOf(options.budgetMs, 2000)), checkCancel, onProgress)
     val anchorAt = if (options.anchor == null) -1 else 0
     val teams = r.teams.map { found ->
         val ms = brain.membersOf(found.slots)
@@ -68,6 +69,9 @@ fun slotPicksViaSearch(brain: DefaultTeamBrain, slots: List<TeamSlot>, index: In
     }
 }
 
+/** The speed-mode repair search in [bestOfBoth]: one plan, a fixed score budget, and a wall-clock stop far beyond it. */
+private val REPAIR_TUNING = SearchTuning(maxEvals = 3000, budgetMs = 30_000, maxPlans = 1)
+
 /** [bestOfBoth] takes TeamSearch's team only when it beats the pool search by more than this. */
 const val SEARCH_WIN_MARGIN = 0.5
 
@@ -88,13 +92,21 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
     val owning = options.ownedOnly && brain.ownedIds.isNotEmpty()
     val eligible = !owning && anchorMember?.drawback == null
     val search = TeamSearch(brain)
-    val (searched, note) = if (!eligible) emptyList<BestTeam>() to null else runCatching { bestSixViaSearch(brain, options, search, checkCancel) { onProgress(0.5f + it * 0.5f) } }
+    val (searched, note) = if (!eligible) emptyList<BestTeam>() to null else runCatching { bestSixViaSearch(brain, options, search, checkCancel, onProgress = { onProgress(0.5f + it * 0.5f) }) }
         .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; emptyList<BestTeam>() to null }
     onProgress(1f)
     val good = searched.filter { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, target != null) }
     // A pool search team that breaks the anchor's own rule (a slow anchor with no Trick Room) gives way to any searched team that keeps it.
     val oldKeeps = keepsAnchorRules(brain, old, target, anchorMember)
-    val top = good.firstOrNull()?.takeIf { !oldKeeps || it.score.total > old.score.total + SEARCH_WIN_MARGIN }
+    var top = good.firstOrNull()?.takeIf { !oldKeeps || it.score.total > old.score.total + SEARCH_WIN_MARGIN }
+    if (top == null && !oldKeeps && eligible && target != null && anchorMember != null) {
+        // Neither team kept the anchor's speed mode (the timed searches ran short, as on a busy phone): search once more locked to
+        // that mode, bounded by score count and not the clock, so a slow anchor always gets its Trick Room team.
+        val mode = if (anchorMember.planSpeed <= SLOW_BASE_SPEED) TeamStyle.TRICK_ROOM else TeamStyle.TAILWIND
+        top = runCatching { bestSixViaSearch(brain, options, search, checkCancel, styles = setOf(mode), tuning = REPAIR_TUNING).first }
+            .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; emptyList() }
+            .firstOrNull { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, true) }
+    }
     val main = top ?: old
     val others = (if (top != null) good.drop(1) else good).filter { shared(it, main) <= 3 }
     // The honest note follows the team shown: TeamSearch's own, or the same check on the pool search's team (ruling 3).
