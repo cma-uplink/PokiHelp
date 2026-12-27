@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.46.0
+
+- Switch-ins: the team Summary has a Switch-ins row under Defense. For each top threat's real attacks it shows who can come in and take the hit (resist, immunity, Air Balloon, Flash Fire, redirection, Armor Tail against priority) and whether that Pokémon then beats the attacker. Open holes read like "No safe switch-in into Sneasler's Close Combat: closest Meganium takes 38%". Grassy and Psychic Terrain from your own team count.
+- Switch-ins are part of the team score, counted once per threat and weighted by usage rank. Open holes also show in Check gaps and Improve team.
+- Grade S now has to be earned: besides 85 points, the team must do at least as well as a typical real top team when played against 12 top tournament teams with their own sets. Otherwise the grade stops at A. Fit preview, Check gaps and the Summary always show the same grade.
+- Best 6 and Build around a Pokémon search much deeper for A and S teams: each speed plan and weather that suits the anchor is tried, with live teammate data and tournament cores first, and the rules a player expects (no fast attackers under your own Trick Room, one weather setter, one Fake Out user, at least three attackers).
+- Up to two other cores to swap to, each sharing no more than three Pokémon with the others. Pick reasons are written in battle terms: the job, what it switches in on, and which top threats it beats.
+- When the Pokémon you build around is weak on its own, a note under the grade says the partners carry it, with the fights behind that.
+- Improve team and slot picks also draw on the deeper search, under the same rules and minimum gain as before. "Not owned" shows only when a team mixes owned and not-owned picks. Best 6 never gives an Iron Ball that makes a Ground-immune Pokémon weak to Ground.
+
 ## 0.45.0
 
 - One Top N setting (10, 20, 30, 40 or 50) now drives every team feature: team score and grade, Improve team, Fit whole team, Best 6, Build around a Pokémon, Check gaps, Game plan, Bring 4 and Meta shift notes, matching the Threats tab. A compact "Top N ▾" button sits on Improve, Check gaps and Best 6.

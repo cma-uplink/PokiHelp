@@ -61,6 +61,12 @@ class SwitchScore internal constructor(private val model: SwitchInModel, val thr
         Facts(threatened, level, redirects, m.moves.any { it.id == "wideguard" }, balloon)
     }
 
+    /**
+     * Works out [ms]' switch-in facts ahead (no terrain), so a time-boxed search spends its clock on teams, not on first calcs. A cold
+     * Best 6 pool of about 120 builds against the Top 20 is roughly 10,000 cached hits.
+     */
+    fun warm(ms: List<Member>, checkCancel: () -> Unit = {}) = ms.forEach { checkCancel(); factsOf(it, Terrain.NONE) }
+
     /** Coverage and beat share of [ms] (cells: each member's duel cells under the team's mode, as the score reads them). */
     fun shares(ms: List<Member>, cells: List<DoubleArray>): Pair<Double, Double> {
         if (threats.isEmpty() || ms.isEmpty()) return 1.0 to 1.0

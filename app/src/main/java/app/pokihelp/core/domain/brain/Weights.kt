@@ -61,11 +61,24 @@ const val THREAT_WEIGHT_HALF_LIFE = 12.0
  */
 fun threatWeight(k: Int): Double = Math.pow(0.5, k / THREAT_WEIGHT_HALF_LIFE)
 
-/** Grade for a full team; null below six members. */
 /**
  * The Top teams match value (0..1) an S team needs: the median of the bundled Reg M-D top-4 tournament teams against the twelve meta
  * teams (0.842 on 2026-12-27; random top-60 usage teams 0.735). With it S means "does at least as well as a real top team".
  */
 const val S_META_PROOF = 0.84
 
-fun gradeOf(total: Double, filled: Int): Grade? = if (filled < 6) null else Grade.entries.first { total >= it.min }
+/**
+ * The one grade function (coordinator 2026-12-27: every surface shows the grade the Summary shows): null below six members, else the
+ * band of [total]; an S needs [metaProof] (the Top teams part's points / max) of at least [S_META_PROOF], else it stops at A. Null
+ * [metaProof]: the score has no Top teams part (Singles, no meta teams), so the bands alone decide. Screens never call this with a
+ * total alone: they show [TeamScore.grade], or a grade the brain worked out for the team they show.
+ */
+fun gradeOf(total: Double, filled: Int, metaProof: Double?): Grade? {
+    if (filled < 6) return null
+    val g = Grade.entries.first { total >= it.min }
+    return if (g == Grade.S && metaProof != null && metaProof < S_META_PROOF) Grade.A else g
+}
+
+/** [gradeOf] for a score's own parts: its Top teams part gives the meta-proof value. */
+fun gradeOf(total: Double, filled: Int, parts: List<PartScore>): Grade? =
+    gradeOf(total, filled, parts.firstOrNull { it.part == Part.META_TEAMS && it.max > 0 }?.let { it.points / it.max })

@@ -49,7 +49,7 @@ class TeamSearchTest {
 
     @Test fun theEvaluatorDecides() {
         // A scoring function that only likes Pelipper: the search must find it, so nothing about today's weights is hard-wired.
-        val likesPelipper = TeamEvaluator { ms, _ -> val v = if (ms.any { it.id == "pelipper" }) 90.0 else 10.0; TeamEval(v, gradeOf(v, ms.size)) }
+        val likesPelipper = TeamEvaluator { ms, _ -> val v = if (ms.any { it.id == "pelipper" }) 90.0 else 10.0; TeamEval(v, gradeOf(v, ms.size, null)) }
         val r = TeamSearch(brain, likesPelipper).run(SearchConstraints(anchors = listOf("kingambit")), small)
         assertTrue(r.best!!.slots.toString(), r.best!!.slots.any { it.speciesId == "pelipper" })
         assertEquals(90.0, r.best!!.eval.score, 1e-9)
@@ -124,7 +124,7 @@ class TeamSearchTest {
     @Test fun anUnreachableTargetGetsTheLimitNote() {
         // A score capped at 70 can't reach A whatever the team: the note gives the best grade found and what limits every team.
         val plain = scorerEvaluator(brain.scorer)
-        val capped = TeamEvaluator { ms, explain -> plain.eval(ms, explain).let { e -> minOf(e.score, 70.0).let { v -> TeamEval(v, gradeOf(v, ms.size), e.reasons) } } }
+        val capped = TeamEvaluator { ms, explain -> plain.eval(ms, explain).let { e -> minOf(e.score, 70.0).let { v -> TeamEval(v, gradeOf(v, ms.size, null), e.reasons) } } }
         val r = TeamSearch(brain, capped).run(SearchConstraints(anchors = listOf("kingambit")), small)
         val note = r.note
         assertNotNull(note)

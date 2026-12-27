@@ -92,7 +92,9 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
         .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; emptyList<BestTeam>() to null }
     onProgress(1f)
     val good = searched.filter { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, target != null) }
-    val top = good.firstOrNull()?.takeIf { it.score.total > old.score.total + SEARCH_WIN_MARGIN }
+    // A pool search team that breaks the anchor's own rule (a slow anchor with no Trick Room) gives way to any searched team that keeps it.
+    val oldKeeps = keepsAnchorRules(brain, old, target, anchorMember)
+    val top = good.firstOrNull()?.takeIf { !oldKeeps || it.score.total > old.score.total + SEARCH_WIN_MARGIN }
     val main = top ?: old
     val others = (if (top != null) good.drop(1) else good).filter { shared(it, main) <= 3 }
     // The honest note follows the team shown: TeamSearch's own, or the same check on the pool search's team (ruling 3).

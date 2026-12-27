@@ -106,11 +106,8 @@ class TeamScorer(
         part(Part.WIN_CONDITION) { m, r -> winCondition(members, cells, m, r) }
         part(Part.SWITCH_INS) { m, r -> switches?.part(members, cells, m, r) ?: m }
         val total = parts.sumOf { it.points }.coerceIn(0.0, 100.0)
-        // S means it beats real top teams (coordinator 2026-12-27): S points need a Top teams match value at least the real top
-        // tournament teams' median ([S_META_PROOF]); else the grade stops at A.
-        val proof = parts.firstOrNull { it.part == Part.META_TEAMS }?.let { it.points / it.max }
-        val grade = gradeOf(total, n)?.let { g -> if (g == Grade.S && proof != null && proof < S_META_PROOF) Grade.A else g }
-        return TeamScore(total, parts, grade, n)
+        // S means it beats real top teams (coordinator 2026-12-27): [gradeOf] stops at A when the Top teams value is under [S_META_PROOF].
+        return TeamScore(total, parts, gradeOf(total, n, parts), n)
     }
 
     private fun names(ms: List<Member>) = ms.joinToString(", ") { it.name }

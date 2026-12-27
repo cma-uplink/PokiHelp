@@ -19,7 +19,11 @@ enum class FixKind(val label: String) { MOVE("Change a move"), ITEM("Change item
  * ("hits Fairy super effectively; Garchomp keeps its Ground and Dragon STAB"), [gain] is what the team score rises by. [change] is
  * Improve team's own row; apply it with [applyChanges] as one edit (one Undo step).
  */
-data class GapFix(val kind: FixKind, val line: String, val why: String, val gain: Double, val change: Change, val swapIn: TeamSlot? = null)
+data class GapFix(
+    val kind: FixKind, val line: String, val why: String, val gain: Double, val change: Change, val swapIn: TeamSlot? = null,
+    /** The team's grade after the fix, as the brain scores it ([TeamScore.grade], S gate included); null below six members. */
+    val grade: Grade? = null,
+)
 
 /**
  * One thing the next Pokémon of a team with an empty slot could bring: a weak spot's [type] to resist (shown as its type badge), or a
@@ -46,7 +50,11 @@ data class TeamGap(
  * [searching]: some gap is not done yet (out of time, or only its own fixes were asked for). [cover]: for a team with an empty slot,
  * what its next Pokémon should cover (weak types, then missing jobs, then unanswered threats); empty for a full team.
  */
-data class GapReport(val before: Double, val gaps: List<TeamGap>, val timedOut: Boolean = false, val cover: List<CoverNeed> = emptyList()) {
+data class GapReport(
+    val before: Double, val gaps: List<TeamGap>, val timedOut: Boolean = false, val cover: List<CoverNeed> = emptyList(),
+    /** The team's grade now ([TeamScore.grade]). */
+    val beforeGrade: Grade? = null,
+) {
     val searching: Boolean get() = gaps.any { it.stage != GapStage.DONE }
 }
 
@@ -119,7 +127,7 @@ class GapCheck private constructor(private val brain: TeamBrain, private val tea
     fun swaps(budgetMs: Long = GAP_TOTAL_MS, checkCancel: () -> Unit = {}): GapReport = run(true, budgetMs, checkCancel)
 
     private fun run(swaps: Boolean, budgetMs: Long, checkCancel: () -> Unit): GapReport =
-        search?.run(swaps, budgetMs, checkCancel) ?: GapReport(brain.score(team).total, emptyList())
+        search?.run(swaps, budgetMs, checkCancel) ?: brain.score(team).let { GapReport(it.total, emptyList(), beforeGrade = it.grade) }
 
     companion object {
         /** Checks kept, most recent last. */
@@ -478,8 +486,9 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     fun fix(g: Gap, kind: FixKind, i: Int, s: TeamSlot, why: String, gain: Double): GapFix {
         val old = team[i]
         val who = name(i)
+        val afterScore = b.score(with(i, s))
         val reason = why.ifEmpty {
-            val diff = diffReasons(score, b.score(with(i, s)), 8).filter { it.points > 0 }
+            val diff = diffReasons(score, afterScore, 8).filter { it.points > 0 }
             (diff.firstOrNull { about(g.key, it.key) } ?: diff.firstOrNull())?.text ?: "Raises the team score"
         }
         val change = when (kind) {
@@ -497,7 +506,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
             FixKind.SWAP -> Change(i, ChangeKind.SWAP, who, who, displayName(data, s.speciesId!!), reason) { s }
         }
         val line = if (kind == FixKind.SWAP) "${change.from} → ${change.to}" else "${change.who}: ${change.from} → ${change.to}"
-        return GapFix(kind, line, reason, gain, change, swapIn = s.takeIf { kind == FixKind.SWAP })
+        return GapFix(kind, line, reason, gain, change, swapIn = s.takeIf { kind == FixKind.SWAP }, grade = afterScore.grade)
     }
 
     /** "Modest", "Quiet, 0 Speed", or with [speed] the Speed points either way ("Modest, 32 Speed"), when only the points change. */
@@ -570,7 +579,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 else -> GapStage.SWAPS
             }
             TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null, shownAbove[g.key])
-        }, timedOut, cover)
+        }, timedOut, cover, score.grade)
     }
 }
 
