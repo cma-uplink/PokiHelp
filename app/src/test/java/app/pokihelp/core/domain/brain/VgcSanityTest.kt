@@ -8,6 +8,7 @@ import app.pokihelp.feature.teams.battleSpecies
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import org.junit.Test
 
 /**
@@ -86,7 +87,20 @@ open class VgcSanityTest {
                 if (hitChance(mv, next[c.slot].ability) < 1.0 && Regex("""with ${Regex.escape(mv.name)}\b""").containsMatchIn(line))
                     assertTrue("$label: ${mv.name} can miss: $line", "${mv.name} (" in line && "% to hit)" in line)
             }
-            for (line in lines - costs.toSet() - lines.filter { it.startsWith("Trades Mega") || it.startsWith("Keeps ") }.toSet()) {
+            // An option (not kept by the search) is noise unless it answers a named top-10 threat or adds +1.0 (coordinator 2026-12-27).
+            if (base !== team) assertTrue("$label: option ${c.to} (${"%+.1f".format(c.gain)}) names a top-$TOP_FIX threat or gains $OPTION_MIN: ${c.reason}",
+                c.gain >= OPTION_MIN || (lines - costs.toSet()).any { l -> b.threats.take(TOP_FIX).any { Regex("""\b${Regex.escape(it.name)}\b""").containsMatchIn(l) } })
+            // Dropping the only priority blocker on a team with a speed setter is a stated cost, and it needs a strong case.
+            if (guardLossNote(base, c.slot, next[c.slot], b::member) != null) {
+                assertTrue("$label: ${c.to} gives up the only priority blocker unstated: ${c.reason}", lines.any { it.startsWith("Gives up ") })
+                assertTrue("$label: ${c.to} gives up the only priority blocker for ${"%+.1f".format(c.gain)}", c.gain >= MEGA_TRADE_MIN)
+            }
+            // An Iron Ball on a Flying type or Levitate user grounds it: offered only on a Trick Room team, with its plan stated.
+            if (next[c.slot].item == IRON_BALL && inc.airborne) {
+                assertTrue("$label: ${inc.name}'s Iron Ball on a team without Trick Room", trNextTeam(b, next))
+                assertTrue("$label: ${inc.name}'s Iron Ball states its plan: ${c.reason}", lines.any { it.startsWith("Iron Ball plan: Speed ") && "grounded" in it })
+            }
+            for (line in lines - costs.toSet() - lines.filter { it.startsWith("Trades Mega") || it.startsWith("Keeps ") || it.startsWith("Iron Ball plan:") || it.startsWith("Gives up ") }.toSet()) {
                 val foes = b.threats.filter { it.name in line }
                 assertTrue("$label: names a foe: $line", foes.isNotEmpty())
                 assertTrue("$label: a calc fact: $line", calcWords.any { it in line })
@@ -106,6 +120,27 @@ open class VgcSanityTest {
         checkDisruption(label, b, team)
         checkDisruption(label, b, end)
         return r
+    }
+
+    private fun trNextTeam(b: DefaultTeamBrain, team: List<TeamSlot>) = b.membersOf(team).any { Role.TRICK_ROOM in it.roles }
+
+    /** A grounded Iron Ball needs Trick Room and a real gain in move order there; the plan line says both. */
+    @Test fun aGroundedIronBallNeedsItsPlan() {
+        val team = OptimizeFixtures.ownerTeam
+        val clawitzer = team.indexOfFirst { it.speciesId == "clawitzer" }
+        fun ballSalamence(on: List<TeamSlot>) = on.toMutableList().also { it[clawitzer] = BrainFixtures.mon("salamence", "dracometeor", "flamethrower", "hurricane", "protect", item = IRON_BALL) }
+        val withBall = ballSalamence(team)
+        val plan = groundedBallPlan(brain, team, withBall, clawitzer)
+        // With Trick Room the plan names the Speed, the move order gained against the top N, and the grounding.
+        val m = Regex("""^Iron Ball plan: Speed (\d+) under Trick Room moves before (\d+) of the top (\d+) \(was (\d+)\); it is grounded, so Ground moves hit it$""").find(plan!!)
+        assertTrue("plan line: $plan", m != null)
+        assertTrue("a real gain in move order: $plan", m!!.groupValues[2].toInt() > m.groupValues[4].toInt())
+        // No Trick Room on the team: no plan either.
+        val noTr = withBall.map { s -> s.copy(moves = s.moves.map { if (it == "trickroom") "protect" else it }) }
+        assertEquals(NO_PLAN, groundedBallPlan(brain, team, noTr, clawitzer))
+        // A grounded holder (not Flying, no Levitate) needs no plan line.
+        val grounded = team.toMutableList().also { it[clawitzer] = it[clawitzer].copy(item = IRON_BALL) }
+        assertEquals(null, groundedBallPlan(brain, team, grounded, clawitzer))
     }
 
     /** Each disruption tool claims only its own move's effect: Haze or Clear Smog never stops Tailwind or Trick Room, Fake Out never a boost. */

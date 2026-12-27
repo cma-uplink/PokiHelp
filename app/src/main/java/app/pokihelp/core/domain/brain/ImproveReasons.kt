@@ -89,7 +89,8 @@ fun matchupFacts(b: DefaultTeamBrain, beforeTeam: List<TeamSlot>, afterTeam: Lis
         }
         (down + newOhko).map { k -> k to lostLine(b, m0!!, m1, th[k], tr0, tr1, v1(k)) }
     }
-    val fixesTop = won.any { it < TOP_FIX && a0[it] < 2.0 && a1[it] > a0[it] }
+    // A real fix moves the threat's answer level (none to one, or thin to two or more): a speed-tie half answer is not one.
+    val fixesTop = won.any { it < TOP_FIX && answerLevel(a1[it]) > answerLevel(a0[it]) }
     return MatchupFacts(bench + gains, costs, fixesTop, gainsAt.minOfOrNull { it.first }, b.threats.size)
 }
 
