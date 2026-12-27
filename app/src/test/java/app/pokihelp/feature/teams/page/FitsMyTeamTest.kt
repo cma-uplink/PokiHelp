@@ -12,6 +12,7 @@ import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.Part
+import app.pokihelp.core.domain.brain.partMax
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
@@ -193,7 +194,7 @@ class FitsMyTeamTest {
         assertTrue(speedLines.toString(), speedLines.all { it in planLines })
         // Icy Wind users: Tatsugiri (82) gets no Speed control points; Spiritomb (35) only the slow fit.
         assertTrue(fits.getValue("tatsugiri").parts.none { it.part == Part.SPEED_CONTROL })
-        assertEquals(3.0, fits.getValue("spiritomb").parts.first { it.part == Part.SPEED_CONTROL }.points, 1e-9)
+        assertEquals(partMax(Part.SPEED_CONTROL, true, true) / 4, fits.getValue("spiritomb").parts.first { it.part == Part.SPEED_CONTROL }.points, 1e-9)
         val ten = fits.filterValues { it.foldedInto == null }.keys.take(10)
         val members = ten.map(::member)
         assertTrue(ten.toString(), members.none { Role.TAILWIND in it.roles && it.form.baseStats.spe >= TAILWIND_FAST })

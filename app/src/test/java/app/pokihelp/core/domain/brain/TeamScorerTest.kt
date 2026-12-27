@@ -19,24 +19,37 @@ class TeamScorerTest {
     private val b = brain()
     private fun part(s: TeamScore, p: Part) = s.parts.first { it.part == p }
 
+    /** Meta threats as the scorer reads it: rank-weighted answer level, times 1 until a threat beats over a third of the team. */
+    private fun threatPoints(max: Double, n: Int, cells: List<DoubleArray>): Double {
+        val t = b.threats.size
+        fun pressure(beaten: Int): Double {
+            val free = Math.ceil(n / 3.0).toInt()
+            return if (beaten <= free || n <= free) 1.0 else (1.0 - (beaten - free).toDouble() / (n - free)).coerceIn(0.0, 1.0)
+        }
+        val sum = (0 until t).sumOf { k -> threatWeight(k, t) * answerLevel(cells.sumOf { it[k] }) * pressure(cells.count { it[k] == 0.0 }) }
+        return max * sum / (0 until t).sumOf { threatWeight(it, t) }
+    }
+
     @Test fun typeBalanceThreeGroundWeakAndOneLevitate() {
         val s = b.score(six(mon("incineroar"), mon("kingambit"), mon("archaludon"), mon("rotomwash")))
         val ground = part(s, Part.TYPE_BALANCE).reasons.first { it.key.startsWith("weak:Ground") }
         // weak 3, answers 1 (Levitate): net 2, plus 1 for three weak members.
         assertEquals("weak:Ground:3.0", ground.key)
         assertEquals("Ground: 3 weak, 1 immune (Levitate)", ground.text)
-        assertEquals(-18.0 / TYPE_POINTS * 3, ground.points, 1e-9)
-        assertEquals(Tone.BAD, ground.tone)
+        // Weights 2026-12-26: a type costs in full only when 3 or more top threats carry it (0.4 of it with none).
         val tb = part(s, Part.TYPE_BALANCE)
-        assertEquals(maxOf(0.0, 18.0 + tb.reasons.sumOf { it.points }), tb.points, 1e-9)
+        assertTrue(ground.points < 0.0 && ground.points >= -tb.max / TYPE_POINTS * 3 - 1e-9)
+        assertEquals(Tone.BAD, ground.tone)
+        assertEquals(maxOf(0.0, tb.max + tb.reasons.sumOf { it.points }), tb.points, 1e-9)
     }
 
     @Test fun typeBalanceAndCoverageOfALoneGarchomp() {
-        // Ice x4 (2), Dragon x2 (1), Fairy x2 (1): penalty 4, so 18 - 0.75 * 4.
+        // Ice x4 (2), Dragon x2 (1), Fairy x2 (1): penalty 4 at most, each type weighed by how many top threats carry it.
         val s = b.score(six(mon("garchomp", "earthquake")))
-        assertEquals(15.0, part(s, Part.TYPE_BALANCE).points, 1e-9)
+        val tb = part(s, Part.TYPE_BALANCE)
+        assertTrue("${tb.points}", tb.points < tb.max && tb.points >= tb.max - tb.max / TYPE_POINTS * 4 - 1e-9)
         // Earthquake: 5 types super-effective, Grass, Bug and Flying resist or are immune, 10 neutral.
-        assertEquals(14.0 * 10 / 18, part(s, Part.COVERAGE).points, 1e-9)
+        assertEquals(part(s, Part.COVERAGE).max * 10 / 18, part(s, Part.COVERAGE).points, 1e-9)
         val cov = part(s, Part.COVERAGE).reasons
         assertTrue(cov.any { it.key == "resisted:Flying" && it.tone == Tone.BAD })
         assertTrue(cov.any { it.text == "Nothing hits Steel super-effectively" } .not())
@@ -47,15 +60,16 @@ class TeamScorerTest {
 
     @Test fun trickRoomNeedsTwoSlowMembers() {
         val one = b.score(six(mon("hatterene", "trickroom")))
-        assertEquals(12 * 0.75 * 0.5, part(one, Part.SPEED_CONTROL).points, 1e-9)
+        val max = part(one, Part.SPEED_CONTROL).max
+        assertEquals(max * 0.75 * 0.5, part(one, Part.SPEED_CONTROL).points, 1e-9)
         assertTrue(part(one, Part.SPEED_CONTROL).reasons.any { it.text == "Trick Room with only 1 slow member" })
         val fast = b.score(six(mon("indeedeef", "trickroom")))
         assertTrue(part(fast, Part.SPEED_CONTROL).reasons.toString(), part(fast, Part.SPEED_CONTROL).reasons.any { it.text == "Trick Room with no slow members" })
         val two = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave")))
-        assertEquals(9.0, part(two, Part.SPEED_CONTROL).points, 1e-9) // one source: Taunt or a knockout stops it
+        assertEquals(max * 0.75, part(two, Part.SPEED_CONTROL).points, 1e-9) // one source: Taunt or a knockout stops it
         assertTrue(part(two, Part.SPEED_CONTROL).reasons.any { it.text == "Only one way to control speed" })
         val both = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("whimsicott", "tailwind")))
-        assertEquals(12.0, part(both, Part.SPEED_CONTROL).points, 1e-9)
+        assertEquals(max, part(both, Part.SPEED_CONTROL).points, 1e-9)
         val none = b.score(six(mon("garchomp", "earthquake")))
         assertEquals(0.0, part(none, Part.SPEED_CONTROL).points, 0.0)
         assertEquals("No speed control", part(none, Part.SPEED_CONTROL).reasons.single().text)
@@ -73,18 +87,19 @@ class TeamScorerTest {
     @Test fun underTrickRoomOnlyTrickRoomCounts() {
         // Spec 2026-12-24: Icy Wind makes the foe slower, so under Trick Room it moves first. It used to bring the part to full (12).
         val icy = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("spiritomb", "icywind")))
-        assertEquals(9.0, part(icy, Part.SPEED_CONTROL).points, 1e-9)
+        val max = part(icy, Part.SPEED_CONTROL).max
+        assertEquals(max * 0.75, part(icy, Part.SPEED_CONTROL).points, 1e-9)
         assertTrue(part(icy, Part.SPEED_CONTROL).reasons.any { it.text == "Icy Wind: Spiritomb, no help under Trick Room" && it.tone == Tone.INFO })
         assertTrue(part(icy, Part.SPEED_CONTROL).reasons.none { it.text == "Icy Wind: Spiritomb" })
         // A second setter is the backup: half its credit, as any second source.
         val backup = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("farigiraf", "trickroom")))
-        assertEquals(12.0, part(backup, Part.SPEED_CONTROL).points, 1e-9)
+        assertEquals(max, part(backup, Part.SPEED_CONTROL).points, 1e-9)
         // Choice Scarf works against it too.
         val scarf = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave", item = "choicescarf")))
-        assertEquals(9.0, part(scarf, Part.SPEED_CONTROL).points, 1e-9)
+        assertEquals(max * 0.75, part(scarf, Part.SPEED_CONTROL).points, 1e-9)
         // Under Tailwind every other source still counts: Icy Wind is the second way.
         val tailwind = b.score(six(mon("whimsicott", "tailwind"), mon("spiritomb", "icywind")))
-        assertEquals(12.0 * minOf(1.0, ONE_SOURCE * 1.0 + 0.5 * 0.6), part(tailwind, Part.SPEED_CONTROL).points, 1e-9)
+        assertEquals(max * minOf(1.0, ONE_SOURCE * 1.0 + 0.5 * 0.6), part(tailwind, Part.SPEED_CONTROL).points, 1e-9)
         // The checklist reads the same rule.
         val check = b.checklist(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("spiritomb", "icywind"))).first { it.kind == CheckKind.SPEED_CONTROL }
         assertEquals("Trick Room: Hatterene", check.text)
@@ -92,24 +107,25 @@ class TeamScorerTest {
 
     @Test fun protectNeedForThreeAndSix() {
         val three = b.score(six(mon("garchomp", "protect"), mon("incineroar"), mon("kingambit")))
-        assertEquals(2.5, part(three, Part.PROTECT).points, 1e-9) // need 2, one has it
+        val pmax = part(three, Part.PROTECT).max
+        assertEquals(pmax / 2, part(three, Part.PROTECT).points, 1e-9) // need 2, one has it
         val sixTwo = b.score(List(6) { i -> listOf("garchomp", "incineroar", "kingambit", "rotomwash", "whimsicott", "sinistcha")[i].let { if (i < 2) mon(it, "protect") else mon(it) } })
-        assertEquals(2.5, part(sixTwo, Part.PROTECT).points, 1e-9) // need 4
+        assertEquals(pmax / 2, part(sixTwo, Part.PROTECT).points, 1e-9) // need 4
         assertEquals("Only 2 of 6 can Protect", part(sixTwo, Part.PROTECT).reasons.single().text)
         val sixFour = b.score(List(6) { i -> listOf("garchomp", "incineroar", "kingambit", "rotomwash", "whimsicott", "sinistcha")[i].let { if (i < 4) mon(it, "protect") else mon(it) } })
-        assertEquals(5.0, part(sixFour, Part.PROTECT).points, 1e-9)
+        assertEquals(pmax, part(sixFour, Part.PROTECT).points, 1e-9)
     }
 
     @Test fun twoWeathersClash() {
         val s = b.score(six(mon("torkoal", ability = "drought"), mon("pelipper", ability = "drizzle")))
         val f = part(s, Part.FIELD)
-        assertEquals(3.5 - 7.0 / 3, f.points, 1e-9)
+        // Weights 2026-12-26: Field is a no-conflict check from full; a clash costs half, an unused setter a third.
+        assertEquals(f.max / 2, f.points, 1e-9)
         assertEquals("Sun and rain setters fight each other", f.reasons.single { it.tone == Tone.BAD }.text)
         val sunUsed = b.score(six(mon("torkoal", "heatwave", ability = "drought"), mon("venusaur", "leafstorm", ability = "chlorophyll")))
-        // users: Torkoal 0.5 (Fire STAB), Venusaur 1.0 -> + min(3.5, 1.75 * 1.5)
-        assertEquals(3.5 + 1.75 * 1.5, part(sunUsed, Part.FIELD).points, 1e-9)
+        assertEquals(f.max, part(sunUsed, Part.FIELD).points, 1e-9)
         val unused = b.score(six(mon("torkoal", ability = "drought")))
-        assertEquals(4.0, part(unused, Part.FIELD).points, 1e-9)
+        assertEquals(f.max - f.max / 3, part(unused, Part.FIELD).points, 1e-9)
     }
 
     @Test fun aSecondMegaStoneCostsNothing() {
@@ -130,12 +146,13 @@ class TeamScorerTest {
     /** Power counts a member's unspent Stat Points as stats it doesn't have yet. */
     @Test fun unspentStatPointsCountAgainstPower() {
         val spent = b.score(six(mon("garchomp", "earthquake", sp = Stats(2, 32, 0, 0, 0, 32))))
-        assertEquals(10.0, part(spent, Part.POWER).points, 1e-9) // BST 600
+        val max = part(spent, Part.POWER).max
+        assertEquals(max, part(spent, Part.POWER).points, 1e-9) // BST 600
         val none = b.score(six(mon("garchomp", "earthquake")))
-        assertEquals(10.0 * (600 - 66 - 400) / 200, part(none, Part.POWER).points, 1e-9)
+        assertEquals(max * (600 - 66 - 400) / 200, part(none, Part.POWER).points, 1e-9)
         val left = part(none, Part.POWER).reasons.single { it.key.startsWith("power:sp:") }
         assertEquals("Garchomp has 66 Stat Points left", left.text)
-        assertEquals(part(none, Part.POWER).points - 10.0, left.points, 1e-9)
+        assertEquals(part(none, Part.POWER).points - max, left.points, 1e-9)
     }
 
     /**
@@ -166,13 +183,14 @@ class TeamScorerTest {
         assertEquals(s.parts.sumOf { it.points }.coerceIn(0.0, 100.0), s.total, 1e-9)
         assertEquals(100.0, s.parts.sumOf { it.max }, 1e-9)
         s.parts.forEach { assertTrue(it.part.name, it.reasons.isNotEmpty() && it.points in 0.0..it.max) }
-        assertEquals("Fake Out: Incineroar", part(s, Part.FAKE_OUT).reasons.single().text)
+        // Turn-1 support (2026-12-26): Fake Out counts as cover for the team's speed setter, not as a box of its own.
+        assertEquals("Incineroar covers Whimsicott's Tailwind", part(s, Part.FAKE_OUT).reasons.single().text)
     }
 
     @Test fun noThreatsScalesTheOtherParts() {
         val s = brain(withMeta = false).score(sun)
         assertTrue(s.parts.none { it.part == Part.THREATS })
-        assertEquals(18.0 * 100 / 84, part(s, Part.TYPE_BALANCE).max, 1e-9)
+        assertEquals(partMax(Part.TYPE_BALANCE, true, true) * 100 / (100 - partMax(Part.THREATS, true, true) - partMax(Part.META_TEAMS, true, true)), part(s, Part.TYPE_BALANCE).max, 1e-9)
         assertEquals(100.0, s.parts.sumOf { it.max }, 1e-9)
         val singles = brain(doubles = false).score(sun)
         assertTrue(singles.parts.none { it.part in setOf(Part.FAKE_OUT, Part.REDIRECTION, Part.SPREAD) })
@@ -198,8 +216,9 @@ class TeamScorerTest {
         val before = b.score(six(mon("garchomp", "earthquake")))
         val after = b.score(six(mon("garchomp", "earthquake"), mon("incineroar", "fakeout", "flareblitz", ability = "intimidate")))
         val d = diffReasons(before, after, 10)
-        assertTrue(d.any { it.text == "Adds Fake Out" && it.points == 5.0 })
-        assertTrue(d.any { it.text == "Adds Intimidate" })
+        // 2026-12-26: Fake Out scores as disruption against the top threats' Tailwind, Trick Room and set-up, not as a box of its own.
+        assertTrue(d.toString(), d.any { it.text.startsWith("Adds a way to stop ") && it.points > 0.0 })
+        assertTrue(d.toString(), d.any { it.text == "Adds Intimidate" })
     }
 
     @Test fun trickRoomTeamsReadReversedCellsForSlowMembers() {
@@ -210,7 +229,7 @@ class TeamScorerTest {
         assertSame(torkoal.cellsTr, torkoal.cellsIn(true)); assertSame(torkoal.cells, torkoal.cellsIn(false)); assertSame(chomp.cells, chomp.cellsIn(true))
         val ms = listOf(setter, torkoal, chomp)
         val part = b.scorer.score(ms).parts.first { it.part == Part.THREATS }
-        val expected = part.max * b.threats.indices.sumOf { k -> answerLevel(ms.sumOf { it.cellsIn(true)[k] }) } / b.threats.size
+        val expected = threatPoints(part.max, ms.size, ms.map { it.cellsIn(true) })
         assertEquals(expected, part.points, 1e-9)
         // Pin the behaviour: the reversed cells differ for a slow member, and only in its favour (Torkoal is the slowest of the three).
         assertTrue(b.threats.indices.any { torkoal.cellsTr[it] != torkoal.cells[it] })
@@ -219,9 +238,9 @@ class TeamScorerTest {
         // No setter on the team: the normal cells are read, whatever the slow member's reversed cells say.
         val noSetter = listOf(torkoal, chomp)
         val plain = b.scorer.score(noSetter).parts.first { it.part == Part.THREATS }
-        val plainExpected = plain.max * b.threats.indices.sumOf { k -> answerLevel(noSetter.sumOf { it.cells[k] }) } / b.threats.size
+        val plainExpected = threatPoints(plain.max, 2, noSetter.map { it.cells })
         assertEquals(plainExpected, plain.points, 1e-9)
-        val reversed = plain.max * b.threats.indices.sumOf { k -> answerLevel(torkoal.cellsTr[k] + chomp.cells[k]) } / b.threats.size
+        val reversed = threatPoints(plain.max, 2, listOf(torkoal.cellsTr, chomp.cells))
         assertTrue(plain.points != reversed)
     }
 }

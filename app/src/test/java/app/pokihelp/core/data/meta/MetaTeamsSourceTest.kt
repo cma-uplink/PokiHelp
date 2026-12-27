@@ -80,14 +80,14 @@ class MetaTeamsSourceTest {
         val vgc = tournamentFile(tournaments = listOf(tournament("big", 128, teams = listOf(team(1, "incineroar", "rillaboom")))))
         val s = brainThreats(false, BestUsage(format(mon("garchomp", 1, 0.3), mon("gholdengo", 2, 0.2)), "Smogon"), vgc, sampleVgc, data)
         assertEquals(listOf("garchomp", "gholdengo"), s.slots.map { it.speciesId })
-        assertEquals("Smogon top 12", s.short); assertEquals("Smogon · Reg M-D · Nov 2026", s.line); assertFalse(s.isSample)
+        assertEquals("Smogon top 20", s.short); assertEquals("Smogon · Reg M-D · Nov 2026", s.line); assertFalse(s.isSample)
         val none = brainThreats(false, BestUsage(null, null), vgc, sampleVgc, data)
         assertEquals(emptyList<TeamSlot>(), none.slots); assertEquals("No Singles usage", none.short)
         for (t in listOf(s, none)) assertTrue(t.slots.none { it.speciesId in setOf("incineroar", "rillaboom") }) }
 
     @Test fun doublesThreatsAreLiveElseTournamentElseSample() { val data = RealData.data
         val live = brainThreats(true, BestUsage(format(mon("garchomp", 1, 0.0)), BATTLE_DATA_NAME, "2026-12-22", BATTLE_DATA_SITE), null, sampleVgc, data)
-        assertEquals("Battle Data top 12", live.short); assertEquals("2026-12-22", live.liveUpdated)
+        assertEquals("Battle Data top 20", live.short); assertEquals("2026-12-22", live.liveUpdated)
         // 0.18.0: the line reaches source rows ("Threats: …", "Graded against …"), so it carries the exact credit.
         assertEquals("$BATTLE_DATA_CREDIT · Doubles · updated 22 Dec 2026", live.line)
         val liveSingles = brainThreats(false, BestUsage(format(mon("garchomp", 1, 0.0)), BATTLE_DATA_NAME, "2026-12-22", BATTLE_DATA_SITE), null, sampleVgc, data)

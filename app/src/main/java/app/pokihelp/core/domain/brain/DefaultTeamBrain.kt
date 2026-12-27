@@ -47,7 +47,20 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
 
     /** [speciesId]'s usage place (1 = most used), or null when it is not in the usage order. */
     fun usageRank(speciesId: String): Int? = usageRanks[speciesId]
-    internal val scorer by lazy { TeamScorer(data, doubles, threats) }
+    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs) }
+
+    /**
+     * The meta teams the Top teams part plays against (Doubles only): each team's members found among the scored threats, a team with
+     * fewer than [META_TEAM_MIN] of them left out (its other members have no duels to read).
+     */
+    internal val metaTeamRefs: List<MetaTeamRef> by lazy {
+        if (!doubles) return@lazy emptyList()
+        val place = HashMap<String, Int>().apply { threats.forEachIndexed { k, m -> putIfAbsent(m.id, k) } }
+        context.metaTeams.mapNotNull { t ->
+            val members = t.slots.mapNotNull { s -> s.speciesId?.let(place::get) }.distinct()
+            if (members.size < META_TEAM_MIN) null else MetaTeamRef(shortTeamName(t.name), members.toIntArray())
+        }
+    }
     internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
     /** The fixed scorer for "Rebuild from scratch": the same threats and tag, no usage ([builds] itself when there is none). */
     internal val fixedBuilds by lazy { if (context.usageFor === NoUsage) builds else BuildAdvisor(data, doubles, threats, threatSource.short) }
@@ -266,3 +279,19 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
 
 /** Member cache size; see [DefaultTeamBrain.member]. */
 internal const val MEMBER_CACHE = 1024
+
+/**
+ * A tournament team's name short enough for a reason line: "2nd · Friday Fight Night 84! $50 Prize & Team Report M-D" → "2nd · Friday
+ * Fight Night 84". The event name stops at its first "|", "(", "$", "€" or "!", then at a word within [TEAM_NAME_MAX] characters.
+ */
+internal fun shortTeamName(name: String): String {
+    val place = name.substringBefore(" · ", "")
+    val event = name.substringAfter(" · ").let { e -> e.indexOfFirst { it in "|($€!" }.takeIf { it > 0 }?.let { e.substring(0, it) } ?: e }.trim().trimEnd('-', ':', ',').trim()
+    val cut = if (event.length <= TEAM_NAME_MAX) event else event.substring(0, TEAM_NAME_MAX).substringBeforeLast(' ')
+    return if (place.isEmpty()) cut else "$place · $cut"
+}
+
+private const val TEAM_NAME_MAX = 24
+
+/** A meta team counts for the Top teams part with at least this many members among the scored threats. */
+internal const val META_TEAM_MIN = 3
