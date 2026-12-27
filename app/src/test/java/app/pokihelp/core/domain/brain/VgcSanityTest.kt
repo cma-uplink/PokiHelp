@@ -151,9 +151,10 @@ open class VgcSanityTest {
                         val m = Regex("""^Switches into (.+)'s (.+?)( \(\d+% to hit\))? for (.+?): (.+)$""").find(r.text)
                         assertTrue("$name: switch-in line shape: ${r.text}", m != null)
                         val (foe, move) = m!!.groupValues[1] to m.groupValues[2]
-                        val th = brain.threats.firstOrNull { it.name == foe }
-                        assertTrue("$name: a top-$topN foe: ${r.text}", th != null)
-                        assertTrue("$name: $move is a live attack of $foe: ${r.text}", th!!.damaging.any { it.name == move && liveMove(brain, th, it.id) })
+                        // The top N can hold two sets of one species (a physical and a special Garchomp): any of them may be the one.
+                        val ths = brain.threats.filter { it.name == foe }
+                        assertTrue("$name: a top-$topN foe: ${r.text}", ths.isNotEmpty())
+                        assertTrue("$name: $move is a live attack of $foe: ${r.text}", ths.any { th -> th.damaging.any { it.name == move && liveMove(brain, th, it.id) } })
                         val rest = m.groupValues[5]
                         assertTrue("$name: the % or the immunity: ${r.text}", Regex("""^takes \d+%""").containsMatchIn(rest) || rest.startsWith("immune"))
                         assertTrue("$name: the follow-up risk: ${r.text}", ", then " in rest || "safe once" in rest || "none of its attacks hurt it" in rest)
