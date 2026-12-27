@@ -13,8 +13,13 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     private val leadSize = if (doubles) LEAD_DOUBLES else LEAD_SINGLES
 
     /** My filled slots, their filled slots and every duel between them. */
-    private class Board(val mine: List<Pair<Int, Member>>, val opp: List<Pair<Int, Member>>, val cells: Array<Array<DuelResult>>) {
-        fun s(set: List<Int>, j: Int) = answerLevel(set.sumOf { cells[it][j].value })
+    private class Board(val mine: List<Pair<Int, Member>>, val opp: List<Pair<Int, Member>>, val cells: Array<Array<DuelResult>>, val trickRoom: Boolean = false) {
+        /** Cell [a] vs [j] under the team's plan: under its own Trick Room when the team plays Trick Room (coach 2026-12-27). */
+        fun v(a: Int, j: Int): Double = if (trickRoom) cells[a][j].trValue else cells[a][j].value
+        fun m(a: Int, j: Int): Matchup = if (trickRoom) cells[a][j].trMatchup else cells[a][j].matchup
+        fun s(set: List<Int>, j: Int) = answerLevel(set.sumOf { v(it, j) })
+        /** The Trick Room setters among [mine] (indices); a Trick Room plan always brings one. */
+        val setters: List<Int> = mine.indices.filter { Role.TRICK_ROOM in mine[it].second.roles }
     }
 
     /** Given moves as is; none: the first sample build of that species, else a proposed build. */
@@ -32,7 +37,7 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         val mineH = hampered(mine.map { it.second })
         val oppH = hampered(opp.map { it.second })
         val cells = Array(mine.size) { a -> checkCancel(); Array(opp.size) { b -> duel(data, mine[a].second, opp[b].second, doubles, mineH[a], oppH[b]) } }
-        return Board(mine, opp, cells)
+        return Board(mine, opp, cells, speedPlan(mine.map { it.second }) == SpeedPlan.TRICK_ROOM)
     }
 
     /** Spec 5.12 bring-set value; [set] holds indices into [Board.mine]. */
@@ -57,6 +62,8 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     private fun leadValue(b: Board, lead: List<Int>): Double {
         val ms = lead.map { b.mine[it].second }
         var v = if (b.opp.isEmpty()) 0.0 else lead.sumOf { a -> b.opp.indices.sumOf { b.cells[a][it].value } } / (lead.size * b.opp.size) * 4
+        // Two Fake Out users in one lead only get one turn-1 Fake Out between them, and the second is a wasted slot (coach rule).
+        if (ms.count { Role.FAKE_OUT in it.roles } >= 2) v -= 3
         // A Fake Out lead is worth it only into foes it makes flinch (fakeOutWorth): never into Armor Tail, Psychic Terrain or Inner Focus.
         v += 2 * fakeOutWorth(ms, b.opp.map { it.second })
         if (ms.any { Role.TAILWIND in it.roles || Role.TRICK_ROOM in it.roles }) v += 2
@@ -67,67 +74,120 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     }
 
     /**
-     * The lead's Fake Out line: "Fake Out pressure" when it makes most of their Pokémon flinch, the foes it can't when some stop it
-     * ("Fake Out pressure, not on Gengar"), and the partner that stops it beside them ("..., unless their Farigiraf leads"). Null
-     * with no Fake Out or nothing it makes flinch.
+     * What [m] is brought for besides duels: "Sets Trick Room for Clawitzer and Primarina" (the slow attackers beside it), "Fake Out and
+     * Reflect", "Tailwind", "Intimidate", "Follow Me"; null for a plain attacker.
      */
-    private fun fakeOutReason(lead: List<Member>, opp: List<Member>): String? {
-        val faker = lead.firstOrNull { Role.FAKE_OUT in it.roles } ?: return null
-        if (opp.isEmpty()) return "Fake Out pressure"
-        val works = fakeOutTargets(lead, opp)
-        if (works.isEmpty()) return null
-        val not = opp.filter { it !in works }
-        val side = fakeOutSideStop(faker, opp)
-        return "Fake Out pressure" + when {
-            side != null -> ", unless their ${side.name} leads"
-            not.isNotEmpty() -> ", not on ${inWords(not.take(2).map { it.name })}"
-            else -> ""
+    private fun bringJob(m: Member, rest: List<Member>, tr: Boolean, opp: List<Member>): String? {
+        val parts = ArrayList<String>()
+        if (Role.TRICK_ROOM in m.roles) {
+            val slow = rest.filter { !it.support && it.planSpeed < TRICK_ROOM_TOO_FAST }.take(3).map { it.name }
+            parts += if (tr && slow.isNotEmpty()) "Sets Trick Room for ${inWords(slow)}" else "Sets Trick Room"
         }
+        if (Role.TAILWIND in m.roles) parts += "Sets Tailwind"
+        if (Role.FAKE_OUT in m.roles && m.support && flinches(m, opp)) parts += "Fake Out"
+        m.moves.filter { it.id in SCREEN_MOVES }.takeIf { it.isNotEmpty() }?.let { parts += inWords(it.map { mv -> mv.name }) }
+        if (Role.INTIMIDATE in m.roles) parts += "Intimidate"
+        m.moves.firstOrNull { it.id in REDIRECT_MOVES }?.let { parts += it.name }
+        return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercaseChar() }
+    }
+
+    /** True when [m]'s Fake Out makes one of [opp] flinch on its own terms (no foes: it may). */
+    private fun flinches(m: Member, opp: List<Member>) = opp.isEmpty() || fakeOutTargets(listOf(m), opp).isNotEmpty()
+
+    /** [m]'s team jobs by name: Trick Room, Tailwind, Fake Out, its screens, Intimidate, its redirection move. */
+    private fun jobNames(m: Member, opp: List<Member>): List<String> = listOfNotNull(
+        "Trick Room".takeIf { Role.TRICK_ROOM in m.roles }, "Tailwind".takeIf { Role.TAILWIND in m.roles },
+        "Fake Out".takeIf { Role.FAKE_OUT in m.roles && flinches(m, opp) },
+    ) + m.moves.filter { it.id in SCREEN_MOVES }.map { it.name } + listOfNotNull("Intimidate".takeIf { Role.INTIMIDATE in m.roles }) +
+        m.moves.filter { it.id in REDIRECT_MOVES }.map { it.name }
+
+    /** "Speed tie with their Kingambit", or what the member adds to the set when it wins no duel outright. */
+    private fun coverWords(b: Board, a: Int, set: List<Int>): String {
+        val tie = b.opp.indices.firstOrNull { b.m(a, it) == Matchup.SPEED_TIE }
+        if (tie != null) return "speed tie with their ${b.opp[tie].second.name}"
+        return "wins no duel outright; the best fourth for this matchup"
+    }
+
+    /**
+     * Why the lead (coach 2026-12-27, battle terms): "Fake Out + Trick Room on turn 1", then one detail each: their Tailwind slows them
+     * once Trick Room is up (a foe with live Tailwind), Fake Out can't hit one of theirs, Armor Tail blocks their Fake Out (a foe with live
+     * Fake Out), or the duels the pair wins from turn 1 when it brings no turn-1 job.
+     */
+    private fun leadWhy(b: Board, lead: List<Int>): String {
+        val opp = b.opp.map { it.second }
+        leadJobs(brain, lead.map { b.mine[it].second }, opp)?.let { return it }
+        val beat = b.opp.indices.filter { j -> lead.any { b.cells[it][j].matchup == Matchup.WINS } }.take(2).map { opp[it].name }
+        return if (beat.isEmpty()) "the best start against their team" else "beat their ${inWords(beat)} from turn 1"
+    }
+
+    /**
+     * Why [a] stays home: their Pokémon that KOs it in one hit with a move players run ("their Basculegion's Wave Crash OHKOs it"); else
+     * that the four already beat everything it beats; else that the four answer more of their team.
+     */
+    private fun leaveWhy(b: Board, a: Int, set: List<Int>): String {
+        val m = b.mine[a].second
+        val ohko = b.opp.indices.firstOrNull { j -> b.cells[a][j].theirs?.uses == 1 && b.m(a, j) == Matchup.LOSES }
+        if (ohko != null) {
+            val th = b.opp[ohko].second
+            val hit = b.cells[a][ohko].theirs!!
+            val move = hit.moveId.takeIf { liveMove(brain, th, it) }?.let { "'s ${data.movesById[it]?.name ?: it}${hitNote(hit)}" } ?: ""
+            return "their ${th.name}$move OHKOs ${m.name}"
+        }
+        val only = b.opp.indices.filter { j -> b.m(a, j) == Matchup.WINS && set.none { b.m(it, j) == Matchup.WINS } }
+        val why = if (only.isEmpty()) "your four already beat every Pokémon it beats" else "your four answer more of their team"
+        // What leaving it costs: the team jobs no member of the four does (coach rule: every change states its cost).
+        val four = set.map { b.mine[it].second }
+        val opp = b.opp.map { it.second }
+        val lost = jobNames(m, opp).filter { job -> four.none { job in jobNames(it, opp) } }
+        return if (lost.isEmpty()) why else "$why; you lose ${inWords(lost)}"
     }
 
     private val byIndices = Comparator<List<Int>> { a, b -> a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0 }
 
+    /** Every bring set, best first. A Trick Room plan never leaves its setter home: without it the plan is gone (coach rule). */
     private fun ranked(b: Board): List<Pair<List<Int>, Double>> =
-        combinations(b.mine.indices.toList(), minOf(pick, b.mine.size)).map { it to setValue(b, it) }
+        combinations(b.mine.indices.toList(), minOf(pick, b.mine.size)).filter { set -> !b.trickRoom || b.setters.isEmpty() || set.any { it in b.setters } }
+            .map { it to setValue(b, it) }
             .sortedWith(compareBy<Pair<List<Int>, Double>> { -it.second }.thenComparing({ it.first }, byIndices))
 
     private fun plan(b: Board, set: List<Int>, value: Double, alternatives: List<BringPlan>): BringPlan {
         val lead = combinations(set, minOf(leadSize, set.size)).map { it to leadValue(b, it) }
             .sortedWith(compareBy<Pair<List<Int>, Double>> { -it.second }.thenComparing({ it.first }, byIndices)).first().first
         val name = { a: Int -> b.mine[a].second.name }
-        val oppName = { j: Int -> b.opp[j].second.name }
+        val oppMs = b.opp.map { it.second }
         val reasons = mutableListOf<Reason>()
+        val tr = b.trickRoom
+        // Bring: each member's job first (the Trick Room setter, Fake Out, screens), then up to two real duels it wins against their
+        // team under the plan's mode, each a calc fact with their move named only when players run it (coach 2026-12-27).
         for (a in set) {
             val m = b.mine[a].second
-            val beats = b.opp.indices.filter { b.cells[a][it].matchup == Matchup.WINS }.take(2).map(oppName)
-            val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.TAILWIND, Role.TRICK_ROOM, Role.REDIRECTION).filter { it in m.roles }.map { it.label }
-            val parts = listOfNotNull(beats.takeIf { it.isNotEmpty() }?.let { "beats ${it.joinToString(" and ")}" }, roles.takeIf { it.isNotEmpty() }?.joinToString(" and "))
-            reasons += Reason("bring:${m.id}", "Bring ${m.name}: " + parts.ifEmpty { listOf("fits best against their team") }.joinToString("; "), 0.0, Tone.GOOD)
+            val job = bringJob(m, set.filter { it != a }.map { b.mine[it].second }, tr, oppMs)
+            job?.let { reasons += Reason("bring:${m.id}:job", "Bring ${m.name}: $it", 0.0, Tone.GOOD) }
+            val facts = b.opp.indices.filter { b.m(a, it) == Matchup.WINS }.mapNotNull { j -> beatsLine(brain, m, oppMs[j], tr) }.take(if (job == null) 2 else 1)
+            facts.forEachIndexed { n, f -> reasons += Reason("bring:${m.id}:$n", "Bring ${m.name}: $f", 0.0, Tone.GOOD) }
+            if (job == null && facts.isEmpty()) reasons += Reason("bring:${m.id}", "Bring ${m.name}: ${coverWords(b, a, set)}", 0.0, Tone.GOOD)
         }
         val leadMs = lead.map { b.mine[it].second }
-        val why = listOfNotNull(
-            leadMs.firstOrNull { Role.TAILWIND in it.roles }?.let { "Tailwind on turn 1" },
-            leadMs.firstOrNull { Role.TRICK_ROOM in it.roles }?.let { "Trick Room on turn 1" },
-            fakeOutReason(leadMs, b.opp.map { it.second }),
-            leadMs.firstOrNull { Role.INTIMIDATE in it.roles }?.let { "Intimidate on entry" },
-        ).ifEmpty { listOf("the best start against their team") }
-        reasons += Reason("lead:${leadMs.joinToString("+") { it.id }}", "Lead ${lead.joinToString(" and ") { name(it) }}: ${why.joinToString(", ")}", 0.0, Tone.GOOD)
-        for (a in b.mine.indices.filter { it !in set }) {
-            val by = b.opp.indices.filter { b.cells[a][it].matchup == Matchup.LOSES && b.cells[a][it].theirs?.uses != null }.take(2).map(oppName)
-            val text = if (by.isEmpty()) "Leave ${name(a)}: the others fit better" else "Leave ${name(a)}: weak to their ${by.joinToString(" and ")}"
-            reasons += Reason("leave:${b.mine[a].second.id}", text, 0.0, Tone.INFO)
+        reasons += Reason("lead:${leadMs.joinToString("+") { it.id }}", "Lead ${lead.joinToString(" and ") { name(it) }}: ${leadWhy(b, lead)}", 0.0, Tone.GOOD)
+        val back = set.filter { it !in lead }
+        if (back.isNotEmpty()) {
+            val beat = b.opp.indices.filter { j -> back.any { b.m(it, j) == Matchup.WINS } }.take(3).map { oppMs[it].name }
+            if (beat.isNotEmpty()) {
+                val under = if (tr) "under Trick Room " else ""
+                reasons += Reason("back:${back.joinToString("+") { b.mine[it].second.id }}", "Back ${back.joinToString(" and ") { name(it) }}: ${under}beat their ${inWords(beat)}", 0.0, Tone.GOOD)
+            }
         }
+        for (a in b.mine.indices.filter { it !in set }) reasons += Reason("leave:${b.mine[a].second.id}", "Leave ${name(a)}: ${leaveWhy(b, a, set)}", 0.0, Tone.INFO)
         val answers = b.opp.indices.map { j ->
-            val best = set.minWithOrNull(compareBy({ -b.cells[it][j].value }, { b.cells[it][j].mine?.uses ?: Int.MAX_VALUE }, { b.mine[it].first }))
-            val cell = best?.let { b.cells[it][j] }
+            val best = set.minWithOrNull(compareBy({ -b.v(it, j) }, { b.cells[it][j].mine?.uses ?: Int.MAX_VALUE }, { b.mine[it].first }))
             when {
-                best == null || cell!!.value <= 0.0 -> OpponentAnswer(b.opp[j].first, null, Matchup.LOSES, "No answer in your ${if (doubles) "four" else "three"}")
-                cell.matchup == Matchup.WINS -> OpponentAnswer(b.opp[j].first, b.mine[best].first, Matchup.WINS, "${name(best)} beats it")
+                best == null || b.v(best, j) <= 0.0 -> OpponentAnswer(b.opp[j].first, null, Matchup.LOSES, "No answer in your ${if (doubles) "four" else "three"}")
+                b.m(best, j) == Matchup.WINS -> OpponentAnswer(b.opp[j].first, b.mine[best].first, Matchup.WINS, "${name(best)} beats it")
                 else -> OpponentAnswer(b.opp[j].first, b.mine[best].first, Matchup.SPEED_TIE, "Speed tie: ${name(best)}")
             }
         }
         val slotsOf = { l: List<Int> -> l.map { b.mine[it].first } }
-        val trickRoom = speedPlan(set.map { b.mine[it].second }) == SpeedPlan.TRICK_ROOM
+        val trickRoom = (b.trickRoom && set.any { it in b.setters }) || speedPlan(set.map { b.mine[it].second }) == SpeedPlan.TRICK_ROOM
         return BringPlan(slotsOf(set), slotsOf(lead), slotsOf(set.filter { it !in lead }), value, reasons, answers, alternatives, trickRoom = trickRoom)
     }
 
@@ -147,7 +207,7 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         val plan = bring(b)
         val set = plan.bring.map { s -> b.mine.indexOfFirst { it.first == s } }
         val meanS = if (b.opp.isEmpty() || set.isEmpty()) 0.0 else b.opp.indices.sumOf { b.s(set, it) } / b.opp.size
-        val losers = set.filter { a -> b.opp.indices.count { b.cells[a][it].matchup == Matchup.LOSES } >= 3 }.map { b.mine[it].second }
+        val losers = set.filter { a -> b.opp.indices.count { b.m(a, it) == Matchup.LOSES } >= 3 }.map { b.mine[it].second }
         val value = meanS - 0.3 * if (set.isEmpty()) 0.0 else losers.size.toDouble() / set.size
         val verdict = when { value >= 0.70 -> MatchVerdict.GOOD; value >= 0.45 -> MatchVerdict.EVEN; else -> MatchVerdict.BAD }
         val unanswered = b.opp.indices.filter { set.isNotEmpty() && b.s(set, it) == 0.0 }.map {

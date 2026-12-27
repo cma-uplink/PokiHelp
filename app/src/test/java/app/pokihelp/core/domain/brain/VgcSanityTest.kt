@@ -233,4 +233,176 @@ class VgcSanityTest {
             .map { if (it.speciesId == "floetteeternal") it.copy(item = "floettite") else it }
         check("balance", team)
     }
+    // ---- Team coach (wave 2, 2026-12-27): every new surface obeys the same rules ----
+
+    private val archetypes: List<Pair<String, List<TeamSlot>>> by lazy {
+        listOf(
+            "owner Trick Room" to ImproveOwnerTeamTest.ownerTeam,
+            "sun hyper offense (27-0)" to MetaBrainFixture.usualTeam("dragapult", "charizard", "sneasler", "basculegion", "rillaboom", "kingambit")
+                .map { if (it.speciesId == "charizard") it.copy(item = "charizarditey") else it },
+            "Tailwind" to MetaBrainFixture.usualTeam("whimsicott", "salamence", "sneasler", "kingambit", "garchomp", "basculegion")
+                .map { if (it.speciesId == "salamence") it.copy(item = "salamencite") else it },
+            "balance" to MetaBrainFixture.usualTeam("incineroar", "rillaboom", "archaludon", "milotic", "gholdengo", "floetteeternal")
+                .map { if (it.speciesId == "floetteeternal") it.copy(item = "floettite") else it },
+        )
+    }
+
+    /** Every move named in [line] that is not one of [ours] is a live top move of a foe the line names (in [foes]). */
+    private fun movesAreLive(label: String, b: DefaultTeamBrain, line: String, ours: Set<String>, foes: List<Member>) {
+        var rest = line
+        for (name in moveNames) {
+            if (!Regex("""\b${Regex.escape(name)}\b""").containsMatchIn(rest)) continue
+            rest = rest.replace(name, "")
+            if (name in ours) continue
+            val named = foes.filter { it.name in line }
+            assertTrue("$label: $name is a live move of ${named.map { it.name }}: $line", named.any { th -> th.moves.any { it.name == name && liveMove(b, th, it.id) } })
+        }
+    }
+
+    /**
+     * Bring 4 (coach): a Trick Room plan never leaves its setter home without saying the plan changes; a lead never pairs two Fake Out
+     * users; every "Beats their X" line names one of their Pokémon with a calc fact; a foe move is named only when players run it; "their
+     * Tailwind" and "their Fake Out" only for foes that run them.
+     */
+    @Test fun bringFourMakesVgcSense() {
+        val b = brain
+        val planner = BattlePlanner(b)
+        val foes = listOf(archetypes[1].second) + b.context.metaTeams.take(8).map { it.slots }
+        for ((label, team) in archetypes) for (theirs in foes) {
+            if (theirs == team) continue
+            val plan = b.bringFour(team, theirs) {}
+            val ms = b.membersOf(team)
+            val opp = theirs.filter { it.speciesId != null }.mapNotNull { memberFacts(data, planner.opponentSlot(it)) }
+            val setters = team.indices.filter { team[it].speciesId != null && "trickroom" in team[it].moves }
+            if (speedPlan(ms) == SpeedPlan.TRICK_ROOM && setters.isNotEmpty())
+                assertTrue("$label: the Trick Room setter comes (${plan.bring})", plan.bring.any { it in setters } || plan.reasons.any { "plan changes" in it.text })
+            assertTrue("$label: one Fake Out user leads at most", plan.lead.count { "fakeout" in team[it].moves } <= 1)
+            val ours = team.flatMap { it.moves.filterNotNull() }.mapNotNull { data.movesById[it]?.name }.toSet()
+            for (r in plan.reasons) {
+                val line = r.text
+                println("   bring $label: $line")
+                assertFalse("$label: no type-count reason: $line", listOf("weak to", "resist", "super-effective").any { it in line })
+                if ("Beats their " in line) {
+                    assertTrue("$label: names one of theirs: $line", opp.any { "Beats their ${it.name}:" in line })
+                    assertTrue("$label: a calc fact: $line", "HKO" in line)
+                }
+                if ("Tailwind then makes them slower" in line || "Tailwind makes them slower" in line)
+                    assertTrue("$label: they run Tailwind: $line", opp.any { Role.TAILWIND in it.roles && liveMove(b, it, "tailwind") })
+                if ("Fake Out" in line && "blocks their" in line)
+                    assertTrue("$label: they run Fake Out: $line", opp.any { Role.FAKE_OUT in it.roles && liveMove(b, it, FAKE_OUT) })
+                movesAreLive(label, b, line, ours, opp)
+            }
+        }
+    }
+
+    /** Game plan (coach): leads never pair two Fake Out users; a Trick Room team leads with its setter in one of its two leads; the win condition is a duel count. */
+    @Test fun gamePlanMakesVgcSense() {
+        for ((label, team) in archetypes) {
+            val p = gamePlan(brain, team)!!
+            println("== game plan $label: ${p.style} | ${p.winCondition} | ${p.leads.joinToString { it.names + " — " + it.why }} | back ${p.back?.names} — ${p.back?.why}")
+            for (l in p.leads) assertTrue("$label: one Fake Out user per lead: ${l.names}", l.slots.count { "fakeout" in team[it].moves } <= 1)
+            val ms = brain.membersOf(team)
+            if (speedPlan(ms) == SpeedPlan.TRICK_ROOM) assertTrue("$label: a lead sets Trick Room", p.leads.any { l -> l.slots.any { "trickroom" in team[it].moves } })
+            assertTrue("$label: a duel count: ${p.winCondition}", "of the top" in p.winCondition)
+            val lines = listOf(p.winCondition) + p.winDetail + p.leads.map { it.why } + listOfNotNull(p.back?.why)
+            for (line in lines) assertFalse("$label: no type-count reason: $line", listOf("weak to", "resist", "super-effective").any { it in line })
+            val ours = team.flatMap { it.moves.filterNotNull() }.mapNotNull { data.movesById[it]?.name }.toSet()
+            for (line in lines) movesAreLive(label, brain, line, ours, brain.threats)
+        }
+    }
+
+    /**
+     * Set check (coach): a move in the species' live top moves is never "rare"; no fix takes away the team's only Trick Room, Tailwind,
+     * Fake Out or screens, or the Mega Stone; every fix says what it costs; a Choice item or Assault Vest with a status move is always flagged.
+     */
+    @Test fun setCheckMakesVgcSense() {
+        val teams = archetypes + TeamCoachTest.coachTeams().take(20).map { it.name to it.slots }
+        for ((label, team) in teams) {
+            val flags = teamSetCheck(brain, team)
+            for (f in flags) {
+                val slot = team[f.slot]
+                println("   set check $label: ${slot.speciesId}: ${f.text} | ${f.fixText} | ${f.cost}")
+                if (f.kind == SetFlagKind.RARE_MOVE) {
+                    val usage = brain.builds.usageOf(slot)!!
+                    val ranked = usage.moves.sortedByDescending { it.second }
+                    val moved = slot.moves.filterNotNull().filter { f.text.startsWith(data.movesById[it]!!.name + " is rare") }
+                    for (id in moved) {
+                        val rank = ranked.indexOfFirst { it.first.id == id }
+                        assertTrue("$label: ${slot.speciesId}'s $id is in its live top moves", rank < 0 || rank >= 8 && ranked[rank].second < RARE_MOVE_SHARE)
+                        assertFalse("$label: a key move is never rare: $id", keyMoveGroup(id) != null)
+                    }
+                }
+                val fix = f.fix ?: continue
+                assertTrue("$label: the fix costs something: ${f.cost}", f.cost.isNotEmpty() && f.cost.all { it.startsWith("Loses:") })
+                if (TeamCoachTest.isMegaSlot(slot)) assertEquals("$label: the Mega keeps its stone", slot.item, fix.item)
+                val after = team.toMutableList().also { it[f.slot] = fix }
+                val before = brain.membersOf(team)
+                val now = brain.membersOf(after)
+                for (job in listOf(Job.TRICK_ROOM, Job.TAILWIND, Job.FAKE_OUT, Job.SCREENS)) {
+                    if (before.any { job in jobsOf(it) }) assertTrue("$label: ${slot.speciesId}'s fix keeps ${job.label}", now.any { job in jobsOf(it) })
+                }
+            }
+            for (i in team.indices) {
+                val m = brain.member(team[i]) ?: continue
+                val clash = (team[i].item in app.pokihelp.core.domain.damage.CHOICE_ITEMS || team[i].item == "assaultvest") && m.status.isNotEmpty()
+                if (clash) assertTrue("$label: ${team[i].speciesId} ${team[i].item} with ${m.status.map { it.id }} is flagged", flags.any { it.slot == i && it.kind == SetFlagKind.ITEM_CLASH })
+            }
+        }
+    }
+
+    /**
+     * Make spread (coach): only legal SP (each stat at most the rule's cap, the total at most the rule's total); each goal is met as the
+     * calc says, or says why not; under Trick Room no Speed is added, and with no Speed goal no point goes to Speed.
+     */
+    @Test fun makeSpreadMakesVgcSense() {
+        val rules = data.rules
+        for ((label, team) in archetypes) for (i in team.indices) {
+            val goals = spreadGoals(brain, team, i)
+            if (goals.isEmpty()) continue
+            val picks = listOf(
+                TeamCoachTest.SpreadKinds.mapNotNull { k -> goals.firstOrNull { k.isInstance(it.goal) }?.goal },
+                goals.take(3).map { it.goal },
+            )
+            for (pick in picks) {
+                val made = makeSpread(brain, team, i, pick)!!
+                val sp = made.sp
+                assertTrue("$label: legal SP $sp", app.pokihelp.core.domain.Stat.entries.all { sp[it] in 0..rules.maxSpPerStat } && sp.total <= rules.maxSpTotal)
+                val me = memberFacts(data, team[i].copy(sp = sp))!!
+                for (r in made.results) {
+                    val th = brain.threats.first { it.id == r.goal.threatId }
+                    val really = when (val g = r.goal) {
+                        is SpreadGoal.Outspeed -> when (g.mode) { SpeedMode.TRICK_ROOM -> me.speed < th.speed; SpeedMode.TAILWIND -> me.speed * 2 > th.speed; SpeedMode.PLAIN -> me.speed > th.speed }
+                        is SpreadGoal.Survive -> spreadHit(th, me, g.moveId).second < 100.0
+                        is SpreadGoal.Ko -> spreadHit(me, th, g.moveId).first * g.hits >= 100.0
+                    }
+                    assertEquals("$label ${team[i].speciesId}: ${r.text}", really, r.met)
+                    if (!r.met) assertTrue("$label: says why: ${r.text}", r.text.startsWith("Not ") || r.text.startsWith("Can't"))
+                }
+                if (pick.none { it is SpreadGoal.Outspeed && it.mode != SpeedMode.TRICK_ROOM }) assertEquals("$label ${team[i].speciesId}: no Speed for nothing: $sp", 0, sp.spe)
+            }
+        }
+    }
+
+    private fun spreadHit(att: Member, def: Member, moveId: String): Pair<Double, Double> {
+        val a = if (def.ability == INTIMIDATE) att.attackerIntimidated else att.attacker
+        val d = app.pokihelp.core.domain.damage.calcMoveDamage(a, def.defender, data.movesById.getValue(moveId), app.pokihelp.core.domain.damage.Field(doubles = true), data.typeChart)
+        return d.minPercent to d.maxPercent
+    }
+
+    /** Proven cores (coach): each core's count is the real number of that style's tournament teams holding all of it, at least 2, with its engine. */
+    @Test fun coresComeFromRealCounts() {
+        val teams = TeamCoachTest.coachTeams()
+        for (style in TeamStyle.entries) {
+            val ofStyle = teams.filter { style in stylesOf(data, it.slots) }
+            for (c in provenCores(data, teams, style)) {
+                val real = ofStyle.count { t -> t.slots.mapNotNull { it.speciesId }.containsAll(c.ids) }
+                assertTrue("${style.label} ${c.ids}: at least $CORE_MIN", c.count >= CORE_MIN)
+                assertTrue("${style.label} ${c.ids}: ${c.count} of ${c.of} counted, $real hold it", c.count <= real && c.of == ofStyle.size)
+                when (style) {
+                    TeamStyle.TRICK_ROOM -> assertTrue("${c.ids} holds a Trick Room setter", ofStyle.any { t -> t.slots.any { it.speciesId in c.ids && "trickroom" in it.moves } })
+                    else -> {}
+                }
+            }
+        }
+    }
 }

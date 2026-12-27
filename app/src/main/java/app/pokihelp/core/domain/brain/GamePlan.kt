@@ -1,0 +1,170 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.damage.MOLD_BREAKERS
+import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
+import app.pokihelp.feature.teams.inWords
+
+/**
+ * A team's style as a player names it (owner 2026-12-26 videos): its speed mode first (Trick Room, hyper offense, balance), then the
+ * weather it sets for itself. A team can be two at once ("Sun" and "Hyper offense").
+ */
+enum class TeamStyle(val label: String) {
+    TRICK_ROOM("Trick Room"), HYPER_OFFENSE("Hyper offense"), SUN("Sun"), RAIN("Rain"), BALANCE("Balance"),
+}
+
+/**
+ * [slots]' styles: [archetypeOf] for the speed mode, plus Sun or Rain when a member sets it by ability, or by move with a teammate that
+ * gains from it (a lone Sunny Day is no plan). Empty for fewer than 4 members.
+ */
+fun stylesOf(data: GameData, slots: List<TeamSlot>): Set<TeamStyle> {
+    val ms = slots.mapNotNull { s -> s.speciesId?.let { memberFacts(data, s) } }
+    if (ms.size < 4) return emptySet()
+    return buildSet {
+        when (archetypeOf(data, slots)) {
+            Archetype.TRICK_ROOM -> add(TeamStyle.TRICK_ROOM)
+            Archetype.HYPER_OFFENSE -> add(TeamStyle.HYPER_OFFENSE)
+            Archetype.BALANCE -> add(TeamStyle.BALANCE)
+        }
+        if (setsWeather(ms, FieldKind.SUN)) add(TeamStyle.SUN)
+        if (setsWeather(ms, FieldKind.RAIN)) add(TeamStyle.RAIN)
+    }
+}
+
+/** True when [ms] set [f] by ability, or by move with a teammate that gains from it. */
+internal fun setsWeather(ms: List<Member>, f: FieldKind): Boolean {
+    val setters = ms.filter { f in it.sets }
+    if (setters.isEmpty()) return false
+    return setters.any { FIELD_SETTER_ABILITIES[it.ability] == f } || ms.any { f in it.uses }
+}
+
+/** "Sun · Hyper offense", "Trick Room": the styles in reading order (weather first, as players say "sun hyper offense"). */
+fun styleLabel(styles: Set<TeamStyle>): String =
+    (listOf(TeamStyle.SUN, TeamStyle.RAIN).filter { it in styles } + listOf(TeamStyle.TRICK_ROOM, TeamStyle.HYPER_OFFENSE, TeamStyle.BALANCE).filter { it in styles })
+        .let { s -> if (s.size > 1 && TeamStyle.BALANCE in s) s - TeamStyle.BALANCE else s }
+        .joinToString(" · ") { it.label }
+
+/** Two members that start or finish together, with one line of why. [slots]: team slot indices. */
+data class PlanPair(val slots: List<Int>, val names: String, val why: String)
+
+/**
+ * The Game plan (coach item 1): the team's [style], its [winCondition] with [winDetail] behind the ▾, the two leads the brain picks most
+ * often against the top teams and the back pair that most often goes with the first, each with its reason. [teams]: how many top teams
+ * the leads were read against; [threats]: how many top threats the duel counts are out of.
+ */
+data class GamePlan(
+    val style: String, val winCondition: String, val winDetail: List<String>,
+    val leads: List<PlanPair>, val back: PlanPair?, val teams: Int, val threats: Int,
+)
+
+/**
+ * The Game plan for [slots], read from real duels only: the win condition counts the top threats the team's attackers beat under its own
+ * mode ("Trick Room from Farigiraf: under it Meganium, Clawitzer, Heatran and Primarina beat 15 of the top 20"); the leads are the brain's
+ * own bring-4 leads against each top team ([BattlePlanner]), counted, each with its turn-1 jobs against the top threats. Null with fewer
+ * than 4 members or no meta teams to read the leads against.
+ */
+fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit = {}): GamePlan? {
+    val filled = slots.indices.filter { slots[it].speciesId != null && b.member(slots[it]) != null }
+    if (filled.size < 4) return null
+    val ms = filled.map { b.member(slots[it])!! }
+    val idx = filled.withIndex().associate { (n, slot) -> slot to n }
+    val th = b.threats
+    val tr = speedPlan(ms) == SpeedPlan.TRICK_ROOM
+    val style = styleLabel(stylesOf(b.data, slots)).ifEmpty { TeamStyle.BALANCE.label }
+    val (win, detail) = winCondition(b, ms, tr)
+    val planner = BattlePlanner(b)
+    val teams = b.context.metaTeams.filter { t -> t.slots.count { it.speciesId != null } >= 4 }
+    if (teams.isEmpty()) return GamePlan(style, win, detail, emptyList(), null, 0, th.size)
+    val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, checkCancel) }
+    val leadCounts = plans.groupingBy { it.lead.sorted() }.eachCount().entries.sortedWith(compareBy({ -it.value }, { it.key.joinToString() }))
+    fun name(slot: Int) = ms[idx.getValue(slot)].name
+    val leads = leadCounts.take(2).map { (lead, n) ->
+        val lm = lead.map { ms[idx.getValue(it)] }
+        // Turn-1 jobs without foe details (those belong to a matchup, not the plan), then what the attacker beside them beats, so
+        // two leads around the same setter read differently.
+        val jobs = leadJobs(b, lm, emptyList())
+        val hitters = lm.filter { !it.support && Role.TRICK_ROOM !in it.roles && Role.TAILWIND !in it.roles }
+        fun beats(m: Member) = th.indices.count { k -> m.cellsOn(ms, tr, b.doubles).getOrElse(k) { 0.0 } >= 1.0 }
+        val under = if (tr) " under it" else ""
+        val why = when {
+            jobs == null -> "attack from turn 1: between them they beat ${th.indices.count { k -> lm.any { it.cellsOn(ms, false, b.doubles).getOrElse(k) { 0.0 } >= 1.0 } }} of the top ${th.size}"
+            hitters.isEmpty() -> jobs
+            else -> "$jobs; ${hitters.joinToString(", ") { "${it.name} beats ${beats(it)} of the top ${th.size}" }}$under"
+        }
+        PlanPair(lead, lead.joinToString(" + ") { name(it) }, "$why · best lead vs $n of ${teams.size} top teams")
+    }
+    val first = leadCounts.firstOrNull()?.key
+    val back = first?.let { f ->
+        plans.filter { it.lead.sorted() == f && it.back.size == 2 }.groupingBy { it.back.sorted() }.eachCount().entries
+            .sortedWith(compareBy({ -it.value }, { it.key.joinToString() })).firstOrNull()
+    }?.let { (pair, n) ->
+        val pm = pair.map { ms[idx.getValue(it)] }
+        val beat = th.indices.count { k -> pm.any { it.cellsOn(ms, tr, b.doubles).getOrElse(k) { 0.0 } >= 1.0 } }
+        val under = if (tr) "under Trick Room " else ""
+        PlanPair(pair, pair.joinToString(" + ") { name(it) }, "${under}they beat $beat of the top ${th.size} · back in $n of ${teams.size}")
+    }
+    return GamePlan(style, win, detail, leads, back, teams.size, th.size)
+}
+
+/**
+ * The win condition and its details. Trick Room: the setter and the attackers it serves, with the top threats they beat under it, and
+ * who carries the game once it ends. Tailwind: the setter and the fast attackers, with what they beat even before it. Else the anchor:
+ * the attacker that beats the most top threats. Every count is a duel count against the live top threats.
+ */
+private fun winCondition(b: DefaultTeamBrain, ms: List<Member>, tr: Boolean): Pair<String, List<String>> {
+    val th = b.threats
+    val of = "of the top ${th.size}"
+    fun beaten(group: List<Member>, underTr: Boolean) = th.indices.count { k -> group.any { it.cellsOn(ms, underTr, b.doubles).getOrElse(k) { 0.0 } >= 1.0 } }
+    val attackers = ms.filter { !it.support }
+    val anchor = attackers.maxByOrNull { m -> m.cellsOn(ms, false, b.doubles).count { it >= 1.0 } }
+    val anchorLine = anchor?.let { a -> "${a.name} beats ${a.cellsOn(ms, false, b.doubles).count { it >= 1.0 }} $of without speed control" }
+    val setter = ms.firstOrNull { Role.TRICK_ROOM in it.roles }
+    if (tr && setter != null) {
+        val users = attackers.filter { it !== setter && it.planSpeed < TRICK_ROOM_TOO_FAST }
+        val main = "Trick Room from ${setter.name}: under it ${inWords(users.map { it.name })} beat ${beaten(users, true)} $of"
+        val detail = listOfNotNull(
+            ms.filter { it !== setter && Role.FAKE_OUT in it.roles }.firstOrNull()?.let { "${it.name}'s Fake Out covers the turn ${setter.name} sets it" },
+            setter.ability?.takeIf { it in PRIORITY_BLOCKERS }?.let { "${b.data.abilitiesById[it]?.name ?: it} stops priority moves on ${setter.name} and its partner" },
+            anchorLine?.let { "When Trick Room ends: $it" },
+        )
+        return main to detail
+    }
+    val tw = ms.firstOrNull { Role.TAILWIND in it.roles }
+    if (tw != null) {
+        val users = attackers.filter { it !== tw }
+        val main = "Tailwind from ${tw.name} for ${inWords(users.take(3).map { it.name })}: they beat ${beaten(users, false)} $of even before it"
+        return main to listOfNotNull(anchorLine?.let { "Late game: $it" })
+    }
+    if (anchor == null) return "No attacker to win with" to emptyList()
+    return "Late game: $anchorLine" to emptyList()
+}
+
+/**
+ * A lead's turn-1 jobs against [foes] (coach 2026-12-27): "Fake Out + Trick Room on turn 1", then one detail each: foes whose live
+ * Tailwind slows them under its own Trick Room, foes Fake Out can't hit, and foes whose live Fake Out its Armor Tail-type ability blocks.
+ * Null when the lead brings no turn-1 job.
+ */
+internal fun leadJobs(b: DefaultTeamBrain, lead: List<Member>, foes: List<Member>): String? {
+    val faker = lead.firstOrNull { Role.FAKE_OUT in it.roles }?.takeIf { foes.isEmpty() || fakeOutTargets(lead, foes).isNotEmpty() }
+    val setsTr = lead.any { Role.TRICK_ROOM in it.roles }
+    val setsTw = lead.any { Role.TAILWIND in it.roles }
+    val jobs = listOfNotNull(faker?.let { "Fake Out" }, "Trick Room".takeIf { setsTr }, "Tailwind".takeIf { setsTw }, "Intimidate".takeIf { lead.any { Role.INTIMIDATE in it.roles } })
+    if (jobs.isEmpty()) return null
+    val details = ArrayList<String>()
+    if (setsTr) foes.filter { f -> Role.TAILWIND in f.roles && liveMove(b, f, "tailwind") }.takeIf { it.isNotEmpty() }
+        ?.let { tw -> details += "their ${inWords(tw.take(2).map { it.name })}'s Tailwind then makes them slower" }
+    if (faker != null && foes.isNotEmpty()) {
+        val side = fakeOutSideStop(faker, foes)
+        val not = foes.filter { fakeOutStopOn(faker, it) != null }
+        when {
+            side != null -> details += "Fake Out fails beside their ${side.name}"
+            not.isNotEmpty() -> details += "Fake Out can't hit their ${inWords(not.take(2).map { it.name })}"
+        }
+    }
+    lead.firstOrNull { it.ability in PRIORITY_BLOCKERS }?.let { guard ->
+        val fakers = foes.filter { Role.FAKE_OUT in it.roles && liveMove(b, it, FAKE_OUT) && it.ability !in MOLD_BREAKERS }
+        if (fakers.isNotEmpty()) details += "${b.data.abilitiesById[guard.ability]?.name ?: guard.ability} blocks their ${inWords(fakers.take(2).map { it.name })}'s Fake Out"
+    }
+    return (listOf("${jobs.joinToString(" + ")} on turn 1") + details.take(2)).joinToString("; ")
+}
