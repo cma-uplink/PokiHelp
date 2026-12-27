@@ -52,6 +52,7 @@ import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.feature.ranked.OneLineText
 import androidx.compose.foundation.layout.Box
+import app.pokihelp.core.designsystem.components.PixelButtonSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -105,7 +106,7 @@ import app.pokihelp.core.designsystem.rememberFeedback
 @Composable
 internal fun SummaryTab(
     analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav,
-    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit,
+    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, choices: FoeChoices = FoeChoices(),
 ) {
     val part = analysis.summary ?: return
     UpdatingText(analysis.pending.any { it != TeamTab.SPEED && it != TeamTab.DAMAGE }) // the headlines repeat three other tabs
@@ -132,6 +133,9 @@ internal fun SummaryTab(
         val latest by rememberUpdatedState(slots)
         val showGaps = brain != null && data != null && checkGapsShown(slots)
         val showFit = brain != null && data != null && fitAllShown(slots)
+        // Optimize vs meta (owner 2026-12-27): spreads, natures and items per member and role, previewed before anything changes.
+        val optimize = rememberTeamOptimizeRun()
+        val showOptimize = data != null && slots.any { it.speciesId != null }
         // B19: Check gaps is the screen's gold action only while a check says Watch or Problem; with all Good nothing is gold.
         val gapsGold = gapsPrimary(headlines(analysis))
         // Side by side where both labels fit (scaled by the font size), else Fit whole team goes under Check gaps.
@@ -155,6 +159,36 @@ internal fun SummaryTab(
                 if (showGaps) gapsButton(Modifier.fillMaxWidth())
                 if (showFit) fitButton(Modifier.fillMaxWidth())
             }
+        }
+        // A quiet compact third action under the pair: never gold (Check gaps keeps that), one short row.
+        if (showOptimize) {
+            if (optimize.running) PixelButton("Stop optimizing", optimize::stop, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = PixelIcons.close, maxLines = 1)
+            else PixelButton(OPTIMIZE_TEAM, { optimize.setup = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, icon = PixelIcons.sparkle, maxLines = 1, spokenText = "Optimize spreads against the top foes")
+        }
+        optimize.progress?.let { (who, f) ->
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                OneLineText("Optimizing $who", Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PixelProgressBar(f)
+            }
+        }
+        optimize.message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("optimize", it), oneLine = true) } }
+        if (optimize.setup && data != null) {
+            val container = app.pokihelp.ui.LocalAppContainer.current
+            val doubles = analysis.input.doubles
+            OptimizeSetupDialog(data, slots, choices.count, choices.onCount, { optimize.setup = false }) { chosen ->
+                val format = container.meta.bestUsage(doubles, data, choices.count).format
+                val threats = format?.let { app.pokihelp.core.data.meta.threatSets(it, data, choices.count) }.orEmpty()
+                if (threats.isEmpty()) { optimize.setup = false; optimize.message = "No usage data yet: the top foes are needed" }
+                else optimize.start(data, slots, chosen, threats, doubles)
+            }
+        }
+        optimize.preview?.let { p ->
+            OptimizePreviewSheet(p, data ?: return@let, { chosen ->
+                val next = p.team(chosen)
+                optimize.preview = null
+                if (latest == p.original) { actions.onReplaceTeam(state.team.copy(slots = next)); feedback(Feedback.Success) }
+                else optimize.message = "The team changed meanwhile: run it again"
+            }) { optimize.preview = null }
         }
         fitAll.progress?.let { (n, of) ->
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
