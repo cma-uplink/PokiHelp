@@ -110,8 +110,7 @@ internal fun MakeSpreadButton(
         b, team, index, count, onCount, { open = false }, onOptimize = onApplySlot?.let { { open = false; optimize.setup = true } },
     ) { onApply(it); open = false }
     if (optimize.setup && onApplySlot != null) OptimizeSetupDialog(b.data, team, count, onCount, { optimize.setup = false }, only = index) { chosen ->
-        val format = container.meta.bestUsage(b.doubles, b.data, count).format
-        val threats = format?.let { app.pokihelp.core.data.meta.threatSets(it, b.data, count) }.orEmpty()
+        val threats = optimizeThreats(container, b.doubles, b.data, count)
         if (threats.isEmpty()) { optimize.setup = false; optimize.message = "No usage data yet: the top foes are needed" }
         else optimize.start(b.data, team, chosen, threats, b.doubles)
     }
@@ -205,7 +204,7 @@ internal fun MakeSpreadBody(
             }
             made?.let { m ->
                 OneLineText("New: ${spreadText(m.sp)}", Modifier.fillMaxWidth(), style = t.body)
-                Text(madeSpreadLine(m), style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(madeSpreadLine(m), style = t.caption, color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 OneLineText("Was: ${spreadText(current)}", Modifier.fillMaxWidth(), style = t.caption, color = muted)
             }
             PixelButton(

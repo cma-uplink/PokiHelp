@@ -176,8 +176,7 @@ internal fun SummaryTab(
             val container = app.pokihelp.ui.LocalAppContainer.current
             val doubles = analysis.input.doubles
             OptimizeSetupDialog(data, slots, choices.count, choices.onCount, { optimize.setup = false }) { chosen ->
-                val format = container.meta.bestUsage(doubles, data, choices.count).format
-                val threats = format?.let { app.pokihelp.core.data.meta.threatSets(it, data, choices.count) }.orEmpty()
+                val threats = optimizeThreats(container, doubles, data, choices.count)
                 if (threats.isEmpty()) { optimize.setup = false; optimize.message = "No usage data yet: the top foes are needed" }
                 else optimize.start(data, slots, chosen, threats, doubles)
             }

@@ -89,6 +89,14 @@ internal const val OPTIMIZE_TEAM = "Optimize vs meta"
 internal const val OPTIMIZE_PREVIEW = "Preview changes"
 internal val OPTIMIZE_VIEWS = listOf("Beats", "Survives")
 
+/**
+ * The top [n] foes the optimizer reads: the speed tiers' usage (live as soon as the ladder's ranks show, else the Smogon file), a ranked
+ * Pokémon whose live set isn't held yet on its Smogon set (data policy: live first, Smogon fallback).
+ */
+internal fun optimizeThreats(container: app.pokihelp.AppContainer, doubles: Boolean, data: GameData, n: Int): List<ThreatSet> =
+    app.pokihelp.core.data.meta.setsWithFallback(container.meta.speedUsage(doubles, data, n))
+        ?.let { app.pokihelp.core.data.meta.threatSets(it, data, n) }.orEmpty()
+
 /** Auto's pick for every filled slot of [slots]. */
 internal fun autoRoles(data: GameData, slots: List<TeamSlot>): Map<Int, AutoRole> {
     val ms = slots.map { s -> s.speciesId?.let { memberFacts(data, s) } }

@@ -4,6 +4,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.setsWithFallback
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.domain.Nature
@@ -99,7 +100,8 @@ fun metaBuildLine(data: GameData, nature: Nature, sp: Stats, item: String?): Str
 fun vsMetaView(
     data: GameData, inputs: CalcInputs, usage: BestUsage?, n: Int, checkCancel: () -> Unit = {}, progress: (Float) -> Unit = {},
 ): VsMetaView? {
-    val format = usage?.format ?: return null
+    // Live first (the speed tiers' usage: ranks as soon as shown), a ranked Pokémon without a live set on its Smogon one.
+    val format = usage?.let(::setsWithFallback) ?: return null
     val threats = threatSets(format, data, n)
     val (speed, speedWords) = vsMetaSpeed(inputs)
     val side = inputs.attacker
