@@ -247,6 +247,21 @@ internal fun TopCountButton(count: Int, onCount: (Int) -> Unit) {
     }, single = true, onDismiss = { open = false })
 }
 
+/**
+ * A brain screen's scope on one line (owner 2026-12-27: every team feature reads the same Top N): the shared "Top N ▾" button, bound to
+ * Preferences.teamFoeCount (the Threats tab's choice), then [source] ("Graded against Battle Data …"). A new N gives a new brain, and the
+ * screen runs again against it.
+ */
+@Composable
+internal fun TopScopeRow(source: String, maxLines: Int = 2) {
+    val container = LocalAppContainer.current
+    val count by remember(container) { container.preferences.teamFoeCount }.collectAsStateWithLifecycle(TEAM_FOE_COUNT_DEFAULT)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        TopCountButton(count) { n -> container.appScope.launch { container.preferences.setTeamFoeCount(n) } }
+        Text(source, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** A goal chip's words for TalkBack: the goal, where it stands, and why not when no spread meets it. */
 private fun spokenGoal(o: GoalOption): String = when (o.state) {
     GoalState.MET -> "${o.label}, already met, ${o.now}"

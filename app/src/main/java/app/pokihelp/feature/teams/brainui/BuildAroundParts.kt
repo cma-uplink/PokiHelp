@@ -212,8 +212,13 @@ internal fun BestSixControls(
             }
             PixelSwitch(skipTop, null)
         }
+        // Every team is scored against the shared Top N (the Threats tab's list): one line, its choice in a centred pop-up.
+        app.pokihelp.feature.teams.page.TopScopeRow(BEST_SIX_SCOPE, maxLines = 1)
     }
 }
+
+/** What the Top N button beside it means on Best 6 and Build around. */
+internal const val BEST_SIX_SCOPE = "Teams are scored against the top threats, as on Threats"
 
 /**
  * The "Choose Pokémon" picker as a multi-pick sheet under [title]: the picks first (a tap takes one off), then the searchable

@@ -133,7 +133,9 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     val topUsage by vm.topUsage.collectAsStateWithLifecycle()
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     // The switch names where "most used" comes from; no usage, no switch.
-    val usageSource = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES })?.let(::bestShortSource)?.takeIf { topUsage.isNotEmpty() }
+    // The Top N the teams are scored against: opening Best 6 asks for those foes' live sets, so the brain can read them live.
+    val topN by container.preferences.teamFoeCount.collectAsStateWithLifecycle(app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT)
+    val usageSource = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, topN, fetch = true)?.let(::bestShortSource)?.takeIf { topUsage.isNotEmpty() }
     var choice by rememberSaveable { mutableStateOf<String?>(null) } // LEAVE_OUT or MUST_HAVE while its sheet is open
     var sharing by rememberSaveable { mutableStateOf(false) } // the Built around card's sheet
     var barHeight by remember { mutableIntStateOf(0) } // the pinned bar's measured height, so the page never hides under it

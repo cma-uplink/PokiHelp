@@ -274,8 +274,8 @@ internal fun GapsSheet(ui: GapsUi, brain: TeamBrain, data: GameData, slots: List
                     }
                 }
             }
-            // The footer wraps rather than ending in an ellipsis, so the source is always read whole.
-            Text(source, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The footer wraps rather than ending in an ellipsis, so the source is always read whole; the Top N it scores against leads it.
+            TopScopeRow(source, maxLines = Int.MAX_VALUE)
         }
     }
 }
