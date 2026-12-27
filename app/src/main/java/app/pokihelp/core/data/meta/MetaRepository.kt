@@ -265,6 +265,19 @@ class MetaRepository(
         return liveUsage(liveNow(doubles), format, data, n) ?: file.asBest(doubles)
     }
 
+    /**
+     * The usage the speed tiers read ([liveSpeedUsage]): live as soon as the ladder's ranks are shown, a Pokémon whose sets are not
+     * held yet on its typical spread; the Smogon file only without live ranks. Never a request.
+     */
+    fun speedUsage(doubles: Boolean, data: GameData, n: Int): BestUsage {
+        val file = usage.value
+        return liveSpeedUsage(liveNow(doubles), if (doubles) file?.doubles else file?.singles, data, n) ?: file.asBest(doubles)
+    }
+
+    /** [speedUsage] for both formats, read again whenever the usage file, live ranks or live sets change (as [bestUsageFlow]). */
+    fun speedUsageFlow(data: GameData, n: Int): Flow<BestUsagePair> =
+        combine(usage, liveChanges) { _, _ -> BestUsagePair(speedUsage(true, data, n), speedUsage(false, data, n)) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
     /** [bestUsage] for both formats. */
     fun bestUsagePair(data: GameData, n: Int = TOP_THREATS): BestUsagePair = BestUsagePair(bestUsage(true, data, n), bestUsage(false, data, n))
 

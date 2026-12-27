@@ -146,7 +146,7 @@ class CalcViewModel(
     private val updateCalcHistory: suspend ((String?) -> String?) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
-    /** MetaRepository.bestUsageFlow for the top 50: live sets once all are held, else the Smogon file. */
+    /** MetaRepository.speedUsageFlow for the top 50: live as soon as the ladder's ranks are shown, else the Smogon file. */
     usage: Flow<BestUsagePair?> = flowOf(null),
     /** MetaRepository.loadLiveSets for the top 50: asked once per format while the calc is open ([onScreen]), never in the background. */
     private val loadSets: suspend (doubles: Boolean) -> Unit = {},

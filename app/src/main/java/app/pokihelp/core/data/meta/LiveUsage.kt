@@ -68,6 +68,21 @@ fun liveUsage(live: LiveRankings?, smogon: UsageFormat?, data: GameData, n: Int 
 }
 
 /**
+ * [liveUsage] for the speed tiers (data policy: live first, Smogon only as the fallback): live as soon as the ladder's ranks are
+ * shown, without waiting for every one of the top [n]'s sets (the team page's hint lines never fetch them). A top-[n] Pokémon whose
+ * sets are not held yet keeps its live rank and takes the spread fallback of [liveSetMon] (its Smogon spread, else the typical one),
+ * so the tier list is the ladder's own and the speed notes say some spreads are typical (liveSpreadGuessed). Every species with sets
+ * is in, as in [liveUsage]; a rank-only one past the top [n] is not. Null without live ranks.
+ */
+fun liveSpeedUsage(live: LiveRankings?, smogon: UsageFormat?, data: GameData, n: Int): BestUsage? {
+    val l = live ?: return null
+    val top = liveThreatIds(l.format, data, n).ifEmpty { return null }.toHashSet()
+    val smogonById = smogon?.pokemon.orEmpty().associateBy { it.id }
+    val format = l.format.copy(pokemon = l.format.pokemon.filter { hasSets(it) || it.id in top }.map { m -> liveSetMon(m, smogonById[m.id], data) })
+    return BestUsage(format, BATTLE_DATA_NAME, l.updated, BATTLE_DATA_SITE)
+}
+
+/**
  * [mon]'s live set for maths, with one spread in [UsageMon.spreads] for [topSet] to read. The API lists natures and
  * SP spreads apart and never says which go together, so this pairs the most common SP spread with the most common nature: a
  * guess, used only here and never stored or shown as observed. The share it carries is the smaller of the two, an upper bound.

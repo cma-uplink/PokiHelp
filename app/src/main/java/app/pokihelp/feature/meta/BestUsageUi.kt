@@ -89,6 +89,18 @@ fun rememberBestUsage(data: GameData, doubles: Boolean?, n: Int = TOP_THREATS, f
     return doubles?.let { d -> pair?.of(d) }
 }
 
+/**
+ * [MetaRepository.speedUsage] for [doubles], kept current: what the speed tiers read. It loads the cached live sets of the top [n]
+ * (no request), so a passive surface such as the team page's hint lines is live whenever the ladder's ranks are shown.
+ */
+@Composable
+fun rememberSpeedUsage(data: GameData, doubles: Boolean?, n: Int): BestUsage? {
+    val meta = LocalAppContainer.current.meta
+    val pair by remember(meta, data, n) { meta.speedUsageFlow(data, n) }.collectAsStateWithLifecycle(null)
+    if (doubles != null) LaunchedEffect(meta, data, doubles, n) { quietly { meta.cachedBestUsage(doubles, data, n) } }
+    return doubles?.let { d -> pair?.of(d) }
+}
+
 /** Runs [block]; a failure only leaves the Smogon numbers showing. Cancellation still cancels. */
 private suspend fun quietly(block: suspend () -> Unit) {
     try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { }

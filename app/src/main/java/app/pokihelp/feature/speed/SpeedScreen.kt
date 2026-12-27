@@ -141,7 +141,7 @@ fun SpeedScreen(
             initializer {
                 // "Outspeeds X% of the top 50" reads live sets once the top 50 are held, else the Smogon file.
                 SpeedViewModel(
-                    data, container.teams.teams, container.meta.bestUsageFlow(data, META_SPEED_TOP), container.preferences.format, createSavedStateHandle(),
+                    data, container.teams.teams, container.meta.speedUsageFlow(data, META_SPEED_TOP), container.preferences.format, createSavedStateHandle(),
                     loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
                 )
             }

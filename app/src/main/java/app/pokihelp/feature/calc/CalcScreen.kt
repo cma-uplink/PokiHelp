@@ -104,7 +104,7 @@ fun CalcScreen(
             // Meta sets and "Outspeeds X% of the top 50" read live sets once the top 50 are held, else the Smogon file.
             CalcViewModel(
                 data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory,
-                usage = container.meta.bestUsageFlow(data, META_SPEED_TOP),
+                usage = container.meta.speedUsageFlow(data, META_SPEED_TOP), // live as soon as ranks show, not once all 50 sets are held
                 loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
             )
         }

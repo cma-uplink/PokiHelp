@@ -115,7 +115,8 @@ fun metaSourceText(b: BestUsage): String =
  */
 fun liveSetNote(data: GameData, best: BestUsage?, speciesId: String): String? {
     if (best?.live != true) return null
-    val mon = usageMon(best.format, speciesId) ?: return null
+    // A ranked Pokémon whose sets are not held yet (the speed tiers' liveSpeedUsage) is on a typical spread too.
+    val mon = usageMon(best.format, speciesId) ?: best.format?.pokemon?.firstOrNull { it.id == speciesId } ?: return null
     return if (liveSpreadPaired(mon, data)) LIVE_SET_NOTE else LIVE_GUESS_NOTE
 }
 
