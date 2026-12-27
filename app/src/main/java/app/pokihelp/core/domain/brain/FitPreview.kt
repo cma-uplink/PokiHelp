@@ -127,8 +127,13 @@ private fun explain(brain: TeamBrain, team: List<TeamSlot>, i: Int, was: TeamSlo
         checkCancel()
         val back = revert(team[i], was, c)
         val without = brain.score(team.toMutableList().also { it[i] = back })
+        // A nature or Stat Points change says the benchmark it crosses first (owner 2026-12-26): "Survives Kingambit's Sucker Punch".
+        val bench = if (b != null && (c.field == FitField.SP || c.field == FitField.NATURE))
+            benchmarks(b, back, team[i], team.any { "trickroom" in it.moves }).firstOrNull { it !in used } else null
+        // A duel it now wins comes before the score's own words (2026-12-26: reasons from real matchups).
+        val duel = b?.let { matchupFacts(it, team.toMutableList().also { t -> t[i] = back }, team, i).gainLines.firstOrNull { l -> l !in used } }
         val scored = diffReasons(without, now, REASON_POOL).filter { it.points > 0 }.map(::whyText).firstOrNull { it !in used }
-        val why = scored ?: b?.let { fieldFact(it, team, i, back, c) }?.takeIf { it !in used } ?: scoreFact(b, team[i], c, now.total - without.total)
+        val why = bench ?: duel ?: scored ?: b?.let { fieldFact(it, team, i, back, c) }?.takeIf { it !in used } ?: scoreFact(b, team[i], c, now.total - without.total)
         used += why
         c.copy(why = why)
     }

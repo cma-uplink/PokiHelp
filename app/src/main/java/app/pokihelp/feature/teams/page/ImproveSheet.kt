@@ -73,7 +73,7 @@ internal const val IMPROVE_OPTIONS = "Other options: trade a little score for a 
 internal const val IMPROVE_TIMED_OUT = "Stopped at the time limit."
 internal const val IMPROVE_AGAIN = "Keep looking"
 internal const val IMPROVE_AGAIN_SPOKEN = "Keep looking for more changes"
-internal const val IMPROVE_HELP_LINE = "Tries swaps, sets, moves and items, alone and two at a time, and keeps what raises the team score. Other options fix a gap for a little score. A guide, not a rule."
+internal const val IMPROVE_HELP_LINE = "Tries partners top players pair with your team, then swaps, sets, moves and items. It keeps your Mega, your plan and every job on the team (speed setter, Fake Out, screens, attackers), and swaps at most two Pokémon. A change shows only when it wins a real matchup against a top threat; each says the duel it wins and what it loses. A guide, not a rule."
 private val IMPROVE_HELP = HelpTopic(IMPROVE_TITLE, listOf(IMPROVE_HELP_LINE))
 
 /** "Team score 69 → 76"; a gain too small to show in whole points gets one decimal ("Team score 69.2 → 69.6"). */
@@ -189,8 +189,10 @@ internal fun ImproveBody(
     } else {
         val chosen = result.changes.size - off.size + on.size
         Text(improveTitle(result, after, on.isNotEmpty()), style = t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        result.changes.forEachIndexed { i, c -> ChangeRow(c, i !in off, reasonLines = 1) { tick -> onChange(i, tick) } }
-        held?.let { Text(it, style = t.body, color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        result.plan?.let { Text(it, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        result.verdict?.let { Text(it, style = t.body, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+        result.changes.forEachIndexed { i, c -> ChangeRow(c, i !in off, reasonLines = 2) { tick -> onChange(i, tick) } }
+        held?.let { Text(it, style = t.body, color = muted, maxLines = 6, overflow = TextOverflow.Ellipsis) }
         if (result.options.isNotEmpty()) {
             Text(IMPROVE_OPTIONS, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             result.options.forEachIndexed { i, c -> ChangeRow(c, i in on, reasonLines = 2) { tick -> onOption(i, tick) } }
@@ -224,7 +226,9 @@ private fun ChangeRow(change: Change, checked: Boolean, reasonLines: Int, onTogg
                 Text(changeLine(change), Modifier.weight(1f), style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 DeltaText(change.gain)
             }
-            Text(change.reason, style = t.body, color = c.onSurfaceVariant, maxLines = reasonLines, overflow = TextOverflow.Ellipsis)
+            // One fact per line (a duel won, then its cost), each up to [reasonLines] lines, so no line loses its key part.
+            change.reason.lines().forEach { Text(it, style = t.body, color = c.onSurfaceVariant, maxLines = reasonLines, overflow = TextOverflow.Ellipsis) }
+            change.source?.let { Text(it, style = t.caption, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

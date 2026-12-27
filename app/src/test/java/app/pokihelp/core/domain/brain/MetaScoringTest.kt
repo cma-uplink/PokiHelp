@@ -1,0 +1,116 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.brain.BrainFixtures.mon
+import app.pokihelp.core.domain.brain.ImproveOwnerTeamTest.Companion.ownerTeam
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The meta-led score parts (owner 2026-12-26): weights, the conditional parts, benchmarks and the pairing data. */
+class MetaScoringTest {
+    private val brain = MetaBrainFixture.brain
+    private fun part(slots: List<app.pokihelp.core.data.TeamSlot>, p: Part) = brain.score(slots).parts.first { it.part == p }
+
+    @Test fun eachColumnSumsTo100() {
+        for (doubles in listOf(true, false)) for (threats in listOf(true, false)) for (teams in listOf(true, false)) {
+            val sum = Part.entries.sumOf { partMax(it, doubles, threats, teams) }
+            assertEquals("doubles=$doubles threats=$threats teams=$teams", 100.0, sum, 1e-9)
+        }
+        assertEquals(0.0, partMax(Part.META_TEAMS, true, hasThreats = true, hasTeams = false), 0.0)
+        assertTrue("the meta parts lead a Doubles score", listOf(Part.THREATS, Part.META_TEAMS, Part.DISRUPTION, Part.INTIMIDATE, Part.FAKE_OUT, Part.TYPE_BALANCE).sumOf { partMax(it, true, true) } >= 60.0)
+    }
+
+    @Test fun threatWeightsFollowRankOnly() {
+        assertEquals(1.0, threatWeight(0, 20), 1e-9)
+        assertEquals(0.5, threatWeight(19, 20), 1e-9)
+        assertEquals(1.0, threatWeight(0, 1), 1e-9)
+    }
+
+    @Test fun noWeatherIsNoPenaltyForATeamThatNeedsNone() {
+        val field = part(ownerTeam, Part.FIELD)
+        assertEquals(field.max, field.points, 1e-9)
+        assertTrue(field.reasons.any { it.text == "No weather or terrain: none needed" })
+        // Chlorophyll with nobody setting sun does cost.
+        val venusaur = ownerTeam.toMutableList().also { it[5] = mon("venusaur", "gigadrain", "sludgebomb", "protect", "sleeppowder", ability = "chlorophyll") }
+        assertTrue(part(venusaur, Part.FIELD).points < field.max)
+    }
+
+    @Test fun disruptionCountsAgainstTheMetasSettersAndFakeOutIsATool() {
+        val none = ownerTeam.toMutableList().also { it[2] = it[2].copy(moves = listOf("spiritbreak", "partingshot", "reflect", "lightscreen")) }
+        val d0 = part(none, Part.DISRUPTION)
+        assertEquals(0.0, d0.points, 1e-9)
+        assertTrue(d0.reasons.single().text, d0.reasons.single().text.startsWith("No Taunt, Encore, Imprison or Fake Out vs "))
+        val one = part(ownerTeam, Part.DISRUPTION) // Grimmsnarl's Fake Out
+        assertTrue(one.points > d0.points)
+        val two = ownerTeam.toMutableList().also { it[3] = it[3].copy(moves = listOf("trickroom", "imprison", "psychic", "protect")) }
+        assertTrue(part(two, Part.DISRUPTION).points > one.points)
+    }
+
+    @Test fun aSetterWithoutCoverLosesTurnOneSupportArmorTailIsHalf() {
+        val noFake = ownerTeam.toMutableList().also { it[2] = it[2].copy(moves = listOf("spiritbreak", "partingshot", "reflect", "lightscreen")) }
+        val half = part(noFake, Part.FAKE_OUT)
+        assertEquals(half.max / 2, half.points, 1e-9) // Farigiraf's Armor Tail
+        val full = part(ownerTeam, Part.FAKE_OUT) // Grimmsnarl's Fake Out covers Trick Room
+        assertEquals(full.max, full.points, 1e-9)
+        assertTrue(full.reasons.single().text, "covers Farigiraf's Trick Room" in full.reasons.single().text)
+    }
+
+    @Test fun intimidateCostsOnlyWhenPhysicalThreatsAreThinlyAnswered() {
+        val p = part(ownerTeam, Part.INTIMIDATE)
+        val line = p.reasons.single()
+        if (p.points < p.max) assertTrue(line.text, line.text.startsWith("No Intimidate: thin answers to "))
+        else assertTrue(line.text, line.key == "intimidate:fine")
+    }
+
+    @Test fun theOwnersTeamHasATrickRoomWindow() {
+        val win = part(ownerTeam, Part.WIN_CONDITION)
+        assertEquals(win.max, win.points, 1e-9)
+        assertTrue(win.reasons.single().text, win.reasons.single().text.startsWith("Trick Room window: Farigiraf sets it for "))
+        assertEquals(Archetype.TRICK_ROOM, archetypeOf(BrainFixtures.data, ownerTeam))
+    }
+
+    @Test fun topTeamsBringTheirBestFour() {
+        val teams = part(ownerTeam, Part.META_TEAMS)
+        assertTrue(brain.metaTeamRefs.isNotEmpty())
+        teams.reasons.filter { it.points < 0 }.forEach { assertTrue(it.text, it.text.startsWith("Bring ") && " vs " in it.text) }
+    }
+
+    @Test fun oneDefensePointIsNoBenchmarkButSpeedLinesAre() {
+        val meganium = ownerTeam[0]
+        assertTrue(benchmarks(brain, meganium, meganium.copy(sp = Stats(2, 0, 2, 32, 0, 30)), trickRoom = false).isEmpty())
+        val heatran = ownerTeam[4]
+        val fast = heatran.copy(sp = Stats(0, 0, 2, 32, 0, 32))
+        val lines = benchmarks(brain, heatran, fast, trickRoom = false, limit = 5)
+        assertTrue(lines.toString(), lines.any { it.startsWith("Outspeeds ") })
+    }
+
+    @Test fun koWords() {
+        assertEquals("OHKO", koWord(1))
+        assertEquals("3HKO", koWord(3))
+        assertEquals("no KO", koWord(null))
+    }
+
+    @Test fun tournamentNamesShortenForReasonLines() {
+        assertEquals("2nd · Friday Fight Night 84", shortTeamName("2nd · Friday Fight Night 84! \$50 Prize & Team Report M-D"))
+        assertEquals("3rd · Maddo's Cup #14", shortTeamName("3rd · Maddo's Cup #14 | 100€ for the Winner | Reg M-D"))
+        assertEquals("Sun", shortTeamName("Sun"))
+    }
+
+    @Test fun smogonTeammatesBecomeRanksWithMegasAsTheirTeamSpecies() {
+        val mates = brain.context.usageFor("farigiraf")!!.teammates
+        assertEquals("incineroar", mates.first())
+        assertTrue(mates.toString(), "charizard" in mates && "charizardmegay" !in mates)
+    }
+
+    @Test fun pairedPartnersComeFromTeammateRanksAndTournamentTeams() {
+        val paired = pairedPartners(brain, ownerTeam, 5, 4)
+        paired.forEach { println("${it.slot.speciesId} ${it.points} | ${it.source}") }
+        assertTrue(paired.isNotEmpty())
+        assertTrue(paired.all { "teammates #" in it.source || "top tournament teams" in it.source })
+        assertTrue("never a team member", paired.none { p -> ownerTeam.any { it.speciesId == p.slot.speciesId } })
+        // Item Clause and one Mega: no item a teammate holds, no second Mega Stone.
+        val held = ownerTeam.filterIndexed { i, _ -> i != 5 }.mapNotNull { it.item }
+        assertTrue(paired.none { it.slot.item in held || it.slot.item in brain.megaStones })
+    }
+}

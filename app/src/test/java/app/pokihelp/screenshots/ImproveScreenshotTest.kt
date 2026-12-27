@@ -20,8 +20,8 @@ import org.junit.Test
  * the changes found, and the same team at the top, where options and the held-back line explain what is left.
  */
 class ImproveScreenshotTest(look: Look) : ScreenshotTest(look) {
-    private fun change(slot: Int, kind: ChangeKind, who: String, from: String, to: String, reason: String, gain: Double) =
-        Change(slot, kind, who, from, to, reason, gain) { it }
+    private fun change(slot: Int, kind: ChangeKind, who: String, from: String, to: String, reason: String, gain: Double, source: String? = null) =
+        Change(slot, kind, who, from, to, reason, gain, source) { it }
 
     private val options = listOf(
         change(3, ChangeKind.SWAP, "Slot 4", "Farigiraf", "Hatterene", "Dark: 1\u00A0weak now (was 2) · Fixes: Bug weakness · Costs: Ghost: 2\u00A0weak · 1\u00A0resist", -0.27),
@@ -36,13 +36,15 @@ class ImproveScreenshotTest(look: Look) : ScreenshotTest(look) {
     private val found = Improvement(
         68.13, 91.99,
         listOf(
-            change(5, ChangeKind.SWAP, "Slot 6", "Rhyperior", "Incineroar", "Adds Fake Out", 15.82),
-            change(2, ChangeKind.SWAP, "Slot 3", "Grimmsnarl", "Sinistcha", "Fixes: only one speed control", 10.5),
-            change(0, ChangeKind.SWAP, "Slot 1", "Meganium", "Politoed", "Sets rain: Politoed; used by Politoed, Swampert", 6.03),
-            change(4, ChangeKind.SWAP, "Slot 5", "Heatran", "Corviknight", "Fixes: Ground weakness", 3.53),
-            change(1, ChangeKind.SWAP, "Slot 2", "Clawitzer", "Swampert", "Electric: 2\u00A0weak now (was 3) · 1\u00A0immune (was 0)", 3.27),
+            change(
+                5, ChangeKind.SWAP, "Slot 6", "Primarina", "Incineroar",
+                "Now beats: Sylveon · More disruption vs Whimsicott's Tailwind and Salamence's Tailwind · Costs: 2 weak to Fighting (Sneasler and Raichu)", 5.62,
+                "Often paired with Farigiraf and Meganium (live teammates #1, #8)",
+            ),
+            change(0, ChangeKind.SET, "Meganium", "Modest · 2 HP / 1 Def / 32 SpA / 31 Spe", "Quiet · 32 HP / 2 Def / 32 SpA", "Minimum Speed for Trick Room (Speed 90, was 100) · Survives Whimsicott's Moonblast: 2HKO → 3HKO", 0.22),
+            change(3, ChangeKind.SWAP, "Slot 4", "Farigiraf", "Gengar", "Fewer weak to Fighting (Sneasler and Raichu use it) · Costs: 3 weak to Ground (Rillaboom and Garchomp)", 1.9, "In 3 of 12 top tournament teams with Incineroar"),
         ),
-        options = options.take(1), heldBack = held,
+        options = options.take(1), heldBack = held, plan = "Trick Room · Trick Room window: Farigiraf sets it for Clawitzer and Incineroar",
     )
     private val top = Improvement(92.14, 92.14, emptyList(), options = options, heldBack = held)
 

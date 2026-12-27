@@ -66,9 +66,14 @@ fun wholeFit(
         onMember(n + 1, filled.size)
         val r = fitTeam(b, team, i, budgetMs, checkCancel) ?: return@forEachIndexed
         if (r.slot == team[i]) return@forEachIndexed
-        // Kept only when the team as a whole scores higher: a member's fit starts from a fresh set and may land below what it had.
+        // A fit never takes a job off the team (2026-12-26): the only Trick Room, Fake Out or screens stay.
+        if (jobBreak(team, i, r.slot, b::member) != null) return@forEachIndexed
+        // Kept only when the team as a whole scores [WHOLE_FIT_MIN] higher, or the same with a Stat Points change that crosses a
+        // benchmark (owner 2026-12-26: no "+1 Def" noise): a member's fit starts from a fresh set and may land below what it had.
         val next = b.score(team.toMutableList().also { it[i] = r.slot }).total
-        if (next > total + FIT_MIN_GAIN) { team[i] = r.slot; total = next; changed++ }
+        val bench = r.slot.speciesId == team[i].speciesId && (r.slot.nature != team[i].nature || r.slot.sp != team[i].sp) &&
+            benchmarks(b, r.slot.copy(nature = team[i].nature, sp = team[i].sp), r.slot, team.any { "trickroom" in it.moves }).isNotEmpty()
+        if (next > total + WHOLE_FIT_MIN || bench && next >= total - 1e-9) { team[i] = r.slot; total = next; changed++ }
     }
     val before = b.score(start)
     val after = b.score(team)
@@ -77,6 +82,14 @@ fun wholeFit(
 
 /** About a second on a phone: the JVM run takes a fraction of it (FitTeamTest measures it). */
 const val FIT_BUDGET_MS = 900L
+/** Fit whole team keeps a member's new set only when the team score rises this much (or it crosses a benchmark). */
+const val WHOLE_FIT_MIN = 0.5
+/** A move Fit team swaps in that players rarely run (under [COMMON_MOVE_SHARE]) must add this much to the team score. */
+private const val RARE_MOVE_MIN = 1.0
+/** A move on at least this share of the species' sets is "commonly used" (live move shares, else Smogon). */
+private const val COMMON_MOVE_SHARE = 0.15
+/** Any changed move, item or ability must add at least this much, or it goes back to the user's own. */
+private const val FIELD_MIN = 0.3
 /** Moves in the pool, best first by the team-aware move value, plus the role moves the team lacks and what players run. */
 private const val FIT_POOL = 16
 /** Per move place, this many by the cheap cut and this many by move value are scored in full (a full score works out 12 duels). */
@@ -275,6 +288,99 @@ private class FitSearch(
         return true
     }
 
+    /**
+     * [x] with each change from the user's set that does nothing in battle put back (owner 2026-12-26 "meaningful-change floor"): a
+     * nature and Stat Points that cross no benchmark ([benchmarks]); a move players rarely run that adds under [RARE_MOVE_MIN] (Sunny Day
+     * on a Mega Meganium), or any move, item or ability that adds under [FIELD_MIN]. A change back that breaks a rule stays changed.
+     */
+    fun trimNoise(start: TeamSlot): TeamSlot {
+        var x = start
+        fun ok(y: TeamSlot) = rules.problems(x).containsAll(rules.problems(y))
+        if (now.sp.total > 0 && (x.nature != now.nature || x.sp != now.sp)) {
+            // Nature and Stat Points are tried back one at a time too: a Modest that reaches a 2HKO does not carry 32 Speed with it.
+            val tr = rules.trickRoomMember || team.any { "trickroom" in it.moves }
+            val back = x.copy(nature = now.nature, sp = now.sp)
+            fun crosses(from: TeamSlot, to: TeamSlot) = benchmarks(b, from, to, tr).isNotEmpty()
+            val full = x
+            x = listOf(back, full.copy(sp = now.sp), full.copy(nature = now.nature))
+                .firstOrNull { ok(it) && (it == back || crosses(back, it)) && !crosses(it, full) } ?: full
+        }
+        for (p in x.moves.indices) {
+            val id = x.moves[p] ?: continue
+            val old = now.moves.getOrNull(p) ?: continue
+            if (id == old || id in now.moves || old in x.moves) continue
+            val back = x.copy(moves = x.moves.toMutableList().also { it[p] = old })
+            if (!ok(back)) continue
+            val loss = value(x) - value(back)
+            val common = (usage?.moves?.firstOrNull { it.first.id == id }?.second ?: 0.0) >= COMMON_MOVE_SHARE
+            if (loss < FIELD_MIN || !common && loss < RARE_MOVE_MIN) x = back
+        }
+        if (megaStone == null && x.item != now.item && now.item != null && now.item !in held) {
+            val back = x.copy(item = now.item)
+            if (ok(back) && value(x) - value(back) < FIELD_MIN) x = back
+        }
+        if (x.ability != now.ability && now.ability != null) {
+            val back = x.copy(ability = now.ability)
+            if (ok(back) && value(x) - value(back) < FIELD_MIN) x = back
+        }
+        return keepJobs(realMatchups(x))
+    }
+
+    /**
+     * [x] with each change left from the user's set put back unless it wins a real duel against a top threat ([matchupFacts]) or, for
+     * a nature and Stat Points, crosses a benchmark (owner 2026-12-26: "reasons only from real matchups"). A change a rule needs stays.
+     */
+    fun realMatchups(start: TeamSlot): TeamSlot {
+        var x = start
+        fun ok(y: TeamSlot) = rules.problems(x).containsAll(rules.problems(y))
+        val tr = rules.trickRoomMember || team.any { "trickroom" in it.moves }
+        fun pays(back: TeamSlot) = matchupFacts(b, on(back), on(x), index).hasFact
+        for (p in x.moves.indices) {
+            val old = now.moves.getOrNull(p) ?: continue
+            if (x.moves[p] == old || old in x.moves) continue
+            val back = x.copy(moves = x.moves.toMutableList().also { it[p] = old })
+            if (ok(back) && !pays(back)) x = back
+        }
+        if (megaStone == null && x.item != now.item && now.item != null && now.item !in held) {
+            val back = x.copy(item = now.item)
+            if (ok(back) && !pays(back)) x = back
+        }
+        if (x.ability != now.ability && now.ability != null) {
+            val back = x.copy(ability = now.ability)
+            if (ok(back) && !pays(back)) x = back
+        }
+        if (now.sp.total > 0 && (x.nature != now.nature || x.sp != now.sp)) {
+            val back = x.copy(nature = now.nature, sp = now.sp)
+            if (ok(back) && !pays(back) && benchmarks(b, back, x, tr).isEmpty()) x = back
+        }
+        return x
+    }
+
+    /**
+     * [x] with the changes that work against the member's job put back (2026-12-26): a support Pokémon gets no attack investment, a
+     * member of a Trick Room team gets no Speed, screens keep their Light Clay. A change a rule needs stays.
+     */
+    fun keepJobs(start: TeamSlot): TeamSlot {
+        var x = start
+        fun ok(y: TeamSlot) = rules.problems(x).containsAll(rules.problems(y))
+        val was = b.member(now) ?: return x
+        val attacker = Job.ATTACKER in jobsOf(was)
+        val trickRoom = team.any { "trickroom" in it.moves } && team.none { "tailwind" in it.moves }
+        if (now.sp.total > 0 && (x.nature != now.nature || x.sp != now.sp)) {
+            val moreAttack = x.sp.atk > now.sp.atk || x.sp.spa > now.sp.spa || (x.nature.plus == Stat.ATK || x.nature.plus == Stat.SPA) && x.nature.plus != now.nature.plus
+            val moreSpeed = x.sp.spe > now.sp.spe || x.nature.plus == Stat.SPE && now.nature.plus != Stat.SPE
+            val back = x.copy(nature = now.nature, sp = now.sp)
+            // When the speed rule wants a slower nature, a support takes a bulky one (Relaxed, Sassy) with its own points, no Speed.
+            val bulky = listOf(Nature.SASSY, Nature.RELAXED).map { x.copy(nature = it, sp = now.sp.copy(spe = 0)) }
+            if (!attacker && moreAttack || trickRoom && moreSpeed) (listOf(back) + bulky).firstOrNull(::ok)?.let { x = it }
+        }
+        if (now.item == "lightclay" && x.item != now.item && x.moves.any { it in SCREEN_MOVES }) {
+            val back = x.copy(item = now.item)
+            if (ok(back)) x = back
+        }
+        return x
+    }
+
     /** The sets to score in full for move place [p]: the best few by the cheap cut and the best few by move value. */
     fun shortlist(p: Int): List<TeamSlot> {
         val allowed = rules.problems(cur)
@@ -314,6 +420,7 @@ private class FitSearch(
             timedOut = true
         }
         if (cur != now && rules.problems(now).isEmpty() && rules.problems(cur).isNotEmpty()) cur = now
+        if (now.moves.any { it != null } && cur != now) cur = trimNoise(cur)
         val after = b.score(on(cur))
         // A slot the user built is compared with itself; a new one (no moves yet) with the most-used set, so only what differs is named.
         val base = if (now.moves.all { it == null }) mostUsed else null
@@ -389,6 +496,10 @@ internal fun fitPhrase(b: DefaultTeamBrain, r: Reason): String? {
         "weak" -> parts.getOrNull(1)?.let { "fewer $it weak spots" }
         "field" -> "fits the weather"
         "power" -> "spends its Stat Points"
+        "teams" -> "better into the top teams"
+        "disrupt" -> "adds disruption"
+        "support" -> "covers the speed setter"
+        "win" -> "adds a win condition"
         else -> null
     }
 }
