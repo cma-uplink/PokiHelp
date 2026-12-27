@@ -213,7 +213,7 @@ internal fun BestSixControls(
             PixelSwitch(skipTop, null)
         }
         // Every team is scored against the shared Top N (the Threats tab's list): one line, its choice in a centred pop-up.
-        app.pokihelp.feature.teams.page.TopScopeRow(BEST_SIX_SCOPE, maxLines = 1)
+        app.pokihelp.feature.teams.page.TopScopeRow(BEST_SIX_SCOPE)
     }
 }
 

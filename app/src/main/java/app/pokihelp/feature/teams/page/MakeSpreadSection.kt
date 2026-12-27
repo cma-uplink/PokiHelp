@@ -253,12 +253,23 @@ internal fun TopCountButton(count: Int, onCount: (Int) -> Unit) {
  * screen runs again against it.
  */
 @Composable
-internal fun TopScopeRow(source: String, maxLines: Int = 2) {
+internal fun TopScopeRow(source: String, wrap: Boolean = false) {
+    // Previews and screenshot tests have no app container: the default Top N, read-only.
+    if (androidx.compose.ui.platform.LocalInspectionMode.current) return TopScopeLine(source, TEAM_FOE_COUNT_DEFAULT, wrap) {}
     val container = LocalAppContainer.current
     val count by remember(container) { container.preferences.teamFoeCount }.collectAsStateWithLifecycle(TEAM_FOE_COUNT_DEFAULT)
+    TopScopeLine(source, count, wrap) { n -> container.appScope.launch { container.preferences.setTeamFoeCount(n) } }
+}
+
+/** [TopScopeRow]'s line: the "Top N ▾" button, then [source] in two lines at most, or whole when [wrap]. */
+@Composable
+private fun TopScopeLine(source: String, count: Int, wrap: Boolean, onCount: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        TopCountButton(count) { n -> container.appScope.launch { container.preferences.setTeamFoeCount(n) } }
-        Text(source, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        TopCountButton(count, onCount)
+        Text(
+            source, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (wrap) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
