@@ -79,6 +79,7 @@ import app.pokihelp.feature.promode.ProResultCard
 import app.pokihelp.feature.promode.ProStatsTable
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.ui.Routes
+import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
 import kotlinx.coroutines.channels.ReceiveChannel
 import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
@@ -131,6 +132,8 @@ fun CalcScreen(
     val saved by vm.saved.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val teams by remember(container) { container.teams.teams.map { it.teams } }.collectAsStateWithLifecycle(emptyList())
+    // Optimize vs meta's Top N: the team page's saved choice (one value app-wide).
+    val foeCount by remember(container) { container.preferences.teamFoeCount }.collectAsStateWithLifecycle(TEAM_FOE_COUNT_DEFAULT)
     val teamPicks = remember(teams, data) {
         val r = Rosters.of(data)
         mapOf(CalcSide.ATTACKER to calcTeamPicks(data, teams, true, r.attackers), CalcSide.DEFENDER to calcTeamPicks(data, teams, false, r.calc))
@@ -162,6 +165,7 @@ fun CalcScreen(
             onOpenTool = onOpenTool, prepReady = PREP_READY,
             onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
             teamPicks = teamPicks, scrollToTop = scrollToTop,
+            foeCount = foeCount, onFoeCount = { n -> appScope.launch { container.preferences.setTeamFoeCount(n) } },
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
                     appScope.launch {
@@ -208,7 +212,11 @@ fun CalcContent(
     onOpenOptimizer: (() -> Unit)? = null,       // Reverse calc's "Open Spread optimizer"; null hides it
     teamPicks: Map<CalcSide, List<Pair<TeamPick, Side>>> = emptyMap(), // the Pokémon pickers' "From your teams" (item 30)
     scrollToTop: Flow<Unit> = emptyFlow(),       // item 24: the Calc tab tapped again
+    foeCount: Int = TEAM_FOE_COUNT_DEFAULT,       // Optimize vs meta's Top N (the team page's saved choice)
+    onFoeCount: (Int) -> Unit = {},
+    vsMetaInitiallyOpen: Boolean = false,
 ) {
+    var vsMetaOpen by rememberSaveable { mutableStateOf(vsMetaInitiallyOpen) }
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
     var side by rememberSaveable { mutableStateOf(initialSide) }
@@ -269,6 +277,8 @@ fun CalcContent(
                         state.itemStrip, state.inputs.attacker.item, swapsCaption,
                         { actions.onItem(CalcSide.ATTACKER, it) }, card,
                     )
+                    // Max damage (owner 2026-12-27): the best nature, SP and item into this defender, and Optimize vs meta.
+                    MaxDamageSection(state, actions, card, onVsMeta = { vsMetaOpen = true })
                     SpreadCard(
                         state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) },
                         { actions.onField(withOneTarget(state.inputs.field, it)) }, card,
@@ -297,6 +307,7 @@ fun CalcContent(
             PixelDivider(color = MaterialTheme.colorScheme.outline)
         }
     }
+    if (vsMetaOpen) VsMetaDialog(state, actions, foeCount, onFoeCount) { vsMetaOpen = false }
     if (proOpen) ProToolsSheet(prepReady, { target -> proOpen = false; routeProTool(target, onSpeedTiers, onCounters, onOpenTool) }) { proOpen = false }
     when (picker) {
         Picker.ATTACKER, Picker.DEFENDER -> {

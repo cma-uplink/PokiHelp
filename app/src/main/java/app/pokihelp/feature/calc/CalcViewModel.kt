@@ -108,6 +108,13 @@ interface CalcActions {
 
     /** The last answer of [compare], to show while a new one is worked out (back from Reverse or Saved), so nothing jumps. */
     fun lastCompare(inputs: CalcInputs): CompareView? = null
+
+    /** The Max damage card for [inputs]; computed off the main thread. Null in previews. */
+    suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? = null
+    /** Use on a Max damage or Optimize vs meta build: its species (a base form's Mega), nature, SP and item on the attacker. */
+    fun onApplyDamageBuild(build: DamageBuild) {}
+    /** Optimize vs meta for [inputs] against the top [n]; [progress] gets 0..1. Null without usage data, and in previews. */
+    suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit): VsMetaView? = null
 }
 
 private const val SAVE_DEBOUNCE_MS = 500L
@@ -387,6 +394,28 @@ class CalcViewModel(
 
     override suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult =
         withContext(work) { reverseCalc(data, inputs, goal, hits) { ensureActive() } } // a newer input cancels this search
+
+    override suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? =
+        withContext(work) { runCatching { maxDamageView(data, inputs) { ensureActive() } }.onFailure { if (it is CancellationException) throw it }.getOrNull() }
+
+    override suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit): VsMetaView? {
+        val usage = best?.of(inputs.field.doubles) // read on the main thread, where it changes
+        return withContext(work) { vsMetaView(data, inputs, usage, n, { ensureActive() }, progress) }
+    }
+
+    override fun onApplyDamageBuild(build: DamageBuild) {
+        val r = data.rules
+        val species = data.speciesById[build.speciesId] ?: return
+        if (Stat.entries.any { build.sp[it] !in 0..r.maxSpPerStat } || build.sp.total > r.maxSpTotal || build.nature !in app.pokihelp.core.domain.CHAMPIONS_NATURES) return
+        editSide(CalcSide.ATTACKER) { s ->
+            val now = data.speciesById[s.speciesId] ?: return@editSide s
+            // A Mega holds its own stone; a base form may become its own Mega, never another species.
+            val ok = build.speciesId == s.speciesId || species.isMega && app.pokihelp.feature.teams.megaTeamForm(data, species) == now.id
+            if (!ok) return@editSide s
+            val item = if (species.isMega) species.megaItem else build.item?.takeIf { isCalcItem(data, it) }
+            s.copy(speciesId = build.speciesId, nature = build.nature, sp = build.sp, item = item, ability = if (build.speciesId != s.speciesId) null else s.ability)
+        }
+    }
 
     override fun onApplyBuild(side: CalcSide, plan: SpPlan) {
         val r = data.rules
