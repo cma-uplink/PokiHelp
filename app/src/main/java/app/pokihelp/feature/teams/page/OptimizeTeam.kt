@@ -115,7 +115,14 @@ internal class TeamOptimizeRun(private val scope: kotlinx.coroutines.CoroutineSc
     private var job: Job? = null
     val running: Boolean get() = progress != null
 
-    fun start(data: GameData, slots: List<TeamSlot>, chosen: Map<Int, RoleChoice>, threats: List<ThreatSet>, doubles: Boolean) {
+    /**
+     * [keepMoves]: slots whose moves stay (S4's "Keep my moves"); every other chosen slot gets its moveset picked too. [brain]: the team
+     * brain, for what players run (the move chooser) and the team score (S5: one judge); null skips both.
+     */
+    fun start(
+        data: GameData, slots: List<TeamSlot>, chosen: Map<Int, RoleChoice>, threats: List<ThreatSet>, doubles: Boolean,
+        keepMoves: Set<Int> = emptySet(), brain: app.pokihelp.core.domain.brain.TeamBrain? = null,
+    ) {
         job?.cancel()
         setup = false
         message = null
@@ -124,11 +131,14 @@ internal class TeamOptimizeRun(private val scope: kotlinx.coroutines.CoroutineSc
         job = scope.launch {
             try {
                 val r = withContext(Dispatchers.Default) {
-                    optimizeTeam(data, slots, chosen, threats, doubles, { ensureActive() }) { k, of, f ->
-                        progress = "${names.getOrElse(k) { "" }} (${(k + 1).coerceAtMost(of)} of $of)" to ((k + f) / of.coerceAtLeast(1))
-                    }
+                    val b = brain as? app.pokihelp.core.domain.brain.DefaultTeamBrain
+                    optimizeTeam(
+                        data, slots, chosen, threats, doubles, { ensureActive() },
+                        { k, of, f -> progress = "${names.getOrElse(k) { "" }} (${(k + 1).coerceAtMost(of)} of $of)" to ((k + f) / of.coerceAtLeast(1)) },
+                        chooseMoves = chosen.keys - keepMoves, usageOf = { s -> b?.builds?.usageOf(s) }, teamScore = brain?.let { tb -> { t -> tb.score(t).total } },
+                    )
                 }
-                if (r.members.none { it.changed }) message = "No change: the spreads already do the most for these roles" else preview = r
+                if (r.members.none { it.changed }) message = r.members.firstNotNullOfOrNull { it.scoreNote } ?: "No change: the sets already do the most for these roles" else preview = r
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -161,12 +171,13 @@ internal fun Tick(checked: Boolean) {
 @Composable
 internal fun OptimizeSetupDialog(
     data: GameData, slots: List<TeamSlot>, count: Int, onCount: (Int) -> Unit, onDismiss: () -> Unit, only: Int? = null,
-    onPreview: (Map<Int, RoleChoice>) -> Unit,
+    onPreview: (Map<Int, RoleChoice>, Set<Int>) -> Unit,
 ) {
     val autos = remember(data, slots) { autoRoles(data, slots) }
     var chosen by remember(slots, only) { mutableStateOf(autos.keys.filter { only == null || it == only }.associateWith { RoleChoice.AUTO }) }
+    var keep by remember(slots, only) { mutableStateOf(emptySet<Int>()) }
     PickerDialog(OPTIMIZE_TEAM, onDismiss) {
-        OptimizeSetupBody(data, slots, autos, chosen, count, onCount, { chosen = it }, only) { onPreview(chosen) }
+        OptimizeSetupBody(data, slots, autos, chosen, count, onCount, { chosen = it }, only, keep, { keep = it }) { onPreview(chosen, keep) }
     }
 }
 
@@ -174,7 +185,8 @@ internal fun OptimizeSetupDialog(
 @Composable
 internal fun ColumnScope.OptimizeSetupBody(
     data: GameData, slots: List<TeamSlot>, autos: Map<Int, AutoRole>, chosen: Map<Int, RoleChoice>, count: Int, onCount: (Int) -> Unit,
-    onChosen: (Map<Int, RoleChoice>) -> Unit, only: Int? = null, onPreview: () -> Unit,
+    onChosen: (Map<Int, RoleChoice>) -> Unit, only: Int? = null, keepMoves: Set<Int> = emptySet(), onKeepMoves: (Set<Int>) -> Unit = {},
+    onPreview: () -> Unit,
 ) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -201,7 +213,8 @@ internal fun ColumnScope.OptimizeSetupBody(
                     SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, shiny = s.shiny, contentDescription = null)
                     Column(Modifier.weight(1f)) {
                         OneLineText(name, Modifier.fillMaxWidth(), style = t.body.copy(fontWeight = FontWeight.SemiBold))
-                        OneLineText(if (choice == RoleChoice.AUTO) "Auto: ${auto.role.label} (${auto.why})" else choice.label, Modifier.fillMaxWidth(), style = t.caption, color = muted)
+                        val moves = if (i in keepMoves) " · keeps its moves" else ""
+                        OneLineText((if (choice == RoleChoice.AUTO) "Auto: ${auto.role.label} (${auto.why})" else choice.label) + moves, Modifier.fillMaxWidth(), style = t.caption, color = muted)
                     }
                 }
                 PixelButton(
@@ -212,13 +225,14 @@ internal fun ColumnScope.OptimizeSetupBody(
         }
         val any = chosen.isNotEmpty()
         PixelButton(OPTIMIZE_PREVIEW, onPreview, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = any, maxLines = 1, disabledReason = "Tick a Pokémon first")
-        Text("Changes spreads, natures and items only, never moves. Nothing changes until you apply.", style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text("Picks moves, spread, nature and item for each role (Keep my moves in its role list). Nothing changes until you apply.", style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     picking?.let { i ->
         val now = chosen[i] ?: RoleChoice.AUTO
+        val keep = i in keepMoves
         OptionsDialog("Role", RoleChoice.entries.map { r ->
             FilterOption(r.label, r == now, { onChosen(chosen + (i to r)); picking = null }, role = Role.RadioButton)
-        }, single = true, onDismiss = { picking = null })
+        } + FilterOption(KEEP_MOVES, keep, { onKeepMoves(if (keep) keepMoves - i else keepMoves + i) }, role = Role.Checkbox), single = true, onDismiss = { picking = null })
     }
 }
 
@@ -228,17 +242,23 @@ internal fun ColumnScope.OptimizeSetupBody(
  * Item Clause holds Apply back with the reason. [onApply] gets the ticked slots (one Undo step).
  */
 @Composable
-internal fun OptimizePreviewSheet(preview: TeamOptimize, data: GameData, onApply: (Set<Int>) -> Unit, onCancel: () -> Unit) {
+internal fun OptimizePreviewSheet(
+    preview: TeamOptimize, data: GameData, onApply: (Set<Int>) -> Unit, onCancel: () -> Unit,
+    /** S5: the team score for a team (the brain's TeamScorer); null hides the team line. */
+    scoreOf: ((List<TeamSlot>) -> Double)? = null,
+) {
     var off by remember(preview) { mutableStateOf(emptySet<Int>()) }
     var view by remember { mutableIntStateOf(0) }
     val changed = preview.members.filter { it.changed }.map { it.slot }.toSet()
     val chosen = changed - off
     val clash = remember(preview, chosen) { improveClash(data, preview.team(chosen), preview.original) }
+    val teamLine = remember(preview, chosen, scoreOf) { scoreOf?.let { f -> teamScoreLine(f(preview.original), f(preview.team(chosen))) } }
     PixelBottomSheet(onCancel, title = OPTIMIZE_TEAM) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.sm)) {
             OptimizePreviewBody(preview, data, off, { slot, on -> off = if (on) off - slot else off + slot }, view, { view = it })
         }
         Column(Modifier.fillMaxWidth().padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            teamLine?.let { OneLineText(it, Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body.copy(fontFeatureSettings = "tnum")) }
             clash?.let { ReasonLine(Reason("opt:clash", it, tone = Tone.WARN), oneLine = true) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PixelButton(FIT_CANCEL_PREVIEW, onCancel, Modifier.weight(1f), style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Cancel, keep the team as it is")
@@ -278,13 +298,21 @@ internal fun OptimizePreviewBody(
                 }
             }
             Column(Modifier.alpha(if (checked || !m.changed) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                if (!m.changed) Text("No change: its spread already does the most for this role", style = t.body, color = muted)
-                m.changes.forEach { (label, values) ->
+                if (!m.changed) Text(m.scoreNote ?: "No change: its set already does the most for this role", style = t.body, color = muted)
+                m.changes.filter { it.first != MOVES_ROW }.forEach { (label, values) ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Text(label, Modifier.widthIn(min = 60.dp), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
                         OneLineText(buildAnnotatedString { withStyle(SpanStyle(color = muted)) { append("${values.first} → ") }; append(values.second) }, Modifier.weight(1f), style = t.body)
                     }
                 }
+                // S4: each changed move with why, then what the new moves give up (in [MemberOptimize.loses]).
+                m.after.moveChanges.forEach { c ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text(MOVES_ROW, Modifier.widthIn(min = 60.dp), style = t.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                        Text(app.pokihelp.feature.calc.moveChangeLine(c), Modifier.weight(1f), style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (m.changed) m.scoreNote?.let { Text(it, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 val support = m.role == SpreadRole.SUPPORT
                 // A support's worth is its job: moving first for it and staying in; its attacks are details behind ▾.
                 OneLineText(if (support) supportLine(m, preview.top) else beforeAfterLine(m, preview.top), Modifier.fillMaxWidth(), style = t.body.copy(fontFeatureSettings = "tnum"))
@@ -307,6 +335,16 @@ internal fun OptimizePreviewBody(
         }
     }
 }
+
+/** The role list's S4 switch. */
+internal const val KEEP_MOVES = "Keep my moves"
+
+/** The Moves change row's label. */
+internal const val MOVES_ROW = "Moves"
+
+/** S5: "Team score 71.2 → 73.0", the team as it is against the ticked changes. */
+internal fun teamScoreLine(before: Double, after: Double): String =
+    "Team score ${String.format(java.util.Locale.ROOT, "%.1f", before)} → ${String.format(java.util.Locale.ROOT, "%.1f", after)}"
 
 /** A support's line: "Moves before 19 of 20 · Not OHKO'd by 13 → 17 · Survives 2 hits from 9". */
 internal fun supportLine(m: MemberOptimize, top: Int): String =

@@ -117,16 +117,17 @@ internal fun TopCountRow(count: Int, onCount: (Int) -> Unit) {
 @Composable
 internal fun VsMetaDialog(state: CalcUiState, actions: CalcActions, count: Int, onCount: (Int) -> Unit, onDismiss: () -> Unit) {
     var progress by remember { mutableFloatStateOf(0f) }
-    val view by produceState<Result<VsMetaView?>?>(null, state.inputs, count) {
+    var keepMoves by rememberSaveable { mutableStateOf(false) }
+    val view by produceState<Result<VsMetaView?>?>(null, state.inputs, count, keepMoves) {
         value = null
         progress = 0f
-        value = runCatching { actions.vsMeta(state.inputs, count) { p -> progress = p } }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        value = runCatching { actions.vsMeta(state.inputs, count, { p -> progress = p }, keepMoves) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
     var mode by rememberSaveable { mutableIntStateOf(1) }
     var open by rememberSaveable { mutableStateOf(false) }
     PickerDialog(VS_META_TITLE, onDismiss) {
-        VsMetaBody(view, progress, count, onCount, mode, { mode = it }, open, { open = it }) { p ->
-            actions.onApplyDamageBuild(DamageBuild(state.inputs.attacker.speciesId, p.nature, p.sp, p.item, 0.0, 0.0, null, state.maxSpTotal - p.sp.total))
+        VsMetaBody(view, progress, count, onCount, mode, { mode = it }, open, { open = it }, keepMoves, { keepMoves = it }) { p ->
+            actions.onApplyDamageBuild(DamageBuild(state.inputs.attacker.speciesId, p.nature, p.sp, p.item, 0.0, 0.0, null, state.maxSpTotal - p.sp.total, p.moves))
             onDismiss()
         }
     }
@@ -136,7 +137,7 @@ internal fun VsMetaDialog(state: CalcUiState, actions: CalcActions, count: Int, 
 @Composable
 internal fun VsMetaBody(
     view: Result<VsMetaView?>?, progress: Float, count: Int, onCount: (Int) -> Unit, mode: Int, onMode: (Int) -> Unit,
-    open: Boolean, onOpen: (Boolean) -> Unit, onUse: (VsMetaPlanView) -> Unit,
+    open: Boolean, onOpen: (Boolean) -> Unit, keepMoves: Boolean = false, onKeepMoves: (Boolean) -> Unit = {}, onUse: (VsMetaPlanView) -> Unit,
 ) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -146,6 +147,7 @@ internal fun VsMetaBody(
     ) {
         TopCountRow(count, onCount)
         SegmentedControl(CALC_META_LABELS, mode, onMode, Modifier.fillMaxWidth(), allowStack = false)
+        KeepMovesRow(keepMoves, onKeepMoves)
         val v = view?.getOrNull()
         when {
             view == null -> {
@@ -157,6 +159,9 @@ internal fun VsMetaBody(
             else -> {
                 val p = v.plans[CALC_META_ROLES[mode]] ?: return@Column
                 FitText(p.build, t.title)
+                if (p.moveNames.isNotEmpty()) FitText("Moves: " + p.moveNames.joinToString(" · "), t.body)
+                p.moveLines.forEach { Text(it, style = t.caption, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                p.moveCost?.let { Text(it, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Text(p.summary, style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 p.extra?.let { FitText(it, t.caption, color = muted) }
                 FitText(v.now, t.caption, color = muted)
@@ -171,13 +176,31 @@ internal fun VsMetaBody(
                 if (open) p.rows.forEach { Text(it, style = t.caption, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 PixelButton(
                     USE_SPREAD, { onUse(p) }, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = !p.same, maxLines = 1,
-                    disabledReason = "It already has this spread",
+                    disabledReason = "It already has this set",
                 )
                 Text(v.source, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
+
+/**
+ * S4's "Keep my moves" switch, one compact line: off (default) lets the search pick the moveset with the spread, on keeps the moves the
+ * set has.
+ */
+@Composable
+internal fun KeepMovesRow(keep: Boolean, onKeep: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(keep, role = Role.Checkbox, onValueChange = onKeep),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        app.pokihelp.feature.teams.page.Tick(keep)
+        FitText(KEEP_MY_MOVES, MaterialTheme.pokiType.body, Modifier.weight(1f))
+    }
+}
+
+/** The switch's words (S4). */
+internal const val KEEP_MY_MOVES = "Keep my moves"
 
 /** Mode index for a role, for tests. */
 internal fun calcMetaMode(role: SpreadRole): Int = CALC_META_ROLES.indexOf(role)

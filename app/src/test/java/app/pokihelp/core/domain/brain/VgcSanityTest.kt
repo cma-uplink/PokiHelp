@@ -459,6 +459,8 @@ open class VgcSanityTest {
                         is SpreadGoal.Outspeed -> when (g.mode) { SpeedMode.TRICK_ROOM -> me.speed < th.speed; SpeedMode.TAILWIND -> me.speed * 2 > th.speed; SpeedMode.PLAIN -> me.speed > th.speed }
                         is SpreadGoal.Survive -> spreadHit(th, me, g.moveId).second < 100.0
                         is SpreadGoal.Ko -> spreadHit(me, th, g.moveId).first * g.hits >= 100.0
+                        is SpreadGoal.LiveThenKo -> (!g.foeFirst || spreadHit(th, me, g.moveId).second < 100.0) && spreadHit(me, th, g.myMoveId).first >= 100.0
+                        is SpreadGoal.TwoHits -> spreadHit(th, me, g.moveId).second + spreadHit(brain.threats.first { it.id == g.partnerId }, me, g.partnerMoveId).second < 100.0
                     }
                     assertEquals("$label ${team[i].speciesId}: ${r.text}", really, r.met)
                     if (!r.met) assertTrue("$label: says why: ${r.text}", r.text.startsWith("Not ") || r.text.startsWith("Can't"))

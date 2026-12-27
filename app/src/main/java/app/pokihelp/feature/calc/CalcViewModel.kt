@@ -103,6 +103,13 @@ interface CalcActions {
     /** Use on an Other ways row: its item, ability or setup stage, then its nature and SP. */
     fun onApplyWay(ways: OtherWays, way: OtherWay) {}
 
+    /** S1 for [inputs] (the defender lives the attacker's move, then hits back with its own); off the main thread. Null in previews. */
+    suspend fun liveThenKo(inputs: CalcInputs, myTailwind: Boolean): TradeResult? = null
+    /** S2's second foes for [inputs] (live first). Empty in previews. */
+    suspend fun secondFoes(inputs: CalcInputs): List<SecondFoe> = emptyList()
+    /** S2 for [inputs]' defender against its attacker and [second] together; [intimidate]: my partner's Intimidate. Null in previews. */
+    suspend fun twoHits(inputs: CalcInputs, second: Side, intimidate: Boolean): TwoHitResult? = null
+
     /** The Compare card for [inputs]; computed off the main thread. Null when Compare is off, and in previews. */
     suspend fun compare(inputs: CalcInputs): CompareView? = null
 
@@ -114,7 +121,7 @@ interface CalcActions {
     /** Use on a Max damage or Optimize vs meta build: its species (a base form's Mega), nature, SP and item on the attacker. */
     fun onApplyDamageBuild(build: DamageBuild) {}
     /** Optimize vs meta for [inputs] against the top [n]; [progress] gets 0..1. Null without usage data, and in previews. */
-    suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit): VsMetaView? = null
+    suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit, keepMoves: Boolean = false): VsMetaView? = null
 }
 
 private const val SAVE_DEBOUNCE_MS = 500L
@@ -395,12 +402,25 @@ class CalcViewModel(
     override suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult =
         withContext(work) { reverseCalc(data, inputs, goal, hits) { ensureActive() } } // a newer input cancels this search
 
+    override suspend fun liveThenKo(inputs: CalcInputs, myTailwind: Boolean): TradeResult? =
+        withContext(work) { liveThenKo(data, inputs, myTailwind) { ensureActive() } }
+
+    override suspend fun secondFoes(inputs: CalcInputs): List<SecondFoe> {
+        val usage = best?.of(inputs.field.doubles) // read on the main thread, where it changes
+        return withContext(work) { secondFoes(data, inputs, usage?.let { u -> app.pokihelp.core.data.meta.setsWithFallback(u) }).map { secondFoe(data, it) } }
+    }
+
+    override suspend fun twoHits(inputs: CalcInputs, second: Side, intimidate: Boolean): TwoHitResult? =
+        withContext(work) {
+            twoHitSurvive(data, inputs.defender, inputs.attacker, second, inputs.field.copy(spreadHitsMultiple = true, helpingHand = false), intimidate) { ensureActive() }
+        }
+
     override suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? =
         withContext(work) { runCatching { maxDamageView(data, inputs) { ensureActive() } }.onFailure { if (it is CancellationException) throw it }.getOrNull() }
 
-    override suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit): VsMetaView? {
+    override suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit, keepMoves: Boolean): VsMetaView? {
         val usage = best?.of(inputs.field.doubles) // read on the main thread, where it changes
-        return withContext(work) { vsMetaView(data, inputs, usage, n, { ensureActive() }, progress) }
+        return withContext(work) { vsMetaView(data, inputs, usage, n, { ensureActive() }, progress, keepMoves) }
     }
 
     override fun onApplyDamageBuild(build: DamageBuild) {
@@ -413,7 +433,13 @@ class CalcViewModel(
             val ok = build.speciesId == s.speciesId || species.isMega && app.pokihelp.feature.teams.megaTeamForm(data, species) == now.id
             if (!ok) return@editSide s
             val item = if (species.isMega) species.megaItem else build.item?.takeIf { isCalcItem(data, it) }
-            s.copy(speciesId = build.speciesId, nature = build.nature, sp = build.sp, item = item, ability = if (build.speciesId != s.speciesId) null else s.ability)
+            val moves = build.moves?.filter { it in data.movesById }?.takeIf { it.isNotEmpty() }
+            // S4: a new moveset becomes the set's moves; the calc keeps its move when the set still has it, else the first attack.
+            val moveId = moves?.let { m -> s.moveId?.takeIf { it in m } ?: m.firstOrNull { id -> data.movesById[id]?.let { m -> app.pokihelp.core.domain.damage.calcSupports(m) } == true } } ?: s.moveId
+            s.copy(
+                speciesId = build.speciesId, nature = build.nature, sp = build.sp, item = item, ability = if (build.speciesId != s.speciesId) null else s.ability,
+                setMoves = moves ?: s.setMoves, moveId = moveId,
+            )
         }
     }
 

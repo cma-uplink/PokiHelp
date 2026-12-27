@@ -17,6 +17,8 @@ import app.pokihelp.feature.teams.megaTeamForm
 data class DamageBuild(
     val speciesId: String, val nature: Nature, val sp: Stats, val item: String?,
     val minPercent: Double, val maxPercent: Double, val ko: KoResult?, val spLeft: Int,
+    /** S4: Optimize vs meta's new moveset; null keeps the set's moves. */
+    val moves: List<String>? = null,
 )
 
 /**
