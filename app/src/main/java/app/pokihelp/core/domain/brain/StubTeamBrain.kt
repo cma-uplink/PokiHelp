@@ -49,7 +49,7 @@ class StubTeamBrain(override val context: BrainContext) : TeamBrain {
         }
         val filled = slots.count { it.speciesId != null }
         val total = parts.sumOf { it.points }.coerceIn(0.0, 100.0)
-        return TeamScore(total, parts, if (filled == TEAM_SIZE) Grade.entries.first { total >= it.min } else null, filled)
+        return TeamScore(total, parts, gradeOf(total, filled, parts), filled)
     }
 
     override fun checklist(slots: List<TeamSlot>): List<CheckItem> {

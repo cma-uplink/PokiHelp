@@ -38,6 +38,8 @@ data class MemberChange(val slot: Int, val name: String, val changes: List<Field
 data class FitPreview(
     val original: List<TeamSlot>, val proposed: List<TeamSlot>, val members: List<MemberChange>, val unchanged: List<String>,
     val before: Double, val after: Double, val filled: Int, val fixes: List<String>,
+    /** The brain's grades before and after ([TeamScore.grade]: the Summary's, with the S gate); null below six members. */
+    val beforeGrade: Grade? = null, val afterGrade: Grade? = null,
 ) {
     /** The slots whose set would change. */
     val slots: Set<Int> get() = members.mapTo(LinkedHashSet()) { it.slot }
@@ -113,7 +115,7 @@ fun fitPreview(brain: TeamBrain, original: List<TeamSlot>, proposed: List<TeamSl
     val shown = members.mapTo(HashSet()) { it.slot }
     val unchanged = now.indices.filter { it !in shown && now[it].speciesId != null }.map { nameOf(data, now[it]) }
     val fixes = (brain as? DefaultTeamBrain)?.let { answerLines(it, was, now) } ?: emptyList()
-    return FitPreview(was, now, members, unchanged, before.total, after.total, now.count { it.speciesId != null }, fixes)
+    return FitPreview(was, now, members, unchanged, before.total, after.total, now.count { it.speciesId != null }, fixes, before.grade, after.grade)
 }
 
 private fun pad(slots: List<TeamSlot>) = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
@@ -233,16 +235,15 @@ private fun statFact(b: DefaultTeamBrain, team: List<TeamSlot>, back: TeamSlot, 
 
 /**
  * The preview's score line: a full team "Grade B · 70 → 76" (both letters when the grade changes: "Grade B → A · 70 → 76"); a team
- * still being built "4/6 so far · 41 → 45". A change too small to show in whole points gets one decimal ("70.2 → 70.6").
+ * still being built "4/6 so far · 41 → 45". A change too small to show in whole points gets one decimal ("70.2 → 70.6"). [was] and
+ * [now] are the brain's grades for the two teams ([TeamScore.grade]), so the letter is the Summary's.
  */
-fun fitScoreLine(before: Double, after: Double, filled: Int): String {
+fun fitScoreLine(before: Double, after: Double, filled: Int, was: Grade?, now: Grade?): String {
     val a = before.roundToInt()
     val b = after.roundToInt()
     val numbers = if (a != b || abs(before - after) < 0.05) "$a → $b" else "${String.format(Locale.ROOT, "%.1f", before)} → ${String.format(Locale.ROOT, "%.1f", after)}"
-    val was = gradeOf(before, filled)
-    val now = gradeOf(after, filled)
     return when {
-        was == null || now == null -> "$filled/$TEAM_SIZE so far · $numbers"
+        filled < TEAM_SIZE || was == null || now == null -> "$filled/$TEAM_SIZE so far · $numbers"
         was == now -> "Grade ${was.label} · $numbers"
         else -> "Grade ${was.label} → ${now.label} · $numbers"
     }

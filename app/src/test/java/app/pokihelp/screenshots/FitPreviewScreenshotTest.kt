@@ -6,6 +6,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.FitPreview
 import app.pokihelp.core.domain.brain.MemberChange
+import app.pokihelp.core.domain.brain.gradeOf
 import app.pokihelp.core.domain.brain.slotChanges
 import app.pokihelp.feature.teams.page.FIT_ALL
 import app.pokihelp.feature.teams.page.FIT_TEAM
@@ -26,7 +27,8 @@ class FitPreviewScreenshotTest(look: Look) : ScreenshotTest(look) {
         val proposed = team.mapIndexed { i, s -> changes[i] ?: s }
         val members = changes.keys.sorted().map { i -> member(i, changes.getValue(i), *whys.getValue(i).toTypedArray()) }
         val unchanged = team.indices.filter { it !in changes && team[it].speciesId != null }.map { data.speciesById.getValue(team[it].speciesId!!).name }
-        return FitPreview(team, proposed, members, unchanged, before, after, team.count { it.speciesId != null }, listOf("Adds Fake Out", "Answers Garchomp"))
+        return FitPreview(team, proposed, members, unchanged, before, after, team.count { it.speciesId != null }, listOf("Adds Fake Out", "Answers Garchomp"),
+            gradeOf(before, team.count { it.speciesId != null }, null), gradeOf(after, team.count { it.speciesId != null }, null))
     }
 
     private val incineroar get() = team[2].copy(

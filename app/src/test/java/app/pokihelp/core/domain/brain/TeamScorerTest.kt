@@ -179,7 +179,7 @@ class TeamScorerTest {
     @Test fun fullTeamGetsAGradeAndPartsSumToTheTotal() {
         val s = b.score(sun)
         assertNotNull(s.grade)
-        assertEquals(Grade.entries.first { s.total >= it.min }, s.grade)
+        assertEquals(gradeOf(s.total, 6, s.parts), s.grade)
         assertEquals(s.parts.sumOf { it.points }.coerceIn(0.0, 100.0), s.total, 1e-9)
         assertEquals(100.0, s.parts.sumOf { it.max }, 1e-9)
         s.parts.forEach { assertTrue(it.part.name, it.reasons.isNotEmpty() && it.points in 0.0..it.max) }
