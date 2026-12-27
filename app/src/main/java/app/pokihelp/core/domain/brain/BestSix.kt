@@ -2,6 +2,7 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.slotWithSpecies
 
@@ -310,6 +311,10 @@ class BestSix(private val brain: DefaultTeamBrain) {
             if (i in fixed || !ironBallFits(m, item, brain.megaStones)) return@mapNotNull null
             if (pickPlan(ms.filterIndexed { j, _ -> j != i }) != SpeedPlan.TRICK_ROOM) return@mapNotNull null
             val balled = brain.member(slots[i].copy(item = IRON_BALL)) ?: return@mapNotNull null
+            // Grounding must not turn a Ground immunity into a weakness (Talonflame, Charizard): Earthquake would hit the slot the
+            // team switches into Ground moves with. A neutral result (Salamence, Dragonite) is a real plan.
+            val ground = ALL_TYPES.indexOf("Ground")
+            if (m.takes[ground] == 0.0 && balled.takes[ground] > 1.0) return@mapNotNull null
             val trial = ms.mapIndexed { j, o -> if (j == i) balled else o }
             val dGrade = scorer.score(trial, explain = false).total - grade
             val gain = dGrade + BEST_SIX_FIT_WEIGHT * (teamFit(trial) - fit)
@@ -383,4 +388,4 @@ private const val TRICK_ROOM_MOVE = "trickroom"
 private const val TR_VARIANT_TRIES = 3
 
 /** [pickFit] notes a Best 6 member's reasons show when its fit decided it: the speed mode it fits, or its Iron Ball. */
-private val SPEED_FIT_LINES = setOf("fit:slow", "fit:ironball", "fit:backup", "fit:fast", "fit:second")
+internal val SPEED_FIT_LINES = setOf("fit:slow", "fit:ironball", "fit:backup", "fit:fast", "fit:second")

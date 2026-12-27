@@ -112,13 +112,15 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
     private val memberCache = HashMap<TeamSlot, Member?>()
     private val rosterIds by lazy { brain.roster.mapTo(HashSet()) { it.id } }
     private val tournamentTeams by lazy { brain.context.metaTeams.filter { TOURNAMENT_TEAM.matches(it.name) } }
-    private val threatWeights by lazy { DoubleArray(brain.threats.size) { threatWeight(it, brain.threats.size) } }
+    private val threatWeights by lazy { DoubleArray(brain.threats.size) { threatWeight(it) } }
 
     private fun member(slot: TeamSlot): Member? = memberCache.getOrPut(slot) { brain.member(slot) }
 
     /** One candidate member: a set for a species. [key] is stable for the set; [num] is its dex number (Species Clause). */
     private class Cand(val slot: TeamSlot, val m: Member, val num: Int, val form: Form?, val fixed: Boolean) {
         val key: String = "${slot.speciesId}/${slot.item}/${slot.ability}/${slot.moves.joinToString(",")}/${slot.nature}/${slot.sp}"
+        /** Its live top set has Fake Out but this set doesn't: another member has it (coordinator 2026-12-27: say so, prefer not). */
+        val fakeOutSwapped: Boolean = FAKE_OUT !in slot.moves && form?.usage?.moves?.take(4)?.any { it.first.id == FAKE_OUT } == true
     }
 
     /**
@@ -297,7 +299,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
     }
 
     /** The plan rules [ms] break, as bits ([R_FAKE_OUT] …); 0 when it looks like a real team for [plan]. Rules hold on partial teams. */
-    private fun violations(plan: Plan, ms: List<Member>): Int {
+    private fun violations(plan: Plan, ms: List<Member>, fixed: Set<TeamSlot> = emptySet()): Int {
         var v = 0
         if (ms.count { Role.FAKE_OUT in it.roles } > 1) v = v or R_FAKE_OUT
         if (ms.count { Role.REDIRECTION in it.roles } > 1) v = v or R_REDIRECT
@@ -314,6 +316,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             TeamStyle.TRICK_ROOM -> {
                 if (ms.any { Role.TAILWIND in it.roles }) v = v or R_SPEED
                 if (tr.size > 2) v = v or R_SPEED
+                // A second setter is a backup only with a real job of its own (coordinator 2026-12-27): an attacker or a redirector.
+                if (tr.size == 2 && tr.count { !it.support || Role.REDIRECTION in it.roles } == 0) v = v or R_SPEED
                 val rest = ms.filter { Role.TRICK_ROOM !in it.roles }
                 if (rest.any { it.planSpeed >= TRICK_ROOM_TOO_FAST } || rest.count { it.planSpeed > SLOW_BASE_SPEED } > TR_MID_MAX) v = v or R_SPEED
             }
@@ -327,6 +331,10 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             }
             else -> if (tr.isNotEmpty()) v = v or R_SPEED
         }
+        // The same fit rule Best 6, Improve and slot picks use (2026-12-27: the search's best teams held an Indeedee-M too fast for
+        // Trick Room or a Sylveon slow on a Tailwind team, which the app's own fit check then rejected).
+        // The anchor and locked members are the user's call: only the partners the search picks must fit.
+        if (ms.size >= 2 && ms.indices.any { i -> ms[i].slot !in fixed && pickFit(data, ms.filterIndexed { j, _ -> j != i }, ms[i]).clashes }) v = v or R_FIT
         return v
     }
 
@@ -406,8 +414,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         return SearchResult(teams, note, run.evaluated, run.hits, (System.nanoTime() - t0) / 1_000_000, run.timedOut, wins, strength)
     }
 
-    /** Teams differ when at least two members are different species. */
-    private fun differs(a: List<Cand>, b: List<Cand>): Boolean = a.count { x -> b.none { it.num == x.num } } >= 2
+    /** Teams differ when they share at most three members (coordinator 2026-12-27: three results with clearly different cores). */
+    private fun differs(a: List<Cand>, b: List<Cand>): Boolean = a.count { x -> b.none { it.num == x.num } } >= TEAM_SIZE - MAX_SHARED
 
     private fun planOf(team: List<Cand>): Plan {
         val styles = stylesOf(data, team.map { it.slot })
@@ -423,10 +431,11 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         val tick: (Float) -> Unit = {},
     ) {
         val trickRoom = plan.speed == TeamStyle.TRICK_ROOM
+        private val fixedSlots: Set<TeamSlot> = core.mapTo(HashSet()) { it.slot }
 
         fun ok(team: List<Cand>): Boolean {
             val ms = team.map { it.m }
-            if (violations(plan, ms) and baseMask.inv() != 0) return false
+            if (violations(plan, ms, fixedSlots) and baseMask.inv() != 0) return false
             return needs(plan, ms) <= TEAM_SIZE - team.size
         }
 
@@ -439,7 +448,9 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
                 gain += threatWeights[i] * (minOf(2.0, a + cells.getOrElse(i) { 0.0 }) - minOf(2.0, a))
             }
             val needAfter = needs(plan, (team + k).map { it.m })
-            return gain + NEED_BONUS * (needNow - needAfter) + PRIOR_WEIGHT * (k.form?.prior ?: 0.0)
+            // A second Fake Out user that had to drop it is not its live set: taken only when nothing as good is there.
+            val swapped = if (k.fakeOutSwapped) FAKE_OUT_SWAP_COST else 0.0
+            return gain + NEED_BONUS * (needNow - needAfter) + PRIOR_WEIGHT * (k.form?.prior ?: 0.0) - swapped
         }
 
         fun answers(team: List<Cand>): DoubleArray {
@@ -590,11 +601,18 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         val ms = filled.map { member(it)!! }
         val eval = evaluator.eval(ms, true)
         val sources = team.map { k ->
-            when {
+            val src = when {
                 core.any { it === k } && k.form?.source == ANCHOR_SOURCE -> ANCHOR_SOURCE
                 k.fixed -> "Kept"
                 else -> k.form?.source ?: brain.useLine(k.slot.speciesId!!)
             }
+            val swap = if (!k.fakeOutSwapped) null else {
+                val top = k.form?.usage?.moves?.take(4)?.map { it.first.id }.orEmpty()
+                val added = k.slot.moves.filterNotNull().firstOrNull { it !in top }?.let { data.movesById[it]?.name ?: it }
+                val holder = team.firstOrNull { it !== k && FAKE_OUT in it.slot.moves }?.m?.name
+                if (added == null || holder == null) null else "Live top set, Fake Out swapped for $added: $holder already has Fake Out"
+            }
+            listOfNotNull(src.takeIf { it != ANCHOR_SOURCE || swap == null }, swap).joinToString(" · ").ifEmpty { null }
         }
         return FoundTeam(filled, eval, stylesOf(data, filled), plan.label, sources)
     }
@@ -638,6 +656,23 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             else -> "thin answers to their " + inWords(named.map { threats[it].name })
         }
         return "$head — $what limits every team"
+    }
+
+    /**
+     * The honest note for any team built around [anchorId] (the pool search's too, coordinator ruling 3): the carried line when the
+     * partners carry the anchor, the under-target line when the team is below [target]; else null.
+     */
+    fun noteFor(slots: List<TeamSlot>, anchorId: String, target: Grade = Grade.A): String? {
+        val t = anchorTarget(data, anchorId) ?: return null
+        val cand = slots.firstOrNull { it.speciesId == t.speciesId }?.let { fixedCand(it) } ?: return null
+        val strength = strength(cand.m) / metaStrength
+        val sc = brain.score(slots)
+        val found = FoundTeam(slots, TeamEval(sc.total, sc.grade), emptySet(), "", slots.map { null })
+        return when {
+            sc.total < target.min -> honestNote(found, listOf(found), listOf(cand), null)
+            strength < CARRIED_STRENGTH -> honestNote(found, listOf(found), listOf(cand), strength)
+            else -> null
+        }
     }
 
     /** [m] on its own: [DefaultTeamBrain.soloValue] without the usage bonus (power, jobs, the top threats' duels it wins). */
@@ -761,3 +796,10 @@ private const val R_SUPPORT = 16
 private const val R_TAILWIND = 32
 private const val R_WEATHER = 64
 private const val R_SPEED = 128
+/** A member whose [pickFit] clashes with the rest (the app's own fit rule: too fast for Trick Room, slow on a Tailwind team…). */
+private const val R_FIT = 256
+
+/** Pre-score cost of a candidate that had to drop its live Fake Out for a teammate's: about one plan need. */
+private const val FAKE_OUT_SWAP_COST = 3.0
+/** Search results share at most this many members, so the three teams have clearly different cores. */
+private const val MAX_SHARED = 3

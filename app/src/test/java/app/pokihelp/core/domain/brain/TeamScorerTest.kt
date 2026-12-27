@@ -190,7 +190,7 @@ class TeamScorerTest {
     @Test fun noThreatsScalesTheOtherParts() {
         val s = brain(withMeta = false).score(sun)
         assertTrue(s.parts.none { it.part == Part.THREATS })
-        assertEquals(partMax(Part.TYPE_BALANCE, true, true) * 100 / (100 - partMax(Part.THREATS, true, true) - partMax(Part.META_TEAMS, true, true)), part(s, Part.TYPE_BALANCE).max, 1e-9)
+        assertEquals(partMax(Part.TYPE_BALANCE, true, hasThreats = false), part(s, Part.TYPE_BALANCE).max, 1e-9)
         assertEquals(100.0, s.parts.sumOf { it.max }, 1e-9)
         val singles = brain(doubles = false).score(sun)
         assertTrue(singles.parts.none { it.part in setOf(Part.FAKE_OUT, Part.REDIRECTION, Part.SPREAD) })

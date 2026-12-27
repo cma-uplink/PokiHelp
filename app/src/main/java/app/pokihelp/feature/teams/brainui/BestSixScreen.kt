@@ -1,5 +1,13 @@
 package app.pokihelp.feature.teams.brainui
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,6 +83,7 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.BestTeam
@@ -193,7 +202,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 else -> {
                     if (s is BestSixState.Failed) BrainUnavailable()
                     if (s is BestSixState.Done) Result(
-                        s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it },
+                        s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it }, onCore = vm::showCore,
                         // Wisp idea 16: a team built around a Pokémon shares as a card. Secondary: Save team stays the gold action.
                         onShare = if (anchor != null) ({ sharing = true }) else null,
                     )
@@ -304,10 +313,12 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = Sectio
 private fun Result(
     team: BestTeam, data: GameData, saveFailed: Boolean, anchored: Boolean, swapped: Set<Int>,
     alternatives: (Int) -> StateFlow<Load<List<OtherPick>>>, onSwap: (Int, OtherPick) -> Unit, onPick: (PickMode) -> Unit,
-    onShare: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null, onCore: (Int) -> Unit = {},
 ) {
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
+        // The honest line when the anchor limits every team, or its partners carry it (pivot spec 3).
+        team.note?.let { ReasonLine(Reason("best6:note", it, 0.0, Tone.WARN)) }
         // UI wave B31: one muted line, no glyph ("Checked 4,391 teams · none owned").
         Text(
             bestSixInfoLine(team.evaluated, team.notOwnedCount, if (team.timedOut) seconds(BEST_SIX_BUDGET_MS) else null),
@@ -325,6 +336,7 @@ private fun Result(
             }
         }
     } else members.forEach { Card(it) }
+    if (team.alternatives.isNotEmpty()) OtherCores(team.alternatives, data, onCore)
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         PixelButton("Try without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"), spokenText = "Try again without…")
@@ -332,6 +344,29 @@ private fun Result(
         if (onShare != null) PixelButton(AROUND_SHARE, onShare, style = PixelButtonStyle.Secondary, icon = ShareIcons.image, spokenText = "Share as a picture")
     }
 }
+
+/** "Other cores": the search's other teams, one line each (grade, score, the six), tap to show it. Teams share at most three members. */
+@Composable
+private fun OtherCores(cores: List<BestTeam>, data: GameData, onCore: (Int) -> Unit) {
+    SectionLabel(OTHER_CORES)
+    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp)) {
+        cores.forEachIndexed { i, t ->
+            if (i > 0) PixelDivider()
+            val names = t.slots.mapNotNull { s -> s.speciesId?.let { displayName(data, battleSpecies(data, s)?.id ?: it) } }.joinToString(", ")
+            val grade = t.score.grade?.label ?: "–"
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show this team") { onCore(i) }.padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("$grade ${t.score.total.roundToInt()}", style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
+                Text(names, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                PixelIcon(PixelIcons.chevronRight, null)
+            }
+        }
+    }
+}
+
+internal const val OTHER_CORES = "Other cores"
 
 /** The Built around card in the share sheet: "Built around <Name>", the six, the grade and each partner's first reason. */
 @Composable

@@ -20,10 +20,19 @@ class TeamScorer(
     private val data: GameData, private val doubles: Boolean, private val threats: List<Member>,
     /** The top tournament teams, each as its members' places in [threats] (Top teams part); empty: no such part. */
     val metaTeams: List<MetaTeamRef> = emptyList(),
+    /** The Switch-ins part's scorer, made on first use (it reads live attacks); null: no such part, its points stay in Type balance. */
+    switchesOf: (() -> SwitchScore)? = null,
+    /**
+     * The top tournament teams' own members (meta-proof, 2026-12-27): when set, [metaTeams] index its foes and the Top teams part
+     * plays every member with its tournament set; null: they index [threats] (members outside the Top N are left out).
+     */
+    private val metaProof: MetaProof? = null,
 ) {
     private val hasThreats = threats.isNotEmpty()
     private val hasTeams = hasThreats && metaTeams.isNotEmpty()
-    fun max(part: Part): Double = partMax(part, doubles, hasThreats, hasTeams)
+    private val hasSwitches = hasThreats && switchesOf != null
+    private val switches: SwitchScore? by lazy { if (hasSwitches) switchesOf!!.invoke() else null }
+    fun max(part: Part): Double = partMax(part, doubles, hasThreats, hasTeams, hasSwitches)
     /** Each threat's usage weight ([threatWeight]: by rank, the same at every Top N). */
     private val weights = DoubleArray(threats.size) { threatWeight(it) }
     private val weightSum = weights.sum()
@@ -82,7 +91,7 @@ class TeamScorer(
         val cells = members.map { it.cellsOn(members, tr, doubles) }
         val answers = DoubleArray(threats.size) { k -> cells.sumOf { it.getOrElse(k) { 0.0 } } }
         part(Part.THREATS) { m, r -> threatPart(members, cells, answers, m, r) }
-        part(Part.META_TEAMS) { m, r -> metaTeamsPart(members, cells, m, r) }
+        part(Part.META_TEAMS) { m, r -> metaTeamsPart(members, metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: cells, m, r) }
         part(Part.SPEED_CONTROL) { m, r -> speedControl(members, m, r) }
         part(Part.TYPE_BALANCE) { m, r -> typeBalance(members, m, r) }
         part(Part.COVERAGE) { m, r -> coverage(members, m, r) }
@@ -95,8 +104,13 @@ class TeamScorer(
         part(Part.SPREAD) { m, r -> spread(members, m, r) }
         part(Part.FIELD) { m, r -> field(members, m, r) }
         part(Part.WIN_CONDITION) { m, r -> winCondition(members, cells, m, r) }
+        part(Part.SWITCH_INS) { m, r -> switches?.part(members, cells, m, r) ?: m }
         val total = parts.sumOf { it.points }.coerceIn(0.0, 100.0)
-        return TeamScore(total, parts, gradeOf(total, n), n)
+        // S means it beats real top teams (coordinator 2026-12-27): S points need a Top teams match value at least the real top
+        // tournament teams' median ([S_META_PROOF]); else the grade stops at A.
+        val proof = parts.firstOrNull { it.part == Part.META_TEAMS }?.let { it.points / it.max }
+        val grade = gradeOf(total, n)?.let { g -> if (g == Grade.S && proof != null && proof < S_META_PROOF) Grade.A else g }
+        return TeamScore(total, parts, grade, n)
     }
 
     private fun names(ms: List<Member>) = ms.joinToString(", ") { it.name }
@@ -214,6 +228,16 @@ class TeamScorer(
      * team's members among the scored threats; the part is the mean of those best values. Reasons name the team the best four still
      * handle worst: "Bring Grimmsnarl, Farigiraf, Heatran, Primarina vs 1st · Worlds: no answer to Sneasler".
      */
+    private fun metaFoeName(j: Int): String = metaProof?.foes?.get(j)?.name ?: threats[j].name
+
+    /** The Top teams part's mean match value (0..1) for [members]: the meta-proof figure the grade bands are read against. */
+    fun metaProofValue(members: List<Member>): Double {
+        if (!hasTeams || members.isEmpty()) return 1.0
+        val tr = members.any { Role.TRICK_ROOM in it.roles }
+        val cells = metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: members.map { it.cellsOn(members, tr, doubles) }
+        return metaTeamsPart(members, cells, 1.0, null)
+    }
+
     private fun metaTeamsPart(ms: List<Member>, cells: List<DoubleArray>, max: Double, r: MutableList<Reason>?): Double {
         if (metaTeams.isEmpty()) return max
         val sets = combinations(ms.indices.toList(), minOf(PICK_DOUBLES, ms.size))
@@ -237,8 +261,8 @@ class TeamScorer(
         if (r != null) {
             val weak = best.filter { it.value < 1.0 }.sortedBy { it.value }
             weak.take(3).forEach { b ->
-                val open = b.team.members.filter { j -> b.set.sumOf { cells[it].getOrElse(j) { 0.0 } } <= 0.0 }.map { threats[it].name }
-                val thin = b.team.members.filter { j -> answerLevel(b.set.sumOf { cells[it].getOrElse(j) { 0.0 } }).let { it > 0 && it < 1 } }.map { threats[it].name }
+                val open = b.team.members.filter { j -> b.set.sumOf { cells[it].getOrElse(j) { 0.0 } } <= 0.0 }.map(::metaFoeName)
+                val thin = b.team.members.filter { j -> answerLevel(b.set.sumOf { cells[it].getOrElse(j) { 0.0 } }).let { it > 0 && it < 1 } }.map(::metaFoeName)
                 val heavy = (b.team.members.size + 1) / 2
                 val liabilities = b.set.filter { i -> b.team.members.count { j -> cells[i].size > j && cells[i][j] == 0.0 } >= heavy }.map { ms[it].name }
                 val gap = when {

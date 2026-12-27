@@ -52,14 +52,14 @@ class AnchorBestSixTest {
         assertTrue(best.members.any { p -> p.anchorReasons.any { it.text == "Sets Trick Room for it" } })
     }
 
-    @Test fun iceWeakAnchorGetsAnIceResistPartnerAndReason() {
+    @Test fun iceWeakAnchorGetsAnIceResistPartnerAndBattleReasons() {
         val best = around("garchomp")
         val members = brain.membersOf(best.slots)
         val covers = (1 until 6).filter { members[it].takesFrom("Ice") <= 0.5 }
         assertTrue(best.slots.toString(), covers.isNotEmpty())
-        assertTrue(covers.any { i -> best.members[i].anchorReasons.any { it.text == "Covers its Ice weakness" } })
-        // Only partners that do resist Ice say so.
-        best.members.filter { p -> p.anchorReasons.any { it.text == "Covers its Ice weakness" } }.forEach { assertTrue(it.slotIndex in covers) }
+        // Reasons are battle terms (coordinator 2026-12-27): no "Covers its Ice weakness" type line; the job and the duels instead.
+        assertTrue(best.members.all { p -> (p.reasons + p.anchorReasons).none { isChecklistReason(it.text) } })
+        assertTrue(best.members.all { p -> p.reasons.any { it.text.startsWith("Job: ") } })
     }
 
     @Test fun ownedAnchorBuildIsKept() {

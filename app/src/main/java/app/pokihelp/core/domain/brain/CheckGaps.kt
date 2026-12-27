@@ -285,6 +285,11 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         job(Part.REDIRECTION, "redirect", firstBad(Part.REDIRECTION) ?: "No redirection", "brings redirection", { it.id in REDIRECT_MOVES },
             explain = { g -> learnsWhy(data, team, REDIRECT_MOVES, g.fitting) })
         job(Part.PROTECT, "protect", firstBad(Part.PROTECT) ?: "Few can Protect", "adds Protect", { it.id in PROTECT_MOVES })
+        // Switch-ins (pivot spec 4): the heaviest attack nothing on the team switches into, fixed by a partner that does (a swap), or by
+        // Wide Guard or redirection cover.
+        firstBad(Part.SWITCH_INS)?.let { line ->
+            job(Part.SWITCH_INS, "switch", line.substringBefore(" · "), "", { it.id == "wideguard" || it.id in REDIRECT_MOVES })
+        }
         // Offense holes.
         val holes = score.parts.firstOrNull { it.part == Part.COVERAGE }?.reasons.orEmpty()
             .filter { it.key.startsWith("gap:") || it.key.startsWith("resisted:") }.mapNotNull { it.key.split(':').getOrNull(1) }.filter { it in ALL_TYPES }

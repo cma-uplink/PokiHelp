@@ -27,6 +27,8 @@ class GapFiller(private val brain: DefaultTeamBrain) {
     fun rank(
         slots: List<TeamSlot>, target: Int, keep: (Member) -> Boolean, limit: Int, pass2: Int = 20, checkCancel: () -> Unit = {},
         swapPoolOnly: Boolean = false,
+        /** More candidates with their own sets ([BuildSource.TEAM_SLOT]: kept as they are), ranked with the pool under the same rules. */
+        extra: List<PoolEntry> = emptyList(),
     ): Pair<List<Suggestion>, List<Suggestion>> {
         val only = if (swapPoolOnly) brain.swapPool else null
         val othersSlots = slots.filterIndexed { i, s -> i != target && s.speciesId != null }
@@ -110,7 +112,8 @@ class GapFiller(private val brain: DefaultTeamBrain) {
             }.sortedWith(compareBy({ -(it.first.gain + it.second) }, { it.first.candidate.speciesId })).map { it.first }.ballsOnMerit().take(limit)
         }
 
-        return secondPass(firstPass(brain.ownedPool)) to secondPass(firstPass(if (only != null) brain.swapNotOwnedPool else brain.notOwnedPool))
+        val (extraOwned, extraOther) = extra.partition { it.candidate.owned }
+        return secondPass(firstPass(extraOwned + brain.ownedPool)) to secondPass(firstPass(extraOther + if (only != null) brain.swapNotOwnedPool else brain.notOwnedPool))
     }
 
     /**

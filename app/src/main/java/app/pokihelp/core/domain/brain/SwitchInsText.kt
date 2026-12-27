@@ -63,6 +63,13 @@ fun coverPhrase(data: GameData, c: SwitchCover): String = when (c.kind) {
 fun switchCaseLine(data: GameData, case: SwitchCase): String = groupLine(data, listOf(case))
 
 /**
+ * An open hole for Check gaps, Improve and the score's lines (coordinator 2026-12-27): "No safe switch-in into Sneasler's Close Combat:
+ * closest Meganium takes 38%".
+ */
+fun switchHoleLine(case: SwitchCase): String =
+    "No safe switch-in into ${switchAttackName(case)}${accNote(case.accuracy)}" + (case.closest?.let { ": closest ${it.member.name} takes ${switchPct(it.taken)}" } ?: "")
+
+/**
  * A threat's lines, one per attack and outcome: members the same attack threatens with the same switch-ins share a line ("No safe
  * switch-in: Sneasler's Close Combat into Heatran (OHKO), Clawitzer, Grimmsnarl or Swampert (2HKO) · closest: Meganium takes 38%").
  */
@@ -119,4 +126,18 @@ fun threatSwitchHeader(t: ThreatSwitchIns): String {
     val n = attacks.count { cs -> cs.all { it.covered } }
     val name = t.threat.member.name
     return if (n == attacks.size) "$name: covered" else "$name: $n of ${attacks.size} ${if (attacks.size == 1) "attack" else "attacks"} covered"
+}
+
+/**
+ * [m]'s best switch-in job on its team, for a Best 6 pick's reasons (pivot spec 3): the heaviest threat's attack it switches into for a
+ * teammate, a safe switch-in before a safe-once one, one that beats the threat first. "Switches into Garchomp's Earthquake for Heatran:
+ * immune (Levitate), then Dragon Claw 38%, beats it: OHKO with Ice Beam". Null when it is no one's switch-in.
+ */
+fun pickSwitchLine(data: GameData, report: SwitchInReport, m: Member): String? {
+    val best = report.cases.mapNotNull { c -> c.pivots.firstOrNull { it.member === m || it.member.slot == m.slot }?.let { c to it } }
+        .maxWithOrNull(compareBy<Pair<SwitchCase, Pivot>>({ if (it.second.safety == SwitchSafety.SAFE) 1 else 0 }, { it.first.threat.weight }, { if (it.second.beats != null) 1 else 0 }))
+        ?: return null
+    val (case, pivot) = best
+    val phrase = pivotPhrase(data, pivot).removePrefix(pivot.member.name).trimStart()
+    return "Switches into ${switchAttackName(case)}${accNote(case.accuracy)} for ${case.threatened.name}: $phrase"
 }

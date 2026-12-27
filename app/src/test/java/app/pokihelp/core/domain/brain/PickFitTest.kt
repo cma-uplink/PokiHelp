@@ -71,7 +71,9 @@ class PickFitTest {
         assertEquals(IRON_BALL, male.single().candidate.slot.item)
         assertEquals(IRON_BALL_LINE, male.single().reasons.first().text)
         val female = forms.first { it.candidate.speciesId == "indeedeef" }
-        assertTrue("${female.gain} vs ${male.single().gain}", female.gain > male.single().gain - 1.5)
+        // 2026-12-27 (meta-proof, switch-ins): the Top teams part now plays the event teams' full rosters, where the male's Expanding
+        // Force under its own terrain wins more; the female with Follow Me stays within two points.
+        assertTrue("${female.gain} vs ${male.single().gain}", female.gain > male.single().gain - 2.0)
     }
 
     @Test fun aFastTeamPrefersTheFastForm() {

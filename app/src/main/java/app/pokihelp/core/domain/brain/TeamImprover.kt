@@ -76,6 +76,9 @@ private const val MAX_OPTIONS = 4
 internal const val OPTION_SLACK = 1.0
 /** A step of the search is kept only when it raises the score by more than this: smaller moves are noise. */
 internal const val STEP_MIN = 0.5
+
+/** Improve runs TeamSearch's target ([improveTargetViaSearch]) only with at least this much of its budget left. */
+internal const val SEARCH_MIN_MS = 800L
 /**
  * A change shown must add at least this much to the end score and win a real duel ([matchupFacts]), or give the team an answer to a
  * top-[TOP_FIX] threat it had fewer than 2 answers to (owner 2026-12-26: fewer, correct options beat many wrong ones).
@@ -244,6 +247,25 @@ fun improveTeam(
         } while (moved && round < MAX_ROUNDS)
     } catch (_: TimeUp) {
         timedOut = true
+    }
+
+    // TeamSearch's target as one more candidate (coordinator ruling 6): whole-member swaps with live sets from the team as it came
+    // in, at most [MAX_MEMBER_SWAPS]. It is kept only under Improve's own rules ([allowed], [fitsPlan]) and only when it beats what
+    // the local search found, so every floor and line below still applies to it.
+    val searchLeft = (deadline - System.nanoTime()) / 1_000_000
+    if (brain is DefaultTeamBrain && searchLeft >= SEARCH_MIN_MS && start.all { it.speciesId != null }) {
+        val held = frozen + start.indices.filter { start[it].keep.isNotEmpty() }
+        val target = runCatching { improveTargetViaSearch(brain, start, held, null, MAX_MEMBER_SWAPS, budgetMs = searchLeft, checkCancel = checkCancel) }
+            .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; null }
+        if (target != null && target.size == TEAM_SIZE && allowed(target)) {
+            val changed = target.indices.filter { target[it].speciesId != start[it].speciesId }
+            val v = brain.score(target).total
+            if (v > best + STEP_MIN && changed.all { fitsPlan(data, target, it, start) }) {
+                changed.forEach { i -> if (target[i] !in sources) brain.useLine(target[i].speciesId!!)?.let { sources[target[i]] = it } }
+                target.forEachIndexed { i, s -> team[i] = s }
+                best = v
+            }
+        }
     }
 
     val b = brain as? DefaultTeamBrain

@@ -7,6 +7,8 @@ import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.damage.ignoresRedirection
 import app.pokihelp.core.domain.damage.redirectMiss
@@ -45,10 +47,13 @@ const val CASE_COVER = 0.5
 /** The threats [switchThreats] reads by default: the scored top 20. */
 const val SWITCH_THREATS = 20
 
+/** A follow-up hit of this % of HP or more makes a switch-in safe once, not safe (it cannot come in on the threat again). */
+const val HEAVY_FOLLOW_UP = 60.0
+
 /** A pivot "beats" the threat only when it wins the duel in this many hits or fewer. */
 const val BEATS_MAX_HITS = 3
 
-private const val AIR_BALLOON = "airballoon"
+internal const val AIR_BALLOON = "airballoon"
 private const val WIDE_GUARD = "wideguard"
 private const val SITRUS = "sitrusberry"
 /** Abilities that pull single-target moves of their type to the holder (and absorb them). */
@@ -138,7 +143,7 @@ internal class HitFacts(val mean: Double, val top: Double, val effectiveness: Do
  * thousands of teams from the same pool pays for each pair once. Thread-safe.
  */
 class SwitchInModel(val data: GameData, val doubles: Boolean) {
-    private data class HitKey(val att: TeamSlot, val def: TeamSlot, val move: String, val mode: Int)
+    private data class HitKey(val att: TeamSlot, val def: TeamSlot, val move: String, val mode: Int, val terrain: Terrain)
     private val hits = ConcurrentHashMap<HitKey, HitFacts>()
     private val duelCache = ConcurrentHashMap<Pair<TeamSlot, TeamSlot>, DuelResult>()
 
@@ -148,14 +153,17 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
      */
     fun report(team: List<Member>, threats: List<SwitchThreat>, duels: Boolean = true): SwitchInReport {
         val plan = speedPlan(team)
+        val terrain = switchTerrain(team)
         val cases = ArrayList<SwitchCase>()
         for (th in threats) {
-            for (atk in usable(th.attacks)) for (mem in team) caseOf(th, atk, mem, team, plan, duels)?.let(cases::add)
+            for (atk in usable(th.attacks)) for (mem in team) caseOf(th, atk, mem, team, plan, duels, terrain)?.let(cases::add)
         }
-        val total = cases.sumOf { it.threat.weight }
-        val coverage = if (total > 0) cases.sumOf { it.threat.weight * it.value } / total else 1.0
-        val beats = if (total > 0) cases.sumOf { if (it.pivotBeats != null) it.threat.weight else 0.0 } / total else 0.0
+        // By threat, not by case (coordinator 2026-12-27): a threat's value is the mean of its cases, so one move that 2HKOs five
+        // members counts once, then Σ weight × value / Σ weight over the threats that 2HKO someone.
         val groups = cases.groupBy { it.threat }
+        val total = groups.keys.sumOf { it.weight }
+        val coverage = if (total > 0) groups.entries.sumOf { (t, cs) -> t.weight * cs.sumOf { it.value } / cs.size } / total else 1.0
+        val beats = if (total > 0) groups.entries.sumOf { (t, cs) -> t.weight * cs.count { it.pivotBeats != null } / cs.size } / total else 0.0
         return SwitchInReport(cases, coverage, beats, groups.count { (_, cs) -> cs.all { it.covered } }, groups.size, synergies(team))
     }
 
@@ -165,10 +173,11 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
     /** Our spread moves that hit the partner, with what each partner takes (Doubles only). */
     fun synergies(team: List<Member>): List<SpreadSynergy> {
         if (!doubles) return emptyList()
+        val terrain = switchTerrain(team)
         return team.flatMap { user ->
             user.damaging.filter { it.target == "allAdjacent" }.map { move ->
                 SpreadSynergy(user, move, team.filter { it !== user }.map { p ->
-                    val h = hit(user, p, move, MODE_ALLY)
+                    val h = hit(user, p, move, MODE_ALLY, terrain)
                     val telepathy = p.ability == "telepathy"
                     val imm = if (telepathy) p.ability else h.immunity
                     SynergyPartner(p, imm, imm == AIR_BALLOON, if (imm != null) 0.0 else h.top)
@@ -177,29 +186,53 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
         }
     }
 
-    private fun usable(attacks: List<Move>) = attacks.filter { it.category != "Status" && it.power > 0 && it.id !in FIRST_TURN_MOVES && it.id !in NEEDS_FOE_ATTACK }
+    /** The attacks a switch-in is read against: [attacks] less first-turn moves and moves that fail on a switch-in (the score part's view). */
+    internal fun usableAttacks(attacks: List<Move>): List<Move> = usable(attacks)
 
-    private fun caseOf(th: SwitchThreat, atk: Move, mem: Member, team: List<Member>, plan: SpeedPlan, duels: Boolean): SwitchCase? {
-        val balloon = mem.slot.item == AIR_BALLOON && AbilityEffects.typeAfterAbility(th.member.ability, atk) == "Ground"
-        val h = hit(th.member, mem, atk, if (balloon) MODE_POPPED else MODE_FOE)
-        val uses = h.uses ?: return null
-        if (uses > 2) return null
-        val all = team.filter { it !== mem }.map { pivotOf(th, atk, it, plan, duels) }
-        val safe = all.filter { it.safety != SwitchSafety.UNSAFE }.sortedWith(PIVOT_ORDER)
-        val closest = if (safe.isEmpty()) all.minByOrNull { it.taken } else null
-        return SwitchCase(th, atk, mem, uses, h.accuracy, safe, closest, balloon, coversOf(th, atk, mem, team))
+    /** True when [th]'s [atk] 2HKOs or OHKOs [mem] (its own Air Balloon read as popped against Ground), as [report] reads a case. */
+    internal fun threatens(th: Member, atk: Move, mem: Member, terrain: Terrain = Terrain.NONE): Boolean {
+        val balloon = mem.slot.item == AIR_BALLOON && AbilityEffects.typeAfterAbility(th.ability, atk) == "Ground"
+        val uses = hit(th, mem, atk, if (balloon) MODE_POPPED else MODE_FOE, terrain).uses ?: return false
+        return uses <= 2
     }
 
-    private fun pivotOf(th: SwitchThreat, atk: Move, p: Member, plan: SpeedPlan, withDuel: Boolean): Pivot {
-        val h = hit(th.member, p, atk)
+    /** [p] switching into [th]'s [atk]: [SwitchSafety] as [report] reads it, without the duel. */
+    internal fun safety(th: SwitchThreat, atk: Move, p: Member, terrain: Terrain = Terrain.NONE): SwitchSafety =
+        pivotOf(th, atk, p, SpeedPlan.NONE, withDuel = false, terrain).safety
+
+    /** True when [r] (not the target) covers [th]'s single-target [atk] by redirection, as [report] reads a cover. */
+    internal fun redirects(th: Member, atk: Move, r: Member, terrain: Terrain = Terrain.NONE): Boolean {
+        if (!doubles || atk.target !in SINGLE_TARGETS || ignoresRedirection(atk, th.ability)) return false
+        val type = AbilityEffects.typeAfterAbility(th.ability, atk)
+        if (TYPE_REDIRECTORS[r.ability] == type) return true
+        val rm = r.moves.firstOrNull { it.id in REDIRECT_MOVES } ?: return false
+        return redirectMiss(rm, th.types, th.ability, th.slot.item) == null && hit(th, r, atk, MODE_FOE, terrain).mean < 100.0
+    }
+
+    private fun usable(attacks: List<Move>) = attacks.filter { it.category != "Status" && it.power > 0 && it.id !in FIRST_TURN_MOVES && it.id !in NEEDS_FOE_ATTACK }
+
+    private fun caseOf(th: SwitchThreat, atk: Move, mem: Member, team: List<Member>, plan: SpeedPlan, duels: Boolean, terrain: Terrain): SwitchCase? {
+        val balloon = mem.slot.item == AIR_BALLOON && AbilityEffects.typeAfterAbility(th.member.ability, atk) == "Ground"
+        val h = hit(th.member, mem, atk, if (balloon) MODE_POPPED else MODE_FOE, terrain)
+        val uses = h.uses ?: return null
+        if (uses > 2) return null
+        val all = team.filter { it !== mem }.map { pivotOf(th, atk, it, plan, duels, terrain) }
+        val safe = all.filter { it.safety != SwitchSafety.UNSAFE }.sortedWith(PIVOT_ORDER)
+        val closest = if (safe.isEmpty()) all.minByOrNull { it.taken } else null
+        return SwitchCase(th, atk, mem, uses, h.accuracy, safe, closest, balloon, coversOf(th, atk, mem, team, terrain))
+    }
+
+    private fun pivotOf(th: SwitchThreat, atk: Move, p: Member, plan: SpeedPlan, withDuel: Boolean, terrain: Terrain): Pivot {
+        val h = hit(th.member, p, atk, MODE_FOE, terrain)
         val once = h.immunity == AIR_BALLOON
         var left = 100.0 - h.top
         if (h.top > 0 && left < 50 && p.slot.item == SITRUS) left += 25
-        val follow = usableNext(th.attacks).map { it to hit(th.member, p, it) }.maxByOrNull { it.second.mean }
+        val follow = usableNext(th.attacks).map { it to hit(th.member, p, it, MODE_FOE, terrain) }.maxByOrNull { it.second.mean }
             ?.let { (mv, f) -> FollowUp(mv, f.mean, f.mean >= left, f.accuracy) }
         val safety = when {
             h.top > SAFE_SWITCH_TAKEN -> SwitchSafety.UNSAFE
-            once || follow?.kos == true -> SwitchSafety.ONCE
+            // A follow-up that takes most of what is left (Wave Crash 89% after an immune switch) leaves it safe for one turn only.
+            once || follow?.kos == true || (follow?.percent ?: 0.0) >= HEAVY_FOLLOW_UP -> SwitchSafety.ONCE
             else -> SwitchSafety.SAFE
         }
         val beats = if (safety == SwitchSafety.UNSAFE || !withDuel) null else {
@@ -219,7 +252,7 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
     /** Next turn the threat can use any of its attacks but Fake Out (first turn out only); Sucker Punch works on an attacking pivot. */
     private fun usableNext(attacks: List<Move>) = attacks.filter { it.category != "Status" && it.power > 0 && it.id !in FIRST_TURN_MOVES }
 
-    private fun coversOf(th: SwitchThreat, atk: Move, mem: Member, team: List<Member>): List<SwitchCover> {
+    private fun coversOf(th: SwitchThreat, atk: Move, mem: Member, team: List<Member>, terrain: Terrain): List<SwitchCover> {
         if (!doubles) return emptyList()
         if (atk.target in SPREAD_TARGETS) {
             return team.mapNotNull { m -> m.moves.firstOrNull { it.id == WIDE_GUARD }?.let { SwitchCover(CoverKind.WIDE_GUARD, m, it, 0.0) } }
@@ -231,7 +264,7 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
             buildList {
                 r.moves.firstOrNull { it.id in REDIRECT_MOVES }?.let { rm ->
                     if (redirectMiss(rm, foe.types, foe.ability, foe.slot.item) == null) {
-                        val t = hit(foe, r, atk)
+                        val t = hit(foe, r, atk, MODE_FOE, terrain)
                         if (t.mean < 100.0) add(SwitchCover(CoverKind.REDIRECT, r, rm, t.top))
                     }
                 }
@@ -241,13 +274,13 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
     }
 
     /** [att]'s [move] into [def], from the cache. */
-    internal fun hit(att: Member, def: Member, move: Move, mode: Int = MODE_FOE): HitFacts =
-        hits.getOrPut(HitKey(att.slot, def.slot, move.id, mode)) { computeHit(att, def, move, mode) }
+    internal fun hit(att: Member, def: Member, move: Move, mode: Int = MODE_FOE, terrain: Terrain = Terrain.NONE): HitFacts =
+        hits.getOrPut(HitKey(att.slot, def.slot, move.id, mode, terrain)) { computeHit(att, def, move, mode, terrain) }
 
-    private fun computeHit(att: Member, def: Member, move: Move, mode: Int): HitFacts {
+    private fun computeHit(att: Member, def: Member, move: Move, mode: Int, terrain: Terrain): HitFacts {
         val defender = if (mode == MODE_POPPED) def.defender.copy(item = null) else def.defender
         val attacker = if (mode != MODE_ALLY && def.ability == INTIMIDATE) att.attackerIntimidated else att.attacker
-        val field = Field(doubles = doubles, weather = duelWeather(att, def))
+        val field = Field(doubles = doubles, weather = duelWeather(att, def), terrain = terrain)
         val d = calcMoveDamage(attacker, defender, move, field, data.typeChart)
         val acc = hitChance(move, att.ability)
         if (d.effectiveness == 0.0) {
@@ -273,6 +306,14 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
     }
 }
 
+/**
+ * The terrain [team] sets that changes switch-ins (coordinator 2026-12-27): Grassy Terrain (Grassy Surge) halves Earthquake and Bulldoze,
+ * Psychic Terrain (Psychic Surge) stops priority moves into grounded members. The calc reads both from the field; other terrains and
+ * the duels behind "beats it" are left as they are.
+ */
+fun switchTerrain(team: List<Member>): Terrain =
+    team.firstNotNullOfOrNull { m -> TERRAIN_SETTERS[m.ability]?.takeIf { it == Terrain.GRASSY || it == Terrain.PSYCHIC } } ?: Terrain.NONE
+
 /** [team]'s switch-ins against [threats], with a fresh model (no cache kept). */
 fun switchIns(data: GameData, doubles: Boolean, team: List<Member>, threats: List<SwitchThreat>): SwitchInReport =
     SwitchInModel(data, doubles).report(team, threats)
@@ -284,9 +325,9 @@ fun liveAttacks(b: DefaultTeamBrain, th: Member): List<Move> = th.damaging.filte
 fun switchRankWeight(k: Int, n: Int): Double = if (n <= 1) 1.0 else 1.0 - 0.5 * k / (n - 1)
 
 /** The brain's top [top] threats (up to 50) with their live attacks and [weights] (by threat order), else [switchRankWeight]. */
-fun switchThreats(b: DefaultTeamBrain, top: Int = SWITCH_THREATS, weights: List<Double>? = null): List<SwitchThreat> {
+fun switchThreats(b: DefaultTeamBrain, top: Int = b.threats.size, weights: List<Double>? = null): List<SwitchThreat> {
     val ms = topThreats(b, top)
-    return ms.mapIndexed { k, m -> SwitchThreat(m, weights?.getOrNull(k) ?: switchRankWeight(k, ms.size), liveAttacks(b, m)) }
+    return ms.mapIndexed { k, m -> SwitchThreat(m, weights?.getOrNull(k) ?: threatWeight(k), liveAttacks(b, m)) }
 }
 
 private val models = WeakHashMap<DefaultTeamBrain, SwitchInModel>()
@@ -295,5 +336,5 @@ private val models = WeakHashMap<DefaultTeamBrain, SwitchInModel>()
 fun switchInModel(b: DefaultTeamBrain): SwitchInModel = synchronized(models) { models.getOrPut(b) { SwitchInModel(b.data, b.doubles) } }
 
 /** [team]'s switch-ins against [b]'s top [top] threats, on [b]'s cached model. */
-fun switchIns(b: DefaultTeamBrain, team: List<TeamSlot>, top: Int = SWITCH_THREATS, weights: List<Double>? = null, duels: Boolean = true): SwitchInReport =
+fun switchIns(b: DefaultTeamBrain, team: List<TeamSlot>, top: Int = b.threats.size, weights: List<Double>? = null, duels: Boolean = true): SwitchInReport =
     switchInModel(b).report(b.membersOf(team), switchThreats(b, top, weights), duels)
