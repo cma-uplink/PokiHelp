@@ -5,9 +5,12 @@ package app.pokihelp.core.domain.brain
  * Meta threats, Top teams, Disruption, Turn-1 support and Intimidate read the top threats; together with the meta-weighted type
  * balance they are about two thirds of a Doubles score. Each column sums to 100; Mega Evolution is a penalty only; Redirection
  * counts inside Turn-1 support. Top teams needs real meta teams; with none its points go to the rest, as Meta threats' do with no threats.
+ * Switch-ins (pivot spec 2, 2026-12-27) took a third of the type-balance weight (swept on ScoreCalibrationTest at Top 10, 20 and 50): a weak spot that a teammate switches into safely is no
+ * hole. Without the switch-in model (a stub brain) its points go back to Type balance.
  */
 private val PART_MAX: Map<Part, Pair<Double, Double>> = mapOf(
-    Part.THREATS to (26.0 to 32.0), Part.META_TEAMS to (10.0 to 0.0), Part.SPEED_CONTROL to (8.0 to 6.0), Part.TYPE_BALANCE to (12.0 to 16.0),
+    Part.THREATS to (26.0 to 32.0), Part.META_TEAMS to (10.0 to 0.0), Part.SPEED_CONTROL to (8.0 to 6.0), Part.TYPE_BALANCE to (8.0 to 11.0),
+    Part.SWITCH_INS to (4.0 to 5.0),
     Part.COVERAGE to (5.0 to 14.0), Part.POWER to (5.0 to 20.0), Part.DISRUPTION to (12.0 to 2.0), Part.FAKE_OUT to (4.0 to 0.0),
     Part.INTIMIDATE to (5.0 to 2.0), Part.REDIRECTION to (0.0 to 0.0), Part.PROTECT to (3.0 to 2.0), Part.SPREAD to (2.0 to 0.0),
     Part.FIELD to (4.0 to 4.0), Part.WIN_CONDITION to (4.0 to 2.0), Part.MEGA to (0.0 to 0.0),
@@ -17,8 +20,14 @@ private val PART_MAX: Map<Part, Pair<Double, Double>> = mapOf(
  * A part's maximum. With no scored threats, Meta threats and Top teams are 0; with no meta teams, Top teams is 0; the parts left
  * scale up to fill 100.
  */
-fun partMax(part: Part, doubles: Boolean, hasThreats: Boolean, hasTeams: Boolean = hasThreats): Double {
-    fun raw(p: Part) = PART_MAX.getValue(p).let { if (doubles) it.first else it.second }
+fun partMax(part: Part, doubles: Boolean, hasThreats: Boolean, hasTeams: Boolean = hasThreats, hasSwitches: Boolean = hasThreats): Double {
+    fun base(p: Part) = PART_MAX.getValue(p).let { if (doubles) it.first else it.second }
+    fun raw(p: Part) = when {
+        hasSwitches -> base(p)
+        p == Part.SWITCH_INS -> 0.0
+        p == Part.TYPE_BALANCE -> base(p) + base(Part.SWITCH_INS)
+        else -> base(p)
+    }
     val off = buildSet {
         if (!hasThreats) { add(Part.THREATS); add(Part.META_TEAMS) }
         if (!hasTeams) add(Part.META_TEAMS)
@@ -52,5 +61,24 @@ const val THREAT_WEIGHT_HALF_LIFE = 12.0
  */
 fun threatWeight(k: Int): Double = Math.pow(0.5, k / THREAT_WEIGHT_HALF_LIFE)
 
-/** Grade for a full team; null below six members. */
-fun gradeOf(total: Double, filled: Int): Grade? = if (filled < 6) null else Grade.entries.first { total >= it.min }
+/**
+ * The Top teams match value (0..1) an S team needs: the median of the bundled Reg M-D top-4 tournament teams against the twelve meta
+ * teams (0.842 on 2026-12-27; random top-60 usage teams 0.735). With it S means "does at least as well as a real top team".
+ */
+const val S_META_PROOF = 0.84
+
+/**
+ * The one grade function (coordinator 2026-12-27: every surface shows the grade the Summary shows): null below six members, else the
+ * band of [total]; an S needs [metaProof] (the Top teams part's points / max) of at least [S_META_PROOF], else it stops at A. Null
+ * [metaProof]: the score has no Top teams part (Singles, no meta teams), so the bands alone decide. Screens never call this with a
+ * total alone: they show [TeamScore.grade], or a grade the brain worked out for the team they show.
+ */
+fun gradeOf(total: Double, filled: Int, metaProof: Double?): Grade? {
+    if (filled < 6) return null
+    val g = Grade.entries.first { total >= it.min }
+    return if (g == Grade.S && metaProof != null && metaProof < S_META_PROOF) Grade.A else g
+}
+
+/** [gradeOf] for a score's own parts: its Top teams part gives the meta-proof value. */
+fun gradeOf(total: Double, filled: Int, parts: List<PartScore>): Grade? =
+    gradeOf(total, filled, parts.firstOrNull { it.part == Part.META_TEAMS && it.max > 0 }?.let { it.points / it.max })

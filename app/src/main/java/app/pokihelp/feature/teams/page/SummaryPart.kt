@@ -15,6 +15,8 @@ import kotlinx.coroutines.CancellationException
 data class SummaryPart(
     val score: TeamScore?, val jobs: List<Job>, val todo: List<Todo>, val brainPending: Boolean = false, val threats: BrainThreats? = null,
     val plans: List<WinPlan> = emptyList(), val pilot: PilotLevel? = null,
+    /** The Switch-ins row (pivot spec 4): the score's own switch-in cases; null without the real brain or a filled member. */
+    val switchIns: app.pokihelp.core.domain.brain.SwitchInReport? = null,
 )
 
 fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
@@ -30,7 +32,16 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     } catch (e: Exception) {
         null // the grade is unavailable; what the team brings and what is left still show
     }
-    return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource(), plans, pilot)
+    val switchIns = (input.brain as? app.pokihelp.core.domain.brain.DefaultTeamBrain)?.let { b ->
+        try {
+            b.membersOf(input.slots).takeIf { it.isNotEmpty() }?.let { b.switches.report(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+    return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource(), plans, pilot, switchIns)
 }
 
 /** One tab in a word and a sentence; [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */

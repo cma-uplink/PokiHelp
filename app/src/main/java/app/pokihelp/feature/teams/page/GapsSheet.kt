@@ -64,7 +64,8 @@ import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.core.domain.brain.FixKind
-import app.pokihelp.core.domain.brain.gradeOf
+import app.pokihelp.core.domain.brain.Grade
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
@@ -186,13 +187,15 @@ internal fun applySpoken(fix: GapFix): String = "Apply: ${fix.line}, ${fixGain(f
 /** A fix's score as the row shows it (B30): the team score after it with its unit, "→ 92 pts", in place of a unitless "+0.8". */
 internal fun newScoreText(before: Double, fix: GapFix): String = "→ ${(before + fix.gain).roundToInt()} pts"
 
-/** The expanded row's before and after: "Score 88 → 92 · Grade A → S" (the grade only for a full team, and only when it changes). */
-internal fun beforeAfter(before: Double, fix: GapFix, filled: Int): String {
+/**
+ * The expanded row's before and after: "Score 88 → 92 · Grade A → S" (the grade only for a full team, and only when it changes). The
+ * letters are the brain's grades for the two teams ([GapReport.beforeGrade], [GapFix.grade]), so they match the Summary.
+ */
+internal fun beforeAfter(before: Double, fix: GapFix, filled: Int, was: Grade?): String {
     val after = before + fix.gain
     val score = "Score ${before.roundToInt()} → ${after.roundToInt()}"
-    val was = gradeOf(before, filled)
-    val now = gradeOf(after, filled)
-    return if (was == null || now == null || was == now) score else "$score · Grade ${was.label} → ${now.label}"
+    val now = fix.grade
+    return if (filled < TEAM_SIZE || was == null || now == null || was == now) score else "$score · Grade ${was.label} → ${now.label}"
 }
 
 /**
@@ -400,7 +403,7 @@ private fun FixRow(fix: GapFix, gap: TeamGap, data: GameData, slots: List<TeamSl
         }
         also?.let { Text(it, style = t.body, color = muted) }
         if (open) Column(Modifier.fillMaxWidth().padding(start = Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(beforeAfter(context.report.before, fix, context.filled), style = t.body)
+            Text(beforeAfter(context.report.before, fix, context.filled, context.report.beforeGrade), style = t.body)
             shownWhy(fix)?.let { Text(it, style = t.body, color = muted) }
         }
     }

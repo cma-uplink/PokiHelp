@@ -100,11 +100,12 @@ internal fun FitPreviewSheet(preview: FitPreview, data: GameData, title: String,
     val chosen = preview.slots - off
     val next = remember(preview, chosen) { preview.team(chosen) }
     val clash = remember(next) { improveClash(data, next, preview.original) }
-    val after by produceState(preview.after, preview, chosen) {
+    // The total and the brain's own grade for the ticked changes (the Summary's letter, S gate included).
+    val after by produceState(preview.after to preview.afterGrade, preview, chosen) {
         value = when {
-            chosen.size == preview.slots.size -> preview.after
-            chosen.isEmpty() || brain == null -> preview.before
-            else -> withContext(Dispatchers.Default) { brain.score(next).total }
+            chosen.size == preview.slots.size -> preview.after to preview.afterGrade
+            chosen.isEmpty() || brain == null -> preview.before to preview.beforeGrade
+            else -> withContext(Dispatchers.Default) { brain.score(next).let { it.total to it.grade } }
         }
     }
     val t = MaterialTheme.pokiType
@@ -115,7 +116,7 @@ internal fun FitPreviewSheet(preview: FitPreview, data: GameData, title: String,
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                OneLineText(fitScoreLine(preview.before, after, preview.filled), Modifier.fillMaxWidth().semantics { heading() }, style = t.cardTitle.copy(fontFeatureSettings = "tnum"))
+                OneLineText(fitScoreLine(preview.before, after.first, preview.filled, preview.beforeGrade, after.second), Modifier.fillMaxWidth().semantics { heading() }, style = t.cardTitle.copy(fontFeatureSettings = "tnum"))
                 if (preview.fixes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     StatusGlyph(StatusTone.GOOD)
                     OneLineText(preview.fixes.joinToString(" · "), Modifier.weight(1f), style = t.body)

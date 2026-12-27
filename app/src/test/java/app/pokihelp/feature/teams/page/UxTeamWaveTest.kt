@@ -7,6 +7,7 @@ import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.ChangeKind
 import app.pokihelp.core.domain.brain.FixKind
 import app.pokihelp.core.domain.brain.GapFix
+import app.pokihelp.core.domain.brain.Grade
 import app.pokihelp.core.domain.brain.GapReport
 import app.pokihelp.core.domain.brain.GapStage
 import app.pokihelp.core.domain.brain.TeamGap
@@ -133,8 +134,8 @@ class UxTeamWaveTest {
         assertTrue(page.contains("Routes.bestSix(id)") && page.contains("Routes.bestSix()"))
     }
 
-    private fun fix(line: String, gain: Double, why: String = "", kind: FixKind = FixKind.SWAP) =
-        GapFix(kind, line, why, gain, Change(0, ChangeKind.SWAP, "A", "A", "B", why) { it })
+    private fun fix(line: String, gain: Double, why: String = "", kind: FixKind = FixKind.SWAP, grade: Grade? = null) =
+        GapFix(kind, line, why, gain, Change(0, ChangeKind.SWAP, "A", "A", "B", why) { it }, grade = grade)
 
     // B30 + A8: Check gaps.
     @Test fun checkGapsSortsByGainAndNamesTheBestFix() {
@@ -164,9 +165,9 @@ class UxTeamWaveTest {
         assertNull(alsoFixesLine(alsoFixes(raichu, report, report.gaps[0])))
         assertEquals("→ 101 pts", newScoreText(report.before, tinkaton))
         assertEquals("→ 92 pts", newScoreText(88.4, fix("x", 3.7)))
-        assertEquals("Score 72 → 78 · Grade B → A", beforeAfter(72.0, fix("x", 6.0), 6))
-        assertEquals("Score 72 → 78", beforeAfter(72.0, fix("x", 6.0), 5)) // no grade before six
-        assertEquals("Score 90 → 92", beforeAfter(90.0, fix("x", 2.0), 6)) // same grade: not repeated
+        assertEquals("Score 72 → 78 · Grade B → A", beforeAfter(72.0, fix("x", 6.0, grade = Grade.A), 6, Grade.B))
+        assertEquals("Score 72 → 78", beforeAfter(72.0, fix("x", 6.0), 5, null)) // no grade before six
+        assertEquals("Score 90 → 92", beforeAfter(90.0, fix("x", 2.0, grade = Grade.S), 6, Grade.S)) // same grade: not repeated
         assertNull(shownWhy(tinkaton)) // only restates the gap's title
         assertEquals("Dragon: 3\u00A0weak now (was 4)", shownWhy(mime))
         assertEquals("Raichu", gapShortName(TeamGap("threat:raichu", "No answer to Raichu", 1.0, emptyList())))

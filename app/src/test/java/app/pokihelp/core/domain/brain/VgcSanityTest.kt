@@ -8,7 +8,13 @@ import app.pokihelp.feature.teams.battleSpecies
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
 import org.junit.Test
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
+import app.pokihelp.core.domain.brain.BrainFixtures.mon
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.data.Stats
 
 /**
  * VGC sanity (owner 2026-12-26 "u dont know why u doing"): Improve team on four archetypes (the owner's Trick Room team, a Sun hyper
@@ -86,7 +92,20 @@ open class VgcSanityTest {
                 if (hitChance(mv, next[c.slot].ability) < 1.0 && Regex("""with ${Regex.escape(mv.name)}\b""").containsMatchIn(line))
                     assertTrue("$label: ${mv.name} can miss: $line", "${mv.name} (" in line && "% to hit)" in line)
             }
-            for (line in lines - costs.toSet() - lines.filter { it.startsWith("Trades Mega") || it.startsWith("Keeps ") }.toSet()) {
+            // An option (not kept by the search) is noise unless it answers a named top-10 threat or adds +1.0 (coordinator 2026-12-27).
+            if (base !== team) assertTrue("$label: option ${c.to} (${"%+.1f".format(c.gain)}) names a top-$TOP_FIX threat or gains $OPTION_MIN: ${c.reason}",
+                c.gain >= OPTION_MIN || (lines - costs.toSet()).any { l -> b.threats.take(TOP_FIX).any { Regex("""\b${Regex.escape(it.name)}\b""").containsMatchIn(l) } })
+            // Dropping the only priority blocker on a team with a speed setter is a stated cost, and it needs a strong case.
+            if (guardLossNote(base, c.slot, next[c.slot], b::member) != null) {
+                assertTrue("$label: ${c.to} gives up the only priority blocker unstated: ${c.reason}", lines.any { it.startsWith("Gives up ") })
+                assertTrue("$label: ${c.to} gives up the only priority blocker for ${"%+.1f".format(c.gain)}", c.gain >= MEGA_TRADE_MIN)
+            }
+            // An Iron Ball on a Flying type or Levitate user grounds it: offered only on a Trick Room team, with its plan stated.
+            if (next[c.slot].item == IRON_BALL && inc.airborne) {
+                assertTrue("$label: ${inc.name}'s Iron Ball on a team without Trick Room", trNextTeam(b, next))
+                assertTrue("$label: ${inc.name}'s Iron Ball states its plan: ${c.reason}", lines.any { it.startsWith("Iron Ball plan: Speed ") && "grounded" in it })
+            }
+            for (line in lines - costs.toSet() - lines.filter { it.startsWith("Trades Mega") || it.startsWith("Keeps ") || it.startsWith("Iron Ball plan:") || it.startsWith("Gives up ") }.toSet()) {
                 val foes = b.threats.filter { it.name in line }
                 assertTrue("$label: names a foe: $line", foes.isNotEmpty())
                 assertTrue("$label: a calc fact: $line", calcWords.any { it in line })
@@ -106,6 +125,64 @@ open class VgcSanityTest {
         checkDisruption(label, b, team)
         checkDisruption(label, b, end)
         return r
+    }
+
+    private fun trNextTeam(b: DefaultTeamBrain, team: List<TeamSlot>) = b.membersOf(team).any { Role.TRICK_ROOM in it.roles }
+
+    /**
+     * Best 6 and Build around pick reasons are battle terms (coordinator 2026-12-27): each pick states its job, every other line is a
+     * count of real duels, a duel against a named top-N foe with a calc word, or where players use it; never a type count or a
+     * checklist item ("Ground: 3 weak now", "Adds Intimidate", "Fixes: only one spread move").
+     */
+    @Test fun bestSixReasonsAreBattleTerms() {
+        for (anchor in listOf(null, "meganiummega", "farigiraf", "whimsicott", "pelipper")) {
+            val best = brain.bestSix(BestSixOptions(ownedOnly = false, anchor = anchor))
+            println("== Best 6 ${anchor ?: "(none)"}: ${best.slots.map { it.speciesId }} ${"%.1f".format(best.score.total)} ${best.score.grade}")
+            for (p in best.members) {
+                val all = p.reasons + p.anchorReasons
+                val name = p.candidate.slot.speciesId
+                all.forEach { println("   $name: ${it.text}") }
+                assertTrue("$name states its job: $all", all.any { it.text.startsWith("Job: ") })
+                for (r in all) {
+                    assertFalse("$name: a type count or checklist item: ${r.text}", isChecklistReason(r.text))
+                    // A switch-in claim names the attack, the % taken or the immunity, and the follow-up risk (pivot spec rules).
+                    if (r.text.startsWith("Switches into ")) {
+                        val m = Regex("""^Switches into (.+)'s (.+?)( \(\d+% to hit\))? for (.+?): (.+)$""").find(r.text)
+                        assertTrue("$name: switch-in line shape: ${r.text}", m != null)
+                        val (foe, move) = m!!.groupValues[1] to m.groupValues[2]
+                        val th = brain.threats.firstOrNull { it.name == foe }
+                        assertTrue("$name: a top-$topN foe: ${r.text}", th != null)
+                        assertTrue("$name: $move is a live attack of $foe: ${r.text}", th!!.damaging.any { it.name == move && liveMove(brain, th, it.id) })
+                        val rest = m.groupValues[5]
+                        assertTrue("$name: the % or the immunity: ${r.text}", Regex("""^takes \d+%""").containsMatchIn(rest) || rest.startsWith("immune"))
+                        assertTrue("$name: the follow-up risk: ${r.text}", ", then " in rest || "safe once" in rest || "none of its attacks hurt it" in rest)
+                    }
+                    if (r.text.startsWith("Beats their ")) {
+                        assertTrue("$name names a top-$topN foe: ${r.text}", brain.threats.any { r.text.startsWith("Beats their ${it.name}:") })
+                        assertTrue("$name: a calc fact: ${r.text}", calcWords.any { it in r.text })
+                    }
+                }
+            }
+        }
+    }
+
+    /** A grounded Iron Ball needs Trick Room and a real gain in move order there; the plan line says both. */
+    @Test fun aGroundedIronBallNeedsItsPlan() {
+        val team = OptimizeFixtures.ownerTeam
+        val clawitzer = team.indexOfFirst { it.speciesId == "clawitzer" }
+        fun ballSalamence(on: List<TeamSlot>) = on.toMutableList().also { it[clawitzer] = BrainFixtures.mon("salamence", "dracometeor", "flamethrower", "hurricane", "protect", item = IRON_BALL) }
+        val withBall = ballSalamence(team)
+        val plan = groundedBallPlan(brain, team, withBall, clawitzer)
+        // With Trick Room the plan names the Speed, the move order gained against the top N, and the grounding.
+        val m = Regex("""^Iron Ball plan: Speed (\d+) under Trick Room moves before (\d+) of the top (\d+) \(was (\d+)\); it is grounded, so Ground moves hit it$""").find(plan!!)
+        assertTrue("plan line: $plan", m != null)
+        assertTrue("a real gain in move order: $plan", m!!.groupValues[2].toInt() > m.groupValues[4].toInt())
+        // No Trick Room on the team: no plan either.
+        val noTr = withBall.map { s -> s.copy(moves = s.moves.map { if (it == "trickroom") "protect" else it }) }
+        assertEquals(NO_PLAN, groundedBallPlan(brain, team, noTr, clawitzer))
+        // A grounded holder (not Flying, no Levitate) needs no plan line.
+        val grounded = team.toMutableList().also { it[clawitzer] = it[clawitzer].copy(item = IRON_BALL) }
+        assertEquals(null, groundedBallPlan(brain, team, grounded, clawitzer))
     }
 
     /** Each disruption tool claims only its own move's effect: Haze or Clear Smog never stops Tailwind or Trick Room, Fake Out never a boost. */
@@ -412,9 +489,200 @@ open class VgcSanityTest {
             }
         }
     }
+
+    // ---- Switch-in rules (moved from SwitchInsTest, coordinator 2026-12-27): who can come in on a foe's real attack aimed at a
+    // teammate, what it takes (immunities, absorbs, Air Balloon once, resists), whether the next attack then KOs it ("safe once"), the
+    // Doubles covers (Wide Guard, redirection), our own spread Ground moves over floating partners, and the team's terrain.
+
+    private val swMax = Stats(32, 32, 0, 32, 0, 0)
+
+    private fun swM(slot: TeamSlot) = memberFacts(data, slot)!!
+    private fun swThreat(slot: TeamSlot, weight: Double = 1.0): SwitchThreat { val t = swM(slot); return SwitchThreat(t, weight, t.damaging) }
+    private fun swReport(team: List<TeamSlot>, vararg threats: SwitchThreat) = switchIns(data, true, team.map(::swM), threats.toList())
+    private fun swCase(r: SwitchInReport, attack: String, threatened: String) = r.cases.single { it.attack.id == attack && it.threatened.id == threatened }
+    private fun swPivot(c: SwitchCase, id: String) = c.pivots.single { it.member.id == id }
+
+    private val swTorkoal = mon("torkoal", "heatwave", "eruption", "earthpower", "protect", item = "charcoal", nature = Nature.MODEST, sp = swMax, ability = "drought")
+    private val swGarchomp = mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect", item = "lifeorb", nature = Nature.JOLLY, sp = swMax, ability = "roughskin")
+    private val swMeganium = mon("meganium", "solarbeam", "dazzlinggleam", "protect", nature = Nature.MODEST, sp = swMax, ability = "overgrow")
+    private val swHeatran = mon("heatran", "heatwave", "earthpower", "flashcannon", "protect", nature = Nature.MODEST, sp = swMax, ability = "flashfire")
+    private val swBalloonTran = swHeatran.copy(item = "airballoon")
+    private val swRotom = mon("rotomwash", "hydropump", "thunderbolt", "protect", nature = Nature.MODEST, sp = swMax, ability = "levitate")
+    private val swClawitzer = mon("clawitzer", "waterpulse", "aurasphere", "darkpulse", "protect", item = "airballoon", nature = Nature.MODEST, sp = swMax, ability = "megalauncher")
+
+    @Test fun switchIn_flashFireIsImmuneToFire() {
+        val c = swCase(swReport(listOf(swMeganium, swHeatran), swThreat(swTorkoal)), "heatwave", "meganium")
+        val p = swPivot(c, "heatran")
+        assertEquals("flashfire", p.immunity)
+        assertEquals(0.0, p.taken, 0.0)
+        assertTrue(switchCaseLine(data, c), switchCaseLine(data, c).contains("immune (Flash Fire"))
+    }
+
+    @Test fun switchIn_levitateFloatsOverGroundAndStaysSafe() {
+        val c = swCase(swReport(listOf(swHeatran, swRotom), swThreat(swGarchomp)), "earthquake", "heatran")
+        val p = swPivot(c, "rotomwash")
+        assertEquals("levitate", p.immunity)
+        assertFalse(p.once)
+        assertEquals(SwitchSafety.SAFE, p.safety)
+    }
+
+    @Test fun switchIn_airBalloonFloatsOverGroundOnlyOnce() {
+        val c = swCase(swReport(listOf(swHeatran, swClawitzer), swThreat(swGarchomp)), "earthquake", "heatran")
+        val p = swPivot(c, "clawitzer")
+        assertEquals("airballoon", p.immunity)
+        assertTrue(p.once)
+        assertEquals(SwitchSafety.ONCE, p.safety)
+        assertTrue(switchCaseLine(data, c), switchCaseLine(data, c).contains("Clawitzer immune once (Air Balloon"))
+    }
+
+    @Test fun switchIn_ownAirBalloonIsReadAsImmuneOnce() {
+        val c = swCase(swReport(listOf(swBalloonTran, swMeganium), swThreat(swGarchomp)), "earthquake", "heatran")
+        assertTrue(c.selfBalloon)
+        assertTrue(switchCaseLine(data, c), switchCaseLine(data, c).contains("Air Balloon Heatran: immune once"))
+    }
+
+    @Test fun switchIn_waterAbsorbAndStormDrainSoakWater() {
+        val bascu = mon("basculegion", "wavecrash", "lastrespects", "aquajet", "protect", item = "mysticwater", nature = Nature.ADAMANT, sp = swMax, ability = "adaptability")
+        val vaporeon = mon("vaporeon", "scald", "icebeam", "protect", nature = Nature.BOLD, sp = Stats(32, 0, 32, 0, 0, 0), ability = "waterabsorb")
+        val tatsugiri = mon("tatsugiri", "dracometeor", "muddywater", "protect", nature = Nature.MODEST, sp = swMax, ability = "stormdrain")
+        val c = swCase(swReport(listOf(swHeatran, vaporeon, tatsugiri), swThreat(bascu)), "wavecrash", "heatran")
+        assertEquals("waterabsorb", swPivot(c, "vaporeon").immunity)
+        assertEquals("stormdrain", swPivot(c, "tatsugiri").immunity)
+        // Storm Drain also pulls a single-target Water move away from its partner.
+        assertTrue(c.covers.any { it.kind == CoverKind.ABILITY_REDIRECT && it.member.id == "tatsugiri" })
+    }
+
+    @Test fun switchIn_doubleResistTakesAQuarter() {
+        val rillaboom = mon("rillaboom", "woodhammer", "grassyglide", "highhorsepower", "fakeout", item = "miracleseed", nature = Nature.ADAMANT, sp = swMax, ability = "grassysurge")
+        val swampert = mon("swampert", "waterfall", "highhorsepower", "icywind", "protect", nature = Nature.ADAMANT, sp = swMax, ability = "torrent")
+        val c = swCase(swReport(listOf(swampert, swHeatran), swThreat(rillaboom)), "woodhammer", "swampert")
+        val p = swPivot(c, "heatran")
+        assertEquals(0.25, p.effectiveness, 0.0)
+        assertTrue("took ${p.taken}", p.taken < 25.0)
+    }
+
+    @Test fun switchIn_followUpThatKosFlipsSafeToSafeOnce() {
+        val specsTran = mon("heatran", "heatwave", "earthpower", "flashcannon", "protect", item = "choicespecs", nature = Nature.MODEST, sp = swMax, ability = "flashfire")
+        val c = swCase(swReport(listOf(swMeganium, swHeatran), swThreat(specsTran)), "heatwave", "meganium")
+        val p = swPivot(c, "heatran")
+        assertEquals("flashfire", p.immunity)
+        assertEquals(SwitchSafety.ONCE, p.safety)
+        assertEquals("earthpower", p.followUp?.move?.id)
+        assertTrue(p.followUp!!.kos)
+        val line = switchCaseLine(data, c)
+        assertTrue(line, line.contains("safe once") && line.contains("Earth Power"))
+    }
+
+    @Test fun switchIn_ownSpreadGroundMoveCountsFloatingPartners() {
+        val swampert = mon("swampert", "earthquake", "waterfall", "icywind", "protect", nature = Nature.ADAMANT, sp = swMax, ability = "torrent")
+        val talonflame = mon("talonflame", "bravebird", "tailwind", "protect", nature = Nature.JOLLY, sp = swMax, ability = "galewings")
+        val r = swReport(listOf(swampert, swBalloonTran, talonflame, swMeganium))
+        val s = r.synergies.single { it.user.id == "swampert" && it.move.id == "earthquake" }
+        val tran = s.partners.single { it.member.id == "heatran" }
+        assertEquals("airballoon", tran.immunity)
+        assertTrue(tran.once)
+        assertEquals("Flying", s.partners.single { it.member.id == "talonflame" }.immunity)
+        assertNull(s.partners.single { it.member.id == "meganium" }.immunity)
+        val line = spreadSynergyLine(data, s)
+        assertTrue(line, line.contains("Earthquake") && line.contains("Talonflame immune (Flying)") && line.contains("Heatran immune once (Air Balloon)"))
+    }
+
+    @Test fun switchIn_wideGuardCoversSpreadButNotSingleTargetMoves() {
+        val talonflame = mon("talonflame", "bravebird", "tailwind", "protect", nature = Nature.JOLLY, sp = Stats(32, 0, 0, 0, 0, 0), ability = "galewings")
+        val pelipper = mon("pelipper", "hurricane", "weatherball", "wideguard", "protect", nature = Nature.BOLD, sp = Stats(32, 0, 32, 0, 0, 0), ability = "drizzle")
+        val r = swReport(listOf(talonflame, pelipper), swThreat(swGarchomp))
+        val c = swCase(r, "rockslide", "talonflame")
+        assertTrue(c.covers.any { it.kind == CoverKind.WIDE_GUARD && it.member.id == "pelipper" })
+        r.cases.filter { it.attack.id == "dragonclaw" }.forEach { assertTrue(it.covers.none { cv -> cv.kind == CoverKind.WIDE_GUARD }) }
+    }
+
+    @Test fun switchIn_ragePowderCoversSingleTargetButNotFromAGrassType() {
+        val sinistcha = mon("sinistcha", "matchagotcha", "ragepowder", "trickroom", "protect", nature = Nature.BOLD, sp = Stats(32, 0, 32, 0, 0, 0), ability = "hospitality")
+        val sneasler = mon("sneasler", "closecombat", "direclaw", "fakeout", "protect", item = "whiteherb", nature = Nature.JOLLY, sp = swMax, ability = "unburden")
+        val r = swReport(listOf(swHeatran, sinistcha), swThreat(sneasler))
+        val c = swCase(r, "closecombat", "heatran")
+        assertTrue(c.covers.any { it.kind == CoverKind.REDIRECT && it.member.id == "sinistcha" })
+        val rillaboom = mon("rillaboom", "woodhammer", "grassyglide", "highhorsepower", "fakeout", item = "miracleseed", nature = Nature.ADAMANT, sp = swMax, ability = "grassysurge")
+        val swampert = mon("swampert", "waterfall", "highhorsepower", "icywind", "protect", nature = Nature.ADAMANT, sp = swMax, ability = "torrent")
+        val r2 = swReport(listOf(swampert, sinistcha), swThreat(rillaboom))
+        assertTrue(swCase(r2, "woodhammer", "swampert").covers.none { it.kind == CoverKind.REDIRECT })
+    }
+
+    @Test fun switchIn_noSwitchInNamesTheAttackAndTheTarget() {
+        val rillaboom = mon("rillaboom", "woodhammer", "grassyglide", "highhorsepower", "fakeout", nature = Nature.ADAMANT, sp = swMax, ability = "grassysurge")
+        val r = swReport(listOf(swMeganium, rillaboom), swThreat(swTorkoal))
+        val c = swCase(r, "heatwave", "meganium")
+        assertTrue(c.pivots.isEmpty())
+        assertTrue(switchCaseLine(data, c), switchCaseLine(data, c).let { it.startsWith("No safe switch-in: Torkoal's Heat Wave (90% to hit) into Meganium") })
+    }
+
+    @Test fun switchIn_coverageFollowsTheGivenWeights() {
+        val team = listOf(swHeatran, swRotom, swMeganium)
+        val even = swReport(team, swThreat(swGarchomp, 1.0), swThreat(swTorkoal, 1.0))
+        val scaled = swReport(team, swThreat(swGarchomp, 5.0), swThreat(swTorkoal, 5.0))
+        assertEquals(even.coverage, scaled.coverage, 1e-9)
+        val g = swReport(team, swThreat(swGarchomp)).coverage
+        val t = swReport(team, swThreat(swTorkoal)).coverage
+        val leaning = swReport(team, swThreat(swGarchomp, 3.0), swThreat(swTorkoal, 1.0)).coverage
+        assertTrue("$g $t $leaning", if (g > t) leaning > even.coverage else leaning <= even.coverage)
+        assertTrue(even.coverage in 0.0..1.0)
+    }
+
+    @Test fun switchIn_everyCaseLineNamesTheAttackTheDamageAndTheFollowUp() {
+        val r = swReport(listOf(swHeatran, swRotom, swMeganium, swClawitzer), swThreat(swGarchomp), swThreat(swTorkoal))
+        assertTrue(r.cases.isNotEmpty())
+        r.cases.forEach { c ->
+            val line = switchCaseLine(data, c)
+            assertTrue(line, line.contains(c.attack.name) && line.contains(c.threat.member.name))
+            c.pivots.forEach { p ->
+                assertTrue(line, line.contains(p.member.name))
+                assertTrue(line, p.immunity != null && line.contains("immune") || line.contains("takes ${p.taken.toInt()}%") || line.contains("takes ${Math.round(p.taken)}%"))
+                assertNotNull("follow-up named", p.followUp)
+                assertTrue(line, line.contains(p.followUp!!.move.name))
+            }
+        }
+    }
+
+    /** By threat, not by case: one move that 2HKOs five members counts once (the score part and the Summary row read alike). */
+    @Test fun switchIn_coverageCountsEachThreatOnce() {
+        val ms = brain.membersOf(SwitchInsOwnerTest.ownerSwampert)
+        val r = brain.switches.report(ms)
+        val groups = r.cases.groupBy { it.threat }
+        val byThreat = groups.entries.sumOf { (t, cs) -> t.weight * cs.sumOf { it.value } / cs.size } / groups.keys.sumOf { it.weight }
+        assertEquals(byThreat, r.coverage, 1e-9)
+        val tr = ms.any { Role.TRICK_ROOM in it.roles }
+        val cells = ms.map { it.cellsOn(ms, tr, brain.doubles) }
+        assertEquals(r.coverage, brain.switches.shares(ms, cells).first, 1e-9)
+        // Every threat is the shared Top N, weighted 0.5^(k/12).
+        assertEquals(brain.threats.size, brain.switches.threats.size)
+        brain.switches.threats.forEachIndexed { k, t -> assertEquals(threatWeight(k), t.weight, 1e-12) }
+    }
+
+    @Test fun switchIn_grassyTerrainHalvesEarthquakeIntoSwitchIns() {
+        val rillaboom = mon("rillaboom", "woodhammer", "grassyglide", "highhorsepower", "fakeout", nature = Nature.ADAMANT, sp = swMax, ability = "grassysurge")
+        assertEquals(app.pokihelp.core.domain.damage.Terrain.GRASSY, switchTerrain(listOf(swM(rillaboom), swM(swHeatran))))
+        val model = SwitchInModel(data, true)
+        val quake = data.movesById.getValue("earthquake")
+        val plain = model.hit(swM(swGarchomp), swM(swMeganium), quake)
+        val grassy = model.hit(swM(swGarchomp), swM(swMeganium), quake, terrain = app.pokihelp.core.domain.damage.Terrain.GRASSY)
+        assertEquals(plain.top / 2, grassy.top, plain.top * 0.05)
+    }
+
+    @Test fun switchIn_psychicTerrainStopsPriorityIntoGroundedSwitchIns() {
+        val indeedee = mon("indeedeef", "followme", "psychic", "helpinghand", "protect", nature = Nature.BOLD, sp = swMax, ability = "psychicsurge")
+        assertEquals(app.pokihelp.core.domain.damage.Terrain.PSYCHIC, switchTerrain(listOf(swM(indeedee), swM(swHeatran))))
+        val bascu = mon("basculegion", "wavecrash", "lastrespects", "aquajet", "protect", item = "mysticwater", nature = Nature.ADAMANT, sp = swMax, ability = "adaptability")
+        val talonflame = mon("talonflame", "bravebird", "tailwind", "protect", nature = Nature.JOLLY, sp = swMax, ability = "galewings")
+        val model = SwitchInModel(data, true)
+        val jet = data.movesById.getValue("aquajet")
+        val psychic = app.pokihelp.core.domain.damage.Terrain.PSYCHIC
+        assertEquals("psychicterrain", model.hit(swM(bascu), swM(swMeganium), jet, terrain = psychic).immunity)
+        assertNull(model.hit(swM(bascu), swM(talonflame), jet, terrain = psychic).immunity) // not grounded: priority still lands
+    }
 }
 
 /** Every VGC sanity rule against the Top 50 (owner 2026-12-27: "against the whole top 50 meta"). */
 class VgcSanityTop50Test : VgcSanityTest() {
     override val topN: Int = 50
+
 }

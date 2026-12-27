@@ -81,20 +81,23 @@ class DefaultTeamBrain(
         val teams = if (k > 0 && !sample) "In $k of ${context.metaTeams.size} top teams" else null
         return listOfNotNull(rank, teams).joinToString(" · ").ifEmpty { null }
     }
-    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs) }
+    /** The Switch-ins part and the Summary row: the scored threats' live attacks into each build, read once ([SwitchScore]). */
+    val switches: SwitchScore by lazy { switchScoreOf(this) }
+    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof) }
 
     /**
-     * The meta teams the Top teams part plays against (Doubles only): each team's members found among the scored threats, a team with
-     * fewer than [META_TEAM_MIN] of them left out (its other members have no duels to read).
+     * The meta teams the Top teams part plays against (Doubles only), with every member's own tournament set (meta-proof, 2026-12-27):
+     * not only the members inside the Top N, so a team tuned to the top threats still has to beat the teams that won events. A team
+     * with fewer than [META_TEAM_MIN] legal members is left out. Needs threats: with none there is no Top teams part.
      */
-    internal val metaTeamRefs: List<MetaTeamRef> by lazy {
-        if (!doubles) return@lazy emptyList()
-        val place = HashMap<String, Int>().apply { threats.forEachIndexed { k, m -> putIfAbsent(m.id, k) } }
-        context.metaTeams.mapNotNull { t ->
-            val members = t.slots.mapNotNull { s -> s.speciesId?.let(place::get) }.distinct()
-            if (members.size < META_TEAM_MIN) null else MetaTeamRef(shortTeamName(t.name), members.toIntArray())
-        }
+    private val metaSetup: Pair<List<MetaTeamRef>, MetaProof?> by lazy {
+        if (!doubles || threats.isEmpty()) return@lazy emptyList<MetaTeamRef>() to null
+        val foes = ArrayList<Member>()
+        val refs = metaProofTeams(data, context.metaTeams, foes)
+        refs to MetaProof(data, doubles, duels, foes)
     }
+    internal val metaTeamRefs: List<MetaTeamRef> get() = metaSetup.first
+    internal val metaProof: MetaProof? get() = metaSetup.second
     internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
     /** The fixed scorer for "Rebuild from scratch": the same threats and tag, no usage ([builds] itself when there is none). */
     internal val fixedBuilds by lazy { if (context.usageFor === NoUsage) builds else BuildAdvisor(data, doubles, threats, threatSource.short) }
@@ -186,12 +189,19 @@ class DefaultTeamBrain(
     override fun fillGaps(slots: List<TeamSlot>, role: Role?, limit: Int, checkCancel: () -> Unit): GapFill {
         val target = slots.indexOfFirst { it.speciesId == null }
         if (target < 0) return GapFill(emptyList(), emptyList(), context.owned.size)
-        val (owned, notOwned) = GapFiller(this).rank(slots, target, { role == null || role in it.roles }, limit, checkCancel = checkCancel)
+        // TeamSearch's partners for the slot (live sets with their teammate and tournament-core priors) join the pool; the gap
+        // filler's own floor, fit and reasons apply to them as to every other pick (coordinator ruling 6).
+        val searched = runCatching { TeamSearch(this).rankSlot(slots, target, SEARCH_SLOT_PICKS) }.getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; emptyList() }
+            // A Mega Stone set stays the pool's call (its own Mega builds compete as before; a Trick Room team keeps its Iron Ball pick),
+            // and an owned species keeps the user's own builds.
+            .filter { (s, _) -> s.item !in megaStones && s.speciesId !in ownedIds }
+            .map { (s, _) -> PoolEntry(Candidate(s, false, BuildSource.TEAM_SLOT), emptyList()) }
+        val (owned, notOwned) = GapFiller(this).rank(slots, target, { role == null || role in it.roles }, limit, checkCancel = checkCancel, extra = searched)
         return GapFill(owned, notOwned, context.owned.size)
     }
 
     override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam =
-        BestSix(this).run(options, checkCancel, onProgress)
+        bestOfBoth(this, options, checkCancel, onProgress)
 
     override fun itemsFor(slots: List<TeamSlot>, slot: Int, limit: Int): ItemAdvice {
         val s = slots.getOrNull(slot) ?: return ItemAdvice(emptyList(), null)
@@ -336,3 +346,6 @@ private const val TEAM_NAME_MAX = 24
 
 /** A meta team counts for the Top teams part with at least this many members among the scored threats. */
 internal const val META_TEAM_MIN = 3
+
+/** TeamSearch partners added to the slot picks' pool ([DefaultTeamBrain.fillGaps]). */
+internal const val SEARCH_SLOT_PICKS = 8

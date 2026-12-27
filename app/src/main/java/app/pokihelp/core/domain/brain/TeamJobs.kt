@@ -45,6 +45,25 @@ fun keptJobNote(team: List<TeamSlot>, i: Int, incoming: TeamSlot, facts: (TeamSl
     return "Keeps ${job.label}: ${inc.name} sets it in ${out.name}'s place"
 }
 
+/**
+ * "Gives up Armor Tail: nothing else blocks Fake Out and priority on your Trick Room setter" when slot [i] holds the team's only priority
+ * blocker (Armor Tail, Queenly Majesty, Dazzling), the team has a Trick Room or Tailwind setter to guard, and [incoming] drops it
+ * (coordinator 2026-12-27: "Farigiraf: Armor Tail → Sap Sipper" read as a free change). Such a change needs [MEGA_TRADE_MIN]. Null otherwise.
+ */
+fun guardLossNote(team: List<TeamSlot>, i: Int, incoming: TeamSlot, facts: (TeamSlot) -> Member?): String? {
+    val out = facts(team[i]) ?: return null
+    val guard = out.ability?.takeIf { it in app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS } ?: return null
+    val inc = facts(incoming) ?: return null
+    if (inc.ability in app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS) return null
+    val rest = team.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNull(facts)
+    if (rest.any { it.ability in app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS }) return null
+    val mode = listOf(Role.TRICK_ROOM, Role.TAILWIND).firstOrNull { r -> (rest + inc).any { r in it.roles } } ?: return null
+    val name = guard.let { id -> GUARD_NAMES[id] ?: id }
+    return "Gives up $name: nothing else blocks Fake Out and priority on your ${mode.label} setter"
+}
+
+private val GUARD_NAMES = mapOf("armortail" to "Armor Tail", "queenlymajesty" to "Queenly Majesty", "dazzling" to "Dazzling")
+
 /** "Farigiraf: Trick Room · Meganium: Mega, attacker": the team's jobs, for the report and the tests. */
 fun jobsLine(data: GameData, slots: List<TeamSlot>): String = slots.mapNotNull { s ->
     val m = memberFacts(data, s) ?: return@mapNotNull null

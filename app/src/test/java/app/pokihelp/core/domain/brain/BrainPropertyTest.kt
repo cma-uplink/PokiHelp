@@ -41,7 +41,7 @@ class BrainPropertyTest {
             val s = b.score(slots)
             assertTrue("team $n total ${s.total}", s.total in 0.0..100.0)
             assertEquals(6, s.filled)
-            assertEquals(Grade.entries.first { s.total >= it.min }, s.grade)
+            assertEquals(gradeOf(s.total, 6, s.parts), s.grade)
             s.parts.forEach { assertTrue("team $n ${it.part}", it.reasons.isNotEmpty()) }
             b.checklist(slots).forEach { c -> assertTrue(c.fixes.size <= 3); c.fixes.forEach { assertTrue(it.reason.text.isNotBlank()) } }
             if (n % 40 == 0) {

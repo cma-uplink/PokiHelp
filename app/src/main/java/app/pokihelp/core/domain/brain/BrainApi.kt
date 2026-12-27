@@ -51,7 +51,7 @@ enum class Part(val label: String) {
     TYPE_BALANCE("Type balance"), COVERAGE("Coverage"), THREATS("Meta threats"), SPEED_CONTROL("Speed control"),
     FAKE_OUT("Turn-1 support"), INTIMIDATE("Intimidate"), REDIRECTION("Redirection"), PROTECT("Protect"),
     SPREAD("Spread moves"), FIELD("Weather and terrain"), POWER("Power"), MEGA("Mega Evolution"),
-    META_TEAMS("Top teams"), DISRUPTION("Disruption"), WIN_CONDITION("Win condition"),
+    META_TEAMS("Top teams"), DISRUPTION("Disruption"), WIN_CONDITION("Win condition"), SWITCH_INS("Switch-ins"),
 }
 
 data class PartScore(val part: Part, val points: Double, val max: Double, val reasons: List<Reason>)
@@ -119,6 +119,10 @@ data class BestTeam(
     val notOwnedCount: Int,
     val timedOut: Boolean,
     val evaluated: Int,          // teams scored, for the progress line
+    /** The honest line when the anchor limits every team ("Best found with X: B (71.2) — its weakness to …"), else null. */
+    val note: String? = null,
+    /** Other teams from the search with clearly different cores (at most three members shared), best first. */
+    val alternatives: List<BestTeam> = emptyList(),
 )
 
 /**

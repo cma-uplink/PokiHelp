@@ -76,11 +76,19 @@ private const val MAX_OPTIONS = 4
 internal const val OPTION_SLACK = 1.0
 /** A step of the search is kept only when it raises the score by more than this: smaller moves are noise. */
 internal const val STEP_MIN = 0.5
+
+/** Improve runs TeamSearch's target ([improveTargetViaSearch]) only with at least this much of its budget left. */
+internal const val SEARCH_MIN_MS = 800L
 /**
  * A change shown must add at least this much to the end score and win a real duel ([matchupFacts]), or give the team an answer to a
  * top-[TOP_FIX] threat it had fewer than 2 answers to (owner 2026-12-26: fewer, correct options beat many wrong ones).
  */
 internal const val CHANGE_MIN = 2.0
+/**
+ * An option (a change the search did not keep) shows only when it gives the team a real answer to a named top-[TOP_FIX] threat
+ * ([MatchupFacts.fixesTop]) or adds at least this much and wins a duel (coordinator 2026-12-27: "Clawitzer → Salamence +0.0" is noise).
+ */
+internal const val OPTION_MIN = 1.0
 /** Trading the Mega for another Mega must add this much: the team was built around its Mega. */
 internal const val MEGA_TRADE_MIN = 4.0
 /** Members swapped out at most per run (owner 2026-12-26: improve this team, don't build another); "Keep looking" may swap more. */
@@ -241,6 +249,25 @@ fun improveTeam(
         timedOut = true
     }
 
+    // TeamSearch's target as one more candidate (coordinator ruling 6): whole-member swaps with live sets from the team as it came
+    // in, at most [MAX_MEMBER_SWAPS]. It is kept only under Improve's own rules ([allowed], [fitsPlan]) and only when it beats what
+    // the local search found, so every floor and line below still applies to it.
+    val searchLeft = (deadline - System.nanoTime()) / 1_000_000
+    if (brain is DefaultTeamBrain && searchLeft >= SEARCH_MIN_MS && start.all { it.speciesId != null }) {
+        val held = frozen + start.indices.filter { start[it].keep.isNotEmpty() }
+        val target = runCatching { improveTargetViaSearch(brain, start, held, null, MAX_MEMBER_SWAPS, budgetMs = searchLeft, checkCancel = checkCancel) }
+            .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; null }
+        if (target != null && target.size == TEAM_SIZE && allowed(target)) {
+            val changed = target.indices.filter { target[it].speciesId != start[it].speciesId }
+            val v = brain.score(target).total
+            if (v > best + STEP_MIN && changed.all { fitsPlan(data, target, it, start) }) {
+                changed.forEach { i -> if (target[i] !in sources) brain.useLine(target[i].speciesId!!)?.let { sources[target[i]] = it } }
+                target.forEachIndexed { i, s -> team[i] = s }
+                best = v
+            }
+        }
+    }
+
     val b = brain as? DefaultTeamBrain
     val trickRoom = team.any { "trickroom" in it.moves }
     /** The benchmarks a set change crosses with its nature and Stat Points (none for other changes). */
@@ -267,6 +294,8 @@ fun improveTeam(
         val keyMember = c.slot == megaAt || keptJobNote(base, c.slot, end[c.slot], facts) != null
         if (keyMember && end[c.slot].speciesId != base[c.slot].speciesId) return gain >= MEGA_TRADE_MIN && f.hasFact
         if (unused(end[c.slot], base[c.slot])) return gain >= MEGA_TRADE_MIN && f.hasFact
+        if (b != null && groundedBallPlan(b, base, end, c.slot) == NO_PLAN) return false
+        if (guardLossNote(base, c.slot, end[c.slot], facts) != null) return gain >= MEGA_TRADE_MIN && f.hasFact
         return f.fixesTop && gain > 0.0 || gain >= CHANGE_MIN && f.hasFact
     }
 
@@ -326,7 +355,8 @@ fun improveTeam(
         val withoutTeam = applyChanges(start, kept.filterNot { it === c })
         val without = brain.score(withoutTeam)
         val megaNote = if (c.slot == megaAt && end[c.slot].speciesId != start[c.slot].speciesId) megaLine(data, start[c.slot], end) else null
-        val reason = factsOf(c, withoutTeam, end)?.reason(listOfNotNull(megaNote, keptJobNote(start, c.slot, end[c.slot], facts))) ?: "Raises the team score"
+        val ballPlan = b?.let { groundedBallPlan(it, withoutTeam, end, c.slot) }?.takeUnless { it == NO_PLAN }
+        val reason = factsOf(c, withoutTeam, end)?.reason(listOfNotNull(megaNote, keptJobNote(start, c.slot, end[c.slot], facts), guardLossNote(withoutTeam, c.slot, end[c.slot], facts), ballPlan)) ?: "Raises the team score"
         c.copy(reason = reason, gain = final.total - without.total, source = swapSource(b, sources, end[c.slot]).takeIf { c.kind == ChangeKind.SWAP || c.kind == ChangeKind.ADD })
     }
     // Everything tried, on a slot no kept change touches, scored again against the end team.
@@ -406,13 +436,15 @@ private fun optionsFor(
             benchmarks(b, t.next.copy(nature = end[t.slot].nature, sp = end[t.slot].sp), t.next, trickRoom) else emptyList()
         val f = matchupFacts(b, end, next, t.slot, bench)
         val mega = t.slot == megaAt && t.next.speciesId != end[t.slot].speciesId
-        val kept = keptJobNote(end, t.slot, t.next, b::member)
+        val kept = keptJobNote(end, t.slot, t.next, b::member) ?: guardLossNote(end, t.slot, t.next, b::member)
         val unused = t.next.speciesId != end[t.slot].speciesId && t.next.speciesId?.let(b::useLine) == null
-        val ok = if (mega || kept != null || unused) gain >= MEGA_TRADE_MIN && f.hasFact else f.fixesTop || gain >= CHANGE_MIN && f.hasFact
+        val ok = if (mega || kept != null || unused) gain >= MEGA_TRADE_MIN && f.hasFact else f.fixesTop || gain >= OPTION_MIN && f.hasFact
         if (!ok) return@mapNotNull null
+        val ballPlan = groundedBallPlan(b, end, next, t.slot)
+        if (ballPlan == NO_PLAN) return@mapNotNull null
         val change = changesBetween(data, end, next).singleOrNull() ?: wholeSlot(data, end, t)
         val megaNote = if (mega) megaLine(data, end[t.slot], next) else null
-        change.copy(reason = f.reason(listOfNotNull(megaNote, kept)), gain = gain, source = swapSource(b, sources, t.next).takeIf { change.kind == ChangeKind.SWAP })
+        change.copy(reason = f.reason(listOfNotNull(megaNote, kept, ballPlan)), gain = gain, source = swapSource(b, sources, t.next).takeIf { change.kind == ChangeKind.SWAP })
     }.groupBy { it.slot }.values.map { list -> list.maxWith(compareBy({ it.gain }, { it.kind == ChangeKind.SWAP })) }
         .sortedWith(compareBy({ -it.gain }, { it.slot })).take(MAX_OPTIONS)
 }
@@ -594,4 +626,26 @@ private fun setChange(data: GameData, i: Int, who: String, a: TeamSlot, b: TeamS
     }
     if (a.sp != b.sp) { old += spShort(a.sp); new += spShort(b.sp) }
     return Change(i, ChangeKind.SET, who, old.joinToString(" · "), new.joinToString(" · "), "") { it.copy(moves = b.moves, ability = b.ability, nature = b.nature, sp = b.sp) }
+}
+
+/** [groundedBallPlan]'s answer for an Iron Ball on a Flying type or Levitate user that has no plan: the change is not offered. */
+internal const val NO_PLAN = ""
+
+/**
+ * The stated plan for an Iron Ball on a Flying type or Levitate user (coordinator 2026-12-27: "Clawitzer → Iron Ball Salamence" read as
+ * noise): the team sets Trick Room and the ball lets it move before more of the top threats there than it did, or the slot it replaces
+ * did. "Iron Ball plan: Speed 72 under Trick Room moves before 14 of the top 20 (was 3); it is grounded, so Ground moves hit it".
+ * [NO_PLAN] when either fails; null when [next] holds no such ball (nothing to state).
+ */
+internal fun groundedBallPlan(b: DefaultTeamBrain, before: List<TeamSlot>, next: List<TeamSlot>, slot: Int): String? {
+    val inc = next[slot]
+    if (inc.item != IRON_BALL) return null
+    val m = b.member(inc) ?: return null
+    if (!m.airborne) return null
+    if (next.none { "trickroom" in it.moves }) return NO_PLAN
+    fun under(speed: Int) = b.threats.count { it.speed > speed }
+    val now = under(m.speed)
+    val was = listOfNotNull(b.member(inc.copy(item = null)), before[slot].takeIf { it.speciesId != null }?.let(b::member)).maxOf { under(it.speed) }
+    if (now <= was) return NO_PLAN
+    return "Iron Ball plan: Speed ${m.speed} under Trick Room moves before $now of the top ${b.threats.size} (was $was); it is grounded, so Ground moves hit it"
 }
