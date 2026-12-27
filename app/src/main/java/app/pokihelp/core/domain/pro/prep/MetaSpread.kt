@@ -66,6 +66,14 @@ enum class MetaSpeed { PLAIN, TAILWIND, TRICK_ROOM }
 data class MetaSetup(
     val me: Side, val moves: List<String>, val speed: MetaSpeed, val doubles: Boolean = true, val teamWeather: Weather? = null,
     val bannedItems: Set<String> = emptySet(), val speedNeeded: Boolean = true,
+    /** S4: pick the moveset too ("Keep my moves" off); false keeps [moves] as they are. */
+    val chooseMoves: Boolean = false,
+    /** What players run on it (live first): the move chooser's usage order and the Fit rules' "players run it". */
+    val usage: app.pokihelp.core.domain.brain.SlotUsage? = null,
+    /** The team's speed plan for the Fit rules (null: read from [speed]). */
+    val plan: app.pokihelp.core.domain.brain.SpeedPlan? = null,
+    /** Moves the chooser must keep (null: [keptMoves] of [moves]). */
+    val keep: Set<String>? = null,
 )
 
 /**
@@ -84,6 +92,8 @@ data class MetaPlan(
     val role: SpreadRole, val speciesId: String, val nature: Nature, val sp: Stats, val item: String?,
     val ohko: Int, val twoHko: Int, val notOhkod: Int, val notTwoHkod: Int, val notThreeHkod: Int, val firsts: Int, val foes: Int,
     val rows: List<FoeRow> = emptyList(),
+    /** Its moveset (S4): the set's own unless the role picked new moves; [moveChanges] says which and why, [moveCost] what they give up. */
+    val moves: List<String> = emptyList(), val moveChanges: List<MoveChange> = emptyList(), val moveCost: String? = null,
 ) {
     val beaten: Int get() = ohko + twoHko
     val spLeft: Int get() = 66 - sp.total
@@ -189,6 +199,59 @@ fun optimizeVsMeta(
     data: GameData, s: MetaSetup, threats: List<ThreatSet>, roles: Collection<SpreadRole> = SpreadRole.entries,
     checkCancel: () -> Unit = {}, progress: (Float) -> Unit = {},
 ): MetaOptimum? {
+    if (!s.chooseMoves) return optimizeCore(data, s, threats, roles, checkCancel, progress)
+    // S4: the set as it is first (the "now" plan and every role's fallback), then each role's own moveset, kept only when it does
+    // better on the role's own count, or as well with more of the role's moves' worth ([chooseMetaMoves]).
+    var foes: List<Foe> = emptyList()
+    var me0: Side? = null
+    val steps = roles.size + 1
+    val keep = optimizeCore(data, s, threats, roles, checkCancel, { progress(it / steps) }) { f, m -> foes = f; me0 = m } ?: return null
+    val base = me0 ?: return keep
+    val moveFoes = foes.map { MoveFoe(displayName(it.species), it.side, it.field, it.sitrus, it.speed, it.priority, it.moves) }
+    val plans = LinkedHashMap(keep.plans)
+    roles.forEachIndexed { k, role ->
+        checkCancel()
+        val pick = chooseMetaMoves(data, s, base, moveFoes, role, checkCancel)
+        val now = keep.plans[role]
+        if (pick.moves.toSet() == s.moves.filter { it in data.movesById }.toSet()) { progress((k + 2f) / steps); return@forEachIndexed }
+        val firstAttack = pick.moves.firstOrNull { id -> data.movesById[id]?.let { app.pokihelp.core.domain.damage.calcSupports(it) } == true }
+        val alt = optimizeCore(
+            data, s.copy(me = s.me.copy(moveId = if (s.me.moveId in pick.moves) s.me.moveId else firstAttack ?: s.me.moveId, setMoves = pick.moves), moves = pick.moves),
+            threats, setOf(role), checkCancel, { progress((k + 1 + it) / steps) }, foes,
+        )?.plans?.get(role)
+        if (alt != null && (now == null || roleBetter(role, alt, now, s.speedNeeded) > 0 || roleBetter(role, alt, now, s.speedNeeded) == 0 && pick.score > pick.nowScore)) {
+            plans[role] = alt.copy(moves = pick.moves, moveChanges = pick.changes, moveCost = pick.cost)
+        }
+    }
+    progress(1f)
+    return keep.copy(plans = plans)
+}
+
+/** [a] against [b] on [role]'s own count ([roleKey]): positive when [a] does better. */
+internal fun roleBetter(role: SpreadRole, a: MetaPlan, b: MetaPlan, speedNeeded: Boolean = true): Int {
+    val x = roleKey(role, a, speedNeeded)
+    val y = roleKey(role, b, speedNeeded)
+    for (i in x.indices) if (x[i] != y[i]) return x[i].compareTo(y[i])
+    return 0
+}
+
+/** The counts each role ranks by, in order, as the search's own key reads them from a finished plan. */
+internal fun roleKey(role: SpreadRole, p: MetaPlan, speedNeeded: Boolean = true): List<Int> = when (role) {
+    SpreadRole.OFFENSE -> listOf(p.firsts, p.beaten, p.ohko, p.notOhkod, p.notTwoHkod)
+    SpreadRole.BALANCED -> listOf(p.firsts + p.notOhkod, p.firsts, p.beaten, p.ohko, p.notTwoHkod)
+    SpreadRole.DEFENSIVE -> listOf(p.notOhkod, p.notTwoHkod, p.firsts, p.beaten, p.ohko)
+    SpreadRole.STALL -> listOf(p.notTwoHkod, p.notThreeHkod, p.notOhkod, p.firsts, p.beaten)
+    SpreadRole.SUPPORT -> if (speedNeeded) listOf(p.notOhkod, p.firsts, p.notTwoHkod, p.notThreeHkod) else listOf(p.notOhkod, p.notTwoHkod, p.notThreeHkod, p.firsts)
+}
+
+/**
+ * The search for one fixed moveset ([MetaSetup.moves]). [prepared]: foes already read for the same Pokémon (S4 runs the search once per
+ * moveset, and the foes never depend on its moves); [onFoes] gets the foes and its plain calc side.
+ */
+private fun optimizeCore(
+    data: GameData, s: MetaSetup, threats: List<ThreatSet>, roles: Collection<SpreadRole>,
+    checkCancel: () -> Unit, progress: (Float) -> Unit, prepared: List<Foe>? = null, onFoes: (List<Foe>, Side) -> Unit = { _, _ -> },
+): MetaOptimum? {
     val rules = data.rules
     val per = rules.maxSpPerStat
     val total = rules.maxSpTotal
@@ -211,7 +274,7 @@ fun optimizeVsMeta(
 
     // --- Foes -------------------------------------------------------------------------------------------------------------------
     val myBaseSpeed = statsAt50(base, me0.sp, me0.nature, per).spe
-    val foes = threats.mapNotNull { t ->
+    val foes = prepared ?: threats.mapNotNull { t ->
         val sp = battleSpecies(data, t.slot) ?: return@mapNotNull null
         val side = memberSide(data, t.slot, sp)
         val theirAbility = abilityOf(side, sp)
@@ -248,6 +311,7 @@ fun optimizeVsMeta(
         Foe(t, sp, side, field, their, strong, pri, t.slot.item == "sitrusberry", weather)
     }
     if (foes.isEmpty()) return null
+    onFoes(foes, me0)
     val n = foes.size
     progress(0.05f)
 
@@ -601,7 +665,7 @@ fun optimizeVsMeta(
     fun rows(c: Cand): List<FoeRow> = foes.mapIndexed { fi, f -> row(data, f, fi, c.nature, c.sp, c.item, me0, myMoves, ::mySpeed, tr) }
     fun plan(role: SpreadRole, c: Cand) = MetaPlan(
         role, me0.speciesId, c.nature, c.sp, c.item, c.score.ohko, c.score.two, c.score.n1, c.score.n2, c.score.n3,
-        if (role == SpreadRole.SUPPORT) c.score.firsts else c.score.races, n, rows(c),
+        if (role == SpreadRole.SUPPORT) c.score.firsts else c.score.races, n, rows(c), moves = s.moves,
     )
     val plans = LinkedHashMap<SpreadRole, MetaPlan>()
     for (role in roles) {

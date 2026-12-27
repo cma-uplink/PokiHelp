@@ -14,6 +14,8 @@ import app.pokihelp.core.domain.pro.prep.MetaOptimum
 import app.pokihelp.core.domain.pro.prep.MetaPlan
 import app.pokihelp.core.domain.pro.prep.MetaSetup
 import app.pokihelp.core.domain.pro.prep.MetaSpeed
+import app.pokihelp.core.domain.pro.prep.MoveChange
+import app.pokihelp.core.domain.pro.prep.slotUsageFromMon
 import app.pokihelp.core.domain.pro.prep.SpreadRole
 import app.pokihelp.core.domain.pro.prep.metaSecondLine
 import app.pokihelp.core.domain.pro.prep.metaSummary
@@ -67,6 +69,33 @@ fun vsMetaMoves(data: GameData, side: Side, format: UsageFormat?): List<String> 
     return (listOfNotNull(side.moveId) + moves).distinct()
 }
 
+/**
+ * The calc attacker as an Optimize vs meta setup (S5: the same fields the team's [app.pokihelp.core.domain.pro.prep.metaSetupFor] fills):
+ * its moves, the calc's speed mode, whether its job needs Speed, S4's move choice and what players run on it ([usage], else [format]'s row).
+ */
+fun calcMetaSetup(
+    data: GameData, inputs: CalcInputs, format: UsageFormat?, keepMoves: Boolean, usage: app.pokihelp.core.domain.brain.SlotUsage? = null,
+): MetaSetup {
+    val side = inputs.attacker
+    val moves = vsMetaMoves(data, side, format)
+    val speed = vsMetaSpeed(inputs).first
+    val speedNeeded = moves.any { it == "tailwind" || it == "icywind" || it == "electroweb" || it == "thunderwave" } && speed != MetaSpeed.TRICK_ROOM
+    return MetaSetup(
+        side, moves, speed, inputs.field.doubles, speedNeeded = speedNeeded, chooseMoves = !keepMoves,
+        usage = usage ?: myUsageMon(data, side, format)?.let { slotUsageFromMon(data, it, live = false) },
+    )
+}
+
+/** The usage row for [side]'s battle form, else its team species'. */
+internal fun myUsageMon(data: GameData, side: Side, format: UsageFormat?): app.pokihelp.core.data.meta.UsageMon? {
+    val species = data.speciesById[side.speciesId]
+    val team = species?.let { if (it.isMega) megaTeamForm(data, it) else it.id }
+    return format?.pokemon?.firstOrNull { it.id == side.speciesId } ?: format?.pokemon?.firstOrNull { it.id == team && it.base == null }
+}
+
+/** "Close Combat → Knock Off: adds an OHKO on Gholdengo, Kingambit"; a dropped move "Swords Dance → —: …". */
+fun moveChangeLine(c: MoveChange): String = "${c.from ?: "—"} → ${c.to ?: "—"}: ${c.reason}"
+
 /** How Optimize vs meta reads Speed for the calc attacker, and the words for it. */
 fun vsMetaSpeed(inputs: CalcInputs): Pair<MetaSpeed, String> {
     val a = inputs.attacker
@@ -81,6 +110,9 @@ fun vsMetaSpeed(inputs: CalcInputs): Pair<MetaSpeed, String> {
 /** One role's plan in words, and the build Use spread applies. */
 data class VsMetaPlanView(
     val role: SpreadRole, val build: String, val summary: String, val extra: String?, val rows: List<String>, val nature: Nature, val sp: Stats, val item: String?, val same: Boolean,
+    /** S4: the moveset Use gives it (null: its moves stay), each changed move with why, and what the new moves give up. */
+    val moves: List<String>? = null, val moveLines: List<String> = emptyList(), val moveCost: String? = null,
+    val moveNames: List<String> = emptyList(),
 )
 
 /** Optimize vs meta for the calc: plans for Attack, Balanced and Bulk, the source line and what it assumed. */
@@ -99,18 +131,24 @@ fun metaBuildLine(data: GameData, nature: Nature, sp: Stats, item: String?): Str
 /** Optimize vs meta for the calc attacker of [inputs] against the top [n] of [usage]; null without usage, a move or foes. */
 fun vsMetaView(
     data: GameData, inputs: CalcInputs, usage: BestUsage?, n: Int, checkCancel: () -> Unit = {}, progress: (Float) -> Unit = {},
+    keepMoves: Boolean = false,
 ): VsMetaView? {
     // Live first (the speed tiers' usage: ranks as soon as shown), a ranked Pokémon without a live set on its Smogon one.
     val format = usage?.let(::setsWithFallback) ?: return null
     val threats = threatSets(format, data, n)
-    val (speed, speedWords) = vsMetaSpeed(inputs)
+    val speedWords = vsMetaSpeed(inputs).second
     val side = inputs.attacker
-    val setup = MetaSetup(side, vsMetaMoves(data, side, format), speed, inputs.field.doubles)
+    val setup = calcMetaSetup(data, inputs, format, keepMoves)
     val r: MetaOptimum = optimizeVsMeta(data, setup, threats, CALC_META_ROLES, checkCancel, progress) ?: return null
-    fun view(p: MetaPlan) = VsMetaPlanView(
-        p.role, metaBuildLine(data, p.nature, p.sp, p.item), metaSummary(p, n), metaSecondLine(p), p.rows.map { it.text }, p.nature, p.sp, p.item,
-        same = p.nature == side.nature && p.sp == side.sp && p.item == side.item,
-    )
+    fun view(p: MetaPlan): VsMetaPlanView {
+        val newMoves = p.moves.takeIf { p.moveChanges.isNotEmpty() }
+        return VsMetaPlanView(
+            p.role, metaBuildLine(data, p.nature, p.sp, p.item), metaSummary(p, n), metaSecondLine(p), p.rows.map { it.text }, p.nature, p.sp, p.item,
+            same = p.nature == side.nature && p.sp == side.sp && p.item == side.item && newMoves == null,
+            moves = newMoves, moveLines = p.moveChanges.map(::moveChangeLine), moveCost = p.moveCost,
+            moveNames = newMoves.orEmpty().map { data.movesById[it]?.name ?: it },
+        )
+    }
     return VsMetaView(
         r.plans.mapValues { view(it.value) }, "Now: ${metaBuildLine(data, side.nature, side.sp, side.item)} · ${metaSummary(r.now, n)}",
         "Top $n · ${metaSourceText(usage)}", speedWords, r.notes, n,

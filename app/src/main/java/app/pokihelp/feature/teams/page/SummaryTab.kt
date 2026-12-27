@@ -175,10 +175,10 @@ internal fun SummaryTab(
         if (optimize.setup && data != null) {
             val container = app.pokihelp.ui.LocalAppContainer.current
             val doubles = analysis.input.doubles
-            OptimizeSetupDialog(data, slots, choices.count, choices.onCount, { optimize.setup = false }) { chosen ->
+            OptimizeSetupDialog(data, slots, choices.count, choices.onCount, { optimize.setup = false }) { chosen, keep ->
                 val threats = optimizeThreats(container, doubles, data, choices.count)
                 if (threats.isEmpty()) { optimize.setup = false; optimize.message = "No usage data yet: the top foes are needed" }
-                else optimize.start(data, slots, chosen, threats, doubles)
+                else optimize.start(data, slots, chosen, threats, doubles, keep, brain)
             }
         }
         optimize.preview?.let { p ->
@@ -187,7 +187,7 @@ internal fun SummaryTab(
                 optimize.preview = null
                 if (latest == p.original) { actions.onReplaceTeam(state.team.copy(slots = next)); feedback(Feedback.Success) }
                 else optimize.message = "The team changed meanwhile: run it again"
-            }) { optimize.preview = null }
+            }, { optimize.preview = null }, scoreOf = brain?.let { b -> { t -> b.score(t).total } })
         }
         fitAll.progress?.let { (n, of) ->
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
