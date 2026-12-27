@@ -121,6 +121,17 @@ class TeamSearchTest {
         assertTrue("names a foe it loses to: $note", brain.threats.any { "their ${it.name}" in note })
     }
 
+    @Test fun anUnreachableTargetGetsTheLimitNote() {
+        // A score capped at 70 can't reach A whatever the team: the note gives the best grade found and what limits every team.
+        val plain = scorerEvaluator(brain.scorer)
+        val capped = TeamEvaluator { ms, explain -> plain.eval(ms, explain).let { e -> minOf(e.score, 70.0).let { v -> TeamEval(v, gradeOf(v, ms.size), e.reasons) } } }
+        val r = TeamSearch(brain, capped).run(SearchConstraints(anchors = listOf("kingambit")), small)
+        val note = r.note
+        assertNotNull(note)
+        assertTrue(note, note!!.startsWith("Best found with Kingambit: B (70.0) — "))
+        assertTrue(note, note.endsWith(" limits every team"))
+    }
+
     @Test fun aStrongAnchorHasNoNote() {
         val r = search.run(SearchConstraints(anchors = listOf("incineroar")))
         assertTrue(r.best!!.eval.score >= Grade.A.min)
