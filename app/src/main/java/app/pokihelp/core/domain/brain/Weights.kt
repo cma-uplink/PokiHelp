@@ -35,11 +35,22 @@ fun answerLevel(answers: Double): Double = when {
     else -> 1.0
 }
 
-/** How many threats are scored: the top 20 by usage, as Fits my team's default foes and the live sets the app loads. */
+/**
+ * The search's threats: Best 6, Build around a Pokémon and Improve team weigh their candidates against the top 20 first, then score
+ * only the leaders against the user's whole Top N ([BrainContext.topN]). Also the default Top N (TEAM_FOE_COUNT_DEFAULT).
+ */
 const val SCORED_THREATS = 20
 
-/** The weight of threat [k] of [n] (0 = most used): 1 for the top one down to 0.5 for the last, by rank only (no made-up shares). */
-fun threatWeight(k: Int, n: Int): Double = if (n <= 1) 1.0 else 1.0 - 0.5 * k / (n - 1)
+/** A threat's weight halves every this many usage ranks ([threatWeight]). */
+const val THREAT_WEIGHT_HALF_LIFE = 12.0
+
+/**
+ * The weight of the threat at usage place [k] (0 = most used): w(k) = 0.5^(k / 12), by rank only (live ranks carry no shares). #1
+ * weighs 1, #13 0.5, #25 0.25, #50 0.06; the same for every Top N, so a longer list only adds rarer threats with small weights. Ranks
+ * 41-50 together weigh about a tenth of ranks 1-10, close to how usage itself falls away down the ladder. Every part that reads the
+ * threats divides by the weights' sum, so the 0-100 scale holds at Top 10 and at Top 50.
+ */
+fun threatWeight(k: Int): Double = Math.pow(0.5, k / THREAT_WEIGHT_HALF_LIFE)
 
 /** Grade for a full team; null below six members. */
 fun gradeOf(total: Double, filled: Int): Grade? = if (filled < 6) null else Grade.entries.first { total >= it.min }

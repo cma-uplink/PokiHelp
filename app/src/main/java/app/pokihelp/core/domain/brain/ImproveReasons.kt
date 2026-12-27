@@ -10,11 +10,17 @@ import app.pokihelp.feature.teams.inWords
  * Dire Claw needs 3 hits"). A threat's moves are the moves of its live top set (its 4 most used). [fixesTop]: it gives the team an
  * answer to a top-[TOP_FIX] threat it had fewer than 2 answers to. [gainLines] and [costLines] are each line, strongest first.
  */
-class MatchupFacts(val gainLines: List<String>, costs: () -> List<Pair<Int, String>>, val fixesTop: Boolean, private val wonTop: Int? = null) {
+class MatchupFacts(
+    val gainLines: List<String>, costs: () -> List<Pair<Int, String>>, val fixesTop: Boolean, private val wonTop: Int? = null,
+    /** How many top threats were read (the user's Top N): the no-cost line names it. */
+    val top: Int = SCORED_THREATS,
+) {
     /** Read only when shown: each takes two duels per threat, and the search asks only [hasFact]. Each with its threat's usage place. */
     private val costs: List<Pair<Int, String>> by lazy(LazyThreadSafetyMode.NONE, costs)
     val costLines: List<String> get() = costs.map { it.second }
     val hasFact: Boolean get() = gainLines.isNotEmpty()
+    /** "Loses: no top-50 matchup" for this many threats. */
+    val noCost: String get() = noCost(top)
 
     /**
      * True when the change loses a matchup to a more used threat than any it wins (coordinator 2026-12-27: Primarina's Defense moved to
@@ -24,7 +30,7 @@ class MatchupFacts(val gainLines: List<String>, costs: () -> List<Pair<Int, Stri
 
     /** "Beats their Sneasler: …\nLoses: their Urshifu (…)": [extra] notes (a Mega trade, a job kept), up to two gains, up to two costs. */
     fun reason(extra: List<String> = emptyList()): String =
-        (extra + gainLines.take(MAX_GAIN_LINES) + costLines.take(MAX_COST_LINES).ifEmpty { listOf(NO_COST) }).joinToString("\n")
+        (extra + gainLines.take(MAX_GAIN_LINES) + costLines.take(MAX_COST_LINES).ifEmpty { listOf(noCost) }).joinToString("\n")
 }
 
 /** Cost lines on one change at most (coordinator 2026-12-27: defensive losses show too). */
@@ -43,8 +49,13 @@ private const val SPEED_MARGIN_MIN = 3
 const val TOP_FIX = 10
 /** Gain lines on one change at most: the row stays three short lines. */
 private const val MAX_GAIN_LINES = 2
-/** The cost line when the change loses no duel the old set or Pokémon won. */
-const val NO_COST = "Loses: no top-20 matchup"
+/** The cost line when the change loses no duel the old set or Pokémon won, against the top [n] (the user's Top N). */
+fun noCost(n: Int): String = "Loses: no top-$n matchup"
+
+/** True for a [noCost] line at any Top N. */
+fun isNoCost(line: String): Boolean = NO_COST_LINE.matches(line)
+
+private val NO_COST_LINE = Regex("""Loses: no top-\d+ matchup""")
 
 /**
  * The duel flips of slot [slot] from [beforeTeam] to [afterTeam] against the brain's top threats, read under the team's own Trick
@@ -54,7 +65,7 @@ const val NO_COST = "Loses: no top-20 matchup"
  */
 fun matchupFacts(b: DefaultTeamBrain, beforeTeam: List<TeamSlot>, afterTeam: List<TeamSlot>, slot: Int, bench: List<String> = emptyList()): MatchupFacts {
     val th = b.threats
-    val m1 = b.member(afterTeam[slot]) ?: return MatchupFacts(bench, { emptyList() }, false)
+    val m1 = b.member(afterTeam[slot]) ?: return MatchupFacts(bench, { emptyList() }, false, top = b.threats.size)
     val m0 = b.member(beforeTeam[slot])
     val ms0 = b.membersOf(beforeTeam)
     val ms1 = b.membersOf(afterTeam)
@@ -79,7 +90,7 @@ fun matchupFacts(b: DefaultTeamBrain, beforeTeam: List<TeamSlot>, afterTeam: Lis
         (down + newOhko).map { k -> k to lostLine(b, m0!!, m1, th[k], tr0, tr1, v1(k)) }
     }
     val fixesTop = won.any { it < TOP_FIX && a0[it] < 2.0 && a1[it] > a0[it] }
-    return MatchupFacts(bench + gains, costs, fixesTop, gainsAt.minOfOrNull { it.first })
+    return MatchupFacts(bench + gains, costs, fixesTop, gainsAt.minOfOrNull { it.first }, b.threats.size)
 }
 
 /**

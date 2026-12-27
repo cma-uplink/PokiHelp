@@ -4,6 +4,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaSample
@@ -44,9 +45,6 @@ private fun pickedTournamentTeams(file: TournamentFile?): List<Pair<Tournament, 
         .take(MAX_META_TEAMS)
 }
 
-/** How many threats the brain takes from usage; the brain scores the same number (SCORED_THREATS). */
-const val BRAIN_THREATS = 20
-
 /** How many species [BrainThreats.usageOrder] keeps: the usage-proven bonus reaches 0 at rank 50. */
 const val USAGE_ORDER = 50
 
@@ -81,12 +79,17 @@ fun usageTop(format: UsageFormat, data: GameData, n: Int = SWAP_POOL_RANKS): Lis
     format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).map { it.base ?: it.id }.filter { it in data.speciesById }.distinct().take(n)
 
 /**
- * The threats for one format, from one source: Battle Data when live (either format); else Singles from Smogon (never from
- * tournament or sample teams, which are Doubles) and Doubles from the Limitless teams, then the sample teams. Pure: no request.
+ * The top [n] threats for one format (the user's Top N, as the Threats tab), from one source: Battle Data when live (either format);
+ * else the Smogon file (never from tournament or sample teams for Singles, which are Doubles); Doubles without a real usage file from
+ * the Limitless teams, then the sample teams. [best] must be read for the same [n] (MetaRepository.bestUsage), so the brain and the
+ * Threats tab agree on live or Smogon. Pure: no request.
  */
-fun brainThreats(doubles: Boolean, best: BestUsage, file: TournamentFile?, sample: MetaSample?, data: GameData, liveRanks: UsageFormat? = null): BrainThreats {
+fun brainThreats(
+    doubles: Boolean, best: BestUsage, file: TournamentFile?, sample: MetaSample?, data: GameData, liveRanks: UsageFormat? = null,
+    n: Int = TEAM_FOE_COUNT_DEFAULT,
+): BrainThreats {
     val format = best.format
-    fun top(f: UsageFormat) = threatSets(f, data, BRAIN_THREATS).map { it.slot }
+    fun top(f: UsageFormat) = threatSets(f, data, n).map { it.slot }
     // Real usage ranks only (Battle Data or Smogon), whatever the threats come from; never the sample file.
     val order = format?.takeIf { best.live || best.label != SAMPLE_LABEL }?.let { usageOrder(it, data) }.orEmpty()
     // The swap pool: the live ladder's own ranks first ([liveRanks], every ranked species, sets or not), else the same real ranks.
@@ -95,12 +98,14 @@ fun brainThreats(doubles: Boolean, best: BestUsage, file: TournamentFile?, sampl
     if (best.live && format != null) {
         // The line reaches source rows ("Threats: …", "Graded against …"), so it carries the exact credit; the chip stays short.
         val lines = liveHeaderLines(best.updated!!, doubles)
-        return BrainThreats(top(format), "Battle Data top $BRAIN_THREATS", "${lines.credit} · ${lines.detail}", isSample = false, liveUpdated = best.updated, usageOrder = order, usageTop = pool)
+        return BrainThreats(top(format), "Battle Data top $n", "${lines.credit} · ${lines.detail}", isSample = false, liveUpdated = best.updated, usageOrder = order, usageTop = pool)
     }
-    if (!doubles) {
+    // The Smogon file when it is real (data source policy: live first, Smogon the fallback), in both formats: the Threats tab reads it too.
+    val smogon = format != null && best.label != SAMPLE_LABEL
+    if (smogon || !doubles) {
         if (format == null) return BrainThreats(emptyList(), "No Singles usage", "No Singles usage data yet", isSample = false)
         if (best.label == SAMPLE_LABEL) return BrainThreats(top(format), "Sample", "Sample usage, not real", isSample = true, usageTop = pool)
-        return BrainThreats(top(format), "${best.label ?: "Smogon"} top $BRAIN_THREATS", "${best.label ?: "Smogon"} · ${format.regulation} · ${monthText(format.month)}", isSample = false, usageOrder = order, usageTop = pool)
+        return BrainThreats(top(format), "${best.label ?: "Smogon"} top $n", "${best.label ?: "Smogon"} · ${format.regulation} · ${monthText(format.month)}", isSample = false, usageOrder = order, usageTop = pool)
     }
     val picked = pickedTournamentTeams(file).filter { (_, team) -> team.slots.all { it.speciesId == null || it.speciesId in data.speciesById } }
     if (picked.isNotEmpty()) {

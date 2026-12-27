@@ -20,7 +20,7 @@ enum class FitField { ITEM, ABILITY, MOVE, NATURE, SP }
  * One field Fit team would change (owner 2026-12-26): [label] ("Item", "Move 2", "Nature", "SP"), the [old] and [new] value in words,
  * and [why] it changes, in plain words. [oldId] and [newId] are the item, ability or move ids (null for nature and SP, or an empty place).
  * [cost] is what the change gives up (coordinator 2026-12-27: every change says what it loses): "Loses: their Farigiraf (was a 2HKO
- * with Dark Pulse)", or [NO_COST] when no top-20 matchup is lost.
+ * with Dark Pulse)", or [noCost] when no top-N matchup is lost.
  */
 data class FieldChange(
     val field: FitField, val label: String, val old: String, val new: String, val why: String? = null,
@@ -122,7 +122,7 @@ private fun nameOf(data: GameData, slot: TeamSlot) = slot.speciesId?.let { displ
 
 /**
  * The whole change in duel facts (coordinator 2026-12-27: no score words): "More answers to their Sylveon and Kingambit", then "Fewer
- * answers to their Rillaboom"; empty when no top-20 threat's answer count moves.
+ * answers to their Rillaboom"; empty when no top-N threat's answer count moves.
  */
 private fun answerLines(b: DefaultTeamBrain, was: List<TeamSlot>, now: List<TeamSlot>): List<String> {
     val a0 = b.scorer.answers(b.membersOf(was))
@@ -154,7 +154,7 @@ private fun explain(brain: TeamBrain, team: List<TeamSlot>, i: Int, was: TeamSlo
         val why = if (bench != null && duel != null) "$bench\n$duel"
         else bench ?: duel ?: b?.let { fieldFact(it, team, i, back, c) }?.takeIf { it !in used } ?: FIT_GOES_WITH
         used += why.lines()
-        c.copy(why = why, cost = facts?.let { it.costLines.firstOrNull() ?: NO_COST })
+        c.copy(why = why, cost = facts?.let { it.costLines.firstOrNull() ?: it.noCost })
     }
 }
 
