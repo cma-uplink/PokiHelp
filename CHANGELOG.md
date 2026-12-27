@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.0
+
+- One Top N setting (10, 20, 30, 40 or 50) now drives every team feature: team score and grade, Improve team, Fit whole team, Best 6, Build around a Pokémon, Check gaps, Game plan, Bring 4 and Meta shift notes, matching the Threats tab. A compact "Top N ▾" button sits on Improve, Check gaps and Best 6.
+- Threats are weighted by usage rank: the #1 Pokémon counts twice as much as #13, and #50 counts little. Picking Top 50 checks the wider meta without letting rare Pokémon swamp the score.
+- Scores can move a few points from earlier versions, because each team is now judged against your chosen Top N with these weights. Top tournament teams still score clearly higher than random teams at Top 10, 20 and 50.
+- Faster checks: fight results are reused across screens, so switching from Top 20 to Top 50 only works out the new 30.
+
 ## 0.44.1
 
 - Optimize vs meta: Bulk, Defensive, Stall and Support no longer give up Speed that a Pokémon needs to move first. Outside Trick Room, every spread keeps each top-N foe it already moves before. Trick Room members still get minimum Speed.
