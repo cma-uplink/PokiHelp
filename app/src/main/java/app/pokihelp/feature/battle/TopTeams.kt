@@ -113,3 +113,12 @@ fun leadBackLines(data: GameData, plan: BringPlan, mine: List<TeamSlot>): Pair<S
     val back = names(plan.back)
     return "Lead ${names(plan.lead)}" to back.takeIf { it.isNotEmpty() }?.let { "Back $it" }
 }
+
+/** The plan's lead reason without its names ("Fake Out + Trick Room on turn 1; …"), or null (coach item 2: the card says why). */
+fun leadWhyLine(plan: BringPlan): String? = plan.reasons.firstOrNull { it.key.startsWith("lead") }?.text?.substringAfter(": ", "")?.ifBlank { null }
+
+/** "Home: Heatran and Primarina": who stays home on a meta-team card; null when all of the team is brought. */
+fun homeLine(data: GameData, plan: BringPlan, mine: List<TeamSlot>): String? {
+    val home = mine.indices.filter { mine[it].speciesId != null && it !in plan.bring }
+    return home.takeIf { it.isNotEmpty() }?.joinToString(" and ", prefix = "Home: ") { nameOf(data, mine[it]) }
+}

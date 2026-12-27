@@ -192,7 +192,8 @@ class TeamBrainTest {
             if (a.bestSlot != null) assertTrue(a.bestSlot in p.bring && a.outcome != Matchup.LOSES) else assertEquals(Matchup.LOSES, a.outcome)
         }
         assertTrue(p.answers.any { it.bestSlot != null })
-        p.bring.forEach { i -> assertTrue(p.reasons.any { it.key == "bring:${sun[i].speciesId}" && it.text.startsWith("Bring ") }) }
+        // Coach keys (2026-12-27): "bring:<id>" alone, or "bring:<id>:job" and "bring:<id>:<n>" for its job and duel lines.
+        p.bring.forEach { i -> val id = sun[i].speciesId; assertTrue(p.reasons.any { (it.key == "bring:$id" || it.key.startsWith("bring:$id:")) && it.text.startsWith("Bring ") }) }
         assertTrue(p.reasons.any { it.key.startsWith("lead:") && it.text.startsWith("Lead ") })
         (sun.indices - p.bring.toSet()).forEach { i -> assertTrue(p.reasons.any { it.key == "leave:${sun[i].speciesId}" }) }
         val singles = brain(doubles = false).bringFour(sun, meta[1].slots)

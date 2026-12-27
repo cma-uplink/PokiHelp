@@ -66,7 +66,8 @@ class AbilityDrawbacksTest {
         val slowStart = plain - total("slowstart")
         // About one duel cell (2026-12-27: with accuracy in duels plain Regigigas wins a little more, so the gap is 1.4 of 100).
         assertTrue("defeatist $defeatist", defeatist > 0.0 && defeatist < 1.5)
-        assertTrue("slow start $slowStart vs defeatist $defeatist", slowStart > defeatist * 3)
+        // Weather in duels (coach 2026-12-27) moved one cell: Slow Start still costs well over twice what Defeatist does.
+        assertTrue("slow start $slowStart vs defeatist $defeatist", slowStart > defeatist * 2.5)
     }
 
     @Test fun soloValueCountsTheDrawback() {
