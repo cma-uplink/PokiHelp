@@ -37,6 +37,13 @@ class BestSixLayoutTest {
             assertTrue("BestSixScreen lost $piece", piece in src)
     }
 
+    /** "Not owned" only on a team that mixes owned and not owned picks: with none owned the info line says so once. */
+    @Test fun notOwnedShowsOnlyOnAMixedTeam() {
+        assertEquals(listOf(false, true, true, false), listOf(0, 1, 5, 6).map(::notOwnedTagShown))
+        assertTrue(src.contains("if (!pick.candidate.owned && notOwnedTagShown(team.notOwnedCount)) NotOwnedTag()"))
+        assertEquals("Checked 1,200 teams · none owned", bestSixInfoLine(1200, 6).replace('\u00A0', ' '))
+    }
+
     @Test fun buildAroundKeepsEveryPart() {
         val both = src + "\n" + around
         // SectionLabel draws its text in capitals: "What it brings" shows as WHAT IT BRINGS.

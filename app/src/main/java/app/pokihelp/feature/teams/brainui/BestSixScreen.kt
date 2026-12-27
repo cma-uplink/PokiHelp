@@ -260,6 +260,12 @@ internal const val NO_OWNED_AROUND_LINE = "No Pokémon marked, so its partners c
 internal fun noOwnedLine(around: Boolean) = if (around) NO_OWNED_AROUND_LINE else NO_OWNED_LINE
 
 /**
+ * Whether a pick shows "Not owned" (coordinator 2026-12-27): only when the team mixes owned and not owned picks. With none owned the
+ * info line already says "none owned", and the tag on every row is noise.
+ */
+internal fun notOwnedTagShown(notOwned: Int): Boolean = notOwned in 1..5
+
+/**
  * UI wave B31: the result card's one info line, "Checked 4,391 teams · none owned" ("3 of 6 owned"; nothing when all six are
  * owned); [timedOutAfter] ("2.0") says the search stopped at its time limit.
  */
@@ -365,7 +371,7 @@ private fun MemberCard(
                     // The engine keeps the anchor in slot 0.
                     if (anchored && pick.slotIndex == 0) YourPickTag()
                     if (swappedIn) YourSwapTag()
-                    if (!pick.candidate.owned) NotOwnedTag()
+                    if (!pick.candidate.owned && notOwnedTagShown(team.notOwnedCount)) NotOwnedTag()
                 }
                 pick.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
