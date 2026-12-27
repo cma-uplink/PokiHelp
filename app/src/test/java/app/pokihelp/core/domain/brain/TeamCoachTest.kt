@@ -166,8 +166,10 @@ class TeamCoachTest {
         val items = end.mapNotNull { it.item }
         assertEquals("Item Clause holds: $items", items.size, items.toSet().size)
         assertTrue("no swap to a Pokémon nobody plays without a strong case", r.changes.none { it.source == null && it.gain < MEGA_TRADE_MIN && it.kind == ChangeKind.SWAP })
-        // The swap the Pawmot filler propped up (Basculegion-M to Gholdengo) comes back with its next most used legal item.
-        assertTrue("the propped swap comes back with another item: ${r.changes.map { it.to }}", r.changes.any { " with " in it.to } && r.after > r.before)
+        // The swap the Pawmot filler propped up (Basculegion-M to Gholdengo) came back with its next most used legal item. Since the
+        // usage-weighted Top N score (2026-12-27) no swap clears the floor on this team, so there is no filler: then nothing is kept.
+        if (r.changes.any { it.kind == ChangeKind.SWAP }) assertTrue("kept changes raise the score: ${r.changes.map { it.to }}", r.after > r.before)
+        else assertEquals(r.before, r.after, 1e-9)
     }
 
     @Test fun metaShiftNoteNamesTheRiser() {

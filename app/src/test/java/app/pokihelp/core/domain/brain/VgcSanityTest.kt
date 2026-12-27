@@ -25,15 +25,17 @@ import org.junit.Test
  * Fit adds no second attack of a type for the set's only one of another type, drops no Mega Launcher pulse for an unboosted move,
  * swaps no move for a less accurate one of its type (any, on a Choice set), and adds no lock move to a set without a Choice item.
  */
-class VgcSanityTest {
-    private val brain = MetaBrainFixture.brain
+open class VgcSanityTest {
+    /** The shared Top N these rules run at; [VgcSanityTop50Test] runs every rule again at Top 50. */
+    protected open val topN: Int = SCORED_THREATS
+    private val brain by lazy { MetaBrainFixture.brainAt(topN) }
     private val calcWords = listOf("HKO", "Outspeeds", "Survives", "Moves before", "Minimum Speed")
     private val moveNames by lazy { data.movesById.values.map { it.name }.filter { it.length > 3 }.sortedByDescending { it.length } }
 
     private fun mega(s: TeamSlot) = battleSpecies(data, s)?.isMega == true
 
     private fun check(label: String, team: List<TeamSlot>, owned: List<String> = emptyList()): Improvement {
-        val b = if (owned.isEmpty()) brain else MetaBrainFixture.newBrain(owned.map { OwnedEntry(it) })
+        val b = if (owned.isEmpty()) brain else MetaBrainFixture.newBrain(owned.map { OwnedEntry(it) }, topN)
         val r = improveTeam(b, team, emptySet(), null, budgetMs = 6000) {}
         println("== $label: ${"%.1f".format(r.before)} -> ${"%.1f".format(r.after)} | ${r.plan}")
         println("   jobs: ${jobsLine(data, team)}")
@@ -65,7 +67,7 @@ class VgcSanityTest {
                     c.source?.let { "rank #" in it || "top teams" in it } == true || c.gain >= MEGA_TRADE_MIN)
                 // Defence counts: a top threat that now OHKOs the incoming member, and did not OHKO the one it replaces, is a cost.
                 val newOhko = b.threats.filter { th -> bestDuelHit(data, th, inc, b.doubles)?.uses == 1 && (bestDuelHit(data, th, out, b.doubles)?.uses ?: 9) > 1 }
-                if (newOhko.isNotEmpty()) assertTrue("$label: ${newOhko.map { it.name }} now OHKO ${inc.name}: ${c.reason}", costs.none { it == NO_COST })
+                if (newOhko.isNotEmpty()) assertTrue("$label: ${newOhko.map { it.name }} now OHKO ${inc.name}: ${c.reason}", costs.none(::isNoCost))
             }
             val trNext = b.membersOf(next).any { Role.TRICK_ROOM in it.roles }
             for (line in lines.filter { "you move first" in it }) {
@@ -410,4 +412,9 @@ class VgcSanityTest {
             }
         }
     }
+}
+
+/** Every VGC sanity rule against the Top 50 (owner 2026-12-27: "against the whole top 50 meta"). */
+class VgcSanityTop50Test : VgcSanityTest() {
+    override val topN: Int = 50
 }

@@ -7,6 +7,8 @@ import app.pokihelp.feature.teams.slotWithSpecies
 
 /** Shortlist size, beam width and per-role extras (spec 5.10); search constants live here. */
 const val SHORTLIST_TOP = 60
+/** Above Top 20, the pool's best this many by their top-20 solo value are read again at the user's Top N before the shortlist. */
+const val PRESHORT = 120
 const val SHORTLIST_PER_ROLE = 3
 const val BEAM_WIDTH = 12
 /** Enabler builds added to the shortlist when a must-have needs its drawback lifted. */
@@ -33,10 +35,18 @@ val IRON_BALL_KEEPS = setOf("choiceband", "choicespecs", "choicescarf", "focussa
  * the result's score stays the plain grade. Every team the search weighs also adds each member's [pickFit] against the other
  * members (owner 2026-12-25), the same fit the picks use: the speed mode the first members set (Trick Room, Tailwind or fast, or both),
  * a fast member on a Trick Room team, a slow one on a fast team, Cloud Nine on a weather team, and weather setters that fight.
+ *
+ * Top N (owner 2026-12-27: "against the whole top 50"): the pool's builds are made against the user's Top N, but its duels and first
+ * solo values are read on the search brain ([DefaultTeamBrain.search]: the top 20, sharing the duel cache). The best [PRESHORT] by that
+ * solo value are then read at N and ranked again, the shortlist is taken from them, and the beam search, the swap search, builds, items
+ * and the result's score are all on [brain], against all N. On the bundled data this gives the same six as a search at N from the start
+ * for every anchor tried, with about a third fewer duels.
  */
 class BestSix(private val brain: DefaultTeamBrain) {
     private val data = brain.data
     private val scorer = brain.scorer
+    /** The brain the pool's duels and first solo values use: the top 20 ([DefaultTeamBrain.search]), or [brain] itself at Top 20 or less. */
+    private val sb = brain.search
 
     private class Entry(val e: PoolEntry, val m: Member, val solo: Double) {
         val num get() = m.species.num
@@ -53,20 +63,20 @@ class BestSix(private val brain: DefaultTeamBrain) {
         var evaluated = 0
         val target = options.anchor?.let { anchorTarget(data, it) }
         var anchor: Entry? = null
-        /** The grade, plus the anchor's support: what the team scores before its members' fit. */
-        fun base(team: List<Entry>, ms: List<Member>): Double {
-            val plain = scorer.score(ms, explain = false).total
-            val a = anchor ?: return plain
+        /** The grade on [sc], plus the anchor's support: what the team scores before its members' fit. */
+        fun base(team: List<Entry>, ms: List<Member>, sc: TeamScorer, a: Entry?): Double {
+            val plain = sc.score(ms, explain = false).total
+            a ?: return plain
             val partners = team.filter { it !== a }.map { it.m }
             return plain + ANCHOR_WEIGHT * anchorSupport(a.m, partners, speedPlan(ms), data.typeChart, brain.doubles)
         }
         /** [base] plus the members' fit ([entryFit]); [onBase] hears the [base] alone, which tells when the fit kept a member. */
-        fun total(team: List<Entry>, onBase: ((Double) -> Unit)? = null): Double {
+        fun total(team: List<Entry>, onBase: ((Double) -> Unit)? = null, sc: TeamScorer = scorer, a: Entry? = anchor): Double {
             evaluated++
             val ms = team.map { it.m }
-            val b = base(team, ms)
+            val b = base(team, ms, sc, a)
             onBase?.invoke(b)
-            return b + BEST_SIX_FIT_WEIGHT * entryFit(team, ms, anchor)
+            return b + BEST_SIX_FIT_WEIGHT * entryFit(team, ms, a)
         }
         val mustIds = options.mustInclude + listOfNotNull(target?.speciesId)
 
@@ -80,7 +90,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
         fun entries(list: List<PoolEntry>, from: Float, to: Float): List<Entry> = list.mapIndexedNotNull { i, e ->
             checkCancel()
             if (i % 16 == 0) onProgress(from + (to - from) * i / list.size.coerceAtLeast(1))
-            brain.member(e.candidate.slot)?.let { Entry(e, it, brain.soloValue(it)) }
+            sb.member(e.candidate.slot)?.let { Entry(e, it, sb.soloValue(it)) }
         }
         // Owned only with fewer than six owned species: the search fills the free places from all Pokémon (with none owned, all
         // six), at most [fillCap] of them, so every owned species still makes the team. The gap used to take the best-solo
@@ -97,8 +107,14 @@ class BestSix(private val brain: DefaultTeamBrain) {
         deadline = System.nanoTime() + options.budgetMs * 1_000_000
         if (pool.isEmpty()) return BestTeam(List(TEAM_SIZE) { TeamSlot() }, scorer.score(emptyList()), emptyList(), 0, false, 0)
 
-        // 3. Shortlist
-        val bySolo = pool.sortedWith(compareBy({ -it.solo }, { it.m.id }, { it.e.candidate.buildLabel ?: "" }))
+        // 3. Shortlist. Above Top 20 a member moves to [brain] (the same build, all N duels, its solo value at N): first the best
+        // [PRESHORT] by the top-20 solo value, ranked again at N; then whatever else the shortlist takes. By pool entry, so a member
+        // mapped twice is one object.
+        val fulls = java.util.IdentityHashMap<PoolEntry, Entry>()
+        fun full(x: Entry): Entry = if (sb === brain) x else fulls.getOrPut(x.e) { brain.member(x.e.candidate.slot)?.let { Entry(x.e, it, brain.soloValue(it)) } ?: x }
+        val soloOrder = compareBy<Entry>({ -it.solo }, { it.m.id }, { it.e.candidate.buildLabel ?: "" })
+        val pre = pool.sortedWith(soloOrder)
+        val bySolo = if (sb === brain) pre else pre.take(PRESHORT).map(::full).sortedWith(soloOrder) + pre.drop(PRESHORT)
         val short = LinkedHashSet<Entry>()
         short += bySolo.take(SHORTLIST_TOP)
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM)
@@ -107,8 +123,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
         if (brain.doubles && bySolo.any { it.m.id in mustIds && it.m.drawback?.liftable == true }) {
             short += bySolo.filter { it.m.enabler != null && it.m.id !in mustIds }.take(SHORTLIST_ENABLERS)
         }
-        anchor = target?.let { t -> anchorEntry(t, bySolo) }
-        val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id } }).distinctBy { it.num }.take(TEAM_SIZE)
+        anchor = target?.let { t -> anchorEntry(t, bySolo) }?.let(::full)
+        val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id }?.let(::full) }).distinctBy { it.num }.take(TEAM_SIZE)
         short += must
         // A Trick Room start (a must-have that sets it, or a slow one): slow partners and setters to build it from, which the
         // best-solo list is short of.
@@ -117,7 +133,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
             short += bySolo.filter { Role.TRICK_ROOM in it.m.roles }.take(SHORTLIST_TR_SETTERS)
         }
         if (capped) short += bySolo.filter { it.num in ownNums } // every owned species has to fit in the six
-        val list = short.toList()
+        val list = short.map(::full).distinct()
         val index = list.withIndex().associate { it.value to it.index }
 
         fun fits(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega }) &&
@@ -140,7 +156,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
             onProgress(0.3f + 0.5f * beams.first().first.size / TEAM_SIZE)
         }
         var team = beams.first().first.toMutableList()
-        for (c in bySolo) { if (team.size >= TEAM_SIZE) break; if (fits(team, c)) team += c } // timed out mid-beam: fill by solo value
+        for (c in bySolo) { if (team.size >= TEAM_SIZE) break; if (fits(team, c)) team += full(c) } // timed out mid-beam: fill by solo value
         var best = total(team)
 
         // 5. Local search: best improving single swap, repeated. The last full pass also keeps, per place, the best [base] of a
@@ -166,7 +182,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val s = swap
             if (s == null) {
                 var now = 0.0
-                total(team) { now = it }
+                total(team, { now = it })
                 keptByFit = BooleanArray(team.size) { bestBase[it] > now + 1e-9 }
                 break
             }
@@ -334,7 +350,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
         if (!brain.doubles) return emptyList()
         val mate = mustIds.firstNotNullOfOrNull { id ->
             val species = data.speciesById[id] ?: return@firstNotNullOfOrNull null
-            if (abilityIds(species).all { drawbackOf(it)?.liftable == true }) brain.member(brain.proposed(species)) else null
+            if (abilityIds(species).all { drawbackOf(it)?.liftable == true }) sb.member(brain.proposed(species)) else null
         } ?: return emptyList()
         val owned = brain.ownedIds
         return base.map { it.candidate.speciesId }.distinct().filter { it !in mustIds }.mapNotNull { id ->
@@ -354,8 +370,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val pick = all.firstOrNull { t.megaStone != null && it.e.candidate.slot.item == t.megaStone } ?: all.firstOrNull() ?: return null
         if (t.megaStone == null || pick.e.candidate.slot.item == t.megaStone) return pick
         val slot = pick.e.candidate.slot.copy(item = t.megaStone)
-        val m = brain.member(slot) ?: return pick
-        return Entry(PoolEntry(pick.e.candidate.copy(slot = slot), pick.e.notes), m, brain.soloValue(m))
+        val m = sb.member(slot) ?: return pick
+        return Entry(PoolEntry(pick.e.candidate.copy(slot = slot), pick.e.notes), m, sb.soloValue(m))
     }
 }
 

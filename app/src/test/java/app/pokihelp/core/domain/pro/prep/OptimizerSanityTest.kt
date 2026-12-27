@@ -94,6 +94,9 @@ class OptimizerSanityTest {
             Triple("Mega Camerupt", MetaSetup(megaCamerupt, megaCamerupt.setMoves, MetaSpeed.TRICK_ROOM), 20),
             Triple("Sneasler", MetaSetup(OptimizeFixtures.sneasler, OptimizeFixtures.sneasler.setMoves, MetaSpeed.PLAIN), 20),
             Triple("Camerupt top 50", MetaSetup(camerupt, camerupt.setMoves, MetaSpeed.TRICK_ROOM), 50),
+            // Every rule also holds against the Top 50 (owner 2026-12-27: the shared Top N reaches 50).
+            Triple("Mega Camerupt top 50", MetaSetup(megaCamerupt, megaCamerupt.setMoves, MetaSpeed.TRICK_ROOM), 50),
+            Triple("Sneasler top 50", MetaSetup(OptimizeFixtures.sneasler, OptimizeFixtures.sneasler.setMoves, MetaSpeed.PLAIN), 50),
         )
     }
     private val results by lazy { cases.associate { (name, s, n) -> name to optimizeVsMeta(data, s, top(n))!! } }
@@ -118,7 +121,7 @@ class OptimizerSanityTest {
             assertTrue("$name: Balanced survives ≥ Attack (${b.notOhkod} vs ${o.notOhkod})", b.notOhkod >= o.notOhkod)
             assertTrue("$name: Bulk survives ≥ Balanced (${d.notOhkod} vs ${b.notOhkod})", d.notOhkod >= b.notOhkod)
             assertTrue("$name: Stall survives 2 hits ≥ Balanced (${st.notTwoHkod} vs ${b.notTwoHkod})", st.notTwoHkod >= b.notTwoHkod)
-            val primary = if (name == "Sneasler") Stat.ATK else Stat.SPA
+            val primary = if (name.startsWith("Sneasler")) Stat.ATK else Stat.SPA
             assertEquals("$name: Attack has full points in $primary", 32, o.sp[primary])
         }
     }
@@ -134,7 +137,7 @@ class OptimizerSanityTest {
     }
 
     @Test fun trickRoomCameruptPutsNoPointInSpeed() {
-        for (name in listOf("Camerupt", "Mega Camerupt", "Camerupt top 50")) for ((role, p) in results.getValue(name).plans) {
+        for (name in listOf("Camerupt", "Mega Camerupt", "Camerupt top 50", "Mega Camerupt top 50")) for ((role, p) in results.getValue(name).plans) {
             assertEquals("$name $role: 0 Speed under Trick Room", 0, p.sp.spe)
             assertTrue("$name $role: never +Speed under Trick Room", p.nature.plus != Stat.SPE)
         }
@@ -142,13 +145,15 @@ class OptimizerSanityTest {
 
     @Test fun outsideTrickRoomNoRoleGivesUpAFoeItMovesBefore() {
         // Owner 0.44.0: Sneasler Bulk went to 0 Speed. A fast Pokémon keeps every foe it outspeeds now, in every role.
-        val r = results.getValue("Sneasler")
+        for (name in listOf("Sneasler", "Sneasler top 50")) {
+        val r = results.getValue(name)
         val nowFirst = r.now.rows.filter { it.first }.map { it.speciesId }.toSet()
         assertTrue("Sneasler moves before someone now", nowFirst.isNotEmpty())
         for ((role, p) in r.plans) {
             val first = p.rows.filter { it.first }.map { it.speciesId }.toSet()
             assertTrue("Sneasler $role keeps its outspeeds: lost ${nowFirst - first} (Speed ${p.sp.spe})", first.containsAll(nowFirst))
             assertTrue("Sneasler $role keeps Speed points", p.sp.spe > 0)
+        }
         }
     }
 
@@ -162,9 +167,11 @@ class OptimizerSanityTest {
 
     @Test fun anItemPickedForItsEffectStays() {
         // Sneasler's White Herb (Unburden) does nothing the counts see: it stays and the plan says so.
-        val r = results.getValue("Sneasler")
-        r.plans.values.forEach { assertEquals("whiteherb", it.item) }
-        assertTrue(r.notes.any { it.startsWith("Item stays White Herb") })
+        for (name in listOf("Sneasler", "Sneasler top 50")) {
+            val r = results.getValue(name)
+            r.plans.values.forEach { assertEquals("whiteherb", it.item) }
+            assertTrue(r.notes.any { it.startsWith("Item stays White Herb") })
+        }
     }
 
     @Test fun vsMetaIsDeterministic() {

@@ -173,7 +173,7 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
                     fixOn = fixOn, onFix = { i, tick -> fixOn = if (tick) fixOn + i else fixOn - i },
                 )
             }
-            Text(source, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TopScopeRow(source)
         }
     }
 }

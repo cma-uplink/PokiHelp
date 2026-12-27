@@ -22,6 +22,8 @@ const val LEAD_SINGLES = 1
  * Everything a brain is built from. [metaTeams] are the meta teams (tournament or sample); they decide the Meta check, never a
  * usage weight. [threats]: the format's threats with their source; null means the sample teams ([threatSource]). [usageFor]: what
  * players run on one species (Battle Data, else Smogon), the brain's one usage input; null means no usage for that species.
+ * [topN]: the user's Top N (Preferences.teamFoeCount, 10 to 50), the same list the Threats tab checks: every brain feature scores
+ * against the first [topN] threats.
  */
 data class BrainContext(
     val data: GameData,
@@ -30,6 +32,7 @@ data class BrainContext(
     val metaTeams: List<MetaTeam>,
     val threats: BrainThreats? = null,
     val usageFor: (speciesId: String) -> SlotUsage? = NoUsage,
+    val topN: Int = SCORED_THREATS,
 )
 
 /** The threats the brain uses and their source: [BrainContext.threats], else the species of the meta teams, labelled Sample. */

@@ -22,10 +22,16 @@ class MetaScoringTest {
         assertTrue("the meta parts lead a Doubles score", listOf(Part.THREATS, Part.META_TEAMS, Part.DISRUPTION, Part.INTIMIDATE, Part.FAKE_OUT, Part.TYPE_BALANCE).sumOf { partMax(it, true, true) } >= 60.0)
     }
 
-    @Test fun threatWeightsFollowRankOnly() {
-        assertEquals(1.0, threatWeight(0, 20), 1e-9)
-        assertEquals(0.5, threatWeight(19, 20), 1e-9)
-        assertEquals(1.0, threatWeight(0, 1), 1e-9)
+    @Test fun threatWeightsFollowRankOnlyAndFallSmoothly() {
+        assertEquals(1.0, threatWeight(0), 1e-9)
+        assertEquals(0.5, threatWeight(12), 1e-9)
+        assertEquals(0.25, threatWeight(24), 1e-9)
+        assertTrue((1 until 50).all { threatWeight(it) < threatWeight(it - 1) })
+        // With the Top 50, the rare #41-50 together weigh about a tenth of the #1-10, and the top 20 still hold most of the weight.
+        val top10 = (0 until 10).sumOf(::threatWeight)
+        val rare = (40 until 50).sumOf(::threatWeight)
+        assertTrue("ranks 41-50 $rare vs 1-10 $top10", rare < top10 * 0.15)
+        assertTrue((0 until 20).sumOf(::threatWeight) > (0 until 50).sumOf(::threatWeight) * 0.7)
     }
 
     @Test fun noWeatherIsNoPenaltyForATeamThatNeedsNone() {

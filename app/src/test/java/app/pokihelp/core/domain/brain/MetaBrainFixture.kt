@@ -22,15 +22,24 @@ object MetaBrainFixture {
     val tournaments: TournamentFile by lazy { parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText()) }
     private val sample by lazy { SampleRepository { File("src/main/assets/sample/$it").readText() } }
 
-    fun newBrain(owned: List<app.pokihelp.core.data.OwnedEntry> = emptyList()): DefaultTeamBrain {
+    /** One duel cache for every fixture brain, as the app's BrainHub shares one across Top N changes. */
+    val duels = DuelCache()
+
+    /** A brain at Top [topN] (the user's setting); the threats are the bundled file's top [topN], read as live. */
+    fun newBrain(owned: List<app.pokihelp.core.data.OwnedEntry> = emptyList(), topN: Int = SCORED_THREATS, cache: DuelCache = duels): DefaultTeamBrain {
         val best = BestUsage(usageFile.doubles, BATTLE_DATA_NAME, "2026-12-22")
-        val threats = brainThreats(true, best, tournaments, sample.metaSample(), data, usageFile.doubles)
+        val threats = brainThreats(true, best, tournaments, sample.metaSample(), data, usageFile.doubles, topN)
         val usage = UsageInputs(usageFile, null, null)
         val meta = brainMetaTeams(tournaments, sample.metaSample()).first
-        return DefaultTeamBrain(BrainContext(data, true, owned, meta, threats, SlotUsageLookup(usage, true, data)))
+        return DefaultTeamBrain(BrainContext(data, true, owned, meta, threats, SlotUsageLookup(usage, true, data), topN), cache)
     }
 
     val brain: DefaultTeamBrain by lazy { newBrain() }
+
+    private val byN = java.util.concurrent.ConcurrentHashMap<Int, DefaultTeamBrain>()
+
+    /** The shared brain at Top [n] (Top 20 is [brain]). */
+    fun brainAt(n: Int): DefaultTeamBrain = if (n == SCORED_THREATS) brain else byN.getOrPut(n) { newBrain(topN = n) }
 
     /** The usual set (most used moves, item, ability, spread) for each species id, from the bundled usage file; null when it has no row. */
     val usualSets: Map<String, TeamSlot> by lazy {

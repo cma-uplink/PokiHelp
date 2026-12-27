@@ -247,6 +247,32 @@ internal fun TopCountButton(count: Int, onCount: (Int) -> Unit) {
     }, single = true, onDismiss = { open = false })
 }
 
+/**
+ * A brain screen's scope on one line (owner 2026-12-27: every team feature reads the same Top N): the shared "Top N ▾" button, bound to
+ * Preferences.teamFoeCount (the Threats tab's choice), then [source] ("Graded against Battle Data …"). A new N gives a new brain, and the
+ * screen runs again against it.
+ */
+@Composable
+internal fun TopScopeRow(source: String, wrap: Boolean = false) {
+    // Previews and screenshot tests have no app container: the default Top N, read-only.
+    if (androidx.compose.ui.platform.LocalInspectionMode.current) return TopScopeLine(source, TEAM_FOE_COUNT_DEFAULT, wrap) {}
+    val container = LocalAppContainer.current
+    val count by remember(container) { container.preferences.teamFoeCount }.collectAsStateWithLifecycle(TEAM_FOE_COUNT_DEFAULT)
+    TopScopeLine(source, count, wrap) { n -> container.appScope.launch { container.preferences.setTeamFoeCount(n) } }
+}
+
+/** [TopScopeRow]'s line: the "Top N ▾" button, then [source] in two lines at most, or whole when [wrap]. */
+@Composable
+private fun TopScopeLine(source: String, count: Int, wrap: Boolean, onCount: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        TopCountButton(count, onCount)
+        Text(
+            source, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (wrap) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** A goal chip's words for TalkBack: the goal, where it stands, and why not when no spread meets it. */
 private fun spokenGoal(o: GoalOption): String = when (o.state) {
     GoalState.MET -> "${o.label}, already met, ${o.now}"

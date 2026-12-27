@@ -24,17 +24,22 @@ class TeamScorer(
     private val hasThreats = threats.isNotEmpty()
     private val hasTeams = hasThreats && metaTeams.isNotEmpty()
     fun max(part: Part): Double = partMax(part, doubles, hasThreats, hasTeams)
-    private val weights = DoubleArray(threats.size) { threatWeight(it, threats.size) }
+    /** Each threat's usage weight ([threatWeight]: by rank, the same at every Top N). */
+    private val weights = DoubleArray(threats.size) { threatWeight(it) }
     private val weightSum = weights.sum()
 
     /** Per type, the top threats whose damaging moves carry it (most used first): the meta's use of that type. */
-    private val carriers: List<List<Member>> = ALL_TYPES.map { type -> threats.filter { th -> th.damaging.any { it.type == type } } }
+    private val carrierIdx: List<List<Int>> = ALL_TYPES.map { type -> threats.indices.filter { k -> threats[k].damaging.any { it.type == type } } }
+    private val carriers: List<List<Member>> = carrierIdx.map { ks -> ks.map { threats[it] } }
 
     /** The top threats that carry a damaging move of [type], most used first. */
     fun carriersOf(type: String): List<Member> = carriers.getOrElse(ALL_TYPES.indexOf(type)) { emptyList() }
 
-    /** How much a shared weak spot counts: 0.4 when no top threat attacks with the type, full from 3 that do; 1 with no threats. */
-    private fun typeWeight(t: Int): Double = if (!hasThreats) 1.0 else 0.4 + 0.6 * minOf(1.0, carriers[t].size / 3.0)
+    /**
+     * How much a shared weak spot counts: 0.4 when no top threat attacks with the type, full once the carriers hold [CARRIERS_SHARE] of
+     * the top N's usage weight (about two of the top 20); 1 with no threats. A share, so a weak spot means the same at every Top N.
+     */
+    private fun typeWeight(t: Int): Double = if (!hasThreats) 1.0 else 0.4 + 0.6 * minOf(1.0, carrierIdx[t].sumOf { weights[it] } / (CARRIERS_SHARE * weightSum))
 
     /** Top threats that set Trick Room or Tailwind or boost their stats: the meta's reason to carry disruption. */
     private val setters: List<Int> = threats.indices.filter { k ->
@@ -42,8 +47,12 @@ class TeamScorer(
         Role.TRICK_ROOM in th.roles || Role.TAILWIND in th.roles || th.moveIds.any { it in SETUP_MOVES }
     }
 
-    /** The median Speed of the top threats (150 with none): a member above it outspeeds most of the meta. */
-    private val fastLine: Int = threats.map { it.speed }.sorted().let { if (it.isEmpty()) 150 else it[it.size / 2] }
+    /** The usage-weighted median Speed of the top threats (150 with none): a member above it outspeeds most of the meta. */
+    private val fastLine: Int = threats.indices.sortedBy { threats[it].speed }.let { order ->
+        if (order.isEmpty()) return@let 150
+        var acc = 0.0
+        order.first { k -> acc += weights[k]; acc >= weightSum / 2 }.let { threats[it].speed }
+    }
 
     /** The threats as the scorer reads them, for reason builders. */
     val scoredThreats: List<Member> get() = threats
@@ -261,7 +270,7 @@ class TeamScorer(
         val live = if (hasThreats) setters else emptyList()
         val tools = ms.filter { m -> if (hasThreats) live.any { answers(m, it) } else stopEffects(m).isNotEmpty() }
         val s = when { tools.size >= 3 -> 1.0; tools.size == 2 -> 0.85; tools.size == 1 -> 0.5; else -> 0.0 }
-        val pressure = if (!hasThreats) 0.5 else minOf(1.0, setters.sumOf { weights[it] } / DISRUPT_PRESSURE)
+        val pressure = if (!hasThreats) 0.5 else minOf(1.0, setters.sumOf { weights[it] } / (DISRUPT_SHARE * weightSum))
         val points = max * (1 - pressure * (1 - s))
         if (r != null) {
             // Each tool with the move that does the job and the setters that move stops; a setter no tool stops is named as open.
@@ -332,7 +341,7 @@ class TeamScorer(
         if (who.isNotEmpty()) { r?.add(Reason("intimidate:ok", "Intimidate: ${names(who)}", 0.0, Tone.GOOD)); return max }
         if (!hasThreats) { r?.add(Reason("intimidate:none", "No Intimidate", -max / 2, Tone.WARN)); return max / 2 }
         val thin = threats.indices.filter { threats[it].physical && threats[it].coverage.isNotEmpty() && answerLevel(answers[it]) < 1.0 }
-        val lack = minOf(1.0, thin.sumOf { weights[it] } / INTIMIDATE_PRESSURE)
+        val lack = minOf(1.0, thin.sumOf { weights[it] } / (INTIMIDATE_SHARE * weightSum))
         if (lack <= 0.0) { r?.add(Reason("intimidate:fine", "No Intimidate, but every top physical attacker has 2 answers", 0.0, Tone.INFO)); return max }
         r?.add(Reason("intimidate:none", "No Intimidate: thin answers to ${inWords(thin.take(3).map { threats[it].name })}", -max * lack, if (lack >= 0.5) Tone.BAD else Tone.WARN))
         return max * (1 - lack)
@@ -353,8 +362,10 @@ class TeamScorer(
             tw != null && fast.size >= 2 -> "Tailwind window: ${tw.name} sets it for ${inWords(fast.take(2).map { it.name })}"
             else -> null
         }
+        // Weighted by usage, so the anchor bar means the same at Top 10 and Top 50.
         val anchor = if (!hasThreats) null else ms.indices.filter { !ms[it].support }
-            .map { it to (cells[it].count { c -> c >= 1.0 }) }.filter { it.second >= threats.size * ANCHOR_SHARE }.maxByOrNull { it.second }
+            .filter { i -> threats.indices.sumOf { k -> if (cells[i].getOrElse(k) { 0.0 } >= 1.0) weights[k] else 0.0 } >= weightSum * ANCHOR_SHARE }
+            .map { it to (cells[it].count { c -> c >= 1.0 }) }.maxByOrNull { it.second }
         if (window == null && anchor == null) {
             r?.add(Reason("win:none", "No clear win condition: no anchor and no speed-control window", -max, Tone.BAD))
             return 0.0
@@ -575,14 +586,20 @@ fun stopEffectOf(m: Member, moveId: String): Set<StopEffect>? = when (moveId) {
 /** Every effect [m]'s moves have on setters ([stopEffectOf]). */
 fun stopEffects(m: Member): Set<StopEffect> = m.moveIds.flatMapTo(HashSet()) { stopEffectOf(m, it).orEmpty() }
 
-/** Weighted setters among the top threats at which a team without disruption loses the whole part. */
-private const val DISRUPT_PRESSURE = 2.0
+/**
+ * Setters' share of the top N's usage weight at which a team without disruption loses the whole part (about two of the top 20). A
+ * share of the weight, not a count, so the part means the same at Top 10 and Top 50.
+ */
+private const val DISRUPT_SHARE = 0.16
 
-/** Weighted thinly answered physical threats at which a team without Intimidate loses the whole part. */
-private const val INTIMIDATE_PRESSURE = 2.0
+/** Thinly answered physical threats' share of the top N's usage weight at which a team without Intimidate loses the whole part. */
+private const val INTIMIDATE_SHARE = 0.16
 
-/** An attacker that beats at least this share of the top threats is a late-game anchor. */
+/** An attacker that beats at least this share of the top threats (usage-weighted) is a late-game anchor. */
 internal const val ANCHOR_SHARE = 0.6
+
+/** Carriers' share of the top N's usage weight at which a weak spot counts in full: about two threats of the top 20 ([threatWeight]). */
+private const val CARRIERS_SHARE = 0.10
 
 /** Top teams: each member of the best four that loses to half of a team's members costs this share of that match. */
 private const val LOSER_COST = 0.3

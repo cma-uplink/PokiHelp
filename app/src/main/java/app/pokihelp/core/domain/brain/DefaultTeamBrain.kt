@@ -16,7 +16,11 @@ class PoolEntry(val candidate: Candidate, val notes: List<Reason>)
  * The real team brain (spec 5). Pure Kotlin; every cache is a plain map owned by this brain and guarded by [lock], filled
  * lazily on first use. One brain serves one [BrainContext], so nothing is ever invalidated.
  */
-class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
+class DefaultTeamBrain(
+    override val context: BrainContext,
+    /** Duel cells shared across the session's brains (a new Top N reuses the foes both lists hold). */
+    internal val duels: DuelCache = DuelCache(),
+) : TeamBrain {
     internal val data = context.data
     internal val doubles = context.doubles
     private val lock = Any()
@@ -32,8 +36,19 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     /** The format's threats and their source: usage ranks, or the distinct species of whole teams, first build seen, count then first appearance (spec 4.3). */
     internal val threatSource: BrainThreats by lazy { context.threatSource() }
     internal val allThreats: List<TeamSlot> by lazy { threatSource.slots.filter { it.speciesId in data.speciesById } }
-    /** The first [SCORED_THREATS], as members; their duels decide the Meta threats part. */
-    internal val threats: List<Member> by lazy { allThreats.take(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
+    /** The first [BrainContext.topN] (the user's Top N), as members; their duels decide the Meta threats part and every brain feature. */
+    internal val threats: List<Member> by lazy { allThreats.take(context.topN).mapNotNull { memberFacts(data, it) } }
+
+    /**
+     * The brain the searches weigh candidates with: this one at Top 20 or less, else the same context at the top [SCORED_THREATS],
+     * sharing [duels]. Best 6, Build around and Improve rank their candidates on it, then score the leaders on this brain (all N).
+     */
+    internal val search: DefaultTeamBrain by lazy {
+        if (context.topN <= SCORED_THREATS || allThreats.size <= SCORED_THREATS) this else DefaultTeamBrain(context.copy(topN = SCORED_THREATS), duels)
+    }
+    /** The sum of the top N's usage weights ([threatWeight]). */
+    internal val weightSum: Double by lazy { threats.indices.sumOf { threatWeight(it) } }
+
     /** Team species id to its place in [BrainThreats.usageOrder] (1 = most used); empty when the source has no real usage order. */
     private val usageRanks: Map<String, Int> by lazy {
         HashMap<String, Int>().apply { threatSource.usageOrder.forEachIndexed { i, id -> putIfAbsent(id, i + 1) } }
@@ -102,19 +117,19 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         // A drawback that changes duels (Slow Start, Truant): the cells are its duels with it on, as on its own; the lifted ones
         // are kept for a team whose partner removes it.
         val hampered = m.drawback?.inDuels == true
-        val duels = Array(threats.size) { duel(data, m, threats[it], doubles, hamperA = hampered) }
-        m.cells = DoubleArray(threats.size) { duels[it].value }
-        m.cellsTr = DoubleArray(threats.size) { duels[it].trValue }
+        val cells = Array(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered) }
+        m.cells = DoubleArray(threats.size) { cells[it][0] }
+        m.cellsTr = DoubleArray(threats.size) { cells[it][1] }
         if (hampered) {
-            val free = Array(threats.size) { duel(data, m, threats[it], doubles) }
-            m.liftedCells = DoubleArray(threats.size) { free[it].value }
-            m.liftedCellsTr = DoubleArray(threats.size) { free[it].trValue }
+            val free = Array(threats.size) { duels.cells(data, m, threats[it], doubles) }
+            m.liftedCells = DoubleArray(threats.size) { free[it][0] }
+            m.liftedCellsTr = DoubleArray(threats.size) { free[it][1] }
         }
         // A weather speed ability: its duels in that weather too, read when a teammate sets it.
         m.speedWeather?.let { w ->
-            val inWeather = Array(threats.size) { duel(data, m, threats[it], doubles, hamperA = hampered, teamWeather = w) }
-            m.weatherCells = DoubleArray(threats.size) { inWeather[it].value }
-            m.weatherCellsTr = DoubleArray(threats.size) { inWeather[it].trValue }
+            val inWeather = Array(threats.size) { duels.cells(data, m, threats[it], doubles, hamper = hampered, weather = w) }
+            m.weatherCells = DoubleArray(threats.size) { inWeather[it][0] }
+            m.weatherCellsTr = DoubleArray(threats.size) { inWeather[it][1] }
         }
         synchronized(lock) { members.putIfAbsent(slot, m) }
         return m
@@ -286,7 +301,8 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal fun soloValue(m: Member): Double {
         val power = ((m.effectiveBst - 400) / 200.0).coerceIn(0.0, 1.0) * (1.0 - (m.drawback?.powerCut ?: 0.0))
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).count { it in m.roles } * 0.25
-        val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).sum() / threats.size
+        // Usage-weighted share of the top N won ([threatWeight]), so a long Top N doesn't let rare foes decide the shortlist.
+        val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).let { c -> c.indices.sumOf { c[it] * threatWeight(it) } } / weightSum
         return power + roles + wins + usageBonus(usageRank(m.id))
     }
 
