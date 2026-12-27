@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.44.0
+
+- Item picker: a Pokémon's own Mega Stone is listed first. Picking it turns it into the Mega, and removing it turns it back. A one-line filter row narrows the list: Popular, Mega Stone, Choice, Berries, Boosting, Defensive, Speed, Weather/Terrain and Other.
+- Calc Damage tab: Max damage finds the nature, stat points and item that hit the defender hardest, plus the fewest stat points that still get the KO. Megas keep their stone.
+- Optimize vs meta in the Calc: Attack, Balanced or Bulk spreads against the Top 10, 20, 30, 40 or 50, with a list of each matchup.
+- Optimize vs meta on the team Summary: pick members and a role for each (Auto, Hyper offense, Balanced, Defensive, Stall or Support), then preview the changes with Beats and Survives tables before you apply them.
+- Make spread now always shows the Survive, Move before and KO goals, with every top threat behind "+N ▾". Goals that can't be met say why.
+- Speed tiers and the slot hints use live Battle Data first, with Smogon sets as the labelled fallback.
+
 ## 0.43.0
 
 - Game plan card on the team Summary: your team's style, how it wins, the two best leads and the back pair, each with the reason behind a ▾.
