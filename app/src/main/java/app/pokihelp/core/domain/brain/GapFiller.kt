@@ -20,10 +20,15 @@ class GapFiller(private val brain: DefaultTeamBrain) {
      * On a Trick Room team a fast pick is also tried holding an Iron Ball ([ironBallPick], owner 2026-12-25): the version that ranks
      * higher on its gain and fit stays. Up to [IRON_BALL_TRIES] fast picks past the shortlist whose estimate with the ball could reach
      * the list get that try too, and join only with it. [ballsOnMerit] then keeps slow picks that gain as much ahead of the ball.
+     *
+     * With [swapPoolOnly] only the brain's swap pool is ranked ([DefaultTeamBrain.swapPool]: the species people use), and no other
+     * species is built or duelled: on a cold brain that was about 60% of the first run's duels, for Pokémon a swap may never bring in.
      */
     fun rank(
         slots: List<TeamSlot>, target: Int, keep: (Member) -> Boolean, limit: Int, pass2: Int = 20, checkCancel: () -> Unit = {},
+        swapPoolOnly: Boolean = false,
     ): Pair<List<Suggestion>, List<Suggestion>> {
+        val only = if (swapPoolOnly) brain.swapPool else null
         val othersSlots = slots.filterIndexed { i, s -> i != target && s.speciesId != null }
         val others = brain.membersOf(othersSlots)
         // Species Clause; a swap never brings back the member it replaces.
@@ -46,7 +51,7 @@ class GapFiller(private val brain: DefaultTeamBrain) {
         fun firstPass(pool: List<PoolEntry>): List<First> = pool.mapNotNull { e ->
             checkCancel()
             val species = data.speciesById[e.candidate.speciesId] ?: return@mapNotNull null
-            if (species.num in nums) return@mapNotNull null
+            if (species.num in nums || only != null && species.id !in only) return@mapNotNull null
             val m = brain.member(e.candidate.slot) ?: return@mapNotNull null
             if (!keep(m)) return@mapNotNull null
             val gain = brain.scorer.score(others + m, explain = false).total - beforeFast
@@ -105,7 +110,7 @@ class GapFiller(private val brain: DefaultTeamBrain) {
             }.sortedWith(compareBy({ -(it.first.gain + it.second) }, { it.first.candidate.speciesId })).map { it.first }.ballsOnMerit().take(limit)
         }
 
-        return secondPass(firstPass(brain.ownedPool)) to secondPass(firstPass(brain.notOwnedPool))
+        return secondPass(firstPass(brain.ownedPool)) to secondPass(firstPass(if (only != null) brain.swapNotOwnedPool else brain.notOwnedPool))
     }
 
     /**

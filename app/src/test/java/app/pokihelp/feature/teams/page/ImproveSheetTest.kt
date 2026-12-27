@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.ChangeKind
+import app.pokihelp.core.domain.brain.Improvement
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.brainui.builtAroundName
 import org.junit.Assert.assertEquals
@@ -37,8 +38,25 @@ class ImproveSheetTest {
 
     @Test fun theCopyIsTheSpecs() {
         assertEquals("Improve team", IMPROVE_TITLE)
-        assertEquals("No change scored higher. Your team is already tuned for these checks.", IMPROVE_EMPTY)
-        assertEquals("Tries swaps, sets and items and keeps what raises the team score. A guide, not a rule.", IMPROVE_HELP_LINE)
+        assertEquals("Tries swaps, sets, moves and items, alone and two at a time, and keeps what raises the team score. Other options fix a gap for a little score. A guide, not a rule.", IMPROVE_HELP_LINE)
+    }
+
+    /** Owner 2026-12-26: at the top the headline says so with the score, never "already tuned"; a ticked option shows its score. */
+    @Test fun theHeadlineAtThePlateau() {
+        val option = Change(2, ChangeKind.SWAP, "Slot 3", "Sinistcha", "Hatterene", "Fixes: Fire weakness", -0.3) { it }
+        val top = Improvement(92.1, 92.1, emptyList(), options = listOf(option))
+        assertEquals("Team score 92: no change raises it", improveTitle(top, 92.1, anyChosen = false))
+        assertEquals("Team score 92.1 → 91.8", improveTitle(top, 91.8, anyChosen = true))
+        val found = Improvement(68.1, 92.0, listOf(option.copy(gain = 5.0)))
+        assertEquals("Team score 68 → 92", improveTitle(found, 92.0, anyChosen = false))
+    }
+
+    /** Ticked rows: changes start ticked, options start unticked; both go into Apply. */
+    @Test fun applyTakesTickedChangesAndOptions() {
+        fun c(slot: Int) = Change(slot, ChangeKind.SWAP, "Slot ${slot + 1}", "A", "B", "r") { it }
+        val r = Improvement(70.0, 80.0, listOf(c(0), c(1)), options = listOf(c(2), c(3)))
+        assertEquals(listOf(0, 1), chosenChanges(r, emptySet(), emptySet()).map { it.slot })
+        assertEquals(listOf(1, 3), chosenChanges(r, setOf(0), setOf(1)).map { it.slot })
     }
 
     /** Review focus 4: Apply is one edit of the whole team (one undo step), and the sheet has one gold action. */
@@ -46,7 +64,9 @@ class ImproveSheetTest {
         val page = File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText()
         assertTrue(page.contains("ImproveSheet(brain, data, state.team.slots, state.team.name, { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }, close)"))
         val sheet = File("src/main/java/app/pokihelp/feature/teams/page/ImproveSheet.kt").readLines().filterNot { it.trimStart().startsWith("import") || it.trimStart().startsWith("*") }
-        assertEquals(1, sheet.count { "PixelButton(" in it })
+        // "Keep looking" is the only other button, and it is never gold.
+        assertEquals(2, sheet.count { "PixelButton(" in it })
+        assertEquals(1, sheet.count { "PixelButton(" in it && "PixelButtonStyle.Secondary" in it })
         assertTrue(sheet.none { "PixelButtonStyle.Primary" in it })
     }
 }
