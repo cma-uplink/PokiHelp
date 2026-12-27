@@ -140,6 +140,18 @@ class OptimizerSanityTest {
         }
     }
 
+    @Test fun outsideTrickRoomNoRoleGivesUpAFoeItMovesBefore() {
+        // Owner 0.44.0: Sneasler Bulk went to 0 Speed. A fast Pokémon keeps every foe it outspeeds now, in every role.
+        val r = results.getValue("Sneasler")
+        val nowFirst = r.now.rows.filter { it.first }.map { it.speciesId }.toSet()
+        assertTrue("Sneasler moves before someone now", nowFirst.isNotEmpty())
+        for ((role, p) in r.plans) {
+            val first = p.rows.filter { it.first }.map { it.speciesId }.toSet()
+            assertTrue("Sneasler $role keeps its outspeeds: lost ${nowFirst - first} (Speed ${p.sp.spe})", first.containsAll(nowFirst))
+            assertTrue("Sneasler $role keeps Speed points", p.sp.spe > 0)
+        }
+    }
+
     @Test fun supportPutsNothingInAttack() {
         for ((name, r) in results) r.plans[SpreadRole.SUPPORT]?.let { p ->
             assertEquals("$name: no Atk", 0, p.sp.atk)
