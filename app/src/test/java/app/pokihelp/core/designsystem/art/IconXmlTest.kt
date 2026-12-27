@@ -38,7 +38,7 @@ class IconXmlTest {
         val icon = listOf(IconXml.foreground(), IconXml.background(), IconXml.monochrome())
         for (xml in icon) assertEquals(IconXml.header("the Data orb icon"), xml.lines()[1].removePrefix("<!-- ").removeSuffix(" -->"))
         for (xml in listOf(IconXml.splash(), IconXml.splash(dark = true))) assertTrue(xml.lines()[1], "from Jushi's idle pose" in xml.lines()[1])
-        assertTrue("from Jushi's hood mark" in IconXml.statusMark().lines()[1])
+        assertTrue("from the Data orb mark" in IconXml.statusMark().lines()[1])
         assertTrue(IconXml.header("x").contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
     }
 
