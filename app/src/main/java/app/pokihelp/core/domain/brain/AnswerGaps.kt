@@ -51,6 +51,19 @@ internal fun moveAnswer(model: SwitchInModel, m: Member, foe: Member, move: Move
 internal fun teamAnswer(model: SwitchInModel, team: List<Member>, foe: Member): AnswerHit? =
     team.mapNotNull { answerHit(model, it, foe) }.minWithOrNull(compareBy({ it.hits ?: Int.MAX_VALUE }, { -it.percent }))
 
+/**
+ * True when some member of [team] answers [foe] (as [teamAnswer] != null), cheaply: its attacks of a type [foe] is weak to are
+ * calculated first and one that lands is enough (usually one calc per foe); only a foe with no such attack gets every attack
+ * calculated for a 2HKO. Check gaps runs this inside Improve's short seed budget.
+ */
+internal fun answers(model: SwitchInModel, team: List<Member>, foe: Member): Boolean {
+    for (m in team) for (mv in m.damaging) {
+        if (mv.id in FIRST_TURN_MOVES || foe.takesFrom(attackType(m, foe, mv)) <= 1.0) continue
+        if (moveAnswer(model, m, foe, mv) != null) return true
+    }
+    return teamAnswer(model, team, foe) != null
+}
+
 /** The types that hit [foe] super effectively, its ability counted, 4× first, at most [ANSWER_WOULD]. */
 internal fun wouldTypes(foe: Member): List<String> =
     ALL_TYPES.indices.filter { foe.takes[it] > 1.0 }.sortedByDescending { foe.takes[it] }.map { ALL_TYPES[it] }.take(ANSWER_WOULD)
@@ -60,7 +73,7 @@ fun answerGaps(b: DefaultTeamBrain, team: List<Member>): List<AnswerGap> {
     if (team.isEmpty()) return emptyList()
     val model = switchInModel(b)
     return b.threats.mapIndexedNotNull { k, foe ->
-        if (teamAnswer(model, team, foe) != null) null else AnswerGap(foe, threatWeight(k), k + 1, wouldTypes(foe))
+        if (answers(model, team, foe)) null else AnswerGap(foe, threatWeight(k), k + 1, wouldTypes(foe))
     }
 }
 

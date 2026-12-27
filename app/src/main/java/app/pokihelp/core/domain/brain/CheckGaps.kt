@@ -317,7 +317,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val model = switchInModel(b)
         answerGaps(b, ms).take(ANSWER_GAPS).forEach { ag ->
             val foe = ag.foe
-            add(Gap("hit:${foe.id}", answerGapLine(ag), ANSWER_SEVERITY + ag.weight, fixed = { e -> teamAnswer(model, e.members, foe) != null },
+            add(Gap("hit:${foe.id}", answerGapLine(ag), ANSWER_SEVERITY + ag.weight, fixed = { e -> answers(model, e.members, foe) },
                 moveFits = { i, m -> m.category != "Status" && m.power > 0 && foe.takesFrom(AbilityEffects.typeAfterAbility(members[i]?.ability, m)) > 1.0 },
                 moveWhy = { i, m -> members[i]?.let { mm -> moveAnswer(model, mm, foe, m) }?.let { answerAddsLine(foe, it) } ?: "hits ${foe.name} super effectively" },
                 minGain = -OPTION_SLACK, keepKeyMoves = true,
