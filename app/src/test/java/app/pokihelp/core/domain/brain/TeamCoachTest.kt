@@ -30,7 +30,15 @@ class TeamCoachTest {
         p.leads.forEach { println("  lead: ${it.names} — ${it.why}") }
         p.back?.let { println("  back: ${it.names} — ${it.why}") }
         assertEquals("Trick Room", p.style)
-        assertTrue(p.winCondition, p.winCondition.startsWith("Trick Room from Farigiraf"))
+        // Honest counts (coordinator 2026-12-27): a union count says "by at least one of", each member's own count is behind the ▾.
+        assertTrue(p.winCondition, p.winCondition.startsWith("Under Trick Room from Farigiraf, ") && "by at least one of" in p.winCondition)
+        assertFalse(p.winCondition, Regex("beat \\d+ of the top").containsMatchIn(p.winCondition))
+        assertTrue(p.winDetail.toString(), p.winDetail.any { it.startsWith("Under Trick Room: Meganium beats ") })
+        // The details describe the recommended lead: Grimmsnarl's Fake Out only when Grimmsnarl leads beside Farigiraf.
+        val grimmLeads = p.leads.first().slots.containsAll(listOf(2, 3))
+        assertEquals(p.winDetail.toString(), grimmLeads, p.winDetail.any { "Grimmsnarl's Fake Out" in it })
+        if (!grimmLeads) assertTrue(p.winDetail.toString(), "Armor Tail blocks Fake Out and priority on the Trick Room turn" in p.winDetail)
+        p.back?.let { assertTrue(it.why, "by at least one of them" in it.why) }
         assertTrue("a lead sets Trick Room", p.leads.any { 3 in it.slots })
         // Farigiraf's Armor Tail already blocks their Fake Out, so a Trick Room lead may pair it with an attacker instead of Grimmsnarl;
         // every lead still sets Trick Room, and two leads never read the same.
@@ -97,6 +105,69 @@ class TeamCoachTest {
         val sunHit = calcMoveDamage(claw.attacker, zardY.defender, water, Field(doubles = true, weather = Weather.SUN), data.typeChart).maxPercent
         val dryHit = calcMoveDamage(claw.attacker, zardY.defender, water, Field(doubles = true), data.typeChart).maxPercent
         assertTrue("sun $sunHit vs none $dryHit", sunHit < dryHit * 0.6)
+    }
+
+    @Test fun weatherSpeedAbilitiesAndUnburdenCountInDuels() {
+        fun m(id: String, vararg moves: String, item: String? = null, ability: String? = null) =
+            memberFacts(data, BrainFixtures.mon(id, *moves, item = item, ability = ability))!!
+        val zardY = m("charizard", "heatwave", "solarbeam", item = "charizarditey")
+        val venu = m("venusaur", "gigadrain", "sludgebomb", ability = "chlorophyll")
+        // Chlorophyll doubles in the sun Mega Charizard Y sets; with no sun it does not.
+        assertEquals(venu.speed * 2, duel(data, venu, zardY, doubles = true).mySpeed)
+        val tar = m("tyranitar", "rockslide", ability = "sandstream")
+        assertEquals(venu.speed, duel(data, venu, tar, doubles = true).mySpeed)
+        // Beside its own sun setter (teamWeather), as on a team with Mega Charizard Y.
+        assertEquals(venu.speed * 2, duel(data, venu, tar, doubles = true, teamWeather = Weather.SUN).mySpeed)
+        assertTrue(teamSetsSpeedWeather(venu, listOf(venu, zardY)))
+        assertFalse(teamSetsSpeedWeather(venu, listOf(venu, tar)))
+        // Unburden: a White Herb goes at once on Intimidate, else on its own Close Combat (from turn 2).
+        val sneasler = m("sneasler", "closecombat", "direclaw", item = "whiteherb", ability = "unburden")
+        val roar = m("incineroar", "flareblitz", "fakeout", ability = "intimidate")
+        assertEquals(Unburden.AT_ONCE, unburdenOf(sneasler, roar, null, null))
+        val cc = DuelHit("closecombat", 2, 50.0, 0)
+        assertEquals(Unburden.FROM_TURN_2, unburdenOf(sneasler, zardY, cc, null))
+        assertEquals(Unburden.NONE, unburdenOf(m("sneasler", "closecombat", item = "focussash", ability = "unburden"), zardY, cc, null))
+        assertEquals(sneasler.speed * 2, duel(data, sneasler, roar, doubles = true).mySpeed)
+    }
+
+    @Test fun aSureSpreadMoveWinsAtEqualHits() {
+        fun m(id: String, vararg moves: String, item: String? = null, ability: String? = null) =
+            memberFacts(data, BrainFixtures.mon(id, *moves, item = item, ability = ability))!!
+        // Heat Wave (90%, hits both foes) over Flash Cannon (100%, one foe) when both need the same hits; a 70% spread move never is.
+        val tran = m("heatran", "heatwave", "flashcannon", ability = "flashfire")
+        val gambit = m("kingambit", "kowtowcleave", "ironhead", ability = "defiant")
+        val hw = bestDuelHit(data, tran, gambit, doubles = true)!!
+        println("HEATRAN vs Kingambit: ${hw.moveId} uses ${hw.uses}")
+        val both = listOf("heatwave", "flashcannon").mapNotNull { id ->
+            bestDuelHit(data, memberFacts(data, BrainFixtures.mon("heatran", id, ability = "flashfire"))!!, gambit, doubles = true)?.uses
+        }
+        if (both.size == 2 && both[0] == both[1]) assertEquals("heatwave", hw.moveId)
+        assertTrue(hw.spread == (hw.moveId == "heatwave"))
+    }
+
+    @Test fun stylesSplitTheTournamentTeams() {
+        val teams = coachTeams()
+        val split = TeamStyle.entries.associateWith { s -> teams.count { s in stylesOf(data, it.slots) } }
+        println("STYLES of ${teams.size}: " + split.entries.joinToString { "${it.key.label} ${it.value}" })
+        val speed = listOf(TeamStyle.TRICK_ROOM, TeamStyle.TAILWIND, TeamStyle.HYPER_OFFENSE, TeamStyle.BALANCE)
+        // Every team has exactly one speed style.
+        for (t in teams) assertEquals(t.name, 1, stylesOf(data, t.slots).count { it in speed })
+        assertTrue(split.toString(), split.getValue(TeamStyle.TAILWIND) > 0 && split.getValue(TeamStyle.HYPER_OFFENSE) < teams.size / 2)
+        val tw = MetaBrainFixture.usualTeam("whimsicott", "salamence", "sneasler", "kingambit", "garchomp", "basculegion")
+        assertTrue(TeamStyle.TAILWIND in stylesOf(data, tw))
+    }
+
+    @Test fun improveRetriesAPropUpSwapWithItsNextItem() {
+        val team = MetaBrainFixture.usualTeam("whimsicott", "salamence", "sneasler", "kingambit", "garchomp", "basculegion")
+            .map { if (it.speciesId == "salamence") it.copy(item = "salamencite") else it }
+        val r = improveTeam(brain, team, emptySet(), null, budgetMs = 60_000) {}
+        r.changes.forEach { println("TAILWIND IMPROVE | ${it.who}: ${it.from} -> ${it.to} (${"%+.1f".format(it.gain)}) ${it.source ?: ""}") }
+        val end = applyChanges(team, r.changes)
+        val items = end.mapNotNull { it.item }
+        assertEquals("Item Clause holds: $items", items.size, items.toSet().size)
+        assertTrue("no swap to a Pokémon nobody plays without a strong case", r.changes.none { it.source == null && it.gain < MEGA_TRADE_MIN && it.kind == ChangeKind.SWAP })
+        // The swap the Pawmot filler propped up (Basculegion-M to Gholdengo) comes back with its next most used legal item.
+        assertTrue("the propped swap comes back with another item: ${r.changes.map { it.to }}", r.changes.any { " with " in it.to } && r.after > r.before)
     }
 
     @Test fun metaShiftNoteNamesTheRiser() {

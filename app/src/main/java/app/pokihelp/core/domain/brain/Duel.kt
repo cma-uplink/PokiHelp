@@ -28,6 +28,8 @@ import kotlin.math.roundToInt
 data class DuelHit(
     val moveId: String, val uses: Int?, val mean: Double, val priority: Int, val minPercent: Double = 0.0, val maxPercent: Double = 0.0,
     val accuracy: Double = 1.0,
+    /** Doubles: the move hits both foes (Heat Wave, Rock Slide), so it also hurts the partner. */
+    val spread: Boolean = false,
 )
 
 /**
@@ -44,14 +46,28 @@ fun hitChance(move: Move, attacker: String?): Double {
 
 private val RAIN_SURE = setOf("thunder", "hurricane")
 
-/** Best hit first: fewer uses, then higher priority, then the surer move, then more damage, then id. */
-private val HIT_ORDER: Comparator<DuelHit> = compareBy<DuelHit>({ it.uses ?: Int.MAX_VALUE }, { -it.priority }, { -it.accuracy }, { -it.mean }, { it.moveId })
+/** A move this sure (90%) counts as sure enough to prefer for what else it does ([HIT_ORDER]). */
+internal const val SURE_ENOUGH = 0.9
+
+/**
+ * Best hit first: fewer uses, then higher priority, then a sure-enough move ([SURE_ENOUGH]) over a less sure one, then among sure-enough
+ * moves a spread move (it also hurts the foe's partner: Heat Wave over Flash Cannon at the same hits; coordinator 2026-12-27), then the
+ * surer move, then more damage, then id.
+ */
+private val HIT_ORDER: Comparator<DuelHit> = compareBy<DuelHit>(
+    { it.uses ?: Int.MAX_VALUE }, { -it.priority }, { if (it.accuracy >= SURE_ENOUGH) 0 else 1 },
+    { if (it.spread && it.accuracy >= SURE_ENOUGH) 0 else 1 }, { -it.accuracy }, { -it.mean }, { it.moveId },
+)
 
 /** " (80% to hit)" for a move that can miss, else empty. */
 fun hitNote(hit: DuelHit): String = if (hit.accuracy < 1.0) " (${(hit.accuracy * 100).roundToInt()}% to hit)" else ""
 
 /** a against b (spec 5.3). [value]: 1 wins, 0.5 speed tie, 0 loses. [trOrder]: who moves first under Trick Room. */
-data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val trMatchup: Matchup = matchup, val trOrder: Order = order) {
+data class DuelResult(
+    val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val trMatchup: Matchup = matchup, val trOrder: Order = order,
+    /** The Speeds the order was read from (weather speed abilities and Unburden counted); 0 when not given. */
+    val mySpeed: Int = 0, val theirSpeed: Int = 0,
+) {
     val value: Double get() = cellValue(matchup)
     /** The same two hits with Speed order reversed (Trick Room); priority still goes first. */
     val trValue: Double get() = cellValue(trMatchup)
@@ -64,8 +80,8 @@ fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEE
  * thousands of duels (Ruling in the spec). A Sitrus Berry adds a quarter of HP when more than one use is needed. [hampered]: [a]'s
  * [Member.drawback] holds (Slow Start halves its Attack through the calc's own switch; Truant's hits count half).
  */
-fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered: Boolean = false): DuelHit? {
-    val field = Field(doubles = doubles, weather = duelWeather(a, b))
+fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered: Boolean = false, weather: Weather? = null): DuelHit? {
+    val field = Field(doubles = doubles, weather = weather ?: duelWeather(a, b))
     val d0 = a.drawback?.takeIf { hampered }
     val attacker = (if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker).let { if (d0?.halfAtkSpe == true) it.copy(abilityOn = true) else it }
     val power = d0?.duelPower ?: 1.0
@@ -88,7 +104,8 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / expected).toInt()
         // Fake Out works on the first turn out only: it counts when one use is enough.
         if (move.id in FIRST_TURN_MOVES && uses > 1) continue
-        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power, acc)
+        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power, acc,
+            spread = doubles && move.target == "allAdjacentFoes")
         val cur = best
         // Same hits to KO: the move that goes first wins the duel more often (Sucker Punch over Kowtow Cleave), so priority comes before
         // damage (coordinator 2026-12-27: dropping Kowtow Cleave must not "win" a duel Sucker Punch already won); then the move that
@@ -128,20 +145,66 @@ fun duelOrder(myPriority: Int, theirPriority: Int, mySpeed: Int, theirSpeed: Int
     else -> orderOf(mySpeed, theirSpeed, reversed = trickRoom)
 }
 
-/** [m]'s Speed in a duel: halved while Slow Start holds ([hampered]). */
-fun duelSpeed(m: Member, hampered: Boolean): Int = if (hampered && m.drawback?.halfAtkSpe == true) m.speed / 2 else m.speed
+/** Speed abilities that double their holder's Speed in their weather. */
+internal val WEATHER_SPEED = mapOf("swiftswim" to Weather.RAIN, "chlorophyll" to Weather.SUN, "sandrush" to Weather.SAND, "slushrush" to Weather.SNOW)
+
+/** Its own moves that lower its stats: a White Herb goes on the first one. */
+private val SELF_DROP_MOVES = setOf(
+    "closecombat", "superpower", "overheat", "dracometeor", "leafstorm", "makeitrain", "fleurcannon", "psychoboost", "vcreate",
+    "hammerarm", "icehammer", "clangingscales", "headlongrush", "armorcannon", "spinout", "dragonascent", "shellsmash",
+)
+
+/** When Unburden doubles a Pokémon's Speed in a duel: never, at once (White Herb against Intimidate) or from turn 2 on. */
+internal enum class Unburden { NONE, AT_ONCE, FROM_TURN_2 }
+
+/**
+ * When [m]'s Unburden fires against [foe]: its White Herb goes at once on Intimidate, else on its own stat-lowering [own] move; a
+ * Berry once [foe]'s hits ([theirs]) need more than one to KO it; a Gem on its first attack. Other items stay: no Speed change.
+ */
+internal fun unburdenOf(m: Member, foe: Member, own: DuelHit?, theirs: DuelHit?): Unburden {
+    val item = m.slot.item
+    if (m.ability != "unburden" || item == null) return Unburden.NONE
+    return when {
+        item == "whiteherb" && foe.ability == INTIMIDATE -> Unburden.AT_ONCE
+        item == "whiteherb" && own?.moveId in SELF_DROP_MOVES -> Unburden.FROM_TURN_2
+        item.endsWith("berry") && (theirs?.uses ?: Int.MAX_VALUE) > 1 -> Unburden.FROM_TURN_2
+        item.endsWith("gem") && own != null -> Unburden.FROM_TURN_2
+        else -> Unburden.NONE
+    }
+}
+
+/**
+ * [m]'s Speed in a duel: halved while Slow Start holds ([hampered]); doubled by its weather's speed ability in [weather] (Swift Swim,
+ * Chlorophyll, Sand Rush, Slush Rush) and by Unburden once its item is gone ([itemGone]).
+ */
+fun duelSpeed(m: Member, hampered: Boolean, weather: Weather = Weather.NONE, itemGone: Boolean = false): Int {
+    var s = if (hampered && m.drawback?.halfAtkSpe == true) m.speed / 2 else m.speed
+    if (weather != Weather.NONE && WEATHER_SPEED[m.ability] == weather) s *= 2
+    if (itemGone) s *= 2
+    return s
+}
 
 /**
  * Member [a] against member [b]: higher priority of the two best moves goes first, else Speed (Scarf counted). Order reversed for
- * [DuelResult.trMatchup]. [hamperA] / [hamperB]: that side's ability drawback holds (no partner lifts it).
+ * [DuelResult.trMatchup]. [hamperA] / [hamperB]: that side's ability drawback holds (no partner lifts it). [teamWeather]: the weather a
+ * teammate of [a] sets (a Chlorophyll member beside Mega Charizard Y), else the duelists' own ([duelWeather]).
  */
-fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolean = false, hamperB: Boolean = false): DuelResult {
-    val mine = bestDuelHit(data, a, b, doubles, hamperA)
-    val theirs = bestDuelHit(data, b, a, doubles, hamperB)
+fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolean = false, hamperB: Boolean = false, teamWeather: Weather? = null): DuelResult {
+    val mine = bestDuelHit(data, a, b, doubles, hamperA, teamWeather)
+    val theirs = bestDuelHit(data, b, a, doubles, hamperB, teamWeather)
     val p1 = mine?.priority ?: 0
     val p2 = theirs?.priority ?: 0
-    fun orderWith(reversed: Boolean) = duelOrder(p1, p2, duelSpeed(a, hamperA), duelSpeed(b, hamperB), reversed)
+    // The weather either side sets doubles a weather speed ability; Unburden doubles from the turn its item goes. With both sides
+    // needing 2+ hits, turn 2's order decides the race, so an Unburden that fires after turn 1 counts then.
+    val weather = teamWeather ?: duelWeather(a, b)
+    val ua = unburdenOf(a, b, mine, theirs)
+    val ub = unburdenOf(b, a, theirs, mine)
+    val long = (mine?.uses ?: Int.MAX_VALUE) > 1 && (theirs?.uses ?: Int.MAX_VALUE) > 1
+    fun gone(u: Unburden) = u == Unburden.AT_ONCE || u == Unburden.FROM_TURN_2 && long
+    val sa = duelSpeed(a, hamperA, weather, gone(ua))
+    val sb = duelSpeed(b, hamperB, weather, gone(ub))
+    fun orderWith(reversed: Boolean) = duelOrder(p1, p2, sa, sb, reversed)
     val order = orderWith(false)
     val trOrder = orderWith(true)
-    return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order), matchupOf(mine?.uses, theirs?.uses, trOrder), trOrder)
+    return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order), matchupOf(mine?.uses, theirs?.uses, trOrder), trOrder, sa, sb)
 }

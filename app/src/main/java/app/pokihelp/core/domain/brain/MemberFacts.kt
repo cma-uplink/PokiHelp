@@ -53,6 +53,16 @@ class Member(
         internal set
     var liftedCellsTr: DoubleArray? = null
         internal set
+    /**
+     * [cells] and [cellsTr] in the weather its speed ability needs ([speedWeather]: Swift Swim in rain, Chlorophyll in sun), set only for
+     * such a member; read when a teammate sets that weather (coordinator 2026-12-27).
+     */
+    var weatherCells: DoubleArray? = null
+        internal set
+    var weatherCellsTr: DoubleArray? = null
+        internal set
+    /** The weather that doubles its Speed (Swift Swim, Chlorophyll, Sand Rush, Slush Rush), or null. */
+    val speedWeather: app.pokihelp.core.domain.damage.Weather? get() = WEATHER_SPEED[ability]
     val id: String get() = species.id
     val name: String get() = displayName(species)
     val types: List<String> get() = form.types
@@ -172,15 +182,29 @@ class Member(
  * The cells to read: the reversed ones for a slow member when the team sets Trick Room, else the normal ones; with [lifted], the
  * ones without its drawback (a partner removes it), when they differ.
  */
-fun Member.cellsIn(trickRoom: Boolean, lifted: Boolean = false): DoubleArray {
+fun Member.cellsIn(trickRoom: Boolean, lifted: Boolean = false, weather: Boolean = false): DoubleArray {
     val tr = trickRoom && slow
+    if (weather) (if (tr) weatherCellsTr else weatherCells)?.let { return it }
     if (lifted) (if (tr) liftedCellsTr else liftedCells)?.let { return it }
     return if (tr) cellsTr else cells
 }
 
-/** [Member.cellsIn] on [team]: lifted when a teammate removes its drawback. */
+/** [Member.cellsIn] on [team]: lifted when a teammate removes its drawback; in its speed weather when the team sets it. */
 fun Member.cellsOn(team: List<Member>, trickRoom: Boolean, doubles: Boolean): DoubleArray =
-    cellsIn(trickRoom, drawbackLifted(this, team, doubles))
+    cellsIn(trickRoom, drawbackLifted(this, team, doubles), teamSetsSpeedWeather(this, team))
+
+/** True when someone on [team] sets the weather that doubles [m]'s Speed. */
+fun teamSetsSpeedWeather(m: Member, team: List<Member>): Boolean {
+    val w = m.speedWeather ?: return false
+    val f = when (w) {
+        app.pokihelp.core.domain.damage.Weather.SUN -> FieldKind.SUN
+        app.pokihelp.core.domain.damage.Weather.RAIN -> FieldKind.RAIN
+        app.pokihelp.core.domain.damage.Weather.SAND -> FieldKind.SAND
+        app.pokihelp.core.domain.damage.Weather.SNOW -> FieldKind.SNOW
+        else -> return false
+    }
+    return team.any { f in it.sets }
+}
 
 /** The ability a member battles with: the Mega's own, else the build's, else its only one. Null: there is a choice nobody made yet. */
 fun battleAbility(slot: TeamSlot, form: Species): String? =

@@ -87,8 +87,8 @@ fun matchupFacts(b: DefaultTeamBrain, beforeTeam: List<TeamSlot>, afterTeam: Lis
  * real duel under the team's mode ([tr]: Trick Room reverses Speed, priority still first): "2HKO each, you move first (Speed 45 vs
  * 85 under Trick Room)" or "…: priority". Speeds within [SPEED_MARGIN] are no sure order: null then, as without a KO.
  */
-internal fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean): String? {
-    val d = duel(b.data, m, th, b.doubles)
+internal fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean, weather: app.pokihelp.core.domain.damage.Weather? = null): String? {
+    val d = duel(b.data, m, th, b.doubles, teamWeather = weather)
     val mine = d.mine ?: return null
     val uses = mine.uses?.takeIf { it <= DUEL_LINE_HITS } ?: return null
     val theirs = d.theirs
@@ -97,7 +97,7 @@ internal fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean):
     val theirMove = theirs?.moveId?.takeIf { liveMove(b, th, it) }?.let { "its ${b.data.movesById[it]?.name ?: it}${hitNote(theirs)}" } ?: "it"
     val tail = when {
         theirs?.uses == null -> "it can't KO back"
-        theirs.uses == uses -> orderTail(m, th, mine, theirs, if (tr) d.trOrder else d.order, tr)?.let { "it ${koWord(uses)}s back, but $it" } ?: return null
+        theirs.uses == uses -> orderTail(d, m, th, mine, theirs, if (tr) d.trOrder else d.order, tr)?.let { "it ${koWord(uses)}s back, but $it" } ?: return null
         theirs.uses < uses -> return null
         else -> "$theirMove needs ${theirs.uses} ${if (theirs.uses == 1) "hit" else "hits"}"
     }
@@ -105,11 +105,14 @@ internal fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean):
 }
 
 /** "you move first (Speed 45 vs 85 under Trick Room)", "you move first: priority", or null when [m] does not surely move first. */
-private fun orderTail(m: Member, th: Member, mine: DuelHit, theirs: DuelHit, order: Order, tr: Boolean): String? {
+private fun orderTail(d: DuelResult, m: Member, th: Member, mine: DuelHit, theirs: DuelHit, order: Order, tr: Boolean): String? {
     if (order != Order.FIRST) return null
     if (mine.priority > theirs.priority) return "you move first: priority"
-    if (closeSpeeds(m.speed, th.speed)) return null
-    return "you move first (Speed ${m.speed} vs ${th.speed}${if (tr) " under Trick Room" else ""})"
+    // The duel's own Speeds: weather speed abilities and Unburden counted.
+    val a = d.mySpeed.takeIf { it > 0 } ?: m.speed
+    val b = d.theirSpeed.takeIf { it > 0 } ?: th.speed
+    if (closeSpeeds(a, b)) return null
+    return "you move first (Speed $a vs $b${if (tr) " under Trick Room" else ""})"
 }
 
 /** True when the two Speeds are too close for a sure order ([SPEED_MARGIN]). */

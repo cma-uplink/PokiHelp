@@ -4,6 +4,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.SWAP_POOL_RANKS
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
@@ -283,14 +284,38 @@ fun improveTeam(
         }.minByOrNull { it.second }?.first ?: break
         kept = kept.filterNot { it === drop }
     }
+    /**
+     * [c] with its Pokémon's next most used item that is legal beside [rest] (Item Clause, its own Mega Stone only, no Choice item or
+     * Assault Vest over a status move), kept only when it still clears the floor; null when that item is taken or doesn't pay.
+     */
+    fun withNextItem(c: Change, rest: List<Change>): Change? {
+        val withC = applyChanges(start, rest + c)
+        val slot = withC[c.slot]
+        val held = withC.filterIndexed { i, _ -> i != c.slot }.mapNotNullTo(HashSet()) { it.item }
+        val status = memberFacts(data, slot)?.status.orEmpty().isNotEmpty()
+        val item = b?.builds?.usageOf(slot)?.items.orEmpty().map { it.first.id }.firstOrNull { id ->
+            val stone = data.species.filter { it.isMega && it.megaItem == id }
+            id != slot.item && id !in held && !(status && (id in CHOICE_ITEMS || id == "assaultvest")) &&
+                (stone.isEmpty() || stone.any { it.baseSpecies == slot.speciesId })
+        } ?: return null
+        val name = data.items.firstOrNull { it.id == item }?.name ?: item
+        val alt = c.copy(to = "${c.to} with $name", apply = { s -> c.apply(s).copy(item = item) })
+        val without = applyChanges(start, rest)
+        val end = applyChanges(start, rest + alt)
+        if (!allowed(end)) return null
+        return alt.takeIf { clears(it, brain.score(end).total - brain.score(without).total, factsOf(it, without, end), end, start) }
+    }
+
     // A swap to a Pokémon nobody plays that stays only because dropping it alone breaks a clause (another change's item under Item
-    // Clause) is a filler, not a suggestion: it goes, with the one change it props up (coach 2026-12-27: Garchomp to Pawmot).
+    // Clause) is a filler, not a suggestion: it goes. The change it props up comes back with its next most used legal item when that
+    // still pays, else it goes too (coach 2026-12-27: Garchomp to Pawmot only kept Floette-Eternal's item legal).
     while (true) {
         checkCancel()
         val end = applyChanges(start, kept)
         val filler = kept.firstOrNull { c -> unused(end[c.slot], start[c.slot]) && !allowed(applyChanges(start, kept.filterNot { it === c })) } ?: break
         val propped = kept.firstOrNull { d -> d !== filler && allowed(applyChanges(start, kept.filterNot { it === filler || it === d })) } ?: break
-        kept = kept.filterNot { it === filler || it === propped }
+        val rest = kept.filterNot { it === filler || it === propped }
+        kept = rest + listOfNotNull(withNextItem(propped, rest))
     }
     if (brain.score(applyChanges(start, kept)).total <= before) kept = emptyList()
 
@@ -357,7 +382,9 @@ private fun megaLine(data: GameData, was: TeamSlot, end: List<TeamSlot>): String
 private fun planLine(brain: TeamBrain, end: List<TeamSlot>, score: TeamScore): String? {
     if (end.count { it.speciesId != null } < TEAM_SIZE) return null
     val win = score.parts.firstOrNull { it.part == Part.WIN_CONDITION }?.reasons?.firstOrNull()?.text
-    return listOfNotNull(archetypeOf(brain.context.data, end).label, win).joinToString(" · ")
+    // The same style words as the Game plan ([stylesOf]): a Tailwind team reads "Tailwind", not "Hyper offense".
+    val style = styleLabel(stylesOf(brain.context.data, end)).ifEmpty { null }
+    return listOfNotNull(style, win).joinToString(" · ")
 }
 
 /**

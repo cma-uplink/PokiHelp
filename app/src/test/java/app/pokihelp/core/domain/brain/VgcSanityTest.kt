@@ -306,6 +306,11 @@ class VgcSanityTest {
             assertTrue("$label: a duel count: ${p.winCondition}", "of the top" in p.winCondition)
             val lines = listOf(p.winCondition) + p.winDetail + p.leads.map { it.why } + listOfNotNull(p.back?.why)
             for (line in lines) assertFalse("$label: no type-count reason: $line", listOf("weak to", "resist", "super-effective").any { it in line })
+            // Honest counts: a count over several members reads "by at least one of"; "they beat 20 of the top 20" never appears.
+            for (line in lines) assertFalse("$label: a union count reads as one: $line", Regex("(they|and \\w+) beat \\d+ of the top").containsMatchIn(line))
+            // The plan's details describe its first lead: a Fake Out partner is named only when it leads.
+            val lead = p.leads.firstOrNull()?.slots?.map { brain.member(team[it])!!.name }.orEmpty()
+            for (d in p.winDetail.filter { "'s Fake Out covers" in it }) assertTrue("$label: $d but the lead is $lead", lead.any { d.startsWith("$it's Fake Out") })
             val ours = team.flatMap { it.moves.filterNotNull() }.mapNotNull { data.movesById[it]?.name }.toSet()
             for (line in lines) movesAreLive(label, brain, line, ours, brain.threats)
         }

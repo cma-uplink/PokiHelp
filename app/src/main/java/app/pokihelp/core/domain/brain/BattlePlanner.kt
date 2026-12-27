@@ -36,7 +36,10 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         fun hampered(side: List<Member>): BooleanArray = BooleanArray(side.size) { side[it].drawback?.inDuels == true && !drawbackLifted(side[it], side, doubles) }
         val mineH = hampered(mine.map { it.second })
         val oppH = hampered(opp.map { it.second })
-        val cells = Array(mine.size) { a -> checkCancel(); Array(opp.size) { b -> duel(data, mine[a].second, opp[b].second, doubles, mineH[a], oppH[b]) } }
+        // A weather speed ability counts when its own team sets that weather (Chlorophyll beside Mega Charizard Y), on either side.
+        val myTeam = mine.map { it.second }
+        val theirTeam = opp.map { it.second }
+        val cells = Array(mine.size) { a -> checkCancel(); Array(opp.size) { b -> duel(data, mine[a].second, opp[b].second, doubles, mineH[a], oppH[b], teamWeather(myTeam, theirTeam, mine[a].second, opp[b].second)) } }
         return Board(mine, opp, cells, speedPlan(mine.map { it.second }) == SpeedPlan.TRICK_ROOM)
     }
 
@@ -90,6 +93,10 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         m.moves.firstOrNull { it.id in REDIRECT_MOVES }?.let { parts += it.name }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercaseChar() }
     }
+
+    /** The weather [m] and [foe] duel in when a weather speed ability's own team sets it (Chlorophyll beside Mega Charizard Y), else null. */
+    private fun teamWeather(myTeam: List<Member>, theirTeam: List<Member>, m: Member, foe: Member) =
+        m.speedWeather?.takeIf { teamSetsSpeedWeather(m, myTeam) } ?: foe.speedWeather?.takeIf { teamSetsSpeedWeather(foe, theirTeam) }
 
     /** True when [m]'s Fake Out makes one of [opp] flinch on its own terms (no foes: it may). */
     private fun flinches(m: Member, opp: List<Member>) = opp.isEmpty() || fakeOutTargets(listOf(m), opp).isNotEmpty()
@@ -163,7 +170,7 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
             val m = b.mine[a].second
             val job = bringJob(m, set.filter { it != a }.map { b.mine[it].second }, tr, oppMs)
             job?.let { reasons += Reason("bring:${m.id}:job", "Bring ${m.name}: $it", 0.0, Tone.GOOD) }
-            val facts = b.opp.indices.filter { b.m(a, it) == Matchup.WINS }.mapNotNull { j -> beatsLine(brain, m, oppMs[j], tr) }.take(if (job == null) 2 else 1)
+            val facts = b.opp.indices.filter { b.m(a, it) == Matchup.WINS }.mapNotNull { j -> beatsLine(brain, m, oppMs[j], tr, teamWeather(b.mine.map { it.second }, oppMs, m, oppMs[j])) }.take(if (job == null) 2 else 1)
             facts.forEachIndexed { n, f -> reasons += Reason("bring:${m.id}:$n", "Bring ${m.name}: $f", 0.0, Tone.GOOD) }
             if (job == null && facts.isEmpty()) reasons += Reason("bring:${m.id}", "Bring ${m.name}: ${coverWords(b, a, set)}", 0.0, Tone.GOOD)
         }

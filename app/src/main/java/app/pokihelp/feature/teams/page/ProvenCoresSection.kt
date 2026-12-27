@@ -49,6 +49,9 @@ import kotlinx.coroutines.withContext
 internal const val EMPTY_TEAM_CORE = "Start from a proven core"
 internal const val CORES_TITLE = "Proven cores"
 
+/** A style needs this many top teams to show in the picker. */
+const val STYLE_MIN_TEAMS = 3
+
 /** The cores of each style that has any, read once from the tournament teams. */
 data class StyleCores(val style: TeamStyle, val teams: Int, val cores: List<Core>)
 
@@ -56,9 +59,10 @@ data class StyleCores(val style: TeamStyle, val teams: Int, val cores: List<Core
 fun styleCores(file: TournamentFile?, data: GameData): List<StyleCores> {
     val teams = topTournamentTeams(file, data, n = Int.MAX_VALUE).map { it.team }
     if (teams.isEmpty()) return emptyList()
+    // A style shows once at least [STYLE_MIN_TEAMS] top teams play it: fewer is a pick, not a style.
     return TeamStyle.entries.mapNotNull { s ->
         val cores = provenCores(data, teams, s)
-        cores.firstOrNull()?.let { StyleCores(s, it.of, cores) }
+        cores.firstOrNull()?.takeIf { it.of >= STYLE_MIN_TEAMS }?.let { StyleCores(s, it.of, cores) }
     }
 }
 
