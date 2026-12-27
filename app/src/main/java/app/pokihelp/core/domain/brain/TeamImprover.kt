@@ -47,6 +47,8 @@ data class Improvement(
     val plan: String? = null,
     /** With nothing to suggest: what the team does well and the risk left, honestly ("Beats 14 of the top 20; risk: their Sylveon …"). */
     val verdict: String? = null,
+    /** Set check fixes (coach item 3), unticked: each member's set flags with a one-tap fix, as changes. */
+    val setFixes: List<Change> = emptyList(),
 )
 
 /** Improve team's whole search runs about this long at most (as Check gaps); "Keep looking" gets this much again. */
@@ -280,6 +282,15 @@ fun improveTeam(
             if (!clears(c, loss, factsOf(c, without, end), end, start)) c to loss else null
         }.minByOrNull { it.second }?.first ?: break
         kept = kept.filterNot { it === drop }
+    }
+    // A swap to a Pokémon nobody plays that stays only because dropping it alone breaks a clause (another change's item under Item
+    // Clause) is a filler, not a suggestion: it goes, with the one change it props up (coach 2026-12-27: Garchomp to Pawmot).
+    while (true) {
+        checkCancel()
+        val end = applyChanges(start, kept)
+        val filler = kept.firstOrNull { c -> unused(end[c.slot], start[c.slot]) && !allowed(applyChanges(start, kept.filterNot { it === c })) } ?: break
+        val propped = kept.firstOrNull { d -> d !== filler && allowed(applyChanges(start, kept.filterNot { it === filler || it === d })) } ?: break
+        kept = kept.filterNot { it === filler || it === propped }
     }
     if (brain.score(applyChanges(start, kept)).total <= before) kept = emptyList()
 

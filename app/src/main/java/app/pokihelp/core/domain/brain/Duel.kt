@@ -5,6 +5,8 @@ import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.WEATHER_NEGATE
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
 import app.pokihelp.core.domain.damage.suckerPunchSure
 import app.pokihelp.core.domain.damage.calcMoveDamage
@@ -63,7 +65,7 @@ fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEE
  * [Member.drawback] holds (Slow Start halves its Attack through the calc's own switch; Truant's hits count half).
  */
 fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered: Boolean = false): DuelHit? {
-    val field = Field(doubles = doubles)
+    val field = Field(doubles = doubles, weather = duelWeather(a, b))
     val d0 = a.drawback?.takeIf { hampered }
     val attacker = (if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker).let { if (d0?.halfAtkSpe == true) it.copy(abilityOn = true) else it }
     val power = d0?.duelPower ?: 1.0
@@ -94,6 +96,29 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         if (cur == null || HIT_ORDER.compare(hit, cur) < 0) best = hit
     }
     return best
+}
+
+/**
+ * The weather a duel between [a] and [b] is fought in: the one either sets by ability (Drought on Mega Charizard Y halves Water hits on
+ * it). Both set one: the slower setter's, whose ability goes last and stays. None while Cloud Nine or Air Lock is out (coach 2026-12-27).
+ */
+internal fun duelWeather(a: Member, b: Member): Weather {
+    if (a.ability in WEATHER_NEGATE || b.ability in WEATHER_NEGATE) return Weather.NONE
+    val wa = abilityWeather(a.ability)
+    val wb = abilityWeather(b.ability)
+    return when {
+        wa == null -> wb ?: Weather.NONE
+        wb == null -> wa
+        else -> if (a.speed < b.speed) wa else wb
+    }
+}
+
+private fun abilityWeather(ability: String?): Weather? = when (FIELD_SETTER_ABILITIES[ability]) {
+    FieldKind.SUN -> Weather.SUN
+    FieldKind.RAIN -> Weather.RAIN
+    FieldKind.SAND -> Weather.SAND
+    FieldKind.SNOW -> Weather.SNOW
+    else -> null
 }
 
 /** Who moves first: the higher priority, else the faster ([trickRoom]: the slower); equal Speed is a tie. */

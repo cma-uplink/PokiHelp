@@ -87,7 +87,7 @@ fun matchupFacts(b: DefaultTeamBrain, beforeTeam: List<TeamSlot>, afterTeam: Lis
  * real duel under the team's mode ([tr]: Trick Room reverses Speed, priority still first): "2HKO each, you move first (Speed 45 vs
  * 85 under Trick Room)" or "…: priority". Speeds within [SPEED_MARGIN] are no sure order: null then, as without a KO.
  */
-private fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean): String? {
+internal fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean): String? {
     val d = duel(b.data, m, th, b.doubles)
     val mine = d.mine ?: return null
     val uses = mine.uses?.takeIf { it <= DUEL_LINE_HITS } ?: return null
@@ -97,7 +97,7 @@ private fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean): 
     val theirMove = theirs?.moveId?.takeIf { liveMove(b, th, it) }?.let { "its ${b.data.movesById[it]?.name ?: it}${hitNote(theirs)}" } ?: "it"
     val tail = when {
         theirs?.uses == null -> "it can't KO back"
-        theirs.uses == uses -> orderTail(m, th, mine, theirs, if (tr) d.trOrder else d.order, tr)?.let { "${koWord(uses)} each, $it" } ?: return null
+        theirs.uses == uses -> orderTail(m, th, mine, theirs, if (tr) d.trOrder else d.order, tr)?.let { "it ${koWord(uses)}s back, but $it" } ?: return null
         theirs.uses < uses -> return null
         else -> "$theirMove needs ${theirs.uses} ${if (theirs.uses == 1) "hit" else "hits"}"
     }

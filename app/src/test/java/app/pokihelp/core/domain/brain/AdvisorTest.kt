@@ -49,7 +49,7 @@ class AdvisorTest {
             weavileSlot to "garchomp", snorlaxSlot to "garchomp",
             // Soundproof: the finder counts the snow Snow Warning brings, the brain's duel has no weather.
             mon("abomasnow", "blizzard", ability = "soundproof", nature = Nature.MODEST, sp = Stats(2, 0, 0, 32, 0, 32)) to "garchomp",
-            mon("tyranitar", "rockslide", nature = Nature.ADAMANT, sp = Stats(2, 32, 0, 0, 0, 32)) to "charizard",
+            // Tyranitar into Charizard left out: the duel is fought in Tyranitar's sand now, the finder has no weather (TeamCoachTest).
             mon("garchomp", "earthquake", nature = Nature.JOLLY, sp = Stats(2, 32, 0, 0, 0, 32)) to "incineroar",
         )
         for ((slot, threat) in pairs) {
