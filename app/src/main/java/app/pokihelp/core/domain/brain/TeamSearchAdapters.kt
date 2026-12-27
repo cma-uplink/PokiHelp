@@ -95,7 +95,7 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
     val (searched, note) = if (!eligible) emptyList<BestTeam>() to null else runCatching { bestSixViaSearch(brain, options, search, checkCancel, onProgress = { onProgress(0.5f + it * 0.5f) }) }
         .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; emptyList<BestTeam>() to null }
     onProgress(1f)
-    val good = searched.filter { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, target != null) }
+    val good = searched.filter { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, target != null) && !weatherClash(brain, t.slots, anchorMember) }
     // A pool search team that breaks the anchor's own rule (a slow anchor with no Trick Room) gives way to any searched team that keeps it.
     val oldKeeps = keepsAnchorRules(brain, old, target, anchorMember)
     var top = good.firstOrNull()?.takeIf { !oldKeeps || it.score.total > old.score.total + SEARCH_WIN_MARGIN }
@@ -105,13 +105,29 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
         val mode = if (anchorMember.planSpeed <= SLOW_BASE_SPEED) TeamStyle.TRICK_ROOM else TeamStyle.TAILWIND
         top = runCatching { bestSixViaSearch(brain, options, search, checkCancel, styles = setOf(mode), tuning = REPAIR_TUNING).first }
             .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; emptyList() }
-            .firstOrNull { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, true) }
+            .firstOrNull { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, true) && !weatherClash(brain, t.slots, anchorMember) }
     }
     val main = top ?: old
     val others = (if (top != null) good.drop(1) else good).filter { shared(it, main) <= 3 }
     // The honest note follows the team shown: TeamSearch's own, or the same check on the pool search's team (ruling 3).
     val shownNote = if (top != null) note else options.anchor?.let { a -> runCatching { search.noteFor(old.slots, a) }.getOrNull() }
     return withBattleReasons(brain, main, searched = top != null).copy(note = shownNote, alternatives = others.map { withBattleReasons(brain, it, searched = true) })
+}
+
+/**
+ * A teammate's weather that works against the anchor: rain beside a Fire attacker or a Pokémon weak to Water (Politoed's rain halves
+ * Mega Camerupt's Heat Wave and powers the Water moves it is 4× weak to), sun beside a Water attacker or a Pokémon weak to Fire.
+ */
+internal fun weatherClash(brain: DefaultTeamBrain, slots: List<TeamSlot>, anchor: Member?): Boolean {
+    anchor ?: return false
+    fun stab(type: String) = type in anchor.types && anchor.moves.any { it.type == type && it.category != "Status" }
+    return brain.membersOf(slots).drop(1).any { m ->
+        when (FIELD_SETTER_ABILITIES[m.ability]) {
+            FieldKind.RAIN -> stab("Fire") || anchor.takesFrom("Water") >= 2.0
+            FieldKind.SUN -> stab("Water") || anchor.takesFrom("Fire") >= 2.0
+            else -> false
+        }
+    }
 }
 
 private fun shared(a: BestTeam, b: BestTeam): Int = a.slots.count { x -> b.slots.any { it.speciesId == x.speciesId } }

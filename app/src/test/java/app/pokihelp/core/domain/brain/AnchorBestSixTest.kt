@@ -58,6 +58,17 @@ class AnchorBestSixTest {
         assertTrue(best.slots.toString(), brain.membersOf(best.slots).drop(1).any { Role.TRICK_ROOM in it.roles })
     }
 
+    @Test fun aTeammatesWeatherNeverWorksAgainstTheAnchor() {
+        val camerupt = brain.member(mon("camerupt", "heatwave", "earthpower", "protect", "ancientpower", item = "cameruptite"))
+        val politoed = mon("politoed", "scald", "icywind", "protect", "helpinghand", ability = "drizzle")
+        val torkoal = mon("torkoal", "eruption", "heatwave", "protect", "earthpower", ability = "drought")
+        val incineroar = mon("incineroar", "fakeout", "flareblitz", "partingshot", "knockoff", ability = "intimidate")
+        // Rain halves the Fire anchor's Heat Wave and powers the Water moves it is 4× weak to.
+        assertTrue(weatherClash(brain, listOf(mon("camerupt", "heatwave", "earthpower", "protect", "ancientpower", item = "cameruptite"), politoed), camerupt))
+        assertFalse(weatherClash(brain, listOf(mon("camerupt", "heatwave", "earthpower", "protect", "ancientpower", item = "cameruptite"), torkoal, incineroar), camerupt))
+        assertFalse(around("cameruptmega").let { b -> (listOf(b) + b.alternatives).any { weatherClash(brain, it.slots, camerupt) } })
+    }
+
     @Test fun iceWeakAnchorGetsAnIceResistPartnerAndBattleReasons() {
         val best = around("garchomp")
         val members = brain.membersOf(best.slots)
