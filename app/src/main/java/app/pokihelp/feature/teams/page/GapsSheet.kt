@@ -164,7 +164,12 @@ internal fun gapsView(report: GapReport?, failed: Boolean): GapsView = when {
  * A fix's score change, one decimal always so every row reads alike in the number face: "+3.2", "+10.0", or "±0.0" when it only holds
  * the score (a slower nature for Trick Room the duels don't tell apart).
  */
-internal fun fixGain(gain: Double): String = if (gain < 0.05) "±0.0" else "+" + String.format(Locale.ROOT, "%.1f", gain)
+internal fun fixGain(gain: Double): String = when {
+    // A fix that costs points (an answer to a top foe may cost up to a point, guided spec G3) says so with a real minus sign.
+    gain <= -0.05 -> "−" + String.format(Locale.ROOT, "%.1f", -gain)
+    gain < 0.05 -> "±0.0"
+    else -> "+" + String.format(Locale.ROOT, "%.1f", gain)
+}
 
 /**
  * The quiet line under a gap's fixes, or null: while the search runs ([running]), what it still looks for; after it, that time ran out

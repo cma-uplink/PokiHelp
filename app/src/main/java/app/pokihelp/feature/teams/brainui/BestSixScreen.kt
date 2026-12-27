@@ -104,7 +104,11 @@ import kotlin.math.roundToInt
  * picked here) it is Build around (spec 2026-12-25): the team keeps that Pokémon and its profile shows before the build.
  */
 @Composable
-fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection: () -> Unit, around: String? = null) {
+fun BestSixScreen(
+    data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection: () -> Unit, around: String? = null,
+    /** The guided build ("Step by step", guided spec G1) around the anchor shown (or from its own picker); null hides the entry. */
+    onStepByStep: ((String?) -> Unit)? = null,
+) {
     val container = LocalAppContainer.current
     val vm: BestSixViewModel = viewModel(
         key = "bestsix-${data.dataVersion}",
@@ -218,7 +222,11 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
             } else if (phase == BestSixPhase.DONE) {
                 PixelButton("Save team", { vm.save(onOpenTeam) }, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Save"), spokenText = "Save as new team")
                 PixelButton("Build again", vm::build, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Build again")
-            } else PixelButton("Build team", vm::build, Modifier.weight(1f), icon = PixelIcons.sparkle, spokenText = "Build my team")
+            } else {
+                PixelButton("Build team", vm::build, Modifier.weight(1f), icon = PixelIcons.sparkle, spokenText = "Build my team")
+                // Guided spec G1: the one-shot build stays the gold action; Step by step is the secondary one beside it.
+                if (onStepByStep != null) PixelButton(STEP_BY_STEP, { onStepByStep(anchor) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Build step by step")
+            }
         }
     }
     val done = (state as? BestSixState.Done)?.team
