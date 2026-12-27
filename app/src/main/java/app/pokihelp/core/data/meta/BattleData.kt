@@ -24,8 +24,9 @@ package app.pokihelp.core.data.meta
  *   move           -> moves
  *   stat_alignment -> natures (ids "jolly"); stat_points -> statPoints (HP/Atk/Def/SpA/SpD/Spe). The API lists them apart, so
  *                     they stay apart here; only maths pairs the most common of each (LiveUsage.kt)
- *   Not used, so spreads and teammates stay empty (no made-up values):
- *   teammate       has no share, and Share.p cannot be null
+ *   teammate       -> teammateRanks: species ids in the API's rank order, no share (Share.p cannot be null, so teammates
+ *                     stays empty: no made-up values)
+ *   Not used, so spreads stay empty (no made-up values):
  *   spreads        a SpreadShare needs a nature and SP together, which the API never gives
  *   Names become ids the way Showdown's toId does ("Life Orb" -> "lifeorb"); names the game data lacks are dropped.
  */
@@ -139,6 +140,7 @@ private fun mapBattle(json: String, data: GameData, doubles: Boolean, speciesId:
         // A nature or SP row with a share outside 0..100% is dropped alone: the moves, items and abilities still hold.
         natures = shares("stat_alignment") { it in NATURE_IDS }.filter { it.p in 0.0..1.0 },
         statPoints = byCategory["stat_points"].orEmpty().mapNotNull { row -> row.pct?.let { p -> row.sp()?.let { SpShare(it, p / 100) } } }.filter { it.p in 0.0..1.0 },
+        teammateRanks = byCategory["teammate"].orEmpty().map { toId(it.name) }.filter { it in data.speciesById && it != speciesId }.distinct(),
     )
     val all = (mon.abilities + mon.items + mon.moves).map { it.p }
     return mon.takeIf { all.all { it in 0.0..1.0 } && (mon.moves.isNotEmpty() || mon.items.isNotEmpty() || mon.abilities.isNotEmpty()) }
