@@ -15,8 +15,11 @@ const val SHORTLIST_ENABLERS = 6
 const val SHORTLIST_SLOW = 8
 /** Trick Room builds made for a slow must-have when the pool has fewer than this many setters; also how many are made. */
 const val SHORTLIST_TR_SETTERS = 3
-/** Team score points of [PickFit.rank] per member in the search (owner 2026-12-25: Best 6 uses the same fit as the picks). */
-const val BEST_SIX_FIT_WEIGHT = 1.0
+/**
+ * Team score points of [PickFit.rank] per member in the search (owner 2026-12-25: Best 6 uses the same fit as the picks). 1.5 since
+ * the 2026-12-26 weights, where Meta threats grew from 16 to 26 points: the plan fit keeps its old pull against the threat answers.
+ */
+const val BEST_SIX_FIT_WEIGHT = 1.5
 /** How many times the anchor's own [PickFit.rank] counts in a Build around search: its Speed decides the team's speed mode. */
 const val ANCHOR_FIT_WEIGHT = 3.0
 /** The most team score an Iron Ball may cost a fast member of a Trick Room Best 6 (it replaces the item it held). */

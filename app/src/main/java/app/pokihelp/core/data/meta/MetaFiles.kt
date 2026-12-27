@@ -34,6 +34,8 @@ data class UsageMon(
     // Live ladder only, held apart because the API never pairs them: natures alone (ids "jolly") and SP spreads alone.
     val natures: List<Share> = emptyList(),
     val statPoints: List<SpShare> = emptyList(),
+    // Live ladder only: teammates most paired first, with no share (the API gives none, so none is made up). Ranks only.
+    val teammateRanks: List<String> = emptyList(),
 )
 
 /** An item, ability or move across the whole format. [pct] is the share of all Pokémon on teams that run it, 0..1 (moves sum to about 4). */

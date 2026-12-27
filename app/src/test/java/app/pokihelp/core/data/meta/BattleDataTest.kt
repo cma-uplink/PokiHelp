@@ -93,6 +93,8 @@ class BattleDataTest {
         assertEquals(emptyList<SpreadShare>(), chomp.spreads)
         assertEquals(0.0, chomp.otherSpreads, 0.0)
         assertEquals(emptyList<Share>(), chomp.teammates)
+        // Teammates keep the API's rank order only (owner 2026-12-26: ranks, never made-up shares).
+        assertEquals(listOf("rillaboom", "sneasler", "heatran", "whimsicott"), chomp.teammateRanks)
         assertEquals(1 - chomp.items.sumOf { it.p }, chomp.otherItems, 1e-9)
         assertEquals(emptyList<String>(), usageProblems(UsageFile(META_SCHEMA, 0, "", "live", "", "", doubles = format(chomp))))
     }

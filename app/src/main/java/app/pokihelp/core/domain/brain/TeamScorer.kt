@@ -5,6 +5,7 @@ import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.damage.WEATHER_NEGATE
 import app.pokihelp.feature.teams.TypeCoverage
 import app.pokihelp.feature.teams.coverageSentence
+import app.pokihelp.feature.teams.inWords
 import app.pokihelp.feature.teams.legalSp
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -15,9 +16,44 @@ import kotlin.math.roundToInt
  * fix once, as "Adds Fake Out" or "Fixes: …". Keys carry the level ("threat:garchomp:1", "weak:Ground:2") so a change of level is a new fact.
  * [explain] false skips every reason string: the search scores thousands of teams.
  */
-class TeamScorer(private val data: GameData, private val doubles: Boolean, private val threats: List<Member>) {
+class TeamScorer(
+    private val data: GameData, private val doubles: Boolean, private val threats: List<Member>,
+    /** The top tournament teams, each as its members' places in [threats] (Top teams part); empty: no such part. */
+    val metaTeams: List<MetaTeamRef> = emptyList(),
+) {
     private val hasThreats = threats.isNotEmpty()
-    fun max(part: Part): Double = partMax(part, doubles, hasThreats)
+    private val hasTeams = hasThreats && metaTeams.isNotEmpty()
+    fun max(part: Part): Double = partMax(part, doubles, hasThreats, hasTeams)
+    private val weights = DoubleArray(threats.size) { threatWeight(it, threats.size) }
+    private val weightSum = weights.sum()
+
+    /** Per type, the top threats whose damaging moves carry it (most used first): the meta's use of that type. */
+    private val carriers: List<List<Member>> = ALL_TYPES.map { type -> threats.filter { th -> th.damaging.any { it.type == type } } }
+
+    /** The top threats that carry a damaging move of [type], most used first. */
+    fun carriersOf(type: String): List<Member> = carriers.getOrElse(ALL_TYPES.indexOf(type)) { emptyList() }
+
+    /** How much a shared weak spot counts: 0.4 when no top threat attacks with the type, full from 3 that do; 1 with no threats. */
+    private fun typeWeight(t: Int): Double = if (!hasThreats) 1.0 else 0.4 + 0.6 * minOf(1.0, carriers[t].size / 3.0)
+
+    /** Top threats that set Trick Room or Tailwind or boost their stats: the meta's reason to carry disruption. */
+    private val setters: List<Int> = threats.indices.filter { k ->
+        val th = threats[k]
+        Role.TRICK_ROOM in th.roles || Role.TAILWIND in th.roles || th.moveIds.any { it in SETUP_MOVES }
+    }
+
+    /** The median Speed of the top threats (150 with none): a member above it outspeeds most of the meta. */
+    private val fastLine: Int = threats.map { it.speed }.sorted().let { if (it.isEmpty()) 150 else it[it.size / 2] }
+
+    /** The threats as the scorer reads them, for reason builders. */
+    val scoredThreats: List<Member> get() = threats
+
+    /** Answers per scored threat on [ms] (cells summed, Trick Room and drawbacks counted as in the score). */
+    fun answers(ms: List<Member>): DoubleArray {
+        val tr = ms.any { Role.TRICK_ROOM in it.roles }
+        val cells = ms.map { it.cellsOn(ms, tr, doubles) }
+        return DoubleArray(threats.size) { k -> cells.sumOf { it.getOrElse(k) { 0.0 } } }
+    }
 
     fun score(members: List<Member>, explain: Boolean = true): TeamScore {
         val n = members.size
@@ -33,17 +69,23 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
             val points = block(m, r).coerceIn(0.0, m)
             parts += PartScore(p, points, m, r?.sortedBy { it.points } ?: emptyList())
         }
+        val tr = members.any { Role.TRICK_ROOM in it.roles }
+        val cells = members.map { it.cellsOn(members, tr, doubles) }
+        val answers = DoubleArray(threats.size) { k -> cells.sumOf { it.getOrElse(k) { 0.0 } } }
+        part(Part.THREATS) { m, r -> threatPart(members, cells, answers, m, r) }
+        part(Part.META_TEAMS) { m, r -> metaTeamsPart(members, cells, m, r) }
+        part(Part.SPEED_CONTROL) { m, r -> speedControl(members, m, r) }
         part(Part.TYPE_BALANCE) { m, r -> typeBalance(members, m, r) }
         part(Part.COVERAGE) { m, r -> coverage(members, m, r) }
-        part(Part.THREATS) { m, r -> threatPart(members, m, r) }
-        part(Part.SPEED_CONTROL) { m, r -> speedControl(members, m, r) }
-        part(Part.FAKE_OUT) { m, r -> rolePart(members, m, r, Role.FAKE_OUT, "fakeout", "Fake Out") }
-        part(Part.INTIMIDATE) { m, r -> rolePart(members, m, r, Role.INTIMIDATE, "intimidate", "Intimidate") }
+        part(Part.POWER) { m, r -> power(members, m, r) }
+        part(Part.DISRUPTION) { m, r -> disruption(members, m, r) }
+        part(Part.FAKE_OUT) { m, r -> setterSupport(members, m, r) }
+        part(Part.INTIMIDATE) { m, r -> intimidate(members, answers, m, r) }
         part(Part.REDIRECTION) { m, r -> redirection(members, m, r) }
         part(Part.PROTECT) { m, r -> protect(members, m, r) }
         part(Part.SPREAD) { m, r -> spread(members, m, r) }
         part(Part.FIELD) { m, r -> field(members, m, r) }
-        part(Part.POWER) { m, r -> power(members, m, r) }
+        part(Part.WIN_CONDITION) { m, r -> winCondition(members, cells, m, r) }
         val total = parts.sumOf { it.points }.coerceIn(0.0, 100.0)
         return TeamScore(total, parts, gradeOf(total, n), n)
     }
@@ -76,13 +118,18 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
 
     fun typePenalty(ms: List<Member>): Double = ALL_TYPES.indices.sumOf { typePenalty(ms, it) }
 
+    /**
+     * Shared weak spots, each weighted by how much the top threats attack with that type ([typeWeight]): three weak to a type no top
+     * threat uses costs less than two weak to the type the top three all carry.
+     */
     private fun typeBalance(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
         var sum = 0.0
         for (t in ALL_TYPES.indices) {
             val penalty = typePenalty(ms, t)
             if (penalty > 0) {
-                sum += penalty
-                r?.add(Reason("weak:${ALL_TYPES[t]}:$penalty", typeLine(ms, t), -max / TYPE_POINTS * penalty, Tone.BAD))
+                val weighted = penalty * typeWeight(t)
+                sum += weighted
+                r?.add(Reason("weak:${ALL_TYPES[t]}:$penalty", typeLine(ms, t), -max / TYPE_POINTS * weighted, Tone.BAD))
             }
         }
         if (sum == 0.0) r?.add(Reason("weak:none", "No shared weak spot", 0.0, Tone.GOOD))
@@ -117,30 +164,203 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         return max * sum / ALL_TYPES.size
     }
 
-    private fun threatPart(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
-        val t = threats.size
+    /**
+     * Each top threat, the most used weighing most ([threatWeight]): answers to it (2 or more is full, 1 is 0.6: [answerLevel]) times
+     * how few of the team it beats ([pressureFactor]: a threat that beats 4 of your 6 is a problem even with two answers).
+     */
+    private fun threatPart(ms: List<Member>, cells: List<DoubleArray>, answers: DoubleArray, max: Double, r: MutableList<Reason>?): Double {
         var sum = 0.0
-        val tr = ms.any { Role.TRICK_ROOM in it.roles }
-        val cells = ms.map { it.cellsOn(ms, tr, doubles) }
         for (k in threats.indices) {
-            var answers = 0.0
-            for (c in cells) answers += c.getOrElse(k) { 0.0 }
-            val s = answerLevel(answers)
-            sum += s
+            val beaten = cells.count { it.size > k && it[k] == 0.0 }
+            val level = answerLevel(answers[k])
+            val s = level * pressureFactor(beaten, ms.size)
+            sum += s * weights[k]
             if (r == null) continue
             val threat = threats[k]
+            val share = max * weights[k] / weightSum
             val who = ms.filterIndexed { i, _ -> cells[i].getOrElse(k) { 0.0 } > 0.0 }
-            when (s) {
-                0.0 -> r += Reason("threat:${threat.id}:0", "No answer to ${threat.name}", -max / t, Tone.BAD)
-                1.0 -> r += Reason("threat:${threat.id}:ok", "Handled: ${threat.name} (${who.size} answers)", 0.0, Tone.GOOD)
+            when {
+                level == 0.0 -> r += Reason("threat:${threat.id}:0", "No answer to ${threat.name}", -share, Tone.BAD)
+                s >= 1.0 -> r += Reason("threat:${threat.id}:ok", "Handled: ${threat.name} (${who.size} answers)", 0.0, Tone.GOOD)
+                s < level -> r += Reason("threat:${threat.id}:${(s * 100).roundToInt()}", "Thin answers to ${threat.name}: it beats $beaten of your ${ms.size}", -share * (1 - s), Tone.WARN)
                 else -> r += Reason(
-                    "threat:${threat.id}:1",
+                    "threat:${threat.id}:${(s * 100).roundToInt()}",
                     if (who.size == 1) "One answer to ${threat.name}: ${who[0].name}" else "Thin answers to ${threat.name}: ${names(who)} (speed ties)",
-                    -max / t * (1 - s), Tone.WARN,
+                    -share * (1 - s), Tone.WARN,
                 )
             }
         }
-        return max * sum / t
+        return max * sum / weightSum
+    }
+
+    /** 1 while a threat beats at most a third of the team; then down in even steps to 0 when it beats all of them. */
+    private fun pressureFactor(beaten: Int, n: Int): Double {
+        val free = ceil(n / 3.0).toInt()
+        if (beaten <= free || n <= free) return 1.0
+        return (1.0 - (beaten - free).toDouble() / (n - free)).coerceIn(0.0, 1.0)
+    }
+
+    /**
+     * Bring 4 (owner 2026-12-26): against each top tournament team, the best four of [ms] (every 4 of 6) by their answers to that
+     * team's members among the scored threats; the part is the mean of those best values. Reasons name the team the best four still
+     * handle worst: "Bring Grimmsnarl, Farigiraf, Heatran, Primarina vs 1st · Worlds: no answer to Sneasler".
+     */
+    private fun metaTeamsPart(ms: List<Member>, cells: List<DoubleArray>, max: Double, r: MutableList<Reason>?): Double {
+        if (metaTeams.isEmpty()) return max
+        val sets = combinations(ms.indices.toList(), minOf(PICK_DOUBLES, ms.size))
+        class Best(val team: MetaTeamRef, val set: List<Int>, val value: Double)
+        val best = metaTeams.map { team ->
+            var top: List<Int> = sets.first()
+            var topV = -1.0
+            // A member of the four that loses to half of theirs or more is a liability in that match (the Meta check's rule).
+            val heavy = (team.members.size + 1) / 2
+            for (set in sets) {
+                var v = 0.0
+                for (j in team.members) { var a = 0.0; for (i in set) a += cells[i].getOrElse(j) { 0.0 }; v += answerLevel(a) }
+                v /= team.members.size
+                val losers = set.count { i -> team.members.count { j -> cells[i].size > j && cells[i][j] == 0.0 } >= heavy }
+                v = (v - LOSER_COST * losers / set.size).coerceAtLeast(0.0)
+                if (v > topV + 1e-12) { topV = v; top = set }
+            }
+            Best(team, top, topV)
+        }
+        val mean = best.sumOf { it.value } / best.size
+        if (r != null) {
+            val weak = best.filter { it.value < 1.0 }.sortedBy { it.value }
+            weak.take(3).forEach { b ->
+                val open = b.team.members.filter { j -> b.set.sumOf { cells[it].getOrElse(j) { 0.0 } } <= 0.0 }.map { threats[it].name }
+                val thin = b.team.members.filter { j -> answerLevel(b.set.sumOf { cells[it].getOrElse(j) { 0.0 } }).let { it > 0 && it < 1 } }.map { threats[it].name }
+                val heavy = (b.team.members.size + 1) / 2
+                val liabilities = b.set.filter { i -> b.team.members.count { j -> cells[i].size > j && cells[i][j] == 0.0 } >= heavy }.map { ms[it].name }
+                val gap = when {
+                    open.isNotEmpty() -> "no answer to ${inWords(open.take(3))}"
+                    thin.isNotEmpty() -> "one answer to ${inWords(thin.take(3))}"
+                    else -> "${inWords(liabilities.take(2))} ${if (liabilities.size == 1) "loses" else "lose"} to half of theirs"
+                }
+                r += Reason("teams:${b.team.name}:${(b.value * 100).roundToInt()}", "Bring ${names(b.set.map { ms[it] })} vs ${b.team.name}: $gap",
+                    -max * (1 - b.value) / best.size, if (open.isNotEmpty()) Tone.BAD else Tone.WARN)
+            }
+            if (weak.isEmpty()) r += Reason("teams:ok", "Your best 4 answer every member of the ${best.size} top teams", 0.0, Tone.GOOD)
+        }
+        return max * mean
+    }
+
+    /**
+     * Disruption by each move's real effect (2026-12-26, [stopEffects]): Taunt, Encore, Fake Out, Quash and Imprison (with Trick Room of
+     * its own) answer the meta's Trick Room and Tailwind setters; Taunt, Encore, Haze, Clear Smog, Roar and Whirlwind answer its stat
+     * boosters. A member counts as a tool only against setters the meta has, and each tool is named with its own move and only the
+     * setters that move answers: "Grimmsnarl's Fake Out vs Whimsicott's Tailwind, Primarina's Haze vs Floette-Eternal's Calm Mind".
+     */
+    private fun disruption(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
+        val speedSetters = setters.filter { k -> Role.TRICK_ROOM in threats[k].roles || Role.TAILWIND in threats[k].roles }
+        val boosters = setters.filter { k -> threats[k].moveIds.any { it in SETUP_MOVES } }
+        fun answers(m: Member, k: Int): Boolean {
+            val e = stopEffects(m)
+            return k in speedSetters && StopEffect.SPEED in e || k in boosters && StopEffect.BOOSTS in e
+        }
+        val live = if (hasThreats) setters else emptyList()
+        val tools = ms.filter { m -> if (hasThreats) live.any { answers(m, it) } else stopEffects(m).isNotEmpty() }
+        val s = when { tools.size >= 3 -> 1.0; tools.size == 2 -> 0.85; tools.size == 1 -> 0.5; else -> 0.0 }
+        val pressure = if (!hasThreats) 0.5 else minOf(1.0, setters.sumOf { weights[it] } / DISRUPT_PRESSURE)
+        val points = max * (1 - pressure * (1 - s))
+        if (r != null) {
+            // Each tool with the move that does the job and the setters that move stops; a setter no tool stops is named as open.
+            fun what(m: Member): String {
+                val stopped = live.filter { answers(m, it) }
+                if (stopped.isEmpty()) return "${m.name}'s ${m.moves.first { mv -> stopEffectOf(m, mv.id) != null }.name}"
+                val need = buildSet { if (stopped.any { it in speedSetters }) add(StopEffect.SPEED); if (stopped.any { it in boosters }) add(StopEffect.BOOSTS) }
+                val move = m.moves.firstOrNull { mv -> stopEffectOf(m, mv.id).orEmpty().containsAll(need) } ?: m.moves.first { mv -> stopEffectOf(m, mv.id).orEmpty().any { it in need } }
+                return "${m.name}'s ${move.name} vs ${inWords(stopped.take(2).map { threatJob(threats[it]) })}"
+            }
+            val open = setters.filter { k -> tools.none { answers(it, k) } }.take(2).map { threatJob(threats[it]) }
+            val openTail = if (open.isEmpty()) "" else "; nothing vs ${inWords(open)}"
+            when {
+                pressure <= 0.0 -> r += Reason("disrupt:calm", "Few top threats set Trick Room, Tailwind or stat boosts", 0.0, Tone.INFO)
+                tools.size >= 3 -> r += Reason("disrupt:ok", "Answers set-up: ${tools.take(3).joinToString(", ") { what(it) }}", 0.0, Tone.GOOD)
+                tools.size == 2 -> r += Reason("disrupt:2", "Two answers to set-up: ${tools.joinToString(", ") { what(it) }}$openTail", points - max, Tone.INFO)
+                tools.size == 1 -> r += Reason("disrupt:1", "One answer to set-up: ${what(tools[0])}$openTail", points - max, Tone.WARN)
+                else -> r += Reason("disrupt:0", "No Taunt, Encore, Haze or Fake Out vs ${inWords(setters.take(3).map { threatJob(threats[it]) })}", points - max, Tone.BAD)
+            }
+        }
+        return points
+    }
+
+    /** The jobs of the first [n] top threats that set Trick Room or Tailwind or boost: "Whimsicott's Tailwind". */
+    fun setterJobs(n: Int): List<String> = setters.take(n).map { threatJob(threats[it]) }
+
+    /** "Farigiraf's Trick Room", "Volcarona's Quiver Dance", "Whimsicott's Tailwind". */
+    private fun threatJob(th: Member): String {
+        val move = th.moves.firstOrNull { it.id == "trickroom" } ?: th.moves.firstOrNull { it.id == "tailwind" } ?: th.moves.firstOrNull { it.id in SETUP_MOVES }
+        return if (move == null) th.name else "${th.name}'s ${move.name}"
+    }
+
+    /**
+     * Turn-1 support (owner 2026-12-26 videos: a setter that gets its move off has done its job): a Trick Room or Tailwind setter needs
+     * a partner with Fake Out or redirection. Focus Sash, Prankster Tailwind or a priority-blocking ability (Armor Tail, Queenly Majesty,
+     * Dazzling) on the setter is half. A team with no setter needs none.
+     */
+    private fun setterSupport(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
+        val setters = ms.filter { Role.TRICK_ROOM in it.roles || Role.TAILWIND in it.roles }
+        if (setters.isEmpty()) { r?.add(Reason("support:none-needed", "No speed setter to cover", 0.0, Tone.INFO)); return max }
+        val setter = setters.first()
+        val job = if (Role.TRICK_ROOM in setter.roles) "Trick Room" else "Tailwind"
+        val helpers = ms.filter { it !== setter && (Role.FAKE_OUT in it.roles || Role.REDIRECTION in it.roles || it.ability in REDIRECT_ABILITIES) }
+        if (helpers.isNotEmpty() || setters.size >= 2) {
+            r?.add(Reason("support:ok", if (helpers.isNotEmpty()) "${names(helpers)} covers ${setter.name}'s $job" else "Two speed setters: ${names(setters)}", 0.0, Tone.GOOD))
+            return max
+        }
+        val self = when {
+            setter.slot.item == "focussash" -> data.itemsById["focussash"]?.name ?: "Focus Sash"
+            setter.ability == "prankster" && job == "Tailwind" -> "Prankster"
+            setter.ability in PRIORITY_BLOCKERS -> data.abilitiesById[setter.ability]?.name ?: setter.ability!!
+            else -> null
+        }
+        if (self != null) {
+            r?.add(Reason("support:half", "No Fake Out or redirection beside ${setter.name}'s $job, only its $self", -max / 2, Tone.WARN))
+            return max / 2
+        }
+        r?.add(Reason("support:0", "No Fake Out or redirection beside ${setter.name}'s $job", -max, Tone.BAD))
+        return 0.0
+    }
+
+    /**
+     * Intimidate costs points only as far as the top physical attackers are not already answered twice: the most used weigh most, and
+     * three thin answers cost it all. With no threats, a team without it loses half.
+     */
+    private fun intimidate(ms: List<Member>, answers: DoubleArray, max: Double, r: MutableList<Reason>?): Double {
+        val who = ms.filter { Role.INTIMIDATE in it.roles }
+        if (who.isNotEmpty()) { r?.add(Reason("intimidate:ok", "Intimidate: ${names(who)}", 0.0, Tone.GOOD)); return max }
+        if (!hasThreats) { r?.add(Reason("intimidate:none", "No Intimidate", -max / 2, Tone.WARN)); return max / 2 }
+        val thin = threats.indices.filter { threats[it].physical && threats[it].coverage.isNotEmpty() && answerLevel(answers[it]) < 1.0 }
+        val lack = minOf(1.0, thin.sumOf { weights[it] } / INTIMIDATE_PRESSURE)
+        if (lack <= 0.0) { r?.add(Reason("intimidate:fine", "No Intimidate, but every top physical attacker has 2 answers", 0.0, Tone.INFO)); return max }
+        r?.add(Reason("intimidate:none", "No Intimidate: thin answers to ${inWords(thin.take(3).map { threats[it].name })}", -max * lack, if (lack >= 0.5) Tone.BAD else Tone.WARN))
+        return max * (1 - lack)
+    }
+
+    /**
+     * A clear way to win (owner 2026-12-26 videos): a speed-control window (a Trick Room setter with 2 slow attackers, a Tailwind setter
+     * with 2 attackers) or a late-game anchor (an attacker that beats [ANCHOR_SHARE] of the top threats).
+     */
+    private fun winCondition(ms: List<Member>, cells: List<DoubleArray>, max: Double, r: MutableList<Reason>?): Double {
+        val attackers = ms.filter { !it.support }
+        val tr = ms.firstOrNull { Role.TRICK_ROOM in it.roles }
+        val tw = ms.firstOrNull { Role.TAILWIND in it.roles }
+        val slow = attackers.filter { it.slow && it !== tr }
+        val fast = attackers.filter { it !== tw }
+        val window = when {
+            tr != null && slow.size >= 2 -> "Trick Room window: ${tr.name} sets it for ${inWords(slow.take(2).map { it.name })}"
+            tw != null && fast.size >= 2 -> "Tailwind window: ${tw.name} sets it for ${inWords(fast.take(2).map { it.name })}"
+            else -> null
+        }
+        val anchor = if (!hasThreats) null else ms.indices.filter { !ms[it].support }
+            .map { it to (cells[it].count { c -> c >= 1.0 }) }.filter { it.second >= threats.size * ANCHOR_SHARE }.maxByOrNull { it.second }
+        if (window == null && anchor == null) {
+            r?.add(Reason("win:none", "No clear win condition: no anchor and no speed-control window", -max, Tone.BAD))
+            return 0.0
+        }
+        r?.add(Reason("win:ok", window ?: "Late-game anchor: ${ms[anchor!!.first].name} beats ${anchor.second} of ${threats.size} top threats", 0.0, Tone.GOOD))
+        return max
     }
 
     /**
@@ -157,10 +377,18 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
     fun speedScore(ms: List<Member>, plan: SpeedPlan = speedPlan(ms)): Double {
         val slow = ms.count { it.slow }
         val credits = ms.mapNotNull { speedCredit(it, slow, plan)?.second }.sortedDescending()
-        if (credits.isEmpty()) return if (ms.count { it.stats.spe >= 150 } >= 3) 0.5 else 0.0
+        if (credits.isEmpty()) {
+            // A naturally fast team (hyper offense) moves first without a setter: members faster than most top threats.
+            val fast = ms.count { it.speed > fastLine }
+            return when { fast >= 4 -> 0.75; fast >= 3 -> 0.6; ms.count { it.stats.spe >= 150 } >= 3 -> 0.5; else -> 0.0 }
+        }
         // One source alone is three quarters: Taunt, Fake Out or a knockout stops it. A second way brings it to full.
         return minOf(1.0, ONE_SOURCE * credits[0] + 0.5 * credits.getOrElse(1) { 0.0 })
     }
+
+    /** Fast members of a Trick Room team that neither set it nor redirect: they move last while it is up. */
+    private fun tooFast(ms: List<Member>, plan: SpeedPlan): List<Member> = if (plan != SpeedPlan.TRICK_ROOM) emptyList()
+    else ms.filter { it.planSpeed >= TRICK_ROOM_TOO_FAST && Role.TRICK_ROOM !in it.roles && Role.REDIRECTION !in it.roles }
 
     private fun speedControl(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
         val plan = speedPlan(ms)
@@ -172,6 +400,9 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         if (plan == SpeedPlan.TRICK_ROOM) ms.forEach { m ->
             m.speedSources.firstOrNull { !it.trickRoom }?.let { r += Reason("speed:against:${m.id}", "${it.label}: ${m.name}, no help under Trick Room", 0.0, Tone.INFO) }
         }
+        // Archetype fit (2026-12-26): a fast attacker on a Trick Room team is named; Best 6 and the pickers rank it down (PickFit).
+        val fast = tooFast(ms, plan)
+        if (fast.isNotEmpty()) r += Reason("speed:toofast:${fast.size}", "Too fast for your Trick Room: ${names(fast)}", 0.0, Tone.WARN)
         when {
             sources.isEmpty() && s > 0 -> r += Reason("speed:fast", "No speed control, but 3 fast members", -max * (1 - s), Tone.WARN)
             sources.isEmpty() -> r += Reason("speed:none", "No speed control", -max, Tone.BAD)
@@ -186,13 +417,6 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
             }
         }
         return max * s
-    }
-
-    private fun rolePart(ms: List<Member>, max: Double, r: MutableList<Reason>?, role: Role, key: String, label: String): Double {
-        val who = ms.filter { role in it.roles }
-        if (who.isEmpty()) { r?.add(Reason("$key:none", "No $label", -max, Tone.BAD)); return 0.0 }
-        r?.add(Reason("$key:ok", "$label: ${names(who)}", 0.0, Tone.GOOD))
-        return max
     }
 
     private fun redirection(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
@@ -231,10 +455,21 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         return points
     }
 
+    /**
+     * Weather and terrain as a "no conflict" check (owner 2026-12-26: a team that needs no weather must not lose points for having
+     * none): full with no field and nothing that needs one, or a field its own members use. It costs for a field nothing uses, a
+     * member that needs a field nobody sets (Chlorophyll, Swift Swim, Expanding Force), two weathers, or Cloud Nine on its own weather.
+     */
     private fun field(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
-        var points = max / 2
+        var points = max
         val set = ms.flatMap { it.sets.keys }.distinct()
-        if (set.isEmpty()) r?.add(Reason("field:none", "No weather or terrain: neutral", 0.0, Tone.INFO))
+        val needy = ms.filter { m -> m.ability != "megasol" && fieldNeeds(m).any { it !in set } }
+        if (needy.isNotEmpty()) {
+            val m = needy.first()
+            val f = fieldNeeds(m).first { it !in set }
+            points -= max / 2
+            r?.add(Reason("field:needs:${m.id}", "${m.name} needs ${f.label}, but nothing sets it", -max / 2, Tone.WARN))
+        } else if (set.isEmpty()) r?.add(Reason("field:none", "No weather or terrain: none needed", 0.0, Tone.INFO))
         // Cloud Nine and Air Lock cancel every weather while their holder is in battle (owner 2026-12-25).
         val negator = ms.firstOrNull { it.ability in WEATHER_NEGATE }
         var negated = false
@@ -242,36 +477,38 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
             when {
                 group.size == 1 && group[0].weather && negator != null -> {
                     negated = true
-                    points -= max / 3
+                    points -= max / 2
                     val name = data.abilitiesById[negator.ability]?.name ?: "Cloud Nine"
-                    r?.add(Reason("field:${group[0].name}:negated", "$name cancels your ${group[0].label}", -max / 3, Tone.BAD))
+                    r?.add(Reason("field:${group[0].name}:negated", "$name cancels your ${group[0].label}", -max / 2, Tone.BAD))
                 }
                 group.size == 1 -> {
                     val f = group[0]
                     val users = ms.sumOf { it.uses[f] ?: 0.0 }
                     val setters = ms.filter { f in it.sets }
                     if (users > 0) {
-                        val add = minOf(max / 2, max / 4 * users)
-                        points += add
-                        r?.add(Reason("field:${f.name}", "Sets ${f.label}: ${names(setters)}; used by ${names(ms.filter { (it.uses[f] ?: 0.0) > 0 })}", add, Tone.GOOD))
+                        r?.add(Reason("field:${f.name}", "Sets ${f.label}: ${names(setters)}; used by ${names(ms.filter { (it.uses[f] ?: 0.0) > 0 })}", 0.0, Tone.GOOD))
                     } else {
-                        points += 0.5
-                        r?.add(Reason("field:${f.name}:unused", "Sets ${f.label}, but nothing uses it", 0.5 - max / 2, Tone.WARN))
+                        points -= max / 3
+                        r?.add(Reason("field:${f.name}:unused", "Sets ${f.label}, but nothing uses it", -max / 3, Tone.WARN))
                     }
                 }
                 group.size >= 2 -> {
-                    points -= max / 3
-                    r?.add(Reason("field:clash:${group.joinToString("+") { it.name }}", weatherFightText(*group.toTypedArray()), -max / 3, Tone.BAD))
+                    points -= max / 2
+                    r?.add(Reason("field:clash:${group.joinToString("+") { it.name }}", weatherFightText(*group.toTypedArray()), -max / 2, Tone.BAD))
                 }
             }
         }
         val hasSun = FieldKind.SUN in set && set.count { it.weather } == 1 && !negated
         val hasRain = FieldKind.RAIN in set && set.count { it.weather } == 1 && !negated
         fun attackers(type: String) = ms.count { m -> m.coverage.any { it.type == type } }
-        if (hasSun && attackers("Water") >= 2) { points -= 1; r?.add(Reason("field:sun:water", "Sun weakens your Water attackers", -1.0, Tone.WARN)) }
-        if (hasRain && attackers("Fire") >= 2) { points -= 1; r?.add(Reason("field:rain:fire", "Rain weakens your Fire attackers", -1.0, Tone.WARN)) }
+        if (hasSun && attackers("Water") >= 2) { points -= max / 3; r?.add(Reason("field:sun:water", "Sun weakens your Water attackers", -max / 3, Tone.WARN)) }
+        if (hasRain && attackers("Fire") >= 2) { points -= max / 3; r?.add(Reason("field:rain:fire", "Rain weakens your Fire attackers", -max / 3, Tone.WARN)) }
         return points
     }
+
+    /** The fields [m] can't do its job without: a full-weight field ability (Chlorophyll, Swift Swim) or a terrain move. */
+    private fun fieldNeeds(m: Member): List<FieldKind> = listOfNotNull(FIELD_USER_ABILITIES[m.ability]?.takeIf { it.second >= 1.0 }?.first) +
+        m.moves.flatMap { mv -> FIELD_USER_MOVES[mv.id].orEmpty().filter { it.second >= 0.7 }.map { it.first } }.distinct()
 
     /** The one Mega Stone holder that counts as Mega: the biggest base-stat gain (then species id). */
     private fun keptMega(ms: List<Member>): Member? =
@@ -311,3 +548,44 @@ internal const val TYPE_POINTS = 24.0
 
 /** A single speed-control source counts this much of its credit. */
 internal const val ONE_SOURCE = 0.75
+
+
+/** One top tournament team for the Top teams part: its [name] and its members' places in the scored threats. */
+class MetaTeamRef(val name: String, val members: IntArray)
+
+/** Moves that stop Trick Room, Tailwind or set-up (owner 2026-12-26 videos). */
+val STOP_MOVES = setOf("taunt", "encore", "imprison", "quash", FAKE_OUT, "haze", "clearsmog", "roar", "whirlwind")
+
+/** What a disruption move really does to a setter: stops or delays a Trick Room or Tailwind, or removes stat boosts. */
+enum class StopEffect { SPEED, BOOSTS }
+
+/**
+ * The effect of [moveId] on [m] (2026-12-26 effect table): Taunt stops both before they are used; Encore locks the setter into the move
+ * it just used; Fake Out stops one turn; Quash moves it last; Imprison blocks Trick Room only when [m] knows Trick Room; Haze, Clear Smog,
+ * Roar and Whirlwind remove boosts. Null for any other move: none of them touches Tailwind or Trick Room unless listed here.
+ */
+fun stopEffectOf(m: Member, moveId: String): Set<StopEffect>? = when (moveId) {
+    "taunt", "encore" -> setOf(StopEffect.SPEED, StopEffect.BOOSTS)
+    FAKE_OUT, "quash" -> setOf(StopEffect.SPEED)
+    "imprison" -> if ("trickroom" in m.moveIds) setOf(StopEffect.SPEED) else null
+    "haze", "clearsmog", "roar", "whirlwind" -> setOf(StopEffect.BOOSTS)
+    else -> null
+}
+
+/** Every effect [m]'s moves have on setters ([stopEffectOf]). */
+fun stopEffects(m: Member): Set<StopEffect> = m.moveIds.flatMapTo(HashSet()) { stopEffectOf(m, it).orEmpty() }
+
+/** Weighted setters among the top threats at which a team without disruption loses the whole part. */
+private const val DISRUPT_PRESSURE = 2.0
+
+/** Weighted thinly answered physical threats at which a team without Intimidate loses the whole part. */
+private const val INTIMIDATE_PRESSURE = 2.0
+
+/** An attacker that beats at least this share of the top threats is a late-game anchor. */
+internal const val ANCHOR_SHARE = 0.6
+
+/** Top teams: each member of the best four that loses to half of a team's members costs this share of that match. */
+private const val LOSER_COST = 0.3
+
+/** Abilities that block priority moves (Fake Out included) aimed at the holder: a setter with one is half covered. */
+private val PRIORITY_BLOCKERS = setOf("armortail", "queenlymajesty", "dazzling")

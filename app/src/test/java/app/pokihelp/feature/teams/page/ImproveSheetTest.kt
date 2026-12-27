@@ -38,7 +38,7 @@ class ImproveSheetTest {
 
     @Test fun theCopyIsTheSpecs() {
         assertEquals("Improve team", IMPROVE_TITLE)
-        assertEquals("Tries swaps, sets, moves and items, alone and two at a time, and keeps what raises the team score. Other options fix a gap for a little score. A guide, not a rule.", IMPROVE_HELP_LINE)
+        assertEquals("Tries partners top players pair with your team, then swaps, sets, moves and items. It keeps your Mega, your plan and every job on the team (speed setter, Fake Out, screens, attackers), and swaps at most two Pokémon. A change shows only when it wins a real matchup against a top threat; each says the duel it wins and what it loses. A guide, not a rule.", IMPROVE_HELP_LINE)
     }
 
     /** Owner 2026-12-26: at the top the headline says so with the score, never "already tuned"; a ticked option shows its score. */

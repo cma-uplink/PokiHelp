@@ -55,14 +55,9 @@ class ImproveSearchTest {
         assertEquals(60.0, brain.score(applyChanges(team, r.changes)).total, 1e-9)
     }
 
-    @Test fun aSwapThatCostsALittleButFixesAGapIsAnOption() {
+    @Test fun aSwapThatCostsScoreIsNoLongerAnOption() { // 2026-12-26 floor: an option wins a real duel; a fake brain has none to read
         val r = improveTeam(FakeBrain(), team, emptySet(), null) {}
-        val option = r.options.single()
-        assertEquals("Rillaboom", option.to)
-        assertEquals(-1.0, option.gain, 1e-9)
-        assertEquals("Adds Fake Out · Costs: Rillaboom has low base stats", option.reason)
-        // Taking it gives the score it said.
-        assertEquals(59.0, FakeBrain().score(applyChanges(team, r.changes + option)).total, 1e-9)
+        assertTrue(r.options.isEmpty())
     }
 
     @Test fun whatHoldsTheScoreBackIsNamed() {
@@ -73,13 +68,12 @@ class ImproveSearchTest {
         assertEquals("No Fake Out", held.text)
         assertTrue(held.movable)
         assertEquals("Held back by: No Fake Out (−5). Each fix costs as much elsewhere.", heldBackLine(r.heldBack, true))
-        assertEquals("Rillaboom", r.options.single().to)
     }
 
     @Test fun theHeldBackLineSaysWhyTheSearchStopped() {
         val fake = HeldBack(Part.FAKE_OUT, "No Fake Out", 5.0, movable = false)
         val weak = HeldBack(Part.TYPE_BALANCE, "Steel: 3 weak, 2 resist", 2.06, movable = true)
-        assertEquals("Held back by: No Fake Out (−5), Steel: 3 weak, 2 resist (−2.1).", heldBackLine(listOf(fake, weak), noGain = false))
+        assertEquals("With these changes, still held back by: No Fake Out (−5), Steel: 3 weak, 2 resist (−2.1).", heldBackLine(listOf(fake, weak), noGain = false))
         assertEquals(
             "Held back by: No Fake Out (−5), Steel: 3 weak, 2 resist (−2.1). No change tried fixes No Fake Out; the other fixes cost as much elsewhere.",
             heldBackLine(listOf(fake, weak), noGain = true),

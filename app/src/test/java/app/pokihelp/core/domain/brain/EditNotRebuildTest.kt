@@ -97,9 +97,11 @@ class EditNotRebuildTest {
         val b = brain(doubles = false)
         val slot = mon("talonflame", "swordsdance", "overheat", "bravebird", "upperhand")
         val needs = b.builds.needs(emptyList())
-        fun setupAtPlace0(pool: Int) = b.builds.placeOptions(slot, needs, pool)[0].options.map { it.moveId }.filter { MoveKind.SETUP in MoveKinds.of(data.movesById.getValue(it)) }
-        assertTrue(setupAtPlace0(Int.MAX_VALUE).toString(), setupAtPlace0(Int.MAX_VALUE).isNotEmpty())
-        assertEquals(setupAtPlace0(Int.MAX_VALUE), setupAtPlace0(OPTION_POOL))
+        // In Swords Dance's own place Bulk Up boosts the set's two physical attacks (with 20 scored threats U-turn and Thief rank above it).
+        val bulkUp = b.builds.placeScorer(slot, 0, needs)!!(data.movesById.getValue("bulkup"), true)
+        assertTrue(bulkUp.reasons.toString(), bulkUp.value >= 30.0 && bulkUp.reasons.any { it.text == "Boosts its attacks" })
+        fun place0(pool: Int) = b.builds.placeOptions(slot, needs, pool)[0].options.map { it.moveId }
+        assertEquals(place0(Int.MAX_VALUE), place0(OPTION_POOL))
     }
 
     @Test fun aSwapShowsItsGainAndAPopularDropNamesItsShare() { // the plan's gain and popular-move tests, on a set that must swap (they can pass empty)

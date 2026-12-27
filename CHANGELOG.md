@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.42.0
+
+- Team score is now led by how the team does against the live meta: the top 20 threats and the top tournament teams. Flat checklist penalties such as "no weather" are gone. Top tournament teams score clearly higher than random teams.
+- Improve team reads each member's job first: Trick Room or Tailwind setter, Fake Out, screens, the Mega, and the attackers. It never removes your only setter or your Mega, and a swap keeps the job and fits your speed mode.
+- Every reason comes from a real damage calc against the foe's live top set, with accuracy, for example "2HKO Kingambit with High Horsepower (95% to hit)". Every option also says what it loses.
+- Swaps show how often they are used (live rank, or count in top tournament teams), and the swap search now uses the whole dex, not only Pokémon you own.
+- Fit whole team keeps Protect, Fake Out, setter and support moves, and adds no locking moves or less accurate copies. It changes stat points only to reach a named benchmark, such as surviving a named attack or Trick Room speed.
+- "Held back by" describes your team after the changes you ticked.
+
 ## 0.41.1
 
 - The alerts icon in the status bar is now the Data orb, matching the app icon.

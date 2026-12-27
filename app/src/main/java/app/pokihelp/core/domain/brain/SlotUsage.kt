@@ -23,4 +23,6 @@ data class SlotUsage(
     val pairingGuessed: Boolean,
     /** Each of [spreads]' share of sets, same order; empty when unknown (a live paired guess has none). */
     val spreadShares: List<Double> = emptyList(),
+    /** Team species most paired with it first (live: the ladder's teammate ranks; Smogon: its teammates by share). Ranks only. */
+    val teammates: List<String> = emptyList(),
 )

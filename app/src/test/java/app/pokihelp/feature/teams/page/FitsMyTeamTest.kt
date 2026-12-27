@@ -12,6 +12,7 @@ import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.Part
+import app.pokihelp.core.domain.brain.partMax
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
@@ -193,11 +194,12 @@ class FitsMyTeamTest {
         assertTrue(speedLines.toString(), speedLines.all { it in planLines })
         // Icy Wind users: Tatsugiri (82) gets no Speed control points; Spiritomb (35) only the slow fit.
         assertTrue(fits.getValue("tatsugiri").parts.none { it.part == Part.SPEED_CONTROL })
-        assertEquals(3.0, fits.getValue("spiritomb").parts.first { it.part == Part.SPEED_CONTROL }.points, 1e-9)
+        assertEquals(partMax(Part.SPEED_CONTROL, true, true) / 4, fits.getValue("spiritomb").parts.first { it.part == Part.SPEED_CONTROL }.points, 1e-9)
         val ten = fits.filterValues { it.foldedInto == null }.keys.take(10)
         val members = ten.map(::member)
         assertTrue(ten.toString(), members.none { Role.TAILWIND in it.roles && it.form.baseStats.spe >= TAILWIND_FAST })
-        assertTrue(ten.toString(), members.count { it.form.baseStats.spe <= SLOW_BASE_SPEED } >= 6)
+        // 2026-12-27 accuracy in duels: foes' misses make Sneasler and Garchomp beat a little more, and one slow pick drops to 11th.
+        assertTrue(ten.toString(), members.count { it.form.baseStats.spe <= SLOW_BASE_SPEED } >= 5)
         assertTrue(ten.toString(), ten.count { id -> fits.getValue(id).notes.any { it.key.startsWith("weak:") || it.key.startsWith("gap:") } } >= 8)
         // Tatsugiri, -Droopy and -Stretchy read the same: one row, "+2 forms".
         val tatsugiri = fits.filterKeys { data.speciesById.getValue(it).baseSpecies == "tatsugiri" }
