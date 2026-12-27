@@ -19,6 +19,7 @@ import app.pokihelp.core.designsystem.PokiDarkExtended
 import app.pokihelp.core.designsystem.PokiLightColors
 import app.pokihelp.core.designsystem.PokiLightExtended
 import app.pokihelp.core.designsystem.art.CategoryBadgeArt
+import app.pokihelp.core.designsystem.art.DataOrbIcon
 import app.pokihelp.core.designsystem.art.IconColouring
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.TypeIcons
@@ -121,7 +122,7 @@ data class CardLayout(
 /** What the card shows: [subLine] from [cardSubLine]; [qr] the team code's QR, null when it couldn't be made. */
 data class CardInput(val teamName: String, val members: List<CardMember>, val subLine: String, val dark: Boolean, val qr: QrCode? = null)
 
-/** Card geometry in bitmap px: a header band, a 2-column grid of member panels, and a footer with the lantern and the QR. */
+/** Card geometry in bitmap px: a header band, a 2-column grid of member panels, and a footer with the app icon and the QR. */
 object CardSpec {
     const val WIDTH = 1080
     const val MARGIN = 24
@@ -137,7 +138,7 @@ object CardSpec {
     const val ICON = 32 // a 32-grid item icon at 1x
     const val GLYPH = 24 // type and category art on their 24 grid at 1x
     const val SHINY = 32 // the 16-grid shiny mark at 2x
-    const val APP_ICON = 108 // the Lantern glow's 36 cells at 3 px
+    const val APP_ICON = 108 // the Data orb icon's 36 cells at 3 px
     const val FOOTER_ICON = 72 // the same at 2 px
     const val CHIP_H = 36
     const val PILL_H = 44
@@ -289,7 +290,7 @@ internal fun fitOneLine(text: String, maxPx: Float, measure: CardMeasure, big: C
 }
 
 /**
- * The header band every card starts with, at the top margin: the Lantern glow tile, [title] in the title face (at most
+ * The header band every card starts with, at the top margin: the Data orb icon tile, [title] in the title face (at most
  * [TITLE_MAX_LINES] lines) and [sub] under it. Its ops go into [ops]; returns its frame.
  */
 internal fun cardHeader(ops: MutableList<CardOp>, pal: CardPalette, measure: CardMeasure, title: String, sub: String?): CardRect {
@@ -318,8 +319,8 @@ internal fun cardHeader(ops: MutableList<CardOp>, pal: CardPalette, measure: Car
     val top = y + inset
     val tileR = CardRect(x + inset, top + (content - tile) / 2, tile, tile)
     ops += CardOp.Box(tileR, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
-    val k = s.APP_ICON / LanternGlowArt.SIZE
-    ops += CardOp.Pixels(CardRect(tileR.x + s.FRAME, tileR.y + s.FRAME, LanternGlowArt.SIZE * k, LanternGlowArt.SIZE * k), LanternGlowArt.SIZE, LanternGlowArt.SIZE, LanternGlowArt.pixels)
+    val k = s.APP_ICON / DataOrbIcon.SIZE
+    ops += CardOp.Pixels(CardRect(tileR.x + s.FRAME, tileR.y + s.FRAME, DataOrbIcon.SIZE * k, DataOrbIcon.SIZE * k), DataOrbIcon.SIZE, DataOrbIcon.SIZE, DataOrbIcon.pixels)
     var ty = top + (content - textH) / 2
     for (t in lines) { text(t, textX, ty, CardText.Title, pal.headerText); ty += CardText.Title.lineHeight }
     if (subLine != null) text(subLine, textX, ty + 4, label, pal.headerSub)
@@ -327,7 +328,7 @@ internal fun cardHeader(ops: MutableList<CardOp>, pal: CardPalette, measure: Car
 }
 
 /**
- * The footer every card ends with, from [top]: the lantern and "Made with", and [code]'s QR with its caption when the code is
+ * The footer every card ends with, from [top]: the app icon and "Made with", and [code]'s QR with its caption when the code is
  * small enough. Its ops go into [ops]; returns the QR's frame (null without one) and the card's height.
  */
 internal fun cardFooter(ops: MutableList<CardOp>, pal: CardPalette, measure: CardMeasure, top: Int, code: QrCode?): Pair<CardRect?, Int> {
@@ -349,8 +350,8 @@ internal fun cardFooter(ops: MutableList<CardOp>, pal: CardPalette, measure: Car
     val h = maxOf(iconTile, textH, qrTile)
     val iconR = CardRect(s.MARGIN, top + (h - iconTile) / 2, iconTile, iconTile)
     ops += CardOp.Box(iconR, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
-    val k = s.FOOTER_ICON / LanternGlowArt.SIZE
-    ops += CardOp.Pixels(CardRect(iconR.x + s.FRAME, iconR.y + s.FRAME, LanternGlowArt.SIZE * k, LanternGlowArt.SIZE * k), LanternGlowArt.SIZE, LanternGlowArt.SIZE, LanternGlowArt.pixels)
+    val k = s.FOOTER_ICON / DataOrbIcon.SIZE
+    ops += CardOp.Pixels(CardRect(iconR.x + s.FRAME, iconR.y + s.FRAME, DataOrbIcon.SIZE * k, DataOrbIcon.SIZE * k), DataOrbIcon.SIZE, DataOrbIcon.SIZE, DataOrbIcon.pixels)
     var ty = top + (h - textH) / 2
     text(made, textX, ty, CardText.Name, pal.text); ty += CardText.Name.lineHeight
     for (t in caption) { text(t, textX, ty, label, pal.muted); ty += lh }
@@ -547,7 +548,7 @@ private class CardBuilder(val input: CardInput, val measure: CardMeasure) {
         return lines
     }
 
-    /** The footer from [top]: the lantern and "Made with", and the team's QR with its caption when the code is small enough. Returns the QR and the card's height. */
+    /** The footer from [top]: the app icon and "Made with", and the team's QR with its caption when the code is small enough. Returns the QR and the card's height. */
     fun footer(top: Int): Pair<CardRect?, Int> = cardFooter(ops, pal, measure, top, input.qr)
 }
 

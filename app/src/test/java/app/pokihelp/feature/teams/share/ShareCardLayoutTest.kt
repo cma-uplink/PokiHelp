@@ -9,6 +9,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.PokiDarkColors
 import app.pokihelp.core.designsystem.PokiLightColors
+import app.pokihelp.core.designsystem.art.DataOrbIcon
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
 import app.pokihelp.core.designsystem.art.pixels
@@ -234,8 +235,8 @@ class ShareCardLayoutTest {
             assertEquals(p.r.w / p.w, p.r.h / p.h)
             assertEquals(p.w * p.h, p.argb.size)
         }
-        // The Lantern glow at 3 px a cell in the header and 2 px in the footer.
-        assertEquals(listOf(3, 2), pixels.filter { it.argb === LanternGlowArt.pixels }.map { it.r.w / LanternGlowArt.SIZE })
+        // The Data orb icon at 3 px a cell in the header and 2 px in the footer.
+        assertEquals(listOf(3, 2), pixels.filter { it.argb === DataOrbIcon.pixels }.map { it.r.w / DataOrbIcon.SIZE })
         val panel = l.panels.first()
         assertEquals(0, panel.sprite.w % Sprites.GEN5_PX)
         assertEquals(2, Sprites.integerScale(Sprites.GEN5_PX, panel.sprite.w))
