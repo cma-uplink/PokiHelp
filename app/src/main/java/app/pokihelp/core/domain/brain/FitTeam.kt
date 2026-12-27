@@ -8,6 +8,8 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
@@ -293,6 +295,21 @@ private class FitSearch(
      * nature and Stat Points that cross no benchmark ([benchmarks]); a move players rarely run that adds under [RARE_MOVE_MIN] (Sunny Day
      * on a Mega Meganium), or any move, item or ability that adds under [FIELD_MIN]. A change back that breaks a rule stays changed.
      */
+    /**
+     * The places of [x] holding a move the user's set lacks, each paired with the user's move it replaced (coordinator 2026-12-27): a
+     * dropped move pairs with an added one, the same place first, so a move Fit only moved to another place is never a change.
+     */
+    fun swapped(x: TeamSlot): List<Pair<Int, String>> {
+        val dropped = now.moves.filterNotNull().filter { it !in x.moves }.toMutableList()
+        val added = x.moves.indices.filter { x.moves[it] != null && x.moves[it] !in now.moves }
+        val out = ArrayList<Pair<Int, String>>()
+        for (p in added) now.moves.getOrNull(p)?.takeIf { it in dropped }?.let { out += p to it; dropped -= it }
+        out += added.filter { p -> out.none { it.first == p } }.zip(dropped)
+        return out
+    }
+
+    fun putBack(x: TeamSlot, p: Int, old: String) = x.copy(moves = x.moves.toMutableList().also { it[p] = old })
+
     fun trimNoise(start: TeamSlot): TeamSlot {
         var x = start
         fun ok(y: TeamSlot) = rules.problems(x).containsAll(rules.problems(y))
@@ -305,11 +322,9 @@ private class FitSearch(
             x = listOf(back, full.copy(sp = now.sp), full.copy(nature = now.nature))
                 .firstOrNull { ok(it) && (it == back || crosses(back, it)) && !crosses(it, full) } ?: full
         }
-        for (p in x.moves.indices) {
+        for ((p, old) in swapped(x)) {
             val id = x.moves[p] ?: continue
-            val old = now.moves.getOrNull(p) ?: continue
-            if (id == old || id in now.moves || old in x.moves) continue
-            val back = x.copy(moves = x.moves.toMutableList().also { it[p] = old })
+            val back = putBack(x, p, old)
             if (!ok(back)) continue
             val loss = value(x) - value(back)
             val common = (usage?.moves?.firstOrNull { it.first.id == id }?.second ?: 0.0) >= COMMON_MOVE_SHARE
@@ -334,11 +349,11 @@ private class FitSearch(
         var x = start
         fun ok(y: TeamSlot) = rules.problems(x).containsAll(rules.problems(y))
         val tr = rules.trickRoomMember || team.any { "trickroom" in it.moves }
-        fun pays(back: TeamSlot) = matchupFacts(b, on(back), on(x), index).hasFact
-        for (p in x.moves.indices) {
-            val old = now.moves.getOrNull(p) ?: continue
-            if (x.moves[p] == old || old in x.moves) continue
-            val back = x.copy(moves = x.moves.toMutableList().also { it[p] = old })
+        // A change pays when it wins a real duel and loses none to a more used threat than it wins.
+        fun pays(back: TeamSlot) = matchupFacts(b, on(back), on(x), index).let { it.hasFact && !it.outweighed }
+        fun outweighed(back: TeamSlot) = matchupFacts(b, on(back), on(x), index).outweighed
+        for ((p, old) in swapped(x)) {
+            val back = putBack(x, p, old)
             if (ok(back) && !pays(back)) x = back
         }
         if (megaStone == null && x.item != now.item && now.item != null && now.item !in held) {
@@ -350,15 +365,25 @@ private class FitSearch(
             if (ok(back) && !pays(back)) x = back
         }
         if (now.sp.total > 0 && (x.nature != now.nature || x.sp != now.sp)) {
+            fun drop(y: TeamSlot) = ok(y) && (outweighed(y) || !pays(y) && benchmarks(b, y, x, tr).isEmpty())
+            // Only the Speed part first, when that alone carries it (coordinator 2026-12-27: Primarina's Defense went to Sp. Atk under
+            // a "Minimum Speed" reason and Sneasler then OHKOd it): the user's spread stays, its Speed points go to HP, then defences.
+            if (x.sp.spe < now.sp.spe && x.sp != now.sp) {
+                val speedOnly = x.copy(sp = speedPointsToBulk(now.sp, x.sp.spe, b.data.rules.maxSpPerStat))
+                if (speedOnly != x && drop(speedOnly)) x = speedOnly
+            }
             val back = x.copy(nature = now.nature, sp = now.sp)
-            if (ok(back) && !pays(back) && benchmarks(b, back, x, tr).isEmpty()) x = back
+            if (back != x && drop(back)) x = back
         }
         return x
     }
 
     /**
      * [x] with the changes that work against the member's job put back (2026-12-26): a support Pokémon gets no attack investment, a
-     * member of a Trick Room team gets no Speed, screens keep their Light Clay. A change a rule needs stays.
+     * member of a Trick Room team gets no Speed, screens keep their Light Clay. A change a rule needs stays. Then the moves
+     * (coordinator 2026-12-27), always: a key move ([keyMoveGroup]: Protect, Fake Out, Trick Room, Tailwind, screens, Follow Me, Wide
+     * Guard, Parting Shot) leaves only for one that does the same job; a support member keeps its status moves; and no new attack uses a
+     * stat the set does not raise (Sucker Punch on a 0-Attack Sassy Grimmsnarl).
      */
     fun keepJobs(start: TeamSlot): TeamSlot {
         var x = start
@@ -373,6 +398,12 @@ private class FitSearch(
             // When the speed rule wants a slower nature, a support takes a bulky one (Relaxed, Sassy) with its own points, no Speed.
             val bulky = listOf(Nature.SASSY, Nature.RELAXED).map { x.copy(nature = it, sp = now.sp.copy(spe = 0)) }
             if (!attacker && moreAttack || trickRoom && moreSpeed) (listOf(back) + bulky).firstOrNull(::ok)?.let { x = it }
+        }
+        for ((p, old) in swapped(x)) {
+            val new = x.moves[p]?.let(b.data.movesById::get) ?: continue
+            val group = keyMoveGroup(old)
+            val support = !attacker && b.data.movesById[old]?.category == "Status" && new.category != "Status"
+            if (group != null && new.id !in group || support || unraised(new, x)) x = putBack(x, p, old)
         }
         if (now.item == "lightclay" && x.item != now.item && x.moves.any { it in SCREEN_MOVES }) {
             val back = x.copy(item = now.item)
@@ -502,4 +533,30 @@ internal fun fitPhrase(b: DefaultTeamBrain, r: Reason): String? {
         "win" -> "adds a win condition"
         else -> null
     }
+}
+
+/** [sp] with Speed at [spe] and the freed points in HP, then the defence the spread already favours (Defense on a tie), each up to [per]. */
+internal fun speedPointsToBulk(sp: Stats, spe: Int, per: Int): Stats {
+    var left = sp.spe - spe
+    var hp = sp.hp
+    var def = sp.def
+    var spd = sp.spd
+    val add = minOf(left, per - hp).coerceAtLeast(0); hp += add; left -= add
+    val defFirst = def >= spd
+    while (left > 0 && (def < per || spd < per)) {
+        if (defFirst && def < per || spd >= per) def++ else spd++
+        left--
+    }
+    return sp.copy(hp = hp, def = def, spd = spd, spe = spe)
+}
+
+/**
+ * True when [move] is an attack that scales with a stat [x] neither raises by nature nor puts Stat Points in (coordinator 2026-12-27):
+ * a physical move on a 0-Attack set without a +Attack nature, a special one on a 0-Sp. Atk set. Foul Play, Body Press and Fake Out
+ * don't count; nor does a set with no Stat Points yet.
+ */
+fun unraised(move: Move, x: TeamSlot): Boolean = x.sp.total > 0 && when (move.category) {
+    "Physical" -> move.id !in TARGET_ATTACK && move.id !in DEF_AS_ATTACK && move.id != FAKE_OUT && x.sp.atk == 0 && x.nature.plus != Stat.ATK
+    "Special" -> x.sp.spa == 0 && x.nature.plus != Stat.SPA
+    else -> false
 }

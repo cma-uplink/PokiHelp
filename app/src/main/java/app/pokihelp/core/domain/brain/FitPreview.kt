@@ -5,10 +5,10 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.domain.ALL_TYPES
+
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.domain.multiplier
+
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -19,10 +19,12 @@ enum class FitField { ITEM, ABILITY, MOVE, NATURE, SP }
 /**
  * One field Fit team would change (owner 2026-12-26): [label] ("Item", "Move 2", "Nature", "SP"), the [old] and [new] value in words,
  * and [why] it changes, in plain words. [oldId] and [newId] are the item, ability or move ids (null for nature and SP, or an empty place).
+ * [cost] is what the change gives up (coordinator 2026-12-27: every change says what it loses): "Loses: their Farigiraf (was a 2HKO
+ * with Dark Pulse)", or [NO_COST] when no top-20 matchup is lost.
  */
 data class FieldChange(
     val field: FitField, val label: String, val old: String, val new: String, val why: String? = null,
-    val oldId: String? = null, val newId: String? = null,
+    val oldId: String? = null, val newId: String? = null, val cost: String? = null,
 )
 
 /** One Pokémon whose set would change: its slot, its name and each changed field. */
@@ -91,9 +93,10 @@ internal fun revert(now: TeamSlot, was: TeamSlot, change: FieldChange): TeamSlot
 
 /**
  * The preview of going from [original] to [proposed] (owner 2026-12-26: "explain why, don't just suggest things"). Each changed field
- * gets one reason: what the team score loses when only that field goes back ([diffReasons], the reason wording used everywhere),
- * a reason not already given for this Pokémon; else what it does in plain facts ([fieldFact]: "Speed 152 (was 105): outspeeds
- * Garchomp", "Hits Water and Ground super-effectively"); else the score it adds, never a bare change. CPU work: off the main thread.
+ * gets one reason, a duel fact or a benchmark (coordinator 2026-12-27: no type-coverage or score-word reasons): the benchmark a nature
+ * or spread crosses, else the top-threat duel it now wins ([matchupFacts]); else what it plainly does ([fieldFact]: a move's job, an
+ * item's or ability's effect, a Speed number); else that it goes with the rest. Each also says what it loses ([FieldChange.cost]).
+ * CPU work: off the main thread.
  */
 fun fitPreview(brain: TeamBrain, original: List<TeamSlot>, proposed: List<TeamSlot>, checkCancel: () -> Unit = {}): FitPreview {
     val data = brain.context.data
@@ -109,7 +112,7 @@ fun fitPreview(brain: TeamBrain, original: List<TeamSlot>, proposed: List<TeamSl
     }
     val shown = members.mapTo(HashSet()) { it.slot }
     val unchanged = now.indices.filter { it !in shown && now[it].speciesId != null }.map { nameOf(data, now[it]) }
-    val fixes = diffReasons(before, after, REASON_POOL).filter { it.points > 0 }.map { it.text }.distinct().take(2)
+    val fixes = (brain as? DefaultTeamBrain)?.let { answerLines(it, was, now) } ?: emptyList()
     return FitPreview(was, now, members, unchanged, before.total, after.total, now.count { it.speciesId != null }, fixes)
 }
 
@@ -117,8 +120,22 @@ private fun pad(slots: List<TeamSlot>) = (slots + List(TEAM_SIZE) { TeamSlot() }
 
 private fun nameOf(data: GameData, slot: TeamSlot) = slot.speciesId?.let { displayName(data, it) }.orEmpty()
 
-/** Reasons read from one score diff before the positive ones are kept. */
-private const val REASON_POOL = 50
+/**
+ * The whole change in duel facts (coordinator 2026-12-27: no score words): "More answers to their Sylveon and Kingambit", then "Fewer
+ * answers to their Rillaboom"; empty when no top-20 threat's answer count moves.
+ */
+private fun answerLines(b: DefaultTeamBrain, was: List<TeamSlot>, now: List<TeamSlot>): List<String> {
+    val a0 = b.scorer.answers(b.membersOf(was))
+    val a1 = b.scorer.answers(b.membersOf(now))
+    val th = b.threats
+    fun names(ks: List<Int>) = typeList(ks.map { th[it].name })
+    val up = th.indices.filter { a1[it] > a0[it] }
+    val down = th.indices.filter { a1[it] < a0[it] }
+    return listOfNotNull(
+        up.takeIf { it.isNotEmpty() }?.let { "More answers to their ${names(it)}" },
+        down.takeIf { it.isNotEmpty() }?.let { "Fewer answers to their ${names(it)}" },
+    )
+}
 
 private fun explain(brain: TeamBrain, team: List<TeamSlot>, i: Int, was: TeamSlot, fields: List<FieldChange>, now: TeamScore, checkCancel: () -> Unit): List<FieldChange> {
     val b = brain as? DefaultTeamBrain
@@ -126,35 +143,19 @@ private fun explain(brain: TeamBrain, team: List<TeamSlot>, i: Int, was: TeamSlo
     return fields.map { c ->
         checkCancel()
         val back = revert(team[i], was, c)
-        val without = brain.score(team.toMutableList().also { it[i] = back })
+
         // A nature or Stat Points change says the benchmark it crosses first (owner 2026-12-26): "Survives Kingambit's Sucker Punch".
         val bench = if (b != null && (c.field == FitField.SP || c.field == FitField.NATURE))
             benchmarks(b, back, team[i], team.any { "trickroom" in it.moves }).firstOrNull { it !in used } else null
         // A duel it now wins comes before the score's own words (2026-12-26: reasons from real matchups).
-        val duel = b?.let { matchupFacts(it, team.toMutableList().also { t -> t[i] = back }, team, i).gainLines.firstOrNull { l -> l !in used } }
-        val scored = diffReasons(without, now, REASON_POOL).filter { it.points > 0 }.map(::whyText).firstOrNull { it !in used }
-        val why = bench ?: duel ?: scored ?: b?.let { fieldFact(it, team, i, back, c) }?.takeIf { it !in used } ?: scoreFact(b, team[i], c, now.total - without.total)
-        used += why
-        c.copy(why = why)
+        val facts = b?.let { matchupFacts(it, team.toMutableList().also { t -> t[i] = back }, team, i) }
+        val duel = facts?.gainLines?.firstOrNull { l -> l !in used }
+        // A spread that crosses a benchmark and also wins a duel says both: the Speed line alone hid what the moved points buy.
+        val why = if (bench != null && duel != null) "$bench\n$duel"
+        else bench ?: duel ?: b?.let { fieldFact(it, team, i, back, c) }?.takeIf { it !in used } ?: FIT_GOES_WITH
+        used += why.lines()
+        c.copy(why = why, cost = facts?.let { it.costLines.firstOrNull() ?: NO_COST })
     }
-}
-
-/** A reason in the preview's words: the diff's own line, except unspent points, whose line names the problem rather than the fix. */
-private fun whyText(r: Reason): String = if (r.key.startsWith("power:sp:")) "Spends the Stat Points it had left" else r.text
-
-/** The last word on a field with no reason and no fact: the score it adds, else what players run, else that it goes with the rest. */
-private fun scoreFact(b: DefaultTeamBrain?, slot: TeamSlot, c: FieldChange, gain: Double): String {
-    if (gain >= 0.05) return "Team score +${String.format(Locale.ROOT, "%.1f", gain)} with this change"
-    val u = b?.builds?.usageOf(slot)
-    val share = when (c.field) {
-        FitField.ITEM -> u?.items?.firstOrNull { it.first.id == c.newId }?.second
-        FitField.ABILITY -> u?.abilities?.firstOrNull { it.first.id == c.newId }?.second
-        FitField.MOVE -> u?.moves?.firstOrNull { it.first.id == c.newId }?.second
-        FitField.NATURE -> u?.natures?.firstOrNull { it.first.displayName == c.new }?.second
-        FitField.SP -> null
-    }
-    if (share != null && share >= 0.05) return "On ${(share * 100).roundToInt()}% of the sets players run"
-    return FIT_GOES_WITH
 }
 
 /** A change whose effect only shows together with the other changes to the set. */
@@ -165,7 +166,7 @@ internal fun fieldFact(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, back: 
     val data = b.data
     val now = team[i]
     return when (c.field) {
-        FitField.MOVE -> c.newId?.let(data.movesById::get)?.let { moveFact(b, now, it, c.oldId?.let(data.movesById::get)) }
+        FitField.MOVE -> c.newId?.let(data.movesById::get)?.let(::moveFact)
         FitField.ITEM -> c.newId?.let { id -> b.itemsFor(team, i, 8).suggested.firstOrNull { it.itemId == id }?.reasons?.firstOrNull()?.text }
             ?: c.newId?.let(data.itemsById::get)?.desc?.let(::firstSentence)
         FitField.ABILITY -> c.newId?.let(data.abilitiesById::get)?.desc?.let(::firstSentence)
@@ -176,19 +177,10 @@ internal fun fieldFact(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, back: 
 /** The first sentence of a description, without its full stop. */
 private fun firstSentence(text: String): String? = text.trim().substringBefore(". ").removeSuffix(".").takeIf { it.isNotBlank() }
 
-/** What [move] brings to [slot]: its job, the types only it hits super-effectively, its same-type boost, or more power than [old]. */
-private fun moveFact(b: DefaultTeamBrain, slot: TeamSlot, move: Move, old: Move?): String? {
+/** What [move] does, by its job ("Adds Protect: blocks attacks for a turn"), or null: type coverage is never a reason (2026-12-27). */
+private fun moveFact(move: Move): String? {
     val kinds = MoveKinds.of(move)
-    ROLE_FACTS.firstOrNull { it.first in kinds }?.let { return it.second }
-    if (move.category == "Status" || move.power <= 0) return null
-    val chart = b.data.typeChart
-    val rest = slot.moves.filterNotNull().filter { it != move.id }.mapNotNull(b.data.movesById::get).filter { it.category != "Status" && it.power > 0 }
-    val only = ALL_TYPES.filter { t -> multiplier(chart, move.type, listOf(t)) > 1.0 && rest.none { multiplier(chart, it.type, listOf(t)) > 1.0 } }
-    if (only.isNotEmpty()) return "Hits ${typeList(only)} super-effectively"
-    val form = memberFacts(b.data, slot)?.form
-    if (form != null && move.type in form.types) return "Same-type attack: 1.5× damage"
-    if (old != null && old.power in 1 until move.power) return "More power: ${move.power} (was ${old.power})"
-    return null
+    return ROLE_FACTS.firstOrNull { it.first in kinds }?.second
 }
 
 /** "Water", "Water and Ground", "Water, Ground and Rock", "Water, Ground and 2 more". */
@@ -258,4 +250,5 @@ fun fitScoreLine(before: Double, after: Double, filled: Int): String {
 
 /** TalkBack's words for one change: "Clawitzer, item: Life Orb to Choice Specs. Answers Garchomp". */
 fun changeSpoken(name: String, c: FieldChange): String =
-    "$name, ${if (c.field == FitField.SP) "Stat Points" else c.label.lowercase()}: ${c.old} to ${c.new}" + (c.why?.let { ". $it" } ?: "")
+    "$name, ${if (c.field == FitField.SP) "Stat Points" else c.label.lowercase()}: ${c.old} to ${c.new}" + (c.why?.let { ". " + it.replace("\n", ". ") } ?: "") +
+        (c.cost?.let { ". $it" } ?: "")

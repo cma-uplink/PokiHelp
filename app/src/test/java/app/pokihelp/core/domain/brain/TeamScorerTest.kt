@@ -217,7 +217,7 @@ class TeamScorerTest {
         val after = b.score(six(mon("garchomp", "earthquake"), mon("incineroar", "fakeout", "flareblitz", ability = "intimidate")))
         val d = diffReasons(before, after, 10)
         // 2026-12-26: Fake Out scores as disruption against the top threats' Tailwind, Trick Room and set-up, not as a box of its own.
-        assertTrue(d.toString(), d.any { it.text.startsWith("Adds a way to stop ") && it.points > 0.0 })
+        assertTrue(d.toString(), d.any { it.text == "Adds an answer to set-up" && it.points > 0.0 })
         assertTrue(d.toString(), d.any { it.text == "Adds Intimidate" })
     }
 

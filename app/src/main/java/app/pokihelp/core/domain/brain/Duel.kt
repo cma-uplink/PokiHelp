@@ -59,8 +59,10 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         if (move.id in FIRST_TURN_MOVES && uses > 1) continue
         val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power)
         val cur = best
+        // Same hits to KO: the move that goes first wins the duel more often (Sucker Punch over Kowtow Cleave), so priority comes before
+        // damage (coordinator 2026-12-27: dropping Kowtow Cleave must not "win" a duel Sucker Punch already won).
         if (cur == null || (hit.uses ?: Int.MAX_VALUE) < (cur.uses ?: Int.MAX_VALUE) ||
-            (hit.uses == cur.uses && (hit.mean > cur.mean || hit.mean == cur.mean && hit.moveId < cur.moveId))
+            (hit.uses == cur.uses && (hit.priority > cur.priority || hit.priority == cur.priority && (hit.mean > cur.mean || hit.mean == cur.mean && hit.moveId < cur.moveId)))
         ) best = hit
     }
     return best

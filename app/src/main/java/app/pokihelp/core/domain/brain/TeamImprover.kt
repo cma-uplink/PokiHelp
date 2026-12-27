@@ -66,8 +66,11 @@ private const val PAIR_TOP = 12
 private const val GAP_SEED_MS = 1500L
 /** Options shown at most, one per slot. */
 private const val MAX_OPTIONS = 4
-/** An option may cost the team score at most this many points. */
-internal const val OPTION_SLACK = 4.0
+/**
+ * An option that answers a thin top-10 threat may cost the team score at most this many points (coordinator 2026-12-27: "Whimsicott →
+ * Milotic −2.7" on a Tailwind team read as a joke).
+ */
+internal const val OPTION_SLACK = 1.0
 /** A step of the search is kept only when it raises the score by more than this: smaller moves are noise. */
 internal const val STEP_MIN = 0.5
 /**
@@ -249,11 +252,18 @@ fun improveTeam(
     /** The duel facts of [c] on [end] against [end] without it; null without the real brain (no duels to read). */
     fun factsOf(c: Change, without: List<TeamSlot>, end: List<TeamSlot>): MatchupFacts? = b?.let { matchupFacts(it, without, end, c.slot, benchOf(c, end)) }
 
-    /** True when [c] clears the floor: [CHANGE_MIN] and a duel it wins, or an answer to a thin top threat; a Mega trade [MEGA_TRADE_MIN]. */
+    /** True when [next] brings in a Pokémon nobody plays ([DefaultTeamBrain.useLine] is null): it needs a strong duel case. */
+    fun unused(next: TeamSlot, was: TeamSlot): Boolean = b != null && next.speciesId != was.speciesId && next.speciesId?.let(b::useLine) == null
+
+    /**
+     * True when [c] clears the floor: [CHANGE_MIN] and a duel it wins, or an answer to a thin top threat; a Mega trade, or a Pokémon
+     * nobody plays, [MEGA_TRADE_MIN].
+     */
     fun clears(c: Change, gain: Double, f: MatchupFacts?, end: List<TeamSlot>, base: List<TeamSlot>): Boolean {
         if (f == null) return gain >= CHANGE_MIN
         val keyMember = c.slot == megaAt || keptJobNote(base, c.slot, end[c.slot], facts) != null
         if (keyMember && end[c.slot].speciesId != base[c.slot].speciesId) return gain >= MEGA_TRADE_MIN && f.hasFact
+        if (unused(end[c.slot], base[c.slot])) return gain >= MEGA_TRADE_MIN && f.hasFact
         return f.fixesTop && gain > 0.0 || gain >= CHANGE_MIN && f.hasFact
     }
 
@@ -281,7 +291,7 @@ fun improveTeam(
         val without = brain.score(withoutTeam)
         val megaNote = if (c.slot == megaAt && end[c.slot].speciesId != start[c.slot].speciesId) megaLine(data, start[c.slot], end) else null
         val reason = factsOf(c, withoutTeam, end)?.reason(listOfNotNull(megaNote, keptJobNote(start, c.slot, end[c.slot], facts))) ?: "Raises the team score"
-        c.copy(reason = reason, gain = final.total - without.total, source = sourceOf(sources, end[c.slot]).takeIf { c.kind == ChangeKind.SWAP || c.kind == ChangeKind.ADD })
+        c.copy(reason = reason, gain = final.total - without.total, source = swapSource(b, sources, end[c.slot]).takeIf { c.kind == ChangeKind.SWAP || c.kind == ChangeKind.ADD })
     }
     // Everything tried, on a slot no kept change touches, scored again against the end team.
     val touched = kept.mapTo(HashSet()) { it.slot }
@@ -321,6 +331,10 @@ private fun verdictLine(brain: TeamBrain, end: List<TeamSlot>): String? {
 private fun sourceOf(sources: Map<TeamSlot, String>, slot: TeamSlot): String? =
     sources[slot] ?: sources.entries.firstOrNull { it.key.speciesId == slot.speciesId }?.value
 
+/** A swap's source line: where it shows up in real play ([DefaultTeamBrain.useLine]) first, then its pairing line. */
+private fun swapSource(b: DefaultTeamBrain?, sources: Map<TeamSlot, String>, slot: TeamSlot): String? =
+    listOfNotNull(slot.speciesId?.let { b?.useLine(it) }, sourceOf(sources, slot)).joinToString(" · ").ifEmpty { null }
+
 /** "Gives up the Mega: Meganium adds the least to this team", or "Trades Mega Meganium for Mega Charizard Y". */
 private fun megaLine(data: GameData, was: TeamSlot, end: List<TeamSlot>): String {
     val name = displayName(data, was.speciesId!!)
@@ -355,11 +369,12 @@ private fun optionsFor(
         val f = matchupFacts(b, end, next, t.slot, bench)
         val mega = t.slot == megaAt && t.next.speciesId != end[t.slot].speciesId
         val kept = keptJobNote(end, t.slot, t.next, b::member)
-        val ok = if (mega || kept != null) gain >= MEGA_TRADE_MIN && f.hasFact else f.fixesTop || gain >= CHANGE_MIN && f.hasFact
+        val unused = t.next.speciesId != end[t.slot].speciesId && t.next.speciesId?.let(b::useLine) == null
+        val ok = if (mega || kept != null || unused) gain >= MEGA_TRADE_MIN && f.hasFact else f.fixesTop || gain >= CHANGE_MIN && f.hasFact
         if (!ok) return@mapNotNull null
         val change = changesBetween(data, end, next).singleOrNull() ?: wholeSlot(data, end, t)
         val megaNote = if (mega) megaLine(data, end[t.slot], next) else null
-        change.copy(reason = f.reason(listOfNotNull(megaNote, kept)), gain = gain, source = sourceOf(sources, t.next).takeIf { change.kind == ChangeKind.SWAP })
+        change.copy(reason = f.reason(listOfNotNull(megaNote, kept)), gain = gain, source = swapSource(b, sources, t.next).takeIf { change.kind == ChangeKind.SWAP })
     }.groupBy { it.slot }.values.map { list -> list.maxWith(compareBy({ it.gain }, { it.kind == ChangeKind.SWAP })) }
         .sortedWith(compareBy({ -it.gain }, { it.slot })).take(MAX_OPTIONS)
 }

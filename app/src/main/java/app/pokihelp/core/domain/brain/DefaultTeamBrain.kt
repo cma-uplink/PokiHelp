@@ -47,6 +47,25 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
 
     /** [speciesId]'s usage place (1 = most used), or null when it is not in the usage order. */
     fun usageRank(speciesId: String): Int? = usageRanks[speciesId]
+
+    /** Each species id to how many meta teams carry it. */
+    private val teamCounts: Map<String, Int> by lazy {
+        HashMap<String, Int>().apply { context.metaTeams.forEach { t -> t.slots.mapNotNullTo(HashSet()) { it.speciesId }.forEach { merge(it, 1, Int::plus) } } }
+    }
+
+    /**
+     * Where [speciesId] shows up in real play (coordinator 2026-12-27: a swap must be something people use): "Live rank #4 · In 12 of
+     * 69 top teams", "Smogon rank #9" without live data; null when it has neither a usage rank nor a top team (sample data counts as
+     * neither).
+     */
+    fun useLine(speciesId: String): String? {
+        val src = threatSource
+        val rank = usageRank(speciesId)?.takeIf { !src.isSample && !src.fromTeams }?.let { if (src.liveUpdated != null) "Live rank #$it" else "Smogon rank #$it" }
+        val k = teamCounts[speciesId] ?: 0
+        val sample = context.metaTeams.isEmpty() || src.isSample && src.fromTeams
+        val teams = if (k > 0 && !sample) "In $k of ${context.metaTeams.size} top teams" else null
+        return listOfNotNull(rank, teams).joinToString(" · ").ifEmpty { null }
+    }
     internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs) }
 
     /**

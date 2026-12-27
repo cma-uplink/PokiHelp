@@ -191,11 +191,11 @@ internal fun ImproveBody(
         Text(improveTitle(result, after, on.isNotEmpty()), style = t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         result.plan?.let { Text(it, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         result.verdict?.let { Text(it, style = t.body, maxLines = 4, overflow = TextOverflow.Ellipsis) }
-        result.changes.forEachIndexed { i, c -> ChangeRow(c, i !in off, reasonLines = 2) { tick -> onChange(i, tick) } }
+        result.changes.forEachIndexed { i, c -> ChangeRow(c, i !in off, reasonLines = 3) { tick -> onChange(i, tick) } }
         held?.let { Text(it, style = t.body, color = muted, maxLines = 6, overflow = TextOverflow.Ellipsis) }
         if (result.options.isNotEmpty()) {
             Text(IMPROVE_OPTIONS, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            result.options.forEachIndexed { i, c -> ChangeRow(c, i in on, reasonLines = 2) { tick -> onOption(i, tick) } }
+            result.options.forEachIndexed { i, c -> ChangeRow(c, i in on, reasonLines = 3) { tick -> onOption(i, tick) } }
         }
         clash?.let { ReasonLine(Reason("improve:clash", it, tone = Tone.WARN), oneLine = true) }
         PixelButton(
@@ -228,7 +228,7 @@ private fun ChangeRow(change: Change, checked: Boolean, reasonLines: Int, onTogg
             }
             // One fact per line (a duel won, then its cost), each up to [reasonLines] lines, so no line loses its key part.
             change.reason.lines().forEach { Text(it, style = t.body, color = c.onSurfaceVariant, maxLines = reasonLines, overflow = TextOverflow.Ellipsis) }
-            change.source?.let { Text(it, style = t.caption, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            change.source?.let { Text(it, style = t.caption, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

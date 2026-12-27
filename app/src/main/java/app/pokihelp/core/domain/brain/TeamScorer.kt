@@ -246,24 +246,40 @@ class TeamScorer(
     }
 
     /**
-     * Disruption (owner 2026-12-26 videos): Taunt, Encore, Disable, Imprison, Quash, Fake Out, Haze and roaring moves against the top
-     * threats that set Trick Room or Tailwind or boost their stats. Counts only as far as the meta has such threats: a meta with none
-     * costs nothing. Two answers are full, one is 0.6.
+     * Disruption by each move's real effect (2026-12-26, [stopEffects]): Taunt, Encore, Fake Out, Quash and Imprison (with Trick Room of
+     * its own) answer the meta's Trick Room and Tailwind setters; Taunt, Encore, Haze, Clear Smog, Roar and Whirlwind answer its stat
+     * boosters. A member counts as a tool only against setters the meta has, and each tool is named with its own move and only the
+     * setters that move answers: "Grimmsnarl's Fake Out vs Whimsicott's Tailwind, Primarina's Haze vs Floette-Eternal's Calm Mind".
      */
     private fun disruption(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
-        val tools = ms.filter { m -> m.moveIds.any { it in STOP_MOVES } }
+        val speedSetters = setters.filter { k -> Role.TRICK_ROOM in threats[k].roles || Role.TAILWIND in threats[k].roles }
+        val boosters = setters.filter { k -> threats[k].moveIds.any { it in SETUP_MOVES } }
+        fun answers(m: Member, k: Int): Boolean {
+            val e = stopEffects(m)
+            return k in speedSetters && StopEffect.SPEED in e || k in boosters && StopEffect.BOOSTS in e
+        }
+        val live = if (hasThreats) setters else emptyList()
+        val tools = ms.filter { m -> if (hasThreats) live.any { answers(m, it) } else stopEffects(m).isNotEmpty() }
         val s = when { tools.size >= 3 -> 1.0; tools.size == 2 -> 0.85; tools.size == 1 -> 0.5; else -> 0.0 }
         val pressure = if (!hasThreats) 0.5 else minOf(1.0, setters.sumOf { weights[it] } / DISRUPT_PRESSURE)
         val points = max * (1 - pressure * (1 - s))
         if (r != null) {
-            fun what(m: Member) = "${m.name} (${m.moves.first { it.id in STOP_MOVES }.name})"
-            val named = setters.take(3).map { threatJob(threats[it]) }
+            // Each tool with the move that does the job and the setters that move stops; a setter no tool stops is named as open.
+            fun what(m: Member): String {
+                val stopped = live.filter { answers(m, it) }
+                if (stopped.isEmpty()) return "${m.name}'s ${m.moves.first { mv -> stopEffectOf(m, mv.id) != null }.name}"
+                val need = buildSet { if (stopped.any { it in speedSetters }) add(StopEffect.SPEED); if (stopped.any { it in boosters }) add(StopEffect.BOOSTS) }
+                val move = m.moves.firstOrNull { mv -> stopEffectOf(m, mv.id).orEmpty().containsAll(need) } ?: m.moves.first { mv -> stopEffectOf(m, mv.id).orEmpty().any { it in need } }
+                return "${m.name}'s ${move.name} vs ${inWords(stopped.take(2).map { threatJob(threats[it]) })}"
+            }
+            val open = setters.filter { k -> tools.none { answers(it, k) } }.take(2).map { threatJob(threats[it]) }
+            val openTail = if (open.isEmpty()) "" else "; nothing vs ${inWords(open)}"
             when {
                 pressure <= 0.0 -> r += Reason("disrupt:calm", "Few top threats set Trick Room, Tailwind or stat boosts", 0.0, Tone.INFO)
-                tools.size >= 3 -> r += Reason("disrupt:ok", "Stops Trick Room and set-up: ${tools.take(3).joinToString(", ") { what(it) }}", 0.0, Tone.GOOD)
-                tools.size == 2 -> r += Reason("disrupt:2", "Two ways to stop ${inWords(named)}: ${tools.joinToString(", ") { what(it) }}", points - max, Tone.INFO)
-                tools.size == 1 -> r += Reason("disrupt:1", "One way to stop ${inWords(named)}: ${what(tools[0])}", points - max, Tone.WARN)
-                else -> r += Reason("disrupt:0", "No Taunt, Encore, Imprison or Fake Out vs ${inWords(named)}", points - max, Tone.BAD)
+                tools.size >= 3 -> r += Reason("disrupt:ok", "Answers set-up: ${tools.take(3).joinToString(", ") { what(it) }}", 0.0, Tone.GOOD)
+                tools.size == 2 -> r += Reason("disrupt:2", "Two answers to set-up: ${tools.joinToString(", ") { what(it) }}$openTail", points - max, Tone.INFO)
+                tools.size == 1 -> r += Reason("disrupt:1", "One answer to set-up: ${what(tools[0])}$openTail", points - max, Tone.WARN)
+                else -> r += Reason("disrupt:0", "No Taunt, Encore, Haze or Fake Out vs ${inWords(setters.take(3).map { threatJob(threats[it]) })}", points - max, Tone.BAD)
             }
         }
         return points
@@ -538,7 +554,26 @@ internal const val ONE_SOURCE = 0.75
 class MetaTeamRef(val name: String, val members: IntArray)
 
 /** Moves that stop Trick Room, Tailwind or set-up (owner 2026-12-26 videos). */
-val STOP_MOVES = setOf("taunt", "encore", "disable", "imprison", "quash", FAKE_OUT, "haze", "clearsmog", "roar", "whirlwind", "spore")
+val STOP_MOVES = setOf("taunt", "encore", "imprison", "quash", FAKE_OUT, "haze", "clearsmog", "roar", "whirlwind")
+
+/** What a disruption move really does to a setter: stops or delays a Trick Room or Tailwind, or removes stat boosts. */
+enum class StopEffect { SPEED, BOOSTS }
+
+/**
+ * The effect of [moveId] on [m] (2026-12-26 effect table): Taunt stops both before they are used; Encore locks the setter into the move
+ * it just used; Fake Out stops one turn; Quash moves it last; Imprison blocks Trick Room only when [m] knows Trick Room; Haze, Clear Smog,
+ * Roar and Whirlwind remove boosts. Null for any other move: none of them touches Tailwind or Trick Room unless listed here.
+ */
+fun stopEffectOf(m: Member, moveId: String): Set<StopEffect>? = when (moveId) {
+    "taunt", "encore" -> setOf(StopEffect.SPEED, StopEffect.BOOSTS)
+    FAKE_OUT, "quash" -> setOf(StopEffect.SPEED)
+    "imprison" -> if ("trickroom" in m.moveIds) setOf(StopEffect.SPEED) else null
+    "haze", "clearsmog", "roar", "whirlwind" -> setOf(StopEffect.BOOSTS)
+    else -> null
+}
+
+/** Every effect [m]'s moves have on setters ([stopEffectOf]). */
+fun stopEffects(m: Member): Set<StopEffect> = m.moveIds.flatMapTo(HashSet()) { stopEffectOf(m, it).orEmpty() }
 
 /** Weighted setters among the top threats at which a team without disruption loses the whole part. */
 private const val DISRUPT_PRESSURE = 2.0

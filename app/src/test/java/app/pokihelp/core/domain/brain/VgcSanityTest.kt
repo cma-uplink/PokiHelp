@@ -3,7 +3,9 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BrainFixtures.data
+import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.battleSpecies
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +15,11 @@ import org.junit.Test
  * offense team, a Tailwind team, a balance team) never suggests what a player would laugh at. No suggestion removes the only setter of
  * the team's speed mode or the Mega without a same-job replacement, puts a fast Pokémon into Trick Room, gives a reason line without a
  * named foe and a calc fact, or names a foe move outside that foe's live top moves.
+ *
+ * Coordinator 2026-12-27 round: every change says what it loses (offence and defence: a top threat that now OHKOs the new member), "you
+ * move first" only from the real order under the team's mode and never within a speed margin, each swap shows where it is played
+ * (usage rank or top teams) or carries a strong case, disruption lines claim only each move's own effect, and Fit whole team keeps key
+ * moves and support moves, adds no attack on an uninvested stat, and gives every field a duel or benchmark reason plus a cost.
  */
 class VgcSanityTest {
     private val brain = MetaBrainFixture.brain
@@ -44,9 +51,30 @@ class VgcSanityTest {
                 if (mode && role in out.roles && ms.count { role in it.roles } == 1) assertTrue("$label: ${out.name} is the only ${role.label} setter", role in inc.roles)
             }
             if (trickRoomTeam && out.id != inc.id) assertTrue("$label: ${inc.name} is fast on a Trick Room team", inc.planSpeed <= SLOW_BASE_SPEED || Role.TRICK_ROOM in inc.roles)
+            if (tailwindTeam && out.id != inc.id) assertFalse("$label: ${inc.name} brings Trick Room to a Tailwind team", Role.TRICK_ROOM in inc.roles)
             val lines = c.reason.lines()
-            assertTrue("$label: the last line is the cost: ${c.reason}", lines.last().startsWith("Loses:"))
-            for (line in lines.dropLast(1).filterNot { it.startsWith("Trades Mega") || it.startsWith("Keeps ") }) {
+            val costs = lines.filter { it.startsWith("Loses:") }
+            assertTrue("$label: the cost lines close the reason: ${c.reason}", costs.isNotEmpty() && costs.size <= 2 && lines.takeLast(costs.size) == costs)
+            val swap = out.id != inc.id
+            if (swap) {
+                assertTrue("$label: ${inc.name} shows where it is played, or has a strong case: ${c.source}",
+                    c.source?.let { "rank #" in it || "top teams" in it } == true || c.gain >= MEGA_TRADE_MIN)
+                // Defence counts: a top threat that now OHKOs the incoming member, and did not OHKO the one it replaces, is a cost.
+                val newOhko = b.threats.filter { th -> bestDuelHit(data, th, inc, b.doubles)?.uses == 1 && (bestDuelHit(data, th, out, b.doubles)?.uses ?: 9) > 1 }
+                if (newOhko.isNotEmpty()) assertTrue("$label: ${newOhko.map { it.name }} now OHKO ${inc.name}: ${c.reason}", costs.none { it == NO_COST })
+            }
+            val trNext = b.membersOf(next).any { Role.TRICK_ROOM in it.roles }
+            for (line in lines.filter { "you move first" in it }) {
+                val foe = b.threats.first { line.startsWith("Beats their ${it.name}:") }
+                val d = duel(data, inc, foe, b.doubles)
+                assertEquals("$label: real order under the team's mode: $line", Order.FIRST, if (trNext) d.trOrder else d.order)
+                if (": priority" !in line) {
+                    val m = Regex("""Speed (\d+) vs (\d+)""").find(line)
+                    assertTrue("$label: the Speeds are shown: $line", m != null)
+                    assertFalse("$label: speeds this close are no sure order: $line", closeSpeeds(m!!.groupValues[1].toInt(), m.groupValues[2].toInt()))
+                }
+            }
+            for (line in lines - costs.toSet() - lines.filter { it.startsWith("Trades Mega") || it.startsWith("Keeps ") }.toSet()) {
                 val foes = b.threats.filter { it.name in line }
                 assertTrue("$label: names a foe: $line", foes.isNotEmpty())
                 assertTrue("$label: a calc fact: $line", calcWords.any { it in line })
@@ -63,7 +91,71 @@ class VgcSanityTest {
         }
         if (r.changes.isNotEmpty()) assertTrue(heldBackLine(r.heldBack, false)?.startsWith("With these changes") ?: true)
         assertTrue("$label: never empty", r.changes.isNotEmpty() || r.options.isNotEmpty() || r.verdict != null)
+        checkDisruption(label, b, team)
+        checkDisruption(label, b, end)
         return r
+    }
+
+    /** Each disruption tool claims only its own move's effect: Haze or Clear Smog never stops Tailwind or Trick Room, Fake Out never a boost. */
+    private fun checkDisruption(label: String, b: DefaultTeamBrain, team: List<TeamSlot>) {
+        val line = b.score(team).parts.first { it.part == Part.DISRUPTION }.reasons.firstOrNull()?.text ?: return
+        val boosts = listOf("Calm Mind", "Dance", "Nasty Plot", "Swords", "Bulk Up", "Iron Defense", "Shell Smash", "Belly Drum")
+        for (tool in line.substringAfter(": ").substringBefore(";").split(", ")) {
+            val move = tool.substringAfter("'s ", "").substringBefore(" vs ")
+            val what = tool.substringAfter(" vs ", "")
+            if (move in listOf("Haze", "Clear Smog", "Roar", "Whirlwind")) assertFalse("$label: $line", "Tailwind" in what || "Trick Room" in what)
+            if (move in listOf("Fake Out", "Quash", "Imprison")) assertFalse("$label: $line", boosts.any { it in what })
+        }
+    }
+
+    /**
+     * Fit whole team on [team]: key moves (Protect, Fake Out, Trick Room, Tailwind, screens, Follow Me, Wide Guard, Parting Shot) stay
+     * unless a same-job move takes their place; a support member keeps its status moves; no new attack scales with a stat the set does not
+     * raise; every field has a reason that is no type line, and a cost.
+     */
+    private fun checkFit(label: String, team: List<TeamSlot>) {
+        val b = brain
+        val fit = wholeFit(b, team, budgetMs = 3000)!!
+        val p = fitPreview(b, team, fit.slots)
+        println("== Fit $label: ${"%.1f".format(p.before)} -> ${"%.1f".format(p.after)} | ${p.fixes.joinToString(" | ")}")
+        for (m in p.members) for (c in m.changes) println("   ${m.name} ${c.label}: ${c.old} -> ${c.new}\n      ${c.why}\n      ${c.cost}")
+        for (i in team.indices) {
+            val was = team[i]
+            val now = fit.slots[i]
+            if (was.speciesId == null) continue
+            val support = Job.ATTACKER !in jobsOf(b.member(was)!!)
+            for (old in was.moves.filterNotNull().filter { it !in now.moves }) {
+                keyMoveGroup(old)?.let { g -> assertTrue("$label: ${now.speciesId} keeps $old or a same-job move: ${now.moves}", now.moves.any { it in g }) }
+                if (support && data.movesById[old]?.category == "Status")
+                    assertTrue("$label: support ${now.speciesId} trades $old for a status move", now.moves.filterNotNull().filter { it !in was.moves }.all { data.movesById[it]?.category == "Status" })
+            }
+            for (added in now.moves.filterNotNull().filter { it !in was.moves }) {
+                val move = data.movesById.getValue(added)
+                assertFalse("$label: ${now.speciesId}'s ${move.name} scales with a stat it does not raise (${now.nature} ${now.sp})", unraised(move, now))
+            }
+        }
+        val banned = listOf("super-effectively", "Same-type", "More power", "Fixes:", "Team score +", "a way to stop")
+        for (m in p.members) for (c in m.changes) {
+            val why = c.why.orEmpty()
+            assertTrue("$label: ${m.name} ${c.label} has a reason", why.isNotBlank())
+            assertTrue("$label: ${m.name} ${c.label}: no type or score line: $why", banned.none { it in why })
+            assertTrue("$label: ${m.name} ${c.label} says what it loses: ${c.cost}", c.cost?.startsWith("Loses:") == true)
+            if (c.field == FitField.MOVE) assertTrue("$label: ${m.name} ${c.label}: a duel fact or the move's job: $why",
+                calcWords.any { it in why } || why.startsWith("Adds ") || why == FIT_GOES_WITH)
+        }
+    }
+
+    @Test fun fitKeepsKeyMovesAndSaysWhatItLoses() {
+        checkFit("owner Trick Room", ImproveOwnerTeamTest.ownerTeam)
+        checkFit("Tailwind", MetaBrainFixture.usualTeam("whimsicott", "salamence", "sneasler", "kingambit", "garchomp", "basculegion")
+            .map { if (it.speciesId == "salamence") it.copy(item = "salamencite") else it })
+    }
+
+    /** Mega Launcher's 1.5× reaches the duel calc: Clawitzer's Dark Pulse hits Farigiraf half again as hard with it. */
+    @Test fun megaLauncherCountsInTheDuelCalc() {
+        val fari = brain.member(BrainFixtures.mon("farigiraf", "trickroom", "psychic", "protect", "helpinghand"))!!
+        fun hit(ability: String) = bestDuelHit(data, brain.member(BrainFixtures.mon("clawitzer", "darkpulse", ability = ability))!!, fari, true)!!.mean
+        assertEquals(1.5, hit("megalauncher") / hit("noability"), 0.02)
     }
 
     @Test fun theOwnersTrickRoomTeam() {

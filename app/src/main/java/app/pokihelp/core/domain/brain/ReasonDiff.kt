@@ -44,8 +44,8 @@ const val FIXES = "Fixes: "
 internal fun fixedLine(key: String, text: String): String {
     if (key.startsWith("threat:")) answeredName(text)?.let { return "Answers $it" }
     if (key.startsWith("weak:")) return "$FIXES${text.substringBefore(':')} weakness"
-    // Meta parts (2026-12-26) name what they now handle: "Adds a way to stop Whimsicott's Tailwind", "Adds a win condition".
-    if (key.startsWith("disrupt:")) return "Adds a way to stop ${text.substringAfter(" vs ", text.substringAfter("stop ").substringBefore(": "))}"
+    // Meta parts (2026-12-26) say what they now handle; disruption stays general, since only the move's own effect may be claimed.
+    if (key.startsWith("disrupt:")) return "Adds an answer to set-up"
     if (key.startsWith("win:")) return "Adds a win condition"
     if (key.startsWith("teams:")) return "Better into ${key.removePrefix("teams:").substringBeforeLast(':')}"
     val head = text.substringBefore(": ")

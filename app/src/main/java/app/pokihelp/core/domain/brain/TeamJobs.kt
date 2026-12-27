@@ -73,5 +73,20 @@ fun jobBreak(team: List<TeamSlot>, i: Int, incoming: TeamSlot, facts: (TeamSlot)
     // A team with both Trick Room and Tailwind plays both modes: a fast member is its Tailwind side.
     val trickRoom = (others + out).any { Role.TRICK_ROOM in it.roles } && (others + out).none { Role.TAILWIND in it.roles }
     if (inc.id != out.id && trickRoom && inc.planSpeed > SLOW_BASE_SPEED && Job.TRICK_ROOM !in inJobs) return "${inc.name} is too fast for your Trick Room"
+    // A swap keeps the speed mode (coordinator 2026-12-27): no Trick Room setter into a Tailwind team, no Tailwind setter into a Trick Room one.
+    val tailwind = (others + out).any { Role.TAILWIND in it.roles } && (others + out).none { Role.TRICK_ROOM in it.roles }
+    if (inc.id != out.id && tailwind && Role.TRICK_ROOM in inc.roles) return "${inc.name} sets Trick Room on a Tailwind team"
+    if (inc.id != out.id && trickRoom && Role.TAILWIND in inc.roles && Role.TRICK_ROOM !in inc.roles) return "${inc.name} sets Tailwind on a Trick Room team"
     return null
 }
+
+/**
+ * The moves a member's job rests on, by job (coordinator 2026-12-27: "never remove Protect, Fake Out, Trick Room..."): Fit drops one
+ * only for a move of the same group.
+ */
+val KEY_MOVE_GROUPS: List<Set<String>> = listOf(
+    (PROTECT_MOVES + listOf("silktrap", "burningbulwark", "obstruct")).toSet(),
+    setOf(FAKE_OUT), setOf("trickroom"), setOf("tailwind"), SCREEN_MOVES, REDIRECT_MOVES.toSet(), setOf("wideguard"), setOf("partingshot"),
+)
+
+fun keyMoveGroup(id: String): Set<String>? = KEY_MOVE_GROUPS.firstOrNull { id in it }

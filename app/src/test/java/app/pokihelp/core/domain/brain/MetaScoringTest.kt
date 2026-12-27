@@ -4,6 +4,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import app.pokihelp.core.domain.brain.ImproveOwnerTeamTest.Companion.ownerTeam
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,11 +41,29 @@ class MetaScoringTest {
         val none = ownerTeam.toMutableList().also { it[2] = it[2].copy(moves = listOf("spiritbreak", "partingshot", "reflect", "lightscreen")) }
         val d0 = part(none, Part.DISRUPTION)
         assertEquals(0.0, d0.points, 1e-9)
-        assertTrue(d0.reasons.single().text, d0.reasons.single().text.startsWith("No Taunt, Encore, Imprison or Fake Out vs "))
+        assertTrue(d0.reasons.single().text, d0.reasons.single().text.startsWith("No Taunt, Encore, Haze or Fake Out vs "))
         val one = part(ownerTeam, Part.DISRUPTION) // Grimmsnarl's Fake Out
         assertTrue(one.points > d0.points)
+        // Farigiraf's Imprison blocks Trick Room: it knows Trick Room itself.
         val two = ownerTeam.toMutableList().also { it[3] = it[3].copy(moves = listOf("trickroom", "imprison", "psychic", "protect")) }
         assertTrue(part(two, Part.DISRUPTION).points > one.points)
+    }
+
+    /** 2026-12-26 effect table: a move claims only its own effect. Haze clears boosts, never Tailwind; Imprison needs Trick Room of its own. */
+    @Test fun disruptionMovesClaimOnlyTheirOwnEffect() {
+        val b = MetaBrainFixture.brain
+        val haze = b.member(BrainFixtures.mon("primarina", "moonblast", "hypervoice", "protect", "haze"))!!
+        assertEquals(setOf(StopEffect.BOOSTS), stopEffects(haze))
+        val imprisonAlone = b.member(BrainFixtures.mon("hatterene", "imprison", "psychic", "dazzlinggleam", "protect"))!!
+        assertTrue(stopEffects(imprisonAlone).isEmpty())
+        val withHaze = ownerTeam.toMutableList().also { it[5] = it[5].copy(moves = listOf("moonblast", "hypervoice", "protect", "haze")) }
+        val line = part(withHaze, Part.DISRUPTION).reasons.first().text
+        // Each tool names only what its own move stops: Haze never stops Tailwind or Trick Room, Fake Out never a boost.
+        for (part in line.substringAfter(": ").substringBefore(";").split(", ")) {
+            val what = part.substringAfter(" vs ", "")
+            if ("'s Haze vs" in part) assertFalse(line, "Tailwind" in what || "Trick Room" in what)
+            if ("'s Fake Out vs" in part) assertFalse(line, listOf("Calm Mind", "Dance", "Nasty Plot", "Swords").any { it in what })
+        }
     }
 
     @Test fun aSetterWithoutCoverLosesTurnOneSupportArmorTailIsHalf() {

@@ -24,27 +24,28 @@ class ImproveScreenshotTest(look: Look) : ScreenshotTest(look) {
         Change(slot, kind, who, from, to, reason, gain, source) { it }
 
     private val options = listOf(
-        change(3, ChangeKind.SWAP, "Slot 4", "Farigiraf", "Hatterene", "Dark: 1\u00A0weak now (was 2) · Fixes: Bug weakness · Costs: Ghost: 2\u00A0weak · 1\u00A0resist", -0.27),
-        change(4, ChangeKind.SWAP, "Slot 5", "Corviknight", "Floette-Eternal", "Dark: 2\u00A0resist now (was 1) · Fixes: Fire weakness · Costs: Grass: 2\u00A0resist now (was 3)", -1.59),
-        change(0, ChangeKind.SWAP, "Slot 1", "Politoed", "Torkoal", "Sets sun: Torkoal; used by Torkoal, Incineroar · Fixes: Grass weakness · Costs: Water: 2\u00A0weak · 1\u00A0resist", -1.88),
+        change(
+            3, ChangeKind.SWAP, "Slot 4", "Basculegion-M", "Raichu",
+            "Beats their Pelipper: OHKO with Volt Tackle, its Hurricane needs 4 hits\nLoses: their Sneasler (its Close Combat OHKOs Raichu; Basculegion-M took 4 hits)\nLoses: their Incineroar (was a 2HKO with Wave Crash, Raichu can't KO it)",
+            -0.4, "Live rank #14 · In 4 of 12 top teams",
+        ),
     )
     private val held = listOf(
-        HeldBack(Part.TYPE_BALANCE, "Dark: 2 weak, 1 resist", 3.75, movable = true),
-        HeldBack(Part.POWER, "Average base stats 497", 3.72, movable = true),
+        HeldBack(Part.DISRUPTION, "One answer to set-up: Grimmsnarl's Fake Out vs Whimsicott's Tailwind and Salamence's Tailwind; nothing vs Floette-Eternal's Calm Mind and Gholdengo's Nasty Plot", 6.0, movable = true),
+        HeldBack(Part.THREATS, "Their Rillaboom beats 4 of your 6", 3.87, movable = true),
     )
 
+    // The owner's team on brain2k (2026-12-27 render): one swap with its duels, its cost and where it is played.
     private val found = Improvement(
-        68.13, 91.99,
+        80.83, 83.53,
         listOf(
             change(
-                5, ChangeKind.SWAP, "Slot 6", "Primarina", "Incineroar",
-                "Now beats: Sylveon · More disruption vs Whimsicott's Tailwind and Salamence's Tailwind · Costs: 2 weak to Fighting (Sneasler and Raichu)", 5.62,
-                "Often paired with Farigiraf and Meganium (live teammates #1, #8)",
+                5, ChangeKind.SWAP, "Slot 6", "Primarina", "Swampert",
+                "Beats their Sylveon: 2HKO with Wave Crash, 2HKO each, you move first (Speed 72 vs 87 under Trick Room)\nBeats their Kingambit: 2HKO with High Horsepower, its Sucker Punch needs 3 hits\nLoses: their Whimsicott (it 2HKOs Swampert; Primarina took 3 hits)",
+                2.71, "Live rank #45",
             ),
-            change(0, ChangeKind.SET, "Meganium", "Modest · 2 HP / 1 Def / 32 SpA / 31 Spe", "Quiet · 32 HP / 2 Def / 32 SpA", "Minimum Speed for Trick Room (Speed 90, was 100) · Survives Whimsicott's Moonblast: 2HKO → 3HKO", 0.22),
-            change(3, ChangeKind.SWAP, "Slot 4", "Farigiraf", "Gengar", "Fewer weak to Fighting (Sneasler and Raichu use it) · Costs: 3 weak to Ground (Rillaboom and Garchomp)", 1.9, "In 3 of 12 top tournament teams with Incineroar"),
         ),
-        options = options.take(1), heldBack = held, plan = "Trick Room · Trick Room window: Farigiraf sets it for Clawitzer and Incineroar",
+        options = options, heldBack = held, plan = "Trick Room · Trick Room window: Farigiraf sets it for Clawitzer and Swampert",
     )
     private val top = Improvement(92.14, 92.14, emptyList(), options = options, heldBack = held)
 
