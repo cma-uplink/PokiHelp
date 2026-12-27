@@ -352,10 +352,11 @@ class BestSixViewModel(
             val b = brain.filterNotNull().first()
             val team = try { withContext(dispatcher) { swappedTeam(b, done.team, index, pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
             if (_state.value !== done) return@launch // a new build or a cancel came first
-            _state.value = BestSixState.Done(team)
-            _swapped.update { it + index }
+            // Clear the saved state before the swap shows, so no one sees the edited six with the old saved id.
             _saveFailed.value = false
             _savedId.value = null
+            _state.value = BestSixState.Done(team)
+            _swapped.update { it + index }
         }
     }
 
