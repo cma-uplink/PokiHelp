@@ -45,7 +45,11 @@ import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.bulkToSurvive
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.koWithin
-import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.meta.rememberSpeedUsage
+import app.pokihelp.core.data.meta.setsWithFallback
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.SpreadFrom
+import app.pokihelp.core.data.meta.spreadSources
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.battleSpecies
@@ -163,22 +167,26 @@ private const val HINT_SETTLE_MS = 300L
 @Composable
 internal fun SlotHintLines(data: GameData, slots: List<TeamSlot>, index: Int, doubles: Boolean, footerSource: String?, onApply: (Stats) -> Unit) {
     val slot = slots.getOrNull(index) ?: return
-    val best = rememberBestUsage(data, doubles, META_SPEED_TOP) ?: return // cached sets only: the sheet never fetches for these lines
+    // Live first (data policy): the ladder's top 50 as soon as its ranks are shown, from cached sets only (the sheet never fetches here).
+    val best = rememberSpeedUsage(data, doubles, META_SPEED_TOP) ?: return
     val format = best.format ?: return
     val trickRoom = remember(data, slots, index) { trickRoomSlot(data, slots, index) }
-    val speed by produceState<String?>(null, data, slot, format, trickRoom) {
-        value = withContext(Dispatchers.Default) { slotSpeed(data, slot)?.let { s -> MetaSpeed.outspeedShare(s, data, format)?.let { speedLine(it, trickRoom) } } }
+    val share by produceState<MetaSpeedShare?>(null, data, slot, format) {
+        value = withContext(Dispatchers.Default) { slotSpeed(data, slot)?.let { s -> MetaSpeed.outspeedShare(s, data, format) } }
     }
+    val speed = share?.let { speedLine(it, trickRoom) }
     // Keyed on the slot itself: a change cancels the search under way (produceState's scope), and a new one waits for the slider to rest.
     val hint by produceState<SurviveHint?>(null, data, slot, format, doubles) {
         value = null
         delay(HINT_SETTLE_MS)
         value = withContext(Dispatchers.Default) {
-            val threats = threatSets(format, data, TOP_THREATS).map { ThreatPick(it.label, it.slot) }
+            // Live sets first; a ranked Pokémon whose live set is not held yet uses its Smogon set (setsWithFallback), never a moveless one.
+            val threats = threatSets(setsWithFallback(best) ?: format, data, TOP_THREATS).map { ThreatPick(it.label, it.slot) }
             surviveHint(data, slot, threats, doubles) { ensureActive() }
         }
     }
-    val source = remember(best) { best.label?.let { usageSourceLabel(best.live, best.updated, it, format) } }
+    // Names what the line used: live Battle Data (with the typical-spread note when some top-50 sets are not held yet), else Smogon.
+    val source = remember(best, share) { best.label?.let { speedSourceLabel(usageSourceLabel(best.live, best.updated, it, format), data, best, share) } }
     if (speed == null && hint == null) return
     val t = MaterialTheme.pokiType
     // The compact look: one-line rows, each led by the status system's mark (the Speed line is a plain fact: no mark, its room kept).
@@ -200,6 +208,20 @@ internal fun SlotHintLines(data: GameData, slots: List<TeamSlot>, index: Int, do
         }
     }
 }
+
+/**
+ * [label] for the speed line, saying where the spreads came from when not all are the ladder's own (spreadSources): live Pokémon
+ * whose sets are not held yet run their Smogon spread ([SMOGON_SPREADS]), else a typical one ([TYPICAL_SPREADS]).
+ */
+internal fun speedSourceLabel(label: String, data: GameData, best: BestUsage, share: MetaSpeedShare?): String {
+    val ids = share?.let { (it.outspeeds + it.ties + it.outspedBy).map { e -> e.id } }.orEmpty()
+    val from = spreadSources(data, best, ids)
+    val notes = listOfNotNull(SMOGON_SPREADS.takeIf { SpreadFrom.SMOGON in from }, TYPICAL_SPREADS.takeIf { SpreadFrom.TYPICAL in from })
+    return (listOf(label) + notes).joinToString(" · ")
+}
+
+internal const val SMOGON_SPREADS = "some spreads from Smogon"
+internal const val TYPICAL_SPREADS = "some spreads typical"
 
 /** The survive line's mark: "!" when a re-split can make it survive (Apply), the triangle when no spread can. */
 internal fun surviveTone(h: SurviveHint): StatusTone = when (h) {

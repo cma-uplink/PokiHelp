@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -163,17 +164,19 @@ internal fun NaturePicker(nature: Nature, fit: NatureFit, modifier: Modifier = M
     if (open) NatureSheet(nature, { onPick(it); open = false }, { open = false })
 }
 
-/** Item field that opens the shared item sheet. A Mega holds its stone: the field shows it, locked, and does not open. */
+/**
+ * Item field that opens the shared item sheet: every item, the species' own Mega Stones at the top ([SideView.stones]; Charizard has
+ * X and Y) and its top items under Popular. Picking a stone makes it the Mega; on a Mega, the stone is the pinned item, and any other
+ * item or its × makes it the base form again (CalcViewModel.onItem).
+ */
 @Composable
 internal fun ItemPicker(view: SideView, item: String?, items: List<Item>, modifier: Modifier = Modifier, paired: Boolean = false, onPick: (String?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val mega = view.species.isMega
-    Column(modifier) {
-        // A Mega's own types are its stone's colours.
-        CalcItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, enabled = !mega, paired = paired)
-        if (mega) Text("Megas hold their stone", Modifier.padding(start = 12.dp, top = 2.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    if (open && !mega) ItemSheet(items, item, emptyMap(), { onPick(it); open = false }, { open = false })
+    // A Mega's own types are its stone's colours.
+    CalcItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, modifier, paired = paired)
+    val all = remember(view.stones, items) { view.stones + items }
+    if (open) ItemSheet(all, item, view.megaTypes, { onPick(it); open = false }, { open = false }, popular = view.popular)
 }
 
 /** The "All SP · N SP left" row alone, so the side panel can set it beside More conditions. */

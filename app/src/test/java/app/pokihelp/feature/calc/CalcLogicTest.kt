@@ -128,7 +128,9 @@ class CalcLogicTest {
         val mega = withSpecies(i.attacker, species("garchompmega"), data)
         assertEquals("garchompite", mega.item)
         assertEquals("outrage", mega.moveId)
-        assertTrue(buildState(i.copy(attacker = mega), data).itemStrip.isEmpty())
+        // Owner, 0.43: a Mega's item swaps are its stones and its base form's items (picking one makes the base form again).
+        val strip = buildState(i.copy(attacker = mega), data).itemStrip.map { it.id }
+        assertEquals(listOf(null, "lifeorb", "choiceband", "expertbelt", "garchompite", "garchompitez"), strip)
         assertNull(withSpecies(mega, species("garchomp"), data).item) // the stone does not carry over
         assertEquals("lifeorb", withSpecies(i.attacker, species("rillaboom"), data).item)
         assertTrue(withSpecies(i.attacker, species("incineroar"), data).intimidate)
@@ -147,8 +149,11 @@ class CalcLogicTest {
     @Test fun itemStripReusesTheEngine() {
         val i = defaultInputs(data)
         val s = buildState(i, data)
-        assertEquals(listOf(null, "lifeorb", "choiceband", "expertbelt"), s.itemStrip.map { it.id })
-        assertEquals(listOf("No item", "Life Orb", "Choice Band", "Expert Belt"), s.itemStrip.map { it.name })
+        // Its own Mega Stones end the list (owner, 0.43): the Mega's hit.
+        assertEquals(listOf(null, "lifeorb", "choiceband", "expertbelt", "garchompite", "garchompitez"), s.itemStrip.map { it.id })
+        assertEquals(listOf("No item", "Life Orb", "Choice Band", "Expert Belt", "Garchompite", "Garchompite Z"), s.itemStrip.map { it.name })
+        val megaHit = damageOf(data, i, withItem(data, i.attacker, "garchompite")!!)
+        assertEquals(megaHit.maxPercent, s.itemStrip[4].maxPercent, 0.0)
         val noItem = calcDamage(
             attackerBattler(data, i.attacker.copy(item = null), eq, true), defenderBattler(data, i.defender), eq, Field(), data.typeChart,
         )
