@@ -85,7 +85,8 @@ fun answerGapLine(g: AnswerGap): String =
 fun answerWords(h: AnswerHit): String = when (val n = h.hits) {
     1 -> "OHKO"
     in 2..ANSWER_HITS -> "${n}HKO"
-    else -> "super effective, ${h.percent.toInt()}%"
+    // Beyond a 2HKO the hit is still super effective (the owner's rule: every foe faces one); its HKO says how far it is.
+    else -> "super effective, ${h.percent.toInt()}%" + (n?.let { " (${it}HKO)" } ?: "")
 }
 
 /** "adds a hit on Kingambit: 2HKO with Fire Punch"; a move that can miss says its chance ("Fire Fang (95% to hit)"). */
