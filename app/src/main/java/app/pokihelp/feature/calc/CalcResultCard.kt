@@ -105,6 +105,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             }
             Text(state.sentence, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
             state.accuracyLine?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+            state.nearMiss?.let { Text(it, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             // Wave 3, item 8: a secondary line keeps one line (shrinks to the floor, then "…"); with the rolls open it shows whole.
             state.applied?.let {
                 if (showRolls) Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)

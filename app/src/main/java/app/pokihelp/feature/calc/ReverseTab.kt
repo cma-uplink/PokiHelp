@@ -92,11 +92,15 @@ internal fun planUseStyle(index: Int): PixelButtonStyle = if (index == 0) PixelB
  */
 @Composable
 internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier, onOpenOptimizer: (() -> Unit)? = null) {
-    var goal by rememberSaveable { mutableStateOf(ReverseGoal.SURVIVE) }
+    // S1/S2: Survive and KO are the first two modes (the old goal); Hit back and 2 foes ask the trade questions.
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    val goal = if (mode == 1) ReverseGoal.KO else ReverseGoal.SURVIVE
     var hits by rememberSaveable { mutableIntStateOf(1) }
+    val plain = mode < MODE_TRADE
     // The answer with the inputs it was asked for, so Other ways never pairs an old answer with new inputs.
-    val answer by produceState<Pair<CalcInputs, ReverseResult>?>(null, state.inputs, goal, hits) {
+    val answer by produceState<Pair<CalcInputs, ReverseResult>?>(null, state.inputs, goal, hits, plain) {
         value = null
+        if (!plain) return@produceState
         val asked = state.inputs
         value = actions.reverse(asked, goal, hits)?.let { asked to it }
     }
@@ -107,6 +111,11 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         value = answer?.let { (asked, r) -> actions.otherWays(asked, r.goal, r.hits, r) }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        if (!plain) {
+            ReverseTradePart(mode, state, actions)
+            SectionCard("Reverse calc") { ReverseModes(mode) { mode = it } }
+            return@Column
+        }
         // The answer first (frame 24), then the two choices that ask it.
         val r = result
         if (r == null) SkeletonCard(lines = 3) else ReverseAnswer(r, state, actions)
@@ -124,16 +133,22 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
             }
         }
         SectionCard("Reverse calc") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Goal", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SegmentedControl(listOf("Survive", "KO"), goal.ordinal, { goal = ReverseGoal.entries[it] }, Modifier.fillMaxWidth(), allowStack = false)
-            }
+            ReverseModes(mode) { mode = it }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("In how many hits", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SegmentedControl(listOf("1 hit", "2 hits"), hits - 1, { hits = it + 1 }, Modifier.fillMaxWidth(), allowStack = false)
             }
         }
         onOpenOptimizer?.let { PixelButton("Open optimizer", it, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.Optimizer), spokenText = "Open Spread optimizer") }
+    }
+}
+
+/** The four questions on one row: Survive, KO, Hit back (live it, then OHKO back), 2 foes (two hits in one turn). */
+@Composable
+private fun ReverseModes(mode: Int, onMode: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Goal", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SegmentedControl(REVERSE_MODES, mode, onMode, Modifier.fillMaxWidth(), allowStack = false)
     }
 }
 
@@ -176,7 +191,7 @@ private fun ReverseAnswer(r: ReverseResult, state: CalcUiState, actions: CalcAct
 
 /** Nature and Use on top; then SP and final stats per stat, the searched stats in medium weight. */
 @Composable
-private fun PlanTable(plan: SpPlan, base: Stats, maxSpPerStat: Int, changed: Set<Stat>, use: @Composable () -> Unit) {
+internal fun PlanTable(plan: SpPlan, base: Stats, maxSpPerStat: Int, changed: Set<Stat>, use: @Composable () -> Unit) {
     val stats = statsAt50(base, plan.sp, plan.nature, maxSpPerStat)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -83,6 +83,9 @@ internal const val OPTIMIZE_BY_ROLE = "Or optimize by role ▾"
 internal const val ROW_SURVIVE = "Survive"
 internal const val ROW_SPEED = "Move before"
 internal const val ROW_KO = "KO"
+/** S1 and S2 rows: live a hit then OHKO back; live two foes' hits in one turn. */
+internal const val ROW_TRADE = "Hit back"
+internal const val ROW_TWO = "2 foes"
 
 /**
  * "Make spread" under the Stat Points grid: a quiet button that opens the goal picker for slot [index] of [team]. [onApply] gets the
@@ -109,17 +112,17 @@ internal fun MakeSpreadButton(
     if (open) MakeSpreadDialog(
         b, team, index, count, onCount, { open = false }, onOptimize = onApplySlot?.let { { open = false; optimize.setup = true } },
     ) { onApply(it); open = false }
-    if (optimize.setup && onApplySlot != null) OptimizeSetupDialog(b.data, team, count, onCount, { optimize.setup = false }, only = index) { chosen ->
+    if (optimize.setup && onApplySlot != null) OptimizeSetupDialog(b.data, team, count, onCount, { optimize.setup = false }, only = index) { chosen, keep ->
         val threats = optimizeThreats(container, b.doubles, b.data, count)
         if (threats.isEmpty()) { optimize.setup = false; optimize.message = "No usage data yet: the top foes are needed" }
-        else optimize.start(b.data, team, chosen, threats, b.doubles)
+        else optimize.start(b.data, team, chosen, threats, b.doubles, keep, b)
     }
     if (onApplySlot != null) optimize.preview?.let { p ->
         OptimizePreviewSheet(p, b.data, { chosen ->
             optimize.preview = null
             if (team == p.original && index in chosen) onApplySlot(p.team(chosen)[index])
             else if (team != p.original) optimize.message = "The team changed meanwhile: run it again"
-        }) { optimize.preview = null }
+        }, { optimize.preview = null }, scoreOf = { t -> b.score(t).total })
     }
 }
 
@@ -130,7 +133,10 @@ private fun MakeSpreadDialog(
 ) {
     val options by produceState<List<GoalOption>?>(null, b, team, index, count) {
         value = null
-        value = withContext(Dispatchers.Default) { runCatching { spreadGoals(b, team, index, count) }.getOrDefault(emptyList()) }
+        value = withContext(Dispatchers.Default) {
+            runCatching { spreadGoals(b, team, index, count) }.getOrDefault(emptyList()) +
+                runCatching { app.pokihelp.core.domain.brain.tradeGoals(b, team, index, count) }.getOrDefault(emptyList())
+        }
     }
     var chosen by remember(index) { mutableStateOf(emptyList<SpreadGoal>()) }
     val made by produceState<MadeSpread?>(null, b, team, index, chosen) {
@@ -187,10 +193,12 @@ internal fun MakeSpreadBody(
                 Triple(ROW_SURVIVE, "Survive", options.filter { it.goal is SpreadGoal.Survive }),
                 Triple(ROW_SPEED, speedTitle(options), options.filter { it.goal is SpreadGoal.Outspeed }),
                 Triple(ROW_KO, "KO", options.filter { it.goal is SpreadGoal.Ko }),
+                Triple(ROW_TRADE, "Live it, then OHKO back", options.filter { it.goal is SpreadGoal.LiveThenKo }),
+                Triple(ROW_TWO, "Live two hits in one turn", options.filter { it.goal is SpreadGoal.TwoHits }),
             )
             val width = filterLabelWidth(rows.map { it.first })
             rows.forEach { (label, title, opts) ->
-                GoalRow(label, opts, chosen, width, onToggle, empty = if (label == ROW_KO) "No attacking move to KO with" else "No top threat data") { list = label }
+                GoalRow(label, opts, chosen, width, onToggle, empty = if (label == ROW_KO || label == ROW_TRADE) "No attacking move to KO with" else "No top threat data") { list = label }
                 if (list == label) GoalListDialog(title, opts, chosen, onToggle) { list = null }
             }
             if (chosen.isNotEmpty()) PixelDivider()
@@ -199,7 +207,10 @@ internal fun MakeSpreadBody(
                 val option = options.firstOrNull { it.goal == g }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
                     StatusGlyph(if (result?.met == false) StatusTone.WARN else StatusTone.GOOD, keepSpace = true, spoken = if (result?.met == false) "Not met" else "Met")
-                    Text(result?.text ?: option?.let { "${it.label} (${it.now})" } ?: "", Modifier.weight(1f), style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f)) {
+                        Text(result?.text ?: option?.let { "${it.label} (${it.now})" } ?: "", style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        result?.hint?.let { OneLineText("Near miss: $it", Modifier.fillMaxWidth(), style = t.caption, color = muted) }
+                    }
                 }
             }
             made?.let { m ->

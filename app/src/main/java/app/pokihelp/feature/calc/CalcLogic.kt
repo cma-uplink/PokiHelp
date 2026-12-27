@@ -227,6 +227,7 @@ data class CalcUiState(
     val usage: BestUsage? = null,         // this format's usage (live or Smogon), for the source line
     val metaSpeedNote: String? = null,    // how the meta speed list reads each Speed (metaSpeedSetsNote); null without it
     val attackerMovesLast: Boolean = false, // for the mascot: "you'd be KO'd first"
+    val nearMiss: String? = null,         // S3: "Near miss: +4 Atk SP → OHKO 16 of 16 · Incineroar: +3 HP SP → survives 16 of 16"
 )
 
 /** One count input under More conditions: Supreme Overlord and Last Respects count fainted allies, Rage Fist hits taken. */
@@ -725,7 +726,21 @@ fun buildState(
         },
         usage = best,
         attackerMovesLast = attackerMovesLast(inputs, data),
+        nearMiss = calcNearMiss(data, inputs, ko, immune, displayName(dSpecies)),
     )
+}
+
+/**
+ * S3 on the result card: when the verdict is a partial KO (some rolls short), the smallest change for each side, one line: the
+ * attacker's to make it sure ([nearMissKo]) and the defender's to live it every time ([nearMissSurvive]). Null otherwise.
+ */
+internal fun calcNearMiss(data: GameData, inputs: CalcInputs, ko: KoResult?, immune: Boolean, defender: String): String? {
+    if (immune || ko == null || ko.chance >= app.pokihelp.core.domain.damage.SURE_KO || ko.chance <= 0.0) return null
+    val parts = listOfNotNull(
+        runCatching { nearMissKo(data, inputs, ko.hits) }.getOrNull(),
+        runCatching { nearMissSurvive(data, inputs, ko.hits) }.getOrNull()?.let { "$defender: $it" },
+    )
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ", prefix = "Near miss: ")
 }
 
 fun abilityById(data: GameData, id: String): Ability = data.abilitiesById[id] ?: Ability(id, id.replaceFirstChar { it.uppercase() }, "")
