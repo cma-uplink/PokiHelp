@@ -22,16 +22,22 @@ class ItemNaturePickerTest {
     private fun usage(items: List<Pair<String, Double>> = emptyList(), natures: List<Pair<Nature, Double>> = emptyList()) =
         SlotUsage(emptyList(), emptyList(), items.map { i(it.first) to it.second }, natures, emptyList(), false, "Smogon · Reg M-C · Nov 2026", false)
 
-    @Test fun itemsFallInTheirGroup() = assertEquals(
-        listOf(ItemGroup.CHOICE, ItemGroup.BERRIES, ItemGroup.STONES, ItemGroup.BOOSTS, ItemGroup.BOOSTS, ItemGroup.DEFENSIVE, ItemGroup.DEFENSIVE, ItemGroup.UTILITY, ItemGroup.UTILITY),
-        listOf("choicescarf", "sitrusberry", "golurkite", "lifeorb", "charcoal", "assaultvest", "focussash", "damprock", "mentalherb").map { itemGroup(i(it), stones) },
+    private val plain = data.items.filter { it.id !in stones } // a slot's list: no other Pokémon's Mega Stone
+
+    @Test fun itemsFallInTheirSection() = assertEquals(
+        listOf(
+            ItemCategory.CHOICE, ItemCategory.BERRIES, ItemCategory.MEGA_STONE, ItemCategory.BOOSTING, ItemCategory.BOOSTING, ItemCategory.DEFENSIVE,
+            ItemCategory.DEFENSIVE, ItemCategory.FIELD, ItemCategory.OTHER, ItemCategory.SPEED,
+        ),
+        listOf("choicescarf", "sitrusberry", "golurkite", "lifeorb", "charcoal", "assaultvest", "focussash", "damprock", "mentalherb", "ironball")
+            .map { itemCategory(i(it).id, stones) },
     )
 
     @Test fun topForThisPokemonComesFirstAndOnce() {
-        val s = itemSectionsFor(data.items, usage(listOf("sitrusberry" to 0.63, "chopleberry" to 0.11)).items, stones, emptySet())
+        val s = itemSectionsFor(plain, usage(listOf("sitrusberry" to 0.63, "chopleberry" to 0.11)).items, stones, emptySet())
         assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry")), s.first())
         assertTrue(s.drop(1).none { (_, l) -> i("sitrusberry") in l })
-        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Boosts", "Stones", "Defensive", "Utility"), s.map { it.first })
+        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Boosting", "Defensive", "Speed", "Weather/Terrain", "Other"), s.map { it.first })
     }
 
     @Test fun noUsageHasNoTopSection() = assertFalse(itemSectionsFor(data.items, emptyList(), stones, emptySet()).any { it.first == FOR_THIS_SLOT })

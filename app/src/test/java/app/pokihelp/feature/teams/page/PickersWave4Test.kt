@@ -62,10 +62,11 @@ class PickersWave4Test {
     @Test fun itemsGroupWithoutTheChosenOne() {
         val stones = megaStones(data)
         // Shares out of order: the top group sorts them; the held item is pinned over the list, so it is in no group.
-        val s = itemSectionsFor(data.items, listOf(i("chopleberry") to 0.11, i("sitrusberry") to 0.63, i("lifeorb") to 0.2), stones, setOf("kingsrock"), "lifeorb")
+        val plain = data.items.filter { it.id !in stones } // a slot's list: no other Pokémon's Mega Stone
+        val s = itemSectionsFor(plain, listOf(i("chopleberry") to 0.11, i("sitrusberry") to 0.63, i("lifeorb") to 0.2), stones, setOf("kingsrock"), "lifeorb")
         assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry")), s.first())
         assertTrue(s.none { (_, l) -> l.any { it.id == "lifeorb" } })
-        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Boosts", "Stones", "Defensive", "Utility", NOT_IN_CHAMPIONS), s.map { it.first })
+        assertEquals(listOf(FOR_THIS_SLOT, "Choice", "Berries", "Boosting", "Defensive", "Speed", "Weather/Terrain", "Other", NOT_IN_CHAMPIONS), s.map { it.first })
         assertEquals(listOf(i("kingsrock")), s.last().second)
         assertEquals(s.sumOf { it.second.size }, s.flatMap { it.second }.distinctBy { it.id }.size) // every item once
         assertFalse(itemSearch(data.items, "orb", "lifeorb").any { it.id == "lifeorb" })

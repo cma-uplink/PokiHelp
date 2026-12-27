@@ -67,6 +67,8 @@ import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.learnableMoves
 import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.feature.teams.itemsForSlot
+import app.pokihelp.feature.teams.ownStones
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.mostUsedFor
 import app.pokihelp.feature.teams.slotStats
@@ -108,8 +110,9 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val abilities = remember(species) { abilityIds(species).map { id -> data.abilitiesById[id] ?: Ability(id, id, "") } }
     val learnable = remember(species) { learnableMoves(data, species) }
-    val items = remember(data) { data.items.sortedBy { it.name } }
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
+    // Its own Mega Stones only (owner, 0.43): another Pokémon's stone does nothing here.
+    val items = remember(data, species, slot.item) { itemsForSlot(data.items.sortedBy { it.name }, megaTypes.keys, ownStones(data, species), slot.item) }
     var sheet by rememberSaveable { mutableStateOf<BuildSheet?>(null) }
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
     // The move picker's shares: live sets first, Smogon as the fallback, as the team editor reads them (wave 4: one move picker).
