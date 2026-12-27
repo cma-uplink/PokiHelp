@@ -273,9 +273,19 @@ class CalcViewModel(
     override fun onSp(side: CalcSide, stat: Stat, value: Int) =
         editSide(side) { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
+    /**
+     * Owner, 0.43: its own Mega Stone makes the Pokémon its Mega; any other item, or none, on a Mega makes it the base form again
+     * ([withItem]). Another Pokémon's stone, an unknown item or a form the side can't use is ignored. A new form's ability may set
+     * the weather or terrain (Mega Charizard Y's Drought), as on a species change.
+     */
     override fun onItem(side: CalcSide, id: String?) {
-        if (!isCalcItem(data, id)) return
-        editSide(side) { s -> if (data.speciesById[s.speciesId]?.isMega == true) s else s.copy(item = id) }
+        val inputs = _state.value?.inputs ?: return
+        val current = if (side == CalcSide.ATTACKER) inputs.attacker else inputs.defender
+        val next = withItem(data, current, id) ?: return
+        val form = data.speciesById[next.speciesId] ?: return
+        if (if (side == CalcSide.ATTACKER) form !in attackers else form !in roster) return
+        editSide(side) { next }
+        if (next.speciesId != current.speciesId) edit { withSetter(it, data, side) }
     }
 
     /** Any ability can be tried; one Champions lacks is flagged on the result card. Picking Intimidate switches it on. */
