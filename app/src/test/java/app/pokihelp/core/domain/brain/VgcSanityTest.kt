@@ -14,6 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.data.Stats
 
 /**
@@ -679,6 +680,115 @@ open class VgcSanityTest {
         assertEquals("psychicterrain", model.hit(swM(bascu), swM(swMeganium), jet, terrain = psychic).immunity)
         assertNull(model.hit(swM(bascu), swM(talonflame), jet, terrain = psychic).immunity) // not grounded: priority still lands
     }
+    // Guided spec G2/G3/G4 (coordinator 2026-12-27): switch loops, a super-effective answer to every top foe, one-move fixes.
+
+    private val ownerMembers by lazy { brain.membersOf(ImproveOwnerTeamTest.ownerTeam) }
+
+    @Test fun answerGaps_onlyFoesNoMemberHitsSuperEffectivelyOrTwoHkos() {
+        val model = switchInModel(brain)
+        val gaps = answerGaps(brain, ownerMembers)
+        gaps.forEach { println("  [top $topN] gap: ${answerGapLine(it)}") }
+        val gapIds = gaps.map { it.foe.id }.toSet()
+        brain.threats.forEach { foe ->
+            val answered = ownerMembers.any { m -> m.moves.any { mv -> moveAnswer(model, m, foe, mv) != null } }
+            assertEquals(foe.id, !answered, foe.id in gapIds)
+        }
+        gaps.forEach { g ->
+            assertTrue(answerGapLine(g), answerGapLine(g).startsWith("No super-effective hit on ${g.foe.name}"))
+            g.would.forEach { t -> assertTrue("$t hits ${g.foe.id} super effectively", g.foe.takes[ALL_TYPES.indexOf(t)] > 1.0) }
+        }
+        // A member that answers a gap foe closes that gap.
+        val g = gaps.firstOrNull() ?: return
+        val fixer = MetaBrainFixture.usualSets.values.mapNotNull(brain::member).firstOrNull { teamAnswer(model, listOf(it), g.foe) != null }
+        assertNotNull("someone answers ${g.foe.id}", fixer)
+        assertTrue(answerGaps(brain, ownerMembers + fixer!!).none { it.foe.id == g.foe.id })
+    }
+
+    @Test fun switchLoops_areSafeBothWaysAndCoverEachOthersWeakness() {
+        val report = switchInModel(brain).report(ownerMembers, brain.switches.threats)
+        val loops = switchLoops(report)
+        loops.forEach { println("  [top $topN] ${switchLoopLine(it)}: ${switchLoopDetail(data, it)}") }
+        loops.forEach { l ->
+            assertTrue(l.a.slot != l.b.slot)
+            // Each leg: an attack that 2HKOs one member, with the other as a fully safe switch-in.
+            assertEquals(l.a.slot, l.intoA.threatened.slot)
+            assertEquals(l.b.slot, l.intoB.threatened.slot)
+            assertTrue(l.intoA.pivots.any { it.member.slot == l.b.slot && it.safety == SwitchSafety.SAFE })
+            assertTrue(l.intoB.pivots.any { it.member.slot == l.a.slot && it.safety == SwitchSafety.SAFE })
+            // Each side covers a weakness of the other.
+            assertTrue(hitsWeakness(l.intoA.threat.member, l.intoA.attack, l.a) && hitsWeakness(l.intoB.threat.member, l.intoB.attack, l.b))
+        }
+        assertTrue(brain.switches.loopCount(ownerMembers) in 0..SWITCH_LOOP_CAP)
+        // A team of one Pokémon has no loop.
+        assertEquals(0, brain.switches.loopCount(ownerMembers.take(1)))
+    }
+
+    @Test fun answerMoveOptions_keepKeyMovesAndProtectAndAnswerTheNamedFoe() {
+        val team = ImproveOwnerTeamTest.ownerTeam
+        val final = brain.score(team)
+        val frozen = setOf(0)
+        val before = answerGaps(brain, ownerMembers)
+        val options = answerMoveOptions(brain, team, final, frozen)
+        options.forEach { println("  [top $topN] move fix: ${it.who}: ${it.from} → ${it.to}, ${it.reason} (${"%+.1f".format(it.gain)})") }
+        assertTrue(options.size <= ANSWER_MOVE_OPTIONS)
+        options.forEach { c ->
+            assertFalse("never a frozen slot", c.slot in frozen)
+            assertTrue(c.reason, c.gain >= -OPTION_SLACK)
+            assertTrue(c.reason, c.reason.startsWith("Adds a hit on "))
+            val s = team[c.slot]
+            val next = c.apply(s)
+            val m = brain.member(s)!!
+            val place = s.moves.indices.single { s.moves[it] != next.moves[it] }
+            assertFalse("${c.from} is a key move", keyMove(data, m, s, place))
+            assertFalse("Protect kept", "protect" in s.moves && "protect" !in next.moves)
+            val after = brain.membersOf(team.toMutableList().also { it[c.slot] = next })
+            val foe = before.first { c.reason.startsWith("Adds a hit on ${it.foe.name}:") }
+            assertTrue("${foe.foe.id} answered after ${c.to}", answerGaps(brain, after).none { it.foe.id == foe.foe.id })
+        }
+    }
+
+    @Test fun checkGaps_hitGapsKeepKeyMoves() {
+        val team = ImproveOwnerTeamTest.ownerTeam
+        val gaps = checkGaps(brain, team, budgetMs = 60_000L).gaps.filter { it.key.startsWith("hit:") }
+        gaps.forEach { g -> println("  [top $topN] check gap: ${g.title} · ${g.why}"); g.fixes.forEach { println("    ${it.line} (${"%+.1f".format(it.gain)}) ${it.why}") } }
+        gaps.forEach { g ->
+            assertTrue(g.title, g.title.startsWith("No super-effective hit on "))
+            g.fixes.filter { it.kind == FixKind.MOVE }.forEach { f ->
+                val s = team[f.change.slot]
+                val next = f.change.apply(s)
+                val place = s.moves.indices.single { s.moves[it] != next.moves[it] }
+                assertFalse("${f.line} drops a key move", keyMove(data, brain.member(s)!!, s, place))
+                assertTrue(f.line, f.gain >= -OPTION_SLACK)
+            }
+        }
+    }
+
+    @Test fun guided_lanesFollowThePlanAndKeepTheStone() {
+        val g = GuidedBuild(brain)
+        val anchorSlot = g.anchorSlot("cameruptmega")!!
+        assertEquals("cameruptite", anchorSlot.item)
+        val team = (listOf(anchorSlot) + List(5) { TeamSlot() })
+        val anchor = brain.member(anchorSlot)!!
+        val picks = GuidedLane.entries.filter { it != GuidedLane.FILL }.associateWith { g.picks(team, it) }
+        picks.values.flatten().forEach { p ->
+            val s = p.candidate.slot
+            val id = s.speciesId!!
+            assertFalse("$id is Mega-only without its stone", id.endsWith("mega") && s.item !in brain.megaStones)
+            p.reasons.forEach { assertFalse(it.text, isChecklistReason(it.text)) }
+        }
+        // Switch-ins take a threatening Water or Ground attack for at most 35% or are immune.
+        picks.getValue(GuidedLane.SWITCH_IN).forEach { p -> assertTrue(p.reasons.toString(), p.reasons.any { it.text.startsWith("Switches into ") }) }
+        // A redirector pulls single-target moves only: a spread move it can't pull is said as a warning, never as covered.
+        val spreads = g.weakSpots(anchor).flatMap { it.hits }.filter { it.spread }.map { "${it.threat.member.name}'s ${it.attack.name}" }
+        picks.getValue(GuidedLane.PULL_AWAY).forEach { p ->
+            val draw = p.reasons.first { it.text.startsWith("Draws ") }.text
+            spreads.forEach { assertFalse("$draw pulls a spread move", draw.contains(it)) }
+        }
+        assertEquals(SpeedPlan.TRICK_ROOM, guidedPlan(anchor))
+        picks.getValue(GuidedLane.SPEED).forEach { p -> assertTrue(brain.member(p.candidate.slot)!!.roles.contains(Role.TRICK_ROOM)) }
+        picks.values.flatten().forEach { p -> assertFalse("no Tailwind on a Trick Room plan", brain.member(p.candidate.slot)!!.roles.contains(Role.TAILWIND)) }
+    }
+
 }
 
 /** Every VGC sanity rule against the Top 50 (owner 2026-12-27: "against the whole top 50 meta"). */

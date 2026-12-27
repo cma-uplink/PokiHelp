@@ -368,7 +368,9 @@ fun improveTeam(
         if (!allowed(next, capSwaps = false) || !fitsPlan(data, next, t.slot, end)) return@mapNotNull null
         t to brain.score(next)
     }
-    val options = optionsFor(brain, end, final, scored, sources, megaAt)
+    // Fix by a move (guided spec G4): a foe nothing on the end team hits super effectively, answered by one move on a member, beside the swaps.
+    val moveOptions = b?.let { answerMoveOptions(it, end, final, frozen, checkCancel) }.orEmpty()
+    val options = optionsFor(brain, end, final, scored, sources, megaAt).let { o -> o + moveOptions.filter { m -> o.none { it.slot == m.slot && it.kind == ChangeKind.SET } } }
     return Improvement(
         before, if (explained.isEmpty()) before else final.total, explained, timedOut,
         options, heldBackOf(brain, end, final, scored.map { it.second }), planLine(brain, end, final),
