@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.47.0
+
+- Step by step: Build around a Pokémon has a Step by step mode beside Build team. Pick your main Pokémon or Mega, see the types its moves cover and which top foes they hit hard, then its weak spots and which top foes really carry those moves. Cover them with a partner that pulls the attack away (Follow Me, Rage Powder, Storm Drain, Lightning Rod; spread moves can't be redirected) or a switch-in that takes little from them and hits back. Then pick a speed mode setter or support, and fill the rest from what the team still lacks. Auto the rest finishes the team at any step.
+- Switch loops: the Switch-ins row shows pairs that cover each other's weak spots, so you can switch back and forth (for example a Water switch-in and a Ground immune partner).
+- Every foe answered: Check gaps lists top foes your team has no super-effective hit on, with fixes.
+- Fix with a move: Improve team and Check gaps can offer one move change instead of a new Pokémon when that closes a gap, with what it gives up.
+- Optimize vs meta now picks the moves too, along with item, nature and Stat Points, for the role you choose. Protect, your speed mode move and support jobs are kept; each changed move says what it adds and what it gives up. Keep my moves keeps your four.
+- Live it, then KO back: Reverse and Make spread can find a spread that survives a foe's attack and then knocks it out, after checking who really moves first (Trick Room, Tailwind, priority and priority blockers).
+- Two hits in one turn: survive two foes attacking the same Pokémon together, with spread moves at their reduced damage and your partner's support counted.
+- Near-miss hints: when a result just misses, the smallest fix shows, such as "+3 HP SP: 16 of 16" or a Sitrus Berry.
+- One judge for best: Optimize vs meta, Fit, Improve, Make spread and Best 6 use the same Top N, live sets and team score, and the preview shows the team score before and after.
+
 ## 0.46.0
 
 - Switch-ins: the team Summary has a Switch-ins row under Defense. For each top threat's real attacks it shows who can come in and take the hit (resist, immunity, Air Balloon, Flash Fire, redirection, Armor Tail against priority) and whether that Pokémon then beats the attacker. Open holes read like "No safe switch-in into Sneasler's Close Combat: closest Meganium takes 38%". Grassy and Psychic Terrain from your own team count.
