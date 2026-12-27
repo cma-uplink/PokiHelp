@@ -62,6 +62,10 @@ class ScoreCalibrationTest {
         val gradeA = topScores.count { it >= Grade.A.min }
         println("gap ${"%.1f".format(topMean - ctlMean)}; top teams at A or better: $gradeA of ${top.size}; control at A or better: ${control.count { it >= Grade.A.min }} of ${control.size}")
         println("ms ${(System.nanoTime() - t0) / 1_000_000}")
+        // Switch loops (guided spec G2): nearly every team has two, so they are shown, not scored (SwitchScore.loopCount).
+        val loopsTop = top.map { brain.switches.loopCount(brain.membersOf(it)) }
+        val loopsCtl = controlTeams(40).map { brain.switches.loopCount(brain.membersOf(it)) }
+        println("switch loops: top ${"%.2f".format(loopsTop.average())} ${loopsTop.groupingBy { it }.eachCount().toSortedMap()} vs control ${"%.2f".format(loopsCtl.average())} ${loopsCtl.groupingBy { it }.eachCount().toSortedMap()}")
         assertTrue("need at least 10 top teams, got ${top.size}", top.size >= 10)
         assertTrue("Top $n: top ${"%.1f".format(topMean)} vs control ${"%.1f".format(ctlMean)}", topMean - ctlMean >= CALIBRATION_MARGIN)
         assertTrue("Top $n: most top teams grade A or better: $gradeA of ${top.size}", gradeA * 2 > top.size)

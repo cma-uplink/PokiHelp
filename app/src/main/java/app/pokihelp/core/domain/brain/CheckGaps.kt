@@ -227,6 +227,8 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val swapFrom: List<Int> = emptyList(),
         val swapKeep: ((Int, Member) -> Boolean)? = null,
         val explain: (Gap) -> String? = { null },
+        /** A move change never takes out a key move ([keyMove]: Protect, a job move, the last same-type attack of a type). */
+        val keepKeyMoves: Boolean = false,
     ) {
         /** Members with a legal move change for this gap (some came up, none raised the score): read by [explain]. */
         val fitting = HashSet<Int>()
@@ -309,6 +311,19 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 moveFits = { i, m -> m.category != "Status" && hits(m, i).isNotEmpty() },
                 moveWhy = { i, m -> "hits ${hits(m, i).take(2).joinToString(" and ")} super effectively" }))
         }
+        // Answer for everything (guided spec G3): the most used foes no member hits super effectively or 2HKOs. One move that hits it
+        // super effectively (learnable, on its side, keeping Protect, its job moves and its STAB) or a swap closes it, and may cost up to
+        // [OPTION_SLACK], as Improve's options that answer a top threat do.
+        val model = switchInModel(b)
+        answerGaps(b, ms).take(ANSWER_GAPS).forEach { ag ->
+            val foe = ag.foe
+            add(Gap("hit:${foe.id}", answerGapLine(ag), ANSWER_SEVERITY + ag.weight, fixed = { e -> answers(model, e.members, foe) },
+                moveFits = { i, m -> m.category != "Status" && m.power > 0 && foe.takesFrom(AbilityEffects.typeAfterAbility(members[i]?.ability, m)) > 1.0 },
+                moveWhy = { i, m -> members[i]?.let { mm -> moveAnswer(model, mm, foe, m) }?.let { answerAddsLine(foe, it) } ?: "hits ${foe.name} super effectively" },
+                minGain = -OPTION_SLACK, keepKeyMoves = true,
+                swapKeep = { _, m -> answerHit(model, m, foe) != null },
+                explain = { g -> answerWhy(data, team, ag, g.fitting) }))
+        }
         // Speed-plan problems: a clash is one member's gap; members not slowed for the plan share one.
         filled.forEach { i ->
             val m = members[i]!!
@@ -356,6 +371,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                     .map { it to b.builds.valueOnSlot(s, it, needs) }.sortedByDescending { it.second }.take(MOVES_PER_MEMBER).map { it.first }
                 for (m in pool) for (p in s.moves.indices) {
                     if (p in s.keep) continue
+                    if (g.keepKeyMoves && keyMove(data, members[i]!!, s, p)) continue
                     val next = s.copy(moves = s.moves.toMutableList().also { it[p] = m.id })
                     if (!ruleOk(i, next) || improveClash(data, with(i, next), team) != null) continue
                     g.fitting += i
@@ -437,7 +453,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val e = full(i, s)
         val gain = e.score.total - before
         val why = if (g.key.startsWith("plan:")) "${displayName(data, s.speciesId!!)} fits your speed plan" else ""
-        return if (gain <= MIN_FIX_GAIN || !g.fixed(e)) null else Option(FixKind.SWAP, i, s, why) to gain
+        return if (gain <= g.minGain || !g.fixed(e)) null else Option(FixKind.SWAP, i, s, why) to gain
     }
 
     /** "hits Fairy super effectively; Garchomp keeps its Ground and Dragon STAB": the gap's own words, then the STAB it keeps. */

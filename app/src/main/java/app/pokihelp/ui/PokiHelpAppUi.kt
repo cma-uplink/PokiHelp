@@ -48,6 +48,8 @@ import app.pokihelp.feature.collection.BulkAddScreen
 import app.pokihelp.feature.collection.CollectionScreen
 import app.pokihelp.feature.collection.OwnedBuildScreen
 import app.pokihelp.feature.teams.brainui.BestSixScreen
+import app.pokihelp.feature.teams.brainui.GuidedBuildScreen
+import app.pokihelp.feature.teams.brainui.STEP_BY_STEP
 import app.pokihelp.feature.teams.brainui.bestSixTitle
 import app.pokihelp.feature.teams.history.HistoryScreen
 import app.pokihelp.feature.teams.history.TeamDiffScreen
@@ -306,6 +308,9 @@ object Routes {
     const val BEST_SIX = "bestsix?around={around}"
     /** [around]: a species id (base or Mega form) to build the team around; null is plain Best 6. */
     fun bestSix(around: String? = null) = query("bestsix", "around" to around)
+    /** The guided build ("Step by step", guided spec G1) around [around], or from its own picker. */
+    const val GUIDED = "guided?around={around}"
+    fun guided(around: String? = null) = query("guided", "around" to around)
     const val WEAKNESS = "team/{id}/weakness/{type}"
     fun weakness(id: String, type: String) = "team/$id/weakness/$type"
     const val MATCH_FINDER = "matchfinder?types={types}&mode={mode}&team={team}&advanced={advanced}"
@@ -667,6 +672,7 @@ fun PokiHelpAppUi(
                             Routes.OWNED_BUILD -> "Build"
                             // Best 6 turns into Build around with an anchor, from the route or picked on the screen.
                             Routes.BEST_SIX -> topBarTitle.current ?: bestSixTitle(aroundArg)
+                            Routes.GUIDED -> STEP_BY_STEP
                             Routes.WEAKNESS -> "Weakness"
                             Routes.MATCH_FINDER -> "Find by matchup"
                             Routes.PLANNER -> "Battle plan"
@@ -882,8 +888,14 @@ fun PokiHelpAppUi(
                             } }
                             composable(Routes.BEST_SIX, arguments = listOf(optional("around"))) { entry -> Dissolving {
                                 data?.let {
-                                    BestSixScreen(it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCollection = { open(entry, Routes.COLLECTION) }, around = entry.arg("around"))
+                                    BestSixScreen(
+                                        it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCollection = { open(entry, Routes.COLLECTION) }, around = entry.arg("around"),
+                                        onStepByStep = { sid -> open(entry, Routes.guided(sid)) },
+                                    )
                                 } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.GUIDED, arguments = listOf(optional("around"))) { entry -> Dissolving {
+                                data?.let { GuidedBuildScreen(it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, around = entry.arg("around")) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.WEAKNESS, arguments = listOf(str("id"), str("type"))) { entry -> Dissolving {
                                 data?.let {
@@ -1250,7 +1262,7 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
     Routes.COUNTERS -> IconMeaning.Counters
     Routes.TYPE_CHART -> IconMeaning.TypeChart
     Routes.COLLECTION, Routes.COLLECTION_ADD, Routes.OWNED_BUILD -> IconMeaning.Collection
-    Routes.BEST_SIX -> IconMeaning.BestSix
+    Routes.BEST_SIX, Routes.GUIDED -> IconMeaning.BestSix
     Routes.MATCH_FINDER -> IconMeaning.Matchup
     Routes.OPTIMIZER -> IconMeaning.Optimizer
     Routes.MASS_CALC -> IconMeaning.VsMeta
