@@ -333,6 +333,9 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         }
         // The same fit rule Best 6, Improve and slot picks use (2026-12-27: the search's best teams held an Indeedee-M too fast for
         // Trick Room or a Sylveon slow on a Tailwind team, which the app's own fit check then rejected).
+        // Its own Psychic Terrain stops its partners' priority attacks on grounded foes: no Fake Out or Sucker Punch beside Psychic Surge.
+        if (ms.any { it.ability == PSYCHIC_SURGE } && ms.any { m -> m.slot !in fixed && m.moves.any { it.priority > 0 && it.category != "Status" } } ||
+            ms.any { it.ability == PSYCHIC_SURGE && it.slot !in fixed } && ms.any { m -> m.moves.any { it.priority > 0 && it.category != "Status" } }) v = v or R_FIT
         // The anchor and locked members are the user's call: only the partners the search picks must fit.
         if (ms.size >= 2 && ms.indices.any { i -> ms[i].slot !in fixed && pickFit(data, ms.filterIndexed { j, _ -> j != i }, ms[i]).clashes }) v = v or R_FIT
         return v
@@ -798,6 +801,7 @@ private const val R_WEATHER = 64
 private const val R_SPEED = 128
 /** A member whose [pickFit] clashes with the rest (the app's own fit rule: too fast for Trick Room, slow on a Tailwind team…). */
 private const val R_FIT = 256
+private const val PSYCHIC_SURGE = "psychicsurge"
 
 /** Pre-score cost of a candidate that had to drop its live Fake Out for a teammate's: about one plan need. */
 private const val FAKE_OUT_SWAP_COST = 3.0
