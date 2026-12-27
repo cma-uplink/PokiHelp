@@ -233,13 +233,18 @@ class GuidedBuild(val b: DefaultTeamBrain) {
             if (!lanes.allowed(m)) return@mapIndexedNotNull null
             val key = lanes.key(lane, m) + listOf(-order.toDouble())
             Triple(s, m, key)
-        }.sortedWith { x, y -> compareKeys(y.third, x.third) }.distinctBy { it.first.candidate.speciesId }.take(limit)
-        return ranked.map { (s, m, key) -> GuidedPick(s.candidate, lane, lanes.reasons(lane, m), s.gain, key) }
+        }.sortedWith { x, y -> compareKeys(y.third, x.third) }.distinctBy { it.first.candidate.speciesId }
+        // A teammate's weather never works against the anchor (redesign's weatherClash, as Best 6): rain beside Mega Camerupt halves its
+        // Heat Wave and powers the Water moves it is 4× weak to. Only the switch-in lane shows one, last, with that cost as its own line.
+        val (clashing, fine) = ranked.partition { lanes.weatherCost(it.second) != null }
+        val shown = fine.take(limit) + if (lane == GuidedLane.SWITCH_IN) clashing.take(1) else emptyList()
+        return shown.map { (s, m, key) -> GuidedPick(s.candidate, lane, lanes.reasons(lane, m), s.gain, key) }
     }
 
     /** The pool beside the gap filler's own: the live sets of the Pokémon people use (with a redirecting ability where one fits) and TeamSearch's partners. */
     private fun pool(slots: List<TeamSlot>, target: Int, checkCancel: () -> Unit): List<PoolEntry> {
         val held = slots.mapNotNullTo(HashSet()) { it.item }
+        val anchor = b.member(slots[0])
         val ids = b.swapPool?.sortedBy { b.usageRank(it) ?: Int.MAX_VALUE }.orEmpty()
         val rosterIds = b.roster.mapTo(HashSet()) { it.id }
         val live = ids.flatMap { id ->
@@ -247,7 +252,11 @@ class GuidedBuild(val b: DefaultTeamBrain) {
             val u = b.context.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: return@flatMap emptyList()
             val main = liveSlot(species, u, null, held) ?: return@flatMap emptyList()
             val redirect = abilityIds(species).firstOrNull { it in PULL_ABILITIES && it != main.ability }?.let { liveSlot(species, u, null, held, it) }
-            listOfNotNull(main, redirect).map { PoolEntry(Candidate(it, id in b.ownedIds, BuildSource.TEAM_SLOT), emptyList()) }
+            // Its weather would work against the anchor (Pelipper's Drizzle beside Mega Camerupt): the same Pokémon with a legal
+            // ability that sets none (Keen Eye Pelipper, Water Absorb Politoed) competes as well.
+            val calm = if (anchor == null || !weatherClash(b, listOf(slots[0], main), anchor)) null
+            else abilityIds(species).firstOrNull { it != main.ability && it !in FIELD_SETTER_ABILITIES && it !in data.notInChampionsAbilities }?.let { liveSlot(species, u, null, held, it) }
+            listOfNotNull(main, redirect, calm).map { PoolEntry(Candidate(it, id in b.ownedIds, BuildSource.TEAM_SLOT), emptyList()) }
         }
         checkCancel()
         val searched = runCatching { TeamSearch(b).rankSlot(slots, target, LANE_SEARCH) }.getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; emptyList() }
@@ -264,7 +273,10 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val slots = (team + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
         val kept = slots.filter { it.speciesId != null }
         val r = TeamSearch(b).run(SearchConstraints(locked = kept), checkCancel = checkCancel, onProgress = onProgress)
-        val best = r.best ?: return null
+        // The best team whose weather never works against the anchor ([weatherClash], as Best 6).
+        val anchor = b.member(slots[0])
+        val best = r.teams.firstOrNull { t -> !weatherClash(b, listOf(slots[0]) + t.slots.filter { it.speciesId != null && it.speciesId != slots[0].speciesId }, anchor) }
+            ?: return null
         val incoming = ArrayDeque(best.slots.filter { s -> s.speciesId != null && kept.none { it.speciesId == s.speciesId } })
         // The search may give a kept member another item (Item Clause polish): the kept place keeps the search's set for it.
         return slots.map { s -> if (s.speciesId == null) incoming.removeFirstOrNull() ?: TeamSlot() else best.slots.firstOrNull { it.speciesId == s.speciesId } ?: s }
@@ -290,6 +302,19 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         }
 
         private fun terrain(m: Member) = switchTerrain(others + m)
+
+        /**
+         * The cost of [m]'s weather beside the anchor when it works against it ([weatherClash]): "Drizzle: rain halves Camerupt's Heat
+         * Wave and powers Water moves into it". Null when its weather (or none) does not.
+         */
+        fun weatherCost(m: Member): String? {
+            if (!weatherClash(b, listOf(anchor.slot, m.slot), anchor)) return null
+            val rain = FIELD_SETTER_ABILITIES[m.ability] == FieldKind.RAIN
+            val (halved, powered) = if (rain) "Fire" to "Water" else "Water" to "Fire"
+            val own = anchor.moves.firstOrNull { it.type == halved && it.category != "Status" && halved in anchor.types }
+            val parts = listOfNotNull(own?.let { "halves ${anchor.name}'s ${it.name}" }, "powers $powered moves into it".takeIf { anchor.takesFrom(powered) >= 2.0 })
+            return "${abilityName(m)}: ${if (rain) "rain" else "sun"} ${parts.joinToString(" and ")}"
+        }
 
         fun switchesIn(m: Member): Boolean {
             val t = terrain(m)
@@ -386,7 +411,8 @@ class GuidedBuild(val b: DefaultTeamBrain) {
                             .maxWithOrNull(compareBy<Pair<SwitchCase, Pivot>>({ if (it.second.safety == SwitchSafety.SAFE) 1 else 0 }, { if (it.second.beats != null) 1 else 0 }, { it.first.threat.weight }))
                     }.map { (c, p) -> Reason("guided:switch:${c.threat.member.id}:${c.attack.id}", "Switches into ${switchAttackName(c)}: ${pivotPhrase(data, p).removePrefix(m.name).trimStart()}", 0.0, Tone.GOOD) }
                     val loopLine = loop(m)?.let { Reason("guided:loop", switchLoopLine(it) + ": " + loopBack(it, m), 0.0, Tone.GOOD) }
-                    listOfNotNull(best.firstOrNull(), loopLine) + best.drop(1) + listOfNotNull(job)
+                    val cost = weatherCost(m)?.let { Reason("guided:weather", it, 0.0, Tone.WARN) }
+                    listOfNotNull(best.firstOrNull(), cost, loopLine) + best.drop(1) + listOfNotNull(job)
                 }
                 GuidedLane.PULL_AWAY -> {
                     val t = terrain(m)

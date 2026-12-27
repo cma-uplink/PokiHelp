@@ -43,10 +43,17 @@ class GuidedBuildTest {
         print("Pull it away", pulls)
         val modes = g.picks(team(), GuidedLane.SPEED)
         print("Speed mode", modes)
-        // Pelipper (the owner's example) under the pick-fit rules beside Camerupt: its Drizzle's rain is why it is left out, if it is.
+        // Rain beside Camerupt (coordinator 2026-12-27, redesign's weatherClash): never offered outside the switch-in lane; there at
+        // most one, last, with the cost as its own line ("Drizzle: rain halves Camerupt's Heat Wave and powers Water moves into it").
         val peli = MetaBrainFixture.usualSets["pelipper"]?.let(b::member)
-        if (peli != null) println("  pelipper fit: " + pickFit(b.data, listOf(anchor), peli, SpeedPlan.TRICK_ROOM).notes.joinToString { it.key + " " + it.text })
-        print("Support", g.picks(team(), GuidedLane.SUPPORT))
+        if (peli != null) println("  pelipper (${peli.ability}) clash: ${weatherClash(b, listOf(anchorSlot, peli.slot), anchor)}, roles ${peli.roles}")
+        fun clashes(p: GuidedPick) = weatherClash(b, listOf(anchorSlot, p.candidate.slot), anchor)
+        (pulls + modes).forEach { assertTrue("${it.candidate.slot.speciesId} rain/sun against Camerupt", !clashes(it)) }
+        switchIns.dropLast(1).forEach { assertTrue("${it.candidate.slot.speciesId} weather ranks last", !clashes(it)) }
+        switchIns.filter(::clashes).forEach { p -> assertTrue(p.reasons.toString(), p.reasons.any { it.key == "guided:weather" && it.tone == Tone.WARN && it.text.contains("halves Camerupt's Heat Wave") }) }
+        val support = g.picks(team(), GuidedLane.SUPPORT)
+        print("Support", support)
+        support.forEach { assertTrue("${it.candidate.slot.speciesId} rain/sun against Camerupt", !clashes(it)) }
         assertTrue("switch-ins offered", switchIns.isNotEmpty())
         // Every switch-in safely takes a Water or Ground attack that 2HKOs Camerupt, from the calc.
         switchIns.forEach { p -> assertTrue(p.reasons.toString(), p.reasons.any { it.text.startsWith("Switches into ") }) }
@@ -71,5 +78,6 @@ class GuidedBuildTest {
         println("  auto: ${full.map { it.speciesId }} ${b.score(full).grade} ${"%.1f".format(b.score(full).total)}")
         assertEquals(TEAM_SIZE, full.count { it.speciesId != null })
         assertEquals(two.take(3).map { it.speciesId }, full.take(3).map { it.speciesId })
+        assertTrue("no rain or sun against Camerupt: ${full.map { it.ability }}", !weatherClash(b, full, anchor))
     }
 }
