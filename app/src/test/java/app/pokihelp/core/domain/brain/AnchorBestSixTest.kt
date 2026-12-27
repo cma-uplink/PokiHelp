@@ -52,6 +52,12 @@ class AnchorBestSixTest {
         assertTrue(best.members.any { p -> p.anchorReasons.any { it.text == "Sets Trick Room for it" } })
     }
 
+    @Test fun slowAnchorKeepsTrickRoomWhenTheSearchRunsOutOfTime() {
+        // A zero budget stops the beam at once, as on a busy phone: the fill must still give a slow anchor its Trick Room setter.
+        val best = brain.bestSix(BestSixOptions(anchor = "torkoal", budgetMs = 0))
+        assertTrue(best.slots.toString(), brain.membersOf(best.slots).drop(1).any { Role.TRICK_ROOM in it.roles })
+    }
+
     @Test fun iceWeakAnchorGetsAnIceResistPartnerAndBattleReasons() {
         val best = around("garchomp")
         val members = brain.membersOf(best.slots)

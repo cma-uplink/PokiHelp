@@ -159,7 +159,14 @@ class BestSix(private val brain: DefaultTeamBrain) {
             onProgress(0.3f + 0.5f * beams.first().first.size / TEAM_SIZE)
         }
         var team = beams.first().first.toMutableList()
-        for (c in bySolo) { if (team.size >= TEAM_SIZE) break; if (fits(team, c)) team += full(c) } // timed out mid-beam: fill by solo value
+        // Timed out mid-beam (a busy phone): fill by solo value, but keep a Trick Room start's plan first: its best setter, then
+        // slow partners. Filling by solo value alone gave a slow anchor fast partners and no Trick Room.
+        val trStart = must.any { Role.TRICK_ROOM in it.m.roles || it.m.slow }
+        if (trStart && team.size < TEAM_SIZE && team.none { Role.TRICK_ROOM in it.m.roles }) {
+            list.filter { Role.TRICK_ROOM in it.m.roles }.sortedWith(soloOrder).firstOrNull { fits(team, it) }?.let { team += full(it) }
+        }
+        val fillOrder = if (trStart) bySolo.filter { it.m.slow } + bySolo else bySolo
+        for (c in fillOrder) { if (team.size >= TEAM_SIZE) break; if (fits(team, c)) team += full(c) }
         var best = total(team)
 
         // 5. Local search: best improving single swap, repeated. The last full pass also keeps, per place, the best [base] of a
