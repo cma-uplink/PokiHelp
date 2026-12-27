@@ -47,8 +47,8 @@ fun switchLoops(report: SwitchInReport): List<SwitchLoop> {
     return out.sortedByDescending { minOf(it.intoA.threat.weight, it.intoB.threat.weight) }
 }
 
-/** "Switch loop: Camerupt ⇄ Pelipper". */
-fun switchLoopLine(l: SwitchLoop): String = "Switch loop: ${l.a.name} ⇄ ${l.b.name}"
+/** "Switch loop: Camerupt and Pelipper". */
+fun switchLoopLine(l: SwitchLoop): String = "Switch loop: ${l.a.name} and ${l.b.name}"
 
 /**
  * "Pelipper takes Basculegion's Wave Crash (18%) · Camerupt takes Raichu's Thunderbolt: immune (Ground)": what each side switches into.

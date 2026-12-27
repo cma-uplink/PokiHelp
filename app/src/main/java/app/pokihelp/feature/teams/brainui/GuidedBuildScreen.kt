@@ -346,7 +346,7 @@ internal fun previewGuidedUi(step: GuidedStep, full: Boolean = false): GuidedUi 
         Candidate(previewPick, false, BuildSource.TEAM_SLOT), if (step == GuidedStep.MODE) GuidedLane.SUPPORT else GuidedLane.SWITCH_IN,
         listOf(
             Reason("a", "Switches into Rillaboom's Wood Hammer: takes 28%, beats it: OHKO with Flare Blitz", 0.0, Tone.GOOD),
-            Reason("b", "Switch loop: Garchomp ⇄ Incineroar: Garchomp comes back on Raichu's Thunderbolt, immune (Ground)", 0.0, Tone.GOOD),
+            Reason("b", "Switch loop: Garchomp and Incineroar: Garchomp comes back on Raichu's Thunderbolt, immune (Ground)", 0.0, Tone.GOOD),
             Reason("c", "Job: Fake Out · Intimidate · beats 9 of the top 20", 0.0, Tone.GOOD),
         ), 4.2,
     )
