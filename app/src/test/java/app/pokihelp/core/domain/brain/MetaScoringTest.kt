@@ -11,7 +11,7 @@ import org.junit.Test
 /** The meta-led score parts (owner 2026-12-26): weights, the conditional parts, benchmarks and the pairing data. */
 class MetaScoringTest {
     private val brain = MetaBrainFixture.brain
-    private fun part(slots: List<app.pokihelp.core.data.TeamSlot>, p: Part) = brain.score(slots).parts.first { it.part == p }
+    private fun part(slots: List<app.pokihelp.core.data.TeamSlot>, p: Part, b: DefaultTeamBrain = brain) = b.score(slots).parts.first { it.part == p }
 
     @Test fun eachColumnSumsTo100() {
         for (doubles in listOf(true, false)) for (threats in listOf(true, false)) for (teams in listOf(true, false)) {
@@ -99,6 +99,20 @@ class MetaScoringTest {
         val teams = part(ownerTeam, Part.META_TEAMS)
         assertTrue(brain.metaTeamRefs.isNotEmpty())
         teams.reasons.filter { it.points < 0 }.forEach { assertTrue(it.text, it.text.startsWith("Bring ") && " vs " in it.text) }
+    }
+
+    /**
+     * Meta-proof (coordinator 2026-12-27): the Top teams part plays every member of the top tournament teams with its own set, also the
+     * ones outside the user's Top N, so a team tuned to the Top 10 still has to beat the teams that won events.
+     */
+    @Test fun topTeamsPartPlaysMembersOutsideTheTopN() {
+        val top10 = MetaBrainFixture.brainAt(10)
+        val proof = top10.metaProof!!
+        assertTrue(proof.foes.any { f -> top10.threats.none { it.id == f.id } })
+        assertEquals(top10.context.metaTeams.size, top10.metaTeamRefs.size)
+        top10.metaTeamRefs.forEach { ref -> assertTrue(ref.name, ref.members.size >= 5) }
+        val v = top10.scorer.metaProofValue(top10.membersOf(ownerTeam))
+        assertEquals(part(ownerTeam, Part.META_TEAMS, top10).let { it.points / it.max }, v, 1e-9)
     }
 
     @Test fun oneDefensePointIsNoBenchmarkButSpeedLinesAre() {

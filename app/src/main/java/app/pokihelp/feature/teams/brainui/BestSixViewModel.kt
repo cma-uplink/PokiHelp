@@ -19,6 +19,9 @@ import app.pokihelp.core.domain.brain.diffReasons
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.anchorTarget
 import app.pokihelp.core.domain.brain.formKey
+import app.pokihelp.core.domain.brain.jobsOf
+import app.pokihelp.core.domain.brain.Role
+import app.pokihelp.core.domain.brain.memberFacts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +118,12 @@ internal fun otherPicks(
     val data = brain.context.data
     val slots = team.slots
     val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s }
-    val fill = brain.fillGaps(open, limit = limit * 2, checkCancel = checkCancel)
+    val fill0 = brain.fillGaps(open, limit = limit * 3, checkCancel = checkCancel)
+    // The replaced member's job (its Trick Room, Tailwind, Fake Out…): when no ranked pick does it, the best ones that do are asked
+    // for by role, so the slot can offer a same-job swap ([withSameJob]).
+    val roles = jobRolesOf(data, slots[index])
+    val missing = roles.firstOrNull { r -> (fill0.owned + fill0.notOwned).none { s -> memberFacts(data, s.candidate.slot)?.roles?.contains(r) == true } }
+    val fill = missing?.let { r -> brain.fillGaps(open, r, SAME_JOB_PICKS, checkCancel) }?.let { e -> fill0.copy(owned = fill0.owned + e.owned, notOwned = fill0.notOwned + e.notOwned) } ?: fill0
     val nums = slots.mapNotNullTo(HashSet()) { s -> s.speciesId?.let(data.speciesById::get)?.num }
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val held = open.mapNotNullTo(HashSet()) { it.item }
@@ -142,7 +150,34 @@ internal fun otherPicks(
         .toList()
         .sortedWith(compareBy({ ownedOnly && !it.candidate.owned }, { -(it.change + it.rank) }, { -it.change }, { it.speciesId }))
         .distinctBy { formKey(data.speciesById.getValue(it.speciesId)) }
-        .take(limit)
+        .let { ranked -> withSameJob(brain, slots[index], ranked, limit) }
+}
+
+/** Picks per slot that do the replaced member's job, kept in the list even when lower ranked ([withSameJob]). */
+const val SAME_JOB_PICKS = 2
+
+/** The support roles that make a member's job in a slot (Trick Room, Tailwind, Fake Out, redirection, Intimidate). */
+private val JOB_ROLES = listOf(Role.TRICK_ROOM, Role.TAILWIND, Role.FAKE_OUT, Role.REDIRECTION, Role.INTIMIDATE)
+
+/** [slot]'s job roles, most important first; empty for a plain attacker. */
+internal fun jobRolesOf(data: GameData, slot: TeamSlot): List<Role> = memberFacts(data, slot)?.let { m -> JOB_ROLES.filter { it in m.roles } }.orEmpty()
+
+/**
+ * The first [limit] of [ranked], with up to [SAME_JOB_PICKS] picks that do [replaced]'s job (its Trick Room, Fake Out, redirection…;
+ * an attacker for a plain attacker) moved in for the lowest others (coordinator 2026-12-27: every slot listed the same three meta
+ * Pokémon). Rank order is kept.
+ */
+internal fun withSameJob(brain: TeamBrain, replaced: TeamSlot, ranked: List<OtherPick>, limit: Int): List<OtherPick> {
+    val data = brain.context.data
+    val roles = jobRolesOf(data, replaced)
+    val attacker = roles.isEmpty() && memberFacts(data, replaced)?.let { app.pokihelp.core.domain.brain.Job.ATTACKER in jobsOf(it) } == true
+    if (roles.isEmpty() && !attacker) return ranked.take(limit)
+    val same = ranked.filter { p ->
+        memberFacts(data, p.candidate.slot)?.let { m -> if (attacker) app.pokihelp.core.domain.brain.Job.ATTACKER in jobsOf(m) else roles.any { it in m.roles } } == true
+    }.take(SAME_JOB_PICKS)
+    val keep = LinkedHashSet<OtherPick>(same)
+    for (p in ranked) { if (keep.size >= limit) break; keep += p }
+    return ranked.filter { it in keep }
 }
 
 /**
@@ -352,10 +387,11 @@ class BestSixViewModel(
             val b = brain.filterNotNull().first()
             val team = try { withContext(dispatcher) { swappedTeam(b, done.team, index, pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
             if (_state.value !== done) return@launch // a new build or a cancel came first
-            _state.value = BestSixState.Done(team)
-            _swapped.update { it + index }
+            // Clear the saved state before the swap shows, so no one sees the edited six with the old saved id.
             _saveFailed.value = false
             _savedId.value = null
+            _state.value = BestSixState.Done(team)
+            _swapped.update { it + index }
         }
     }
 
@@ -364,6 +400,19 @@ class BestSixViewModel(
         altJobs.clear()
         alts.values.forEach { it.value = Load.Loading }
         altTeam = null
+    }
+
+    /**
+     * Shows the search's other core [index] ([BestTeam.alternatives]) in place of the team on screen, which joins the other cores.
+     * Hand swaps are cleared and the team is not saved yet.
+     */
+    fun showCore(index: Int) {
+        val team = (_state.value as? BestSixState.Done)?.team ?: return
+        val next = team.alternatives.getOrNull(index) ?: return
+        clearSwaps()
+        _savedId.value = null
+        val rest = listOf(team.copy(alternatives = emptyList())) + team.alternatives.filterIndexed { i, _ -> i != index }
+        _state.value = BestSixState.Done(next.copy(alternatives = rest))
     }
 
     private fun clearSwaps() {

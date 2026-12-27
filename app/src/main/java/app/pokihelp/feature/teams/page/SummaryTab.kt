@@ -208,10 +208,19 @@ internal fun SummaryTab(
         }
     }
     PixelCard(contentPadding = PaddingValues(horizontal = 12.dp)) {
-        headlines(analysis).forEachIndexed { i, h ->
+        // Switch-ins (pivot spec 4): one row under the Defense check (the cases per threat behind its arrow); last with no Defense row.
+        val switchIns = part.switchIns
+        val lines = headlines(analysis)
+        val after = lines.indexOfFirst { it.tab == TeamTab.DEFENSE }.takeIf { it >= 0 } ?: lines.lastIndex
+        lines.forEachIndexed { i, h ->
             if (i > 0) PixelDivider()
             HeadlineRow(h) { onTab(h.tab) }
+            if (i == after && switchIns != null && data != null) {
+                PixelDivider()
+                SwitchInsRow(switchIns, data)
+            }
         }
+        if (lines.isEmpty() && switchIns != null && data != null) SwitchInsRow(switchIns, data)
     }
     // Its own plain note under the checks, never in Left to do: two Megas are legal and cost no grade.
     data?.let { megaInfo(it, state.team.slots) }?.let { ReasonLine(Reason("mega:info", it, 0.0, Tone.INFO)) }

@@ -46,10 +46,10 @@ class FitPreviewTest {
     }
 
     @Test fun `the score line shows the grade for a full team and so far otherwise`() {
-        assertEquals("Grade B · 70 → 72", fitScoreLine(70.0, 72.0, 6))
-        assertEquals("Grade B → A · 70 → 76", fitScoreLine(70.0, 76.0, 6))
-        assertEquals("4/6 so far · 41 → 45", fitScoreLine(41.0, 45.0, 4))
-        assertEquals("Grade B · 70.2 → 70.4", fitScoreLine(70.2, 70.4, 6))
+        assertEquals("Grade B · 70 → 72", fitScoreLine(70.0, 72.0, 6, Grade.B, Grade.B))
+        assertEquals("Grade B → A · 70 → 76", fitScoreLine(70.0, 76.0, 6, Grade.B, Grade.A))
+        assertEquals("4/6 so far · 41 → 45", fitScoreLine(41.0, 45.0, 4, null, null))
+        assertEquals("Grade B · 70.2 → 70.4", fitScoreLine(70.2, 70.4, 6, Grade.B, Grade.B))
     }
 
     @Test fun `TalkBack reads one sentence per change`() {

@@ -22,7 +22,7 @@ data class PickFit(val notes: List<Reason>, val rank: Double) {
 /** An Iron Ball on a Flying type or Levitate user: a warning, it loses its Ground immunity. */
 val GROUNDED_NOTE = Reason("fit:grounded", "Iron Ball grounds it: Ground moves now hit", 0.0, Tone.WARN)
 
-private val CLASH_KEYS = setOf("fit:toofast", "fit:slowteam", "fit:clash", "fit:negate", "fit:negated", "fit:weather")
+internal val CLASH_KEYS = setOf("fit:toofast", "fit:slowteam", "fit:clash", "fit:negate", "fit:negated", "fit:weather")
 
 /** How far a pick that fits the speed plan rises, and how far a Trick Room setter on a fast team drops (team score points). */
 const val PLAN_FIT_RANK = 1.0

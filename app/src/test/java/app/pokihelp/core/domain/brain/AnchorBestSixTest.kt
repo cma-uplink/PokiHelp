@@ -52,14 +52,31 @@ class AnchorBestSixTest {
         assertTrue(best.members.any { p -> p.anchorReasons.any { it.text == "Sets Trick Room for it" } })
     }
 
-    @Test fun iceWeakAnchorGetsAnIceResistPartnerAndReason() {
+    @Test fun slowAnchorKeepsTrickRoomWhenTheSearchRunsOutOfTime() {
+        // A zero budget stops the beam at once, as on a busy phone: the fill must still give a slow anchor its Trick Room setter.
+        val best = brain.bestSix(BestSixOptions(anchor = "torkoal", budgetMs = 0))
+        assertTrue(best.slots.toString(), brain.membersOf(best.slots).drop(1).any { Role.TRICK_ROOM in it.roles })
+    }
+
+    @Test fun aTeammatesWeatherNeverWorksAgainstTheAnchor() {
+        val camerupt = brain.member(mon("camerupt", "heatwave", "earthpower", "protect", "ancientpower", item = "cameruptite"))
+        val politoed = mon("politoed", "scald", "icywind", "protect", "helpinghand", ability = "drizzle")
+        val torkoal = mon("torkoal", "eruption", "heatwave", "protect", "earthpower", ability = "drought")
+        val incineroar = mon("incineroar", "fakeout", "flareblitz", "partingshot", "knockoff", ability = "intimidate")
+        // Rain halves the Fire anchor's Heat Wave and powers the Water moves it is 4× weak to.
+        assertTrue(weatherClash(brain, listOf(mon("camerupt", "heatwave", "earthpower", "protect", "ancientpower", item = "cameruptite"), politoed), camerupt))
+        assertFalse(weatherClash(brain, listOf(mon("camerupt", "heatwave", "earthpower", "protect", "ancientpower", item = "cameruptite"), torkoal, incineroar), camerupt))
+        assertFalse(around("cameruptmega").let { b -> (listOf(b) + b.alternatives).any { weatherClash(brain, it.slots, camerupt) } })
+    }
+
+    @Test fun iceWeakAnchorGetsAnIceResistPartnerAndBattleReasons() {
         val best = around("garchomp")
         val members = brain.membersOf(best.slots)
         val covers = (1 until 6).filter { members[it].takesFrom("Ice") <= 0.5 }
         assertTrue(best.slots.toString(), covers.isNotEmpty())
-        assertTrue(covers.any { i -> best.members[i].anchorReasons.any { it.text == "Covers its Ice weakness" } })
-        // Only partners that do resist Ice say so.
-        best.members.filter { p -> p.anchorReasons.any { it.text == "Covers its Ice weakness" } }.forEach { assertTrue(it.slotIndex in covers) }
+        // Reasons are battle terms (coordinator 2026-12-27): no "Covers its Ice weakness" type line; the job and the duels instead.
+        assertTrue(best.members.all { p -> (p.reasons + p.anchorReasons).none { isChecklistReason(it.text) } })
+        assertTrue(best.members.all { p -> p.reasons.any { it.text.startsWith("Job: ") } })
     }
 
     @Test fun ownedAnchorBuildIsKept() {

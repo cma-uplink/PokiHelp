@@ -33,7 +33,7 @@ class StubTeamBrainTest {
         assertEquals(6, full.filled)
         assertNotNull(full.grade)
         assertEquals(full.parts.sumOf { it.points }, full.total, 1e-9)
-        assertEquals(Grade.entries.first { full.total >= it.min }, full.grade)
+        assertEquals(gradeOf(full.total, 6, full.parts), full.grade)
         val weakSpots = teamDefense(data.typeChart, teamDefenders(data, sun)).count { it.weakSpot }
         assertEquals(maxOf(0.0, 18.0 - 3 * weakSpots), full.parts.first { it.part == Part.TYPE_BALANCE }.points, 1e-9)
         assertTrue("max-0 parts are left out", full.parts.none { it.part == Part.MEGA })
