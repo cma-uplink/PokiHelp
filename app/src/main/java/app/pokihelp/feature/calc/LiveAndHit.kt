@@ -306,7 +306,7 @@ private fun koWord(hits: Int) = if (hits == 1) "OHKO" else "${hits}HKO"
  * already does or nothing small fixes it. In order: at most [NEAR_MISS_SP] more HP and defence SP (taken from another stat when the
  * budget is full, which the line names; Speed is never touched), an item swap (Sitrus Berry over two hits, the move's resist berry,
  * Assault Vest) unless [takenItems] (Item Clause) holds it, then partner support (Intimidate, the screen for the hit).
- * "+3 HP SP → survives 16 of 16", "+2 HP, +1 Def SP (from Atk) → survives 16 of 16", "Sitrus Berry → survives 2 hits", "With Intimidate: survives".
+ * "+3 HP SP → survives 16 of 16", "+2 HP, +1 Def SP (from Atk) → survives 16 of 16", "Sitrus Berry → survives 2 hits", "With a partner's Intimidate: survives".
  */
 fun nearMissSurvive(data: GameData, inputs: CalcInputs, hits: Int, takenItems: Set<String> = emptySet(), checkCancel: () -> Unit = {}): String? {
     val me = inputs.defender
@@ -331,7 +331,7 @@ fun nearMissSurvive(data: GameData, inputs: CalcInputs, hits: Int, takenItems: S
             .filter { it != me.item && it !in takenItems && it in data.itemsById }
         for (it in items) if (p(inputs.copy(defender = me.copy(item = it))) == 0.0) return "${itemName(data, it)} → ${hitsWord(hits)}"
     }
-    if (move.category == "Physical" && p(inputs.copy(attacker = inputs.attacker.copy(intimidated = inputs.attacker.intimidated + 1))) == 0.0) return "With Intimidate: ${hitsWord(hits)}"
+    if (move.category == "Physical" && p(inputs.copy(attacker = inputs.attacker.copy(intimidated = inputs.attacker.intimidated + 1))) == 0.0) return "With a partner's Intimidate: ${hitsWord(hits)}"
     if (inputs.field.doubles) {
         val physical = move.category == "Physical"
         val already = if (physical) inputs.field.reflect else inputs.field.lightScreen
@@ -447,7 +447,7 @@ fun twoHitSurvive(data: GameData, me: Side, a: Side, b: Side, field: Field, inti
 private fun twoHitHint(data: GameData, me: Side, a: Side, b: Side, field: Field, intimidate: Boolean, checkCancel: () -> Unit): String? {
     val cats = listOf(a, b).map { data.movesById.getValue(it.moveId!!).category }
     fun lives(f: Field, i: Boolean) = twoHitKo(data, me, a, b, f, i, checkCancel) == 0.0
-    if (!intimidate && "Physical" in cats && lives(field, true)) return "With Intimidate: lives both"
+    if (!intimidate && "Physical" in cats && lives(field, true)) return "With a partner's Intimidate: lives both"
     if (field.doubles && !field.friendGuard && lives(field.copy(friendGuard = true), intimidate)) return "With Friend Guard: lives both"
     if ("Physical" in cats && !field.reflect && lives(field.copy(reflect = true), intimidate)) return "With Reflect: lives both"
     if ("Special" in cats && !field.lightScreen && lives(field.copy(lightScreen = true), intimidate)) return "With Light Screen: lives both"

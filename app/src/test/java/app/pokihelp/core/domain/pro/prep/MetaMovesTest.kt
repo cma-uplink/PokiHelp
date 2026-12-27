@@ -109,4 +109,21 @@ class MetaMovesTest {
         assertEquals(Triple(team.nature, team.sp, team.item), Triple(c2.nature, c2.sp, c2.item))
         assertEquals(team.moves, c2.moves)
     }
+
+    /**
+     * S5, one judge: on Auto, team Optimize never offers a set that lowers the team score (the brain's TeamScorer, the score Fit
+     * climbs); a member it would lower stays as it is and says why.
+     */
+    @Test fun autoNeverLowersTheTeamScore() {
+        val r = optimizeTeam(
+            data, ownerTeam, (0..5).associateWith { RoleChoice.AUTO }, threats,
+            chooseMoves = (0..5).toSet(), usageOf = ::usage, teamScore = { brain.score(it).total },
+        )
+        val before = brain.score(ownerTeam).total
+        for (m in r.members) {
+            val one = brain.score(r.team(if (m.changed) setOf(m.slot) else emptySet())).total
+            assertTrue("${m.name}: ${"%.2f".format(before)} -> ${"%.2f".format(one)} ${m.scoreNote}", one >= before - 1e-6)
+            if (!m.changed && m.teamScore != null) assertTrue("${m.name} says why it stays", m.scoreNote != null)
+        }
+    }
 }
