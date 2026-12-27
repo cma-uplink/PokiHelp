@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.41.1
+
+- The alerts icon in the status bar is now the Data orb, matching the app icon.
+
 ## 0.41.0
 
 - New mascot: Jushi, a hooded guardian in white and gold plate with the 14 on his chest. 19 poses; his mood shows in the gold 14.
