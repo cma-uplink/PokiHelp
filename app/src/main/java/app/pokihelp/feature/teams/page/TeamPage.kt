@@ -112,7 +112,7 @@ class TeamPageMenu(
     val onDelete: () -> Unit = {},
 )
 
-private enum class PageSheet { POKEMON, PICK, MENU, TOOLS, SHARE, NOTES, RENAME, FOLDER, IMPROVE, AROUND }
+private enum class PageSheet { POKEMON, PICK, MENU, TOOLS, SHARE, NOTES, RENAME, FOLDER, IMPROVE, AROUND, CORES }
 
 /**
  * The team page (spec 1): bar, the six, the tabs and the open tab. [analysis] is null until its first part is ready. Each tab,
@@ -206,6 +206,7 @@ fun TeamPage(
                         onAdd = { edit(0, null) },
                         onAround = if (data != null) { { sheet = PageSheet.AROUND } } else null,
                         onBestSix = { nav.onOpenTool(Routes.bestSix()) },
+                        onCore = if (data != null) { { sheet = PageSheet.CORES } } else null,
                     )
                     else OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed, speedSwitches, { foeSet = it }) { speedSwitches = it }
                 }
@@ -267,6 +268,9 @@ fun TeamPage(
         // "Build around a Pokémon" from the empty team: the usual picker, then Best 6 built around the pick.
         PageSheet.AROUND -> if (data == null) LaunchedEffect(Unit) { close() }
         else PokemonPicker(state.roster, owned, data, state.team.slots, 0, brain, picker, { id -> close(); nav.onOpenTool(Routes.bestSix(id)) }, close)
+        // Coach item 5: a core from the top tournament teams of one style, with its usual sets; one Undo takes it back.
+        PageSheet.CORES -> if (data == null) LaunchedEffect(Unit) { close() }
+        else ProvenCoresDialog(data, close) { slots -> actions.onReplaceTeam(state.team.copy(slots = slots)); close() }
         null -> {}
     }
 }
@@ -282,17 +286,19 @@ internal const val EMPTY_TEAM_AROUND = "Build around a Pokémon"
 internal const val EMPTY_TEAM_BEST_SIX = "Let Best 6 pick"
 
 /**
- * The empty team (A9): the mascot, "Start your team", the one gold "Add first Pokémon" (the picker for slot 1), then two outlined
- * ways to start: Build around a Pokémon ([onAround]: pick one, then Best 6 builds around it; null without the game data) and Let
- * Best 6 pick. The tabs come back with the first member.
+ * The empty team (A9): the mascot, "Start your team", the one gold "Add first Pokémon" (the picker for slot 1), then the outlined
+ * ways to start: Build around a Pokémon ([onAround]: pick one, then Best 6 builds around it; null without the game data), Let
+ * Best 6 pick, and Start from a proven core ([onCore], coach item 5; null without the game data). The tabs come back with the first
+ * member.
  */
 @Composable
-private fun EmptyTeam(onAdd: () -> Unit, onAround: (() -> Unit)?, onBestSix: () -> Unit) =
+private fun EmptyTeam(onAdd: () -> Unit, onAround: (() -> Unit)?, onBestSix: () -> Unit, onCore: (() -> Unit)? = null) =
     EmptyState(BittoPose.Wave, EMPTY_TEAM_TITLE, "Pick one Pokémon and the checks start, or let the app build a team.") {
         Column(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton(EMPTY_TEAM_ADD, onAdd, Modifier.fillMaxWidth(), style = PixelButtonStyle.Primary, icon = PixelIcons.plus)
             if (onAround != null) PixelButton(EMPTY_TEAM_AROUND, onAround, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.star)
             PixelButton(EMPTY_TEAM_BEST_SIX, onBestSix, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+            if (onCore != null) PixelButton(EMPTY_TEAM_CORE, onCore, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.trophy)
         }
     }
 

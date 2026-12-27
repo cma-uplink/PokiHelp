@@ -75,12 +75,15 @@ data class PlanView(
     val leadReasons: List<Reason>,
     /** Bring and Leave reasons that name no single member. */
     val otherReasons: List<Reason>,
+    /** Why the back pair: what they beat once they come in (coach item 2). */
+    val backReasons: List<Reason> = emptyList(),
 )
 
-private enum class Section { BRING, LEAD, LEAVE }
+private enum class Section { BRING, LEAD, BACK, LEAVE }
 
 private fun sectionOf(r: Reason) = when {
     r.key.startsWith("lead", ignoreCase = true) || r.text.startsWith("Lead ") -> Section.LEAD
+    r.key.startsWith("back", ignoreCase = true) || r.text.startsWith("Back ") -> Section.BACK
     r.key.startsWith("leave", ignoreCase = true) || r.text.startsWith("Leave ") -> Section.LEAVE
     else -> Section.BRING
 }
@@ -110,13 +113,16 @@ fun planView(data: GameData, plan: BringPlan, mine: List<TeamSlot>): PlanView {
     }
     val bring = attach(Section.BRING, plan.bring)
     val left = attach(Section.LEAVE, leave)
-    return PlanView(bring, plan.lead, plan.back, left, bySection[Section.LEAD].orEmpty().map { it.withoutWho() }, other)
+    return PlanView(
+        bring, plan.lead, plan.back, left, bySection[Section.LEAD].orEmpty().map { it.withoutWho() }, other,
+        bySection[Section.BACK].orEmpty().map { it.withoutWho() },
+    )
 }
 
 /** "Bring Garchomp: beats Kingambit" shown under Garchomp reads "Beats Kingambit": the row already names who (density pass). */
 private fun Reason.withoutWho(): Reason {
     val cut = text.indexOf(": ")
-    if (cut < 0 || listOf("Bring ", "Leave ", "Lead ").none { text.startsWith(it) }) return this
+    if (cut < 0 || listOf("Bring ", "Leave ", "Lead ", "Back ").none { text.startsWith(it) }) return this
     return copy(text = text.substring(cut + 2).replaceFirstChar { it.uppercaseChar() })
 }
 

@@ -110,6 +110,12 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
             m.liftedCells = DoubleArray(threats.size) { free[it].value }
             m.liftedCellsTr = DoubleArray(threats.size) { free[it].trValue }
         }
+        // A weather speed ability: its duels in that weather too, read when a teammate sets it.
+        m.speedWeather?.let { w ->
+            val inWeather = Array(threats.size) { duel(data, m, threats[it], doubles, hamperA = hampered, teamWeather = w) }
+            m.weatherCells = DoubleArray(threats.size) { inWeather[it].value }
+            m.weatherCellsTr = DoubleArray(threats.size) { inWeather[it].trValue }
+        }
         synchronized(lock) { members.putIfAbsent(slot, m) }
         return m
     }

@@ -8,6 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
+import androidx.compose.runtime.produceState
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.GamePlan
+import app.pokihelp.core.domain.brain.gamePlan
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import app.pokihelp.feature.teams.teamLabel
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -109,6 +116,8 @@ internal fun SummaryTab(
             settled = TeamTab.SUMMARY !in analysis.pending && TeamTab.DEFENSE !in analysis.pending && analysis.defense != null,
             threats = part.threats, teams = teams,
         )
+        // Coach item 6: the score's move since the last live data day, its cause and one fix (nothing until a second day).
+        MetaShiftCard(analysis.input.brain as? DefaultTeamBrain, state.team.id, state.team.slots) { fixed -> actions.onReplaceTeam(state.team.copy(slots = fixed)) }
         // From three members, "Check gaps": where it is weak and the one change that fixes each, in its own sheet (one Undo step per
         // Apply). The check starts here, ahead of the tap, so the sheet opens on what is ready; leaving the tab stops it.
         val brain = analysis.input.brain
@@ -174,7 +183,16 @@ internal fun SummaryTab(
     // Its own plain note under the checks, never in Left to do: two Megas are legal and cost no grade.
     data?.let { megaInfo(it, state.team.slots) }?.let { ReasonLine(Reason("mega:info", it, 0.0, Tone.INFO)) }
     if (part.jobs.isNotEmpty()) JobsSection(part.jobs, analysis, data, state, actions, nav)
-    part.pilot?.let { WinPlansSection(part.plans, it) } // none for an empty team
+    part.pilot?.let { pilot -> // none for an empty team
+        val coach = analysis.input.brain as? DefaultTeamBrain
+        val slots = state.team.slots
+        val plan by produceState<GamePlan?>(null, coach, slots) {
+            value = null
+            value = coach?.let { b -> withContext(Dispatchers.Default) { runCatching { gamePlan(b, slots) { ensureActive() } }.getOrNull() } }
+        }
+        val working = coach != null && plan == null && slots.count { it.speciesId != null } >= 4
+        WinPlansSection(part.plans, pilot, plan, working, plan?.let { gamePlanSource(it, part.threats) })
+    }
     TodoSection(part.todo, data, state, actions, nav, onEdit)
     part.score?.let { ScoreDetailsCard(it, part.threats) }
     // The one footer: the checks' foes and the grade's live data, as at the end of the slot editor.
@@ -258,24 +276,23 @@ private fun JobsSection(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?
 }
 
 /**
- * "How it wins": a page section, as What your team brings. Each plan is one line; the footer says whether foes need one answer
- * or several. The label ends in the Easy / Medium / Hard badge, which opens its reasons, and the section's one "?".
+ * "Game plan" (coach item 1; it took the place of "How it wins"): one row each for the style, the win condition, the two leads and the
+ * back pair, the why behind each ▾. The label ends in the Easy / Medium / Hard badge, which opens its reasons, and the section's one "?".
+ * [plan] is null until it is worked out ([working]); the style row reads the team's own plans meanwhile. [source] says where the leads
+ * and the duel counts come from.
  */
 @Composable
-private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel) {
+private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel, plan: GamePlan?, working: Boolean, source: String?) {
     var why by rememberSaveable { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     PixelDivider()
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-        SectionLabel("How it wins") {
-            if (plans.isNotEmpty()) PilotBadge(pilot) { why = true } // "Easy" beside "No clear plan yet" read as a contradiction
+        SectionLabel(GAME_PLAN) {
+            if (plans.isNotEmpty() || plan != null) PilotBadge(pilot) { why = true } // "Easy" beside "No clear plan yet" read as a contradiction
             HelpButton(PILOT_HELP, boxed = false)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (plans.isEmpty()) OneLineText(NO_PLAN_YET, style = MaterialTheme.pokiType.body, color = muted)
-            plans.forEach { OneLineText(it.text, Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body) }
-            winPlansFooter(plans)?.let { OneLineText(it, Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.body, color = muted) }
-        }
+        GamePlanRows(plan, plans, working)
+        source?.let { OneLineText(it, Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.caption, color = muted) }
     }
     if (why) PixelBottomSheet(onDismissRequest = { why = false }, title = "${pilot.level.label} to play") {
         // The sheet's content has no side padding of its own: the screen's, as Improve team does.

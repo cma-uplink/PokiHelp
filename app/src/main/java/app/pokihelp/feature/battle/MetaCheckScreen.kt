@@ -186,7 +186,10 @@ private fun BringLines(data: GameData, m: MetaMatchup, mine: List<app.pokihelp.c
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text("Bring ${m.plan.bring.size}", style = MaterialTheme.pokiType.cardTitle)
         Text(lead, style = MaterialTheme.pokiType.body)
+        // Coach item 2: why this lead, in battle terms, and who stays home.
+        leadWhyLine(m.plan)?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         back?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+        homeLine(data, m.plan, mine)?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
     }
 }
 
