@@ -44,6 +44,7 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
 import app.pokihelp.core.designsystem.PokiDarkExtended
 import app.pokihelp.core.designsystem.PokiLightExtended
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.DataOrbIcon
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -56,7 +57,6 @@ import app.pokihelp.feature.teams.share.CardMeasure
 import app.pokihelp.feature.teams.share.CardOp
 import app.pokihelp.feature.teams.share.CardRect
 import app.pokihelp.feature.teams.share.CardText
-import app.pokihelp.feature.teams.share.LanternGlowArt
 import app.pokihelp.feature.teams.share.SHARE_FAILED
 import app.pokihelp.feature.teams.share.SPRITE_TIMEOUT_MS
 import app.pokihelp.feature.teams.share.ShareIcons
@@ -119,7 +119,7 @@ fun tierCardSubLine(s: MetaState): String {
 fun tierCardSource(s: MetaState): String =
     if (s.live != null) "$BATTLE_DATA_CREDIT · championsbattledata.com" else s.format?.let(::battlesLine) ?: s.file?.label.orEmpty()
 
-/** Card geometry in bitmap px, in the team card's style: a header band, one framed panel per tier, a footer with the lantern. */
+/** Card geometry in bitmap px, in the team card's style: a header band, one framed panel per tier, a footer with the app icon. */
 object TierCardSpec {
     const val WIDTH = 1080
     const val MARGIN = 24
@@ -149,15 +149,15 @@ fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
     val labelFits = { t: String -> measure(t, label) }
     val ops = mutableListOf<CardOp>()
     fun text(t: String, x: Int, y: Int, style: CardText, color: Color) { ops += CardOp.Text(t, x, y, style, color.toArgb()) }
-    fun lantern(x: Int, y: Int, side: Int) {
+    fun appIcon(x: Int, y: Int, side: Int) {
         val tile = CardRect(x, y, side + 2 * s.FRAME, side + 2 * s.FRAME)
         ops += CardOp.Box(tile, pal.edge.toArgb(), pal.edge.toArgb(), s.FRAME)
-        val k = side / LanternGlowArt.SIZE
-        ops += CardOp.Pixels(CardRect(tile.x + s.FRAME, tile.y + s.FRAME, LanternGlowArt.SIZE * k, LanternGlowArt.SIZE * k), LanternGlowArt.SIZE, LanternGlowArt.SIZE, LanternGlowArt.pixels)
+        val k = side / DataOrbIcon.SIZE
+        ops += CardOp.Pixels(CardRect(tile.x + s.FRAME, tile.y + s.FRAME, DataOrbIcon.SIZE * k, DataOrbIcon.SIZE * k), DataOrbIcon.SIZE, DataOrbIcon.SIZE, DataOrbIcon.pixels)
     }
     ops += CardOp.Box(CardRect(0, 0, 0, 0), 0, 0, 0) // the card's own edge, sized once the height is known
 
-    // Header: the lantern, the heading, the sub-line; a gold trim on its bottom row, as on the team card.
+    // Header: the app icon, the heading, the sub-line; a gold trim on its bottom row, as on the team card.
     val hx = s.MARGIN
     val hw = s.WIDTH - 2 * s.MARGIN
     val inset = s.BORDER + 18
@@ -171,7 +171,7 @@ fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
     val header = CardRect(hx, s.MARGIN, hw, 2 * inset + content + s.BORDER)
     ops += CardOp.Box(header, pal.header.toArgb(), pal.edge.toArgb(), s.BORDER, s.SHADOW, pal.shadow.toArgb())
     ops += CardOp.Fill(CardRect(hx + 2 * s.BORDER, header.bottom - 2 * s.BORDER, hw - 4 * s.BORDER, s.BORDER), pal.trim.toArgb())
-    lantern(hx + inset, header.y + inset + (content - iconTile) / 2, s.APP_ICON)
+    appIcon(hx + inset, header.y + inset + (content - iconTile) / 2, s.APP_ICON)
     var ty = header.y + inset + (content - textH) / 2
     text(title, textX, ty, CardText.Title, pal.headerText); ty += CardText.Title.lineHeight
     if (sub != null) text(sub, textX, ty + 4, label, pal.headerSub)
@@ -206,7 +206,7 @@ fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
         y = box.bottom + s.SHADOW + s.GAP
     }
 
-    // Footer: the lantern, "Made with", and the source (the live credit in full, wrapped, never cut).
+    // Footer: the app icon, "Made with", and the source (the live credit in full, wrapped, never cut).
     val footIcon = s.FOOTER_ICON + 2 * s.FRAME
     val fx = s.MARGIN + footIcon + 16
     val fw = (s.WIDTH - s.MARGIN - fx).toFloat()
@@ -214,7 +214,7 @@ fun tierCardLayout(input: TierCardInput, measure: CardMeasure): TierCardLayout {
     val source = input.source.takeIf { it.isNotBlank() }?.let { capLines(wrap(it, fw, labelFits), 3, fw, labelFits) }.orEmpty()
     val footTextH = CardText.Name.lineHeight + source.size * lh
     val fh = maxOf(footIcon, footTextH)
-    lantern(s.MARGIN, y + (fh - footIcon) / 2, s.FOOTER_ICON)
+    appIcon(s.MARGIN, y + (fh - footIcon) / 2, s.FOOTER_ICON)
     var fy = y + (fh - footTextH) / 2
     text(made, fx, fy, CardText.Name, pal.text); fy += CardText.Name.lineHeight
     for (line in source) { text(line, fx, fy, label, pal.muted); fy += lh }

@@ -6,7 +6,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The owner's chosen art (docs/superpowers/specs/2026-12-21-naming-decision.md): the Jushi mascot and the Lantern glow icon. */
+/** The owner's chosen art (docs/superpowers/specs/2026-12-21-naming-decision.md): the Jushi mascot and the Data orb icon. */
 class BrandArtTest {
     private val res = File("src/main/res/drawable")
 
