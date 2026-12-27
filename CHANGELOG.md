@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.43.0
+
+- Game plan card on the team Summary: your team's style, how it wins, the two best leads and the back pair, each with the reason behind a ▾.
+- Bring 4: for a pasted team or any meta team, it picks your 4 and the lead, and says who stays home and why, using real damage calcs. Battle notes cover Fake Out immunity, Prankster against Dark types and Armor Tail.
+- Set check flags real problems, such as Choice Specs with Protect, a nature that fights your speed plan, or rarely used moves. Each comes with a one-tap fix and what it costs.
+- Make spread: pick up to 3 goals (survive an attack, move before a Pokémon, KO a target) and it finds the cheapest stat points that meet them.
+- Start from a proven core: choose a style (Trick Room, Tailwind, Sun, Rain, Hyper offense, Balance) and see the pairs and trios that appear together in top tournament teams, with counts.
+- Meta shift notes: when live data moves, each team shows how its score changed, why, and the best fix.
+- Damage checks now count weather from abilities, Cloud Nine, weather speed abilities (Chlorophyll, Swift Swim, Sand Rush, Slush Rush) and Unburden.
+
 ## 0.42.0
 
 - Team score is now led by how the team does against the live meta: the top 20 threats and the top tournament teams. Flat checklist penalties such as "no weather" are gone. Top tournament teams score clearly higher than random teams.
