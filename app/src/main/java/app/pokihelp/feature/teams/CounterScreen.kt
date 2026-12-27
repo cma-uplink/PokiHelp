@@ -610,8 +610,10 @@ fun CounterContent(
         CounterSheet.ITEM, CounterSheet.ITEM_B -> if (build != null) {
             val b = sheet == CounterSheet.ITEM_B
             val pick: (String?) -> Unit = { id -> if (b) actions.onItemB(id) else edit { it.copy(item = id) }; sheet = null }
+            val held = if (b) state.itemB else build.item
+            val own = remember(data, build.speciesId) { build.speciesId?.let(data.speciesById::get)?.let { ownStones(data, it) }.orEmpty() }
             ItemSheet(
-                remember(data) { data.items.sortedBy { it.name } }, if (b) state.itemB else build.item, megaTypes, pick, { sheet = null }, data.notInChampionsItems,
+                remember(data, own, held) { itemsForSlot(data.items.sortedBy { it.name }, megaTypes.keys, own, held) }, held, megaTypes, pick, { sheet = null }, data.notInChampionsItems,
                 suggested = { UsageItems(state, megaTypes) { pick(it) } },
             )
         }

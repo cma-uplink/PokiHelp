@@ -143,7 +143,7 @@ private object CoachFixtures {
         val slot = 5
         val options = spreadGoals(brain, owner, slot)
         val chosen = listOf(SpreadGoal.Survive::class, SpreadGoal.Outspeed::class, SpreadGoal.Ko::class)
-            .mapNotNull { k -> options.firstOrNull { k.isInstance(it.goal) }?.goal }
+            .mapNotNull { k -> options.firstOrNull { k.isInstance(it.goal) && it.state == app.pokihelp.core.domain.brain.GoalState.REACH }?.goal }
         Spread(slot, options, chosen, makeSpread(brain, owner, slot, chosen))
     }
 

@@ -156,7 +156,7 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
         if (reason == null) PixelButton(
             "Meta set", { actions.onMetaSet(side) },
             style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle,
-            spokenText = "Fill the $who's top meta set" + (state.meta?.let { ", ${it.source}" } ?: ""),
+            spokenText = "Fill the $who's top meta set" + (state.meta?.let { ", ${it.sourceOf(side)}" } ?: ""),
         )
         PixelIconButton(PixelIcons.copy, "Showdown text for the $who", { menu = true }, boxed = false)
     }

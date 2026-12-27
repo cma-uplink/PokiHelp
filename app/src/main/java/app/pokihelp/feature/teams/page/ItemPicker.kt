@@ -26,6 +26,10 @@ import app.pokihelp.core.data.Item
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.feature.teams.MEGA_INFO
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -46,29 +50,43 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
 /**
- * The team editor's item picker (wave 4): the search, the current item pinned in its own block with a × to take it off
- * ([ChosenItem]; one undo step, as any change), then [FOR_THIS_SLOT] (every item players run on this Pokémon, by share), the
- * category groups (Choice, Berries, Boosts, Stones, Defensive, Utility) and what Champions lacks. Each row is the item's art, its
- * name and one line: its effect, or "Held by X · Move" when a teammate holds it (Item Clause: the caller confirms the move first,
- * [ItemMove]). A long press shows the whole effect. The share column says whose numbers they are under [FOR_THIS_SLOT]'s header
- * ("Share of its sets · live", A10); the source's credit ends the list, once (A4/A8). Search reads names, then descriptions.
- * [items] is the slot's own list, so only its own Mega Stones show.
+ * The team editor's item picker (wave 4): the search, one compact row of category chips ([ItemFilterRow]; nothing picked = every
+ * item), the current item pinned in its own block with a × to take it off ([ChosenItem]; one undo step, as any change), then the
+ * Pokémon's own Mega Stones, [FOR_THIS_SLOT] (every item players run on this Pokémon, by share; "Popular" by rank where there are only
+ * [popular] ids), the category sections ([itemSectionsFor]) and what Champions lacks. Search and the chip combine. Each row is the
+ * item's art, its name and one line: its effect, "Held by X · Move" when a teammate holds it (Item Clause: the caller confirms the
+ * move first, [ItemMove]), or, on a Mega Stone while [megaMate] is already a Mega, that line ([megaTakenLine]). A long press shows
+ * the whole effect. The share column says whose numbers they are under [FOR_THIS_SLOT]'s header ("Share of its sets · live", A10);
+ * the source's credit ends the list, once (A4/A8). Search reads names, then descriptions. [items] is the slot's own list, so only
+ * its own Mega Stones show.
  */
 @Composable
 internal fun SetItemSheet(
     items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, usage: SlotUsage?, held: (String) -> String?,
     notInChampions: Set<String>, stones: Set<String>, onPick: (String?) -> Unit, onDismiss: () -> Unit, suggested: @Composable ColumnScope.() -> Unit = {},
+    popular: List<String> = emptyList(), megaMate: String? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf<String?>(null) } // the row a long press opened to its whole effect
-    val sections = remember(items, query, usage, stones, notInChampions, current) {
-        if (query.isBlank()) itemSectionsFor(items, usage?.items.orEmpty(), stones, notInChampions, current).map { it.first as String? to it.second }
-        else listOf<Pair<String?, List<Item>>>(null to itemSearch(items, query, current))
+    var filter by rememberSaveable { mutableStateOf<ItemCategory?>(null) }
+    val ranked = usage?.items.orEmpty().isEmpty()
+    // Usage with shares, else the top items by rank (the calc): rank n weighs -n, so the order holds and no share is shown.
+    val top = remember(items, usage, popular) {
+        usage?.items?.takeIf { it.isNotEmpty() } ?: items.associateBy { it.id }.let { byId -> popular.mapNotNull(byId::get).mapIndexed { i, it -> it to -i.toDouble() } }
+    }
+    val popularIds = remember(top) { top.mapTo(HashSet()) { it.first.id } }
+    val chips = remember(items, stones, popularIds, notInChampions) { itemFilterChips(items.filter { it.id !in notInChampions }, stones, popularIds) }
+    val sections = remember(items, query, top, stones, notInChampions, current, filter) {
+        if (query.isBlank()) itemSectionsFor(items, top, stones, notInChampions, current, filter, if (ranked) POPULAR_SECTION else FOR_THIS_SLOT)
+            .map { it.first as String? to it.second }
+        else listOf<Pair<String?, List<Item>>>(null to itemSearch(items, query, current).filter { inItemCategory(it, filter, stones, popularIds) })
     }
     val share = remember(usage) { usage?.items.orEmpty().associate { it.first.id to it.second } }
     val chosen = remember(items, current) { current?.let { id -> items.firstOrNull { it.id == id } ?: Item(id, id, "") } }
     SetPickerSheet(
-        "Choose item", PickerControls(query, { query = it }, "Search ${items.size} items"), sections, { it.id }, noMatchText("item", false), onDismiss,
+        "Choose item", PickerControls(query, { query = it }, "Search ${items.size} items"), sections, { it.id }, noMatchText("item", filter != null), onDismiss,
+        onClearFilters = if (filter != null) { { filter = null } } else null,
+        filters = { if (chips.size > 1) ItemFilterRow(chips, filter) { filter = it } },
         top = suggested,
         note = { header ->
             if (usage != null && header == FOR_THIS_SLOT && sections.firstOrNull { it.first == header }?.second.orEmpty().any { it.id in share }) {
@@ -80,8 +98,24 @@ internal fun SetItemSheet(
     ) { item ->
         val available = item.id !in notInChampions
         val s = share[item.id]?.takeIf { available }
-        ItemRow(item, megaTypes[item.id], s, available, held(item.id), item.id == open, { onPick(item.id) }, { open = if (open == item.id) null else item.id })
+        val mega = megaMate?.takeIf { item.id in stones }
+        ItemRow(item, megaTypes[item.id], s, available, held(item.id), item.id == open, { onPick(item.id) }, { open = if (open == item.id) null else item.id }, mega)
     }
+}
+
+/** Row label for the category chips; TalkBack and the "+N ▾" pop-up use it as the title. */
+internal const val ITEM_FILTER_TITLE = "Item type"
+
+/**
+ * The item picker's one filter line (owner rule: no wasted space): the [chips] that fit, then "+N ▾" for the centred pop-up with all
+ * of them. One choice: a tap picks a category, a tap on the picked one clears it (no "All" chip: nothing picked is every item).
+ */
+@Composable
+internal fun ItemFilterRow(chips: List<ItemCategory>, picked: ItemCategory?, onPick: (ItemCategory?) -> Unit) = LabelGroup(pixel = false) {
+    CompactFilterRow(
+        null, chips.map { c -> FilterOption(c.label, c == picked, { onPick(if (c == picked) null else c) }) },
+        single = true, title = ITEM_FILTER_TITLE,
+    )
 }
 
 /**
@@ -92,12 +126,13 @@ internal fun SetItemSheet(
 @Composable
 internal fun ItemRow(
     item: Item, megaTypes: List<String>?, share: Double?, available: Boolean, mate: String?, open: Boolean, onPick: () -> Unit, onOpen: () -> Unit,
+    megaMate: String? = null,
 ) {
     val t = MaterialTheme.pokiType
     PickRow(
         false, onPick, enabled = available, minHeight = 56.dp,
         modifier = if (item.desc.isNotEmpty()) Modifier.longPressAction(if (open) HIDE_EFFECT else SHOW_EFFECT, onOpen) else Modifier,
-        spoken = itemRowSpoken(item, share, available, mate),
+        spoken = itemRowSpoken(item, share, available, mate, megaMate),
         leading = { ItemTile(item.id, megaTypes, Modifier.alpha(if (available) 1f else 0.4f)) },
         trailing = share?.let { s -> { Text("${sharePercent(s)}%", style = t.numberMid, color = valueInk(onSelection = false), maxLines = 1, softWrap = false) } },
     ) { muted ->
@@ -105,6 +140,7 @@ internal fun ItemRow(
         when {
             !available -> NotInChampionsNote(muted)
             mate != null -> HeldByLine(mate, muted)
+            megaMate != null -> MegaTakenLine(megaMate)
             !open && item.desc.isNotEmpty() -> FitText(item.desc, t.body, color = muted)
         }
         if (open && available && item.desc.isNotEmpty()) Text(item.desc, style = t.body, color = muted)
@@ -115,12 +151,16 @@ internal fun ItemRow(
 internal const val SHOW_EFFECT = "Show the whole effect"
 internal const val HIDE_EFFECT = "Hide the whole effect"
 
-/** An item row read aloud, one sentence: "Life Orb, 63% of its sets, held by Incineroar, choosing it moves it to this Pokémon (Item Clause): <effect>". */
-internal fun itemRowSpoken(item: Item, share: Double?, available: Boolean, mate: String?): String = buildString {
+/**
+ * An item row read aloud, one sentence: "Life Orb, 63% of its sets, held by Incineroar, choosing it moves it to this Pokémon (Item
+ * Clause): <effect>". A Mega Stone while [megaMate] is a Mega says so, and that only one can Mega Evolve per battle.
+ */
+internal fun itemRowSpoken(item: Item, share: Double?, available: Boolean, mate: String?, megaMate: String? = null): String = buildString {
     append(item.name)
     if (!available) append(", not in Champions yet")
     share?.let { append(", ${sharePercent(it)}% of its sets") }
     if (mate != null) append(", held by $mate, choosing it moves it to this Pokémon (Item Clause)")
+    else if (megaMate != null) append(", the team already has a Mega: $megaMate. $MEGA_INFO")
     if (item.desc.isNotEmpty()) append(": ").append(item.desc)
 }
 
@@ -161,6 +201,19 @@ internal fun HeldByLine(mate: String, muted: Color = MaterialTheme.colorScheme.o
     )
 }
 
+/**
+ * The amber "!" and [megaTakenLine] on a Mega Stone's row while a teammate is already a Mega: legal, but only one can Mega Evolve per
+ * battle ([MEGA_INFO], said with it).
+ */
+@Composable
+internal fun MegaTakenLine(mate: String) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    ToneGlyph(StatusTone.WARN)
+    FitText(megaTakenLine(mate), MaterialTheme.pokiType.body, Modifier.weight(1f, fill = false))
+}
+
+/** The line on a Mega Stone's row while [mate] is already the team's Mega. */
+internal fun megaTakenLine(mate: String) = "Team already has a Mega: $mate"
+
 /** The line on a row whose item a teammate holds (Item Clause allows one of each). */
 internal fun heldByLine(mate: String) = "Held by $mate"
 
@@ -189,6 +242,7 @@ internal fun ItemPickerPreview(dark: Boolean) = PickerDialogPreview("Choose item
             PickerControls("", {}, "Search ${all.size} items"), sections, { it.id }, "No item matches",
             note = { h -> if (h == FOR_THIS_SLOT) ShareCaption(shareLabel(true, ""), Modifier.padding(bottom = 4.dp)) },
             pinned = { byId["lifeorb"]?.let { ChosenItem(it, null, 0.63, {}, Modifier.padding(top = 4.dp, bottom = 8.dp)) } },
+            filters = { ItemFilterRow(itemFilterChips(all, emptySet(), share.keys), null) {} },
         ) { item ->
             ItemRow(item, null, share[item.id], true, if (item.id == "sitrusberry") "Incineroar" else null, false, {}, {})
         }

@@ -6,7 +6,6 @@ import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.displayName
@@ -17,35 +16,11 @@ import app.pokihelp.core.domain.brain.SLOW_BASE_SPEED
 import app.pokihelp.core.domain.brain.SlotRole
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.statsAt50
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.filterByName
 import app.pokihelp.feature.teams.natureGroups
 import app.pokihelp.feature.teams.natureHint
 import app.pokihelp.feature.teams.statName
-
-internal enum class ItemGroup(val label: String) {
-    CHOICE("Choice"), BERRIES("Berries"), BOOSTS("Boosts"), STONES("Stones"), DEFENSIVE("Defensive"), UTILITY("Utility"),
-}
-
-/** Items that raise damage. */
-internal val BOOST_ITEMS: Set<String> = ItemIcons.BOOSTER_IDS + setOf(
-    "lifeorb", "expertbelt", "muscleband", "wiseglasses", "normalgem", "metronome", "scopelens", "widelens", "zoomlens", "lightball", "leek",
-    "weaknesspolicy", "kingsrock",
-)
-
-/** Items that help a Pokémon take or avoid hits. */
-internal val DEFENSIVE_ITEMS = setOf(
-    "assaultvest", "focussash", "focusband", "rockyhelmet", "leftovers", "airballoon", "brightpowder", "electricseed", "grassyseed",
-    "mistyseed", "psychicseed", "shellbell",
-)
-
-internal fun itemGroup(item: Item, stones: Set<String>): ItemGroup = when {
-    item.id.startsWith("choice") -> ItemGroup.CHOICE
-    item.id.endsWith("berry") -> ItemGroup.BERRIES
-    item.id in stones -> ItemGroup.STONES
-    item.id in BOOST_ITEMS -> ItemGroup.BOOSTS
-    item.id in DEFENSIVE_ITEMS -> ItemGroup.DEFENSIVE
-    else -> ItemGroup.UTILITY
-}
 
 /** The group at the top of every slot picker (B29): what players run on this Pokémon, by share. */
 internal const val FOR_THIS_SLOT = "For this slot"
@@ -58,20 +33,27 @@ internal const val PINNED_TOP = 3
 internal const val NATURES_FOR_SLOT = 4
 
 /**
- * The item list's sections (wave 4): [FOR_THIS_SLOT] (every item players run on this Pokémon, by share), each category group, then
- * what Champions lacks. The [current] item is left out: it is pinned over the list with its × ([ChosenItem]). Every item shows
- * once; empty sections are left out.
+ * The item list's sections (wave 4; filters, 0.44): the Pokémon's own Mega Stones first ([ItemCategory.MEGA_STONE]; [items] holds only
+ * its own), then [topHeader] (every item players run on this Pokémon, by share or rank), each category section ([itemCategory]), then
+ * what Champions lacks. The [current] item is left out: it is pinned over the list with its × ([ChosenItem]). Every item shows once;
+ * [filter] keeps the items under that chip ([inItemCategory]) in their sections; empty sections are left out.
  */
 internal fun itemSectionsFor(
     items: List<Item>, top: List<Pair<Item, Double>>, stones: Set<String>, notInChampions: Set<String>, current: String? = null,
+    filter: ItemCategory? = null, topHeader: String = FOR_THIS_SLOT,
 ): List<Pair<String, List<Item>>> {
     val byId = items.associateBy { it.id }
+    val open = items.filter { it.id !in notInChampions && it.id != current }
+    val own = open.filter { it.id in stones }
     val used = top.sortedByDescending { it.second }.map { it.first }
-        .filter { it.id in byId && it.id !in notInChampions && it.id != current }.distinctBy { it.id }
-    val listed = used.mapTo(HashSet()) { it.id }
-    val rest = items.filter { it.id !in listed && it.id !in notInChampions && it.id != current }
-    val groups = ItemGroup.entries.map { g -> g.label to rest.filter { itemGroup(it, stones) == g } }
-    return (listOf(FOR_THIS_SLOT to used) + groups + (NOT_IN_CHAMPIONS to items.filter { it.id in notInChampions && it.id != current }))
+        .filter { it.id in byId && it.id !in notInChampions && it.id != current && it.id !in stones }.distinctBy { it.id }
+    val listed = (own + used).mapTo(HashSet()) { it.id }
+    val rest = open.filter { it.id !in listed }
+    val groups = ItemCategory.entries.filter { it != ItemCategory.POPULAR && it != ItemCategory.MEGA_STONE }
+        .map { g -> g.label to rest.filter { itemCategory(it.id, stones) == g } }
+    val popular = top.mapTo(HashSet()) { it.first.id }
+    return (listOf(ItemCategory.MEGA_STONE.label to own, topHeader to used) + groups + (NOT_IN_CHAMPIONS to items.filter { it.id in notInChampions && it.id != current }))
+        .map { (h, l) -> h to l.filter { inItemCategory(it, filter, stones, popular) } }
         .filter { it.second.isNotEmpty() }
 }
 
@@ -148,6 +130,10 @@ internal fun unusedAttackStat(moves: List<app.pokihelp.core.data.Move>): Stat? {
         else -> null
     }
 }
+
+/** The display name of the first other slot that battles as a Mega (one can Mega Evolve per battle), or null. */
+internal fun megaTeammate(data: GameData, slots: List<TeamSlot>, index: Int): String? =
+    slots.withIndex().firstOrNull { (i, s) -> i != index && s.speciesId != null && battleSpecies(data, s)?.isMega == true }?.let { (_, s) -> displayName(data, s.speciesId!!) }
 
 /** The display name of the first other slot that holds [itemId] (the Item Clause), or null. */
 internal fun heldBy(itemId: String, slots: List<TeamSlot>, index: Int, data: GameData): String? =

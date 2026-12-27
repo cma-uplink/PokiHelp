@@ -42,7 +42,7 @@ class SlotEditorWaveTest {
     // Wave 4: the held item is pinned over the list (with its ×), so the top group is every used item by share, without it.
     @Test fun itemPickerTopGroupIsEveryUsedItemByShare() {
         val used = listOf("sitrusberry" to 0.5, "chopleberry" to 0.2, "lifeorb" to 0.1, "assaultvest" to 0.08, "leftovers" to 0.05).map { i(it.first) to it.second }
-        val s = itemSectionsFor(data.items, used, stones, emptySet(), current = "choicescarf")
+        val s = itemSectionsFor(data.items.filter { it.id !in stones }, used, stones, emptySet(), current = "choicescarf")
         assertEquals(FOR_THIS_SLOT to listOf(i("sitrusberry"), i("chopleberry"), i("lifeorb"), i("assaultvest"), i("leftovers")), s[0])
         // Every item once, and the held one in no group.
         val all = s.flatMap { it.second.map { x -> x.id } }
@@ -52,7 +52,7 @@ class SlotEditorWaveTest {
 
     @Test fun theHeldItemIsNotListedTwice() {
         val used = listOf("sitrusberry" to 0.5, "chopleberry" to 0.2).map { i(it.first) to it.second }
-        val s = itemSectionsFor(data.items, used, stones, emptySet(), current = "sitrusberry")
+        val s = itemSectionsFor(data.items.filter { it.id !in stones }, used, stones, emptySet(), current = "sitrusberry")
         assertEquals(listOf(i("chopleberry")), s.first().second)
     }
 

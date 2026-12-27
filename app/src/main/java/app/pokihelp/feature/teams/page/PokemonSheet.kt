@@ -456,7 +456,7 @@ internal fun ColumnScope.PokemonSheetContent(
         // Where this Speed sits in the meta, and the SP to survive the most used threat that KOs it now ("Apply" is one undo step).
         if (own && data != null) SlotHintLines(data, state.team.slots, index, doubles, used?.second) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)) }
         // Coach item 4: up to 3 goals (survive, Speed under the team's mode, KO) and the cheapest legal spread that meets them.
-        if (own && data != null) MakeSpreadButton(brain, state.team.slots, index) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)); fire(Feedback.Success) }
+        if (own && data != null) MakeSpreadButton(brain, state.team.slots, index, { next -> actions.onApplySlot(index, next); fire(Feedback.Success) }) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)); fire(Feedback.Success) }
     }
     if (tipsShown && !tipsOnTop) tipsCard(data!!, state, actions, pageCredit)
     // One footer for where the numbers come from, once on the page. Live numbers: their credit in full, with the link to their site;
@@ -482,6 +482,7 @@ internal fun ColumnScope.PokemonSheetContent(
             suggested = {
                 if (EDITOR_BRAIN_READY) SuggestedItems(data, state, index, skip = usage?.items.orEmpty().mapTo(HashSet()) { it.first.id }, showSource = usage?.items.isNullOrEmpty()) { pickItem(it, close) }
             },
+            megaMate = if (own) megaTeammate(data, state.team.slots, index) else null,
         ) else ItemSheet(
             itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
         )

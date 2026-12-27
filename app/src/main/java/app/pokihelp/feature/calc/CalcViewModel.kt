@@ -108,6 +108,13 @@ interface CalcActions {
 
     /** The last answer of [compare], to show while a new one is worked out (back from Reverse or Saved), so nothing jumps. */
     fun lastCompare(inputs: CalcInputs): CompareView? = null
+
+    /** The Max damage card for [inputs]; computed off the main thread. Null in previews. */
+    suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? = null
+    /** Use on a Max damage or Optimize vs meta build: its species (a base form's Mega), nature, SP and item on the attacker. */
+    fun onApplyDamageBuild(build: DamageBuild) {}
+    /** Optimize vs meta for [inputs] against the top [n]; [progress] gets 0..1. Null without usage data, and in previews. */
+    suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit): VsMetaView? = null
 }
 
 private const val SAVE_DEBOUNCE_MS = 500L
@@ -146,7 +153,7 @@ class CalcViewModel(
     private val updateCalcHistory: suspend ((String?) -> String?) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
-    /** MetaRepository.bestUsageFlow for the top 50: live sets once all are held, else the Smogon file. */
+    /** MetaRepository.speedUsageFlow for the top 50: live as soon as the ladder's ranks are shown, else the Smogon file. */
     usage: Flow<BestUsagePair?> = flowOf(null),
     /** MetaRepository.loadLiveSets for the top 50: asked once per format while the calc is open ([onScreen]), never in the background. */
     private val loadSets: suspend (doubles: Boolean) -> Unit = {},
@@ -239,9 +246,9 @@ class CalcViewModel(
         if (side == CalcSide.ATTACKER && species !in attackers) return
         // Its meta set, as the Meta set button fills it: the old build (Life Orb, its SP) would make the result meaningless.
         edit { i ->
-            val format = best?.of(i.field.doubles)?.format
-            if (side == CalcSide.ATTACKER) i.copy(attacker = newSpeciesSide(data, i.attacker, species, format))
-            else i.copy(defender = newSpeciesSide(data, i.defender, species, format))
+            val b = best?.of(i.field.doubles)
+            if (side == CalcSide.ATTACKER) i.copy(attacker = newSpeciesSide(data, i.attacker, species, b))
+            else i.copy(defender = newSpeciesSide(data, i.defender, species, b))
         }
         edit { withSetter(it, data, side) }
     }
@@ -273,9 +280,19 @@ class CalcViewModel(
     override fun onSp(side: CalcSide, stat: Stat, value: Int) =
         editSide(side) { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
+    /**
+     * Owner, 0.43: its own Mega Stone makes the Pokémon its Mega; any other item, or none, on a Mega makes it the base form again
+     * ([withItem]). Another Pokémon's stone, an unknown item or a form the side can't use is ignored. A new form's ability may set
+     * the weather or terrain (Mega Charizard Y's Drought), as on a species change.
+     */
     override fun onItem(side: CalcSide, id: String?) {
-        if (!isCalcItem(data, id)) return
-        editSide(side) { s -> if (data.speciesById[s.speciesId]?.isMega == true) s else s.copy(item = id) }
+        val inputs = _state.value?.inputs ?: return
+        val current = if (side == CalcSide.ATTACKER) inputs.attacker else inputs.defender
+        val next = withItem(data, current, id) ?: return
+        val form = data.speciesById[next.speciesId] ?: return
+        if (if (side == CalcSide.ATTACKER) form !in attackers else form !in roster) return
+        editSide(side) { next }
+        if (next.speciesId != current.speciesId) edit { withSetter(it, data, side) }
     }
 
     /** Any ability can be tried; one Champions lacks is flagged on the result card. Picking Intimidate switches it on. */
@@ -300,11 +317,10 @@ class CalcViewModel(
         val i = _state.value?.inputs ?: return
         // Worked out for the side as it is now, as buildState does: the card's own set may still be the last Pokémon's.
         val b = best?.of(i.field.doubles) ?: return
-        val format = b.format ?: return
-        val set = metaSet(data, format, if (side == CalcSide.ATTACKER) i.attacker else i.defender) ?: return
-        editSide(side) { set }
+        val set = sourcedMetaSet(data, b, if (side == CalcSide.ATTACKER) i.attacker else i.defender) ?: return
+        editSide(side) { set.side }
         edit { withSetter(it, data, side) }
-        _messages.trySend("Meta set filled · ${metaSourceText(b)}")
+        _messages.trySend("Meta set filled · ${metaSourceText(set.from)}") // names Smogon when its live set isn't held yet
     }
 
     /** The attacker's 2–5 hit range from its move now (null for other moves), as buildState works it out. */
@@ -341,7 +357,7 @@ class CalcViewModel(
         edit { i ->
             val side = species?.let { sp ->
                 val blank = withSpecies(Side(sp.id, Nature.SERIOUS, Stats.ZERO, null, null), sp, data)
-                best?.of(i.field.doubles)?.format?.let { metaSet(data, it, blank) } ?: blank
+                sourcedMetaSet(data, best?.of(i.field.doubles), blank)?.side ?: blank
             }
             if (role == Partner.FOE2) i.copy(foe2 = side) else i.copy(ally = side)
         }
@@ -378,6 +394,28 @@ class CalcViewModel(
 
     override suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult =
         withContext(work) { reverseCalc(data, inputs, goal, hits) { ensureActive() } } // a newer input cancels this search
+
+    override suspend fun maxDamage(inputs: CalcInputs): MaxDamageView? =
+        withContext(work) { runCatching { maxDamageView(data, inputs) { ensureActive() } }.onFailure { if (it is CancellationException) throw it }.getOrNull() }
+
+    override suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit): VsMetaView? {
+        val usage = best?.of(inputs.field.doubles) // read on the main thread, where it changes
+        return withContext(work) { vsMetaView(data, inputs, usage, n, { ensureActive() }, progress) }
+    }
+
+    override fun onApplyDamageBuild(build: DamageBuild) {
+        val r = data.rules
+        val species = data.speciesById[build.speciesId] ?: return
+        if (Stat.entries.any { build.sp[it] !in 0..r.maxSpPerStat } || build.sp.total > r.maxSpTotal || build.nature !in app.pokihelp.core.domain.CHAMPIONS_NATURES) return
+        editSide(CalcSide.ATTACKER) { s ->
+            val now = data.speciesById[s.speciesId] ?: return@editSide s
+            // A Mega holds its own stone; a base form may become its own Mega, never another species.
+            val ok = build.speciesId == s.speciesId || species.isMega && app.pokihelp.feature.teams.megaTeamForm(data, species) == now.id
+            if (!ok) return@editSide s
+            val item = if (species.isMega) species.megaItem else build.item?.takeIf { isCalcItem(data, it) }
+            s.copy(speciesId = build.speciesId, nature = build.nature, sp = build.sp, item = item, ability = if (build.speciesId != s.speciesId) null else s.ability)
+        }
+    }
 
     override fun onApplyBuild(side: CalcSide, plan: SpPlan) {
         val r = data.rules

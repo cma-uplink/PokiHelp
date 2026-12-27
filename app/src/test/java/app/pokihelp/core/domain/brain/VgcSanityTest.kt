@@ -365,7 +365,7 @@ class VgcSanityTest {
             val goals = spreadGoals(brain, team, i)
             if (goals.isEmpty()) continue
             val picks = listOf(
-                TeamCoachTest.SpreadKinds.mapNotNull { k -> goals.firstOrNull { k.isInstance(it.goal) }?.goal },
+                TeamCoachTest.SpreadKinds.mapNotNull { k -> goals.firstOrNull { k.isInstance(it.goal) && it.state == app.pokihelp.core.domain.brain.GoalState.REACH }?.goal },
                 goals.take(3).map { it.goal },
             )
             for (pick in picks) {

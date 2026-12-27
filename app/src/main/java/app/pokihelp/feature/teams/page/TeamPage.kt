@@ -353,7 +353,7 @@ private fun OpenTab(
         // Damage for another pair keeps its two rows (the new pick already shows) and waits with skeletons below them.
         analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonCard(lines = 3) }
         else -> when (tab) {
-            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
+            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab, choices)
             TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, nav.onOpenWeakness)
             TeamTab.OFFENSE -> {
                 val brain = analysis.input.brain
