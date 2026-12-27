@@ -334,6 +334,8 @@ internal fun ColumnScope.PokemonSheetContent(
             }
         }) { proposal = null }
     }
+    // Coach item 3: what is wrong with this set, with a one-tap fix and its cost; nothing when nothing is (no noise).
+    if (own && data != null) SetCheckCard(brain, state.team.slots, index) { fixed -> actions.onApplySlot(index, fixed); fire(Feedback.Success) }
     // B28: the tips come up here, under the header, once there is a tip; until then (and with none) they stay at the bottom.
     // One card, moved whole: it keeps its state and its brain work when it changes place.
     var tipsOnTop by rememberSaveable(index) { mutableStateOf(false) }
@@ -453,6 +455,8 @@ internal fun ColumnScope.PokemonSheetContent(
         }
         // Where this Speed sits in the meta, and the SP to survive the most used threat that KOs it now ("Apply" is one undo step).
         if (own && data != null) SlotHintLines(data, state.team.slots, index, doubles, used?.second) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)) }
+        // Coach item 4: up to 3 goals (survive, Speed under the team's mode, KO) and the cheapest legal spread that meets them.
+        if (own && data != null) MakeSpreadButton(brain, state.team.slots, index) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)); fire(Feedback.Success) }
     }
     if (tipsShown && !tipsOnTop) tipsCard(data!!, state, actions, pageCredit)
     // One footer for where the numbers come from, once on the page. Live numbers: their credit in full, with the link to their site;

@@ -11,9 +11,9 @@ data class ShiftSnapshot(val key: String, val day: String, val total: Double, va
 
 /**
  * A meta shift note: the score moved by [delta] since [since] (the earlier data day) because of [cause] ("Sneasler rose to #2 (was #6):
- * it beats 4 of your 6"); [threatId] is the species behind it, for the fix.
+ * it beats 4 of your 6"); [threatId] and [threatName] are the species behind it, for the fix.
  */
-data class ShiftNote(val delta: Double, val since: String, val cause: String, val threatId: String)
+data class ShiftNote(val delta: Double, val since: String, val cause: String, val threatId: String, val threatName: String = "")
 
 /** A score move under this is noise: no note. */
 const val SHIFT_MIN = 1.0
@@ -62,7 +62,7 @@ fun metaShiftNote(b: DefaultTeamBrain, team: List<TeamSlot>, prev: ShiftSnapshot
         val (k, r, was) = top
         val name = b.threats[k].name
         val move = if (was == null) "entered the top ${b.threats.size} at #$r" else "rose to #$r (was #$was)"
-        return ShiftNote(delta, prev.day, "$name $move: it beats $beat of your $n", b.threats[k].id)
+        return ShiftNote(delta, prev.day, "$name $move: it beats $beat of your $n", b.threats[k].id, name)
     }
     // A gain: a threat from before that fell out of the top or fell furthest; its duels are read from the brain's own member facts.
     val fallers = prev.ranks.entries.mapNotNull { (id, was) ->
@@ -75,7 +75,7 @@ fun metaShiftNote(b: DefaultTeamBrain, team: List<TeamSlot>, prev: ShiftSnapshot
     val (top, beat) = fallers.firstOrNull() ?: return null
     val (foe, r, was) = top
     val move = if (r == null) "left the top ${b.threats.size} (was #$was)" else "fell to #$r (was #$was)"
-    return ShiftNote(delta, prev.day, "${foe.name} $move: it beats $beat of your $n", foe.id)
+    return ShiftNote(delta, prev.day, "${foe.name} $move: it beats $beat of your $n", foe.id, foe.name)
 }
 
 /** "−3.1 since 22 Dec" / "+1.4 since 22 Dec": the note's head; [dayText] formats the day. */
@@ -117,7 +117,9 @@ fun recordShift(lines: List<String>, teamId: String, now: ShiftSnapshot): Pair<L
 fun shiftFix(b: TeamBrain, team: List<TeamSlot>, note: ShiftNote, budgetMs: Long = SHIFT_FIX_MS, checkCancel: () -> Unit = {}): Change? {
     if (note.delta >= 0) return null
     val name = (b as? DefaultTeamBrain)?.let { db -> db.threats.firstOrNull { it.id == note.threatId }?.name }
-    val changes = improveTeam(b, team, emptySet(), null, budgetMs, checkCancel).changes
+    // Its changes first; with none, its options that still raise the score (scored against the team as it is).
+    val r = improveTeam(b, team, emptySet(), null, budgetMs, checkCancel)
+    val changes = r.changes.ifEmpty { r.options.filter { it.gain > 0.0 } }
     return changes.firstOrNull { c -> name != null && name in c.reason } ?: changes.firstOrNull()
 }
 

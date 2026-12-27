@@ -44,6 +44,9 @@ import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Change
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.setFixChange
+import app.pokihelp.core.domain.brain.teamSetCheck
 import app.pokihelp.core.domain.brain.IMPROVE_BUDGET_MS
 import app.pokihelp.core.domain.brain.Improvement
 import app.pokihelp.core.domain.brain.Reason
@@ -84,7 +87,7 @@ internal fun improveHeadline(before: Double, after: Double): String {
 }
 
 /** "Slot 4: Regigigas → Incineroar", "Arcanine: Life Orb → Sitrus Berry". */
-internal fun changeLine(c: Change): String = "${c.who}: ${c.from} → ${c.to}"
+internal fun changeLine(c: Change): String = if (c.from == SET_CHECK) "${c.who}: ${c.to}" else "${c.who}: ${c.from} → ${c.to}"
 
 /**
  * The species a "Built around" team was built around (the name Build around saves, [builtAroundName]): the team species of the
@@ -122,7 +125,13 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
     val ui by produceState<ImproveUi>(ImproveUi.Working, brain, slots, anchor, runs) {
         value = ImproveUi.Working
         value = try {
-            ImproveUi.Done(withContext(Dispatchers.Default) { improveTeam(brain, slots, emptySet(), anchor, IMPROVE_BUDGET_MS) { ensureActive() } })
+            ImproveUi.Done(withContext(Dispatchers.Default) {
+                val r = improveTeam(brain, slots, emptySet(), anchor, IMPROVE_BUDGET_MS) { ensureActive() }
+                // Coach item 3: each member's set check fixes, as unticked rows of their own.
+                val b = brain as? DefaultTeamBrain
+                val fixes = if (b == null) emptyList() else runCatching { teamSetCheck(b, slots).mapNotNull { setFixChange(b, slots, it) } }.getOrDefault(emptyList())
+                r.copy(setFixes = fixes)
+            })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -132,12 +141,13 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
     val result = (ui as? ImproveUi.Done)?.result
     var off by remember(result) { mutableStateOf(emptySet<Int>()) } // the change rows the user unticked
     var on by remember(result) { mutableStateOf(emptySet<Int>()) } // the option rows the user ticked
-    val chosen = remember(result, off, on) { result?.let { chosenChanges(it, off, on) }.orEmpty() }
+    var fixOn by remember(result) { mutableStateOf(emptySet<Int>()) } // the set check fixes the user ticked
+    val chosen = remember(result, off, on, fixOn) { result?.let { chosenChanges(it, off, on, fixOn) }.orEmpty() }
     val next = remember(slots, chosen) { applyChanges(slots, chosen) }
     val after by produceState(result?.after, result, chosen) {
         value = when {
             result == null -> null
-            on.isEmpty() && chosen.size == result.changes.size -> result.after
+            on.isEmpty() && fixOn.isEmpty() && chosen.size == result.changes.size -> result.after
             chosen.isEmpty() -> result.before
             else -> withContext(Dispatchers.Default) { brain.score(next).total }
         }
@@ -160,6 +170,7 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
                     onChange = { i, tick -> off = if (tick) off - i else off + i },
                     onOption = { i, tick -> on = if (tick) on + i else on - i },
                     onApply = { onApply(next) }, onAgain = { runs++ },
+                    fixOn = fixOn, onFix = { i, tick -> fixOn = if (tick) fixOn + i else fixOn - i },
                 )
             }
             Text(source, style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -167,9 +178,9 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
     }
 }
 
-/** The ticked rows: every change not in [off], then every option in [on]. */
-internal fun chosenChanges(result: Improvement, off: Set<Int>, on: Set<Int>): List<Change> =
-    result.changes.filterIndexed { i, _ -> i !in off } + result.options.filterIndexed { i, _ -> i in on }
+/** The ticked rows: every change not in [off], then every option in [on], then every set check fix in [fixOn]. */
+internal fun chosenChanges(result: Improvement, off: Set<Int>, on: Set<Int>, fixOn: Set<Int> = emptySet()): List<Change> =
+    result.changes.filterIndexed { i, _ -> i !in off } + result.options.filterIndexed { i, _ -> i in on } + result.setFixes.filterIndexed { i, _ -> i in fixOn }
 
 /**
  * What Improve team found, compact (owner rule 2026-12-26): the headline, one row per change (ticked) with its gain and reason, the
@@ -180,15 +191,16 @@ internal fun chosenChanges(result: Improvement, off: Set<Int>, on: Set<Int>): Li
 internal fun ImproveBody(
     result: Improvement, off: Set<Int>, on: Set<Int>, after: Double, clash: String?,
     onChange: (Int, Boolean) -> Unit, onOption: (Int, Boolean) -> Unit, onApply: () -> Unit, onAgain: () -> Unit,
+    fixOn: Set<Int> = emptySet(), onFix: (Int, Boolean) -> Unit = { _, _ -> },
 ) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val held = heldBackLine(result.heldBack, result.changes.isEmpty())
-    if (result.changes.isEmpty() && result.options.isEmpty() && held == null) {
+    if (result.changes.isEmpty() && result.options.isEmpty() && result.setFixes.isEmpty() && held == null) {
         Text(IMPROVE_NOTHING, style = t.body)
     } else {
-        val chosen = result.changes.size - off.size + on.size
-        Text(improveTitle(result, after, on.isNotEmpty()), style = t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val chosen = result.changes.size - off.size + on.size + fixOn.size
+        Text(improveTitle(result, after, on.isNotEmpty() || fixOn.isNotEmpty()), style = t.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         result.plan?.let { Text(it, style = t.caption, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         result.verdict?.let { Text(it, style = t.body, maxLines = 4, overflow = TextOverflow.Ellipsis) }
         result.changes.forEachIndexed { i, c -> ChangeRow(c, i !in off, reasonLines = 3) { tick -> onChange(i, tick) } }
@@ -196,6 +208,10 @@ internal fun ImproveBody(
         if (result.options.isNotEmpty()) {
             Text(IMPROVE_OPTIONS, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             result.options.forEachIndexed { i, c -> ChangeRow(c, i in on, reasonLines = 3) { tick -> onOption(i, tick) } }
+        }
+        if (result.setFixes.isNotEmpty()) {
+            Text(SET_CHECK, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            result.setFixes.forEachIndexed { i, c -> ChangeRow(c, i in fixOn, reasonLines = 2) { tick -> onFix(i, tick) } }
         }
         clash?.let { ReasonLine(Reason("improve:clash", it, tone = Tone.WARN), oneLine = true) }
         PixelButton(
@@ -224,7 +240,8 @@ private fun ChangeRow(change: Change, checked: Boolean, reasonLines: Int, onTogg
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(changeLine(change), Modifier.weight(1f), style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                DeltaText(change.gain)
+                // A set fix moves no score part (its case is the flag and its duel): no "0.0" beside it.
+                if (change.from != SET_CHECK) DeltaText(change.gain)
             }
             // One fact per line (a duel won, then its cost), each up to [reasonLines] lines, so no line loses its key part.
             change.reason.lines().forEach { Text(it, style = t.body, color = c.onSurfaceVariant, maxLines = reasonLines, overflow = TextOverflow.Ellipsis) }

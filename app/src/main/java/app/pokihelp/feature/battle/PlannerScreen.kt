@@ -293,6 +293,7 @@ private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
         if (view.back.isNotEmpty()) {
             SubHeading("In the back")
             Text(names(data, mine, view.back), style = MaterialTheme.pokiType.body)
+            ReasonList(view.backReasons, max = 1)
         }
         if (view.leave.isNotEmpty()) {
             SubHeading("Leave at home")
