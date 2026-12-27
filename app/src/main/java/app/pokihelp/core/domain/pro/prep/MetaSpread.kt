@@ -168,8 +168,8 @@ private class Offense(val need1: Array<Array<IntArray>>, val need2: Array<Array<
 /** A bulk split of HP, Def and Sp. Def points (top level, not local: lint's type checks blow up on local classes in generics). */
 private class Bulk(val hp: Int, val def: Int, val spd: Int)
 
-/** One spread's counts against the foes; [races]: KO races won, [firsts]: foes it moves before. */
-private class Score(val ohko: Int, val two: Int, val n1: Int, val n2: Int, val n3: Int, val races: Int, val firsts: Int) {
+/** One spread's counts against the foes; [races]: KO races won, [firsts]: foes it moves before, [firstSet]: which ones (bit per foe). */
+private class Score(val ohko: Int, val two: Int, val n1: Int, val n2: Int, val n3: Int, val races: Int, val firsts: Int, val firstSet: Long) {
     val beaten get() = ohko + two
 }
 
@@ -450,7 +450,7 @@ fun optimizeVsMeta(
         val defE = effect(nature, Stat.DEF)
         val spdE = effect(nature, Stat.SPD)
         val hp = hpOf(sp.hp)
-        var o = 0; var t2 = 0; var a = 0; var b = 0; var cc = 0; var races = 0; var firsts = 0
+        var o = 0; var t2 = 0; var a = 0; var b = 0; var cc = 0; var races = 0; var firsts = 0; var firstSet = 0L
         val raw = statsAt50(base, Stats.ZERO.with(Stat.SPE, sp.spe), nature, per).spe
         for (fi in 0 until n) {
             val (mt, mp) = myTier(off, fi, nature, sp)
@@ -461,10 +461,10 @@ fun optimizeVsMeta(
             if (tt >= 4) cc++
             val order = duelOrder(mp, foes[fi].priority, speedFrom(raw, item, fi), foes[fi].speed, tr)
             val first = order == Order.FIRST
-            if (first) firsts++
+            if (first) { firsts++; if (fi < 64) firstSet = firstSet or (1L shl fi) }
             if (mt <= 2 && (mt < tt || mt == tt && first)) races++
         }
-        return Score(o, t2, a, b, cc, races, firsts)
+        return Score(o, t2, a, b, cc, races, firsts, firstSet)
     }
     fun key(role: SpreadRole, sc: Score): List<Int> = when (role) {
         // A KO only counts if it lands: KO races (fewer hits, or the same hits and moving first) lead, raw KOs break ties.
@@ -505,6 +505,9 @@ fun optimizeVsMeta(
         if (role == SpreadRole.OFFENSE && primary != null && c.sp[primary] < minOf(per, total - c.sp.spe - fixed)) return
         // Outside Trick Room an attacker keeps the Speed it has: speed control, ties and creep matter in ways one-on-one counts miss.
         if (!tr && (role == SpreadRole.OFFENSE || role == SpreadRole.BALANCED) && statsAt50(base, Stats.ZERO.with(Stat.SPE, c.sp.spe), c.nature, per).spe < nowSpeed) return
+        // Outside Trick Room no role gives up a foe it moves before now (a fast Pokémon kept slow for bulk loses its job);
+        // Speed past the last of them may go to bulk.
+        if (!tr && c.score.firstSet and nowScore.firstSet != nowScore.firstSet) return
         val cur = best[role]
         val k = cmpKeys(key(role, c.score), cur?.let { key(role, it.score) } ?: List(5) { -1 })
         if (cur == null || k > 0 || k == 0 && prefer(role, c, cur) > 0) best[role] = c
@@ -547,10 +550,11 @@ fun optimizeVsMeta(
         val spdE = effect(nature, Stat.SPD)
         // The points that keep its current Speed with this nature, for the attacking roles (they never get slower outside Trick Room).
         val keepSpe = firstTrue(0, per) { statsAt50(base, Stats.ZERO.with(Stat.SPE, it), nature, per).spe >= nowSpeed }
-        val speValues = if (tr) listOf(0) else (listOf(0) + listOfNotNull(keepSpe) + foes.indices.mapNotNull { fi ->
-            firstTrue(0, per) { mySpeed(nature, it, null, fi) > foes[fi].speed }
-        }).distinct().sorted()
         for (item in items) {
+            // Speed values: none, its current Speed, and each foe's outspeed point with this item (Scarf, Iron Ball, Tailwind, weather).
+            val speValues = if (tr) listOf(0) else (listOf(0) + listOfNotNull(keepSpe) + foes.indices.mapNotNull { fi ->
+                firstTrue(0, per) { mySpeed(nature, it, item, fi) > foes[fi].speed }
+            }).distinct().sorted()
             val off = offenseOf.getValue(item)
             val c = defItemOf(item)
             val (shortT, longT) = bulkTables(defE, spdE, c)
