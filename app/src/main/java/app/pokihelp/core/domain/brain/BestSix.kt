@@ -104,6 +104,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val fill = entries(fillFrom, 0.15f, 0.22f)
         val variants = enablerVariants(mustIds, base + fillFrom) + trickRoomVariants(mustIds, own + fill, base + fillFrom)
         val pool = (own + fill + entries(variants, 0.22f, 0.25f)).toMutableList()
+        // The Switch-ins part's facts for every pool build, before the clock: on a cold brain they were most of the budget.
+        brain.switches.warm(pool.map { it.m }, checkCancel)
         onProgress(0.3f)
         deadline = System.nanoTime() + options.budgetMs * 1_000_000
         if (pool.isEmpty()) return BestTeam(List(TEAM_SIZE) { TeamSlot() }, scorer.score(emptyList()), emptyList(), 0, false, 0)
