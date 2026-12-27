@@ -165,6 +165,20 @@ private class Foe(
 /** Offense table for one item: per foe, per my move, per nature effect on the move's stat, the least SP for a 2HKO and an OHKO (-1: never). */
 private class Offense(val need1: Array<Array<IntArray>>, val need2: Array<Array<IntArray>>)
 
+/** A bulk split of HP, Def and Sp. Def points (top level, not local: lint's type checks blow up on local classes in generics). */
+private class Bulk(val hp: Int, val def: Int, val spd: Int)
+
+/** One spread's counts against the foes; [races]: KO races won, [firsts]: foes it moves before. */
+private class Score(val ohko: Int, val two: Int, val n1: Int, val n2: Int, val n3: Int, val races: Int, val firsts: Int) {
+    val beaten get() = ohko + two
+}
+
+/** A candidate build and its counts. */
+private class Cand(val nature: Nature, val sp: Stats, val item: String?, val score: Score)
+
+/** One of my moves into a foe, for its row. */
+private class Hit(val m: Move, val min: Double, val max: Double, val tier: Int, val chance: Double, val acc: Double)
+
 /**
  * Optimize [s] against [threats] (the top N, live sets) for every role in [roles]. Exact damage from the calc's own path; a coarse-
  * to-fine search that only tries the Stat Points where something changes: an attacking value that reaches a new OHKO or 2HKO, a Speed
@@ -351,7 +365,6 @@ fun optimizeVsMeta(
     }
 
     // --- Bulk per budget: for each nature's (Def, Sp. Def) effects and defensive item, the split of B points that survives most -----
-    class Bulk(val hp: Int, val def: Int, val spd: Int)
     val bulkCache = HashMap<Triple<Int, Int, DefItem>, Pair<Array<Bulk>, Array<Bulk>>>()
     fun bulkTables(defE: Int, spdE: Int, c: DefItem): Pair<Array<Bulk>, Array<Bulk>> = bulkCache.getOrPut(Triple(defE, spdE, c)) {
         val budget = 3 * per
@@ -412,9 +425,6 @@ fun optimizeVsMeta(
     fun mySpeed(nature: Nature, spe: Int, item: String?, fi: Int): Int = speedFrom(statsAt50(base, Stats.ZERO.with(Stat.SPE, spe), nature, per).spe, item, fi)
 
     // --- Scoring ---------------------------------------------------------------------------------------------------------------
-    class Score(val ohko: Int, val two: Int, val n1: Int, val n2: Int, val n3: Int, val races: Int, val firsts: Int) {
-        val beaten get() = ohko + two
-    }
     val keyMoves = myMoves.indices
     fun myTier(off: Offense, fi: Int, nature: Nature, sp: Stats): Pair<Int, Int> {
         var tier = 3
@@ -466,7 +476,6 @@ fun optimizeVsMeta(
     }
     fun cmpKeys(x: List<Int>, y: List<Int>): Int { for (i in x.indices) if (x[i] != y[i]) return x[i].compareTo(y[i]); return 0 }
 
-    class Cand(val nature: Nature, val sp: Stats, val item: String?, val score: Score)
     // Ties: under Trick Room a −Speed nature, then fewer Speed points, the item it holds, its nature, then more attack (attackers) or bulk.
     fun prefer(role: SpreadRole, x: Cand, y: Cand): Int {
         if (tr) { val a = x.nature.minus == Stat.SPE; val b = y.nature.minus == Stat.SPE; if (a != b) return if (a) 1 else -1 }
@@ -617,7 +626,6 @@ private fun row(
     val side = me0.copy(nature = nature, sp = sp, item = item)
     val name = displayName(f.species)
     // My best: the fewest hits at META_KO_CHANCE, then the higher chance, then more damage.
-    class Hit(val m: Move, val min: Double, val max: Double, val tier: Int, val chance: Double, val acc: Double)
     val hits = myMoves.map { m ->
         val d = damageOf(data, CalcInputs(side.copy(moveId = m.id), f.side, f.field))
         val ko = if (d.effectiveness == 0.0) listOf(0.0, 0.0) else d.koByUse(2, f.sitrus, accuracy = true)

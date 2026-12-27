@@ -67,6 +67,9 @@ fun spWithin(sp: Stats, stat: Stat, v: Int, base: Stats, total: Int): Stats {
 /** Better first: the fewest hits to KO, then the higher chance, then more damage. */
 private fun koRank(ko: KoResult?): Double = if (ko == null) 99.0 else ko.hits - ko.chance * 0.999
 
+/** A way to the fewest-points KO: item, nature and points in the attacking stat. */
+private class Way(val item: String?, val nature: Nature, val v: Int)
+
 /**
  * The Max damage card for [inputs]. Every legal item the calc can work out is tried (Mega Stones only as a base form's own Mega);
  * Choice items only when the set (when known) has no status move. Weather, terrain, abilities and spread damage come from the calc's own
@@ -116,7 +119,6 @@ fun maxDamage(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {}):
     var fewest: DamageBuild? = null
     if (hits != null && stat != null) {
         val reach = tried.filter { b -> koWithin(data, inputs.copy(attacker = a.copy(nature = nature, sp = sp, item = b.item)), hits) >= SURE_KO }.take(8)
-        class Way(val item: String?, val nature: Nature, val v: Int)
         val ways = reach.flatMap { b -> listOf(nature, a.nature).distinct().mapNotNull { n ->
             firstTrue(0, rules.maxSpPerStat) { v ->
                 checkCancel()

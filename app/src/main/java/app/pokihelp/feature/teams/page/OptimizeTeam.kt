@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -229,7 +230,7 @@ internal fun ColumnScope.OptimizeSetupBody(
 @Composable
 internal fun OptimizePreviewSheet(preview: TeamOptimize, data: GameData, onApply: (Set<Int>) -> Unit, onCancel: () -> Unit) {
     var off by remember(preview) { mutableStateOf(emptySet<Int>()) }
-    var view by remember { mutableStateOf(0) }
+    var view by remember { mutableIntStateOf(0) }
     val changed = preview.members.filter { it.changed }.map { it.slot }.toSet()
     val chosen = changed - off
     val clash = remember(preview, chosen) { improveClash(data, preview.team(chosen), preview.original) }
