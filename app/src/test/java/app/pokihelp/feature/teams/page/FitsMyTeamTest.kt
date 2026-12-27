@@ -198,7 +198,8 @@ class FitsMyTeamTest {
         val ten = fits.filterValues { it.foldedInto == null }.keys.take(10)
         val members = ten.map(::member)
         assertTrue(ten.toString(), members.none { Role.TAILWIND in it.roles && it.form.baseStats.spe >= TAILWIND_FAST })
-        assertTrue(ten.toString(), members.count { it.form.baseStats.spe <= SLOW_BASE_SPEED } >= 6)
+        // 2026-12-27 accuracy in duels: foes' misses make Sneasler and Garchomp beat a little more, and one slow pick drops to 11th.
+        assertTrue(ten.toString(), members.count { it.form.baseStats.spe <= SLOW_BASE_SPEED } >= 5)
         assertTrue(ten.toString(), ten.count { id -> fits.getValue(id).notes.any { it.key.startsWith("weak:") || it.key.startsWith("gap:") } } >= 8)
         // Tatsugiri, -Droopy and -Stretchy read the same: one row, "+2 forms".
         val tatsugiri = fits.filterKeys { data.speciesById.getValue(it).baseSpecies == "tatsugiri" }

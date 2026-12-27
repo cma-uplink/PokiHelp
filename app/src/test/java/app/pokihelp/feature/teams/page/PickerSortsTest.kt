@@ -170,7 +170,8 @@ class PickerSortsTest {
         assertTrue(members.take(3).none { it.takesFrom("Ice") > 1.0 } && members.count { it.takesFrom("Ice") > 1.0 } <= 1) // the grade now weighs weak spots lighter: one third Ice weakness may make the ten
         // 2026-12-26 weights: a slow Trick Room setter may make the ten as a second mode (Hatterene, 9th), never near the top.
         assertTrue(members.take(5).none { "trickroom" in it.moveIds })
-        assertEquals(10, members.map { it.species.num }.distinct().size)
+        // No two forms that play alike (2026-12-27: Rotom-Wash and Rotom-Frost, different types, may both make the ten).
+        assertEquals(10, members.map { it.species.num to it.form.types }.distinct().size)
         ten.forEach { (id, n) -> assertFalse(n.notes.any { data.speciesById.getValue(id).name in it.text }) }
         // B: Floette-Mega, Delphox-Mega, Sinistcha, Indeedee-F, Garchomp lost Incineroar, its Fake Out and Intimidate.
         val b = all.first { t -> t.slots.map { it.speciesId }.containsAll(listOf("floetteeternal", "incineroar", "delphox", "sinistcha", "indeedeef", "garchomp")) }

@@ -14,13 +14,39 @@ import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.orderOf
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.matchupOf
+import app.pokihelp.core.data.Move
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
- * One side's best move in a duel: uses to KO by mean damage (null above [MAX_HITS]) and the mean damage per use. [minPercent] /
- * [maxPercent]: the same use's lowest and top roll as a percent of the target's HP (the matchup grid reads them).
+ * One side's best move in a duel: uses to KO by expected damage (mean damage times [accuracy]; null above [MAX_HITS]) and the mean
+ * damage per use that lands. [minPercent] / [maxPercent]: the same use's lowest and top roll as a percent of the target's HP (the
+ * matchup grid reads them). [accuracy]: the chance to hit, 1.0 for a move that never misses.
  */
-data class DuelHit(val moveId: String, val uses: Int?, val mean: Double, val priority: Int, val minPercent: Double = 0.0, val maxPercent: Double = 0.0)
+data class DuelHit(
+    val moveId: String, val uses: Int?, val mean: Double, val priority: Int, val minPercent: Double = 0.0, val maxPercent: Double = 0.0,
+    val accuracy: Double = 1.0,
+)
+
+/**
+ * [move]'s chance to hit from [attacker] (coordinator 2026-12-27: "Hydro Pump 80%, Focus Blast 70%"): its accuracy, raised by Compound
+ * Eyes, sure with No Guard, and sure for Thunder and Hurricane in the rain or Blizzard in the snow the attacker's own ability sets.
+ */
+fun hitChance(move: Move, attacker: String?): Double {
+    val acc = move.accuracy ?: return 1.0
+    if (attacker == "noguard") return 1.0
+    if (attacker == "drizzle" && move.id in RAIN_SURE || attacker == "snowwarning" && move.id == "blizzard") return 1.0
+    val base = acc / 100.0
+    return if (attacker == "compoundeyes") minOf(1.0, base * 1.3) else base
+}
+
+private val RAIN_SURE = setOf("thunder", "hurricane")
+
+/** Best hit first: fewer uses, then higher priority, then the surer move, then more damage, then id. */
+private val HIT_ORDER: Comparator<DuelHit> = compareBy<DuelHit>({ it.uses ?: Int.MAX_VALUE }, { -it.priority }, { -it.accuracy }, { -it.mean }, { it.moveId })
+
+/** " (80% to hit)" for a move that can miss, else empty. */
+fun hitNote(hit: DuelHit): String = if (hit.accuracy < 1.0) " (${(hit.accuracy * 100).roundToInt()}% to hit)" else ""
 
 /** a against b (spec 5.3). [value]: 1 wins, 0.5 speed tie, 0 loses. [trOrder]: who moves first under Trick Room. */
 data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val trMatchup: Matchup = matchup, val trOrder: Order = order) {
@@ -53,17 +79,19 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         val mean = meanDamage(d) * power
         if (mean <= 0.0) continue
         val hp = d.defenderHp
-        var uses = ceil(hp / mean).toInt()
-        if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / mean).toInt()
+        // Expected damage: a move that misses one time in five lands 80% of its damage per use (coordinator 2026-12-27).
+        val acc = hitChance(move, a.ability)
+        val expected = mean * acc
+        var uses = ceil(hp / expected).toInt()
+        if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / expected).toInt()
         // Fake Out works on the first turn out only: it counts when one use is enough.
         if (move.id in FIRST_TURN_MOVES && uses > 1) continue
-        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power)
+        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power, acc)
         val cur = best
         // Same hits to KO: the move that goes first wins the duel more often (Sucker Punch over Kowtow Cleave), so priority comes before
-        // damage (coordinator 2026-12-27: dropping Kowtow Cleave must not "win" a duel Sucker Punch already won).
-        if (cur == null || (hit.uses ?: Int.MAX_VALUE) < (cur.uses ?: Int.MAX_VALUE) ||
-            (hit.uses == cur.uses && (hit.priority > cur.priority || hit.priority == cur.priority && (hit.mean > cur.mean || hit.mean == cur.mean && hit.moveId < cur.moveId)))
-        ) best = hit
+        // damage (coordinator 2026-12-27: dropping Kowtow Cleave must not "win" a duel Sucker Punch already won); then the move that
+        // doesn't miss.
+        if (cur == null || HIT_ORDER.compare(hit, cur) < 0) best = hit
     }
     return best
 }

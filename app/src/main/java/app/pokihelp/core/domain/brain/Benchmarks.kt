@@ -48,7 +48,7 @@ private fun surviveLine(brain: DefaultTeamBrain, a: Member, b: Member, th: Membe
     if (hits(before.uses) > MEANINGFUL_HITS || hits(after.uses) <= hits(before.uses)) return null
     // Their move is named only when players run it (liveMove).
     if (!liveMove(brain, th, after.moveId)) return "Survives ${th.name}: ${koWord(before.uses)} → ${koWord(after.uses)}"
-    val move = brain.data.movesById[after.moveId]?.name ?: after.moveId
+    val move = (brain.data.movesById[after.moveId]?.name ?: after.moveId) + hitNote(after)
     return "Survives ${th.name}'s $move: ${koWord(before.uses)} → ${koWord(after.uses)}"
 }
 
@@ -58,7 +58,7 @@ private fun koLine(brain: DefaultTeamBrain, a: Member, b: Member, th: Member): S
     val after = bestDuelHit(brain.data, b, th, brain.doubles) ?: return null
     val now = after.uses ?: return null
     if (now > MEANINGFUL_HITS || now >= hits(before?.uses)) return null
-    val move = brain.data.movesById[after.moveId]?.name ?: after.moveId
+    val move = (brain.data.movesById[after.moveId]?.name ?: after.moveId) + hitNote(after)
     return "${koWord(now)}s ${th.name} with $move (was ${koWord(before?.uses)})"
 }
 

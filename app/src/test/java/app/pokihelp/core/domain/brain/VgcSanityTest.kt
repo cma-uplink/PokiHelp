@@ -20,6 +20,10 @@ import org.junit.Test
  * move first" only from the real order under the team's mode and never within a speed margin, each swap shows where it is played
  * (usage rank or top teams) or carries a strong case, disruption lines claim only each move's own effect, and Fit whole team keeps key
  * moves and support moves, adds no attack on an uninvested stat, and gives every field a duel or benchmark reason plus a cost.
+ *
+ * Round 4 (coordinator 2026-12-27): duels count accuracy (expected damage; a surer move wins a tie in hits) and say "(80% to hit)";
+ * Fit adds no second attack of a type for the set's only one of another type, drops no Mega Launcher pulse for an unboosted move,
+ * swaps no move for a less accurate one of its type (any, on a Choice set), and adds no lock move to a set without a Choice item.
  */
 class VgcSanityTest {
     private val brain = MetaBrainFixture.brain
@@ -74,6 +78,12 @@ class VgcSanityTest {
                     assertFalse("$label: speeds this close are no sure order: $line", closeSpeeds(m!!.groupValues[1].toInt(), m.groupValues[2].toInt()))
                 }
             }
+            // A named move that can miss says its chance to hit.
+            for (line in lines) for (id in next[c.slot].moves.filterNotNull()) {
+                val mv = data.movesById[id] ?: continue
+                if (hitChance(mv, next[c.slot].ability) < 1.0 && Regex("""with ${Regex.escape(mv.name)}\b""").containsMatchIn(line))
+                    assertTrue("$label: ${mv.name} can miss: $line", "${mv.name} (" in line && "% to hit)" in line)
+            }
             for (line in lines - costs.toSet() - lines.filter { it.startsWith("Trades Mega") || it.startsWith("Keeps ") }.toSet()) {
                 val foes = b.threats.filter { it.name in line }
                 assertTrue("$label: names a foe: $line", foes.isNotEmpty())
@@ -118,6 +128,7 @@ class VgcSanityTest {
         val fit = wholeFit(b, team, budgetMs = 3000)!!
         val p = fitPreview(b, team, fit.slots)
         println("== Fit $label: ${"%.1f".format(p.before)} -> ${"%.1f".format(p.after)} | ${p.fixes.joinToString(" | ")}")
+        println("   sets: " + team.joinToString(" / ") { "${it.speciesId} @${it.item} ${it.moves.filterNotNull()}" })
         for (m in p.members) for (c in m.changes) println("   ${m.name} ${c.label}: ${c.old} -> ${c.new}\n      ${c.why}\n      ${c.cost}")
         for (i in team.indices) {
             val was = team[i]
@@ -132,6 +143,22 @@ class VgcSanityTest {
             for (added in now.moves.filterNotNull().filter { it !in was.moves }) {
                 val move = data.movesById.getValue(added)
                 assertFalse("$label: ${now.speciesId}'s ${move.name} scales with a stat it does not raise (${now.nature} ${now.sp})", unraised(move, now))
+                if (added in LOCK_MOVES) {
+                    val sameType = now.moves.filterNotNull().filter { it != added }.mapNotNull { data.movesById[it] }.any { it.type == move.type && it.category != "Status" && it.power > 0 }
+                    assertFalse("$label: ${now.speciesId} gets lock move ${move.name} (Choice ${now.item}, same-type attack $sameType)",
+                        now.item !in app.pokihelp.core.domain.damage.CHOICE_ITEMS || sameType)
+                }
+            }
+            fun attack(id: String?) = id?.let { data.movesById[it] }?.takeIf { it.category != "Status" && it.power > 0 && it.id != FAKE_OUT }
+            val dropped = was.moves.filterNotNull().filter { it !in now.moves }.mapNotNull(::attack)
+            val added = now.moves.filterNotNull().filter { it !in was.moves }.mapNotNull(::attack)
+            for ((old, new) in dropped.zip(added)) {
+                val rest = now.moves.filterNotNull().filter { it != new.id }.mapNotNull(::attack)
+                assertFalse("$label: ${now.speciesId} adds a second ${new.type} attack (${new.name}) for its only ${old.type} one (${old.name})",
+                    new.type != old.type && rest.any { it.type == new.type } && rest.none { it.type == old.type })
+                if (now.ability == "megalauncher") assertFalse("$label: ${now.speciesId} drops pulse ${old.name} for ${new.name}", old.has("pulse") && !new.has("pulse"))
+                if (new.type == old.type || now.item in app.pokihelp.core.domain.damage.CHOICE_ITEMS)
+                    assertFalse("$label: ${now.speciesId} swaps ${old.name} for less accurate ${new.name}", hitChance(new, now.ability) < hitChance(old, now.ability))
             }
         }
         val banned = listOf("super-effectively", "Same-type", "More power", "Fixes:", "Team score +", "a way to stop")
@@ -149,6 +176,26 @@ class VgcSanityTest {
         checkFit("owner Trick Room", ImproveOwnerTeamTest.ownerTeam)
         checkFit("Tailwind", MetaBrainFixture.usualTeam("whimsicott", "salamence", "sneasler", "kingambit", "garchomp", "basculegion")
             .map { if (it.speciesId == "salamence") it.copy(item = "salamencite") else it })
+    }
+
+    /**
+     * Accuracy in duels: hit chances (Hydro Pump 80%, No Guard sure, Pelipper's own rain makes Hurricane sure), and a set's best hit is
+     * the fewest expected uses, then the surer move at the same priority.
+     */
+    @Test fun duelsCountAccuracy() {
+        val hydro = data.movesById.getValue("hydropump")
+        assertEquals(0.8, hitChance(hydro, null), 1e-9)
+        assertEquals(1.0, hitChance(hydro, "noguard"), 1e-9)
+        assertEquals(1.0, hitChance(data.movesById.getValue("hurricane"), "drizzle"), 1e-9)
+        val claw = ImproveOwnerTeamTest.ownerTeam[1].copy(moves = listOf("waterpulse", "hydropump", "darkpulse", "aurasphere"))
+        for (th in brain.threats) {
+            val one = claw.moves.filterNotNull().mapNotNull { m -> bestDuelHit(data, brain.member(claw.copy(moves = listOf(m, null, null, null)))!!, th, true) }
+            val best = bestDuelHit(data, brain.member(claw)!!, th, true) ?: continue
+            val fewest = one.minOf { it.uses ?: 99 }
+            assertEquals("${th.name}: fewest expected uses", fewest, best.uses ?: 99)
+            val tied = one.filter { (it.uses ?: 99) == fewest && it.priority == best.priority }
+            assertEquals("${th.name}: the surer move of the tie (${best.moveId})", tied.maxOf { it.accuracy }, best.accuracy, 1e-9)
+        }
     }
 
     /** Mega Launcher's 1.5× reaches the duel calc: Clawitzer's Dark Pulse hits Farigiraf half again as hard with it. */

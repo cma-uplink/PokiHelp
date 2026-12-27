@@ -8,6 +8,7 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.feature.calc.withSp
@@ -405,6 +406,29 @@ private class FitSearch(
             val support = !attacker && b.data.movesById[old]?.category == "Status" && new.category != "Status"
             if (group != null && new.id !in group || support || unraised(new, x)) x = putBack(x, p, old)
         }
+        // Attacks (coordinator 2026-12-27, round 4): never a less accurate move of the same type (the coverage is the same; Gunk Shot
+        // for Dire Claw), nor a lock move where the set has, or on a set without a Choice item could learn, another attack of its type
+        // (Outrage next to Dragon Claw). No second attack of a type the set already has for its only one of another type, no Mega
+        // Launcher pulse for an unboosted move, and on a Choice set no less accurate move, unless the change wins [BIG_GAIN_DUELS]
+        // named duels and loses none.
+        fun big(back: TeamSlot) = matchupFacts(b, on(back), on(x), index).let { f -> f.gainLines.size >= BIG_GAIN_DUELS && f.costLines.isEmpty() }
+        val choice = x.item in CHOICE_ITEMS
+        for ((p, old) in swapped(x)) {
+            val new = x.moves[p]?.let(b.data.movesById::get)?.takeIf(rules::isAttack) ?: continue
+            val was = b.data.movesById[old] ?: continue
+            val back = putBack(x, p, old)
+            val rest = x.moves.filterIndexed { k, id -> k != p && id != null }.mapNotNull { b.data.movesById[it] }.filter(rules::isAttack)
+            if (new.id in LOCK_MOVES) {
+                val learns = !choice && species.learnset.any { id -> id != new.id && id !in LOCK_MOVES && b.data.movesById[id]?.let { it.type == new.type && rules.isAttack(it) } == true }
+                if (rest.any { it.type == new.type } || learns || !matchupFacts(b, on(back), on(x), index).hasFact) { x = back; continue }
+            }
+            if (!rules.isAttack(was)) continue
+            val missier = hitChance(new, x.ability) < hitChance(was, x.ability)
+            if (missier && new.type == was.type) { x = back; continue }
+            val redundant = new.type != was.type && rest.any { it.type == new.type } && rest.none { it.type == was.type }
+            val pulseDrop = x.ability == "megalauncher" && was.has("pulse") && !new.has("pulse")
+            if ((redundant || pulseDrop || missier && choice) && !big(back)) x = back
+        }
         if (now.item == "lightclay" && x.item != now.item && x.moves.any { it in SCREEN_MOVES }) {
             val back = x.copy(item = now.item)
             if (ok(back)) x = back
@@ -534,6 +558,13 @@ internal fun fitPhrase(b: DefaultTeamBrain, r: Reason): String? {
         else -> null
     }
 }
+
+
+/** Named duel wins (and no loss) that let Fit make a redundant, unboosted or less accurate attack change: Gunk Shot for Dire Claw needs them. */
+private const val BIG_GAIN_DUELS = 3
+
+/** Moves that lock the user in for 2-3 turns and confuse it after (a real cost in doubles: it can't pick its target). */
+val LOCK_MOVES = setOf("outrage", "petaldance", "thrash", "ragingfury")
 
 /** [sp] with Speed at [spe] and the freed points in HP, then the defence the spread already favours (Defense on a tie), each up to [per]. */
 internal fun speedPointsToBulk(sp: Stats, spe: Int, per: Int): Stats {

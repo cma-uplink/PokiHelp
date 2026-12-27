@@ -92,9 +92,9 @@ private fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean): 
     val mine = d.mine ?: return null
     val uses = mine.uses?.takeIf { it <= DUEL_LINE_HITS } ?: return null
     val theirs = d.theirs
-    val move = b.data.movesById[mine.moveId]?.name ?: mine.moveId
+    val move = (b.data.movesById[mine.moveId]?.name ?: mine.moveId) + hitNote(mine)
     // Their move is named only when players run it ([liveMove]); else only how many hits it takes.
-    val theirMove = theirs?.moveId?.takeIf { liveMove(b, th, it) }?.let { "its ${b.data.movesById[it]?.name ?: it}" } ?: "it"
+    val theirMove = theirs?.moveId?.takeIf { liveMove(b, th, it) }?.let { "its ${b.data.movesById[it]?.name ?: it}${hitNote(theirs)}" } ?: "it"
     val tail = when {
         theirs?.uses == null -> "it can't KO back"
         theirs.uses == uses -> orderTail(m, th, mine, theirs, if (tr) d.trOrder else d.order, tr)?.let { "${koWord(uses)} each, $it" } ?: return null
@@ -133,7 +133,7 @@ private fun lostLine(b: DefaultTeamBrain, old: Member, new: Member, th: Member, 
     val foe0 = d0.theirs?.uses
     val foe1 = d1.theirs?.uses
     if (d1.theirs != null && foe1 != null && (foe0 == null || foe1 < foe0)) {
-        val by = d1.theirs.moveId.takeIf { liveMove(b, th, it) }?.let { "its ${name(it)}" } ?: "it"
+        val by = d1.theirs.moveId.takeIf { liveMove(b, th, it) }?.let { "its ${name(it)}${hitNote(d1.theirs)}" } ?: "it"
         val was = when {
             same -> if (foe0 == null) "was no KO" else "was ${hits(foe0)}"
             foe0 == null -> "$oldName took no KO"
@@ -150,7 +150,7 @@ private fun lostLine(b: DefaultTeamBrain, old: Member, new: Member, th: Member, 
             same -> "now ${hits(mine1)}"
             else -> "$newName needs ${hits(mine1)}"
         }
-        return "$head (was ${if (ko.startsWith("O")) "an" else "a"} $ko with ${name(mine0.moveId)}, $now)"
+        return "$head (was ${if (ko.startsWith("O")) "an" else "a"} $ko with ${name(mine0.moveId)}${hitNote(mine0)}, $now)"
     }
     if (v1 == 0.5) return "$head (now a speed tie)"
     val o0 = if (tr0) d0.trOrder else d0.order
