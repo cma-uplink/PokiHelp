@@ -5,187 +5,104 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 /**
- * Writes the launcher icon and splash vectors from the owner's Lantern glow icon (docs/brand/src/icons.txt, `@icon lantern-glow`),
- * so they can never drift from the chosen art. Output is deterministic (grid order, fixed formatting).
+ * Writes the launcher icon from the Data orb icon ([DataOrbIcon]), the splash from the mascot's idle pose ([JushiSprite.IDLE]) and
+ * the alerts' status-bar mark from Jushi's hood ([STAT]), so they can never drift from the chosen art. Output is deterministic (grid order, fixed formatting).
  */
 internal object IconXml {
-    /** 108dp adaptive-icon canvas at 1dp per unit; one grid cell is [CELL] units, so the 36-cell grids cover it edge to edge. */
+    /** 108dp adaptive-icon canvas at 1dp per unit; one grid cell is [CELL] units, so the 54-cell background covers it edge to edge. */
     const val ICON_VIEWPORT = 108
     const val ICON_UNIT_DP = 1
-    const val CELL = 3
+    const val CELL = 2
+
+    /** Where the 32-cell bust and themed layer start, in units: cell [DataOrbIcon.FG_AT] of the background grid. */
+    const val FG_ORIGIN = DataOrbIcon.FG_AT * CELL
 
     /** The 66dp safe zone every mask keeps, in viewport units. */
     const val SAFE_MIN = 21
     const val SAFE_MAX = 87
 
-    /** 288dp Android 12 splash canvas at 1.5dp per unit, inside the 192dp circle; the lantern sits centred at [SPLASH_CELL] units a cell. */
-    const val SPLASH_VIEWPORT = 192
+    /**
+     * 288dp Android 12 splash canvas at 0.75dp per unit, inside the 192dp circle; Jushi sits centred at [SPLASH_CELL] units
+     * (4.5dp) a pixel. The even cell keeps the centring exact.
+     */
+    const val SPLASH_VIEWPORT = 384
     const val SPLASH_DP = 288
-    const val SPLASH_CELL = 4
+    const val SPLASH_CELL = 6
 
-    /** The concept's palette. K is the line; on a dark page the splash swaps its outer K for the light rim [RIM]. */
-    private val PALETTE = mapOf(
-        'K' to 0x2A1F35, 'A' to 0x00566F, 'B' to 0x0A6C83, 'J' to 0x16829A, 'M' to 0x24305C,
-        'G' to 0xFFC83D, 'Y' to 0xFFE38A, 'C' to 0xFFF8E6, 'O' to 0xC99418, 'N' to 0x3A4C88,
-    )
-    private const val RIM = 0x8A8FC4
+    /** The alerts' status-bar mark: 24dp, one unit a cell. */
+    const val STAT_DP = 24
 
-    /** Teal glow rings, full bleed. */
-    val BG = listOf(
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        "AAAAAAAAAAAAAABBBBBBBBAAAAAAAAAAAAAA",
-        "AAAAAAAAAAABBBBBBBBBBBBBBAAAAAAAAAAA",
-        "AAAAAAAAAABBBBBBBBBBBBBBBBAAAAAAAAAA",
-        "AAAAAAAABBBBBBBBBBBBBBBBBBBBAAAAAAAA",
-        "AAAAAAABBBBBBBBBBBBBBBBBBBBBBAAAAAAA",
-        "AAAAAABBBBBBBBJJJJJJJJBBBBBBBBAAAAAA",
-        "AAAAAABBBBBBJJJJJJJJJJJJBBBBBBAAAAAA",
-        "AAAAABBBBBBJJJJJJJJJJJJJJBBBBBBAAAAA",
-        "AAAABBBBBBJJJJJJJJJJJJJJJJBBBBBBAAAA",
-        "AAAABBBBBJJJJJJJJJJJJJJJJJJBBBBBAAAA",
-        "AAAABBBBBJJJJJJJJJJJJJJJJJJBBBBBAAAA",
-        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
-        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
-        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
-        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
-        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
-        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
-        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
-        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
-        "AAAABBBBBJJJJJJJJJJJJJJJJJJBBBBBAAAA",
-        "AAAABBBBBJJJJJJJJJJJJJJJJJJBBBBBAAAA",
-        "AAAABBBBBBJJJJJJJJJJJJJJJJBBBBBBAAAA",
-        "AAAAABBBBBBJJJJJJJJJJJJJJBBBBBBAAAAA",
-        "AAAAAABBBBBBJJJJJJJJJJJJBBBBBBAAAAAA",
-        "AAAAAABBBBBBBBJJJJJJJJBBBBBBBBAAAAAA",
-        "AAAAAAABBBBBBBBBBBBBBBBBBBBBBAAAAAAA",
-        "AAAAAAAABBBBBBBBBBBBBBBBBBBBAAAAAAAA",
-        "AAAAAAAAAABBBBBBBBBBBBBBBBAAAAAAAAAA",
-        "AAAAAAAAAAABBBBBBBBBBBBBBAAAAAAAAAAA",
-        "AAAAAAAAAAAAAABBBBBBBBAAAAAAAAAAAAAA",
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    val BG get() = DataOrbIcon.BG
+    val FG get() = DataOrbIcon.FG
+    val MONO get() = DataOrbIcon.MONO
+
+    /** Jushi's hood and shoulders in white, the face cut out, for the notification's small icon. */
+    val STAT = listOf(
+        "........................",
+        "........................",
+        "...........MM...........",
+        ".........MMMMM..........",
+        "........MMMMMMM.........",
+        ".......MMMMMMMMM........",
+        "......MMMMMMMMMMM.......",
+        "......MMMMMMMMMMMM......",
+        ".....MMMM.....MMMM......",
+        ".....MMM.......MMM......",
+        ".....MMM.......MMM......",
+        ".....MMM.......MMM......",
+        ".....MMMM.....MMMM......",
+        "....MMMMMM...MMMMMM.....",
+        "...MMMMMMMM.MMMMMMMM....",
+        "..MMMMMMMMM.MMMMMMMMM...",
+        "..MMMMMMMMMMMMMMMMMMMM..",
+        ".MMMMMMMMMMMMMMMMMMMMMM.",
+        ".MMMMMMMMMMMMMMMMMMMMMM.",
+        ".MMMMMMMMMMMMMMMMMMMMMM.",
+        ".MMMMMMMMMMMMMMMMMMMMMM.",
+        ".MMMMMMMMMMMMMMMMMMMMMM.",
+        "........................",
+        "........................",
     )
 
-    /** The chunky lantern: navy roof and base, gold glass with a cream flame, a dark-gold side. */
-    val FG = listOf(
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "................KKKK................",
-        "...............KKKKKK...............",
-        ".............KKKNNNNKKK.............",
-        "............KNNNNNNNNNNK............",
-        "...........KNNNNNNNNNNNNK...........",
-        "..........KNMMMMMMMMMMMMMK..........",
-        "...........KKKKKKKKKKKKKOK..........",
-        "...........KGGKGGGGGKGGKOK..........",
-        "...........KYGKGGYGGKYGKOK..........",
-        "...........KYGKGYYGGKYGKOK..........",
-        "...........KYGKYYYYGKGGKOK..........",
-        "...........KGGKYCCYGKGGKOK..........",
-        "...........KGGKYCCYGKGGKOK..........",
-        "...........KGGKYCYYGKGGKOK..........",
-        "...........KGGKGYYGGKGGKOK..........",
-        "...........KGGKGGGGGKGGKOK..........",
-        "...........KGGKGGGGGKGGKK...........",
-        "..........KNNNNNNNNNNNNNNK..........",
-        "..........KNNNNNNNNNNNNNNK..........",
-        "...........KMMMMMMMMMMMMK...........",
-        "............KKKKKKKKKKKK............",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-    )
+    /** [grid] as pixels, one per cell, in [palette]; anything else is clear. */
+    fun cells(grid: List<String>, palette: Map<Char, Int> = DataOrbIcon.PALETTE): Pixels =
+        Array(grid.size) { y -> IntArray(grid[y].length) { x -> palette[grid[y][x]] ?: 0 } }
 
-    /** The themed icon's own plainer drawing: one colour, with the glass and the bars cut out. */
-    val MONO = listOf(
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "................MMMM................",
-        ".............MMMMMMMMMM.............",
-        "............MMMMMMMMMMMM............",
-        "...........MMMMMMMMMMMMMM...........",
-        "........................M...........",
-        "............MM.MMMMM.MM.M...........",
-        ".............M.MM.MM..M.M...........",
-        ".............M.M..MM..M.M...........",
-        ".............M.....M.MM.M...........",
-        "............MM.....M.MM.M...........",
-        "............MM.....M.MM.M...........",
-        "............MM.....M.MM.M...........",
-        "............MM.M..MM.MM.M...........",
-        "............MM.MMMMM.MM.M...........",
-        "............MM.MMMMM.MM.............",
-        "...........MMMMMMMMMMMMMM...........",
-        "...........MMMMMMMMMMMMMM...........",
-        "............MMMMMMMMMMMM............",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-        "....................................",
-    )
+    /** Jushi's idle pose; on a dark page the outline turns charcoal, as the app draws him there. */
+    fun idle(dark: Boolean = false): Pixels = cells(JushiSprite.IDLE, if (dark) JushiSprite.palette + ('o' to JushiSprite.INK_DARK) else JushiSprite.palette)
 
-    /** [grid] as pixels, one per cell. */
-    fun cells(grid: List<String>): Pixels = Array(grid.size) { y -> IntArray(grid[y].length) { x -> PALETTE[grid[y][x]]?.let { it or SOLID } ?: 0 } }
-
-    /** [px] with every line pixel that touches the outside turned to the light rim, as the mascot's renderer does on dark pages. */
-    fun rimmed(px: Pixels): Pixels = Array(px.size) { y ->
-        IntArray(px[y].size) { x ->
-            fun clear(i: Int, j: Int) = px.getOrNull(j)?.getOrNull(i)?.let { it == 0 } ?: true
-            val c = px[y][x]
-            if (c == (PALETTE.getValue('K') or SOLID) && (clear(x - 1, y) || clear(x + 1, y) || clear(x, y - 1) || clear(x, y + 1))) RIM or SOLID else c
-        }
-    }
-
-    /** Where the splash lantern goes: its drawn cells centred on the canvas. */
+    /** Where the splash Jushi goes: his drawn cells centred on the canvas. */
     val splashOrigin: Pair<Int, Int> by lazy {
-        val b = cells(FG).bounds()!!
+        val b = idle().bounds()!!
         val c = SPLASH_VIEWPORT / 2
         (c - (b[0] + b[2] + 1) * SPLASH_CELL / 2) to (c - (b[1] + b[3] + 1) * SPLASH_CELL / 2)
     }
 
-    private const val SOLID = 0xFF shl 24
-    private const val HEADER =
-        "Generated by IconXmlTest from the Lantern glow icon. Do not edit: run ./gradlew testDebugUnitTest -PregenIcons to regenerate."
+    private const val ICON = "the Data orb icon"
+    private const val SPLASH = "Jushi's idle pose"
+    private const val MARK = "Jushi's hood mark"
+
+    /** The second line of every generated file: where it comes from and how to remake it. */
+    fun header(source: String) = "Generated by IconXmlTest from $source. Do not edit: run ./gradlew testDebugUnitTest -PregenIcons to regenerate."
 
     private class P(val color: String, val data: String)
 
-    fun foreground(): String = vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(cells(FG), CELL, 0, 0))
+    fun foreground(): String = vector(ICON, ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(cells(FG), CELL, FG_ORIGIN, FG_ORIGIN))
 
-    fun background(): String = vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(cells(BG), CELL, 0, 0))
+    fun background(): String = vector(ICON, ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(cells(BG, DataOrbIcon.BG_PALETTE), CELL, 0, 0))
 
     /** One colour; the system recolours it from alpha. */
-    fun monochrome(): String = vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, listOf(P("#FFFFFF", runs(cells(MONO), CELL, 0, 0) { it != 0 })))
+    fun monochrome(): String = vector(ICON, ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, listOf(P("#FFFFFF", runs(cells(MONO, mapOf('M' to WHITE)), CELL, FG_ORIGIN, FG_ORIGIN) { it != 0 })))
+
+    /** White only, as Android wants a notification's small icon. */
+    fun statusMark(): String = vector(MARK, STAT_DP, STAT_DP, listOf(P("#FFFFFF", runs(cells(STAT, mapOf('M' to WHITE)), 1, 0, 0) { it != 0 })))
 
     fun splash(dark: Boolean = false): String {
         val (ox, oy) = splashOrigin
-        return vector(SPLASH_DP, SPLASH_VIEWPORT, paths(if (dark) rimmed(cells(FG)) else cells(FG), SPLASH_CELL, ox, oy))
+        return vector(SPLASH, SPLASH_DP, SPLASH_VIEWPORT, paths(idle(dark), SPLASH_CELL, ox, oy))
     }
+
+    private const val WHITE = 0xFFFFFFFF.toInt()
 
     /** One path per colour, in the order the colours first appear. */
     private fun paths(px: Pixels, cell: Int, ox: Int, oy: Int): List<P> =
@@ -205,9 +122,9 @@ internal object IconXml {
         }
     }
 
-    private fun vector(sizeDp: Int, viewport: Int, paths: List<P>): String = buildString {
+    private fun vector(source: String, sizeDp: Int, viewport: Int, paths: List<P>): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
-        append("<!-- $HEADER -->\n")
+        append("<!-- ${header(source)} -->\n")
         append("<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n")
         append("    android:width=\"${sizeDp}dp\"\n")
         append("    android:height=\"${sizeDp}dp\"\n")

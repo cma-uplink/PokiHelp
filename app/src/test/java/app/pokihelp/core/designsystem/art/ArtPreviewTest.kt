@@ -135,7 +135,8 @@ class ArtPreviewTest {
     /** The launcher foreground on its background with the 66dp safe zone in red, at 1dp per unit, x4. */
     @Test fun launcherSheet() {
         val red = 0xFFFF0000.toInt()
-        val bg = IconXml.cells(IconXml.BG).scaled(IconXml.CELL); val fg = IconXml.cells(IconXml.FG).scaled(IconXml.CELL)
+        val bg = IconXml.cells(IconXml.BG, DataOrbIcon.BG_PALETTE).scaled(IconXml.CELL); val o = IconXml.FG_ORIGIN
+        val fg = IconXml.cells(IconXml.FG).scaled(IconXml.CELL).let { px -> Array(108) { y -> IntArray(108) { x -> px.getOrNull(y - o)?.getOrNull(x - o) ?: 0 } } }
         val canvas = Array(108) { y ->
             IntArray(108) { x ->
                 val edge = (x == IconXml.SAFE_MIN || x == IconXml.SAFE_MAX) && y in IconXml.SAFE_MIN..IconXml.SAFE_MAX ||
