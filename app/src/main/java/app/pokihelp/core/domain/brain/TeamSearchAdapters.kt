@@ -25,7 +25,7 @@ fun bestSixViaSearch(
 ): Pair<List<BestTeam>, String?> {
     val owned = brain.ownedIds
     val only = if (options.ownedOnly && owned.size >= TEAM_SIZE) owned + options.mustInclude + listOfNotNull(options.anchor) else null
-    val c = SearchConstraints(anchors = listOfNotNull(options.anchor) + options.mustInclude.sorted(), exclude = options.exclude, only = only, styles = styles)
+    val c = SearchConstraints(anchors = listOfNotNull(options.anchor) + options.mustInclude.sorted(), exclude = options.exclude, only = only, styles = styles, role = options.anchorRole)
     val r = search.run(c, tuning ?: SearchTuning(budgetMs = maxOf(options.budgetMs, 2000)), checkCancel, onProgress)
     val anchorAt = if (options.anchor == null) -1 else 0
     val teams = r.teams.map { found ->
@@ -88,7 +88,7 @@ const val PICK_LINES = 3
 internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
     val old = BestSix(brain).run(options, { checkCancel() }, { onProgress(it * 0.5f) })
     val target = options.anchor?.let { anchorTarget(brain.data, it) }
-    val anchorMember = target?.let { t -> brain.member(TeamSlot(t.speciesId, item = t.megaStone)) }
+    val anchorMember = target?.let { t -> brain.member(anchorRoleSet(brain, options.anchor, options.anchorRole) ?: TeamSlot(t.speciesId, item = t.megaStone)) }
     val owning = options.ownedOnly && brain.ownedIds.isNotEmpty()
     val eligible = !owning && anchorMember?.drawback == null
     val search = TeamSearch(brain)
@@ -99,7 +99,7 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
     // A pool search team that breaks the anchor's own rule (a slow anchor with no Trick Room) gives way to any searched team that keeps it.
     val oldKeeps = keepsAnchorRules(brain, old, target, anchorMember)
     val chosen = options.mustInclude + listOfNotNull(target?.speciesId)
-    fun value(t: BestTeam) = brain.membersOf(t.slots).let { ms -> t.score.total - ruleCost(ms, ms.filter { it.slot.speciesId in chosen }) }
+    fun value(t: BestTeam) = brain.membersOf(t.slots).let { ms -> t.score.total - ruleCost(ms, ms.filter { it.slot.speciesId in chosen }) + (target?.let { roleValue(brain, ms, it.speciesId, options.anchorRole, true, checkCancel) } ?: 0.0) }
     var top = good.firstOrNull()?.takeIf { !oldKeeps || value(it) > value(old) + SEARCH_WIN_MARGIN }
     if (top == null && !oldKeeps && eligible && target != null && anchorMember != null) {
         // Neither team kept the anchor's speed mode (the timed searches ran short, as on a busy phone): search once more locked to
@@ -113,7 +113,8 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
     val others = (if (top != null) good.drop(1) else good).filter { shared(it, main) <= 3 }
     // The honest note follows the team shown: TeamSearch's own, or the same check on the pool search's team (ruling 3).
     val shownNote = if (top != null) note else options.anchor?.let { a -> runCatching { search.noteFor(old.slots, a) }.getOrNull() }
-    return withBattleReasons(brain, main, searched = top != null).copy(note = shownNote, alternatives = others.map { withBattleReasons(brain, it, searched = true) })
+    fun shown(t: BestTeam, searched: Boolean) = withBattleReasons(brain, t, searched).copy(plan = if (target != null) rolePlan(brain, t.slots, options.anchorRole, checkCancel) else null)
+    return shown(main, top != null).copy(note = shownNote, alternatives = others.map { shown(it, true) })
 }
 
 /**
@@ -131,6 +132,10 @@ internal fun weatherClash(brain: DefaultTeamBrain, slots: List<TeamSlot>, anchor
         }
     }
 }
+
+/** How [slots] are played with the anchor (place 0) in [role]; null for Auto, whose plan is the team page's own. */
+internal fun rolePlan(brain: DefaultTeamBrain, slots: List<TeamSlot>, role: AnchorRole, checkCancel: () -> Unit = {}): GamePlan? =
+    slots[0].speciesId?.takeIf { role != AnchorRole.AUTO }?.let { gamePlan(brain, slots, RoleHold.of(it, role), checkCancel) }
 
 private fun shared(a: BestTeam, b: BestTeam): Int = a.slots.count { x -> b.slots.any { it.speciesId == x.speciesId } }
 

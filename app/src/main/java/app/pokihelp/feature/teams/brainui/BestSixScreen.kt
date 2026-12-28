@@ -3,7 +3,11 @@ package app.pokihelp.feature.teams.brainui
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pixelClickable
@@ -86,6 +90,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.AnchorProfile
+import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
@@ -128,6 +133,8 @@ fun BestSixScreen(
     )
     val anchor by vm.anchor.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val role by vm.role.collectAsStateWithLifecycle()
+    val roleWarning by vm.roleWarning.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     TitleInTopBar(bestSixTitle(anchor))
     if (anchor != null) HelpInTopBar(BuildAroundHelp) else HelpInTopBar(BestSixHelp)
@@ -139,6 +146,15 @@ fun BestSixScreen(
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val savedId by vm.savedId.collectAsStateWithLifecycle()
     val swapped by vm.swapped.collectAsStateWithLifecycle()
+    val engine by vm.engine.collectAsStateWithLifecycle()
+    val undo by vm.undo.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    // A hand swap says what changed and can be taken back; a newer one replaces the bar.
+    LaunchedEffect(undo) {
+        val swap = undo ?: return@LaunchedEffect
+        val text = swapText(swap.into, swap.out) { displayName(data, it) }
+        if (snackbar.showSnackbar(text, "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.undoSwap(swap) else vm.swapSeen(swap)
+    }
     var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
     val leaveOut by vm.leaveOut.collectAsStateWithLifecycle()
     val mustHave by vm.mustHave.collectAsStateWithLifecycle()
@@ -172,6 +188,7 @@ fun BestSixScreen(
             if (pick != null) {
                 // Build around: the anchor first, then (before a build) what it brings, its limits and what partners should bring.
                 AnchorCard(data, pick) { choosing = true }
+                PlayItAsRow(role, roleWarning, vm::setRole)
                 val p = profile
                 if (idle && p != null) AnchorProfileSections(p)
             }
@@ -209,6 +226,7 @@ fun BestSixScreen(
                         s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it }, onCore = vm::showCore,
                         // Wisp idea 16: a team built around a Pokémon shares as a card. Secondary: Save team stays the gold action.
                         onShare = if (anchor != null) ({ sharing = true }) else null,
+                        whyNot = { WhyNotRow(engine, data, s.team.slots, null, vm.keptSlots(s.team), onUse = vm::useAnyway) },
                     )
                 }
             }
@@ -228,10 +246,11 @@ fun BestSixScreen(
                 if (onStepByStep != null) PixelButton(STEP_BY_STEP, { onStepByStep(anchor) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Build step by step")
             }
         }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = barPad))
     }
     val done = (state as? BestSixState.Done)?.team
     val shareAnchor = anchor
-    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format) { sharing = false }
+    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format, role) { sharing = false }
     val mode = picking
     if (mode != null && done != null) MemberPickSheet(mode, done, data, anchored = anchor != null, onDismiss = { picking = null }) { ids ->
         picking = null
@@ -254,6 +273,9 @@ fun BestSixScreen(
         SpeciesPickerSheet(roster, { id -> choosing = false; vm.setAnchor(id) }, { choosing = false })
     }
 }
+
+/** The bar after a hand swap: "Sylveon is in for Politoed". */
+internal fun swapText(into: String, out: String?, nameOf: (String) -> String): String = if (out == null) "${nameOf(into)} is in" else "${nameOf(into)} is in for ${nameOf(out)}"
 
 private enum class PickMode { WITHOUT, KEEP }
 
@@ -321,12 +343,13 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = Sectio
 private fun Result(
     team: BestTeam, data: GameData, saveFailed: Boolean, anchored: Boolean, swapped: Set<Int>,
     alternatives: (Int) -> StateFlow<Load<List<OtherPick>>>, onSwap: (Int, OtherPick) -> Unit, onPick: (PickMode) -> Unit,
-    onShare: (() -> Unit)? = null, onCore: (Int) -> Unit = {},
+    onShare: (() -> Unit)? = null, onCore: (Int) -> Unit = {}, whyNot: @Composable () -> Unit = {},
 ) {
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
         // The honest line when the anchor limits every team, or its partners carry it (pivot spec 3).
         team.note?.let { ReasonLine(Reason("best6:note", it, 0.0, Tone.WARN)) }
+        team.plan?.let { RolePlanLines(it) }
         // UI wave B31: one muted line, no glyph ("Checked 4,391 teams · none owned").
         Text(
             bestSixInfoLine(team.evaluated, team.notOwnedCount, if (team.timedOut) seconds(BEST_SIX_BUDGET_MS) else null),
@@ -344,6 +367,7 @@ private fun Result(
             }
         }
     } else members.forEach { Card(it) }
+    whyNot()
     if (team.alternatives.isNotEmpty()) OtherCores(team.alternatives, data, onCore)
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -378,10 +402,10 @@ internal const val OTHER_CORES = "Other cores"
 
 /** The Built around card in the share sheet: "Built around <Name>", the six, the grade and each partner's first reason. */
 @Composable
-private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, onDismiss: () -> Unit) {
+private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, role: AnchorRole, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val name = displayName(data, anchor)
-    val card = remember(team, data, name, profile, format) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate())) }
+    val card = remember(team, data, name, profile, format, role) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate()), role) }
     if (card == null) { LaunchedEffect(Unit) { onDismiss() }; return }
     val spoken = remember(card) { card.title + ": " + card.partners.joinToString(", ") { it.name } + ", grade " + card.grade }
     CardShareSheet(

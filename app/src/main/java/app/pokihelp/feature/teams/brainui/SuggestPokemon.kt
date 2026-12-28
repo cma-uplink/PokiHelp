@@ -41,6 +41,8 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.brain.BuildSource
+import app.pokihelp.core.domain.brain.Candidate
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.oneFormEach
 import app.pokihelp.feature.teams.TeamEditorActions
@@ -67,6 +69,7 @@ private fun SuggestSheet(
     onDismiss: () -> Unit, onOpenCollection: () -> Unit, onAdd: (Suggestion) -> Unit,
 ) {
     val load by remember(vm) { vm.gaps() }.collectAsStateWithLifecycle(Load.Loading)
+    val brain by vm.brains.collectAsStateWithLifecycle(null)
     PixelBottomSheet(onDismiss) {
         Text(
             "Suggested for slot ${index + 1}", Modifier.padding(horizontal = screenPadding()).semantics { heading() },
@@ -92,6 +95,12 @@ private fun SuggestSheet(
                 item(key = "h:all") { SectionHeader("Best overall", Modifier.padding(top = Spacing.lg)) }
                 val notOwnedKeys = occurrenceKeys(g.notOwned.map { it.candidate.speciesId }, "all:")
                 itemsIndexed(g.notOwned, key = { i, _ -> notOwnedKeys[i] }) { _, s -> SuggestionRow(s, data) { onAdd(s) }; PixelDivider() }
+                item(key = "whynot") {
+                    WhyNotRow(brain, data, state.team.slots, index, emptySet()) { w ->
+                        val slot = w.slots?.getOrNull(index) ?: return@WhyNotRow
+                        onAdd(Suggestion(Candidate(slot, brain?.context?.owned.orEmpty().any { it.speciesId == slot.speciesId }, BuildSource.PROPOSED), (w.after ?: w.before) - w.before, w.wins))
+                    }
+                }
             }
         }
     }

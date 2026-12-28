@@ -38,6 +38,7 @@ fun scorerEvaluator(scorer: TeamScorer): TeamEvaluator = TeamEvaluator { ms, exp
  * - [exclude]: species never picked; [only]: when set, the only species that may be picked (owned filter; anchors and locks always allowed).
  * - [maxMegas]: Megas allowed (the format allows one).
  * - [target]: the grade the note is measured against.
+ * - [role]: how the main anchor (or the first locked member) is played: its set, its partners and its place in battle ([roleValue]).
  * - [start]: a team to improve instead of build (local search from it); at most [maxSwaps] of its members are replaced.
  */
 data class SearchConstraints(
@@ -50,6 +51,7 @@ data class SearchConstraints(
     val target: Grade = Grade.A,
     val start: List<TeamSlot>? = null,
     val maxSwaps: Int = 2,
+    val role: AnchorRole = AnchorRole.AUTO,
 )
 
 /**
@@ -138,7 +140,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
     }
 
     /** Per-run state: the eval cache and the budget. */
-    private inner class Run(val tuning: SearchTuning, val checkCancel: () -> Unit, val deadline: Long = System.nanoTime() + tuning.budgetMs * 1_000_000) {
+    private inner class Run(val tuning: SearchTuning, val checkCancel: () -> Unit, val deadline: Long = System.nanoTime() + tuning.budgetMs * 1_000_000, val extra: (List<Member>) -> Double = { 0.0 }) {
         val cache = HashMap<String, Double>()
         var evaluated = 0
         var hits = 0
@@ -154,7 +156,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             checkCancel()
             evaluated++
             val ms = team.map { it.m }
-            return (evaluator.eval(ms, false).score - ruleCost(ms)).also { cache[key] = it }
+            return (evaluator.eval(ms, false).score - ruleCost(ms) + extra(ms)).also { cache[key] = it }
         }
     }
 
@@ -205,6 +207,19 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             .mapNotNull { (u, stone) -> build(Form(id, data.speciesById.getValue(id).num, u, stone, 0.0, null), emptyList(), 1)?.slot }
     }
 
+    /**
+     * [id]'s sets beside [rest] as the search builds them, one per usage row; a Mega form gives only its own, with the stone. [usual]: its
+     * top set as players run it, whatever [rest] holds. Empty when none is legal (a Mega form beside another Mega).
+     */
+    internal fun setsFor(id: String, rest: List<TeamSlot>, usual: Boolean = false): List<TeamSlot> {
+        val t = anchorTarget(data, id)?.takeIf { it.speciesId in rosterIds } ?: return emptyList()
+        val num = data.speciesById.getValue(t.speciesId).num
+        val others = if (usual) emptyList() else rest.mapNotNull { fixedCand(it) }
+        val rows = usageRows(t.speciesId).filter { t.megaStone == null || it.second == t.megaStone }
+            .ifEmpty { listOf(usageRows(t.speciesId).first().first to t.megaStone) }
+        return rows.mapNotNull { (u, stone) -> buildFor(Form(t.speciesId, num, u, stone, 0.0, null), others, 1)?.slot }
+    }
+
     /** [f]'s set beside [others] under the format and the team's job rules: Fake Out goes when another member has it. */
     private fun buildFor(f: Form, others: List<Cand>, maxMegas: Int): Cand? {
         val drop = if (others.any { Role.FAKE_OUT in it.m.roles }) setOf(FAKE_OUT) else emptySet()
@@ -217,7 +232,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
     }
 
     /** The anchor's own set: its Mega row with the stone for a Mega form, else its base row. */
-    private fun anchorCand(id: String, others: List<Cand>, maxMegas: Int): Cand? {
+    private fun anchorCand(id: String, others: List<Cand>, maxMegas: Int, role: AnchorRole = AnchorRole.AUTO): Cand? {
         val t = anchorTarget(data, id) ?: return null
         if (t.speciesId !in rosterIds) return null
         val num = data.speciesById.getValue(t.speciesId).num
@@ -225,6 +240,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             val usage = brain.context.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: usageRows(t.speciesId).first().first
             Form(t.speciesId, num, usage, t.megaStone, 0.0, ANCHOR_SOURCE)
         } else Form(t.speciesId, num, usageRows(t.speciesId).first().first, null, 0.0, ANCHOR_SOURCE)
+        val played = anchorRoleSet(brain, id, role)?.let { s -> member(s)?.let { Cand(s, it, num, f, fixed = true) } }
+        if (played != null) return played
         return build(f, others, maxMegas)?.let { Cand(it.slot, it.m, it.num, it.form, fixed = true) }
     }
 
@@ -373,11 +390,13 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         val t0 = System.nanoTime()
         // The clock's last part is kept for the full scores of the leaders.
         val end = t0 + tuning.budgetMs * 1_000_000
-        val run = Run(tuning, checkCancel, t0 + (tuning.budgetMs * SEARCH_SHARE * 1_000_000).toLong())
         val core = ArrayList<Cand>()
+        /** What the role adds to a team ([roleValue]). */
+        fun role(ms: List<Member>, deep: Boolean) = core.firstOrNull()?.let { roleValue(brain, ms, it.m.id, c.role, deep, checkCancel) } ?: 0.0
+        val run = Run(tuning, checkCancel, t0 + (tuning.budgetMs * SEARCH_SHARE * 1_000_000).toLong())
         c.locked.forEach { s -> fixedCand(s)?.takeIf { k -> fits(core, k) }?.let { core += it } }
         for (id in c.anchors) {
-            val k = anchorCand(id, core, c.maxMegas) ?: continue
+            val k = anchorCand(id, core, c.maxMegas, if (id == c.anchors.first()) c.role else AnchorRole.AUTO) ?: continue
             if (fits(core, k)) core += k
         }
         val pool = pool(core, c)
@@ -391,7 +410,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         }
         val baseMask = start?.let { violations(plans.first(), it.map { k -> k.m }) } ?: 0
         for ((pi, plan) in plans.withIndex()) {
-            val share = Run(tuning.copy(maxEvals = (tuning.maxEvals - run.evaluated) / (plans.size - pi)), checkCancel, run.deadline).also { it.cache.putAll(run.cache) }
+            val share = Run(tuning.copy(maxEvals = (tuning.maxEvals - run.evaluated) / (plans.size - pi)), checkCancel, run.deadline) { role(it, false) }.also { it.cache.putAll(run.cache) }
             val ctx = PlanSearch(plan, pool, core, c, share, baseMask, start) { f -> onProgress((pi + f) / plans.size) }
             val teams = if (start != null) ctx.improve() else ctx.beam()
             run.evaluated += share.evaluated
@@ -408,7 +427,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             checkCancel()
             if (full.isNotEmpty() && System.nanoTime() > end) break
             val ms = q.first.map { it.m }
-            full += q to evaluator.eval(ms, true).score - ruleCost(ms)
+            full += q to evaluator.eval(ms, true).score - ruleCost(ms) + role(ms, true)
         }
         val ranked = full.sortedByDescending { it.second }.map { it.first } + quick.drop(full.size)
         val picked = ArrayList<Pair<List<Cand>, Plan>>()
@@ -416,7 +435,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             if (picked.size >= tuning.results) break
             if (picked.all { q -> differs(q.first, p.first) }) picked += p
         }
-        val teams = picked.map { (t, plan) -> finish(t, plan, core) }.sortedWith(compareBy({ ruleCost(brain.membersOf(it.slots)) - it.eval.score }, { it.slots.toString() }))
+        val teams = picked.map { (t, plan) -> finish(t, plan, core) }
+            .sortedWith(compareBy({ t -> brain.membersOf(t.slots).let { ruleCost(it) - role(it, true) } - t.eval.score }, { it.slots.toString() }))
         val best = teams.firstOrNull()
         val anchor = core.firstOrNull { it.form?.source == ANCHOR_SOURCE }
         val wins = if (best == null || anchor == null) null else anchorWins(best, anchor)
