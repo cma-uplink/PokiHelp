@@ -54,7 +54,8 @@ class BlockedNewPicksTest {
     }
 
     @Test fun noneOfTheThreeTeamsHoldsABlockedOne() {
-        val o = BestSixOptions(ownedOnly = false, anchor = "dragapult")
+        // Time enough on a busy machine for the second core: with none there is nothing to check.
+        val o = BestSixOptions(ownedOnly = false, anchor = "dragapult", budgetMs = 30_000)
         val first = plain.bestSix(o)
         val all = listOf(first) + first.alternatives
         val b = with(
