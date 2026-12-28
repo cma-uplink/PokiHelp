@@ -7,18 +7,38 @@ Branch: `design-051`. Mapped on 2026-12-28 against 0.50.0 (0ef02f75). 458 boards
 - **Done** becomes "yes" only after the app's screenshot was compared with the board. The states come from reading code and board texts; a note that starts with "unsure:" was not settled.
 - Files are relative to `app/src/main/java/app/pokihelp`. Boards for 0.51.0 features (Draws in, move order) need branch `preview` merged first.
 
+## Owner's answers (2026-12-28, fixed rules)
+
+1. Live data has no usage %: show ranks and places. A % only on Smogon data, labelled as such.
+2. A nature or Stat Point change no longer starts a new team record. Old matches stay (tested migration or a second key).
+3. Rank goal: a number that ticks itself off.
+4. Daily quiz: ten questions, one try.
+5. Every feature no board shows stays, in a menu or behind an arrow.
+6. Feedback and crash reports go to GitHub, not to a mail address.
+7. My Pokémon builds get a Save button.
+8. Best 6 keeps searching after the page is left, then a message says it is ready.
+9. After a Best 6 is saved, the result stays on screen.
+10. Don't suggest does not hide a Pokémon in the manual picker; it only marks it.
+11. A locked move must be unlocked before it can be replaced by hand.
+12. Pixel font: the app's own Wardeko Pixel, not Departure Mono.
+13. Texts stay in code, word for word from the boards; no move to string resources.
+14. The widget keeps its "Battle data provided by" credit.
+15. T3e's Trick Room tip is corrected: one Speed point less on Farigiraf.
+
+Everywhere else the app's own rules and limits stay (list below).
+
 ## Phases
 
 | Phase | Content | State |
 |---|---|---|
-| 0 | Plan | waiting for the owner's answers |
-| 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | not started |
+| 0 | Plan | done, answered on 2026-12-28 |
+| 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | in progress |
 | 2 to 13 | Batches 1 to 12 | not started |
 | Last | Whole-app walk-through | not started |
 
 ## Shared parts today
 
-- **Colours:** all 34 colour tokens that have an app role match in both themes, except on-watch-fill in light (app #3A2000, design #341500). To add or map: KO colours, selected-value, scrim.
+- **Colours:** 34 of the 35 colour tokens that have an app role match in both themes; on-watch-fill differs in light (app #3A2000, design #341500). To add or map: KO colours, selected-value, scrim.
 - **Type:** same scale, except title (app 17/22, design 18/22). Chrome text stops growing at font 1.15 today; the 1.3 boards must decide per component.
 - **Shapes:** the 2, 4, 6 and 8 dp pixel cuts exist. The bottom step is 2 dp in buttons and chips today, 3 dp in the design.
 - **Components:** nearly every A9 part exists in `core/designsystem/components` and is updated in place, not added a second time.
@@ -41,7 +61,7 @@ Branch: `design-051`. Mapped on 2026-12-28 against 0.50.0 (0ef02f75). 458 boards
 
 ## In the app, on no board
 
-Kept or dropped by the owner's answer to the plan.
+All of it stays (answer 5), tucked into menus or behind arrows.
 
 - **Home, search, updates:** Back to the last Pokémon, winner record and Copy team, recent Pokémon in Search, Open in Dex, installing state and exact failure reason of an update.
 - **Dex, Pokémon page:** owned-only empty state, base stat total filter, column choice, most of 15 move kinds, "Not in Champions yet" tags; Compare's abilities and who is faster; stat colours legend, Trick Room line in a matchup.
