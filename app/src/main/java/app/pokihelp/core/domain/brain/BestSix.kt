@@ -78,7 +78,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val plain = sc.rank(ms) - ruleCost(ms, fixedMembers)
             a ?: return plain
             val partners = team.filter { it !== a }.map { it.m }
-            return plain + ANCHOR_WEIGHT * anchorSupport(a.m, partners, speedPlan(ms), data.typeChart, brain.doubles)
+            return plain + ANCHOR_WEIGHT * anchorSupport(a.m, partners, speedPlan(ms), data.typeChart, brain.doubles) + roleValue(brain, ms, a.m.id, options.anchorRole, deep = false)
         }
         /** [base] plus the members' fit ([entryFit]); [onBase] hears the [base] alone, which tells when the fit kept a member. */
         fun total(team: List<Entry>, onBase: ((Double) -> Unit)? = null, sc: TeamScorer = scorer, a: Entry? = anchor): Double {
@@ -142,7 +142,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
             short += bySolo.filter { it.m.enabler != null && it.m.id !in mustIds }.take(SHORTLIST_ENABLERS)
         }
         short += bySolo.filter { it.m.isMega }.take(SHORTLIST_MEGAS)
-        anchor = target?.let { t -> anchorEntry(t, bySolo) }?.let(::full)
+        anchor = target?.let { t -> roleEntry(options, bySolo) ?: anchorEntry(t, bySolo) }?.let(::full)
+        val roled = anchor?.e?.candidate?.source == BuildSource.PLAYED_AS
         val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id }?.let(::full) }).distinctBy { it.num }.take(TEAM_SIZE)
         short += must
         // A Trick Room start (a must-have that sets it, or a slow one): slow partners and setters to build it from, which the
@@ -157,12 +158,12 @@ class BestSix(private val brain: DefaultTeamBrain) {
 
         fun legal(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega }) &&
             (!capped || c.num in ownNums || team.count { it.num !in ownNums } < fillCap)
-        /** The team rules ([crowdedJobs]) hold for every pick, but a second Tailwind setter only costs ([ruleCost]); a small collection's own species go in whatever they do. */
+        /** The team rules ([crowdedJobs]) hold for every pick; from a collection a second Tailwind setter only costs ([ruleCost]), as it may have little else; a small collection's own species go in whatever they do. */
         val mustJobs = must.map { it.jobs }
         fixedMembers = must.map { it.m }
         var ruled = true
         fun crowds(team: List<Entry>, c: Entry): Int = if (!ruled || capped && c.num in ownNums) 0 else crowdedJobs(team.map { it.jobs } + c.jobs, mustJobs) and c.jobs
-        fun fits(team: List<Entry>, c: Entry) = legal(team, c) && crowds(team, c) and TAILWIND_JOB.inv() == 0
+        fun fits(team: List<Entry>, c: Entry) = legal(team, c) && crowds(team, c) and (if (options.ownedOnly) TAILWIND_JOB.inv() else -1) == 0
 
         // 4. Beam search
         var beams = listOf(must to total(must))
@@ -237,7 +238,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
         // The leaders again with the battles played: the full score may order them differently.
         fun full(t: List<Entry>, v: Double): Double {
             val ms = t.map { it.m }
-            return v - scorer.rank(ms) + scorer.score(ms, explain = false, checkCancel = checkCancel).total
+            val role = anchor?.let { a -> roleValue(brain, ms, a.m.id, options.anchorRole, true, checkCancel) - roleValue(brain, ms, a.m.id, options.anchorRole, false) } ?: 0.0
+            return v - scorer.rank(ms) + scorer.score(ms, explain = false, checkCancel = checkCancel).total + role
         }
         var bestFull = full(team, best)
         val quick = team.toList()
@@ -279,7 +281,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
         }
         // Owned-build items are fixed; so is a Mega anchor's stone, and then no other slot keeps a Mega Stone. The Megas are the
         // ones the search scored: a member it scored as a Mega keeps that stone, and no other member gets one.
-        val fixed = team.indices.filter { team[it].e.candidate.source == BuildSource.OWNED_BUILD || (it == anchorAt && stone != null) }
+        val fixed = team.indices.filter { team[it].e.candidate.source == BuildSource.OWNED_BUILD || (it == anchorAt && (stone != null || roled)) }
             .mapNotNull { i -> slots[i].item?.let { i to it } }
             .filterNot { (i, item) -> stone != null && i != anchorAt && item in brain.megaStones }.toMap()
         val megaStone = team.indices.firstOrNull { team[it].m.isMega && it !in fixed }?.let { i ->
@@ -441,6 +443,13 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val slot = brain.builds.propose(slotWithSpecies(TeamSlot(), species), listOf(mate)).slot
             if (slot.moves.none { it in ENABLER_MOVES }) null else PoolEntry(Candidate(slot, id in owned, BuildSource.PROPOSED), emptyList())
         }
+    }
+
+    /** The anchor with the set its role asks for ([anchorRoleSet]), over a saved build too: the user chose how to play it. Null for Auto. */
+    private fun roleEntry(options: BestSixOptions, bySolo: List<Entry>): Entry? {
+        val slot = anchorRoleSet(brain, options.anchor!!, options.anchorRole) ?: return null
+        val m = sb.member(slot)?.takeIf { x -> bySolo.any { it.m.id == x.id } } ?: return null
+        return Entry(PoolEntry(Candidate(slot, m.id in brain.ownedIds, BuildSource.PLAYED_AS), emptyList()), m, sb.soloValue(m))
     }
 
     /**

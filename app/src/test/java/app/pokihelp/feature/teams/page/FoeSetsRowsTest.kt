@@ -81,4 +81,12 @@ class FoeSetsRowsTest {
         val counts = verdictCounts(chosen.keys.toList()) { chosen.getValue(it) }
         assertEquals(chosen.values.groupingBy { it }.eachCount(), counts.filterValues { it > 0 })
     }
+
+    /** 0.49.0: the worst foe leads each group, and "Fix" is worked out on the brain's own matchup. */
+    @Test fun theWorstFoeLeadsEachGroup() {
+        val rows = FoeSetsFixture.threats.rows
+        rows.zipWithNext { a, b -> assertTrue("${a.foe}, ${b.foe}", a.level < b.level || a.level == b.level && a.trouble >= b.trouble) }
+        assertTrue(rows.filter { it.level == app.pokihelp.feature.teams.ThreatLevel.DANGER }.all { it.trouble > 0 })
+        assertEquals("Score 88.1 → 90.0", fixScoreLine(app.pokihelp.core.domain.brain.MatchupFix(app.pokihelp.core.domain.brain.Change(0, app.pokihelp.core.domain.brain.ChangeKind.SET, "", "", "", "") { it }, "", null, 88.12, 90.04)))
+    }
 }

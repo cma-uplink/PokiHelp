@@ -45,7 +45,8 @@ import kotlinx.coroutines.withContext
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class EditorBrainViewModel(
-    brains: Flow<TeamBrain>,
+    /** The brain the results come from, for work a tap starts ("Why not this one?"). */
+    val brains: Flow<TeamBrain>,
     debounceMs: Long = 250,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {

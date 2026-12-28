@@ -9,6 +9,8 @@ import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.AnchorProfile
+import app.pokihelp.core.domain.brain.AnchorRole
+import app.pokihelp.core.domain.brain.BestKind
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.BestTeam
@@ -181,6 +183,78 @@ class BestSixViewModelTest {
         vm.rebuildWithout(setOf("incineroar"))
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         assertEquals("garchomp", asked?.anchor)
+    }
+
+    @Test fun playItAsIsRememberedPerAnchorAndRebuildsTheTeamOnScreen() = runBlocking {
+        val asked = java.util.concurrent.CopyOnWriteArrayList<BestSixOptions>()
+        val recording = object : TeamBrain by stub {
+            override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
+                asked += options
+                return stub.bestSix(options, checkCancel, onProgress)
+            }
+        }
+        val vm = vm(recording)
+        vm.setRole(AnchorRole.SWEEP) // no anchor: nothing to play
+        assertEquals(AnchorRole.AUTO, vm.role.value)
+        vm.setAnchor("garchomp")
+        vm.setRole(AnchorRole.SWEEP)
+        assertEquals(AnchorRole.SWEEP, vm.role.value)
+        assertEquals(BestSixState.Idle, vm.state.value) // nothing on screen yet, nothing to build again
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(AnchorRole.SWEEP, asked.last().anchorRole)
+        vm.setRole(AnchorRole.LEAD)
+        withTimeout(5_000) { while (asked.size < 2) delay(5); vm.state.first { it is BestSixState.Done } }
+        assertEquals(AnchorRole.LEAD, asked.last().anchorRole)
+        // Without… keeps the role; another anchor starts on Auto; coming back finds the choice again.
+        vm.rebuildWithout(setOf("incineroar"))
+        withTimeout(5_000) { while (asked.size < 3) delay(5); vm.state.first { it is BestSixState.Done } }
+        assertEquals(AnchorRole.LEAD, asked.last().anchorRole)
+        vm.setAnchor("incineroar")
+        assertEquals(AnchorRole.AUTO, vm.role.value)
+        vm.setAnchor("garchomp")
+        assertEquals(AnchorRole.LEAD, vm.role.value)
+    }
+
+    @Test fun aRoleChangedWhileTheSearchRunsCancelsIt() = runBlocking {
+        val slow = Slow(stub)
+        val vm = vm(slow)
+        vm.setAnchor("garchomp")
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it == BestSixState.Running(0.5f) } }
+        vm.setRole(AnchorRole.SUPPORT)
+        withTimeout(5_000) { while (!slow.cancelled.get()) delay(5) }
+        slow.release.countDown()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(AnchorRole.SUPPORT, slow.options?.anchorRole)
+    }
+
+    @Test fun theChooserShowsOneOfTheThreeAndSavesTheOneOnScreen() = runBlocking {
+        val base = stub.bestSix(BestSixOptions())
+        fun as_(k: BestKind, n: Double) = base.copy(kind = k, slots = base.slots.mapIndexed { i, s -> if (i == 5) s.copy(item = "leftovers$n") else s }, score = base.score.copy(total = n))
+        val three = as_(BestKind.STRONGEST, 90.0).copy(alternatives = listOf(as_(BestKind.SAFEST, 88.0), as_(BestKind.DIFFERENT, 86.0)))
+        var next = 0
+        val store = TeamsStore(MemoryPrefsStore())
+        val brain = object : TeamBrain by stub { override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit) = three }
+        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new${next++}" }).also { made += it }
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        fun shown() = (vm.state.value as BestSixState.Done).team
+        vm.save { }
+        withTimeout(5_000) { vm.savedId.first { it == "new0" } }
+        vm.showKind(BestKind.DIFFERENT)
+        assertEquals(BestKind.DIFFERENT, shown().kind)
+        assertEquals(listOf(BestKind.STRONGEST, BestKind.SAFEST), shown().alternatives.map { it.kind })
+        assertEquals("Different is not saved yet", null, vm.savedId.value)
+        vm.save { }
+        withTimeout(5_000) { vm.savedId.first { it == "new1" } }
+        assertEquals(three.alternatives[1].slots, store.teams.first().teams.first { it.id == "new1" }.slots)
+        // Going back finds the first one saved, not to be saved twice.
+        vm.showKind(BestKind.STRONGEST)
+        assertEquals("new0", vm.savedId.value)
+        assertEquals(90.0, shown().score.total, 0.0)
+        vm.showKind(BestKind.STRONGEST) // the one on screen: nothing to do
+        assertEquals("new0", vm.savedId.value)
     }
 
     @Test fun savedNameSaysBuiltAround() = runBlocking {
@@ -413,6 +487,28 @@ class BestSixViewModelTest {
         val saved = store.teams.first().teams.first { it.id == "t2" }
         assertEquals("sneasler", saved.slots[2].speciesId)
         assertEquals((vm.state.value as BestSixState.Done).team.slots, saved.slots)
+    }
+
+    @Test fun aSwapCanBeTakenBack() = runBlocking {
+        val vm = BestSixViewModel(flowOf(Fixed()), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore())).also { made += it }
+        vm.build()
+        val built = withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        vm.save { }
+        val id = withTimeout(5_000) { vm.savedId.first { it != null } }
+        val into = picksFor(vm, 2).first { it.speciesId == "sneasler" }.candidate.slot
+        val before = (built as BestSixState.Done).team
+        val slots = before.slots.mapIndexed { i, s -> if (i == 2) into else s }
+        vm.useAnyway(app.pokihelp.core.domain.brain.WhyNot(slots, 2, before.score.total, before.score.total - 1, emptyList(), emptyList(), null))
+        val undo = withTimeout(5_000) { vm.undo.first { it != null } }!!
+        assertEquals("sneasler", undo.into)
+        assertEquals(slots, (vm.state.value as BestSixState.Done).team.slots)
+        vm.undoSwap(undo)
+        assertEquals(built, vm.state.value)
+        assertEquals("the saved team is on screen again", id, vm.savedId.value)
+        assertEquals(emptySet<Int>(), vm.swapped.value)
+        assertEquals(null, vm.undo.value)
+        vm.undoSwap(undo) // too late: nothing happens
+        assertEquals(built, vm.state.value)
     }
 
     @Test fun buildAgainClearsTheSwaps() = runBlocking {

@@ -59,6 +59,9 @@ import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.AnchorProfile
+import app.pokihelp.core.domain.brain.AnchorRole
+import app.pokihelp.core.domain.brain.GamePlan
+import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.Reason
@@ -78,8 +81,12 @@ internal const val YOUR_PICK = "Your pick"
 internal const val BUILD_AROUND_HELP =
     "Picks partners that cover its weak spots and bring what it lacks, using common VGC team-building practice. These are guides, not rules."
 
+internal const val PLAY_IT_AS = "Play it as"
+internal const val PLAY_IT_AS_HELP =
+    "Play it as sets its moves, its partners and its place in battle. Sweep late keeps it in the back, Lead hard opens with it, Support puts its support moves first."
+
 /** The "?" text while building around a Pokémon. */
-internal val BuildAroundHelp = HelpTopic(BUILD_AROUND_TITLE, listOf(BUILD_AROUND_HELP))
+internal val BuildAroundHelp = HelpTopic(BUILD_AROUND_TITLE, listOf(BUILD_AROUND_HELP, PLAY_IT_AS_HELP))
 
 /** The top bar's title: "Build around" with an anchor, else "Best 6". */
 fun bestSixTitle(anchor: String?): String = if (anchor != null) BUILD_AROUND_TITLE else BEST_SIX_NAME
@@ -147,6 +154,22 @@ internal fun AnchorCard(data: GameData, anchorId: String, onChange: () -> Unit) 
             }
         }
     }
+}
+
+/** "Play it as": the four roles in one row, and under it why the chosen one does not suit the anchor. */
+@Composable
+internal fun PlayItAsRow(role: AnchorRole, warning: String?, onRole: (AnchorRole) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SectionLabel(PLAY_IT_AS)
+    SegmentedControl(AnchorRole.entries.map { it.label }, role.ordinal, { onRole(AnchorRole.entries[it]) }, Modifier.fillMaxWidth())
+    if (warning != null) ReasonLine(Reason("role:warning", warning, 0.0, Tone.WARN))
+}
+
+/** Who leads and who waits in the back when the anchor plays a chosen role: "Lead: Incineroar + Whimsicott". */
+@Composable
+internal fun RolePlanLines(plan: GamePlan) = Column(Modifier.padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val t = MaterialTheme.pokiType.body
+    plan.leads.firstOrNull()?.let { Text("Lead: ${it.names}", style = t) }
+    plan.back?.let { Text("Back: ${it.names}", style = t) }
 }
 
 /** The anchor's profile: what it brings, what to watch out for, what partners should bring. Each line is one line; empty sections hide. */

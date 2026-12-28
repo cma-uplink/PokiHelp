@@ -7,6 +7,7 @@ import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Nature
@@ -107,10 +108,18 @@ class BuildAdvisor(
         return if (form?.isMega == true && form.id != slot.speciesId) base.copy(abilities = emptyList()) else base
     }
 
-    /** Moves worth considering: learnable, in the data, never recharge moves or fixed-damage moves, none the user blocked. */
+    /**
+     * Moves worth considering: learnable, in the data, never recharge moves or fixed-damage moves, nor a move that locks its user in
+     * unless half its players run it ([misplacedMove]), nor one the user blocked.
+     */
     fun learnable(species: Species): List<Move> = species.learnset.mapNotNull(data.movesById::get).filter {
-        it.id !in RECHARGE_MOVES && it.id !in bans.moves && (it.category == "Status" || it.power > 0 || it.id in VARIABLE_POWER)
+        it.id !in RECHARGE_MOVES && it.id !in bans.moves && (it.category == "Status" || it.power > 0 || it.id in VARIABLE_POWER) &&
+            (it.id !in LOCK_MOVES || !misplacedMove(it.id, playedShare(species, it.id), null, null))
     }.sortedBy { it.id }
+
+    /** The highest share of sets [moveId] is on, over [species]' own usage row and its Megas'. */
+    private fun playedShare(species: Species, moveId: String): Double =
+        (listOf(species) + data.species.filter { it.isMega && it.baseSpecies == species.id }).maxOf { usageFor(it.id).moveShares[moveId] ?: 0.0 }
 
     /** Proposes moves, ability, nature and SP for [slot]'s species among [others]; the item stays as it is. */
     fun propose(slot: TeamSlot, others: List<Member>, needs: TeamNeeds = needs(others)): Proposal {
@@ -197,11 +206,17 @@ class BuildAdvisor(
         val picks = ArrayList<Pick>(4)
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.SERIOUS, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
+        // Electro Shot beside a full team without rain is out ([misplacedMove]); with places still open the rain may come.
+        val rain = when {
+            FieldKind.RAIN in needs.setters || FIELD_SETTER_ABILITIES[ability] == FieldKind.RAIN -> true
+            needs.others.size >= TEAM_SIZE - 1 -> false
+            else -> null
+        }
         start.forEach { picks += utility(it, picks, form, ability, needs, trTeam, slower, current = current, usage = usage) }
         repeat(4 - picks.size) {
             val support = roleOf(picks.map { it.move }, form, usage, doubles).any { it in BULKY_ROLES }
             val mustAttack = (if (support) 1 else 2) - picks.count { it.move.isAttack() } >= 4 - picks.size
-            val best = moves.asSequence().filter { m -> picks.none { it.move.id == m.id } && (!mustAttack || m.isAttack()) }
+            val best = moves.asSequence().filter { m -> picks.none { it.move.id == m.id } && (!mustAttack || m.isAttack()) && !misplacedMove(m.id, 1.0, rain, null) }
                 .map { utility(it, picks, form, ability, needs, trTeam, slower, explain = false, current, usage) }.filter { it.value > 0 }
                 .minWithOrNull(compareBy<Pick>({ -it.value }, { it.move.id })) ?: return picks
             picks += utility(best.move, picks, form, ability, needs, trTeam, slower, current = current, usage = usage)

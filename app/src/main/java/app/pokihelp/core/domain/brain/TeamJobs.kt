@@ -75,12 +75,14 @@ fun jobsLine(data: GameData, slots: List<TeamSlot>): String = slots.mapNotNull {
  * Why putting [incoming] in slot [i] of [team] breaks the team's jobs, or null when it doesn't (owner 2026-12-26 hard rules):
  * it takes away a support job (speed setting, Fake Out, redirection, Intimidate, screens) no other member does; it swaps an
  * attacker for a support Pokémon; or it brings a fast member into a Trick Room team (base Speed over [SLOW_BASE_SPEED], no Iron
- * Ball, not a setter itself): it would move last under its own team's Trick Room.
+ * Ball, not a setter itself): it would move last under its own team's Trick Room. The only Mega and a member's main same-type attack
+ * stay too ([coreLoss]).
  */
 fun jobBreak(team: List<TeamSlot>, i: Int, incoming: TeamSlot, facts: (TeamSlot) -> Member?): String? {
     val out = facts(team[i]) ?: return null
     val inc = facts(incoming) ?: return null
     val others = team.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNull(facts)
+    coreLoss(out, inc, others)?.let { return it }
     val covered = others.flatMapTo(HashSet()) { jobsOf(it) }
     val outJobs = jobsOf(out)
     val inJobs = jobsOf(inc)

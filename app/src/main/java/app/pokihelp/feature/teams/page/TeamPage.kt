@@ -3,6 +3,10 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
@@ -362,7 +366,24 @@ private fun OpenTab(
                     if (brain == null || data == null) null else { open, onClose -> Fixes(CheckKind.COVERAGE.takeIf { open }, brain, data, state, actions, nav, onClose) },
                 )
             }
-            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating, against) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
+            TeamTab.THREATS -> {
+                val part = analysis.threats!!
+                val brain = analysis.input.brain as? DefaultTeamBrain
+                var fixing by rememberSaveable { mutableStateOf<String?>(null) }
+                // The brain judges its own Top N by their most used sets: no fix for a team's foes or a set the player changed.
+                val known by produceState(emptySet<String>(), brain) { value = withContext(Dispatchers.Default) { brain?.threats.orEmpty().mapTo(HashSet()) { it.form.id } } }
+                val top = part.foes as? Foes.Top
+                ThreatsTab(
+                    part, updating, against, fixable = { r -> top != null && r.foe !in top.edits && r.species.id in known },
+                    onFix = if (brain == null || data == null) null else { r -> fixing = r.species.id },
+                ) { damage.onConditions(Conditions(trickRoom = it.best.trickRoom)); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
+                val foe = fixing
+                if (foe != null && brain != null && data != null) {
+                    val slots = state.team.slots
+                    val anchor = remember(data, state.team.name, slots) { anchorFromName(data, state.team.name, slots) }
+                    MatchupFixSheet(brain, slots, anchor, foe, displayName(data, foe), { next -> actions.onReplaceTeam(state.team.copy(slots = next)); fixing = null }) { fixing = null }
+                }
+            }
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, onSpeedSwitches, against) { onEdit(it, null) }
             TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet, onOpenFoeSet, pair)
         }

@@ -17,7 +17,7 @@ import app.pokihelp.core.data.TeamSlot
  * The owned filter: `SearchConstraints(only = ownedIds + mustInclude)` when "owned only" is on and at least six owned species exist.
  */
 
-/** Best 6 / Build around through [TeamSearch], as [BestTeam]s best first (up to three clearly different cores), plus the honest note. */
+/** Best 6 / Build around through [TeamSearch]: every team it scored in full as [BestTeam]s, best first, plus the honest note. */
 fun bestSixViaSearch(
     brain: DefaultTeamBrain, options: BestSixOptions, search: TeamSearch = TeamSearch(brain),
     checkCancel: () -> Unit = {}, onProgress: (Float) -> Unit = {},
@@ -25,10 +25,10 @@ fun bestSixViaSearch(
 ): Pair<List<BestTeam>, String?> {
     val owned = brain.ownedIds
     val only = if (options.ownedOnly && owned.size >= TEAM_SIZE) owned + options.mustInclude + listOfNotNull(options.anchor) else null
-    val c = SearchConstraints(anchors = listOfNotNull(options.anchor) + options.mustInclude.sorted(), exclude = options.exclude, only = only, styles = styles)
-    val r = search.run(c, tuning ?: SearchTuning(budgetMs = maxOf(options.budgetMs, 2000)), checkCancel, onProgress)
+    val c = SearchConstraints(anchors = listOfNotNull(options.anchor) + options.mustInclude.sorted(), exclude = options.exclude, only = only, styles = styles, role = options.anchorRole)
+    val r = search.run(c, tuning ?: SearchTuning(budgetMs = maxOf(options.budgetMs, SEARCH_BUDGET_MS)), checkCancel, onProgress)
     val anchorAt = if (options.anchor == null) -1 else 0
-    val teams = r.teams.map { found ->
+    val teams = r.finalists.map { found ->
         val ms = brain.membersOf(found.slots)
         val plan = speedPlan(ms)
         val picks = found.slots.indices.map { i ->
@@ -72,23 +72,28 @@ fun slotPicksViaSearch(brain: DefaultTeamBrain, slots: List<TeamSlot>, index: In
 /** The speed-mode repair search in [bestOfBoth]: one plan, a fixed score budget, and a wall-clock stop far beyond it. */
 private val REPAIR_TUNING = SearchTuning(maxEvals = 3000, budgetMs = 30_000, maxPlans = 1)
 
-/** [bestOfBoth] takes TeamSearch's team only when it beats the pool search by more than this. */
-const val SEARCH_WIN_MARGIN = 0.5
+/** The search for a second core: one plan and a third of a full search's scores. */
+private val SECOND_TUNING = SearchTuning(maxEvals = 1000, maxPlans = 1)
+
+/** TeamSearch's wall-clock stop in Best 6 and Build around, unless the caller allows more. */
+private const val SEARCH_BUDGET_MS = 2000L
 
 /** Reason lines per pick at most (no wasted space): its job, then its speed-mode fit or switch-in role, then a duel it wins. */
 const val PICK_LINES = 3
 
 /**
- * Best 6 and Build around (pivot spec 3): the pool search ([BestSix]) and [TeamSearch], the better team kept, and TeamSearch's other
- * cores as [BestTeam.alternatives] (each shares at most three members with the others). TeamSearch runs only where it honours every
+ * Best 6 and Build around (pivot spec 3): the pool search ([BestSix]) and [TeamSearch], the better team kept as Strongest, with Safest and
+ * Different from the other finalists as [BestTeam.alternatives] ([bestThree]). TeamSearch runs only where it honours every
  * Best 6 rule: no owned list in play (owned builds and owned-first fill are the pool search's), and an anchor without a drawback that
- * needs an enabler (Slow Start). A searched team must keep a Mega anchor's stone and the anchor's speed mode, and fit its own plan
+ * needs an enabler (Slow Start). When a kind has no team, the pool search runs again without the first team's most used picks, in the time left. A searched team must keep a Mega anchor's stone and the anchor's speed mode, and fit its own plan
  * ([fitsItsPlan]). Either way every pick's reasons are battle terms ([pickReasons]): its job, its switch-in role, the duels it wins.
  */
 internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
+    // Both searches' budgets together: only what they leave of it goes to a team for a kind neither found ([secondCore]).
+    val end = System.nanoTime() + (options.budgetMs + SEARCH_BUDGET_MS) * 1_000_000
     val old = BestSix(brain).run(options, { checkCancel() }, { onProgress(it * 0.5f) })
     val target = options.anchor?.let { anchorTarget(brain.data, it) }
-    val anchorMember = target?.let { t -> brain.member(TeamSlot(t.speciesId, item = t.megaStone)) }
+    val anchorMember = target?.let { t -> brain.member(anchorRoleSet(brain, options.anchor, options.anchorRole) ?: TeamSlot(t.speciesId, item = t.megaStone)) }
     val owning = options.ownedOnly && brain.ownedIds.isNotEmpty()
     val eligible = !owning && anchorMember?.drawback == null
     val search = TeamSearch(brain)
@@ -99,8 +104,8 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
     // A pool search team that breaks the anchor's own rule (a slow anchor with no Trick Room) gives way to any searched team that keeps it.
     val oldKeeps = keepsAnchorRules(brain, old, target, anchorMember)
     val chosen = options.mustInclude + listOfNotNull(target?.speciesId)
-    fun value(t: BestTeam) = brain.membersOf(t.slots).let { ms -> t.score.total - ruleCost(ms, ms.filter { it.slot.speciesId in chosen }) }
-    var top = good.firstOrNull()?.takeIf { !oldKeeps || value(it) > value(old) + SEARCH_WIN_MARGIN }
+    fun value(t: BestTeam) = brain.membersOf(t.slots).let { ms -> t.score.total - ruleCost(ms, ms.filter { it.slot.speciesId in chosen }) + (target?.let { roleValue(brain, ms, it.speciesId, options.anchorRole, true, checkCancel) } ?: 0.0) }
+    var top = good.firstOrNull()?.takeIf { !oldKeeps || value(it) > value(old) }
     if (top == null && !oldKeeps && eligible && target != null && anchorMember != null) {
         // Neither team kept the anchor's speed mode (the timed searches ran short, as on a busy phone): search once more locked to
         // that mode, bounded by score count and not the clock, so a slow anchor always gets its Trick Room team.
@@ -110,10 +115,40 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
             .firstOrNull { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, true) && !weatherClash(brain, t.slots, anchorMember) }
     }
     val main = top ?: old
-    val others = (if (top != null) good.drop(1) else good).filter { shared(it, main) <= 3 }
+    fun cost(t: BestTeam) = brain.membersOf(t.slots).let { ms -> ruleCost(ms, ms.filter { it.slot.speciesId in chosen }) }
+    // The pool search's team may stand beside a searched one when it keeps the same rules.
+    fun ruled(t: BestTeam) = keepsAnchorRules(brain, t, target, anchorMember) && !weatherClash(brain, t.slots, anchorMember) && cost(t) <= cost(main)
+    val found = (good + listOfNotNull(old.takeIf { top != null })).filter { it !== main && ruled(it) }
+    var three = bestThree(brain, main, found, checkCancel)
+    val left = (end - System.nanoTime()) / 1_000_000
+    if (three.size < BestKind.entries.size && left > 0) {
+        val second = secondCore(brain, options, search.takeIf { eligible }, main, chosen, left, checkCancel).filter { ruled(it) && fitsItsPlan(brain, it, target != null) }
+        if (second.isNotEmpty()) three = bestThree(brain, main, found + second, checkCancel)
+    }
     // The honest note follows the team shown: TeamSearch's own, or the same check on the pool search's team (ruling 3).
     val shownNote = if (top != null) note else options.anchor?.let { a -> runCatching { search.noteFor(old.slots, a) }.getOrNull() }
-    return withBattleReasons(brain, main, searched = top != null).copy(note = shownNote, alternatives = others.map { withBattleReasons(brain, it, searched = true) })
+    fun shown(t: BestTeam, searched: Boolean) = withBattleReasons(brain, t, searched).copy(plan = if (target != null) rolePlan(brain, t.slots, options.anchorRole, checkCancel) else null)
+    return shown(three[0], top != null).copy(note = shownNote, alternatives = three.drop(1).map { shown(it, good.any { g -> g.slots === it.slots }) })
+}
+
+/**
+ * Teams with none of [first]'s three most used picks, so the two share three members at most; empty when the user's choices ([chosen]) or a
+ * small collection leave too little to build one from. [search]: TeamSearch where it may answer, in the anchor's speed mode, or without an
+ * anchor in the other one than [first]'s; null: the pool search. Both stop after [leftMs].
+ */
+private fun secondCore(brain: DefaultTeamBrain, options: BestSixOptions, search: TeamSearch?, first: BestTeam, chosen: Collection<String>, leftMs: Long, checkCancel: () -> Unit): List<BestTeam> {
+    val past = Int.MAX_VALUE
+    val out = first.slots.mapNotNull { it.speciesId }.filter { it !in chosen }.sortedBy { brain.usageRank(it) ?: past }.take(TEAM_SIZE - BEST_KINDS_SHARED)
+    if (out.size < TEAM_SIZE - BEST_KINDS_SHARED) return emptyList()
+    if (options.ownedOnly && brain.ownedIds.isNotEmpty() && (brain.ownedIds - options.exclude - out.toSet() - brain.bans.pokemon + chosen).size < TEAM_SIZE) return emptyList()
+    val o = options.copy(exclude = options.exclude + out, budgetMs = minOf(options.budgetMs, leftMs))
+    val teams = if (search == null) listOf(BestSix(brain).run(o, { checkCancel() }, {})) else {
+        val slow = speedPlan(brain.membersOf(first.slots)) == SpeedPlan.TRICK_ROOM
+        val style = if (slow == (options.anchor != null)) TeamStyle.TRICK_ROOM else TeamStyle.TAILWIND
+        runCatching { bestSixViaSearch(brain, o, search, checkCancel, styles = setOf(style), tuning = SECOND_TUNING.copy(budgetMs = leftMs)).first }
+            .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; emptyList() }
+    }
+    return teams.filter { x -> x.slots.count { it.speciesId != null } == TEAM_SIZE }
 }
 
 /**
@@ -132,7 +167,9 @@ internal fun weatherClash(brain: DefaultTeamBrain, slots: List<TeamSlot>, anchor
     }
 }
 
-private fun shared(a: BestTeam, b: BestTeam): Int = a.slots.count { x -> b.slots.any { it.speciesId == x.speciesId } }
+/** How [slots] are played with the anchor (place 0) in [role]; null for Auto, whose plan is the team page's own. */
+internal fun rolePlan(brain: DefaultTeamBrain, slots: List<TeamSlot>, role: AnchorRole, checkCancel: () -> Unit = {}): GamePlan? =
+    slots[0].speciesId?.takeIf { role != AnchorRole.AUTO }?.let { gamePlan(brain, slots, RoleHold.of(it, role), checkCancel) }
 
 /** A searched team keeps the anchor in slot 0 with its Mega Stone, and the anchor's speed mode. */
 internal fun keepsAnchorRules(brain: DefaultTeamBrain, team: BestTeam, target: AnchorTarget?, anchor: Member?): Boolean {

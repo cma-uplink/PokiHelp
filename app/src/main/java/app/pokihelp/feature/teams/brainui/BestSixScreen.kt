@@ -1,13 +1,10 @@
 package app.pokihelp.feature.teams.brainui
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.feature.teams.battleSpecies
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,13 +12,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.contentDescription
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.disabledLook
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.domain.brain.BestKind
+import app.pokihelp.core.domain.brain.FoeMatchup
+import app.pokihelp.feature.ranked.OneLineText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +53,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -86,6 +99,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.AnchorProfile
+import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
@@ -128,6 +142,8 @@ fun BestSixScreen(
     )
     val anchor by vm.anchor.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val role by vm.role.collectAsStateWithLifecycle()
+    val roleWarning by vm.roleWarning.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     TitleInTopBar(bestSixTitle(anchor))
     if (anchor != null) HelpInTopBar(BuildAroundHelp) else HelpInTopBar(BestSixHelp)
@@ -139,6 +155,15 @@ fun BestSixScreen(
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val savedId by vm.savedId.collectAsStateWithLifecycle()
     val swapped by vm.swapped.collectAsStateWithLifecycle()
+    val engine by vm.engine.collectAsStateWithLifecycle()
+    val undo by vm.undo.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    // A hand swap says what changed and can be taken back; a newer one replaces the bar.
+    LaunchedEffect(undo) {
+        val swap = undo ?: return@LaunchedEffect
+        val text = swapText(swap.into, swap.out) { displayName(data, it) }
+        if (snackbar.showSnackbar(text, "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.undoSwap(swap) else vm.swapSeen(swap)
+    }
     var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
     val leaveOut by vm.leaveOut.collectAsStateWithLifecycle()
     val mustHave by vm.mustHave.collectAsStateWithLifecycle()
@@ -172,6 +197,7 @@ fun BestSixScreen(
             if (pick != null) {
                 // Build around: the anchor first, then (before a build) what it brings, its limits and what partners should bring.
                 AnchorCard(data, pick) { choosing = true }
+                PlayItAsRow(role, roleWarning, vm::setRole)
                 val p = profile
                 if (idle && p != null) AnchorProfileSections(p)
             }
@@ -207,9 +233,10 @@ fun BestSixScreen(
                 else -> {
                     if (s is BestSixState.Failed) BrainUnavailable()
                     if (s is BestSixState.Done) Result(
-                        s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it }, onCore = vm::showCore,
+                        s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it }, onKind = vm::showKind,
                         // Wisp idea 16: a team built around a Pokémon shares as a card. Secondary: Save team stays the gold action.
                         onShare = if (anchor != null) ({ sharing = true }) else null,
+                        whyNot = { WhyNotRow(engine, data, s.team.slots, null, vm.keptSlots(s.team), onUse = vm::useAnyway) },
                     )
                 }
             }
@@ -229,10 +256,11 @@ fun BestSixScreen(
                 if (onStepByStep != null) PixelButton(STEP_BY_STEP, { onStepByStep(anchor) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Build step by step")
             }
         }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = barPad))
     }
     val done = (state as? BestSixState.Done)?.team
     val shareAnchor = anchor
-    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format) { sharing = false }
+    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format, role) { sharing = false }
     val mode = picking
     if (mode != null && done != null) MemberPickSheet(mode, done, data, anchored = anchor != null, onDismiss = { picking = null }) { ids ->
         picking = null
@@ -256,7 +284,10 @@ fun BestSixScreen(
     }
 }
 
-private enum class PickMode { WITHOUT, KEEP }
+/** The bar after a hand swap: "Sylveon is in for Politoed". */
+internal fun swapText(into: String, out: String?, nameOf: (String) -> String): String = if (out == null) "${nameOf(into)} is in" else "${nameOf(into)} is in for ${nameOf(out)}"
+
+internal enum class PickMode { WITHOUT, KEEP }
 
 private const val BEST_SIX_INTRO = "Builds the strongest team from the Pokémon you have, and says why."
 
@@ -266,6 +297,7 @@ internal val BestSixHelp = HelpTopic(
     listOf(
         BEST_SIX_INTRO,
         "Only my Pokémon limits it to the ones you marked; the rest come from all Pokémon, marked Not owned.",
+        "Strongest scores highest. Safest has the smallest worst matchup. Different plays less used Pokémon.",
         "Leave out and Must have steer the build. Build around starts from one Pokémon.",
     ),
 )
@@ -319,15 +351,18 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = Sectio
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Result(
+internal fun Result(
     team: BestTeam, data: GameData, saveFailed: Boolean, anchored: Boolean, swapped: Set<Int>,
     alternatives: (Int) -> StateFlow<Load<List<OtherPick>>>, onSwap: (Int, OtherPick) -> Unit, onPick: (PickMode) -> Unit,
-    onShare: (() -> Unit)? = null, onCore: (Int) -> Unit = {},
+    onShare: (() -> Unit)? = null, onKind: (BestKind) -> Unit = {}, whyNot: @Composable () -> Unit = {},
 ) {
+    KindRow(team, onKind)
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
+        team.worst?.let { ReasonLine(Reason("best6:worst", worstLine(it, team.slots.size), 0.0, Tone.WARN)) }
         // The honest line when the anchor limits every team, or its partners carry it (pivot spec 3).
         team.note?.let { ReasonLine(Reason("best6:note", it, 0.0, Tone.WARN)) }
+        team.plan?.let { RolePlanLines(it) }
         // UI wave B31: one muted line, no glyph ("Checked 4,391 teams · none owned").
         Text(
             bestSixInfoLine(team.evaluated, team.notOwnedCount, if (team.timedOut) seconds(BEST_SIX_BUDGET_MS) else null),
@@ -345,7 +380,7 @@ private fun Result(
             }
         }
     } else members.forEach { Card(it) }
-    if (team.alternatives.isNotEmpty()) OtherCores(team.alternatives, data, onCore)
+    whyNot()
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         PixelButton("Try without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"), spokenText = "Try again without…")
@@ -354,35 +389,55 @@ private fun Result(
     }
 }
 
-/** "Other cores": the search's other teams, one line each (grade, score, the six), tap to show it. Teams share at most three members. */
+/** "Worst matchup: Heatran, 1 of 6 beats it". */
+internal fun worstLine(worst: FoeMatchup, size: Int): String = "Worst matchup: ${worst.foe.name}, " + when (val n = worst.beatenBy.size) {
+    0 -> "none of $size beats it"
+    1 -> "1 of $size beats it"
+    else -> "$n of $size beat it"
+}
+
+/** Under a kind the build has no team of its own for: Strongest is that team too. */
+internal const val SAME_AS_STRONGEST = "Same as Strongest"
+
+/**
+ * Strongest, Safest and Different in one row of three equal cells, each with its grade and score; the one on screen wears the selection
+ * look. A kind with no team of its own is quiet and says [SAME_AS_STRONGEST].
+ */
 @Composable
-private fun OtherCores(cores: List<BestTeam>, data: GameData, onCore: (Int) -> Unit) {
-    SectionLabel(OTHER_CORES)
-    PixelCard(contentPadding = PaddingValues(horizontal = 12.dp)) {
-        cores.forEachIndexed { i, t ->
-            if (i > 0) PixelDivider()
-            val names = t.slots.mapNotNull { s -> s.speciesId?.let { displayName(data, battleSpecies(data, s)?.id ?: it) } }.joinToString(", ")
-            val grade = t.score.grade?.label ?: "–"
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = "Show this team") { onCore(i) }.padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+private fun KindRow(team: BestTeam, onKind: (BestKind) -> Unit) {
+    val pick = MaterialTheme.selection
+    val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
+    val quiet = disabledLook(c)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        BestKind.entries.forEach { kind ->
+            val x = if (kind == team.kind) team else team.alternatives.firstOrNull { it.kind == kind }
+            val on = x === team
+            val ink = if (x == null) quiet.content else if (on) pick.content else c.onSurface
+            Box(
+                Modifier.weight(1f).fillMaxHeight().selectable(on, enabled = x != null, role = Role.RadioButton) { if (!on) onKind(kind) }
+                    .pixelSurface(PixelShapes.c4, if (x == null) quiet.fill else if (on) pick.fill else MaterialTheme.pokiColors.raisedFill, if (x == null) quiet.border else c.outline)
+                    .semantics(mergeDescendants = true) { contentDescription = "${kind.label}, ${x?.let { gradeView(it.score).spoken } ?: SAME_AS_STRONGEST}" }
+                    .heightIn(min = 48.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Text("$grade ${t.score.total.roundToInt()}", style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold))
-                Text(names, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                PixelIcon(PixelIcons.chevronRight, null)
+                if (on) Box(Modifier.matchParentSize()) { SelectedNotch(pick.notch) }
+                Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    OneLineText(kind.label, style = t.body.copy(fontWeight = FontWeight.SemiBold), color = ink)
+                    if (x != null) OneLineText("${x.score.grade?.label ?: "–"} ${x.score.total.roundToInt()}", style = t.body, color = ink)
+                    else Text(SAME_AS_STRONGEST, style = t.caption, color = ink, textAlign = TextAlign.Center, maxLines = 2)
+                }
             }
         }
     }
 }
 
-internal const val OTHER_CORES = "Other cores"
-
 /** The Built around card in the share sheet: "Built around <Name>", the six, the grade and each partner's first reason. */
 @Composable
-private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, onDismiss: () -> Unit) {
+private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, role: AnchorRole, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val name = displayName(data, anchor)
-    val card = remember(team, data, name, profile, format) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate())) }
+    val card = remember(team, data, name, profile, format, role) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate()), role) }
     if (card == null) { LaunchedEffect(Unit) { onDismiss() }; return }
     val spoken = remember(card) { card.title + ": " + card.partners.joinToString(", ") { it.name } + ", grade " + card.grade }
     CardShareSheet(

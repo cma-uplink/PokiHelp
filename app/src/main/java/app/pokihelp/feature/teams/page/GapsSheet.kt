@@ -416,7 +416,7 @@ private fun FixRow(fix: GapFix, gap: TeamGap, data: GameData, slots: List<TeamSl
 
 /** A fix row's small sprite (the battle form: a Mega shows as one), or nothing for an empty slot. Decorative: the line names it. [greyed]: the one a swap takes out. */
 @Composable
-private fun FixSprite(data: GameData, slot: TeamSlot?, greyed: Boolean = false) {
+internal fun FixSprite(data: GameData, slot: TeamSlot?, greyed: Boolean = false) {
     val form = slot?.let { battleSpecies(data, it) } ?: return
     SpriteSlot(form.spriteId, form.types.first(), Sprites.inline, Modifier.alpha(if (greyed) 0.45f else 1f), shiny = slot.shiny, contentDescription = null)
 }

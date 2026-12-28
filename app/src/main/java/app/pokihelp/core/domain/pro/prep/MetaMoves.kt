@@ -14,8 +14,7 @@ import app.pokihelp.core.domain.brain.MoveKinds
 import app.pokihelp.core.domain.brain.RECHARGE_MOVES
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.SpeedPlan
-import app.pokihelp.core.domain.brain.LOCK_MOVES
-import app.pokihelp.core.domain.damage.CHOICE_ITEMS
+import app.pokihelp.core.domain.brain.misplacedMove
 import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
@@ -100,9 +99,8 @@ internal fun chooseMetaMoves(
     val rules = FitRules(data, s.doubles, learn, form, ability, plan, null, usage)
     val now = s.moves.filter { it in data.movesById }.distinct().take(4)
     val keep = (s.keep ?: keptMoves(data, now, s.doubles)).filter { it in now }.take(4)
-    val choice = s.me.item in CHOICE_ITEMS
     val legal = learn.learnset.mapNotNull(data.movesById::get).filter { m ->
-        m.id !in RECHARGE_MOVES && (m.id !in s.bannedMoves || m.id in now) && rules.moveAllowed(m) && (choice || m.id !in LOCK_MOVES)
+        m.id !in RECHARGE_MOVES && (m.id !in s.bannedMoves || m.id in now) && rules.moveAllowed(m) && !misplacedMove(m.id, share[m.id] ?: 0.0, null, null)
     }
     val attacks = legal.filter { calcSupports(it) && it.id !in FIRST_TURN_MOVES && it.id != "fakeout" } +
         now.mapNotNull(data.movesById::get).filter { calcSupports(it) && it.id !in FIRST_TURN_MOVES && legal.none { l -> l.id == it.id } }

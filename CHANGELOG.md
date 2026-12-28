@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.49.0
+
+- Best 6 shows three teams: Strongest, Safest (its worst matchup is the least bad) and Different (another plan or core). Pick one in the row above the team; Save keeps the one on screen.
+- Worst matchup: Best 6 names the top foe your team handles worst and how many of your six beat it.
+- Threats: the foes your team handles worst come first, and each one without a sure answer has a Fix button. It looks for one change that beats that foe without costing team score, and shows the score before and after and what you give up. When there is none, it says so. The tab now reads matchups the same way as the team score.
+- Play it as: in Build around and Step by step, choose how your main Pokémon plays: Auto, Sweep late, Lead hard or Support. Its set, its partners and its place in battle follow. A line warns you when the role does not suit it.
+- Why not this one?: pick any Pokémon to see the best team with it, the score before and after, what it wins, what it loses and the rule it breaks. Use it anyway puts it in, with Undo.
+- Suggested sets no longer use Outrage and similar moves that lock a Pokémon in, unless most players run them, and no Electro Shot on a full team without rain.
+- Improve team, Fit to team, Check gaps and Fix never give up your only Mega or a Pokémon's main attack of its own type.
+- The app uses less memory after many team searches in a row.
+
 ## 0.48.0
 
 - Pair play: teams are now also judged by how two Pokémon fight side by side. Each likely lead is played out for a few turns against the top tournament teams' likely leads, with Fake Out, redirection, Protect, Tailwind, Trick Room, spread moves and focused attacks counted. It is a new row in the team score, and the game plan picks its leads the same way.

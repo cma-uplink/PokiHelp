@@ -106,6 +106,31 @@ private const val EPS = 1e-9
 /** Thrown by the clock inside a brain call; caught in [improveTeam], never seen outside. No stack trace: it is control flow. */
 private class TimeUp : RuntimeException(null, null, false, false)
 
+/** What a change to the team [start] must keep, in Improve team and in a matchup's one fix ([fixFor]). [facts]: member facts, no duels needed. */
+internal class ImproveRules(private val data: GameData, private val start: List<TeamSlot>, private val facts: (TeamSlot) -> Member?, private val bans: Bans = Bans.NONE) {
+    private val startPlan = archetypeOf(data, start)
+    val megaAt: Int? = start.indices.firstOrNull { battleSpecies(data, start[it])?.isMega == true }
+
+    /**
+     * The team rules, no set that makes no sense ([noNewProblem]), plus Improve's own (owner 2026-12-26 hard rules): the Mega stays a Mega (another Mega only, for
+     * [MEGA_TRADE_MIN]), the plan stays, every job stays on the team ([jobBreak]: no only setter, Fake Out or screens taken away,
+     * attacker for attacker, no fast Pokémon into Trick Room), at most [MAX_MEMBER_SWAPS] new members. Nothing the user blocked comes in ([bans]).
+     */
+    fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true): Boolean {
+        if (improveClash(data, next, start) != null || next.indices.any { bans.adds(start[it], next[it]) }) return false
+        if (next.indices.any { !noNewProblem(data, start[it], next[it]) }) return false
+        if (megaAt != null && battleSpecies(data, next[megaAt])?.isMega != true) return false
+        if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > MAX_MEMBER_SWAPS) return false
+        // The plan stays the plan (2026-12-26): a balance team is not made a Tailwind team either.
+        if (archetypeOf(data, next) != startPlan) return false
+        for (j in next.indices) {
+            if (next[j] == start[j] || start[j].speciesId == null || next[j].speciesId == null) continue
+            if (jobBreak(next.toMutableList().also { it[j] = start[j] }, j, next[j], facts) != null) return false
+        }
+        return true
+    }
+}
+
 /** A change the search scored: slot [slot] as [next]. */
 private data class Tried(val slot: Int, val next: TeamSlot)
 
@@ -139,36 +164,16 @@ fun improveTeam(
     var bestQuick = brain.estimate(start).total
     var timedOut = false
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
-    val bans = (brain as? DefaultTeamBrain)?.bans
-    val startPlan = archetypeOf(data, start)
-    val megaAt = start.indices.firstOrNull { battleSpecies(data, start[it])?.isMega == true }
     val facts: (TeamSlot) -> Member? = (brain as? DefaultTeamBrain)?.let { db -> { s: TeamSlot -> db.member(s) } } ?: { s: TeamSlot -> memberFacts(data, s) }
+    val rules = ImproveRules(data, start, facts, (brain as? DefaultTeamBrain)?.bans ?: Bans.NONE)
+    val megaAt = rules.megaAt
+    fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true) = rules.allowed(next, capSwaps)
     // Every change scored in the running pass: when the pass kept none, all of them were scored against the team as it is.
     val tried = ArrayList<Pair<Tried, Double>>()
     // Every change ever scored, for the options and the held-back parts (scored again against the end team).
     val seen = LinkedHashSet<Tried>()
     // Where each swapped-in partner came from, for its row.
     val sources = HashMap<TeamSlot, String>()
-
-    /**
-     * The team rules, no set that makes no sense ([noNewProblem]), plus Improve's own (owner 2026-12-26 hard rules): the Mega stays a Mega (another Mega only, for
-     * [MEGA_TRADE_MIN]), the plan stays, every job stays on the team ([jobBreak]: no only setter, Fake Out or screens taken away,
-     * attacker for attacker, no fast Pokémon into Trick Room), at most [MAX_MEMBER_SWAPS] new members.
-     */
-    fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true): Boolean {
-        if (improveClash(data, next, start) != null) return false
-        if (next.indices.any { !noNewProblem(data, start[it], next[it]) }) return false
-        if (bans != null && next.indices.any { bans.adds(start[it], next[it]) }) return false
-        if (megaAt != null && battleSpecies(data, next[megaAt])?.isMega != true) return false
-        if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > MAX_MEMBER_SWAPS) return false
-        // The plan stays the plan (2026-12-26): a balance team is not made a Tailwind team either.
-        if (archetypeOf(data, next) != startPlan) return false
-        for (j in next.indices) {
-            if (next[j] == start[j] || start[j].speciesId == null || next[j].speciesId == null) continue
-            if (jobBreak(next.toMutableList().also { it[j] = start[j] }, j, next[j], facts) != null) return false
-        }
-        return true
-    }
 
     /**
      * Takes the best of [options] (each a team and its estimate) by its full score, when that beats the team now by more than [STEP_MIN].
@@ -532,7 +537,7 @@ fun heldBackLine(held: List<HeldBack>, noGain: Boolean): String? {
 internal fun points(x: Double): String = if (abs(x - x.roundToInt()) < 0.05) "${x.roundToInt()}" else "%.1f".format(x)
 
 /** True when slot [i] of [next] is the same species as in [base], or a partner that doesn't clash with the rest of [next] ([pickFit]). */
-private fun fitsPlan(data: GameData, next: List<TeamSlot>, i: Int, base: List<TeamSlot>): Boolean {
+internal fun fitsPlan(data: GameData, next: List<TeamSlot>, i: Int, base: List<TeamSlot>): Boolean {
     if (next[i].speciesId == base[i].speciesId) return true
     val pick = memberFacts(data, next[i]) ?: return true
     val others = next.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNull { memberFacts(data, it) }

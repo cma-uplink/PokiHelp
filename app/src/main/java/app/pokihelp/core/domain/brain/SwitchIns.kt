@@ -139,6 +139,20 @@ data class SwitchInReport(
 /** One attack into one member: mean and top roll in % of HP, the chance to hit and the expected uses to KO (null above [MAX_HITS]). */
 internal class HitFacts(val mean: Double, val top: Double, val effectiveness: Double, val immunity: String?, val accuracy: Double, val uses: Int?)
 
+/** Entries kept by [keep]: a Best 6 run needs about 10,000 hits, so a long session of searches is what reaches it. */
+internal const val SWITCH_CACHE = 60_000
+
+/**
+ * [make]'s value for [key], kept. A map that reaches [cap] starts over: every value is a pure calculation, so that costs time, never a
+ * different result, and a phone's memory stays bounded however many searches run.
+ */
+internal inline fun <K : Any, V : Any> ConcurrentHashMap<K, V>.keep(key: K, cap: Int = SWITCH_CACHE, make: () -> V): V {
+    get(key)?.let { return it }
+    val v = make()
+    if (mappingCount() >= cap) clear()
+    return putIfAbsent(key, v) ?: v
+}
+
 /**
  * Works out switch-ins and keeps every attack-into-member hit and every duel it reads, keyed by the two builds, so a search that scores
  * thousands of teams from the same pool pays for each pair once. Thread-safe.
@@ -237,7 +251,7 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
             else -> SwitchSafety.SAFE
         }
         val beats = if (safety == SwitchSafety.UNSAFE || !withDuel) null else {
-            val d = duelCache.getOrPut(p.slot to th.member.slot) { duel(data, p, th.member, doubles) }
+            val d = duelCache.keep(p.slot to th.member.slot, SWITCH_CACHE / 6) { duel(data, p, th.member, doubles) }
             val tr = plan == SpeedPlan.TRICK_ROOM && p.slow
             // A win that takes more than 3 hits is no reason to bring it in (brain2k: duel lines above 3HKO are not reasons).
             // Its answer to the foe's other common sets counts too ([beats]).
@@ -279,7 +293,7 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
 
     /** [att]'s [move] into [def], from the cache. */
     internal fun hit(att: Member, def: Member, move: Move, mode: Int = MODE_FOE, terrain: Terrain = Terrain.NONE): HitFacts =
-        hits.getOrPut(HitKey(att.slot, def.slot, move.id, mode, terrain)) { computeHit(att, def, move, mode, terrain) }
+        hits.keep(HitKey(att.slot, def.slot, move.id, mode, terrain)) { computeHit(att, def, move, mode, terrain) }
 
     private fun computeHit(att: Member, def: Member, move: Move, mode: Int, terrain: Terrain): HitFacts {
         val defender = if (mode == MODE_POPPED) def.defender.copy(item = null) else def.defender
