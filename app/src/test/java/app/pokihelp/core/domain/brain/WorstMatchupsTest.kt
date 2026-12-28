@@ -1,0 +1,113 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Results spec R1: the top foes, worst first, read as the Meta threats part reads them. */
+class WorstMatchupsTest {
+    private val brain get() = MetaBrainFixture.brain
+    private val teams = listOf(
+        MetaBrainFixture.usualTeam("arcanine", "garchomp", "incineroar", "farigiraf", "archaludon", "kingambit"),
+        MetaBrainFixture.usualTeam("clawitzer", "grimmsnarl", "heatran", "primarina", "whimsicott", "sneasler"),
+        MetaBrainFixture.usualTeam("garchomp", "incineroar", "milotic"),
+    )
+
+    /** The points the Meta threats part takes per foe id. */
+    private fun lost(slots: List<TeamSlot>): Map<String, Double> = brain.estimate(slots).parts.first { it.part == Part.THREATS }.reasons
+        .filter { it.key.startsWith("threat:") }.associate { it.key.split(':')[1] to -it.points }
+
+    @Test
+    fun theFirstFoeCostsTheThreatsPartMost() = teams.forEach { team ->
+        val worst = worstMatchups(brain, team)
+        val lost = lost(team)
+        val max = brain.scorer.max(Part.THREATS)
+        assertEquals(lost.values.max(), lost.getValue(worst.first().foe.id), 1e-9)
+        worst.forEach { assertEquals(it.foe.id, lost.getValue(it.foe.id), it.trouble * max, 1e-9) }
+    }
+
+    @Test
+    fun everyFoeOnceWorstFirstTiesByRank() = teams.forEach { team ->
+        val worst = worstMatchups(brain, team)
+        assertEquals((1..brain.threats.size).toList(), worst.map { it.rank }.sorted())
+        worst.zipWithNext { a, b -> assertTrue(a.trouble > b.trouble || a.trouble == b.trouble && a.rank < b.rank) }
+        worst.forEach { m ->
+            assertTrue(m.trouble >= 0.0)
+            assertTrue(m.beatenBy.none { it in m.losesTo })
+        }
+    }
+
+    @Test
+    fun emptySlotsAndAnEmptyTeamAreFine() {
+        assertEquals(emptyList<FoeMatchup>(), worstMatchups(brain, emptyList()))
+        assertEquals(emptyList<FoeMatchup>(), worstMatchups(brain, List(TEAM_SIZE) { TeamSlot() }))
+        val three = teams[2]
+        assertEquals(worstMatchups(brain, three), worstMatchups(brain, listOf(TeamSlot()) + three + TeamSlot()))
+    }
+
+    // --- One fix for a matchup -----------------------------------------------------------------------------------------------------
+
+    private val owner get() = OptimizeFixtures.ownerTeam
+    private fun tournament(n: Int): List<TeamSlot> = MetaBrainFixture.brain.context.metaTeams.filter { t -> t.slots.count { it.speciesId != null } == TEAM_SIZE }[n].slots
+
+    /** Every rule a fix must keep, whatever the team. */
+    private fun check(team: List<TeamSlot>, m: FoeMatchup, f: MatchupFix) {
+        val next = applyChanges(team, listOf(f.change))
+        val label = "${m.foe.name}: ${f.line}"
+        assertEquals("$label is one slot", 1, next.indices.count { next[it] != team[it] })
+        assertTrue("$label costs points", f.after >= f.before)
+        assertEquals("$label: before is the shown score", brain.score(team).total, f.before, 1e-6)
+        assertEquals("$label: after is the shown score", brain.score(next).total, f.after, 1e-6)
+        assertTrue("$label: another member beats it", worstMatchups(brain, next).first { it.foe.id == m.foe.id }.beatenBy.size > m.beatenBy.size)
+        assertTrue(label, noNewProblem(BrainFixtures.data, team[f.change.slot], next[f.change.slot]))
+        assertEquals("$label: a job is lost", null, jobBreak(team, f.change.slot, next[f.change.slot], brain::member))
+        assertEquals(label, null, improveClash(BrainFixtures.data, next, team))
+        // A faster Pokémon that priority beats to the hit does not "move second" by Speed.
+        Regex("""moves second: Speed (\d+) vs (\d+)\)""").find(f.costs.orEmpty())?.destructured?.let { (mine, theirs) -> assertTrue("$label: ${f.costs}", mine.toInt() < theirs.toInt()) }
+    }
+
+    @Test
+    fun aFixAnswersTheFoeAndKeepsTheTeamsRules() {
+        var found = 0
+        for ((name, team) in listOf("Owner" to owner, "Tournament 1" to tournament(0), "Tournament 2" to tournament(4), "Tournament 3" to tournament(9))) {
+            println("FIX == $name: ${team.map { it.speciesId }} ${"%.1f".format(brain.score(team).total)}")
+            for (m in worstMatchups(brain, team).filter { it.trouble > 0 }.take(6)) {
+                val t0 = System.nanoTime()
+                val f = fixFor(brain, team, m)
+                println("FIX ${m.foe.name} #${m.rank} (${m.beatenBy.size} beat it, ${m.losesTo.size} lose): ${f?.let { "${it.line} | ${it.fixes} | ${it.costs?.replace("\n", " / ")} | ${"%.1f → %.1f".format(it.before, it.after)}" } ?: "none"} [${(System.nanoTime() - t0) / 1_000_000} ms]")
+                if (f != null) { found++; check(team, m, f) }
+            }
+        }
+        assertTrue("some matchup has a fix", found > 0)
+    }
+
+    @Test
+    fun aLockedMemberAndKeptMovesStay() {
+        val team = owner.mapIndexed { i, s -> if (i == 0) s.copy(keep = setOf(0, 1, 2, 3)) else s }
+        val locked = setOf(1, 2, 3)
+        for (m in worstMatchups(brain, team).filter { it.trouble > 0 }.take(4)) {
+            val f = fixFor(brain, team, m, locked = locked) ?: continue
+            assertTrue(f.line, f.change.slot !in locked)
+            if (f.change.slot == 0) assertEquals(team[0].moves, f.change.apply(team[0]).moves)
+        }
+        assertEquals("nobody may change", null, worstMatchups(brain, team).first().let { fixFor(brain, team, it, locked = team.indices.toSet()) })
+    }
+
+    @Test
+    fun aTeamWithEmptySlotsHasFixesToo() {
+        val team = listOf(TeamSlot()) + teams[2]
+        worstMatchups(brain, team).filter { it.trouble > 0 }.take(3).forEach { m -> fixFor(brain, team, m)?.let { f -> assertTrue(team[f.change.slot].speciesId != null) } }
+        val some = worstMatchups(brain, team).first()
+        assertEquals(null, fixFor(brain, List(TEAM_SIZE) { TeamSlot() }, some))
+    }
+
+    @Test
+    fun cancellingEndsTheSearch() {
+        val m = worstMatchups(brain, owner).first()
+        assertThrows(java.util.concurrent.CancellationException::class.java) { fixFor(brain, owner, m, checkCancel = { throw java.util.concurrent.CancellationException() }) }
+    }
+}

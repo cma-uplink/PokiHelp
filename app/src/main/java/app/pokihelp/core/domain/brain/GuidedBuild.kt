@@ -160,7 +160,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val ab = ability?.takeIf { it in legal } ?: u.abilities.map { it.first.id }.firstOrNull { it in legal } ?: species.abilities.slot0
         val (nature, sp) = u.spreads.firstOrNull() ?: ((u.natures.firstOrNull()?.first ?: Nature.SERIOUS) to b.proposed(species).sp)
         val item = stone ?: u.items.map { it.first.id }.firstOrNull { it !in held && it !in b.megaStones && it in data.itemsById && it !in data.notInChampionsItems }
-        return repairSet(data, TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }))
+        return repairSet(data, TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }, moves = u.moveShares))
     }
 
     /** Step 2: the anchor's attacking types and its best attack into each Top N foe. */

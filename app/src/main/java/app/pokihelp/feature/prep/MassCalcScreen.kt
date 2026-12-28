@@ -177,7 +177,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     var theirAtkDrop by rememberSaveable { mutableStateOf(false) }
     var mySpaDrop by rememberSaveable { mutableStateOf(false) }
     var theirSpaDrop by rememberSaveable { mutableStateOf(false) }
-    var byTrouble by rememberSaveable { mutableStateOf(false) }
+    var byTrouble by rememberSaveable { mutableStateOf(true) } // the worst matchups first until the player picks usage order
     var rulerTake by rememberSaveable { mutableStateOf(false) } // the ruler shows what you take, else what you deal
     var rulerOpen by rememberSaveable { mutableStateOf(false) } // the ruler opened big, every threat in its own lane
     var onlyName by rememberSaveable { mutableStateOf<String?>(null) } // a Verdict name while a summary count is tapped

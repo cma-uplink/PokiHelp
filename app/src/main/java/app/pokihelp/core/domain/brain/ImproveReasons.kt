@@ -174,8 +174,17 @@ private fun lostLine(b: DefaultTeamBrain, old: Member, new: Member, th: Member, 
     if ((if (tr1 && new.slow) d1.trValue else d1.value) == 0.5) return "$head (now a speed tie)"
     val o0 = if (tr0) d0.trOrder else d0.order
     val o1 = if (tr1) d1.trOrder else d1.order
-    val speeds = "Speed ${new.speed} vs ${th.speed}${if (tr1) " under Trick Room" else ""}"
-    if (o1 == Order.LAST && o0 != Order.LAST) return "$head (now moves second: $speeds)"
+    if (o1 == Order.LAST && o0 != Order.LAST) {
+        // A foe that strikes first through priority is no faster: Pelipper outspeeds Kingambit and still takes Sucker Punch first.
+        val theirs = d1.theirs
+        if (theirs != null && theirs.priority > (d1.mine?.priority ?: 0)) {
+            val by = theirs.moveId.takeIf { liveMove(b, th, it) }?.let { "its ${name(it)}" } ?: "it"
+            return "$head ($by hits first: priority)"
+        }
+        val a = d1.mySpeed.takeIf { it > 0 } ?: new.speed
+        val c = d1.theirSpeed.takeIf { it > 0 } ?: th.speed
+        return "$head (now moves second: Speed $a vs $c${if (tr1) " under Trick Room" else ""})"
+    }
     val turned = worseSets(b.data, old, new, th, b.doubles, tr0 && old.slow, tr1 && new.slow)
     return if (turned.isEmpty()) head else "$head with $turned"
 }

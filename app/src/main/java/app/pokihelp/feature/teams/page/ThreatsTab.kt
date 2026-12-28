@@ -3,7 +3,9 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +17,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -22,6 +33,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
@@ -46,19 +58,23 @@ import app.pokihelp.feature.tracker.widestDp
 private const val ANSWER_RULE = "An answer beats it one on one. Tap a row for all moves."
 
 /** How to read Threats, behind the headline's "?" (wave 3 item 6): the answer rule, and the clock's legend when a row shows it. */
-internal fun threatsHelp(clock: Boolean, sets: Boolean = false): HelpTopic = HelpTopic(
+internal fun threatsHelp(clock: Boolean, sets: Boolean = false, fix: Boolean = false): HelpTopic = HelpTopic(
     "Threats",
     listOfNotNull(
-        "Each foe is grouped by how many of your team answer it: no answer, one answer, or handled.",
+        "Each foe is grouped by how many of your team answer it: no answer, one answer, or handled. The worst come first in each group.",
         ANSWER_RULE,
         FALLS_RULE.takeIf { clock },
         "The percentages are each side's best hit on the other.",
         SETS_RULE.takeIf { sets },
+        FIX_RULE.takeIf { fix },
     ),
 )
 
 /** What a "Beats 78% of its sets" line reads: the hits above it are against the most used set. */
 internal const val SETS_RULE = "A foe's common items count too: an answer beats at least three quarters of its sets. The hits shown are against its most used one."
+
+/** What a row's "Fix" does. */
+internal const val FIX_RULE = "Fix looks for one change that beats the foe without costing the team score. You see it before you apply it, and Undo takes it back."
 
 /** The legend for the speed glyph beside a range (B22): it replaces the words that wrapped onto a second line. */
 internal const val FALLS_RULE = "Clock: that attack's user is knocked out before it moves."
@@ -69,11 +85,13 @@ internal fun threatGroups(rows: List<ThreatRow>): List<Pair<ThreatLevel, List<Th
 
 /**
  * The headline with its "vs Top 20" chip ([against]), then each foe under how many of the team answer it, and the source as the
- * footer (A4). A row opens Damage for that pair. [updating]: newer rows are on their way.
+ * footer (A4). A row opens Damage for that pair. [updating]: newer rows are on their way. [onFix]: one change that beats a row's foe
+ * ([MatchupFixSheet]), offered on the rows [fixable] allows and the team does not handle; null for none.
  */
 @Composable
-internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit, onOpen: (ThreatRow) -> Unit) {
+internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit, fixable: (ThreatRow) -> Boolean = { true }, onFix: ((ThreatRow) -> Unit)? = null, onOpen: (ThreatRow) -> Unit) {
     val t = MaterialTheme.pokiType
+    val fix: (ThreatRow) -> (() -> Unit)? = { r -> onFix?.takeIf { r.level != ThreatLevel.HANDLED && fixable(r) }?.let { f -> { f(r) } } }
     when {
         !part.hasTeam -> {
             against()
@@ -84,15 +102,15 @@ internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, against: @Composab
             PixelCard { Text("There is nobody to check against yet. Pick a team above.", style = t.body) }
         }
         else -> {
-            ThreatsHero(part, updating, against)
-            threatGroups(part.rows).forEach { (level, rows) -> ThreatGroup(level, rows, onOpen) }
+            ThreatsHero(part, updating, part.rows.any { fix(it) != null }, against)
+            threatGroups(part.rows).forEach { (level, rows) -> ThreatGroup(level, rows, fix, onOpen) }
         }
     }
     FoesSource(part.foes)
 }
 
 @Composable
-private fun ThreatsHero(part: ThreatsPart, updating: Boolean, against: @Composable () -> Unit) {
+private fun ThreatsHero(part: ThreatsPart, updating: Boolean, fix: Boolean, against: @Composable () -> Unit) {
     val t = MaterialTheme.pokiType
     PixelCard(
         kind = CardKind.Hero, band = bandFor(threatsHeadline(part, false).tone),
@@ -101,7 +119,7 @@ private fun ThreatsHero(part: ThreatsPart, updating: Boolean, against: @Composab
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(threatHeadline(part), Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
             UpdatingText(updating)
-            HelpButton(threatsHelp(part.rows.any { r -> fallsFirst(r.best) }, part.rows.any { r -> r.sets != null }), boxed = false)
+            HelpButton(threatsHelp(part.rows.any { r -> fallsFirst(r.best) }, part.rows.any { r -> r.sets != null }, fix), boxed = false)
         }
         onlyAnswer(part)?.let { Text(it, style = t.body) }
         part.assumed.forEach { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -110,7 +128,7 @@ private fun ThreatsHero(part: ThreatsPart, updating: Boolean, against: @Composab
 }
 
 @Composable
-private fun ThreatGroup(level: ThreatLevel, rows: List<ThreatRow>, onOpen: (ThreatRow) -> Unit) {
+private fun ThreatGroup(level: ThreatLevel, rows: List<ThreatRow>, fix: (ThreatRow) -> (() -> Unit)?, onOpen: (ThreatRow) -> Unit) {
     val (icon, tone) = threatBadge(level)
     PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), contentGap = 0.dp) {
         Row(Modifier.heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -119,7 +137,7 @@ private fun ThreatGroup(level: ThreatLevel, rows: List<ThreatRow>, onOpen: (Thre
         }
         rows.forEachIndexed { i, row ->
             if (i > 0) PixelDivider()
-            Threat(row) { onOpen(row) }
+            Threat(row, fix(row)) { onOpen(row) }
         }
     }
 }
@@ -169,19 +187,35 @@ internal fun threatSpoken(r: ThreatRow): String {
 /** Under a row whose win depends on it: "Only in Torkoal's Sun." */
 private fun needsWords(needs: String) = "Only in $needs."
 
+/** Room at the end of a row's first line for its chevron, which "Fix" stands beside. */
+private val CHEVRON_ROOM = 28.dp
+
+/** A row's padding above its first line and the gap below that line: the parts of the "Fix" button's height the name line need not hold. */
+private val ROW_PAD = 8.dp
+
+/**
+ * One foe. "Fix" ([onFix]) lies over the end of the name line as a button of its own, so the row stays one target for Damage. The name
+ * line is as tall as the button needs, so it never covers the hits below.
+ */
 @Composable
-private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
+private fun Threat(r: ThreatRow, onFix: (() -> Unit)?, onOpen: () -> Unit) = Box {
     val t = MaterialTheme.pokiType
+    val density = LocalDensity.current
+    var fixSize by remember { mutableStateOf(DpSize.Zero) }
     Row(
-        Modifier.fillMaxWidth().pixelClickable(role = Role.Button, onClickLabel = "Open damage") { onOpen() }.padding(vertical = 8.dp)
+        Modifier.fillMaxWidth().pixelClickable(role = Role.Button, onClickLabel = "Open damage") { onOpen() }.padding(vertical = ROW_PAD)
             .clearAndSetSemantics { contentDescription = threatSpoken(r) },
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
         SpriteSlot(r.species.spriteId, r.species.types.first(), Dense.listSprite, contentDescription = null) // a threat is never shiny
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.heightIn(min = if (onFix != null) (fixSize.height - ROW_PAD - Spacing.xs).coerceAtLeast(0.dp) else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(breakAfterHyphen(displayName(r.species)), Modifier.weight(1f).realName(displayName(r.species)), style = t.body.copy(fontWeight = FontWeight.SemiBold))
                 if (r.level == ThreatLevel.HANDLED) Text("${r.answers} answers", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (onFix != null) Spacer(Modifier.width(fixSize.width))
                 PixelIcon(PixelIcons.chevronRight, null)
             }
             val b = r.best
@@ -191,6 +225,12 @@ private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
             r.sets?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             r.turnNote?.let { Text("Turn 1: $it.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+    }
+    onFix?.let {
+        PixelButton(
+            FIX_BUTTON, it, Modifier.align(Alignment.TopEnd).padding(end = CHEVRON_ROOM).onSizeChanged { s -> fixSize = with(density) { DpSize(s.width.toDp(), s.height.toDp()) } },
+            style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, spokenText = "Fix ${displayName(r.species)}",
+        )
     }
 }
 
