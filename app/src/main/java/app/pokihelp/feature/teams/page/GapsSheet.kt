@@ -157,7 +157,7 @@ internal enum class GapsView { WORKING, FAILED, EMPTY, GAPS }
 internal fun gapsView(report: GapReport?, failed: Boolean): GapsView = when {
     failed -> GapsView.FAILED
     report == null -> GapsView.WORKING
-    report.gaps.isEmpty() -> GapsView.EMPTY
+    report.gaps.isEmpty() && report.orders.isEmpty() -> GapsView.EMPTY
     else -> GapsView.GAPS
 }
 
@@ -226,14 +226,14 @@ internal fun shownWhy(fix: GapFix): String? = fix.why.takeUnless { it.isBlank() 
 /**
  * The gaps as the sheet shows them (B30, A8): each gap's fixes best first; a finished gap whose only fix is one shown under another
  * gap folds into that fix's "Also fixes" line; then the gaps with fixes, the one with the best fix first, and after them the gaps
- * still searching or with no single fix, most serious first.
+ * still searching or with no single fix, most serious first. The Speed ties inside the team ([GapReport.orders]) come last.
  */
 internal fun shownGaps(report: GapReport): List<TeamGap> {
     val lines = report.gaps.flatMap { g -> g.fixes.map { it.line } }.toSet()
     return report.gaps
         .filterNot { it.fixes.isEmpty() && it.stage == GapStage.DONE && it.fixedAbove != null && it.fixedAbove in lines }
         .map { it.copy(fixes = it.fixes.sortedByDescending(GapFix::gain)) }
-        .sortedByDescending { g -> g.fixes.firstOrNull()?.gain ?: Double.NEGATIVE_INFINITY }
+        .sortedByDescending { g -> g.fixes.firstOrNull()?.gain ?: Double.NEGATIVE_INFINITY } + report.orders
 }
 
 /** The one fix that gets the gold Apply and the "Best fix" tag: the biggest rise of all, when any fix raises the score. */
