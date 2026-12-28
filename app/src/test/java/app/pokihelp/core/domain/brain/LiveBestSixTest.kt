@@ -23,7 +23,10 @@ class LiveBestSixTest {
         assertEquals("$label: a job too many members do", 0, crowdedJobs(ms.map(::limitedJobs)) and if (shown) -1 else TAILWIND_JOB.inv())
         assertEquals("$label: one Mega", 1, ms.count { it.isMega })
         val plan = speedPlan(ms)
-        for (s in t.slots) assertEquals("$label: ${s.speciesId}", emptyList<String>(), setProblems(data, s, plan))
+        for (s in t.slots) {
+            assertEquals("$label: ${s.speciesId}", emptyList<String>(), setProblems(data, s, plan))
+            assertEquals("$label: ${s.speciesId} runs a move out of place", emptyList<String?>(), s.moves.filterNotNull().filter { misplacedMove(it, brain.builds.usageOf(s).moveShares[it] ?: 0.0, rainOf(ms), s.item) })
+        }
     }
 
     /** Cold brains by name: the bundled data always, the recorded live ladder where the file is. */

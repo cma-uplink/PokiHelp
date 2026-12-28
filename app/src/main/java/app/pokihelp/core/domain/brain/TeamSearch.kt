@@ -192,7 +192,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
                 f.stone
             } else u.items.map { it.first.id }.firstOrNull { it !in held && it !in stones && it in data.itemsById && it !in data.notInChampionsItems }
             // Moves, item and spread are each the most used on their own: a mix that makes no sense together is repaired.
-            repairSet(data, TeamSlot(f.speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }))
+            repairSet(data, TeamSlot(f.speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }, moves = u.moveShares))
         }
         val m = member(slot) ?: return null
         if (m.isMega && megas >= maxMegas) return null
@@ -437,13 +437,13 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
      */
     private fun suited(team: List<Cand>): List<Cand> {
         val plan = speedPlan(team.map { it.m })
-        if (team.none { !it.own && setProblems(data, it.slot, plan).isNotEmpty() }) return team
+        val rain = rainOf(team.map { it.m })
         val out = team.toMutableList()
         for ((i, k) in team.withIndex()) {
-            if (k.own || setProblems(data, k.slot, plan).isEmpty()) continue
+            if (k.own) continue
             val held = out.filterIndexed { j, _ -> j != i }.mapNotNullTo(HashSet()) { it.slot.item }
-            val slot = repairSet(data, k.slot, SetContext(plan, held, k.form?.usage?.items?.map { it.first.id }.orEmpty()))
-            member(slot)?.let { out[i] = Cand(slot, it, k.num, k.form, k.fixed) }
+            val slot = repairSet(data, k.slot, SetContext(plan, held, k.form?.usage?.items?.map { it.first.id }.orEmpty(), moves = k.form?.usage.moveShares, rain = rain))
+            if (slot != k.slot) member(slot)?.let { out[i] = Cand(slot, it, k.num, k.form, k.fixed) }
         }
         return out
     }

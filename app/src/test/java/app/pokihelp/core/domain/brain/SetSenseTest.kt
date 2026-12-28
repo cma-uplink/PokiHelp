@@ -133,4 +133,42 @@ class SetSenseTest {
         val own = chomp.copy(item = "choicespecs")
         assertEquals("choicespecs", repairSet(data, own, SetContext(keepItem = true)).item)
     }
+
+    // --- Moves out of place (0.49.0) ---------------------------------------------------------------------------------------------
+
+    private val shares = linkedMapOf("electroshot" to 0.94, "flashcannon" to 0.72, "dragonpulse" to 0.70, "snarl" to 0.50, "protect" to 0.46, "aurasphere" to 0.30)
+    private val archaludon = mon("archaludon", "electroshot", "flashcannon", "dragonpulse", "snarl", item = "assaultvest", nature = Nature.MODEST, sp = Stats(32, 0, 0, 32, 2, 0))
+
+    @Test fun aLockingMoveGivesWayToTheSameTypeAndCategory() {
+        val s = mon("garchomp", "outrage", "earthquake", "rockslide", "protect", nature = Nature.JOLLY, sp = maxAtk)
+        val used = mapOf("earthquake" to 0.95, "swordsdance" to 0.6, "dragonclaw" to 0.5, "outrage" to 0.3)
+        assertEquals(listOf("dragonclaw", "earthquake", "rockslide", "protect"), repairSet(data, s, SetContext(moves = used)).moves)
+        assertSame("half its players run it", s, repairSet(data, s, SetContext(moves = used + ("outrage" to 0.5))))
+        assertSame("the user's own move", s, repairSet(data, s, SetContext(moves = used, ownMoves = setOf("outrage"))))
+        assertSame("a kept place", s.copy(keep = setOf(0)).moves, repairSet(data, s.copy(keep = setOf(0)), SetContext(moves = used)).moves)
+        assertSame("nothing asked", s, repairSet(data, s))
+        // No Dragon attack among the used ones: the next most used move it lacks.
+        assertEquals("swordsdance", repairSet(data, s, SetContext(moves = used - "dragonclaw")).moves[0])
+        // No usage at all: the strongest attack of the type and category it learns.
+        val plain = repairSet(data, s, SetContext(moves = emptyMap())).moves[0]
+        assertTrue("$plain", data.movesById.getValue(plain!!).let { it.type == "Dragon" && it.category == "Physical" && it.id !in LOCK_MOVES })
+    }
+
+    @Test fun electroShotNeedsRainOrAPowerHerb() {
+        fun fixed(rain: Boolean?, item: String? = "assaultvest") = repairSet(data, archaludon.copy(item = item), SetContext(moves = shares, rain = rain))
+        assertSame("electroshot", fixed(true).moves[0])
+        assertSame("the team is not full yet", "electroshot", fixed(null).moves[0])
+        assertSame("electroshot", fixed(false, "powerherb").moves[0])
+        assertEquals("Protect would clash with its Assault Vest", "aurasphere", fixed(false).moves[0])
+        assertEquals("the next most used", "protect", fixed(false, "leftovers").moves[0])
+        assertEquals("assaultvest", fixed(false).item)
+    }
+
+    @Test fun rainComesFromAnAbilityOrRainDance() {
+        fun team(vararg ids: String) = ids.map { memberFacts(data, mon(it))!! }
+        val dry = team("archaludon", "garchomp", "incineroar", "farigiraf", "kingambit", "whimsicott")
+        assertEquals(false, rainOf(dry)); assertEquals(null, rainOf(dry.take(5)))
+        assertEquals(true, rainOf(dry.take(2) + memberFacts(data, mon("pelipper", "protect").copy(ability = "drizzle"))!!))
+        assertEquals(true, rainOf(dry.take(3) + memberFacts(data, mon("farigiraf", "raindance"))!!))
+    }
 }
