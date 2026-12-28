@@ -85,6 +85,9 @@ roborazzi { outputDir.set(layout.projectDirectory.dir("src/test/screenshots")) }
 val screenshotRun = gradle.startParameter.taskNames.any { "Roborazzi" in it }
 tasks.withType<Test>().configureEach {
     if (!screenshotRun) filter { excludeTestsMatching("app.pokihelp.screenshots.*"); isFailOnNoMatchingTests = false }
+    // Test JVMs side by side: a third of the cores, at most 4 (12 threads: 4 forks; a 4-core CI runner: 1). -PtestForks=N overrides.
+    maxParallelForks = providers.gradleProperty("testForks").orNull?.toIntOrNull()
+        ?: (Runtime.getRuntime().availableProcessors() / 3).coerceIn(1, 4)
 }
 
 // The release APK carries a baseline profile (assets/dexopt/baseline.prof) and profileinstaller compiles it on sideloaded
