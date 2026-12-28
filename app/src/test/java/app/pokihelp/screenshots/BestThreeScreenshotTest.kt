@@ -26,8 +26,8 @@ import org.junit.Test
 class BestThreeScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun three() = snap("best_three") { Body(strongest.copy(alternatives = listOf(safest, different))) }
 
-    /** One card: no chooser; Sweep late names who leads and who waits. */
-    @Test fun oneCardWithARole() = snap("best_three_one") { Body(strongest.copy(plan = rolePlan(MetaBrainFixture.brain, strongest.slots, AnchorRole.SWEEP)), anchored = true) }
+    /** One team: the other two cells are dimmed; Sweep late names who leads and who waits. */
+    @Test fun oneCardWithARole() = snap("best_three_one") { Body(withRole.copy(plan = rolePlan(MetaBrainFixture.brain, withRole.slots, AnchorRole.SWEEP)), anchored = true) }
 
     @androidx.compose.runtime.Composable
     private fun Body(team: BestTeam, anchored: Boolean = false) = Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -42,8 +42,9 @@ class BestThreeScreenshotTest(look: Look) : ScreenshotTest(look) {
             val picks = slots.mapIndexed { i, s -> MemberPick(i, Candidate(s, false, BuildSource.PROPOSED), listOf(Reason("pick:job", "Main attacker", 1.0, Tone.GOOD))) }
             return BestTeam(slots, b.score(slots), picks, 6, false, 4391, kind = kind, worst = worstMatchups(b, slots).first())
         }
-        private val strongest by lazy { team(BestKind.STRONGEST, "kingambit", "farigiraf", "incineroar", "venusaurmega", "primarina", "sylveon") }
-        private val safest by lazy { team(BestKind.SAFEST, "dragapult", "whimsicott", "incineroar", "garchomp", "sylveon", "archaludon") }
+        private val withRole by lazy { team(BestKind.STRONGEST, "kingambit", "farigiraf", "incineroar", "venusaurmega", "primarina", "sylveon") }
+        private val strongest by lazy { team(BestKind.STRONGEST, "dragapult", "whimsicott", "incineroar", "garchomp", "sylveon", "archaludon") }
+        private val safest by lazy { team(BestKind.SAFEST, "kingambit", "farigiraf", "incineroar", "venusaurmega", "primarina", "sylveon") }
         private val different by lazy { team(BestKind.DIFFERENT, "torkoal", "hatterene", "camerupt", "goodrahisui", "drampa", "rillaboom") }
     }
 }
