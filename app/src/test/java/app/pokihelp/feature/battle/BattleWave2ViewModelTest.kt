@@ -37,7 +37,7 @@ class BattleWave2ViewModelTest {
     private val full = Team("a", "Full", meta[1].slots)
     private val other = Team("b", "Other", meta[3].slots)
     private val teams = MutableStateFlow(listOf(full, other))
-    private val file: TournamentFile by lazy { parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText()) }
+    private val file: TournamentFile by lazy { parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()) }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = releaseMain()

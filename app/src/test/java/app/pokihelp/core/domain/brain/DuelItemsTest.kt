@@ -48,7 +48,8 @@ class DuelItemsTest {
         val hits = foes.flatMap { th -> MetaBrainFixture.usualSets.values.take(60).mapNotNull { s ->
             val me = m(s)
             val with = duel(data, me, th, true)
-            if (with.mine?.sashed == true) duel(data, me, m(th.slot.copy(item = null)), true).mine!!.uses to DuelCache().cells(data, me, th, true) to with else null
+            // Knock Off hits harder because the Sash is held, so taking the Sash away says nothing about it.
+            if (with.mine?.sashed == true && with.mine?.moveId != "knockoff") duel(data, me, m(th.slot.copy(item = null)), true).mine!!.uses to DuelCache().cells(data, me, th, true) to with else null
         } }
         assertTrue("a Sash matters somewhere", hits.isNotEmpty())
         hits.forEach { (a, d) ->

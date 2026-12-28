@@ -47,7 +47,7 @@ private object BattleFixtures {
     }
 
     val metaCheck by lazy {
-        val tops = teamsToCheck(parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText()), brain)
+        val tops = teamsToCheck(parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()), brain)
         val keys = tops.withIndex().mapNotNull { (i, t) -> t.foeKey?.let { i to it } }.toMap()
         metaCheckState(mine, brain, hasTeams = tops.isNotEmpty()) { t -> topMatchups(data, brain, sixSlots(t.slots), tops) }
             .copy(foeKeys = keys, tournament = keys.isNotEmpty())
