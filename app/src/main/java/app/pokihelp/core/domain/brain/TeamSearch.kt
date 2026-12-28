@@ -90,6 +90,8 @@ data class SearchResult(
      * top 30's usual sets; under [CARRIED_STRENGTH] the partners carry it. Null without an anchor.
      */
     val anchorStrength: Double? = null,
+    /** Every team scored in full, best first (the rules' and the role's cost counted), near copies too: [teams] are the clearly different ones. */
+    val finalists: List<FoundTeam> = emptyList(),
 ) {
     val best: FoundTeam? get() = teams.firstOrNull()
 }
@@ -423,19 +425,21 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         val quick = scores.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { found.getValue(it.key).let { (t, plan) -> suited(t) to plan } }
         // The leaders again with the full score; they go by that, ahead of the rest.
         val full = ArrayList<Pair<Pair<List<Cand>, Plan>, Double>>()
-        for (q in quick.take(FINALISTS)) {
+        val evals = HashMap<List<Cand>, TeamEval>()
+        for (q in varied(quick)) {
             checkCancel()
             if (full.isNotEmpty() && System.nanoTime() > end) break
             val ms = q.first.map { it.m }
-            full += q to evaluator.eval(ms, true).score - ruleCost(ms) + role(ms, true)
+            full += q to evaluator.eval(ms, true).also { evals[q.first] = it }.score - ruleCost(ms) + role(ms, true)
         }
-        val ranked = full.sortedByDescending { it.second }.map { it.first } + quick.drop(full.size)
+        val first = full.sortedByDescending { it.second }.map { it.first }
+        val ranked = first + quick.filter { q -> full.none { it.first === q } }
         val picked = ArrayList<Pair<List<Cand>, Plan>>()
         for (p in ranked) {
             if (picked.size >= tuning.results) break
             if (picked.all { q -> differs(q.first, p.first) }) picked += p
         }
-        val teams = picked.map { (t, plan) -> finish(t, plan, core) }
+        val teams = picked.map { (t, plan) -> finish(t, plan, core, evals[t]) }
             .sortedWith(compareBy({ t -> brain.membersOf(t.slots).let { ruleCost(it) - role(it, true) } - t.eval.score }, { it.slots.toString() }))
         val best = teams.firstOrNull()
         val anchor = core.firstOrNull { it.form?.source == ANCHOR_SOURCE }
@@ -448,7 +452,22 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             carried -> honestNote(best, teams, core, strength)
             else -> null
         }
-        return SearchResult(teams, note, run.evaluated, run.hits, (System.nanoTime() - t0) / 1_000_000, run.timedOut, wins, strength)
+        return SearchResult(teams, note, run.evaluated, run.hits, (System.nanoTime() - t0) / 1_000_000, run.timedOut, wins, strength, first.map { (t, plan) -> finish(t, plan, core, evals[t]) })
+    }
+
+    /**
+     * The [FINALISTS] of [quick] (best first) that get the full score: the first half as they rank, then the best teams that differ from the
+     * first and from each other, then the rest in order. The best teams of a search are often one core with a slot changed.
+     */
+    private fun <P> varied(quick: List<Pair<List<Cand>, P>>): List<Pair<List<Cand>, P>> {
+        val out = quick.take(FINALISTS / 2).toMutableList()
+        val cores = quick.take(1).toMutableList()
+        for (q in quick.drop(out.size)) {
+            if (out.size >= FINALISTS) break
+            if (cores.all { differs(it.first, q.first) }) { out += q; cores += q }
+        }
+        for (q in quick) { if (out.size >= FINALISTS) break; if (out.none { it === q }) out += q }
+        return out
     }
 
     /**
@@ -648,12 +667,11 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
     }
 
     /** The team as slots: free items filled ([ItemAdvisor.assign], no new stone), explained, with its styles and member sources. */
-    private fun finish(team: List<Cand>, plan: Plan, core: List<Cand>): FoundTeam {
+    private fun finish(team: List<Cand>, plan: Plan, core: List<Cand>, known: TeamEval? = null): FoundTeam {
         val slots = team.map { it.slot }
         val fixed = slots.withIndex().mapNotNull { (i, s) -> s.item?.let { i to it } }.toMap()
         val filled = if (fixed.size == slots.size) slots else brain.items.assign(slots, fixed, slots.indices.toSet()).first
-        val ms = filled.map { member(it)!! }
-        val eval = evaluator.eval(ms, true)
+        val eval = known?.takeIf { filled === slots } ?: evaluator.eval(filled.map { member(it)!! }, true)
         val sources = team.map { k ->
             val src = when {
                 k.form?.source == ANCHOR_SOURCE -> ANCHOR_SOURCE

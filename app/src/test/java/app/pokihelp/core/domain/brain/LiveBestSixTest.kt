@@ -40,7 +40,7 @@ class LiveBestSixTest {
             val o = BestSixOptions(ownedOnly = false, anchor = a, budgetMs = budgetMs)
             val t = brain.bestSix(o)
             check("$name ${a ?: "best 6"} $budgetMs ms", brain, t)
-            t.alternatives.forEachIndexed { i, x -> check("$name ${a ?: "best 6"} $budgetMs ms, other core $i", brain, x) }
+            t.alternatives.forEach { x -> check("$name ${a ?: "best 6"} $budgetMs ms, ${x.kind.label}", brain, x) }
             // TeamSearch often wins, so the pool search is read alone too: it answers when the other has no team.
             check("$name ${a ?: "best 6"} $budgetMs ms, pool search", brain, BestSix(brain).run(o, {}, {}), shown = false)
         }

@@ -104,6 +104,15 @@ class SetSenseTest {
         mended(chomp, "lowers Speed", SetContext(SpeedPlan.TAILWIND))
         assertEquals(emptyList<String>(), setProblems(data, chomp, SpeedPlan.TRICK_ROOM))
         assertEquals(emptyList<String>(), setProblems(data, chomp, SpeedPlan.DUAL))
+        // An Iron Ball is there to make it slow: the Speed points go to bulk and the nature to its attacks. Without the plan the set is the user's business.
+        val ball = chomp.copy(item = "ironball", nature = Nature.JOLLY, sp = Stats(2, 32, 0, 0, 0, 32))
+        assertEquals(emptyList<String>(), setProblems(data, ball))
+        val calm = repairSet(data, ball, SetContext(SpeedPlan.TRICK_ROOM))
+        assertEquals(emptyList<String>(), setProblems(data, calm, SpeedPlan.TRICK_ROOM))
+        assertEquals("ironball", calm.item)
+        assertEquals(0, calm.sp.spe)
+        assertEquals(Nature.BRAVE, calm.nature)
+        assertEquals(ball.sp.total, calm.sp.total)
     }
 
     /** Fake Out fails after the first turn, so a Choice item that locks it leaves the holder with nothing (0.48.0's Choice Scarf Tinkaton). */

@@ -11,6 +11,8 @@ import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.AnchorRole
+import app.pokihelp.core.domain.brain.BestKind
+import app.pokihelp.core.domain.brain.worstOf
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.rolePlan
 import app.pokihelp.core.domain.brain.roleWarning
@@ -203,7 +205,8 @@ internal fun swappedTeam(brain: TeamBrain, team: BestTeam, index: Int, pick: Oth
         val reasons = diffReasons(without, score, 3).ifEmpty { old }
         if (swapped) MemberPick(index, pick.candidate, reasons) else m.copy(candidate = m.candidate.copy(slot = slots[m.slotIndex]), reasons = reasons)
     }
-    return team.copy(slots = slots, score = score, members = members, notOwnedCount = members.count { !it.candidate.owned }, plan = (brain as? DefaultTeamBrain)?.let { rolePlan(it, slots, role) })
+    return team.copy(slots = slots, score = score, members = members, notOwnedCount = members.count { !it.candidate.owned }, plan = (brain as? DefaultTeamBrain)?.let { rolePlan(it, slots, role) },
+        worst = (brain as? DefaultTeamBrain)?.let { worstOf(it, slots) })
 }
 
 /**
@@ -299,6 +302,7 @@ class BestSixViewModel(
         // The anchor is always in the team: never also a must-have or a leave-out.
         if (id != null) { val a = setOf(id, baseOf(id)); _mustHave.update { it - a }; _leaveOut.update { it - a } }
         clearSwaps()
+        left.clear()
         last = BestSixOptions()
         _saveFailed.value = false
         _savedId.value = null
@@ -344,6 +348,7 @@ class BestSixViewModel(
     private fun run(options: BestSixOptions) {
         job?.cancel()
         clearSwaps()
+        left.clear()
         last = options
         _saveFailed.value = false
         _savedId.value = null
@@ -463,17 +468,21 @@ class BestSixViewModel(
         altTeam = null
     }
 
-    /**
-     * Shows the search's other core [index] ([BestTeam.alternatives]) in place of the team on screen, which joins the other cores.
-     * Hand swaps are cleared and the team is not saved yet.
-     */
-    fun showCore(index: Int) {
+    /** The hand swaps and the saved id of the teams not on screen, so going back to one finds it as it was left. */
+    private val left = HashMap<BestKind, Pair<Set<Int>, String?>>()
+
+    /** Shows the build's team of [kind] ([BestTeam.alternatives]) in place of the one on screen, which joins the others as it is now. */
+    fun showKind(kind: BestKind) {
         val team = (_state.value as? BestSixState.Done)?.team ?: return
-        val next = team.alternatives.getOrNull(index) ?: return
+        val next = team.alternatives.firstOrNull { it.kind == kind } ?: return
+        left[team.kind] = _swapped.value to _savedId.value
+        val (swaps, saved) = left.remove(kind) ?: (emptySet<Int>() to null)
         clearSwaps()
-        _savedId.value = null
-        val rest = listOf(team.copy(alternatives = emptyList())) + team.alternatives.filterIndexed { i, _ -> i != index }
-        _state.value = BestSixState.Done(next.copy(alternatives = rest))
+        _saveFailed.value = false
+        _savedId.value = saved
+        _swapped.value = swaps
+        val rest = listOf(team.copy(alternatives = emptyList())) + team.alternatives.filter { it !== next }
+        _state.value = BestSixState.Done(next.copy(alternatives = rest.sortedBy { it.kind }))
     }
 
     private fun clearSwaps() {
