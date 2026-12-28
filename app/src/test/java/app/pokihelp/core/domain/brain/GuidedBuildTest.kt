@@ -65,6 +65,22 @@ class GuidedBuildTest {
         assertTrue("a Trick Room setter", modes.isNotEmpty() && modes.all { p -> b.member(p.candidate.slot)!!.roles.contains(Role.TRICK_ROOM) })
     }
 
+    /** Owner 2026-12-27: step 3 offered a Jolly Gyarados first beside Camerupt; a pick that can fit Trick Room comes with its slow set. */
+    @Test fun stepThreeFollowsTheAnchorsTrickRoom() {
+        for (lane in listOf(GuidedLane.SWITCH_IN, GuidedLane.PULL_AWAY, GuidedLane.FILL)) {
+            val picks = g.picks(team(), lane)
+            println("  $lane:")
+            picks.forEach { p -> val s = p.candidate.slot; println("    ${s.speciesId} ${s.nature} spe ${s.sp.spe} ${s.item} ${s.moves.filterNotNull()} key ${p.key}"); p.reasons.forEach { println("      - ${it.text}") } }
+            val misfit = picks.map { guidedSpeedMisfit(b.member(it.candidate.slot)!!, SpeedPlan.TRICK_ROOM) }
+            assertTrue("$lane top pick fits Trick Room", misfit.firstOrNull() != true)
+            assertEquals("$lane: fitting picks first", misfit.sortedBy { it }, misfit)
+            picks.zip(misfit).filter { it.second }.forEach { (p, _) -> assertTrue(p.reasons.toString(), p.reasons.any { it.key == "guided:speed" && it.text == "Fast: for after Trick Room ends" }) }
+            // A mid-speed pick comes as its Trick Room set: a −Speed nature and 0 Speed points.
+            picks.map { it.candidate.slot }.filter { s -> b.member(s)!!.let { it.planSpeed in (SLOW_BASE_SPEED + 1) until TRICK_ROOM_TOO_FAST && Role.TRICK_ROOM !in it.roles && !it.scarf } }
+                .forEach { s -> assertTrue("${s.speciesId} ${s.nature} ${s.sp.spe}", s.nature.minus == app.pokihelp.core.domain.Stat.SPE && s.sp.spe == 0) }
+        }
+    }
+
     @Test fun stepFiveNamesWhatTheTeamLacksAndAutoFillsTheRest() {
         val mode = g.picks(team(), GuidedLane.SPEED).first().candidate.slot
         val sw = g.picks(team(mode), GuidedLane.SWITCH_IN).first().candidate.slot

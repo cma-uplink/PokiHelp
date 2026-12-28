@@ -115,7 +115,7 @@ private fun itemClash(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Memb
 }
 
 /** The −Speed nature that keeps [m]'s job: Quiet for a special attacker, Brave for a physical one, else Relaxed or Sassy by its bulk. */
-private fun trickRoomNature(m: Member): Nature = when {
+internal fun trickRoomNature(m: Member): Nature = when {
     !m.support && m.physical -> Nature.BRAVE
     !m.support -> Nature.QUIET
     m.slot.sp.def >= m.slot.sp.spd -> Nature.RELAXED
@@ -123,7 +123,7 @@ private fun trickRoomNature(m: Member): Nature = when {
 }
 
 /** [sp] with its Speed points moved to HP, then to the defence the spread already favours (capped per stat). */
-private fun speedToBulk(sp: Stats, keep: Int, maxPer: Int): Stats {
+internal fun speedToBulk(sp: Stats, keep: Int, maxPer: Int): Stats {
     var left = sp.spe - keep
     var hp = sp.hp
     var def = sp.def

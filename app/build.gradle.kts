@@ -7,7 +7,7 @@ plugins {
 }
 
 // Bump this to publish an update; the release tag must be "v" + this value.
-val appVersionName = "0.47.1"
+val appVersionName = "0.47.2"
 // Debug-only update test hook: -PupdateTestBase=http://127.0.0.1:8765/ (the emulator reaches it through adb reverse).
 val updateTestBase: String = providers.gradleProperty("updateTestBase").orNull.orEmpty()
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
@@ -85,9 +85,9 @@ roborazzi { outputDir.set(layout.projectDirectory.dir("src/test/screenshots")) }
 val screenshotRun = gradle.startParameter.taskNames.any { "Roborazzi" in it }
 tasks.withType<Test>().configureEach {
     if (!screenshotRun) filter { excludeTestsMatching("app.pokihelp.screenshots.*"); isFailOnNoMatchingTests = false }
-    // Test JVMs side by side: a third of the cores, at most 4 (12 threads: 4 forks; a 4-core CI runner: 1). -PtestForks=N overrides.
+    // Test JVMs side by side: half the cores, at most 4 (12 threads: 4 forks; a 4-core CI runner: 2). -PtestForks=N overrides.
     maxParallelForks = providers.gradleProperty("testForks").orNull?.toIntOrNull()
-        ?: (Runtime.getRuntime().availableProcessors() / 3).coerceIn(1, 4)
+        ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
 }
 
 // The release APK carries a baseline profile (assets/dexopt/baseline.prof) and profileinstaller compiles it on sideloaded

@@ -796,6 +796,12 @@ open class VgcSanityTest {
         assertEquals(SpeedPlan.TRICK_ROOM, guidedPlan(anchor))
         picks.getValue(GuidedLane.SPEED).forEach { p -> assertTrue(brain.member(p.candidate.slot)!!.roles.contains(Role.TRICK_ROOM)) }
         picks.values.flatten().forEach { p -> assertFalse("no Tailwind on a Trick Room plan", brain.member(p.candidate.slot)!!.roles.contains(Role.TAILWIND)) }
+        // Owner 2026-12-27: no fast attacker against its own Trick Room (Jolly Gyarados first). A fast pick says why and ranks below every fit.
+        (picks + (GuidedLane.FILL to g.picks(team, GuidedLane.FILL))).forEach { (lane, ps) ->
+            val misfit = ps.map { guidedSpeedMisfit(brain.member(it.candidate.slot)!!, SpeedPlan.TRICK_ROOM) }
+            assertEquals("$lane: fitting picks first ${ps.map { it.candidate.slot.speciesId to it.candidate.slot.nature }}", misfit.sortedBy { it }, misfit)
+            ps.zip(misfit).filter { it.second }.forEach { (p, _) -> assertTrue(p.reasons.toString(), p.reasons.any { it.text == "Fast: for after Trick Room ends" }) }
+        }
     }
 
 }
