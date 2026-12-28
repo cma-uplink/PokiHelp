@@ -98,7 +98,9 @@ internal fun bestOfBoth(brain: DefaultTeamBrain, options: BestSixOptions, checkC
     val good = searched.filter { t -> t.slots.count { it.speciesId != null } == 6 && keepsAnchorRules(brain, t, target, anchorMember) && fitsItsPlan(brain, t, target != null) && !weatherClash(brain, t.slots, anchorMember) }
     // A pool search team that breaks the anchor's own rule (a slow anchor with no Trick Room) gives way to any searched team that keeps it.
     val oldKeeps = keepsAnchorRules(brain, old, target, anchorMember)
-    var top = good.firstOrNull()?.takeIf { !oldKeeps || it.score.total > old.score.total + SEARCH_WIN_MARGIN }
+    val chosen = options.mustInclude + listOfNotNull(target?.speciesId)
+    fun value(t: BestTeam) = brain.membersOf(t.slots).let { ms -> t.score.total - ruleCost(ms, ms.filter { it.slot.speciesId in chosen }) }
+    var top = good.firstOrNull()?.takeIf { !oldKeeps || value(it) > value(old) + SEARCH_WIN_MARGIN }
     if (top == null && !oldKeeps && eligible && target != null && anchorMember != null) {
         // Neither team kept the anchor's speed mode (the timed searches ran short, as on a busy phone): search once more locked to
         // that mode, bounded by score count and not the clock, so a slow anchor always gets its Trick Room team.

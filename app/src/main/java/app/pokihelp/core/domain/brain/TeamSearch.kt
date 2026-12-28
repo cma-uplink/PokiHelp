@@ -95,7 +95,7 @@ data class SearchResult(
 /**
  * The team search engine (pivot spec §3, owner 2026-12-27 "always grade A and S teams"). Builds full teams with real sets around
  * anchors and locks, under the format rules (Species Clause, Item Clause, one Mega) and a speed plan a player would recognise, and
- * maximises the [evaluator]'s score.
+ * maximises the [evaluator]'s score, less [RULE_MARGIN] for a team with no Mega.
  *
  * 1. Plans: the speed style (Trick Room, Tailwind, hyper offense, balance) and weather the anchor suits, each searched on its own share of
  *    the budget. A plan has hard rules ([violations]): no fast attacker under its own Trick Room, no Trick Room setter on a Tailwind team,
@@ -119,6 +119,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
 
     /** One candidate member: a set for a species. [key] is stable for the set; [num] is its dex number (Species Clause). */
     private class Cand(val slot: TeamSlot, val m: Member, val num: Int, val form: Form?, val fixed: Boolean) {
+        /** The user's own set, not one the search built. */
+        val own: Boolean get() = form == null
         val key: String = "${slot.speciesId}/${slot.item}/${slot.ability}/${slot.moves.joinToString(",")}/${slot.nature}/${slot.sp}"
         /** Its live top set has Fake Out but this set doesn't: another member has it (coordinator 2026-12-27: say so, prefer not). */
         val fakeOutSwapped: Boolean = FAKE_OUT !in slot.moves && form?.usage?.moves?.take(4)?.any { it.first.id == FAKE_OUT } == true
@@ -151,7 +153,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             cache[key]?.let { hits++; return it }
             checkCancel()
             evaluated++
-            return evaluator.eval(team.map { it.m }, false).score.also { cache[key] = it }
+            val ms = team.map { it.m }
+            return (evaluator.eval(ms, false).score - ruleCost(ms)).also { cache[key] = it }
         }
     }
 
@@ -194,6 +197,12 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         val m = member(slot) ?: return null
         if (m.isMega && megas >= maxMegas) return null
         return Cand(slot, m, species.num, f, fixed = false)
+    }
+
+    /** The live set of every Mega in [ids] with a usage row of its own, for the pool search ([BestSix]), whose own builds hold no item. */
+    internal fun megaSets(ids: Collection<String>): List<TeamSlot> = ids.filter { it in rosterIds }.flatMap { id ->
+        usageRows(id).filter { (_, stone) -> stone != null }
+            .mapNotNull { (u, stone) -> build(Form(id, data.speciesById.getValue(id).num, u, stone, 0.0, null), emptyList(), 1)?.slot }
     }
 
     /** [f]'s set beside [others] under the format and the team's job rules: Fake Out goes when another member has it. */
@@ -300,18 +309,10 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         return speeds.flatMap { s -> weathers.map { w -> Plan(s, w) } }.take(max)
     }
 
-    /** The plan rules [ms] break, as bits ([R_FAKE_OUT] …); 0 when it looks like a real team for [plan]. Rules hold on partial teams. */
+    /** The plan rules [ms] break, as bits ([crowdedJobs], then [R_WEATHER] …); 0 when it looks like a real team for [plan]. Rules hold on partial teams. */
     private fun violations(plan: Plan, ms: List<Member>, fixed: Set<TeamSlot> = emptySet()): Int {
-        var v = 0
-        if (ms.count { Role.FAKE_OUT in it.roles } > 1) v = v or R_FAKE_OUT
-        if (ms.count { Role.REDIRECTION in it.roles } > 1) v = v or R_REDIRECT
-        if (ms.count { Role.INTIMIDATE in it.roles } > 2) v = v or R_INTIMIDATE
-        if (ms.count { m -> m.moveIds.any { it in SCREEN_MOVES } } > 1) v = v or R_SCREENS
-        if (ms.count { it.support } > MAX_SUPPORT) v = v or R_SUPPORT
-        if (ms.count { Role.TAILWIND in it.roles } > 1) v = v or R_TAILWIND
-        val setters = ms.mapNotNull { FIELD_SETTER_ABILITIES[it.ability]?.takeIf { f -> f.weather } }
-        val weathers = setters.toHashSet()
-        if (setters.size > 1) v = v or R_WEATHER
+        var v = crowdedJobs(ms.map(::limitedJobs), ms.filter { it.slot in fixed }.map(::limitedJobs))
+        val weathers = ms.mapNotNullTo(HashSet()) { FIELD_SETTER_ABILITIES[it.ability]?.takeIf { f -> f.weather } }
         if (plan.weather != null && (weathers.any { it != plan.weather } || ms.any { it.ability in WEATHER_NEGATE })) v = v or R_WEATHER
         val tr = ms.filter { Role.TRICK_ROOM in it.roles }
         when (plan.speed) {
@@ -400,13 +401,14 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             teams.forEach { (t, v) -> keep(t, plan, v) }
             onProgress((pi + 1f) / plans.size)
         }
-        val quick = scores.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { found.getValue(it.key) }
+        val quick = scores.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { found.getValue(it.key).let { (t, plan) -> suited(t) to plan } }
         // The leaders again with the full score; they go by that, ahead of the rest.
         val full = ArrayList<Pair<Pair<List<Cand>, Plan>, Double>>()
         for (q in quick.take(FINALISTS)) {
             checkCancel()
             if (full.isNotEmpty() && System.nanoTime() > end) break
-            full += q to evaluator.eval(q.first.map { it.m }, true).score
+            val ms = q.first.map { it.m }
+            full += q to evaluator.eval(ms, true).score - ruleCost(ms)
         }
         val ranked = full.sortedByDescending { it.second }.map { it.first } + quick.drop(full.size)
         val picked = ArrayList<Pair<List<Cand>, Plan>>()
@@ -414,7 +416,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             if (picked.size >= tuning.results) break
             if (picked.all { q -> differs(q.first, p.first) }) picked += p
         }
-        val teams = picked.map { (t, plan) -> finish(t, plan, core) }.sortedWith(compareBy({ -it.eval.score }, { it.slots.toString() }))
+        val teams = picked.map { (t, plan) -> finish(t, plan, core) }.sortedWith(compareBy({ ruleCost(brain.membersOf(it.slots)) - it.eval.score }, { it.slots.toString() }))
         val best = teams.firstOrNull()
         val anchor = core.firstOrNull { it.form?.source == ANCHOR_SOURCE }
         val wins = if (best == null || anchor == null) null else anchorWins(best, anchor)
@@ -427,6 +429,23 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             else -> null
         }
         return SearchResult(teams, note, run.evaluated, run.hits, (System.nanoTime() - t0) / 1_000_000, run.timedOut, wins, strength)
+    }
+
+    /**
+     * [team] with every set the search made checked again for the speed plan the whole team ended up with ([setProblems]): each was built
+     * before its partners were known, so a slow set could sit on a Tailwind team. The user's own sets stay.
+     */
+    private fun suited(team: List<Cand>): List<Cand> {
+        val plan = speedPlan(team.map { it.m })
+        if (team.none { !it.own && setProblems(data, it.slot, plan).isNotEmpty() }) return team
+        val out = team.toMutableList()
+        for ((i, k) in team.withIndex()) {
+            if (k.own || setProblems(data, k.slot, plan).isEmpty()) continue
+            val held = out.filterIndexed { j, _ -> j != i }.mapNotNullTo(HashSet()) { it.slot.item }
+            val slot = repairSet(data, k.slot, SetContext(plan, held, k.form?.usage?.items?.map { it.first.id }.orEmpty()))
+            member(slot)?.let { out[i] = Cand(slot, it, k.num, k.form, k.fixed) }
+        }
+        return out
     }
 
     /** Teams differ when they share at most three members (coordinator 2026-12-27: three results with clearly different cores). */
@@ -617,7 +636,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         val eval = evaluator.eval(ms, true)
         val sources = team.map { k ->
             val src = when {
-                core.any { it === k } && k.form?.source == ANCHOR_SOURCE -> ANCHOR_SOURCE
+                k.form?.source == ANCHOR_SOURCE -> ANCHOR_SOURCE
                 k.fixed -> "Kept"
                 else -> k.form?.source ?: brain.useLine(k.slot.speciesId!!)
             }
@@ -807,20 +826,13 @@ private const val HO_FAST = 3
 const val CARRIED_STRENGTH = 0.5
 /** Live top usage ranks whose usual sets set the median strength. */
 private const val STRENGTH_TOP = 30
-/** Every team has at least this many attackers and at most this many pure supports. */
+/** Every team has at least this many attackers. */
 private const val MIN_ATTACKERS = 3
-private const val MAX_SUPPORT = 2
 
-private const val R_FAKE_OUT = 1
-private const val R_REDIRECT = 2
-private const val R_INTIMIDATE = 4
-private const val R_SCREENS = 8
-private const val R_SUPPORT = 16
-private const val R_TAILWIND = 32
-private const val R_WEATHER = 64
-private const val R_SPEED = 128
+private val R_WEATHER = TEAM_RULE_BITS
+private val R_SPEED = TEAM_RULE_BITS shl 1
 /** A member whose [pickFit] clashes with the rest (the app's own fit rule: too fast for Trick Room, slow on a Tailwind team…). */
-private const val R_FIT = 256
+private val R_FIT = TEAM_RULE_BITS shl 2
 private const val PSYCHIC_SURGE = "psychicsurge"
 
 /** Pre-score cost of a candidate that had to drop its live Fake Out for a teammate's: about one plan need. */

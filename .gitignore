@@ -12,3 +12,6 @@ data-pipeline/.cache/
 
 # Screen mock-ups with game art stay local, not in the public repo (copy kept in ../PokiHelp-design).
 design/**/*.png
+
+# Recorded live ladder rows stay local, not in the public repo (their terms allow a cache, not a dump).
+app/src/test/resources/battledata/live-doubles-top20.json

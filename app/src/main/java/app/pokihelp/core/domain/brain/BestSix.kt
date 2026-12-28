@@ -18,6 +18,8 @@ const val SHORTLIST_ENABLERS = 6
 const val SHORTLIST_SLOW = 8
 /** Trick Room builds made for a slow must-have when the pool has fewer than this many setters; also how many are made. */
 const val SHORTLIST_TR_SETTERS = 3
+/** The best Megas by solo value in the shortlist: every team wants one ([RULE_MARGIN]). */
+const val SHORTLIST_MEGAS = 8
 /**
  * Team score points of [PickFit.rank] per member in the search (owner 2026-12-25: Best 6 uses the same fit as the picks). 1.5 since
  * the 2026-12-26 weights, where Meta threats grew from 16 to 26 points: the plan fit keeps its old pull against the threat answers.
@@ -51,6 +53,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
 
     private class Entry(val e: PoolEntry, val m: Member, val solo: Double) {
         val num get() = m.species.num
+        val jobs = limitedJobs(m)
         /** The speed part of its [pickFit] rank ([speedFitRank]) per [SpeedPlan]; NaN until worked out. */
         val speedRank = DoubleArray(SpeedPlan.entries.size) { Double.NaN }
     }
@@ -66,11 +69,13 @@ class BestSix(private val brain: DefaultTeamBrain) {
         var evaluated = 0
         val target = options.anchor?.let { anchorTarget(data, it) }
         var anchor: Entry? = null
+        /** The must-haves in the team, the anchor included: the rules count only what the picks add ([ruleCost]). */
+        var fixedMembers: List<Member> = emptyList()
         /** The [FINALISTS] best whole teams seen, by [total], best first. */
         val leaders = ArrayList<Pair<List<Entry>, Double>>()
         /** The quick grade on [sc] ([TeamScorer.rank]), plus the anchor's support: what the team scores before its members' fit. */
         fun base(team: List<Entry>, ms: List<Member>, sc: TeamScorer, a: Entry?): Double {
-            val plain = sc.rank(ms)
+            val plain = sc.rank(ms) - ruleCost(ms, fixedMembers)
             a ?: return plain
             val partners = team.filter { it !== a }.map { it.m }
             return plain + ANCHOR_WEIGHT * anchorSupport(a.m, partners, speedPlan(ms), data.typeChart, brain.doubles)
@@ -111,7 +116,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val capped = options.ownedOnly && fillCap > 0
         val fillFrom = if (capped) notOwned.filter { it !in base } else emptyList()
         val fill = entries(fillFrom, 0.15f, 0.22f)
-        val variants = enablerVariants(mustIds, base + fillFrom) + trickRoomVariants(mustIds, own + fill, base + fillFrom)
+        val variants = enablerVariants(mustIds, base + fillFrom) + trickRoomVariants(mustIds, own + fill, base + fillFrom) + megaVariants(mustIds, base + fillFrom)
         val pool = (own + fill + entries(variants, 0.22f, 0.25f)).toMutableList()
         // The Switch-ins part's facts for every pool build, before the clock: on a cold brain they were most of the budget.
         brain.switches.warm(pool.map { it.m }, checkCancel)
@@ -136,6 +141,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
         if (brain.doubles && bySolo.any { it.m.id in mustIds && it.m.drawback?.liftable == true }) {
             short += bySolo.filter { it.m.enabler != null && it.m.id !in mustIds }.take(SHORTLIST_ENABLERS)
         }
+        short += bySolo.filter { it.m.isMega }.take(SHORTLIST_MEGAS)
         anchor = target?.let { t -> anchorEntry(t, bySolo) }?.let(::full)
         val must = (listOfNotNull(anchor) + options.mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id }?.let(::full) }).distinctBy { it.num }.take(TEAM_SIZE)
         short += must
@@ -149,8 +155,14 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val list = short.map(::full).distinct()
         val index = list.withIndex().associate { it.value to it.index }
 
-        fun fits(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega }) &&
+        fun legal(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega }) &&
             (!capped || c.num in ownNums || team.count { it.num !in ownNums } < fillCap)
+        /** The team rules ([crowdedJobs]) hold for every pick, but a second Tailwind setter only costs ([ruleCost]); a small collection's own species go in whatever they do. */
+        val mustJobs = must.map { it.jobs }
+        fixedMembers = must.map { it.m }
+        var ruled = true
+        fun crowds(team: List<Entry>, c: Entry): Int = if (!ruled || capped && c.num in ownNums) 0 else crowdedJobs(team.map { it.jobs } + c.jobs, mustJobs) and c.jobs
+        fun fits(team: List<Entry>, c: Entry) = legal(team, c) && crowds(team, c) and TAILWIND_JOB.inv() == 0
 
         // 4. Beam search
         var beams = listOf(must to total(must))
@@ -164,7 +176,12 @@ class BestSix(private val brain: DefaultTeamBrain) {
                 val t = team + c
                 if (seen.add(t.map { index.getValue(it) }.sorted())) next += t to total(t)
             }
-            if (next.isEmpty()) break
+            if (next.isEmpty()) {
+                // Owned only, and what is left all does a job the team has: six owned Pokémon come before the rules.
+                if (!ruled) break
+                ruled = false
+                continue
+            }
             beams = next.sortedWith(compareBy<Pair<List<Entry>, Double>> { -it.second }.thenBy { p -> p.first.map { it.m.id }.sorted().joinToString() }).take(BEAM_WIDTH)
             onProgress(0.3f + 0.5f * beams.first().first.size / TEAM_SIZE)
         }
@@ -176,7 +193,11 @@ class BestSix(private val brain: DefaultTeamBrain) {
             list.filter { Role.TRICK_ROOM in it.m.roles }.sortedWith(soloOrder).firstOrNull { fits(team, it) }?.let { team += full(it) }
         }
         val fillOrder = if (trStart) bySolo.filter { it.m.slow } + bySolo else bySolo
-        for (c in fillOrder) { if (team.size >= TEAM_SIZE) break; if (fits(team, c)) team += full(c) }
+        // Nothing weighs these picks against each other, so every rule holds: a Mega first, then no crowded job, and only a collection
+        // with nothing else left goes past that.
+        fillOrder.firstOrNull { it.m.isMega && team.size < TEAM_SIZE && legal(team, it) && crowds(team, it) == 0 }?.let { team += full(it) }
+        for (c in fillOrder) { if (team.size >= TEAM_SIZE) break; if (legal(team, c) && crowds(team, c) == 0) team += full(c) }
+        for (c in fillOrder) { if (team.size >= TEAM_SIZE) break; if (legal(team, c)) team += full(c) }
         var best = total(team)
 
         // 5. Local search: best improving single swap, repeated. A pass over every swap also keeps, per place, the best [base] of a
@@ -247,8 +268,10 @@ class BestSix(private val brain: DefaultTeamBrain) {
                 val searched = c.slot.copy(item = stone.takeIf { i == anchorAt } ?: c.slot.item)
                 fun with(x: Member) = members.mapIndexed { j, o -> if (j == i) x else o }.let { scorer.rank(it) + BEST_SIX_FIT_WEIGHT * teamFit(it) }
                 val jobChanged = m != null && JOB_ROLES.any { (it in team[i].m.roles) != (it in m.roles) }
+                val others = members.filterIndexed { j, _ -> j != i }.map(::limitedJobs)
+                val crowds = m != null && crowdedJobs(others + limitedJobs(m)) and crowdedJobs(others + team[i].jobs).inv() != 0
                 when {
-                    m == null -> searched
+                    m == null || crowds -> searched
                     jobChanged && with(m) < with(team[i].m) - 1e-9 -> searched
                     else -> built.also { members[i] = m }
                 }
@@ -388,6 +411,16 @@ class BestSix(private val brain: DefaultTeamBrain) {
             }
             .take(SHORTLIST_TR_SETTERS)
             .toList()
+    }
+
+    /**
+     * The Megas' live sets ([TeamSearch.megaSets]) for the pool's species with no saved build: a proposed build holds no item, so
+     * without these the pool search could field no Mega but the anchor's. A must-have keeps the form the user asked for.
+     */
+    private fun megaVariants(mustIds: Collection<String>, base: List<PoolEntry>): List<PoolEntry> {
+        val owned = brain.ownedIds
+        val ids = base.filter { it.candidate.source == BuildSource.PROPOSED }.map { it.candidate.speciesId }.distinct().filter { it !in mustIds }
+        return TeamSearch(brain).megaSets(ids).map { PoolEntry(Candidate(it, it.speciesId in owned, BuildSource.TEAM_SLOT), emptyList()) }
     }
 
     /**

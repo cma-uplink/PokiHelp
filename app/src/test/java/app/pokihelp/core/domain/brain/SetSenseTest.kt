@@ -106,6 +106,16 @@ class SetSenseTest {
         assertEquals(emptyList<String>(), setProblems(data, chomp, SpeedPlan.DUAL))
     }
 
+    /** Fake Out fails after the first turn, so a Choice item that locks it leaves the holder with nothing (0.48.0's Choice Scarf Tinkaton). */
+    @Test fun aChoiceItemNeverLocksFakeOut() {
+        val tink = mon("tinkaton", "gigatonhammer", "playrough", "fakeout", "rockslide", item = "choicescarf", nature = Nature.JOLLY, sp = maxAtk)
+        assertEquals("airballoon", mended(tink, "locks it into Fake Out", SetContext(usual = listOf("choicescarf", "choiceband", "airballoon"))).item)
+        assertEquals("with nothing usual", "sitrusberry", mended(tink, "locks it into Fake Out").item)
+        val roar = mon("incineroar", "fakeout", "flareblitz", "darkestlariat", "uturn", item = "choiceband", nature = Nature.ADAMANT, sp = maxAtk)
+        assertEquals("sitrusberry", mended(roar, "locks it into Fake Out").item)
+        fine(tink.copy(item = "assaultvest"))
+    }
+
     @Test fun itemsThatFightTheMoves() {
         val chomp = mon("garchomp", "earthquake", "dragonclaw", "rockslide", "stompingtantrum", nature = Nature.JOLLY, sp = maxAtk)
         assertEquals("choiceband", mended(chomp.copy(item = "choicespecs"), "no special attack").item)

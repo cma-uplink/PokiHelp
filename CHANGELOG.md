@@ -9,8 +9,11 @@
 - Focus Sash and resist Berries now count once for both sides in every matchup. Before, some foes' Focus Sash was ignored, so some wins were overstated.
 - Vs meta: the Win, Even and Loss tags use all of a foe's common sets, so more matchups read Even.
 - Reasons name the Mega when they mean it, such as "Mega Garchomp Z".
+- Suggested sets no longer put a Choice item on a Pokémon with Fake Out.
+- Game plan: the Win line names the setter your lead really brings, or says it comes in from the back.
+- Fit to team no longer leaves an empty slot empty on a slow phone.
 - Improve team offers a move change against a foe outside the top 10 only when the team score gains at least 1 point.
-- Best 6 and Build around no longer drop your only Fake Out or redirection for a small gain elsewhere, and slot picks put Pokémon that clash with your speed plan last.
+- Best 6 and Build around keep the rules a player expects on every team they show: one Mega, one Fake Out user, one Tailwind setter, one weather setter. A second Tailwind setter or a team without a Mega needs a clearly better score. They no longer drop your only Fake Out or redirection for a small gain elsewhere, and slot picks put Pokémon that clash with your speed plan last.
 - Team scores move by a few points with this update, because the points are shared out differently. A lower number does not mean your team got worse.
 
 ## 0.47.3
