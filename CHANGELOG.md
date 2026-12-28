@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.51.0
+
+- Invites, in the team's Game plan: which common foes your team draws in and which it keeps home, read from the top 20 tournament teams. When your team draws in a foe it does not beat, a warning with a Fix button follows. Your team score does not change.
+- Move order in your team, on the Speed tab: when two of your Pokémon tie on Speed and one has to move first (Tailwind, Icy Wind, Beat Up), the app says so. Apply makes the smallest Stat Point change and names any foe you no longer outspeed.
+- Combos: Helping Hand, Beat Up with Justified, Weakness Policy, Steely Spirit, Unnerve and Knock Off against resist Berries, and Earthquake beside a partner it cannot hit. The builders and the Game plan name what each combo knocks out, from the damage calc.
+- Fix what beat you: open a saved Doubles loss with at least four of their Pokémon noted. The app shows your worst matchup in it and offers one change, with the score before and after, what you give up, and Undo.
+- A saved loss also shows the record of this version of your team, and of the versions before it.
+
 ## 0.50.0
 
 - Learn from my games: Pokémon that you lose to more often than usual count more in team scores and suggestions, up to 2×. It reads your match log from the last 60 days, and starts after 10 games where you noted the other team. You see which Pokémon count more, and can turn it off, where you choose the Top foes.

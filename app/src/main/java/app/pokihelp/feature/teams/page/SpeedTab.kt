@@ -42,7 +42,12 @@ import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.domain.brain.OrderFix
+import app.pokihelp.core.domain.brain.OwnOrder
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -62,13 +67,13 @@ import androidx.compose.runtime.setValue
 /**
  * The Conditions row (closed at first, the same row as Damage's), the turn order of the six and the foes under [switches] with the
  * "vs Top 20" chip ([against]) in its header, then each member's stat block and the source as the footer (A4). One of yours opens
- * that Pokémon. [switches] live in the page, so they survive a look at another tab. [updating]: newer numbers are on their way.
+ * that Pokémon. A tie inside the team that matters comes first ([OwnOrderCard]); [onOrder] applies its fix. [switches] live in the page, so they survive a look at another tab. [updating]: newer numbers are on their way.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeedTab(
     part: SpeedPart, updating: Boolean, level: Int, maxSp: Int, switches: SpeedSwitches, onSwitches: (SpeedSwitches) -> Unit,
-    against: @Composable () -> Unit, onEdit: (slot: Int) -> Unit,
+    against: @Composable () -> Unit, onOrder: (OrderFix) -> Unit = {}, onEdit: (slot: Int) -> Unit,
 ) {
     if (part.members.isEmpty()) {
         against()
@@ -79,6 +84,7 @@ internal fun SpeedTab(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val rows = remember(part, switches) { speedOrder(part.lines, switches, part.turnOne) }
     Conditions(switches, part.turnOne, onSwitches)
+    if (part.orders.isNotEmpty()) OwnOrderCard(part.orders, enabled = !updating, onOrder)
     PixelCard(contentPadding = PaddingValues(horizontal = 12.dp), contentGap = 0.dp) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text("Speed order", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
@@ -114,6 +120,42 @@ internal fun SpeedTab(
         }
     }
     FoesSource(part.foes)
+}
+
+internal const val ORDER_TITLE = "Move order in your team"
+internal const val ORDER_KEPT = "Both sets have kept moves, so neither is changed."
+private val ORDER_HELP = HelpTopic(
+    ORDER_TITLE,
+    listOf(
+        "Two of your Pokémon with the same Speed: which one moves first is a coin flip every turn.",
+        "It shows only when one of them has to move first: it sets something up for the other, or starts a combo with it.",
+        "Apply moves the fewest Stat Points and keeps what the set outspeeds, survives and KOs. If it can't keep all of it, it says what you give up.",
+    ),
+)
+
+/** Each tie with why the order matters, the smallest change that settles it and Apply. */
+@Composable
+internal fun OwnOrderCard(orders: List<OwnOrder>, enabled: Boolean, onOrder: (OrderFix) -> Unit) = PixelCard(contentPadding = PaddingValues(horizontal = 12.dp), contentGap = 0.dp) {
+    val t = MaterialTheme.pokiType
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(ORDER_TITLE, Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
+        HelpButton(ORDER_HELP, boxed = false)
+    }
+    // One gold action: the first tie that can be broken for free, else the first with a fix.
+    val best = orders.firstOrNull { it.fix?.cost == null && it.fix != null } ?: orders.firstOrNull { it.fix != null }
+    orders.forEachIndexed { i, o ->
+        if (i > 0) PixelDivider()
+        Row(Modifier.fillMaxWidth().padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(o.tie, style = t.body.copy(fontWeight = FontWeight.SemiBold))
+                Text("${o.why}.", style = t.body)
+                Text(o.fix?.let { "${it.line}." } ?: ORDER_KEPT, style = t.body, color = muted)
+                o.fix?.cost?.let { Text("$it.", style = t.body, color = muted) }
+            }
+            o.fix?.let { f -> PixelButton("Apply", { onOrder(f) }, style = if (o === best) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled = enabled, spokenText = "Apply: ${f.line}", feedback = Feedback.Success) }
+        }
+    }
 }
 
 /** What is in force above the order, or null: Trick Room's reversed order and the priority notes. */

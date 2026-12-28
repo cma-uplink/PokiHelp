@@ -197,7 +197,7 @@ class AnalysisRunner(
                 old == null -> TeamAnalysis(input)
                 old.input == input -> old
                 old.input.copy(pair = input.pair) == input -> old.copy(input = input, pending = old.pending + TeamTab.DAMAGE)
-                old.input.copy(brain = input.brain) == input -> old.copy(input = input, pending = old.pending + setOf(TeamTab.SUMMARY, TeamTab.THREATS)) // the two that read the brain
+                old.input.copy(brain = input.brain) == input -> old.copy(input = input, pending = old.pending + setOf(TeamTab.SUMMARY, TeamTab.THREATS, TeamTab.SPEED)) // the three that read the brain
                 else -> old.copy(input = input, pending = TeamTab.entries.toSet())
             }
             while (now.pending.isNotEmpty()) {

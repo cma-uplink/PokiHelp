@@ -11,15 +11,17 @@ import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.BrainFixtures.data
+import app.pokihelp.feature.battle.topTournamentTeams
 import java.io.File
 
 /**
  * A brain built the way the app builds it with live usage and the tournament library: the bundled usage file stands in for the live
- * ranks and sets (threats, swap pool, teammates), and the bundled Reg M-D tournament file gives the top teams. One brain per JVM.
+ * ranks and sets (threats, swap pool, teammates), and a frozen Reg M-D tournament file gives the top teams. One brain per JVM.
  */
 object MetaBrainFixture {
     val usageFile by lazy { parseUsageFile(File("src/main/assets/meta/usage.json").readText()) }
-    val tournaments: TournamentFile by lazy { parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText()) }
+    /** A frozen copy: the shipped file is refreshed every week, and tests that name its numbers must not change with it (MetaAssetsTest checks the shipped one). */
+    val tournaments: TournamentFile by lazy { parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()) }
     private val sample by lazy { SampleRepository { File("src/main/assets/sample/$it").readText() } }
 
     /** One duel cache for every fixture brain, as the app's BrainHub shares one across Top N changes. */
@@ -31,7 +33,7 @@ object MetaBrainFixture {
         val threats = brainThreats(true, best, tournaments, sample.metaSample(), data, usageFile.doubles, topN)
         val usage = UsageInputs(usageFile, null, null)
         val meta = brainMetaTeams(tournaments, sample.metaSample()).first
-        return DefaultTeamBrain(BrainContext(data, true, owned, meta, threats, SlotUsageLookup(usage, true, data), topN), cache)
+        return DefaultTeamBrain(BrainContext(data, true, owned, meta, threats, SlotUsageLookup(usage, true, data), topN, library = topTournamentTeams(tournaments, data).map { it.team }), cache)
     }
 
     val brain: DefaultTeamBrain by lazy { newBrain() }

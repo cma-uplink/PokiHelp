@@ -66,7 +66,7 @@ object ScreenFixtures {
     val metaState: MetaState by lazy {
         buildMetaState(
             RealData.data, parseUsageFile(File("src/main/assets/meta/usage.json").readText()),
-            parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText()), doubles = true,
+            parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()), doubles = true,
         )
     }
 

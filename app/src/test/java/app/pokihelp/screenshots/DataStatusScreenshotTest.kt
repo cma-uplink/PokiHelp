@@ -22,7 +22,7 @@ class DataStatusScreenshotTest(look: Look) : ScreenshotTest(look) {
         DataStatusContent(
             doubles = true, files = files, retry = emptyMap(), fileCheck = DataCheckState.Idle,
             usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()),
-            tournaments = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText()), teamLists = null, dataVersion = 202612132, regulation = "Reg M-D",
+            tournaments = parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()), teamLists = null, dataVersion = 202612132, regulation = "Reg M-D",
             pictures = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false)),
             onRetryLive = {}, onCheckFiles = {}, onDownloadPictures = {},
         )

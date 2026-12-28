@@ -6,6 +6,19 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
+import androidx.compose.runtime.produceState
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.GamePlan
+import app.pokihelp.core.domain.brain.Invite
+import app.pokihelp.core.domain.brain.Invites
+import app.pokihelp.core.domain.brain.gamePlan
+import app.pokihelp.core.domain.brain.invites
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import app.pokihelp.feature.teams.teamLabel
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -15,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -30,7 +42,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -70,11 +81,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.CheckKind
-import app.pokihelp.core.domain.brain.DefaultTeamBrain
-import app.pokihelp.core.domain.brain.GamePlan
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.pro.SourceLine
@@ -88,14 +96,9 @@ import app.pokihelp.feature.teams.brainui.ExpandHeader
 import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
 import app.pokihelp.feature.teams.brainui.ReasonLine
-import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
 import app.pokihelp.feature.teams.brainui.rememberEditorBrain
 import app.pokihelp.feature.teams.megaInfo
-import app.pokihelp.feature.teams.teamLabel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 
 /**
  * The grade, what the other tabs found, what the team brings and what is left to do. A headline opens its tab ([onTab]); a line
@@ -233,7 +236,18 @@ internal fun SummaryTab(
             value = coach?.let { b -> withContext(Dispatchers.Default) { runCatching { gamePlan(b, slots) { ensureActive() } }.getOrNull() } }
         }
         val working = coach != null && plan == null && slots.count { it.speciesId != null } >= 4
-        WinPlansSection(part.plans, pilot, plan, working, plan?.let { gamePlanSource(it, part.threats) })
+        // Its own pass, so the plan never waits for it.
+        val invited by produceState<Invites?>(null, coach, slots) {
+            value = null
+            value = coach?.let { b -> withContext(Dispatchers.Default) { runCatching { invites(b, slots) { ensureActive() } }.getOrNull() } }
+        }
+        var fixing by rememberSaveable { mutableStateOf<String?>(null) }
+        WinPlansSection(part.plans, pilot, plan, working, invited, { fixing = it.foe.form.id }, plan?.let { gamePlanSource(it, part.threats) })
+        val foe = fixing
+        if (foe != null && coach != null && data != null) {
+            val anchor = remember(data, state.team.name, slots) { anchorFromName(data, state.team.name, slots) }
+            MatchupFixSheet(coach, slots, anchor, foe, displayName(data, foe), { next -> actions.onReplaceTeam(state.team.copy(slots = next)); fixing = null }) { fixing = null }
+        }
     }
     TodoSection(part.todo, data, state, actions, nav, onEdit)
     part.score?.let { ScoreDetailsCard(it, part.threats) }
@@ -324,7 +338,7 @@ private fun JobsSection(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?
  * and the duel counts come from.
  */
 @Composable
-private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel, plan: GamePlan?, working: Boolean, source: String?) {
+private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel, plan: GamePlan?, working: Boolean, invited: Invites?, onFix: (Invite) -> Unit, source: String?) {
     var why by rememberSaveable { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     PixelDivider()
@@ -333,7 +347,10 @@ private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel, plan: GameP
             if (plans.isNotEmpty() || plan != null) PilotBadge(pilot) { why = true } // "Easy" beside "No clear plan yet" read as a contradiction
             HelpButton(PILOT_HELP, boxed = false)
         }
-        GamePlanRows(plan, plans, working)
+        Column {
+            GamePlanRows(plan, plans, working)
+            if (plan != null) InviteRows(invited, onFix = onFix)
+        }
         source?.let { OneLineText(it, Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.caption, color = muted) }
     }
     if (why) PixelBottomSheet(onDismissRequest = { why = false }, title = "${pilot.level.label} to play") {

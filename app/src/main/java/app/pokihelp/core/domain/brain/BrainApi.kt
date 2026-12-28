@@ -42,6 +42,8 @@ data class BrainContext(
     val blocks: Set<Block> = emptySet(),
     /** The team whose own [blocks] hold too ([TeamBrain.forTeam]); null: only those for every team. */
     val teamId: String? = null,
+    /** The top tournament teams [invites] reads, more than [metaTeams] holds; empty with no tournament file. They never change a score. */
+    val library: List<MetaTeam> = emptyList(),
 )
 
 /** [baseThreats], its labels saying so when the user's own games add foes to them ([joinedFoes]). */
