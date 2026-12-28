@@ -85,6 +85,8 @@ roborazzi { outputDir.set(layout.projectDirectory.dir("src/test/screenshots")) }
 val screenshotRun = gradle.startParameter.taskNames.any { "Roborazzi" in it }
 tasks.withType<Test>().configureEach {
     if (!screenshotRun) filter { excludeTestsMatching("app.pokihelp.screenshots.*"); isFailOnNoMatchingTests = false }
+    // Pictures of the design 0.51 boards (app.pokihelp.boards) for tools/boards/boards.py: only with -Pboards, into build/boards, no goldens.
+    if (!providers.gradleProperty("boards").isPresent) filter { excludeTestsMatching("app.pokihelp.boards.*"); isFailOnNoMatchingTests = false }
     // Test JVMs side by side: half the cores, at most 4 (12 threads: 4 forks; a 4-core CI runner: 2). -PtestForks=N overrides.
     maxParallelForks = providers.gradleProperty("testForks").orNull?.toIntOrNull()
         ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)

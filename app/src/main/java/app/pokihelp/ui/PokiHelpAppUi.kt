@@ -1142,7 +1142,7 @@ internal fun fitPillText(format: BattleFormat, regulation: String?, fits: (Strin
     formatPillText(format, regulation).let { if (fits(it)) it else formatPillText(format, null) }
 
 @Composable
-private fun MainTopBar(
+internal fun MainTopBar(
     title: String, format: BattleFormat, regulation: String?,
     onSearch: () -> Unit, barTab: BarTab, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
     foldTitles: List<String>, // every tab's title, Home first: the pill is chosen from the tightest bar
