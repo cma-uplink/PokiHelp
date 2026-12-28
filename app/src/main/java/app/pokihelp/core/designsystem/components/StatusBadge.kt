@@ -111,7 +111,7 @@ private fun BadgeIcon(glyph: Glyph?, icon: ImageVector, ink: Color) =
 private fun StatusBadgeBody(text: String, bg: Color, fg: Color, edge: Color, modifier: Modifier, mark: @Composable () -> Unit) {
     Row(
         modifier.heightIn(min = 24.dp).pixelSurface(shape = PixelShapes.c2, fill = bg, borderColor = edge).padding(horizontal = 8.dp, vertical = 2.dp), // a wrapped sentence keeps off the border
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically, // centred in a badge that fills its column
     ) {
         mark()
         PixelText(text, style = MaterialTheme.pokiType.label.forLabel(text), color = fg, maxLines = Int.MAX_VALUE)

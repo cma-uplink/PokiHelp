@@ -58,7 +58,7 @@ fun ShinyToggleButton(shiny: Boolean, onShiny: (Boolean) -> Unit) = PixelIconBut
 @Composable
 fun ShinySprite(
     spriteId: String, primaryType: String, size: Dp, shiny: Boolean, name: String, modifier: Modifier = Modifier,
-    uncropped: Boolean = false, tapRetries: Boolean = true, onShinyPicture: (SlotPicture) -> Unit = {},
+    uncropped: Boolean = false, tapRetries: Boolean = true, framed: Boolean = true, onShinyPicture: (SlotPicture) -> Unit = {},
 ) = key(spriteId) {
     val openedShiny = remember { shiny }
     var picture by remember { mutableStateOf(SlotPicture.Loading) }
@@ -67,11 +67,11 @@ fun ShinySprite(
     val fade by animateFloatAsState(if (over) 1f else 0f, if (rememberReducedMotion()) snap() else tween(SHINY_FADE_MS), label = "shiny")
     val spoken = if (shiny && picture == SlotPicture.Shown) "$name, shiny" else name
     Box(modifier.semantics(mergeDescendants = true) { contentDescription = spoken }) {
-        SpriteSlot(spriteId, primaryType, size, contentDescription = null, uncropped = uncropped, peekable = false, tapRetries = tapRetries)
+        SpriteSlot(spriteId, primaryType, size, contentDescription = null, uncropped = uncropped, framed = framed, peekable = false, tapRetries = tapRetries)
         // The tile is drawn with it, over the same tile: the frame stands still while the colours change.
         if (shiny || fade > 0f) SpriteSlot(
             spriteId, primaryType, size, Modifier.graphicsLayer { alpha = fade }, shiny = true, contentDescription = null,
-            uncropped = uncropped, peekable = false, tapRetries = false, onPicture = { picture = it; report(it) },
+            uncropped = uncropped, framed = framed, peekable = false, tapRetries = false, onPicture = { picture = it; report(it) },
         )
     }
 }
