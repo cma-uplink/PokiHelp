@@ -125,8 +125,9 @@ fun ProvidePokemonPeek(
     content: @Composable () -> Unit,
 ) {
     var peeking by rememberSaveable { mutableStateOf<String?>(null) }
+    var peekingShiny by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
-    val open = remember { { spriteId: String -> peeking = spriteId } }
+    val open = remember { { spriteId: String, shiny: Boolean -> peekingShiny = shiny; peeking = spriteId } }
     CompositionLocalProvider(LocalSpritePeek provides if (data != null) open else null, content = content)
     // B8: the team list replaces the peek card; it outlives it, so it is drawn before the card's own early returns.
     adding?.let { add -> data?.let { AddToTeamSheet(it, add, onMessage) { adding = null } } }
@@ -144,19 +145,21 @@ fun ProvidePokemonPeek(
         data, card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
         onAddToTeam = newMemberSlot(data, species.id)?.let { { peeking = null; adding = species.id } },
         onCompare = onCompare?.let { go -> { peeking = null; go(species.id) } },
+        openShiny = peekingShiny,
     )
 }
 
 /**
  * The peek card, with the shiny toggle before its Close; a tap on the picture opens it big ([SpriteViewer]) in the same colours.
- * Its body: sprite, types and rank; the six base stats as small bars with the total; the level-50 Speeds; a way to the page
+ * It opens in the colours of the row that was held ([openShiny]). Its body: sprite, types and rank; the six base stats as small bars with the total; the level-50 Speeds; a way to the page
  * and (B8) "Add to team", which opens the team list. [onAddToTeam] is null for a Pokémon no team can hold.
  */
 @Composable
 internal fun PokemonPeekSheet(
     data: GameData, card: PeekCard, onOpenPage: () -> Unit, onDismiss: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null,
+    openShiny: Boolean = false,
 ) {
-    var shiny by rememberSaveable(card.speciesId) { mutableStateOf(false) }
+    var shiny by rememberSaveable(card.speciesId, openShiny) { mutableStateOf(openShiny) }
     var viewing by rememberSaveable(card.speciesId) { mutableStateOf(false) }
     PixelBottomSheet(onDismiss, title = card.name, titleAction = { ShinyToggleButton(shiny) { shiny = it } }) {
         PeekBody(card, onOpenPage, onAddToTeam, onCompare, shiny) { viewing = true }
