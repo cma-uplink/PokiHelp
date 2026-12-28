@@ -237,6 +237,7 @@ internal fun GuidedContent(
             PixelCard { ReasonList(ui.lines) }
         }
         if (ui.loading) Text(if (ui.step == GuidedStep.ANCHOR) "Reading its set…" else "Checking partners…", style = t.body, color = muted)
+        FewPicksNote(data)
         if (ui.failed) ReasonLine(Reason("guided:failed", "Couldn't work this out. Try again.", 0.0, Tone.WARN))
         ui.lanes.forEach { lane -> LaneSection(lane, ui.team, data, ui.ownedMarked, onAdd) }
         if (ui.saveFailed) ReasonLine(Reason("guided:savefail", "Couldn't save the team. Try again.", 0.0, Tone.WARN))

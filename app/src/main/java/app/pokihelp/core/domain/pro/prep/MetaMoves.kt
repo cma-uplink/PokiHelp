@@ -102,7 +102,7 @@ internal fun chooseMetaMoves(
     val keep = (s.keep ?: keptMoves(data, now, s.doubles)).filter { it in now }.take(4)
     val choice = s.me.item in CHOICE_ITEMS
     val legal = learn.learnset.mapNotNull(data.movesById::get).filter { m ->
-        m.id !in RECHARGE_MOVES && rules.moveAllowed(m) && (choice || m.id !in LOCK_MOVES)
+        m.id !in RECHARGE_MOVES && (m.id !in s.bannedMoves || m.id in now) && rules.moveAllowed(m) && (choice || m.id !in LOCK_MOVES)
     }
     val attacks = legal.filter { calcSupports(it) && it.id !in FIRST_TURN_MOVES && it.id != "fakeout" } +
         now.mapNotNull(data.movesById::get).filter { calcSupports(it) && it.id !in FIRST_TURN_MOVES && legal.none { l -> l.id == it.id } }

@@ -3,6 +3,8 @@ package app.pokihelp
 import android.util.Log
 import kotlinx.coroutines.CoroutineExceptionHandler
 import android.content.Context
+import app.pokihelp.core.data.BlocksStore
+import app.pokihelp.core.data.blocksDataStore
 import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.Fetcher
@@ -177,7 +179,9 @@ class AppContainer(context: Context) {
     val matches = MatchLogStore(context.matchesDataStore, StoreFile(context, "matches"))
     val seasons = SeasonStore(context.seasonsDataStore, StoreFile(context, "seasons"))
     /** What a backup holds beside teams and My Pokémon. */
-    val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory)
+    /** The "Don't suggest" list (Settings › Suggestions). */
+    val blocks = BlocksStore(context.blocksDataStore, StoreFile(context, "blocks"))
+    val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory, blocks)
     init {
         appScope.launch(Dispatchers.IO) { combine(preferences.themeMode, preferences.format, ::StartupLook).collect { look.value = it } }
         // The meta files are the biggest parse at start, and Home's first picture needs none of them (its Meta now card comes
@@ -209,6 +213,7 @@ class AppContainer(context: Context) {
             // A log that can't be read teaches nothing: the scores stay the plain ones.
             games = combine(preferences.learnFromGames, matches.state) { on, log -> if (on && !log.error) log.matches else emptyList() },
             foeSets = { data, doubles, ids -> meta.foeSets(data, doubles, ids) },
+            blocks = blocks.state.map { it.blocks.toSet() },
         )
     }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */

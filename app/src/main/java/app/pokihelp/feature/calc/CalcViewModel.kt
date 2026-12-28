@@ -166,6 +166,8 @@ class CalcViewModel(
     private val loadSets: suspend (doubles: Boolean) -> Unit = {},
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    /** The "Don't suggest" list: Optimize vs meta brings in nothing blocked for every team. */
+    private val blocks: Flow<Set<app.pokihelp.core.data.Block>> = flowOf(emptySet()),
 ) : ViewModel(), CalcActions {
     private var best: BestUsagePair? = null
     private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
@@ -420,7 +422,8 @@ class CalcViewModel(
 
     override suspend fun vsMeta(inputs: CalcInputs, n: Int, progress: (Float) -> Unit, keepMoves: Boolean): VsMetaView? {
         val usage = best?.of(inputs.field.doubles) // read on the main thread, where it changes
-        return withContext(work) { vsMetaView(data, inputs, usage, n, { ensureActive() }, progress, keepMoves) }
+        val bans = app.pokihelp.core.domain.brain.Bans.of(blocks.first(), null)
+        return withContext(work) { vsMetaView(data, inputs, usage, n, { ensureActive() }, progress, keepMoves, bans) }
     }
 
     override fun onApplyDamageBuild(build: DamageBuild) {

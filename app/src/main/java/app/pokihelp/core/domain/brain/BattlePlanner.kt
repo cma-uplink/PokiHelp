@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.feature.teams.Matchup
@@ -26,7 +27,7 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     fun opponentSlot(o: TeamSlot): TeamSlot {
         if (o.moves.any { it != null }) return o
         brain.allThreats.firstOrNull { it.speciesId == o.speciesId }?.let { return it }
-        return data.speciesById[o.speciesId]?.let { brain.proposed(it).copy(item = o.item) } ?: o
+        return data.speciesById[o.speciesId]?.let { brain.rawBuilds.propose(slotWithSpecies(TeamSlot(), it), emptyList()).slot.copy(item = o.item) } ?: o
     }
 
     private fun board(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit): Board {

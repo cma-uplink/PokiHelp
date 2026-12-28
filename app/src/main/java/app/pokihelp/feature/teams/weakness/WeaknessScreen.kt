@@ -81,6 +81,7 @@ import app.pokihelp.feature.teams.brainui.gainText
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.settings.SuggestionsForTeam
 import app.pokihelp.ui.LocalAppContainer
 
 /** Gates the weakness drill-down and matchup finder (H11-H12). SP3 sets it to true in its last commit. */
@@ -97,10 +98,11 @@ fun WeaknessScreen(data: GameData, teamId: String, type: String, onOpenMatchFind
         key = "weakness-$teamId-$type-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                WeaknessViewModel(data, container.teams.teams, container.teamSaver.pending, container.brainHub.brains(data), teamId, type, container.teamEdits::apply)
+                WeaknessViewModel(data, container.teams.teams, container.teamSaver.pending, container.brainHub.brains(data, teamId), teamId, type, container.teamEdits::apply)
             }
         },
     )
+    SuggestionsForTeam(teamId)
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }

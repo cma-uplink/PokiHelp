@@ -101,6 +101,10 @@ import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.brain.AbilityEffects
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.calc.FitText
+import app.pokihelp.core.data.BlockKind
+import app.pokihelp.feature.settings.BlockTarget
+import app.pokihelp.feature.settings.DONT_SUGGEST
+import app.pokihelp.feature.settings.LocalDontSuggest
 import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.previewTeamData
 import kotlinx.coroutines.launch
@@ -138,7 +142,11 @@ internal fun SetMoveSheet(
         MovePickerBody(moves, ctx, doubles, onPick, onDetails = if (data != null) ({ m: Move -> details = m.id }) else null)
     }
     val open = details?.let { id -> moves.firstOrNull { it.id == id } ?: ctx.current.firstOrNull { it?.id == id } }
-    if (open != null && data != null) FullMoveSheet(open, data, ctx.form) { details = null }
+    val dont = LocalDontSuggest.current
+    if (open != null && data != null) FullMoveSheet(
+        open, data, ctx.form,
+        action = dont?.let { d -> { PixelButton(DONT_SUGGEST, { details = null; d.ask(listOf(BlockTarget(BlockKind.MOVE, open.id, open.name))) }, style = PixelButtonStyle.Secondary, spokenText = "Don't suggest ${open.name}") } },
+    ) { details = null }
 }
 
 /** The sheet's content without the sheet, so a preview can show it. [startOpen] and [startFilters] seed the panel for previews. */

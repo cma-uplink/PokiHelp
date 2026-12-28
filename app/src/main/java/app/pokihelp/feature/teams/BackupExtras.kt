@@ -1,12 +1,16 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.data.Block
+import app.pokihelp.core.data.BlocksStore
 import app.pokihelp.core.data.HISTORY_NAMED_MAX
 import app.pokihelp.core.data.HISTORY_UNNAMED_MAX
+import app.pokihelp.core.data.MAX_BLOCKS
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamHistoryStore
 import app.pokihelp.core.data.TeamVersion
 import app.pokihelp.core.data.VERSION_LABEL_MAX
+import app.pokihelp.core.data.withBlock
 import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.MatchRecord
@@ -52,6 +56,8 @@ data class BackupExtras(
     val history: Map<String, List<TeamVersion>> = emptyMap(),
     /** Dex rows kept shiny. */
     val shinySpecies: Set<String> = emptySet(),
+    /** The "Don't suggest" list. */
+    val blocks: List<Block> = emptyList(),
 ) {
     val isEmpty: Boolean get() = this == BackupExtras()
 }
@@ -63,6 +69,7 @@ internal fun encodeExtras(e: BackupExtras): Map<String, JsonElement> = buildMap 
     if (e.savedCalcs.isNotEmpty()) put("savedCalcs", list(e.savedCalcs, SavedCalc.serializer()))
     if (e.favorites.isNotEmpty()) put("favorites", JsonArray(e.favorites.map(::JsonPrimitive)))
     if (e.shinySpecies.isNotEmpty()) put("shinySpecies", JsonArray(e.shinySpecies.map(::JsonPrimitive)))
+    if (e.blocks.isNotEmpty()) put("blocks", list(e.blocks, Block.serializer()))
     if (e.settings.isNotEmpty()) put("settings", JsonObject(e.settings.mapValues { JsonPrimitive(it.value) }))
     if (e.drills.isNotEmpty()) put("drills", JsonObject(e.drills.mapValues { JsonPrimitive(it.value) }))
     if (e.history.isNotEmpty()) put("history", JsonObject(e.history.mapValues { list(it.value, TeamVersion.serializer()) }))
@@ -90,6 +97,7 @@ internal fun decodeExtras(root: JsonObject): DecodedExtras {
         savedCalcs = list(root["savedCalcs"], SavedCalc.serializer()) { c -> c.takeIf { it.id.isNotBlank() } }.distinctBy { it.id },
         favorites = list(root["favorites"], String.serializer()) { f -> f.takeIf { it.isNotBlank() } }.toSet(),
         shinySpecies = list(root["shinySpecies"], String.serializer()) { f -> f.takeIf { it.isNotBlank() } }.toSet(),
+        blocks = list(root["blocks"], Block.serializer()) { b -> b.takeIf { it.id.isNotBlank() } }.distinct(),
         settings = map("settings") { _, v -> (v as? JsonPrimitive)?.contentOrNull },
         drills = map("drills") { k, v -> (v as? JsonPrimitive)?.intOrNull?.takeIf { isDrillScore(k, it) } },
         history = map("history") { _, v -> list(v, TeamVersion.serializer()) { t -> t.takeIf { it.id.isNotBlank() }?.let(::normalizeVersion) } }
@@ -122,7 +130,7 @@ private const val VERSIONS_MAX = HISTORY_UNNAMED_MAX + HISTORY_NAMED_MAX
  */
 private val PART_LIMITS = mapOf(
     "teams" to BACKUP_MAX_TEAMS, "owned" to 5_000, "matches" to MAX_MATCHES, "seasons" to SEASON_LIST_MAX, "savedCalcs" to 2 * MAX_SAVED_CALCS,
-    "favorites" to 5_000, "shinySpecies" to 5_000, "settings" to 50, "drills" to 5_000, "history" to BACKUP_MAX_TEAMS,
+    "favorites" to 5_000, "shinySpecies" to 5_000, "settings" to 50, "drills" to 5_000, "history" to BACKUP_MAX_TEAMS, "blocks" to MAX_BLOCKS,
 )
 
 /** Checked before anything is decoded or filled in: 20 bytes of file can become over 1 KB of team. */
@@ -143,7 +151,7 @@ data class ExtrasRestored(val added: List<String> = emptyList(), val failed: Lis
 /** The stores behind [BackupExtras]. Restoring only adds: nothing on the phone is removed or changed. */
 class BackupStores(
     private val preferences: Preferences, private val matches: MatchLogStore, private val seasons: SeasonStore,
-    private val drills: DrillScoreStore, private val history: TeamHistoryStore,
+    private val drills: DrillScoreStore, private val history: TeamHistoryStore, private val blocks: BlocksStore? = null,
 ) {
     /** Everything readable, and the names of the parts that couldn't be read in full. [teamIds]: the teams whose versions go along, null for all. */
     suspend fun read(teamIds: List<String>?): Pair<BackupExtras, List<String>> {
@@ -160,8 +168,11 @@ class BackupStores(
         if (!h.complete) missing += "team versions"
         val d = drills.all()
         if (d == null) missing += "drill scores"
+        val b = blocks?.state?.first()
+        if (b != null && (b.error || b.unreadable > 0)) missing += "the Don't suggest list"
         return BackupExtras(
             m.matches, s.seasons, calcs?.entries.orEmpty(), p?.favorites.orEmpty(), p?.settings.orEmpty(), d.orEmpty(), h.versions, p?.shinySpecies.orEmpty(),
+            blocks = b?.blocks.orEmpty().filter { teamIds == null || it.teamId == null || it.teamId in teamIds },
         ) to missing
     }
 
@@ -171,12 +182,13 @@ class BackupStores(
     /**
      * Adds what [backup] has and the phone doesn't. [teamIds]: the teams there are now; versions of any other team are left out.
      * Null when the teams couldn't be saved: no versions are added then. [moved]: backup team id -> its id on the phone
-     * (see [MergeResult.ids]); versions and matches follow their team there, so a team restored as a copy keeps its own.
+     * (see [MergeResult.ids]); versions, matches and blocks follow their team there, so a team restored as a copy keeps its own.
      */
     suspend fun restore(backup: BackupExtras, teamIds: Set<String>?, moved: Map<String, String> = emptyMap()): ExtrasRestored {
         val e = backup.copy(
             matches = backup.matches.map { m -> m.teamId?.let(moved::get)?.let { m.copy(teamId = it) } ?: m },
             history = backup.history.entries.groupBy({ moved[it.key] ?: it.key }, { it.value }).mapValues { it.value.flatten() },
+            blocks = backup.blocks.map { b -> b.teamId?.let(moved::get)?.let { b.copy(teamId = it) } ?: b },
         )
         val added = mutableListOf<String>()
         val failed = mutableListOf<String>()
@@ -233,6 +245,13 @@ class BackupStores(
             if (n != null && n.settings > 0) added += "settings"
         }
         if (e.drills.isNotEmpty()) drills.restore(e.drills).let { n -> if (n == null) failed += "drill scores" else if (n > 0) added += "drill scores" }
+        // A block of a team that isn't here would never hold; a wider block on the phone already covers a narrower one.
+        val blocked = e.blocks.filter { it.teamId == null || teamIds != null && it.teamId in teamIds }
+        if (blocked.isNotEmpty() && blocks != null) {
+            var n = 0
+            val ok = blocks.update { now -> blocked.fold(now, ::withBlock).also { next -> n = next.count { it !in now } } }
+            said(ok, n, "Don't suggest entry", "Don't suggest entries")
+        }
         val known = e.history.filterKeys { teamIds != null && it in teamIds }
         if (teamIds == null && e.history.isNotEmpty()) failed += "team versions"
         if (known.isNotEmpty()) {

@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.Block
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Stats
@@ -37,6 +38,10 @@ data class BrainContext(
     val learned: Map<String, Double> = emptyMap(),
     /** Sets for [learned] foes that may lie outside the Top N ([joinedFoes] picks the ones that are scored too). */
     val learnedFoes: List<TeamSlot> = emptyList(),
+    /** The "Don't suggest" list, every team's. No suggestion of [TeamBrain] holds a blocked thing; scores and foes never read it. */
+    val blocks: Set<Block> = emptySet(),
+    /** The team whose own [blocks] hold too ([TeamBrain.forTeam]); null: only those for every team. */
+    val teamId: String? = null,
 )
 
 /** [baseThreats], its labels saying so when the user's own games add foes to them ([joinedFoes]). */
@@ -245,6 +250,8 @@ data class MetaMatchup(val index: Int, val team: MetaTeam, val verdict: MatchVer
  */
 interface TeamBrain {
     val context: BrainContext
+    /** This brain with the blocks of team [teamId] as well ([BrainContext.blocks]); the same brain when that team has none of its own. */
+    fun forTeam(teamId: String?): TeamBrain = this
     fun score(slots: List<TeamSlot>): TeamScore
     /** [score] that stops when [checkCancel] throws: for a screen whose team can change while it runs. */
     fun score(slots: List<TeamSlot>, checkCancel: () -> Unit): TeamScore = score(slots)

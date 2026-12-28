@@ -52,7 +52,7 @@ fun pairedPartners(brain: DefaultTeamBrain, team: List<TeamSlot>, i: Int, limit:
     }
     together.forEach { (id, n) -> points[id] = (points[id] ?: 0.0) + 6.0 * n }
     val roster = brain.roster.mapTo(HashSet()) { it.id }
-    return points.entries.filter { (id, _) -> id in roster && data.speciesById[id]?.num !in nums }
+    return points.entries.filter { (id, _) -> id in roster && id !in brain.bans.pokemon && data.speciesById[id]?.num !in nums }
         .sortedWith(compareBy({ -it.value }, { it.key })).take(limit).mapNotNull { (id, p) ->
             val slot = usualSlot(brain, id, team, i) ?: return@mapNotNull null
             val lines = listOfNotNull(
@@ -77,8 +77,8 @@ fun usualSlot(brain: DefaultTeamBrain, speciesId: String, team: List<TeamSlot>, 
     val held = others.mapNotNullTo(HashSet()) { it.item }
     val otherMega = others.any { battleSpecies(data, it)?.isMega == true }
     val megas = data.species.filter { it.isMega && megaTeamForm(data, it) == speciesId }
-    val usage = brain.context.usageFor(speciesId)?.takeIf { it.moves.isNotEmpty() }
-        ?: megas.firstNotNullOfOrNull { m -> brain.context.usageFor(m.id)?.takeIf { it.moves.isNotEmpty() } }
+    val usage = brain.usageFor(speciesId)?.takeIf { it.moves.isNotEmpty() }
+        ?: megas.firstNotNullOfOrNull { m -> brain.usageFor(m.id)?.takeIf { it.moves.isNotEmpty() } }
     if (usage == null) {
         val base = brain.proposed(species)
         val othersM = brain.membersOf(others)
@@ -90,7 +90,7 @@ fun usualSlot(brain: DefaultTeamBrain, speciesId: String, team: List<TeamSlot>, 
     val stones = brain.megaStones
     val ownStones = megas.mapNotNullTo(HashSet()) { it.megaItem }
     val item = usage.items.map { it.first.id }.firstOrNull { it !in held && (it !in stones || it in ownStones && !otherMega) }
-    return repairSet(data, TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, usage.items.map { it.first.id }))
+    return repairSet(data, brain.refilled(TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null })), SetContext(null, held + brain.bans.items, usage.items.map { it.first.id }))
 }
 
 /**

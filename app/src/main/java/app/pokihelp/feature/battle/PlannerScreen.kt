@@ -109,7 +109,7 @@ fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?, foe: String?
         factory = viewModelFactory {
             initializer {
                 PlannerViewModel(
-                    data, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), teamId, metaIndex,
+                    data, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data, teamId), teamId, metaIndex,
                     // After process death the file may still be loading: wait a little for it, never forever.
                     loadFoe = { foe?.let { key -> tourFoe(withTimeoutOrNull(10_000) { container.meta.tournaments.filterNotNull().first() }, key) } },
                 )

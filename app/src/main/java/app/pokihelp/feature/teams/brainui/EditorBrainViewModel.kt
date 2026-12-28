@@ -99,7 +99,7 @@ internal fun rememberEditorBrain(data: GameData, state: TeamEditorUiState): Edit
     val container = LocalAppContainer.current
     val vm: EditorBrainViewModel = viewModel(
         key = "brain-${state.team.id}-${data.dataVersion}",
-        factory = viewModelFactory { initializer { EditorBrainViewModel(container.brainHub.brains(data)) } },
+        factory = viewModelFactory { initializer { EditorBrainViewModel(container.brainHub.brains(data, state.team.id)) } },
     )
     LaunchedEffect(vm, state.team.slots) { vm.setSlots(state.team.slots) }
     return vm

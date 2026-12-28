@@ -77,6 +77,8 @@ data class MetaSetup(
     val plan: app.pokihelp.core.domain.brain.SpeedPlan? = null,
     /** Moves the chooser must keep (null: [keptMoves] of [moves]). */
     val keep: Set<String>? = null,
+    /** Moves the chooser never brings in (the user's "Don't suggest" list); one the set has already may stay. */
+    val bannedMoves: Set<String> = emptySet(),
 )
 
 /**

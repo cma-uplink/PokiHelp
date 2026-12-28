@@ -178,6 +178,7 @@ fun BestSixScreen(
             // With nothing owned the "No Pokémon yet" state below is the one empty state.
             // Wave 3 item 6: past the empty state the intro is behind the top bar's "?", not a paragraph over the result.
             else if (idle && owned != 0) EmptyState(BittoPose.Idle, "Build the strongest team you can", BEST_SIX_INTRO)
+            if (idle) FewPicksNote(data)
             val count = owned
             // With nothing marked the switch has nothing to limit, so it waits until there is.
             if (count != 0) OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)

@@ -1,6 +1,7 @@
 package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.Block
 import app.pokihelp.core.data.CollectionState
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedEntry
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.map
  * Threats tab): a new N gives a new brain whose threats are the top N, and every open screen collecting [brains] gets it. [games]: the
  * match log's games to learn threat weights from ([learnedWeights]); empty when switched off or unreadable, a failing one gives none.
  * [foeSets]: a usable set for each given species that has one, for foes those games add from outside the top N.
+ * [blocks]: the "Don't suggest" list; a failing one blocks nothing. A change of it gives a new brain, whose duels stay cached.
  */
 class BrainHub(
     owned: Flow<CollectionState>, format: Flow<BattleFormat>, metaTeams: Flow<List<MetaTeam>>,
@@ -35,12 +37,13 @@ class BrainHub(
     games: Flow<List<MatchRecord>> = flowOf(emptyList()),
     private val foeSets: (GameData, Boolean, Collection<String>) -> List<TeamSlot> = { _, _, _ -> emptyList() },
     private val now: () -> Long = System::currentTimeMillis,
+    blocks: Flow<Set<Block>> = flowOf(emptySet()),
 ) {
     /** No usage: keeps `BrainHub(owned, format, metaTeams) { data, doubles -> threats }` working, since a trailing lambda binds the last parameter. */
     constructor(owned: Flow<CollectionState>, format: Flow<BattleFormat>, metaTeams: Flow<List<MetaTeam>>, threats: (GameData, Boolean) -> Flow<BrainThreats?>) :
         this(owned, format, metaTeams, { d, doubles, _ -> threats(d, doubles) }, flowOf(UsageInputs.NONE))
 
-    private class Inputs(val owned: List<OwnedEntry>, val doubles: Boolean, val meta: List<MetaTeam>, val usage: UsageInputs, val topN: Int, val games: List<MatchRecord> = emptyList())
+    private class Inputs(val owned: List<OwnedEntry>, val doubles: Boolean, val meta: List<MetaTeam>, val usage: UsageInputs, val topN: Int, val games: List<MatchRecord> = emptyList(), val blocks: Set<Block> = emptySet())
 
     /** One duel cache for the session's brains: a new Top N or owned list keeps the duels already worked out. */
     private val duels = DuelCache()
@@ -55,12 +58,16 @@ class BrainHub(
         foeCount.catch { emit(SCORED_THREATS) }.distinctUntilChanged(),
     ) { o, f, m, u, n -> Inputs(o, f == BattleFormat.DOUBLES, m, u, n) }
         .combine(games.catch { emit(emptyList()) }.distinctUntilChanged()) { i, g -> Inputs(i.owned, i.doubles, i.meta, i.usage, i.topN, g) }
+        .combine(blocks.catch { emit(emptySet()) }.distinctUntilChanged()) { i, b -> Inputs(i.owned, i.doubles, i.meta, i.usage, i.topN, i.games, b) }
 
     private var last: TeamBrain? = null // guarded by this
 
-    /** A brain for [data]; a new one when the owned list or format changes. Shared per data version (latest only). */
+    /**
+     * A brain for [data]; a new one when the owned list or format changes. Shared per data version (latest only). [teamId]: the team it
+     * suggests for, whose own "Don't suggest" entries hold too; its scores are the same as every other brain's.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun brains(data: GameData): Flow<TeamBrain> =
+    fun brains(data: GameData, teamId: String? = null): Flow<TeamBrain> =
         // Downloaded teams with ids or builds this data can't use are dropped here, where the data is known.
         inputs.flatMapLatest { i ->
             val usageFor = if (i.usage === UsageInputs.NONE) NoUsage else SlotUsageLookup(i.usage, i.doubles, data)
@@ -70,9 +77,9 @@ class BrainHub(
                 .map { t ->
                     // Read again with each new threat source, so the added foes come from the same usage data as the rest.
                     val sets = if (join.isEmpty()) emptyList() else foeSets(data, i.doubles, join)
-                    brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN, learned, sets))
+                    brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN, learned, sets, i.blocks))
                 }
-        }.distinctUntilChanged()
+        }.map { if (teamId == null) it else it.forTeam(teamId) }.distinctUntilChanged()
 
     /** The last brain is reused while its context is the same, so screens share one brain and its lazy caches. */
     private fun brainFor(ctx: BrainContext): TeamBrain = synchronized(this) {

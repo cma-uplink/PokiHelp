@@ -139,6 +139,7 @@ fun improveTeam(
     var bestQuick = brain.estimate(start).total
     var timedOut = false
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
+    val bans = (brain as? DefaultTeamBrain)?.bans
     val startPlan = archetypeOf(data, start)
     val megaAt = start.indices.firstOrNull { battleSpecies(data, start[it])?.isMega == true }
     val facts: (TeamSlot) -> Member? = (brain as? DefaultTeamBrain)?.let { db -> { s: TeamSlot -> db.member(s) } } ?: { s: TeamSlot -> memberFacts(data, s) }
@@ -157,6 +158,7 @@ fun improveTeam(
     fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true): Boolean {
         if (improveClash(data, next, start) != null) return false
         if (next.indices.any { !noNewProblem(data, start[it], next[it]) }) return false
+        if (bans != null && next.indices.any { bans.adds(start[it], next[it]) }) return false
         if (megaAt != null && battleSpecies(data, next[megaAt])?.isMega != true) return false
         if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > MAX_MEMBER_SWAPS) return false
         // The plan stays the plan (2026-12-26): a balance team is not made a Tailwind team either.

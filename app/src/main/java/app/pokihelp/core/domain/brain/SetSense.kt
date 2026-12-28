@@ -132,7 +132,7 @@ fun setProblems(data: GameData, slot: TeamSlot, plan: SpeedPlan? = null, bulkRol
 
 /**
  * What a repair may use: the team's speed [plan], the items teammates hold ([taken], Item Clause) and the items players run on the
- * species, most used first ([usual]). [keepItem]: the item is not the engine's to change (the user's own, or one locked in place). [bulkRole]: as in [setProblems].
+ * species, most used first ([usual]). Items that may not be suggested go in [taken] too. [keepItem]: the item is not the engine's to change (the user's own, or one locked in place). [bulkRole]: as in [setProblems].
  */
 class SetContext(
     val plan: SpeedPlan? = null,
@@ -230,7 +230,7 @@ internal fun DefaultTeamBrain.sensible(team: List<TeamSlot>, i: Int, keepItem: B
     val plan = if (readPlan) pickPlan(membersOf(team.filterIndexed { j, _ -> j != i })) else null
     if (setProblems(data, slot, plan).isEmpty()) return slot
     val taken = team.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNullTo(HashSet()) { it.item }
-    return repairSet(data, slot, SetContext(plan, taken, builds.usageOf(slot)?.items?.map { it.first.id }.orEmpty(), keepItem))
+    return repairSet(data, slot, SetContext(plan, taken + bans.items, builds.usageOf(slot)?.items?.map { it.first.id }.orEmpty(), keepItem))
 }
 
 /** Every member of [team] in [which] repaired in turn, so two repairs never pick the same item. */

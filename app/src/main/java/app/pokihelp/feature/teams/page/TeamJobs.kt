@@ -49,16 +49,16 @@ data class JobLine(val how: String, val names: List<String>)
 /** [note]: what is missing or still open, or why a missing job matters for this team; null when it doesn't. */
 data class Job(val kind: JobKind, val status: JobStatus, val who: List<JobLine> = emptyList(), val note: String? = null)
 
-/** What the team brings, in [JobKind] order, with what nobody does yet last. Empty for an empty team. */
-fun teamJobs(data: GameData, slots: List<TeamSlot>, doubles: Boolean): List<Job> {
+/** What the team brings, in [JobKind] order, with what nobody does yet last. Empty for an empty team. [blockedMoves] are never offered as a free move. */
+fun teamJobs(data: GameData, slots: List<TeamSlot>, doubles: Boolean, blockedMoves: Set<String> = emptySet()): List<Job> {
     val team = slots.mapNotNull { memberFacts(data, it) }
     if (team.isEmpty()) return emptyList()
-    val jobs = Jobs(data, team, doubles)
+    val jobs = Jobs(data, team, doubles, blockedMoves)
     return JobKind.entries.filter { (doubles || !it.doublesOnly) && (it != JobKind.ATTACKS || team.size == TEAM_SIZE) }.map(jobs::job)
         .sortedBy { when (it.status) { JobStatus.DONE, JobStatus.PARTLY -> 0; JobStatus.NOT_YET -> 1; JobStatus.MISSING -> 2 } }
 }
 
-private class Jobs(private val data: GameData, private val team: List<Member>, private val doubles: Boolean) {
+private class Jobs(private val data: GameData, private val team: List<Member>, private val doubles: Boolean, private val blockedMoves: Set<String>) {
     private fun ability(id: String) = data.abilitiesById[id]?.name ?: id
     private val Member.mainAttacks get() = coverage.filter { it.id != FAKE_OUT }
 
@@ -88,7 +88,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         team.filter { it.ability == null }.firstNotNullOfOrNull { m -> abilityIds(m.form).firstOrNull { it in abilities }?.let { m to it } }
             ?.let { (m, id) -> return "${m.name} can have ${ability(id)}. Its ability isn't chosen yet." }
         return team.filter { m -> m.slot.moves.any { it == null } }
-            .firstNotNullOfOrNull { m -> m.species.learnset.mapNotNull(data.movesById::get).filter { it.id !in m.moveIds && moves(it) }.minByOrNull { PREFERRED.indexOf(it.id).let { i -> if (i < 0) PREFERRED.size else i } }?.let { m to it } }
+            .firstNotNullOfOrNull { m -> m.species.learnset.mapNotNull(data.movesById::get).filter { it.id !in m.moveIds && it.id !in blockedMoves && moves(it) }.minByOrNull { PREFERRED.indexOf(it.id).let { i -> if (i < 0) PREFERRED.size else i } }?.let { m to it } }
             ?.let { (m, mv) -> "${m.name} learns ${mv.name} and has a free move." }
     }
 

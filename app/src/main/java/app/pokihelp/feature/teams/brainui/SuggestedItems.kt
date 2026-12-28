@@ -1,6 +1,13 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.designsystem.pixelClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import app.pokihelp.core.data.BlockKind
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.feature.settings.BlockTarget
+import app.pokihelp.feature.settings.DONT_SUGGEST
+import app.pokihelp.feature.settings.LocalDontSuggest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,6 +41,7 @@ import app.pokihelp.feature.teams.TeamEditorUiState
  * H9, the top of the item sheet; the sheet shows it only while its search is empty (spec 8.4). [skip]: items the sheet lists itself
  * above. [showSource]: false when the sheet ends in the same source's credit already (A8: once per screen).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: Int, skip: Set<String> = emptySet(), showSource: Boolean = true, onPick: (String) -> Unit) {
     val vm = rememberEditorBrain(data, state)
@@ -41,6 +49,8 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
     // The same usage row the items came from: its source names the shares shown.
     val popular by remember(vm, index) { vm.popular(index) }.collectAsStateWithLifecycle(Load.Loading)
     val stones = remember(data) { megaStoneUsers(data) }
+    val dont = LocalDontSuggest.current
+    val fire = rememberFeedback()
     val l = load
     val rows = (l as? Load.Ready)?.value?.let { suggestedItemRows(it, state.team.slots, index, data, stones) }.orEmpty().filter { it.id !in skip } // the picker already lists these, with their shares
     val taken = (l as? Load.Ready)?.value?.let { betterButTakenText(it, state.team.slots, data) }
@@ -53,7 +63,10 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
             val anyUsage = rows.any { it.usage != null }
             rows.forEach { r ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button) { onPick(r.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).combinedClickable(
+                        role = Role.Button, onLongClickLabel = DONT_SUGGEST.takeIf { dont != null },
+                        onLongClick = dont?.let { d -> { fire(Feedback.LongPress); d.ask(listOf(BlockTarget(BlockKind.ITEM, r.id, r.name))) } },
+                    ) { fire(Feedback.Tap); onPick(r.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ItemTile(r.id, state.megaTypes[r.id])

@@ -96,7 +96,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val mustIds = options.mustInclude + listOfNotNull(target?.speciesId)
 
         // 1. Pool
-        fun allowed(e: PoolEntry) = e.candidate.speciesId !in options.exclude || e.candidate.speciesId in mustIds
+        fun allowed(e: PoolEntry) = e.candidate.speciesId.let { it !in options.exclude && it !in brain.bans.pokemon || it in mustIds }
         val owned = brain.ownedPool.filter(::allowed)
         val notOwned = brain.notOwnedPool.filter(::allowed)
         val base = if (options.ownedOnly) owned + notOwned.filter { it.candidate.speciesId in mustIds } else owned + notOwned
@@ -368,7 +368,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
      * team's fit gains more than the grade loses. The one that gains most.
      */
     internal fun ironBall(slots: List<TeamSlot>, fixed: Set<Int>): Int? {
-        if (IRON_BALL !in data.itemsById || slots.any { it.item == IRON_BALL }) return null
+        if (IRON_BALL !in data.itemsById || IRON_BALL in brain.bans.items || slots.any { it.item == IRON_BALL }) return null
         val ms = slots.map { brain.member(it)!! }
         val grade = scorer.rank(ms)
         val fit = teamFit(ms)

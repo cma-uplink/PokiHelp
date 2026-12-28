@@ -163,9 +163,9 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
     // ---------------------------------------------------------------- candidates and sets
 
     private fun usageRows(speciesId: String): List<Pair<SlotUsage?, String?>> {
-        val megas = data.species.filter { it.isMega && it.megaItem != null && megaTeamForm(data, it) == speciesId }
-        val own = brain.context.usageFor(speciesId)?.takeIf { it.moves.isNotEmpty() }
-        val megaRows = megas.mapNotNull { mg -> brain.context.usageFor(mg.id)?.takeIf { it.moves.isNotEmpty() }?.let { it to mg.megaItem } }
+        val megas = data.species.filter { it.isMega && it.megaItem != null && it.megaItem !in brain.bans.items && megaTeamForm(data, it) == speciesId }
+        val own = brain.usageFor(speciesId)?.takeIf { it.moves.isNotEmpty() }
+        val megaRows = megas.mapNotNull { mg -> brain.usageFor(mg.id)?.takeIf { it.moves.isNotEmpty() }?.let { it to mg.megaItem } }
         val base: Pair<SlotUsage?, String?> = (own ?: megaRows.firstOrNull()?.first) to null
         return listOf(base) + megaRows
     }
@@ -192,7 +192,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
                 f.stone
             } else u.items.map { it.first.id }.firstOrNull { it !in held && it !in stones && it in data.itemsById && it !in data.notInChampionsItems }
             // Moves, item and spread are each the most used on their own: a mix that makes no sense together is repaired.
-            repairSet(data, TeamSlot(f.speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }))
+            repairSet(data, brain.refilled(TeamSlot(f.speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), drop), SetContext(null, held + brain.bans.items, u.items.map { it.first.id }))
         }
         val m = member(slot) ?: return null
         if (m.isMega && megas >= maxMegas) return null
@@ -222,7 +222,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         if (t.speciesId !in rosterIds) return null
         val num = data.speciesById.getValue(t.speciesId).num
         val f = if (t.megaStone != null) {
-            val usage = brain.context.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: usageRows(t.speciesId).first().first
+            val usage = brain.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: usageRows(t.speciesId).first().first
             Form(t.speciesId, num, usage, t.megaStone, 0.0, ANCHOR_SOURCE)
         } else Form(t.speciesId, num, usageRows(t.speciesId).first().first, null, 0.0, ANCHOR_SOURCE)
         return build(f, others, maxMegas)?.let { Cand(it.slot, it.m, it.num, it.form, fixed = true) }
@@ -265,7 +265,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         c.only?.forEach { points.putIfAbsent(it, 0.0) }
         fun allowed(id: String): Boolean {
             val s = data.speciesById[id] ?: return false
-            return id in rosterIds && s.num !in nums && id !in c.exclude && (c.only == null || id in c.only)
+            return id in rosterIds && s.num !in nums && id !in c.exclude && id !in brain.bans.pokemon && (c.only == null || id in c.only)
         }
         val ids = points.keys.filter(::allowed).sortedWith(compareBy({ -points.getValue(it) }, { it })).toMutableList()
         if (ids.size < POOL_MIN) {
@@ -442,7 +442,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         for ((i, k) in team.withIndex()) {
             if (k.own || setProblems(data, k.slot, plan).isEmpty()) continue
             val held = out.filterIndexed { j, _ -> j != i }.mapNotNullTo(HashSet()) { it.slot.item }
-            val slot = repairSet(data, k.slot, SetContext(plan, held, k.form?.usage?.items?.map { it.first.id }.orEmpty()))
+            val slot = repairSet(data, k.slot, SetContext(plan, held + brain.bans.items, k.form?.usage?.items?.map { it.first.id }.orEmpty()))
             member(slot)?.let { out[i] = Cand(slot, it, k.num, k.form, k.fixed) }
         }
         return out
