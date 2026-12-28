@@ -68,10 +68,6 @@ class Member(
     /** The builds of [foeSets] for the shared duel cache; null with one set. */
     internal var setsKey: SetsKey? = null
         private set
-    /** One of several sets of a foe: a Focus Sash or resist Berry on either side then works once in its duels,
-     * since "it loses to the Life Orb set" has to be true of a member that holds a Sash. */
-    var itemOnce: Boolean = false
-        internal set
     /** The weather that doubles its Speed (Swift Swim, Chlorophyll, Sand Rush, Slush Rush), or null. */
     val speedWeather: app.pokihelp.core.domain.damage.Weather? get() = WEATHER_SPEED[ability]
     val id: String get() = species.id
