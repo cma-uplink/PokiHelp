@@ -86,8 +86,15 @@ fun fixFor(
     locked: Set<Int> = emptySet(), anchor: String? = null, onTimeOut: () -> Unit = {},
 ): MatchupFix? = FixSearch(brain, slots, anchor).fix(m, checkCancel, locked, FIX_BUDGET_MS, onTimeOut)
 
-/** [fixFor] with its caches kept, so a search that ran out of time carries on where it stopped. */
-class FixSearch(private val brain: DefaultTeamBrain, slots: List<TeamSlot>, private val anchor: String? = null) {
+/**
+ * [fixFor] with its caches kept, so a search that ran out of time carries on where it stopped. [judge]: the brain whose score and top
+ * foes a change answers to, when [brain] only knows the foes of one battle ([LossSearch]); its score may then fall by [slack]. The slots
+ * in [stay] are never swapped out.
+ */
+class FixSearch(
+    private val brain: DefaultTeamBrain, slots: List<TeamSlot>, private val anchor: String? = null,
+    private val judge: DefaultTeamBrain = brain, private val slack: Double = 0.0, private val stay: Set<Int> = emptySet(),
+) {
     private val data = brain.data
     private val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
     private val search by lazy { GapSearch(brain, team, anchor) }
@@ -127,20 +134,23 @@ class FixSearch(private val brain: DefaultTeamBrain, slots: List<TeamSlot>, priv
             val out = team[c.slot]
             // The Mega, the only speed setter's job and the only priority blocker go only for a clear gain, as in Improve team.
             val swap = next[c.slot].speciesId != out.speciesId
+            if (swap && c.slot in stay) continue
+            val start = judge.score(team).total
+            val gain = if (judge === brain) f.gain else judge.score(next).total - start
+            if (judge !== brain && gain < -slack) continue
             val dear = swap && (c.slot == rules.megaAt || keptJobNote(team, c.slot, next[c.slot], brain::member) != null || next[c.slot].speciesId?.let(brain::useLine) == null) ||
                 guardLossNote(team, c.slot, next[c.slot], brain::member) != null
-            if (dear && f.gain < MEGA_TRADE_MIN) continue
-            val facts = matchupFacts(brain, team, next, c.slot)
+            if (dear && gain < MEGA_TRADE_MIN) continue
+            val facts = matchupFacts(judge, team, next, c.slot)
             // Losing a more used foe to beat this one is a trade, not a fix, unless the team clearly gains.
-            if (facts.outweighed && f.gain < CHANGE_MIN) continue
-            if (groundedBallPlan(brain, team, next, c.slot) == NO_PLAN) continue
+            if (facts.outweighed && gain < CHANGE_MIN) continue
+            if (groundedBallPlan(judge, team, next, c.slot) == NO_PLAN) continue
             val lost = when {
                 swap || f.kind == FixKind.MOVE && out.moves.any { it != null && it !in next[c.slot].moves } || f.kind == FixKind.ITEM && out.item != null || f.kind == FixKind.ABILITY -> "You lose ${c.from}"
                 else -> null
             }
             val costs = listOfNotNull(lost) + facts.costLines.take(MAX_FIX_COSTS)
-            val start = brain.score(team).total
-            return MatchupFix(c, "Fixes ${win(c.slot, next[c.slot])}", costs.joinToString("\n").ifEmpty { null }, start, start + f.gain)
+            return MatchupFix(c, "Fixes ${win(c.slot, next[c.slot])}", costs.joinToString("\n").ifEmpty { null }, start, start + gain)
         }
         return null
     }
