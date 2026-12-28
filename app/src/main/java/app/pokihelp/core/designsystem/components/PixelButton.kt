@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.Dense
@@ -46,7 +47,9 @@ import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiExtendedColors
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.Glyph
 import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.disabledLook
 import app.pokihelp.core.designsystem.forLabel
@@ -105,7 +108,7 @@ private val ICON_GAP = 8.dp
  * "Change" button). Without a fit the label wraps at spaces. Disabled is a neutral tile (see [buttonColors]); with
  * [disabledReason] the reason shows as a caption under it and is spoken after the label.
  * [loading]: three dots take the icon's place, the width stays what it was and taps do nothing; a button without an icon shows them
- * before its label when they fit, else instead of it.
+ * before its label, or before the first of [shorter] that leaves room for them ("Try again" becomes dots and "Try"), else instead of it.
  */
 @Composable
 fun PixelButton(
@@ -151,10 +154,12 @@ fun PixelButton(
         @Composable
         fun Face(label: String) {
             val rest: @Composable () -> Unit = {
-                Label(label, icon?.let { { if (loading) LoadingDots() else Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph) } } })
+                Label(label, icon?.let { { if (loading) LoadingDots() else Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
             }
-            val face = Modifier.align(Alignment.Center).padding(horizontal = padH, vertical = Spacing.xs)
-            if (loading && icon == null) LoadingFace(face, { given[0] }, rest, { Label(label) { LoadingDots() } }, { LoadingDots() }) else Box(face) { rest() }
+            // A disabled tile has no step; its words stay where they were on the one that has.
+            val face = Modifier.align(Alignment.Center).padding(bottom = if (enabled) 0.dp else 3.dp).padding(horizontal = padH, vertical = Spacing.xs)
+            val words = listOf(label) + shorter.drop(shorter.indexOf(label) + 1)
+            if (loading && icon == null) LoadingFace(face, { given[0] }, rest, words.map { w -> { Label(w) { LoadingDots() } } }, { LoadingDots() }) else Box(face) { rest() }
         }
         if (shorter.isEmpty()) Face(text)
         else {
@@ -183,10 +188,10 @@ fun PixelButton(
     }
 }
 
-/** A loading button without an icon: as wide as its [rest] face, showing [withLabel] when that fits the room it has, else [dots] alone. */
+/** A loading button without an icon: as wide as its [rest] face, showing the first of [withLabel] that fits the room it has, else [dots] alone. */
 @Composable
-private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Composable () -> Unit, withLabel: @Composable () -> Unit, dots: @Composable () -> Unit) = Layout(
-    listOf({ Box(Modifier.clearAndSetSemantics {}) { rest() } }, { Box { withLabel() } }, { Box(contentAlignment = Alignment.Center) { dots() } }), modifier,
+private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Composable () -> Unit, withLabel: List<@Composable () -> Unit>, dots: @Composable () -> Unit) = Layout(
+    listOf({ Box(Modifier.clearAndSetSemantics {}) { rest() } }, { withLabel.forEach { w -> Box { w() } } }, { Box(contentAlignment = Alignment.Center) { dots() } }), modifier,
 ) { (restM, labelM, dotsM), k ->
     val loose = k.copy(minWidth = 0, minHeight = 0)
     val r = restM.first().measure(loose)
@@ -194,8 +199,8 @@ private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Co
     val room = if (widthGiven() && k.hasBoundedWidth) k.maxWidth else r.width
     // A tight tile lets the words use half of its side padding before they go.
     val most = if (widthGiven()) room + 2 * Spacing.sm.roundToPx() else room
-    val fits = labelM.first().maxIntrinsicWidth(loose.maxHeight) <= most
-    val shown = (if (fits) labelM else dotsM).first().measure(loose.copy(maxWidth = most))
+    val fits = labelM.firstOrNull { it.maxIntrinsicWidth(loose.maxHeight) <= most }
+    val shown = (fits ?: dotsM.first()).measure(loose.copy(maxWidth = most))
     layout(room, maxOf(r.height, shown.height)) { shown.placeRelative((room - shown.width) / 2, (maxOf(r.height, shown.height) - shown.height) / 2) }
 }
 
@@ -235,7 +240,7 @@ fun PixelIconButton(
         ) {
             if (selected) Box(Modifier.size(40.dp).background(pick.fill, PixelShapes.c4)) { SelectedNotch(pick.notch) }
             val ink = if (selected) pick.content else LocalContentColor.current
-            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { PixelIcon(glyph, null, size = if (selected) AppIconSize.tile else Dense.glyphButton, tint = ink) }
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else Dense.glyphButton, ink) }
         }
         return
     }
@@ -249,8 +254,21 @@ fun PixelIconButton(
         tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
-        Box(Modifier.align(Alignment.Center)) { PixelIcon(glyph, null, size = Dense.glyphButton) }
+        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph) }
     }
+}
+
+/** The bar glyphs the design draws at a size of their own, and that height in a 24dp box: Back 18, Search 22, Close 20, "?" 22. */
+private val BAR_GLYPHS: List<Triple<ImageVector, Glyph, Dp>> by lazy {
+    listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp))
+}
+
+/** The glyph of an icon button, in a [box] of 24dp: the design's exact size where it has one ([BAR_GLYPHS]), else the icon's own. Decorative. */
+@Composable
+internal fun BarGlyph(icon: ImageVector, box: Dp = Dense.glyphButton, tint: Color = LocalContentColor.current) {
+    val drawn = BAR_GLYPHS.firstOrNull { it.first === icon }
+    if (drawn == null) PixelIcon(icon, null, size = box, tint = tint)
+    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, drawn.third * (box / Dense.glyphButton), tint = tint) }
 }
 
 /** A disabled bar glyph (Undo with nothing to undo). */

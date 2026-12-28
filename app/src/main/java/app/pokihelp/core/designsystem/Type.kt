@@ -83,7 +83,7 @@ data class PokiTypography(
             eyebrow = if (PixelChrome) departure(11, lineHeight = 14).copy(letterSpacing = 0.06.em)
             else bodyFace(600, 11, 14).copy(letterSpacing = 0.04.em),
             title = bodyFace(600, TitleSp.toInt(), 22), headline = bodyFace(600, 20, 24), display = bodyFace(600, 26, 32),
-            numberDense = mono(500, 13, 18), numberHero = mono(600, 24, 28).copy(letterSpacing = (-0.03).em), numberMid = mono(600, 18, 22).copy(letterSpacing = (-0.03).em),
+            numberDense = mono(500, 13, 18), numberHero = mono(600, 24, 28), numberMid = mono(600, 18, 22),
             textBody = bodyFace(400, 16, 24), textHeading = bodyFace(600, 18, 24),
             cardTitle = bodyFace(600, 14, 18), bodyLarge = bodyFace(400, 14, 20), body = bodyFace(400, 13, 18),
             caption = bodyFace(500, 11, 14),
@@ -95,12 +95,15 @@ data class PokiTypography(
 /** [PokiTypography.label]'s and [PokiTypography.tag]'s size at font 1.0. Label step-down lists are written in sp and divide by this. */
 const val LabelSp = 13f
 
-/** Largest font scale the chrome roles (label, eyebrow, title) follow; everything else keeps the full user scale. */
-const val ChromeMaxFontScale = 1.15f
+/** Largest font scale the chrome roles (label, tag, title) follow, the design's largest; everything else keeps the full user scale. */
+const val ChromeMaxFontScale = 1.3f
 
-/** True when the phone's text is larger than [ChromeMaxFontScale]: single-line bars, labels and rows then take their taller sizes (the design's 1.3 column). */
+/** Past this font scale the taller sizes of the design's 1.3 column apply. */
+const val LargeTextFrom = 1.15f
+
+/** True when the phone's text is larger than [LargeTextFrom]: single-line bars, labels and rows then take their taller sizes (the design's 1.3 column). */
 @Composable
-fun isLargeText(): Boolean = LocalDensity.current.fontScale > ChromeMaxFontScale
+fun isLargeText(): Boolean = LocalDensity.current.fontScale > LargeTextFrom
 
 /** Factor on chrome sizes so chrome renders at min(fontScale, [max]): 1 at or below the cap, below 1 above it. */
 fun chromeTextScale(fontScale: Float, max: Float = ChromeMaxFontScale): Float = minOf(fontScale, max) / fontScale
@@ -119,13 +122,13 @@ fun PokiTypography.withChromeScale(k: Float): PokiTypography {
 const val EyebrowMaxFontScale = 1.3f
 
 /**
- * [base] (the unscaled eyebrow) so it renders at min(fontScale, 1.3) times its size. Above the chrome cap (1.15) the pixel
+ * [base] (the unscaled eyebrow) so it renders at min(fontScale, 1.3) times its size. Above [LargeTextFrom] the pixel
  * face is too rough to read at that size, so it becomes the body face 600; callers already pass caps. With [PixelChrome]
  * off the eyebrow is the body face at every scale.
  */
 fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
     val scaled = base.scaledBy(chromeTextScale(fontScale, EyebrowMaxFontScale))
-    return if (fontScale <= ChromeMaxFontScale) scaled
+    return if (fontScale <= LargeTextFrom) scaled
     else scaled.copy(fontFamily = AppFont.Body, fontWeight = FontWeight.SemiBold)
 }
 
@@ -136,7 +139,7 @@ fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
  */
 fun tabLabel(fontScale: Float, base: TextStyle, text: String, groupPixel: Boolean? = null): Pair<String, TextStyle> = when {
     base.fontFamily != AppFont.Pixel -> text to eyebrowStyle(fontScale, base)
-    fontScale <= ChromeMaxFontScale -> text to eyebrowStyle(fontScale, base.forLabel(text, groupPixel))
+    fontScale <= LargeTextFrom -> text to eyebrowStyle(fontScale, base.forLabel(text, groupPixel))
     else -> text.uppercase() to eyebrowStyle(fontScale, base).copy(letterSpacing = TextUnit.Unspecified)
 }
 

@@ -27,7 +27,7 @@ val LocalNarrowWindow = staticCompositionLocalOf { false }
 
 /** Room for decoration beside body text: not a narrow window, and text at most slightly enlarged. */
 @Composable
-fun isRoomyWindow(): Boolean = !LocalNarrowWindow.current && LocalDensity.current.fontScale <= ChromeMaxFontScale
+fun isRoomyWindow(): Boolean = !LocalNarrowWindow.current && LocalDensity.current.fontScale <= LargeTextFrom
 
 /** [normal] padding, or [narrow] (one step less) in a narrow window. */
 @Composable

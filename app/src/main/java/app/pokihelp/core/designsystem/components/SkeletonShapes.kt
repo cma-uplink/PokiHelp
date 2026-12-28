@@ -89,9 +89,15 @@ fun SkeletonTeamCard(modifier: Modifier = Modifier) = PixelCard(modifier.spokenA
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { repeat(6) { SkeletonBlock(Modifier.size(Dense.listSprite), PixelShapes.c2) } }
 }
 
-/** The body of a pop-up whose title is known and whose content is not yet (Z1c): a sprite with two lines, then four lines of text. */
+/** The body of a pop-up whose title is known and whose content is not yet (Z1c): a sprite with two lines, then four lines of text, and Close, which works while it loads. */
 @Composable
-fun SkeletonPopUpBody(modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth().spokenAsLoading()) {
+fun SkeletonPopUpBody(onClose: () -> Unit, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
+    PopUpLines()
+    PixelButton("Close", onClose, Modifier.fillMaxWidth(), PixelButtonStyle.Secondary)
+}
+
+@Composable
+private fun PopUpLines() = Column(Modifier.fillMaxWidth().spokenAsLoading()) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         SkeletonBlock(Modifier.size(56.dp), PixelShapes.c4)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -34,7 +34,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import app.pokihelp.core.designsystem.LargeTextFrom
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PokiTypography
 import app.pokihelp.core.designsystem.art.Glyphs
@@ -57,8 +57,8 @@ private val TAB_GAP = 8.dp
 /** Up to this many tabs share the row in equal parts when their words fit. */
 private const val EQUAL_TABS = 4
 
-/** A tab row's height: 48dp, 56dp with large text. */
-internal fun tabRowHeight(fontScale: Float): Dp = if (fontScale > ChromeMaxFontScale) 56.dp else 48.dp
+/** A tab row's height with its rule: 48dp, 56dp with large text. */
+internal fun tabRowHeight(fontScale: Float): Dp = if (fontScale > LargeTextFrom) 56.dp else 48.dp
 
 /** What a tab row shows: the [shown] tabs in order, whether they are [equal]ly wide, and how many wait behind "+N ▾". */
 internal data class TabPlan(val shown: List<Int>, val equal: Boolean, val hidden: Int)
@@ -101,6 +101,8 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints(Modifier.fillMaxWidth().background(c.background)) {
+            // The rule is the row's own last line, under the mark.
+            if (rule) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(PixelLines.outline).background(c.outlineVariant))
             fun wide(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width.toFloat()
             val textPx = labels.map { (shown, style) -> wide(shown, style) }
             val plan = with(density) {
@@ -124,7 +126,6 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
                 }
             }
         }
-        if (rule) Box(Modifier.fillMaxWidth().height(PixelLines.outline).background(c.outlineVariant))
     }
     if (open) OptionsDialog("Tabs", tabs.mapIndexed { i, t -> FilterOption(t, i == selected, { open = false; onSelect(i) }) }, single = true, onDismiss = { open = false })
 }

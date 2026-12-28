@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import java.io.File
+import androidx.compose.ui.unit.TextUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -126,9 +127,9 @@ class TypographyTest {
         }
         assertEquals(FontWeight.Medium, poki.numberDense.fontWeight); assertEquals(FontWeight.SemiBold, poki.numberHero.fontWeight)
         assertEquals(13f, poki.numberDense.fontSize.value); assertEquals(18f, poki.numberDense.lineHeight.value)
-        assertEquals(24f, poki.numberHero.fontSize.value); assertEquals(28f, poki.numberHero.lineHeight.value); assertEquals(-0.03f, poki.numberHero.letterSpacing.value, 0.0001f)
+        assertEquals(24f, poki.numberHero.fontSize.value); assertEquals(28f, poki.numberHero.lineHeight.value); assertEquals(TextUnit.Unspecified, poki.numberHero.letterSpacing) // the design tracks only section labels
         assertEquals(18f, poki.numberMid.fontSize.value); assertEquals(22f, poki.numberMid.lineHeight.value); assertEquals(FontWeight.SemiBold, poki.numberMid.fontWeight)
-        assertEquals(-0.03f, poki.numberMid.letterSpacing.value, 0.0001f)
+        assertEquals(TextUnit.Unspecified, poki.numberMid.letterSpacing)
     }
 
     @Test fun textPageStyles() {

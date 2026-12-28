@@ -72,7 +72,7 @@ fun PageDots(count: Int, current: Int, onNext: () -> Unit, modifier: Modifier = 
 fun MiniTag(text: String, modifier: Modifier = Modifier, dense: Boolean = false) {
     val c = MaterialTheme.colorScheme
     Box(
-        modifier.heightIn(min = if (isLargeText()) 22.dp else if (dense) 16.dp else 18.dp).background(if (dense) c.surfaceContainer else c.surfaceContainerHigh, PixelShapes.c2).padding(horizontal = 5.dp),
+        modifier.heightIn(min = if (isLargeText()) 22.dp else if (dense) 16.dp else 18.dp).background(c.surfaceContainerHigh, PixelShapes.c2).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.pokiType.caption, color = c.onSurface, maxLines = 1, softWrap = false) }
 }
@@ -127,7 +127,8 @@ internal fun verdictGlyph(tone: StatusTone): Glyph = when (tone) { StatusTone.GO
 
 /**
  * One square of the matchup grid, 44dp on a phone and 56 on a tablet: the tone's fill with its mark, two marks when it is a [strong]
- * win or loss. The chosen one has the ink edge. The target is 48dp.
+ * win or loss. The chosen one has the ink edge. With the 4dp gaps around it the target is
+ * 48dp: a clickable reaches that far past its own edge.
  */
 @Composable
 fun MatchupSquare(tone: StatusTone, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier, strong: Boolean = false, chosen: Boolean = false, side: Dp = 44.dp, width: Dp = side) {

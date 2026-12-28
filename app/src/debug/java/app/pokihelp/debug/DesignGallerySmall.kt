@@ -126,7 +126,7 @@ private fun BarsPart() = Column {
 internal val STATE_PARTS = listOf(
     GalleryPart("z01a-loading-list", "Z1a Loading list") { SkeletonRows(count = 5) },
     GalleryPart("z01b-loading-card", "Z1b Loading card") { SkeletonTeamCard() },
-    GalleryPart("z01c-loading-pop-up", "Z1c Loading pop-up", bleed = true) { Box(Modifier.fillMaxWidth().height(440.dp)) { PickerDialogLayout("Garchomp", {}, insets = WindowInsets(0)) { SkeletonPopUpBody(Modifier.padding(horizontal = 16.dp)) } } },
+    GalleryPart("z01c-loading-pop-up", "Z1c Loading pop-up", bleed = true) { Box(Modifier.fillMaxWidth().height(440.dp)) { PickerDialogLayout("Garchomp", {}, insets = WindowInsets(0)) { SkeletonPopUpBody({}, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) } } },
     GalleryPart("z02-offline", "Z2 Offline") { Column { OfflineLine("26 Dec 2026"); UsageRows(2) } },
     GalleryPart("z03-could-not-read", "Z3 Could not read") { LoadProblemState(LoadProblem.Unreadable, {}) },
     GalleryPart("z04-not-found", "Z4 Not found") { LoadProblemState(LoadProblem.NotFound, {}) },

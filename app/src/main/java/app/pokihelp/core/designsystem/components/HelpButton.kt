@@ -126,7 +126,7 @@ internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) =
 fun HelpQuestion(spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
     modifier.size(48.dp).pixelClickable(role = Role.Button, onClickLabel = "Open help", onClick = onClick).semantics { contentDescription = spoken },
     contentAlignment = Alignment.Center,
-) { PixelIcon(HelpGlyph.question, null, size = Dense.glyphButton) }
+) { BarGlyph(HelpGlyph.question) }
 
 /**
  * A 48dp "?" with the HD glyph, read as "Help: <title>", that opens a small [PixelBottomSheet] with the [topic]'s title, lines

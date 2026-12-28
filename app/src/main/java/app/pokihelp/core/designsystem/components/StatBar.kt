@@ -14,13 +14,16 @@ import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.pokiColors
 import kotlin.math.round
 
+/** The base stat that fills a bar (A9-13): the few above it (Blissey's 255 HP) are full too. */
+const val FULL_BASE_STAT = 200
+
 /** One stat as a bar in the value colour, [value] of [max]. */
 @Composable
-fun StatBar(value: Int, modifier: Modifier = Modifier, max: Int = 255) {
+fun StatBar(value: Int, modifier: Modifier = Modifier, max: Int = FULL_BASE_STAT) {
     require(max > 0)
     val v = MaterialTheme.pokiColors.value
     val t = MaterialTheme.pokiColors.track
-    val shown = rememberBarFill(value.toFloat() / max) // fills block by block (item 12)
+    val shown = rememberBarFill((value.toFloat() / max).coerceIn(0f, 1f)) // fills block by block (item 12)
     Canvas(modifier.fillMaxWidth().height(BarHeight)) { drawValueBar(shown(), v, t) }
 }
 

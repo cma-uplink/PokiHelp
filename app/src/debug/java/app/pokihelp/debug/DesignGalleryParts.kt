@@ -78,14 +78,14 @@ private fun Buttons() = Stack {
     Line {
         PixelButton("Shiny", {}, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.Shiny), size = PixelButtonSize.Compact)
         PixelButton("Change", {}, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, size = PixelButtonSize.Compact)
-        PixelButton("Calc", {}, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.Calc), size = PixelButtonSize.Compact)
+        PixelButton("Calc", {}, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, size = PixelButtonSize.Compact)
     }
     Line {
         val style = PixelButtonStyle.Secondary
         PixelButton("Try again", {}, style = style, size = PixelButtonSize.Compact)
         PixelButton("Try again", {}, style = style, size = PixelButtonSize.Compact, pressed = true)
         PixelButton("Try again", {}, style = style, size = PixelButtonSize.Compact, enabled = false)
-        PixelButton("Try", {}, style = style, size = PixelButtonSize.Compact, loading = true)
+        PixelButton("Try again", {}, style = style, size = PixelButtonSize.Compact, loading = true, shorter = listOf("Try"))
     }
     Note("Small: normal, pressed, disabled, loading")
 }

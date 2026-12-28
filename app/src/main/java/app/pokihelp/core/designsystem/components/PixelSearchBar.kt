@@ -63,7 +63,7 @@ fun PixelSearchBar(
         ).padding(start = 12.dp, end = if (onClear != null && query.isNotEmpty()) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PixelIcon(PixelIcons.search, null, size = 18.dp, tint = c.onSurface)
+        PixelGlyph(Glyphs.search, 20.dp, tint = c.onSurface)
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(placeholder, style = text, color = c.onSurfaceVariant, maxLines = 1)
             BasicTextField(

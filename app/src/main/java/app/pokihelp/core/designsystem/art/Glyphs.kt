@@ -337,25 +337,155 @@ object Glyphs {
         )
     }
 
+    /** Back, in a bar: 18dp high. */
+    val back by lazy {
+        g(
+            "back",
+            ".........###...............",
+            "........####...............",
+            ".......#####...............",
+            "......#####................",
+            ".....#####.................",
+            "....#####..................",
+            "...#####...................",
+            "..#####....................",
+            ".#####.....................",
+            "###########################",
+            "###########################",
+            "###########################",
+            ".#####.....................",
+            "..#####....................",
+            "...#####...................",
+            "....#####..................",
+            ".....#####.................",
+            "......#####................",
+            ".......#####...............",
+            "........####...............",
+            ".........###...............",
+        )
+    }
+
+    /** Search: 22dp in a bar, 20 in a field. */
+    val search by lazy {
+        g(
+            "search",
+            "........................",
+            "......######............",
+            ".....########...........",
+            "...############.........",
+            "...####....####.........",
+            "..###........###........",
+            ".####........####.......",
+            ".###..........###.......",
+            ".###..........###.......",
+            ".###..........###.......",
+            ".###..........###.......",
+            ".####........####.......",
+            "..###........###........",
+            "...####....#####........",
+            "...##############.......",
+            ".....#############......",
+            "......######..#####.....",
+            "...............#####....",
+            "................#####...",
+            ".................#####..",
+            "..................#####.",
+            "...................###..",
+            "....................#...",
+            "........................",
+        )
+    }
+
+    /** Close, in a bar: 20dp. */
+    val close by lazy {
+        g(
+            "close",
+            "####................####",
+            "####................####",
+            "######............######",
+            "######............######",
+            "..######........######..",
+            "..######........######..",
+            "....######....######....",
+            "....######....######....",
+            "......############......",
+            "......############......",
+            "........########........",
+            "........########........",
+            "........########........",
+            "........########........",
+            "......############......",
+            "......############......",
+            "....######....######....",
+            "....######....######....",
+            "..######........######..",
+            "..######........######..",
+            "######............######",
+            "######............######",
+            "####................####",
+            "####................####",
+        )
+    }
+
+    /** Help, in a bar: 22dp high. */
+    val help by lazy {
+        g(
+            "help",
+            ".......######.......",
+            ".....##########.....",
+            "...##############...",
+            "...##############...",
+            "..######....######..",
+            ".#####........#####.",
+            ".#####........#####.",
+            ".####..........####.",
+            "#####..........#####",
+            "#####..........#####",
+            "...............#####",
+            "...............####.",
+            "..............#####.",
+            "..............#####.",
+            "........##########..",
+            "........#########...",
+            "........######......",
+            "........######......",
+            "........#####.......",
+            "........####........",
+            "........####........",
+            "....................",
+            "....................",
+            "....................",
+            "........####........",
+            "........####........",
+            "........####........",
+            "........####........",
+        )
+    }
+
     /** Every glyph, for the debug gallery and the tests. */
     val all: List<Glyph> by lazy {
         listOf(
             check, watch, problem, clear, plus, minus, equal, arrowRight, raise, lower, moveUp, moveDown, chevronDown, chevronRight, chevronUp, external,
             grip, lock, unlock, note, person, folder, gear, pencil, picture, printer, qr, trash, undo, ban, copy, star, retry,
+            back, search, close, help,
         )
     }
 }
 
 /**
- * [glyph] at [scale] dp a cell. The layout size is always that exact size; the cells are whole physical pixels, all equally big, so
- * the drawing may stand over its box by a hair. Decorative unless [contentDescription] is set.
+ * [glyph] at [scale] dp a cell. The layout size is always that exact size. At 1dp a cell the cells are whole physical pixels, all
+ * equally big, so the drawing may stand over its box by a hair. At any other scale the drawing has the exact size asked for: each edge
+ * goes to its nearest physical pixel, so it stays sharp and one cell may be a pixel wider than the next. Decorative unless
+ * [contentDescription] is set.
  */
 @Composable
 fun PixelGlyph(glyph: Glyph, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, scale: Float = 1f, contentDescription: String? = null) {
     Spacer(
         modifier.then(if (contentDescription == null) Modifier else Modifier.semantics { this.contentDescription = contentDescription; role = Role.Image })
             .requiredSize((glyph.width * scale).dp, (glyph.height * scale).dp).drawBehind {
-                val cell = (scale * density).roundToInt().coerceAtLeast(1).toFloat()
+                val exact = scale * density
+                val cell = if (scale == 1f) exact.roundToInt().coerceAtLeast(1).toFloat() else exact
+                fun edge(cells: Int) = (cells * cell).roundToInt().toFloat()
                 val left = ((size.width - glyph.width * cell) / 2).roundToInt()
                 val top = ((size.height - glyph.height * cell) / 2).roundToInt()
                 glyph.rows.forEachIndexed { y, row ->
@@ -364,7 +494,7 @@ fun PixelGlyph(glyph: Glyph, modifier: Modifier = Modifier, tint: Color = LocalC
                         if (row[x] != '#') { x++; continue }
                         val start = x
                         while (x < row.length && row[x] == '#') x++
-                        drawRect(tint, Offset(left + start * cell, top + y * cell), Size((x - start) * cell, cell))
+                        drawRect(tint, Offset(left + edge(start), top + edge(y)), Size(edge(x) - edge(start), edge(y + 1) - edge(y)))
                     }
                 }
             },
