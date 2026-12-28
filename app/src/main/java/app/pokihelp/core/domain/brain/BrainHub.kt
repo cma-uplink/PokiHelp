@@ -5,8 +5,10 @@ import app.pokihelp.core.data.CollectionState
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.usableMetaTeam
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.feature.battle.topTournamentTeams
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -28,6 +30,8 @@ class BrainHub(
     private val threats: (GameData, Boolean, Int) -> Flow<BrainThreats?> = { _, _, _ -> flowOf(null) },
     usage: Flow<UsageInputs> = flowOf(UsageInputs.NONE),
     foeCount: Flow<Int> = flowOf(SCORED_THREATS),
+    /** The tournament file now, for the top teams [invites] reads. Read with each new brain: a new file gives new [metaTeams] too. */
+    private val library: () -> TournamentFile? = { null },
 ) {
     /** No usage: keeps `BrainHub(owned, format, metaTeams) { data, doubles -> threats }` working, since a trailing lambda binds the last parameter. */
     constructor(owned: Flow<CollectionState>, format: Flow<BattleFormat>, metaTeams: Flow<List<MetaTeam>>, threats: (GameData, Boolean) -> Flow<BrainThreats?>) :
@@ -57,7 +61,7 @@ class BrainHub(
         inputs.flatMapLatest { i ->
             val usageFor = if (i.usage === UsageInputs.NONE) NoUsage else SlotUsageLookup(i.usage, i.doubles, data)
             threats(data, i.doubles, i.topN).catch { emit(null) }.distinctUntilChanged()
-                .map { t -> brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN)) }
+                .map { t -> brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN, topTournamentTeams(library(), data).map { it.team })) }
         }.distinctUntilChanged()
 
     /** The last brain is reused while its context is the same, so screens share one brain and its lazy caches. */

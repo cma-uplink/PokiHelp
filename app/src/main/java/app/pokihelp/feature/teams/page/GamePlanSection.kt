@@ -28,8 +28,17 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.brain.GamePlan
+import app.pokihelp.core.domain.brain.Invite
+import app.pokihelp.core.domain.brain.Invites
 import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.teams.brainui.StatusGlyph
+import app.pokihelp.feature.teams.inWords
+import kotlin.math.roundToInt
 
 /** The section's label (coach item 1): it took the place of "How it wins". */
 internal const val GAME_PLAN = "Game plan"
@@ -81,6 +90,40 @@ internal fun GamePlanRows(plan: GamePlan?, plans: List<WinPlan>, working: Boolea
         plan.leads.getOrNull(0)?.let { PlanRow("Lead", it.names, listOf(it.why), lines = 1, startOpen = startOpen) }
         plan.leads.getOrNull(1)?.let { PlanRow("Or lead", it.names, listOf(it.why), lines = 1, startOpen = startOpen) }
         plan.back?.let { PlanRow("Back", it.names, listOf(it.why), lines = 1, startOpen = startOpen) }
+    }
+}
+
+/** The row's label; what it holds is behind its ▾ and in [PILOT_HELP]. */
+internal const val INVITES = "Invites"
+
+/** "Draws in Heatran and Sneasler · Keeps home Incineroar", or null when nothing changes enough. */
+internal fun inviteSummary(v: Invites): String? = listOfNotNull(
+    v.drawsIn.takeIf { it.isNotEmpty() }?.let { "Draws in ${inWords(it.map { i -> i.foe.name })}" },
+    v.keepsHome.takeIf { it.isNotEmpty() }?.let { "Keeps home ${inWords(it.map { i -> i.foe.name })}" },
+).joinToString(" · ").ifEmpty { null }
+
+/** "Draws in Heatran: 8 of 9 top teams with it bring it, usually 60%. You beat it". */
+internal fun inviteLine(i: Invite, drawn: Boolean): String {
+    val share = "${i.brought} of ${i.seen} top teams with it bring it, usually ${(i.usual * 100).roundToInt()}%"
+    return if (drawn) "Draws in ${i.foe.name}: $share. ${if (i.beaten) "You beat it" else "You don't beat it"}" else "Keeps home ${i.foe.name}: $share"
+}
+
+/**
+ * What the team makes the foe bring, as the last row of the plan: the names, each one's numbers behind the ▾, and one warning row for
+ * each foe it draws in and does not beat, with a Fix ([onFix]) for a top foe. Nothing when no foe changes its mind.
+ */
+@Composable
+internal fun InviteRows(v: Invites?, startOpen: Boolean = false, onFix: ((Invite) -> Unit)? = null) {
+    val summary = v?.let(::inviteSummary) ?: return
+    Column {
+        PlanRow(INVITES, summary, v.drawsIn.map { inviteLine(it, true) } + v.keepsHome.map { inviteLine(it, false) }, startOpen = startOpen)
+        v.drawsIn.filter { !it.beaten }.forEach { i ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = LABEL_WIDTH + Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                StatusGlyph(StatusTone.WARN)
+                Text("Nothing of yours beats ${i.foe.name}", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+                if (i.top && onFix != null) PixelButton(FIX_BUTTON, { onFix(i) }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, spokenText = "Fix ${i.foe.name}")
+            }
+        }
     }
 }
 

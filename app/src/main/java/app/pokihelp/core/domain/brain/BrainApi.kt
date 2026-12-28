@@ -33,6 +33,8 @@ data class BrainContext(
     val threats: BrainThreats? = null,
     val usageFor: (speciesId: String) -> SlotUsage? = NoUsage,
     val topN: Int = SCORED_THREATS,
+    /** The top tournament teams [invites] reads, more than [metaTeams] holds; empty with no tournament file. They never change a score. */
+    val library: List<MetaTeam> = emptyList(),
 )
 
 /** The threats the brain uses and their source: [BrainContext.threats], else the species of the meta teams, labelled Sample. */

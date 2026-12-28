@@ -206,6 +206,7 @@ class AppContainer(context: Context) {
             usage = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) },
             // The Threats tab's Top N: every brain feature scores against the same list.
             foeCount = preferences.teamFoeCount,
+            library = { meta.tournaments.value },
         )
     }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */

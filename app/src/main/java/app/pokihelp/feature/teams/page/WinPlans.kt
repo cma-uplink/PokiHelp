@@ -128,6 +128,7 @@ internal val PILOT_HELP = HelpTopic(
         "Plans come from your own Pokémon, moves and abilities.",
         "Easy, Medium or Hard says how much timing the team asks of you.",
         "Tap the badge to see why. $PILOT_GUIDE",
+        "Invites is an estimate: what top teams bring when they see your six and expect their usual sets. Open team sheets show the real ones.",
     ),
     "Trick Room: Hatterene and Torkoal",
 )

@@ -11,6 +11,7 @@ import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.BrainFixtures.data
+import app.pokihelp.feature.battle.topTournamentTeams
 import java.io.File
 
 /**
@@ -31,7 +32,7 @@ object MetaBrainFixture {
         val threats = brainThreats(true, best, tournaments, sample.metaSample(), data, usageFile.doubles, topN)
         val usage = UsageInputs(usageFile, null, null)
         val meta = brainMetaTeams(tournaments, sample.metaSample()).first
-        return DefaultTeamBrain(BrainContext(data, true, owned, meta, threats, SlotUsageLookup(usage, true, data), topN), cache)
+        return DefaultTeamBrain(BrainContext(data, true, owned, meta, threats, SlotUsageLookup(usage, true, data), topN, topTournamentTeams(tournaments, data).map { it.team }), cache)
     }
 
     val brain: DefaultTeamBrain by lazy { newBrain() }

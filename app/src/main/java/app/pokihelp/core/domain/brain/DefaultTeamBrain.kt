@@ -101,6 +101,8 @@ class DefaultTeamBrain(
     val switches: SwitchScore by lazy { switchScoreOf(this) }
     /** How a team's pairs play against the top teams: the Pair play part, Plan B and the Battle plan's leads. Null without top teams. */
     internal val pairs: PairPlay? by lazy { metaProof?.let { PairPlay(data, it, metaTeamRefs, pairCache, duels) } }
+    /** The top teams that answer this brain's teams at preview ([invites]). */
+    internal val inviteBoard by lazy { InviteBoard(this) }
     internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof, pairs) }
 
     /**
