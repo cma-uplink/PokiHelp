@@ -1,6 +1,5 @@
 package app.pokihelp.feature.battle
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
@@ -17,6 +16,7 @@ import app.pokihelp.core.domain.brain.OpponentAnswer
 import app.pokihelp.core.domain.brain.PICK_DOUBLES
 import app.pokihelp.core.domain.brain.PICK_SINGLES
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.battleName
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.core.designsystem.components.StatusTone
 
@@ -40,7 +40,8 @@ val EMPTY_SIX: List<TeamSlot> = sixSlots(emptyList())
 fun restoredOpponents(now: List<TeamSlot>, before: List<TeamSlot>): List<TeamSlot> =
     sixSlots(now).mapIndexed { i, slot -> if (slot.speciesId != null) slot else before.getOrNull(i) ?: slot }
 
-fun nameOf(data: GameData, slot: TeamSlot): String = slot.speciesId?.let { displayName(data, it) } ?: ""
+/** A Pokémon of either side as the reasons name it: "Mega Garchomp Z" with its stone. */
+fun nameOf(data: GameData, slot: TeamSlot): String = battleName(data, slot)
 
 /** What the picker offers for their slot [index]: [roster] minus species sharing a num with another of their slots (Species Clause). */
 fun opponentChoices(data: GameData, roster: List<Species>, opponents: List<TeamSlot>, index: Int): List<Species> {

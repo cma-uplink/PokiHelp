@@ -128,7 +128,7 @@ internal fun answerWhy(data: app.pokihelp.core.data.GameData, team: List<app.pok
     val types = wordList(g.would, "or")
     val n = team.count { it.speciesId != null }
     if (fitting.isNotEmpty()) {
-        val who = wordList(fitting.sorted().mapNotNull { team.getOrNull(it)?.speciesId?.let { id -> app.pokihelp.core.domain.displayName(data, id) } })
+        val who = wordList(fitting.sorted().mapNotNull { team.getOrNull(it)?.takeIf { s -> s.speciesId != null }?.let { s -> battleName(data, s) } })
         return "$who could run a $types attack, but it costs the team too much."
     }
     val count = listOf("zero", "one", "two", "three", "four", "five", "six").getOrElse(n) { "$n" }

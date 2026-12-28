@@ -467,7 +467,7 @@ internal fun needMet(r: Reason, m: Member, others: List<Member>, data: GameData)
         "intimidate" -> "Brings Intimidate"
         "redirect" -> move(REDIRECT_MOVES)?.let { "Brings redirection: $it" }
         "spread" -> m.spreadMoves.firstOrNull()?.let { "${it.name}: your ${if (subject == "0") "first" else "second"} spread move" }
-        "threat" -> data.speciesById[subject]?.let { if (parts.getOrNull(2) == "1") "A second answer to ${it.name}" else "Answers ${it.name}" }
+        "threat" -> (r.text.removePrefix("Answers ").takeIf { it != r.text } ?: data.speciesById[subject]?.let(::displayName))?.let { if (parts.getOrNull(2) == "1") "A second answer to $it" else "Answers $it" }
         "weak" -> ALL_TYPES.indexOf(subject).takeIf { it >= 0 && weakTo(it) > 0 }?.let { t ->
             val hits = "which hits ${weakTo(t)} of yours"
             when {

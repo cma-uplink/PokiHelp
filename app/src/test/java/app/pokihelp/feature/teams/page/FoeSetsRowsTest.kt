@@ -6,7 +6,11 @@ import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.pro.prep.MassCalcs
 import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.MassRow
+import app.pokihelp.feature.prep.Verdict
+import app.pokihelp.feature.prep.matchupVerdict
 import app.pokihelp.feature.prep.rowSetsLine
+import app.pokihelp.feature.prep.setsVerdict
+import app.pokihelp.feature.prep.verdictCounts
 import app.pokihelp.feature.prep.threatFoeSets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,13 +26,13 @@ internal object FoeSetsFixture {
     fun part(foes: Foes): ThreatsPart = threatsPart(AnalysisInput(data, emptySet(), team, true, null, foes)) {}
     val foes = Foes.Top(top.map { it.mon.id }, "Smogon", usage)
     val threats: ThreatsPart by lazy { part(foes) }
-    val vsMeta: List<Pair<MassRow, String?>> by lazy {
+    val vsMeta: List<Triple<MassRow, String?, Verdict>> by lazy {
         val run = MassCalcs.create()
         val me = MetaBrainFixture.usualSets.getValue("gengar")
         run.run(data, me, top, MassOptions(true)).map { row ->
             val sets = threatFoeSets(data, row.threat)
             val rows = listOf(row) + sets.drop(1).map { run.run(data, me, listOf(row.threat.copy(slot = it.slot)), MassOptions(true)).single() }
-            row to rowSetsLine(data, rows, sets)
+            Triple(row, rowSetsLine(data, rows, sets), setsVerdict(rows, sets))
         }
     }
 }
@@ -57,10 +61,24 @@ class FoeSetsRowsTest {
     }
 
     @Test fun vsMetaSaysWhichItemTurnsTheResult() {
-        val lines = FoeSetsFixture.vsMeta.mapNotNull { (r, l) -> l?.let { r.threat.mon.id to it } }.toMap()
+        val lines = FoeSetsFixture.vsMeta.mapNotNull { (r, l, _) -> l?.let { r.threat.mon.id to it } }.toMap()
         assertTrue("$lines", lines.isNotEmpty())
         // Gengar outspeeds Basculegion and KOs it first, but not the Choice Scarf set.
         assertTrue("$lines", "Choice Scarf (28% of sets)" in lines.getValue("basculegion"))
         assertEquals(null, lines["whimsicott"])
+    }
+
+    /** The tag reads the same weighted result as the score: never "Win" over "Beats 40% of its sets". */
+    @Test fun theVsMetaTagAgreesWithItsLine() {
+        for ((row, line, verdict) in FoeSetsFixture.vsMeta) {
+            if (line == null) { assertEquals(matchupVerdict(row), verdict); continue }
+            val won = Regex("Beats (\\d+)% of its sets").find(line)?.groupValues?.get(1)?.toInt() ?: 0
+            if (verdict == Verdict.WIN) assertTrue(line, won >= 50)
+            if (verdict == Verdict.LOSE) assertTrue(line, won <= 25)
+            if (won >= 75) assertEquals(line, Verdict.WIN, verdict)
+        }
+        val chosen = FoeSetsFixture.vsMeta.associate { it.first to it.third }
+        val counts = verdictCounts(chosen.keys.toList()) { chosen.getValue(it) }
+        assertEquals(chosen.values.groupingBy { it }.eachCount(), counts.filterValues { it > 0 })
     }
 }
