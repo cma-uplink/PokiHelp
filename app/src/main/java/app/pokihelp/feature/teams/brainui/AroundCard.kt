@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.brain.AnchorProfile
+import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.share.CardMeasure
@@ -38,9 +39,9 @@ data class AroundCardContent(
 /**
  * The card for [team] built around [anchorName] (the engine keeps the anchor in slot 0). Each partner keeps the first of the
  * reasons its member card shows (why it suits the anchor first). The grade is "B" and "68 of 100". [profile]'s strengths join
- * when it is in hand. Null when the anchor's species is unknown.
+ * when it is in hand; a chosen [role] ("Sweep late") ends the line under the title. Null when the anchor's species is unknown.
  */
-internal fun aroundCardContent(team: BestTeam, data: GameData, anchorName: String, profile: AnchorProfile?, sub: String): AroundCardContent? {
+internal fun aroundCardContent(team: BestTeam, data: GameData, anchorName: String, profile: AnchorProfile?, sub: String, role: AnchorRole = AnchorRole.AUTO): AroundCardContent? {
     val members = team.members.sortedBy { it.slotIndex }
     fun member(index: Int, line: String?): AroundMember? {
         val slot = team.slots.getOrNull(index) ?: return null
@@ -54,7 +55,7 @@ internal fun aroundCardContent(team: BestTeam, data: GameData, anchorName: Strin
     val view = gradeView(team.score)
     val (score, grade) = gradeTitle(view)
     return AroundCardContent(
-        builtAroundName(anchorName), sub, anchor, profile?.strengths.orEmpty().take(AROUND_STRENGTHS_MAX).map { it.text }, partners,
+        builtAroundName(anchorName), if (role == AnchorRole.AUTO) sub else "$sub · ${role.label}", anchor, profile?.strengths.orEmpty().take(AROUND_STRENGTHS_MAX).map { it.text }, partners,
         view.square, if (grade != null) score else null,
     )
 }

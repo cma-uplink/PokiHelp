@@ -72,6 +72,7 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BuildSource
 import app.pokihelp.core.domain.brain.Candidate
 import app.pokihelp.core.domain.brain.GuidedLane
@@ -134,6 +135,7 @@ internal val GuidedHelp = HelpTopic(
     STEP_BY_STEP,
     listOf(
         "Build the way players do: pick the main Pokémon, see what it covers and what threatens it, then add partners for each need.",
+        PLAY_IT_AS_HELP,
         "Pull it away: Follow Me, Rage Powder, Storm Drain or Lightning Rod draw single-target attacks. Spread attacks still hit; Wide Guard stops those.",
         "Switch in: partners that take 35% or less (or nothing) from the attacks that threaten it, best when they beat the attacker back.",
         "Switch loop: two Pokémon that each switch into the other's threats.",
@@ -167,7 +169,7 @@ fun GuidedBuildScreen(data: GameData, onOpenTeam: (String) -> Unit, around: Stri
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         GuidedContent(
             ui, data, Modifier.padding(bottom = barPad),
-            onChangeAnchor = { choosing = true }, onStep = vm::goTo, onAdd = vm::add, onRemove = vm::remove, onCancel = vm::cancel,
+            onChangeAnchor = { choosing = true }, onStep = vm::goTo, onAdd = vm::add, onRemove = vm::remove, onCancel = vm::cancel, onRole = vm::setRole,
         )
         if (bar.isNotEmpty()) BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }) {
             bar.forEachIndexed { i, label ->
@@ -199,7 +201,7 @@ fun GuidedBuildScreen(data: GameData, onOpenTeam: (String) -> Unit, around: Stri
 @Composable
 internal fun GuidedContent(
     ui: GuidedUi, data: GameData, modifier: Modifier = Modifier,
-    onChangeAnchor: () -> Unit = {}, onStep: (GuidedStep) -> Unit = {}, onAdd: (GuidedPick) -> Unit = {}, onRemove: (Int) -> Unit = {}, onCancel: () -> Unit = {},
+    onChangeAnchor: () -> Unit = {}, onStep: (GuidedStep) -> Unit = {}, onAdd: (GuidedPick) -> Unit = {}, onRemove: (Int) -> Unit = {}, onCancel: () -> Unit = {}, onRole: (AnchorRole) -> Unit = {},
 ) {
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -225,6 +227,7 @@ internal fun GuidedContent(
                 if (id == null) EmptyState(BittoPose.Idle, "Build like a player", "Pick your Mega or the Pokémon the team is built for. Each step shows what it needs next.")
                 else {
                     AnchorCard(data, id, onChangeAnchor)
+                    PlayItAsRow(ui.role, ui.roleWarning, onRole)
                     ui.team[0].takeIf { it.speciesId != null }?.let { Text(buildSummary(it, data), style = t.body, color = muted) }
                 }
             }

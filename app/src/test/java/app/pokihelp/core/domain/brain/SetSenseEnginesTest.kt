@@ -32,6 +32,8 @@ class SetSenseEnginesTest {
     private fun look(engine: String, s: TeamSlot, bulkRole: Boolean = false) {
         if (s.speciesId == null) return
         seen++
+        val locks = s.moves.filterNotNull().filter { misplacedMove(it, brain.builds.usageOf(s).moveShares[it] ?: 0.0, null, s.item) }
+        if (locks.isNotEmpty()) found += "$engine: ${describe(s)}: locks itself in with $locks"
         val problems = setProblems(data, s, bulkRole = bulkRole)
         if (problems.isNotEmpty()) found += "$engine: ${describe(s)}: $problems"
     }
@@ -40,6 +42,8 @@ class SetSenseEnginesTest {
     private fun lookChange(engine: String, was: TeamSlot, next: TeamSlot) {
         if (was.speciesId != next.speciesId) return look(engine, next)
         seen++
+        val locks = next.moves.filterNotNull().filter { it !in was.moves && misplacedMove(it, brain.builds.usageOf(next).moveShares[it] ?: 0.0, null, next.item) }
+        if (locks.isNotEmpty()) found += "$engine: ${describe(next)}: locks itself in with $locks"
         val problems = setProblems(data, next) - setProblems(data, was).toSet()
         if (problems.isNotEmpty()) found += "$engine: ${describe(next)}: $problems"
     }
@@ -59,7 +63,7 @@ class SetSenseEnginesTest {
         for (s in team) if (s.sp.total > data.rules.maxSpTotal) found += "$engine: ${s.speciesId} has ${s.sp.total} Stat Points"
     }
 
-    /** Best 6 and Build around: the pool search's team, TeamSearch's teams and the shown one with its other cores. */
+    /** Best 6 and Build around: the pool search's team, TeamSearch's teams and the shown three. */
     @Test fun buildAround() {
         for (a in anchors) {
             val t = brain.bestSix(BestSixOptions(ownedOnly = false, anchor = a))

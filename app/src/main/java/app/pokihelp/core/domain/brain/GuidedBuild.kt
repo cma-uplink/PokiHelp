@@ -136,10 +136,11 @@ class GuidedBuild(val b: DefaultTeamBrain) {
     /** The scored Top N with usage weights and live attacks, as the Switch-ins part reads them. */
     val threats: List<SwitchThreat> get() = b.switches.threats
 
-    /** Step 1: the anchor's set. The user's own saved build first; else its live top set ([liveSlot]) with its own stone; else the proposed build. */
-    fun anchorSlot(id: String): TeamSlot? {
+    /** Step 1: the anchor's set. The user's own saved build first; else its live top set ([liveSlot]) with its own stone; else the proposed build. A [role] brings its own set. */
+    fun anchorSlot(id: String, role: AnchorRole = AnchorRole.AUTO): TeamSlot? {
         val t = anchorTarget(data, id) ?: return null
         val species = data.speciesById[t.speciesId]?.takeIf { s -> b.roster.any { it.id == s.id } } ?: return null
+        anchorRoleSet(b, id, role)?.let { return it }
         val saved = b.ownedPool.filter { it.candidate.speciesId == species.id && it.candidate.source == BuildSource.OWNED_BUILD }
             .mapNotNull { e -> b.member(e.candidate.slot.let { s -> if (t.megaStone != null) s.copy(item = t.megaStone) else s })?.let { e.candidate.slot to b.soloValue(it) } }
             .maxByOrNull { it.second }?.first
@@ -160,7 +161,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val ab = ability?.takeIf { it in legal } ?: u.abilities.map { it.first.id }.firstOrNull { it in legal } ?: species.abilities.slot0
         val (nature, sp) = u.spreads.firstOrNull() ?: ((u.natures.firstOrNull()?.first ?: Nature.SERIOUS) to b.proposed(species).sp)
         val item = stone ?: u.items.map { it.first.id }.firstOrNull { it !in held && it !in b.megaStones && it in data.itemsById && it !in data.notInChampionsItems }
-        return repairSet(data, TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }))
+        return repairSet(data, TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }, moves = u.moveShares))
     }
 
     /** Step 2: the anchor's attacking types and its best attack into each Top N foe. */
@@ -225,7 +226,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
      * Up to [limit] picks for [lane] in the first empty place of [team] (the anchor in place 0), the lane's own order first, each with its
      * battle-term reasons. Empty with no empty place or no anchor.
      */
-    fun picks(team: List<TeamSlot>, lane: GuidedLane, limit: Int = GUIDED_PICKS, checkCancel: () -> Unit = {}): List<GuidedPick> {
+    fun picks(team: List<TeamSlot>, lane: GuidedLane, limit: Int = GUIDED_PICKS, role: AnchorRole = AnchorRole.AUTO, checkCancel: () -> Unit = {}): List<GuidedPick> {
         val slots = (team + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
         val target = slots.indexOfFirst { it.speciesId == null }
         if (target < 0) return emptyList()
@@ -253,7 +254,9 @@ class GuidedBuild(val b: DefaultTeamBrain) {
                 gain = found.gain + b.scorer.score(others + slow, explain = false).total - b.scorer.score(others + fast, explain = false).total) // both full, as found.gain
             if (!lanes.allowed(m)) return@mapIndexedNotNull null
             // Fits the plan first: a fast pick on a Trick Room team ranks below every pick that fits.
-            val key = listOf(if (guidedSpeedMisfit(m, plan)) 0.0 else 1.0) + lanes.key(lane, m) + listOf(-order.toDouble())
+            // Then, on the support and fill steps, what the anchor's role gains from it ("Play it as").
+            val asked = if (lane == GuidedLane.SUPPORT || lane == GuidedLane.FILL) rolePartners(b, anchor, others.filter { it.slot != anchor.slot } + m, role) else 0.0
+            val key = listOf(if (guidedSpeedMisfit(m, plan)) 0.0 else 1.0, asked) + lanes.key(lane, m) + listOf(-order.toDouble())
             Triple(s, m, key)
         }.sortedWith { x, y -> compareKeys(y.third, x.third) }.distinctBy { it.first.candidate.speciesId }
         // A teammate's weather never works against the anchor (redesign's weatherClash, as Best 6): rain beside Mega Camerupt halves its
@@ -302,10 +305,10 @@ class GuidedBuild(val b: DefaultTeamBrain) {
      * Auto the rest: TeamSearch with every pick so far kept as it is. The team's places stay where they are; the new members fill the empty
      * ones. Null when the search finds nothing.
      */
-    fun autoRest(team: List<TeamSlot>, checkCancel: () -> Unit = {}, onProgress: (Float) -> Unit = {}): List<TeamSlot>? {
+    fun autoRest(team: List<TeamSlot>, role: AnchorRole = AnchorRole.AUTO, checkCancel: () -> Unit = {}, onProgress: (Float) -> Unit = {}): List<TeamSlot>? {
         val slots = (team + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
         val kept = slots.filter { it.speciesId != null }
-        val r = TeamSearch(b).run(SearchConstraints(locked = kept), checkCancel = checkCancel, onProgress = onProgress)
+        val r = TeamSearch(b).run(SearchConstraints(locked = kept, role = role), checkCancel = checkCancel, onProgress = onProgress)
         // The best team whose weather never works against the anchor ([weatherClash], as Best 6).
         val anchor = b.member(slots[0])
         val best = r.teams.firstOrNull { t -> !weatherClash(b, listOf(slots[0]) + t.slots.filter { it.speciesId != null && it.speciesId != slots[0].speciesId }, anchor) }

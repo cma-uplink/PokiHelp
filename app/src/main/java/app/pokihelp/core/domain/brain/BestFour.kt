@@ -41,10 +41,11 @@ internal class FourPick(val set: List<Int>, val value: Double, private val broug
 /**
  * The best four of [ms] (or all of a smaller team) against a top team: each foe's [answerLevel], less [LOSER_COST] for each member of
  * the four that loses to half of theirs. Among equally good fours the one with the most answers, then [BY_BUILD] order, so the pick
- * never depends on the slots' order. Made once per team and asked about each top team.
+ * never depends on the slots' order. Made once per team and asked about each top team. [hold]: only the fours "Play it as" allows.
  */
-internal class Fours(private val ms: List<Member>) {
-    private val sets = bringSets(ms, PICK_DOUBLES, ms.indices.sortedWith(compareBy(BY_BUILD) { ms[it] })).map { it.toIntArray() }
+internal class Fours(private val ms: List<Member>, hold: RoleHold? = null) {
+    private val sets = bringSets(ms, PICK_DOUBLES, ms.indices.sortedWith(compareBy(BY_BUILD) { ms[it] }))
+        .let { all -> if (hold == null) all else hold.sets(all) { set -> set.map { ms[it] } } }.map { it.toIntArray() }
 
     /** [cells]: each member's duels as results (1 won, 0.5 tie, 0 lost), read by [MetaTeamRef.members]. */
     fun best(cells: List<DoubleArray>, team: MetaTeamRef): FourPick {

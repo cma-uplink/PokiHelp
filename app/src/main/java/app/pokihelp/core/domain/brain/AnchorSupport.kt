@@ -42,7 +42,7 @@ fun anchorWeakTypes(anchor: Member): List<String> =
 private val Member.fast: Boolean get() = form.baseStats.spe >= ANCHOR_FAST
 
 /** Whether [source] is speed control that suits [anchor]: Trick Room for a slow one, anything but Trick Room for a fast one, any for the rest. */
-private fun fitsSpeed(anchor: Member, source: SpeedSource): Boolean = when {
+internal fun fitsSpeed(anchor: Member, source: SpeedSource): Boolean = when {
     anchor.slow -> source.trickRoom
     anchor.fast -> !source.trickRoom
     else -> true

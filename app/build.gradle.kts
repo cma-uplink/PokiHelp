@@ -7,7 +7,7 @@ plugins {
 }
 
 // Bump this to publish an update; the release tag must be "v" + this value.
-val appVersionName = "0.48.0"
+val appVersionName = "0.49.0"
 // Debug-only update test hook: -PupdateTestBase=http://127.0.0.1:8765/ (the emulator reaches it through adb reverse).
 val updateTestBase: String = providers.gradleProperty("updateTestBase").orNull.orEmpty()
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
@@ -88,6 +88,8 @@ tasks.withType<Test>().configureEach {
     // Test JVMs side by side: half the cores, at most 4 (12 threads: 4 forks; a 4-core CI runner: 2). -PtestForks=N overrides.
     maxParallelForks = providers.gradleProperty("testForks").orNull?.toIntOrNull()
         ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+    // Gradle's default is 512 MB; one test JVM holds about nine team brains with their caches at once, the app one.
+    maxHeapSize = "768m"
 }
 
 // The release APK carries a baseline profile (assets/dexopt/baseline.prof) and profileinstaller compiles it on sideloaded

@@ -6,6 +6,7 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.GuidedBuild
 import app.pokihelp.core.domain.brain.GuidedLane
@@ -17,6 +18,7 @@ import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.guidedCoverLines
 import app.pokihelp.core.domain.brain.guidedNeedLines
 import app.pokihelp.core.domain.brain.guidedWeakLines
+import app.pokihelp.core.domain.brain.roleWarning
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,9 @@ data class GuidedUi(
     val progress: Float? = null,
     val failed: Boolean = false,
     val savedId: String? = null,
+    /** "Play it as" for the anchor, and why it does not suit it (null: it does). */
+    val role: AnchorRole = AnchorRole.AUTO,
+    val roleWarning: String? = null,
     val saveFailed: Boolean = false,
     /** Some Pokémon are marked owned: only then does a pick say "Not owned" (as Best 6). */
     val ownedMarked: Boolean = false,
@@ -101,6 +106,8 @@ class GuidedBuildViewModel(
     private var job: Job? = null
     private var engine: GuidedBuild? = null
     private var saving = false
+    /** "Play it as" per anchor while the screen lives: going back to an anchor finds the choice again. */
+    private val roles = HashMap<String, AnchorRole>()
 
     init { if (initialAnchor != null) setAnchor(initialAnchor) }
 
@@ -112,11 +119,23 @@ class GuidedBuildViewModel(
     /** Picks the anchor: the team starts again from it, on step 1. */
     fun setAnchor(id: String) {
         job?.cancel()
-        _ui.value = GuidedUi(anchorId = id, loading = true)
+        val role = roles[id] ?: AnchorRole.AUTO
+        _ui.value = GuidedUi(anchorId = id, role = role, loading = true)
         job = viewModelScope.launch {
-            val slot = withContext(dispatcher) { engine()?.anchorSlot(id) }
-            _ui.update { if (slot == null) it.copy(loading = false, failed = true) else it.copy(team = listOf(slot) + List(TEAM_SIZE - 1) { TeamSlot() }, loading = false) }
+            val (slot, warning) = withContext(dispatcher) { engine()?.let { it.anchorSlot(id, role) to roleWarning(it.b, id, role) } ?: (null to null) }
+            _ui.update {
+                if (slot == null) it.copy(loading = false, failed = true)
+                else it.copy(team = listOf(slot) + List(TEAM_SIZE - 1) { TeamSlot() }, roleWarning = warning, loading = false)
+            }
         }
+    }
+
+    /** "Play it as": the anchor takes the role's set, so the team starts again from it on step 1. */
+    fun setRole(role: AnchorRole) {
+        val id = _ui.value.anchorId ?: return
+        if (_ui.value.role == role) return
+        roles[id] = role
+        setAnchor(id)
     }
 
     /** The next step (none past Fill). */
@@ -174,7 +193,7 @@ class GuidedBuildViewModel(
         _ui.update { it.copy(progress = 0f) }
         job = viewModelScope.launch {
             val full = try {
-                withContext(dispatcher) { engine()?.autoRest(s.team, { ensureActive() }) { p -> _ui.update { u -> if (u.progress != null) u.copy(progress = p) else u } } }
+                withContext(dispatcher) { engine()?.autoRest(s.team, s.role, { ensureActive() }) { p -> _ui.update { u -> if (u.progress != null) u.copy(progress = p) else u } } }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             _ui.update { it.copy(progress = null, team = full ?: it.team, failed = full == null, savedId = null) }
             if (full != null) open(GuidedStep.FILL)
@@ -194,7 +213,7 @@ class GuidedBuildViewModel(
             val result = try {
                 withContext(dispatcher) {
                     val g = engine() ?: return@withContext null
-                    stepContent(g, s.step, s.team) { ensureActive() } to g.b.context.owned.isNotEmpty()
+                    stepContent(g, s.step, s.team, s.role) { ensureActive() } to g.b.context.owned.isNotEmpty()
                 }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             _ui.update {
@@ -225,7 +244,7 @@ class GuidedBuildViewModel(
  * One step's lines, lanes and (on Fill with six) the score, as the screen shows them: step 2 what the anchor covers, step 3 its weak
  * spots and the two lanes, step 4 the mode and support lanes, step 5 what is still open and the fill lane (or the grade when full).
  */
-internal fun stepContent(g: GuidedBuild, step: GuidedStep, team: List<TeamSlot>, checkCancel: () -> Unit = {}): Triple<List<Reason>, List<GuidedLaneView>, TeamScore?> {
+internal fun stepContent(g: GuidedBuild, step: GuidedStep, team: List<TeamSlot>, role: AnchorRole = AnchorRole.AUTO, checkCancel: () -> Unit = {}): Triple<List<Reason>, List<GuidedLaneView>, TeamScore?> {
     val b = g.b
     val anchor = b.member(team[0]) ?: return Triple(emptyList(), emptyList(), null)
     val lines = when (step) {
@@ -240,7 +259,7 @@ internal fun stepContent(g: GuidedBuild, step: GuidedStep, team: List<TeamSlot>,
     val full = team.all { it.speciesId != null }
     val lanes = if (full) emptyList() else lanesOf(step).map { lane ->
         checkCancel()
-        val picks = g.picks(team, lane, checkCancel = checkCancel)
+        val picks = g.picks(team, lane, role = role, checkCancel = checkCancel)
         GuidedLaneView(lane, picks, if (picks.isEmpty()) emptyLaneNote(lane) else null)
     }
     return Triple(lines, lanes, if (step == GuidedStep.FILL && full) b.score(team) else null)
