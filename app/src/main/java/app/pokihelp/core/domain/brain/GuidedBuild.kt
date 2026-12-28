@@ -5,6 +5,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
@@ -109,6 +110,21 @@ internal fun keepsGuidedPlan(m: Member, plan: SpeedPlan): Boolean = when (plan) 
     SpeedPlan.TAILWIND, SpeedPlan.FAST -> !m.slow
     else -> true
 }
+
+/**
+ * [m]'s set works against [plan] (owner 2026-12-27): under Trick Room a Pokémon above [SLOW_BASE_SPEED] (Iron Ball counted) that is not a
+ * setter and lacks a −Speed nature with 0 Speed points (Jolly Gyarados); in Tailwind or a fast plan a −Speed nature. Every lane ranks such
+ * a pick below the ones that fit, with [guidedSpeedLine] as its reason.
+ */
+internal fun guidedSpeedMisfit(m: Member, plan: SpeedPlan): Boolean = when (plan) {
+    SpeedPlan.TRICK_ROOM -> Role.TRICK_ROOM !in m.roles && m.planSpeed > SLOW_BASE_SPEED && !(m.slot.nature.minus == Stat.SPE && m.slot.sp.spe == 0)
+    SpeedPlan.TAILWIND, SpeedPlan.FAST -> Role.TAILWIND !in m.roles && m.slot.nature.minus == Stat.SPE
+    else -> false
+}
+
+/** Why a [guidedSpeedMisfit] pick still shows: "Fast: for after Trick Room ends", "Slow: under Tailwind it moves last". */
+internal fun guidedSpeedLine(plan: SpeedPlan): String =
+    if (plan == SpeedPlan.TRICK_ROOM) "Fast: for after Trick Room ends" else "Slow: under Tailwind it moves last"
 
 /**
  * The guided build's engine over one brain (its Top N, its switch-in model, its usage). CPU work: call it off the main thread. Every list
@@ -227,11 +243,17 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val pool = pool(slots, target, checkCancel)
         val (owned, other) = GapFiller(b).rank(slots, target, { m -> lanes.allowed(m) && keep(m) }, LANE_POOL, checkCancel = checkCancel,
             swapPoolOnly = b.swapPool != null, extra = pool)
-        val ranked = (owned + other).mapIndexedNotNull { order, s ->
+        val ranked = (owned + other).mapIndexedNotNull { order, found ->
             checkCancel()
-            val m = b.member(s.candidate.slot) ?: return@mapIndexedNotNull null
+            val fast = b.member(found.candidate.slot) ?: return@mapIndexedNotNull null
+            // The plan follows the anchor: a pick that can fit by its set comes with that set (Brave Gyarados, 0 Speed, under Trick Room).
+            val slow = trickRoomSet(fast, plan)?.takeIf { lanes.allowed(it) && keep(it) }
+            val m = slow ?: fast
+            val s = if (slow == null) found else found.copy(candidate = found.candidate.copy(slot = slow.slot),
+                gain = found.gain + b.scorer.score(others + slow, explain = false).total - b.scorer.score(others + fast, explain = false).total)
             if (!lanes.allowed(m)) return@mapIndexedNotNull null
-            val key = lanes.key(lane, m) + listOf(-order.toDouble())
+            // Fits the plan first: a fast pick on a Trick Room team ranks below every pick that fits.
+            val key = listOf(if (guidedSpeedMisfit(m, plan)) 0.0 else 1.0) + lanes.key(lane, m) + listOf(-order.toDouble())
             Triple(s, m, key)
         }.sortedWith { x, y -> compareKeys(y.third, x.third) }.distinctBy { it.first.candidate.speciesId }
         // A teammate's weather never works against the anchor (redesign's weatherClash, as Best 6): rain beside Mega Camerupt halves its
@@ -239,6 +261,16 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val (clashing, fine) = ranked.partition { lanes.weatherCost(it.second) != null }
         val shown = fine.take(limit) + if (lane == GuidedLane.SWITCH_IN) clashing.take(1) else emptyList()
         return shown.map { (s, m, key) -> GuidedPick(s.candidate, lane, lanes.reasons(lane, m), s.gain, key) }
+    }
+
+    /**
+     * [m] with the Trick Room set that keeps its job when it is a [guidedSpeedMisfit] under [plan]: its −Speed nature ([trickRoomNature]:
+     * Brave, Quiet, Relaxed or Sassy) and its Speed points moved to its bulk. Null when it fits already, is too fast for Trick Room
+     * anyway, or holds a Choice Scarf (its job is speed).
+     */
+    private fun trickRoomSet(m: Member, plan: SpeedPlan): Member? {
+        if (plan != SpeedPlan.TRICK_ROOM || !guidedSpeedMisfit(m, plan) || m.scarf || m.planSpeed >= TRICK_ROOM_TOO_FAST) return null
+        return b.member(m.slot.copy(nature = trickRoomNature(m), sp = speedToBulk(m.slot.sp, 0, data.rules.maxSpPerStat)))
     }
 
     /** The pool beside the gap filler's own: the live sets of the Pokémon people use (with a redirecting ability where one fits) and TeamSearch's partners. */
@@ -438,7 +470,10 @@ class GuidedBuild(val b: DefaultTeamBrain) {
                     listOfNotNull(adds, job) + base.filter { it.key != "pick:job" }
                 }
             }
-            return lines.filterNot { isChecklistReason(it.text) }.distinctBy { it.text }.take(PICK_LINES)
+            val clean = lines.filterNot { isChecklistReason(it.text) }.distinctBy { it.text }
+            // A pick against the plan always says why it is still here.
+            if (!guidedSpeedMisfit(m, plan)) return clean.take(PICK_LINES)
+            return clean.take(PICK_LINES - 1) + Reason("guided:speed", guidedSpeedLine(plan), 0.0, Tone.INFO)
         }
 
         /** "Camerupt takes Raichu's Thunderbolt: immune (Ground)": the way back to the anchor. */
