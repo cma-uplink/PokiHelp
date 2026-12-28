@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
@@ -189,23 +190,32 @@ private fun needsWords(needs: String) = "Only in $needs."
 /** Room at the end of a row's first line for its chevron, which "Fix" stands beside. */
 private val CHEVRON_ROOM = 28.dp
 
-/** One foe. "Fix" ([onFix]) lies over the end of the name line as a button of its own, so the row stays one target for Damage. */
+/** A row's padding above its first line and the gap below that line: the parts of the "Fix" button's height the name line need not hold. */
+private val ROW_PAD = 8.dp
+
+/**
+ * One foe. "Fix" ([onFix]) lies over the end of the name line as a button of its own, so the row stays one target for Damage. The name
+ * line is as tall as the button needs, so it never covers the hits below.
+ */
 @Composable
 private fun Threat(r: ThreatRow, onFix: (() -> Unit)?, onOpen: () -> Unit) = Box {
     val t = MaterialTheme.pokiType
     val density = LocalDensity.current
-    var fixWidth by remember { mutableStateOf(0.dp) }
+    var fixSize by remember { mutableStateOf(DpSize.Zero) }
     Row(
-        Modifier.fillMaxWidth().pixelClickable(role = Role.Button, onClickLabel = "Open damage") { onOpen() }.padding(vertical = 8.dp)
+        Modifier.fillMaxWidth().pixelClickable(role = Role.Button, onClickLabel = "Open damage") { onOpen() }.padding(vertical = ROW_PAD)
             .clearAndSetSemantics { contentDescription = threatSpoken(r) },
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
     ) {
         SpriteSlot(r.species.spriteId, r.species.types.first(), Dense.listSprite, contentDescription = null) // a threat is never shiny
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.heightIn(min = if (onFix != null) (fixSize.height - ROW_PAD - Spacing.xs).coerceAtLeast(0.dp) else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(breakAfterHyphen(displayName(r.species)), Modifier.weight(1f).realName(displayName(r.species)), style = t.body.copy(fontWeight = FontWeight.SemiBold))
                 if (r.level == ThreatLevel.HANDLED) Text("${r.answers} answers", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (onFix != null) Spacer(Modifier.width(fixWidth))
+                if (onFix != null) Spacer(Modifier.width(fixSize.width))
                 PixelIcon(PixelIcons.chevronRight, null)
             }
             val b = r.best
@@ -218,7 +228,7 @@ private fun Threat(r: ThreatRow, onFix: (() -> Unit)?, onOpen: () -> Unit) = Box
     }
     onFix?.let {
         PixelButton(
-            FIX_BUTTON, it, Modifier.align(Alignment.TopEnd).padding(end = CHEVRON_ROOM).onSizeChanged { s -> fixWidth = with(density) { s.width.toDp() } },
+            FIX_BUTTON, it, Modifier.align(Alignment.TopEnd).padding(end = CHEVRON_ROOM).onSizeChanged { s -> fixSize = with(density) { DpSize(s.width.toDp(), s.height.toDp()) } },
             style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact, maxLines = 1, spokenText = "Fix ${displayName(r.species)}",
         )
     }

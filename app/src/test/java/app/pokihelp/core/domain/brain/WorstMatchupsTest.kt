@@ -66,6 +66,8 @@ class WorstMatchupsTest {
         assertTrue(label, noNewProblem(BrainFixtures.data, team[f.change.slot], next[f.change.slot]))
         assertEquals("$label: a job is lost", null, jobBreak(team, f.change.slot, next[f.change.slot], brain::member))
         assertEquals(label, null, improveClash(BrainFixtures.data, next, team))
+        // A faster Pokémon that priority beats to the hit does not "move second" by Speed.
+        Regex("""moves second: Speed (\d+) vs (\d+)\)""").find(f.costs.orEmpty())?.destructured?.let { (mine, theirs) -> assertTrue("$label: ${f.costs}", mine.toInt() < theirs.toInt()) }
     }
 
     @Test
