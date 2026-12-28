@@ -36,14 +36,33 @@ Everywhere else the app's own rules and limits stay (list below).
 | 2 to 13 | Batches 1 to 12 | not started |
 | Last | Whole-app walk-through | not started |
 
-## Shared parts today
+## Shared parts before phase 1
 
 - **Colours:** 34 of the 35 colour tokens that have an app role match in both themes; on-watch-fill differs in light (app #3A2000, design #341500). To add or map: KO colours, selected-value, scrim.
-- **Type:** same scale, except title (app 17/22, design 18/22). Chrome text stops growing at font 1.15 today; the 1.3 boards must decide per component.
+- **Type:** same scale, except title (app 17/22, design 18/22). Chrome text stopped growing at font 1.15; since phase 1 it grows to 1.3 as on the boards.
 - **Shapes:** the 2, 4, 6 and 8 dp pixel cuts exist. The bottom step is 2 dp in buttons and chips today, 3 dp in the design.
 - **Components:** nearly every A9 part exists in `core/designsystem/components` and is updated in place, not added a second time.
 - **Text:** screens keep their text in code; `strings.xml` has 11 entries for the system, none used by screens.
 - **Picture tests:** Roborazzi, in `app/src/test/java/app/pokihelp/screenshots`.
+
+## Shared parts: result of phase 1
+
+Built in `core/designsystem`, shown in the debug gallery, with one picture per part in light, dark and font 1.3 (`app/src/test/screenshots/parts`). A separate reviewer compared all 40 sheets with the designs on 2026-12-28; what it found is fixed, except this:
+
+- **Mascot:** drawn in whole pixels, so on a screen of exactly 2x it is 64 dp, not 74. At 2.625x it is 73 dp, at 3x 75.
+- **Icon art:** where the app already has an icon with the same meaning (long-press menu, category badges) its own art stays, as BUILD-PROMPT asks.
+- **Pixel font:** Wardeko Pixel instead of Departure Mono (answer 12).
+- **Message bar:** up to three lines, so no long message is cut; the design shows one.
+- **Error page:** A9-20 and Z3 have different words; Z3 is used.
+- **Small loading button:** it keeps its width when dots and a wording fit, else it grows to fit them, as drawn.
+- **Rank arrow:** the Usage board draws it 10x6 with a 6 dp gap, the component sheet 7x4 with 2 dp; the board is used.
+
+For the screen batches:
+
+- Number box hint "0 to 32" (Z10b) is ready (`hint`) but no screen passes it yet: batch 6.
+- `SeasonsScreen` shows its error while typing; Z10a forbids that: batch 10 or 11, with its board.
+- Text now grows to 1.3x everywhere (labels, tabs, titles stopped at 1.15x before). Screens that are not rebuilt yet can be tight at 1.3x until their batch.
+- Not looked at yet: a message over the keyboard (Z5c), the focused number box, TalkBack and motion on a device.
 
 ## Engine rules that stay as they are (design value in brackets)
 

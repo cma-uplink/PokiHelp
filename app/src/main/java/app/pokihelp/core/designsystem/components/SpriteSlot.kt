@@ -245,7 +245,7 @@ fun SpriteSlot(
             } }
         }
         if (stage == STAGE_BASE && !crystal && spriteId != null) MegaBadge(spriteId, size * 0.3f, Modifier.align(Alignment.BottomEnd).padding(size * 0.04f))
-        if (dead && retryGlyph(size, tapRetries)) PixelGlyph(Glyphs.retry, Modifier.align(Alignment.Center), tint = c.onSurface)
+        if (dead && retryGlyph(size, tapRetries)) PixelGlyph(Glyphs.retry, Modifier.align(Alignment.Center), tint = if (containerColor == c.inverseSurface) c.inverseOnSurface else c.onSurface) // readable on a selected tile too
     } }
     if (!marked) { frame(modifier); return }
     Box(modifier.size(size)) {

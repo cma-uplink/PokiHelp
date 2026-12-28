@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -52,7 +53,8 @@ fun SectionLabel(
 ) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        modifier.fillMaxWidth()
+        // On top of the content below it, so a row there never covers the lower edge of a trailing 48dp target.
+        modifier.zIndex(1f).fillMaxWidth()
             .then(if (onToggle != null) Modifier.pixelClickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = if (open) "Open" else "Closed" } else Modifier)
             .padding(bottom = Rhythm.header).heightIn(min = sectionLineHeight()),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
@@ -60,7 +62,7 @@ fun SectionLabel(
         if (icon != null) AppIcon(icon, null, size = AppIconSize.section)
         val caps = text.uppercase()
         PixelText(caps, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow(caps), color = soft, maxLines = 2, spokenText = text)
-        trailing?.let { Box(Modifier.drawnHeight(sectionLineHeight())) { it() } }
+        trailing?.let { Row(Modifier.drawnHeight(sectionLineHeight()), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) { it() } }
         if (onToggle != null) PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
     }
 }

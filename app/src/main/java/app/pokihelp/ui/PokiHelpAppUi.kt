@@ -97,6 +97,7 @@ import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.sprites.offlinePictureCount
 import app.pokihelp.core.data.whatsNewDot
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalNarrowWindow
@@ -1080,15 +1081,15 @@ internal object TopBarGeometry {
     /** Left over when the pill picks its text, for rounding. */
     const val SPARE = 4f
 
-    /** The format pill: its side padding, the label, 6dp and the 10dp chevron (dropped when even the short label is tight); at least a 48dp target. */
-    fun pill(labelDp: Float, chevron: Boolean = true) = maxOf(TARGET, 10f + labelDp + (if (chevron) 6f + 10f else 0f) + 10f)
+    /** The format pill: its side padding (10dp, 5dp with [large] text), the label, 6dp and the 10dp chevron (dropped when even the short label is tight); at least a 48dp target. */
+    fun pill(labelDp: Float, chevron: Boolean = true, large: Boolean = false) = maxOf(TARGET, 2 * (if (large) 5f else 10f) + labelDp + (if (chevron) 6f + 10f else 0f))
     /** Space after the last action so its glyph edge lines up with the content: the glyph has [BAR_INSET] of its own. */
     fun spacer(pad: Float, inset: Float = BAR_INSET) = maxOf(0f, pad - inset - M3_END)
-    /** The title row's space between the title and the pill (less with large text, which this counts the same). */
-    const val PILL_GAP = 12f
+    /** The title row's space between the title and the pill, as pillGap draws it. */
+    fun pillGap(large: Boolean) = if (large) 4f else 12f
     /** The title, the pill (in the title slot, not an action) and [actions] 48dp targets: three at most (Home: search, the bell and Settings). */
-    fun width(pad: Float, titleDp: Float, pillLabelDp: Float, actions: Int, chevron: Boolean = true) =
-        TITLE_START + titleDp + PILL_GAP + pill(pillLabelDp, chevron) + actions * TARGET + spacer(pad) + M3_END
+    fun width(pad: Float, titleDp: Float, pillLabelDp: Float, actions: Int, chevron: Boolean = true, large: Boolean = false) =
+        TITLE_START + titleDp + pillGap(large) + pill(pillLabelDp, chevron, large) + actions * TARGET + spacer(pad) + M3_END
 }
 
 /** One top-level tab's bar: its title's width and how many actions it can show (see [barActions]). */
@@ -1120,8 +1121,8 @@ internal fun topBarSpecs(tabTitles: List<String>, backOn: BarTab? = null, titleD
     }
 
 /** The pill's text and whether it keeps its chevron, chosen once from the tightest bar so every tab reads alike. */
-internal fun pillFor(format: BattleFormat, regulation: String?, pad: Float, availableDp: Float, bars: List<TopBarSpec>, labelDp: (String) -> Float): Pair<String, Boolean> {
-    fun fits(text: String, chevron: Boolean) = bars.all { TopBarGeometry.width(pad, it.titleDp, labelDp(text), it.actions, chevron) + TopBarGeometry.SPARE <= availableDp }
+internal fun pillFor(format: BattleFormat, regulation: String?, pad: Float, availableDp: Float, bars: List<TopBarSpec>, large: Boolean = false, labelDp: (String) -> Float): Pair<String, Boolean> {
+    fun fits(text: String, chevron: Boolean) = bars.all { TopBarGeometry.width(pad, it.titleDp, labelDp(text), it.actions, chevron, large) + TopBarGeometry.SPARE <= availableDp }
     val text = fitPillText(format, regulation) { fits(it, true) }
     return text to fits(text, true)
 }
@@ -1158,13 +1159,14 @@ private fun MainTopBar(
     var setupOpen by rememberSaveable { mutableStateOf(false) }
     fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
     val pad = screenPadding()
+    val large = isLargeText()
     BoxWithConstraints {
         // One answer for all tabs, from the tightest bar: the narrow window shortens the pill, then drops its chevron.
         // Measured once per titles, text size and width, not on every recomposition of the bar.
         val backTab = barTab.takeIf { onBack != null }
         val bars = remember(foldTitles, backTab, type, density, measurer) { topBarSpecs(foldTitles, backTab) { textWidth(it, type.title).value } }
-        val (pillText, chevron) = remember(format, regulation, pad, maxWidth, bars, type, density, measurer) {
-            pillFor(format, regulation, pad.value, maxWidth.value, bars) { textWidth(it, type.label).value }
+        val (pillText, chevron) = remember(format, regulation, pad, maxWidth, bars, large, type, density, measurer) {
+            pillFor(format, regulation, pad.value, maxWidth.value, bars, large) { textWidth(it, type.label).value }
         }
         val drawn = barActions(barTab, help = help != null, pushed = onBack != null) // what this bar draws: the one list the width model counts
         PixelTopAppBar(

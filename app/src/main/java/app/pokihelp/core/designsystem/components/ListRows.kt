@@ -53,7 +53,7 @@ fun ChangeNumber(text: String, up: Boolean?, modifier: Modifier = Modifier, styl
     }
 }
 
-/** Places moved in a ranking, under the rank or the sprite: a 10x6 triangle and the number. Decorative: the row says it. */
+/** Places moved in a ranking, under the rank or the sprite: a 10x6 triangle and the number, as the Usage board has it (the component sheet's is smaller). Decorative: the row says it. */
 @Composable
 fun RankMove(places: Int, modifier: Modifier = Modifier) {
     if (places == 0) return

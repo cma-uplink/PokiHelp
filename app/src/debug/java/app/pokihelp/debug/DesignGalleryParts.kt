@@ -85,7 +85,7 @@ private fun Buttons() = Stack {
         PixelButton("Try again", {}, style = style, size = PixelButtonSize.Compact)
         PixelButton("Try again", {}, style = style, size = PixelButtonSize.Compact, pressed = true)
         PixelButton("Try again", {}, style = style, size = PixelButtonSize.Compact, enabled = false)
-        PixelButton("Try again", {}, style = style, size = PixelButtonSize.Compact, loading = true, shorter = listOf("Try"))
+        PixelButton("Try", {}, style = style, size = PixelButtonSize.Compact, loading = true)
     }
     Note("Small: normal, pressed, disabled, loading")
 }
@@ -287,7 +287,7 @@ private fun Rows() = Stack {
         RankedPokemonRow(6, "Mega Charizard Y", listOf("Fire", "Flying"), null, "", {}, caption = "Charizardite Y 100%", rankMove = { RankMove(-1) }) { Text("21.3%", style = t.numberDense) }
     }
     Column {
-        Row { SectionLabel("Move row", Modifier.weight(1f)); MoveListHeader(Modifier.width(IntrinsicSize.Max), columns = 2, used = true) }
+        SectionLabel("Move row") { MoveListHeader(Modifier.width(IntrinsicSize.Max), columns = 2, used = true) }
         MoveRow("Fake Out", "Normal", "Physical", 40, 100, 10, columns = 2, caption = "First turn out only", used = "98%")
         PixelDivider()
         MoveRow("Parting Shot", "Dark", "Status", 0, 100, 20, columns = 2, caption = "Lowers foe’s Atk and Sp. Atk", used = "84%")

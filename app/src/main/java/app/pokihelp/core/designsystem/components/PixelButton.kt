@@ -108,7 +108,8 @@ private val ICON_GAP = 8.dp
  * "Change" button). Without a fit the label wraps at spaces. Disabled is a neutral tile (see [buttonColors]); with
  * [disabledReason] the reason shows as a caption under it and is spoken after the label.
  * [loading]: three dots take the icon's place, the width stays what it was and taps do nothing; a button without an icon shows them
- * before its label, or before the first of [shorter] that leaves room for them ("Try again" becomes dots and "Try"), else instead of it.
+ * before its label, or before the first of [shorter] that leaves room for them ("Try again" becomes dots and "Try"). It grows only when
+ * no wording leaves room, and shows the dots alone when it cannot grow.
  */
 @Composable
 fun PixelButton(
@@ -188,7 +189,7 @@ fun PixelButton(
     }
 }
 
-/** A loading button without an icon: as wide as its [rest] face, showing the first of [withLabel] that fits the room it has, else [dots] alone. */
+/** A loading button without an icon: as wide as its [rest] face, showing the first of [withLabel] that fits it. When none does it takes the width the last one needs, and only without that room shows [dots] alone. */
 @Composable
 private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Composable () -> Unit, withLabel: List<@Composable () -> Unit>, dots: @Composable () -> Unit) = Layout(
     listOf({ Box(Modifier.clearAndSetSemantics {}) { rest() } }, { withLabel.forEach { w -> Box { w() } } }, { Box(contentAlignment = Alignment.Center) { dots() } }), modifier,
@@ -196,9 +197,12 @@ private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Co
     val loose = k.copy(minWidth = 0, minHeight = 0)
     val r = restM.first().measure(loose)
     // A tile whose width is given has all of it for the dots and the words; any other keeps the width it had.
-    val room = if (widthGiven() && k.hasBoundedWidth) k.maxWidth else r.width
+    val need = labelM.last().maxIntrinsicWidth(loose.maxHeight)
     // A tight tile lets the words use half of its side padding before they go.
-    val most = if (widthGiven()) room + 2 * Spacing.sm.roundToPx() else room
+    val spare = 2 * Spacing.sm.roundToPx()
+    val tight = need > k.maxWidth && need <= k.maxWidth + spare
+    val room = if (k.hasBoundedWidth && (widthGiven() || tight)) k.maxWidth else if (need <= k.maxWidth) maxOf(r.width, need) else r.width
+    val most = if (widthGiven() || tight) room + spare else room
     val fits = labelM.firstOrNull { it.maxIntrinsicWidth(loose.maxHeight) <= most }
     val shown = (fits ?: dotsM.first()).measure(loose.copy(maxWidth = most))
     layout(room, maxOf(r.height, shown.height)) { shown.placeRelative((room - shown.width) / 2, (maxOf(r.height, shown.height) - shown.height) / 2) }
@@ -240,7 +244,7 @@ fun PixelIconButton(
         ) {
             if (selected) Box(Modifier.size(40.dp).background(pick.fill, PixelShapes.c4)) { SelectedNotch(pick.notch) }
             val ink = if (selected) pick.content else LocalContentColor.current
-            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else Dense.glyphButton, ink) }
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else Dense.glyphButton, ink, onTile = selected) }
         }
         return
     }
@@ -258,17 +262,19 @@ fun PixelIconButton(
     }
 }
 
-/** The bar glyphs the design draws at a size of their own, and that height in a 24dp box: Back 18, Search 22, Close 20, "?" 22. */
+/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22; at most [ON_TILE] on an ink tile. */
 private val BAR_GLYPHS: List<Triple<ImageVector, Glyph, Dp>> by lazy {
     listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp))
 }
 
+private val ON_TILE = 20.dp
+
 /** The glyph of an icon button, in a [box] of 24dp: the design's exact size where it has one ([BAR_GLYPHS]), else the icon's own. Decorative. */
 @Composable
-internal fun BarGlyph(icon: ImageVector, box: Dp = Dense.glyphButton, tint: Color = LocalContentColor.current) {
+internal fun BarGlyph(icon: ImageVector, box: Dp = Dense.glyphButton, tint: Color = LocalContentColor.current, onTile: Boolean = false) {
     val drawn = BAR_GLYPHS.firstOrNull { it.first === icon }
     if (drawn == null) PixelIcon(icon, null, size = box, tint = tint)
-    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, drawn.third * (box / Dense.glyphButton), tint = tint) }
+    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else drawn.third, tint = tint) }
 }
 
 /** A disabled bar glyph (Undo with nothing to undo). */

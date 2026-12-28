@@ -203,7 +203,7 @@ internal fun PickRow(
     val body: @Composable () -> Unit = {
         Row(
             // [spoken]: the row reads as that one sentence, so its texts stay out of TalkBack.
-            Modifier.fillMaxWidth().heightIn(min = minHeight).then(if (spoken != null) Modifier.clearAndSetSemantics {} else Modifier).padding(start = if (selected) 8.dp else 0.dp, end = if (selected) 8.dp else 0.dp, top = 7.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = minHeight).then(if (spoken != null) Modifier.clearAndSetSemantics {} else Modifier).padding(start = if (selected) 8.dp else 0.dp, end = if (!selected) 0.dp else if (trailing != null) 20.dp else 8.dp, top = 7.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()

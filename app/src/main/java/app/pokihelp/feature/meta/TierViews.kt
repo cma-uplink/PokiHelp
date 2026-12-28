@@ -97,7 +97,7 @@ private fun TierTile(row: UsageRow, data: GameData, megaTypes: Map<String, List<
                 if (item != null) ItemArt(item, megaTypes[item], 16.dp, Modifier.align(Alignment.BottomEnd), overhang = true)
             }
             if (names) FitText(row.name, MaterialTheme.pokiType.caption.copy(textAlign = TextAlign.Center), Modifier.fillMaxWidth())
-            shownArrow(row)?.let { RankArrowText(it) }
+            shownArrow(row)?.let { RankArrowText(it, Modifier.padding(top = 4.dp)) } // clear of the item, which hangs 4dp under the sprite
         }
     }
 }

@@ -44,6 +44,7 @@ import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.selectFeedback
 import app.pokihelp.core.designsystem.snapPx
 import app.pokihelp.core.designsystem.tabLabel
+import kotlin.math.roundToInt
 
 /** The mark under the chosen tab. */
 private val TAB_MARK = 3.dp
@@ -143,5 +144,7 @@ private fun PixelTab(shown: String, spoken: String, style: TextStyle, on: Boolea
 
 private fun Modifier.tabMark(color: Color): Modifier = drawBehind {
     val h = TAB_MARK.snapPx(density)
-    drawRect(color, Offset(0f, size.height - h), Size(size.width, h))
+    // The mark belongs to the 48dp of the words: in the taller row of large text it stands above the rule.
+    val up = ((size.height - 48.dp.toPx()) / 2).roundToInt().coerceAtLeast(0)
+    drawRect(color, Offset(0f, size.height - h - up), Size(size.width, h))
 }
