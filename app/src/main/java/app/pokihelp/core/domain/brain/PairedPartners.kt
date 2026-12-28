@@ -90,7 +90,7 @@ fun usualSlot(brain: DefaultTeamBrain, speciesId: String, team: List<TeamSlot>, 
     val stones = brain.megaStones
     val ownStones = megas.mapNotNullTo(HashSet()) { it.megaItem }
     val item = usage.items.map { it.first.id }.firstOrNull { it !in held && (it !in stones || it in ownStones && !otherMega) }
-    return TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null })
+    return repairSet(data, TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, usage.items.map { it.first.id }))
 }
 
 /**
@@ -141,11 +141,11 @@ fun archetypeOf(data: app.pokihelp.core.data.GameData, slots: List<TeamSlot>): A
 
 /**
  * [next] (a rebuilt set for [was]'s Pokémon) with its nature and Stat Points put back when they cross no benchmark ([benchmarks]):
- * a point that changes nothing in battle is noise (owner 2026-12-26). A set with no Stat Points yet keeps the new ones.
+ * a point that changes nothing in battle is noise (owner 2026-12-26), unless the old ones make no sense for the new moves ([setProblems]). A set with no Stat Points yet keeps the new ones.
  */
 internal fun quiet(brain: TeamBrain, was: TeamSlot, next: TeamSlot, trickRoom: Boolean): TeamSlot {
     val b = brain as? DefaultTeamBrain ?: return next
     if (was.speciesId != next.speciesId || was.sp.total == 0 || (was.nature == next.nature && was.sp == next.sp)) return next
     val back = next.copy(nature = was.nature, sp = was.sp)
-    return if (benchmarks(b, back, next, trickRoom).isEmpty()) back else next
+    return if (setProblems(b.data, back).isEmpty() && benchmarks(b, back, next, trickRoom).isEmpty()) back else next
 }

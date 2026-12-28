@@ -146,12 +146,13 @@ fun improveTeam(
     val sources = HashMap<TeamSlot, String>()
 
     /**
-     * The team rules plus Improve's own (owner 2026-12-26 hard rules): the Mega stays a Mega (another Mega only, for
+     * The team rules, no set that makes no sense ([noNewProblem]), plus Improve's own (owner 2026-12-26 hard rules): the Mega stays a Mega (another Mega only, for
      * [MEGA_TRADE_MIN]), the plan stays, every job stays on the team ([jobBreak]: no only setter, Fake Out or screens taken away,
      * attacker for attacker, no fast Pokémon into Trick Room), at most [MAX_MEMBER_SWAPS] new members.
      */
     fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true): Boolean {
         if (improveClash(data, next, start) != null) return false
+        if (next.indices.any { !noNewProblem(data, start[it], next[it]) }) return false
         if (megaAt != null && battleSpecies(data, next[megaAt])?.isMega != true) return false
         if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > MAX_MEMBER_SWAPS) return false
         // The plan stays the plan (2026-12-26): a balance team is not made a Tailwind team either.
@@ -324,7 +325,7 @@ fun improveTeam(
         val status = memberFacts(data, slot)?.status.orEmpty().isNotEmpty()
         val item = b?.builds?.usageOf(slot)?.items.orEmpty().map { it.first.id }.firstOrNull { id ->
             val stone = data.species.filter { it.isMega && it.megaItem == id }
-            id != slot.item && id !in held && !(status && (id in CHOICE_ITEMS || id == "assaultvest")) &&
+            id != slot.item && id !in held && itemMakesSense(data, slot, id) && !(status && (id in CHOICE_ITEMS || id == "assaultvest")) &&
                 (stone.isEmpty() || stone.any { it.baseSpecies == slot.speciesId })
         } ?: return null
         val name = data.items.firstOrNull { it.id == item }?.name ?: item

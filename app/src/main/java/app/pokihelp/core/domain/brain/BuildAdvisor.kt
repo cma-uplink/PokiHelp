@@ -137,7 +137,11 @@ class BuildAdvisor(
         val (nature, natureReasons) = chooseNature(form, moves, attacks, roles, trMember, needs, usage)
         val (sp, spReasons, target) = chooseSp(form, nature, attacks, roles, trMember, needs, usage)
         val built = slot.copy(ability = ability, nature = nature, sp = sp, moves = List(4) { moves.getOrNull(it)?.id })
-        return Proposal(built, moves.map { Pick(it, 0.0, emptyList()) }, abilityReasons, natureReasons, spReasons, target)
+        // The set-sense check has the last word (SetSense.kt); a part it changes says why in place of its old reasons.
+        val sound = repairSet(data, built, SetContext(keepItem = true))
+        val natureLines = if (sound.nature == nature) natureReasons else listOf(Reason("nature", "${sound.nature.displayName}: matches the attacks it runs", 0.0, Tone.GOOD))
+        val spLines = if (sound.sp == sp) spReasons else listOf(Reason("sp:sense", "Stat Points go where its moves use them", 0.0, Tone.GOOD)) + spReasons.filter { it.key == "sp:speed" && sound.sp.spe == sp.spe }
+        return Proposal(sound, moves.map { Pick(it, 0.0, emptyList()) }, abilityReasons, natureLines, spLines, target?.takeIf { sound.sp.spe == sp.spe && (sound.nature.plus == Stat.SPE) == (nature.plus == Stat.SPE) })
     }
 
     /** A team that sets Trick Room: a teammate, or this slot ([roles] read from its moves). Slow teammates alone set nothing. */
@@ -539,7 +543,7 @@ class BuildAdvisor(
         val spec = attacks.count { it.category == "Special" }
         val mixed = phys >= 2 && spec >= 2
         val physical = if (phys != spec) phys > spec else b.atk >= b.spa
-        val bulky = roles.any { it in BULKY_ROLES }
+        val bulky = buildsBulk(roles, attacks)
         fun r(text: String, tone: Tone = Tone.GOOD) = Reason("nature", text, 0.0, tone)
         if (trMember) {
             val n = when {
@@ -600,7 +604,7 @@ class BuildAdvisor(
         val per = data.rules.maxSpPerStat
         val total = data.rules.maxSpTotal
         val b = form.baseStats
-        val bulky = roles.any { it in BULKY_ROLES }
+        val bulky = buildsBulk(roles, attacks)
         fun speedAt(sp: Int) = statsAt50(b, Stats(0, 0, 0, 0, 0, sp), nature, per).spe
         val reasons = mutableListOf<Reason>()
         var target: SpeedTarget? = null
@@ -684,7 +688,7 @@ class BuildAdvisor(
     private fun usageSpread(usage: SlotUsage?, roles: Set<SlotRole>, trMember: Boolean, attacks: List<Move>): Triple<Pair<Nature, Stats>, Reason, Int>? {
         if (usage == null) return null
         val tr = trMember || SlotRole.TRICK_ROOM_SETTER in roles
-        val bulky = roles.any { it in BULKY_ROLES }
+        val bulky = buildsBulk(roles, attacks)
         val phys = attacks.count(::usesAtk)
         val spec = attacks.count { it.category == "Special" }
         val main = when { phys > spec -> Stat.ATK; spec > phys -> Stat.SPA; else -> null }
@@ -942,6 +946,13 @@ private val NO_BUILD = BuildAdvice(emptyList(), emptyList(), null, emptyList(), 
 
 /** Roles that build for bulk: HP and a defence, no attack SP. */
 private val BULKY_ROLES = setOf(SlotRole.SUPPORT, SlotRole.TRICK_ROOM_SETTER, SlotRole.TAILWIND_SETTER, SlotRole.REDIRECT)
+
+/**
+ * A bulk build: a [BULKY_ROLES] job, unless the set has three attacks of its own. Setting Tailwind beside three attacks is an attacker's
+ * job, and an attacker needs its attack stat (owner 2026-12-27: a Careful, 0 Attack Salamence with Outrage, Dual Wingbeat, Rock Slide).
+ */
+private fun buildsBulk(roles: Set<SlotRole>, attacks: List<Move>): Boolean =
+    roles.any { it in BULKY_ROLES } && attacks.count { usesAtk(it) || it.category == "Special" } < 3
 
 /**
  * A proposed move replaces a filled place only when it beats the old move by this much, both scored against the slot's

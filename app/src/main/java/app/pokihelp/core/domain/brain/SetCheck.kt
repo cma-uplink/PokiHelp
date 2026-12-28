@@ -65,7 +65,7 @@ private fun flag(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, kind: SetFla
 private fun usageItem(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, ok: (String) -> Boolean): String? {
     val usage = b.builds.usageOf(team[i]) ?: return null
     val held = team.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNullTo(HashSet()) { it.item }
-    return usage.items.map { it.first.id }.firstOrNull { it !in held && it !in b.megaStones && ok(it) }
+    return usage.items.map { it.first.id }.firstOrNull { it !in held && it !in b.megaStones && itemMakesSense(b.data, team[i], it) && ok(it) }
 }
 
 /**

@@ -1,0 +1,126 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.CHAMPIONS_NATURES
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.BrainFixtures.data
+import app.pokihelp.core.domain.brain.BrainFixtures.mon
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The set-sense check and its repair (owner 2026-12-27): each rule, its exceptions, and that a repair changes as little as it can. */
+class SetSenseTest {
+    private val maxAtk = Stats(2, 32, 0, 0, 0, 32)
+    private val maxSpa = Stats(2, 0, 0, 32, 0, 32)
+    private val bulk = Stats(32, 0, 32, 0, 2, 0)
+
+    private fun fine(s: TeamSlot) { assertEquals(emptyList<String>(), setProblems(data, s)); assertSame("nothing to repair", s, repairSet(data, s)) }
+
+    /** [s] has a problem with [words] in it; the repaired set has none, keeps its moves and total, and repairs to itself. */
+    private fun mended(s: TeamSlot, words: String, context: SetContext = SetContext()): TeamSlot {
+        val problems = setProblems(data, s, context.plan)
+        assertTrue("$problems", problems.any { words in it })
+        val r = repairSet(data, s, context)
+        assertEquals("$r", emptyList<String>(), setProblems(data, r, context.plan))
+        assertEquals(s.moves, r.moves); assertEquals(s.ability, r.ability); assertEquals(s.sp.total, r.sp.total)
+        assertTrue("$r", Stat.entries.all { r.sp[it] in 0..data.rules.maxSpPerStat } && r.nature in CHAMPIONS_NATURES)
+        assertSame(r, repairSet(data, r, context))
+        return r
+    }
+
+    @Test fun theOwnersSalamence() {
+        val r = mended(mon("salamence", "outrage", "dualwingbeat", "rockslide", "tailwind", nature = Nature.CAREFUL, sp = Stats(32, 0, 0, 0, 15, 19)), "No Stat Points in Attack")
+        assertEquals(Nature.ADAMANT, r.nature)
+        assertEquals("its Speed stays", Stats(15, 32, 0, 0, 0, 19), r.sp)
+    }
+
+    @Test fun pointsAndNatureInAStatNoAttackUses() {
+        val r = mended(mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect", nature = Nature.MODEST, sp = maxSpa), "Sp. Atk with no special attack")
+        assertEquals(Nature.ADAMANT, r.nature); assertEquals(maxAtk, r.sp)
+        val g = mended(mon("gengar", "shadowball", "sludgebomb", "protect", "willowisp", nature = Nature.JOLLY, sp = maxAtk), "Attack with no physical attack")
+        assertEquals("+Speed stays", Nature.TIMID, g.nature); assertEquals(maxSpa, g.sp)
+        // A support's wasted points go to bulk, never to Speed.
+        val f = mended(mon("farigiraf", "trickroom", "helpinghand", "psychic", "protect", nature = Nature.CALM, sp = Stats(20, 32, 0, 0, 14, 0)), "Attack with no physical attack")
+        assertEquals(Stats(32, 0, 0, 0, 32, 0).total + 2, f.sp.total); assertEquals(0, f.sp.spe); assertEquals(Nature.CALM, f.nature)
+    }
+
+    @Test fun aNatureThatLowersTheAttacks() {
+        assertEquals(Nature.ADAMANT, mended(mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect", nature = Nature.MODEST, sp = maxAtk), "lowers Attack").nature)
+        assertEquals(Nature.TIMID, mended(mon("gengar", "shadowball", "sludgebomb", "protect", "icywind", nature = Nature.JOLLY, sp = maxSpa), "lowers Sp. Atk").nature)
+        // Chip on the way out is no reason: Modest with U-turn is what players run.
+        fine(mon("gholdengo", "makeitrain", "shadowball", "uturn", "protect", nature = Nature.MODEST, sp = maxSpa))
+    }
+
+    @Test fun bodyPressAndFoulPlay() {
+        // Body Press uses Defense: +Def, −Atk and no Attack points suit it; −Def does not, and Attack points do nothing for it.
+        fine(mon("archaludon", "bodypress", "protect", "stealthrock", nature = Nature.BOLD, sp = bulk))
+        assertTrue(setProblems(data, mon("archaludon", "bodypress", "protect", nature = Nature.HASTY, sp = bulk)).any { "lowers Defense" in it })
+        val press = mended(mon("archaludon", "bodypress", "protect", nature = Nature.ADAMANT, sp = Stats(32, 32, 0, 0, 2, 0)), "Attack with no physical attack")
+        assertEquals(0, press.sp.atk)
+        // Foul Play uses the foe's Attack.
+        fine(mon("grimmsnarl", "foulplay", "reflect", "lightscreen", "taunt", nature = Nature.BOLD, sp = bulk))
+        assertEquals(0, mended(mon("grimmsnarl", "foulplay", "reflect", "taunt", nature = Nature.ADAMANT, sp = maxAtk), "Attack with no physical attack").sp.atk)
+    }
+
+    @Test fun specialMovesThatHitDefenseAreSpecial() {
+        fine(mon("hatterene", "psyshock", "dazzlinggleam", "protect", nature = Nature.MODEST, sp = maxSpa))
+    }
+
+    @Test fun aSupportMayStayAtZero() {
+        fine(mon("incineroar", "fakeout", "flareblitz", "knockoff", "partingshot", nature = Nature.CAREFUL, sp = Stats(32, 0, 14, 0, 20, 0)))
+        fine(mon("whimsicott", "tailwind", "moonblast", "encore", "protect", nature = Nature.TIMID, sp = Stats(32, 0, 2, 0, 0, 32)))
+        fine(TeamSlot("garchomp")) // an empty set is unfinished, not senseless
+        fine(mon("garchomp", "earthquake", "dragonclaw", "rockslide"))
+    }
+
+    @Test fun trickRoomSetsStaySlow() {
+        fine(mon("farigiraf", "trickroom", "psychic", "hypervoice", "protect", nature = Nature.QUIET, sp = Stats(32, 0, 2, 32, 0, 0)))
+        val careful = mended(mon("camerupt", "eruption", "heatwave", "earthpower", "trickroom", item = "cameruptite", nature = Nature.BRAVE, sp = Stats(32, 32, 2, 0, 0, 0)), "Attack with no physical attack")
+        assertEquals(Nature.QUIET, careful.nature); assertEquals(Stats(32, 0, 2, 32, 0, 0), careful.sp); assertEquals("the stone stays", "cameruptite", careful.item)
+        val fast = mended(mon("farigiraf", "trickroom", "psychic", "hypervoice", "protect", nature = Nature.TIMID, sp = Stats(32, 0, 2, 32, 0, 0)), "raises Speed with no Speed Stat Points")
+        assertEquals(Nature.QUIET, fast.nature); assertEquals(0, fast.sp.spe)
+    }
+
+    @Test fun aRoleAskedForBulkKeepsZeroAttack() {
+        val s = mon("camerupt", "eruption", "heatwave", "earthpower", "protect", nature = Nature.CALM, sp = Stats(32, 0, 4, 0, 30, 0))
+        assertEquals(emptyList<String>(), setProblems(data, s, bulkRole = true))
+        assertSame(s, repairSet(data, s, SetContext(bulkRole = true)))
+        val wasted = s.copy(nature = Nature.ADAMANT, sp = Stats(32, 30, 4, 0, 0, 0))
+        val r = repairSet(data, wasted, SetContext(bulkRole = true))
+        assertEquals(0, r.sp.atk); assertEquals(0, r.sp.spa); assertEquals(emptyList<String>(), setProblems(data, r, bulkRole = true))
+    }
+
+    @Test fun minimumSpeedInTailwind() {
+        val slow = mon("salamence", "outrage", "dualwingbeat", "rockslide", "tailwind", nature = Nature.BRAVE, sp = maxAtk)
+        assertEquals(Nature.ADAMANT, mended(slow, "lowers Speed on a Tailwind attacker").nature)
+        // On its own a Brave Garchomp is fine; on a Tailwind team it is not, and beside a Trick Room setter it is again.
+        val chomp = mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect", nature = Nature.BRAVE, sp = Stats(32, 32, 2, 0, 0, 0))
+        fine(chomp)
+        mended(chomp, "lowers Speed", SetContext(SpeedPlan.TAILWIND))
+        assertEquals(emptyList<String>(), setProblems(data, chomp, SpeedPlan.TRICK_ROOM))
+        assertEquals(emptyList<String>(), setProblems(data, chomp, SpeedPlan.DUAL))
+    }
+
+    @Test fun itemsThatFightTheMoves() {
+        val chomp = mon("garchomp", "earthquake", "dragonclaw", "rockslide", "stompingtantrum", nature = Nature.JOLLY, sp = maxAtk)
+        assertEquals("choiceband", mended(chomp.copy(item = "choicespecs"), "no special attack").item)
+        // Item Clause: the band is taken, so what players run comes next, then a plain item.
+        assertEquals("lifeorb", mended(chomp.copy(item = "choicespecs"), "no special attack", SetContext(taken = setOf("choiceband"), usual = listOf("choiceband", "lifeorb"))).item)
+        assertEquals("leftovers", mended(chomp.copy(item = "choicespecs"), "no special attack", SetContext(taken = setOf("choiceband", "sitrusberry"))).item)
+        assertEquals("choicespecs", mended(mon("gengar", "shadowball", "sludgebomb", "dazzlinggleam", "icywind", item = "choiceband", nature = Nature.TIMID, sp = maxSpa), "no physical attack").item)
+        val vest = mended(mon("rillaboom", "fakeout", "woodhammer", "grassyglide", "protect", item = "assaultvest", nature = Nature.ADAMANT, sp = Stats(32, 32, 0, 0, 2, 0)), "blocks Protect")
+        assertNotNull(vest.item)
+        fine(mon("rillaboom", "fakeout", "woodhammer", "grassyglide", "uturn", item = "assaultvest", nature = Nature.ADAMANT, sp = Stats(32, 32, 0, 0, 2, 0)))
+        mended(mon("sinistcha", "ragepowder", "strengthsap", "trickroom", "protect", item = "lifeorb", nature = Nature.BOLD, sp = bulk), "with no attacks")
+        mended(mon("sinistcha", "ragepowder", "strengthsap", "trickroom", "protect", item = "expertbelt", nature = Nature.BOLD, sp = bulk), "with no attacks")
+        mended(mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect", item = "choicescarf", nature = Nature.JOLLY, sp = maxAtk), "locks it into Protect")
+        // An item the engine may not touch stays.
+        val own = chomp.copy(item = "choicespecs")
+        assertEquals("choicespecs", repairSet(data, own, SetContext(keepItem = true)).item)
+    }
+}

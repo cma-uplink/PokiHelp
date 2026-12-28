@@ -4,13 +4,16 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.domain.CHAMPIONS_NATURES
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.SetContext
 import app.pokihelp.core.domain.brain.WEATHER_SPEED
 import app.pokihelp.core.domain.brain.duelOrder
 import app.pokihelp.core.domain.brain.hitChance
+import app.pokihelp.core.domain.brain.repairSet
 import app.pokihelp.core.domain.damage.CHOICE_ITEMS
 import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
@@ -674,11 +677,18 @@ private fun optimizeCore(
         // Never worse than now on the role's own count (Support only when the current spread is a support one).
         val nowOk = role != SpreadRole.SUPPORT || primary == null || me0.sp[primary] == 0
         if (nowOk && nowItem in items && cmpKeys(key(role, nowScore), key(role, c.score)) > 0) c = nowCand
+        // The spread must suit the moves (SetSense.kt); a role that is bulk by name may leave the attacking stat at 0.
+        val set = TeamSlot(me0.speciesId, me0.ability, c.item, c.nature, c.sp, List(4) { s.moves.getOrNull(it) })
+        val sound = repairSet(data, set, SetContext(keepItem = true, bulkRole = role in BULK_ROLES))
+        if (sound != set) c = Cand(sound.nature, sound.sp, c.item, score(sound.nature, sound.sp, c.item))
         plans[role] = plan(role, c)
     }
     progress(1f)
     return MetaOptimum(plans, plan(SpreadRole.BALANCED, nowCand), s.speed, locked, notes, n)
 }
+
+/** Roles the user picks for bulk: they put nothing in attack by definition. */
+private val BULK_ROLES = setOf(SpreadRole.DEFENSIVE, SpreadRole.STALL, SpreadRole.SUPPORT)
 
 /** The species' moves, or its base form's for a Mega whose data lists none. */
 private fun Species.learnsetOrBase(data: GameData): Set<String> =

@@ -234,7 +234,9 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val noStone = team.indices.filterTo(HashSet()) { !team[it].m.isMega }
         val (assigned, assignedNotes) = brain.items.assign(slots, fixed + listOfNotNull(megaStone), noStone)
         val ball = ironBall(assigned, fixed.keys)
-        val withItems = ball?.let { i -> assigned.mapIndexed { j, s -> if (j == i) s.copy(item = IRON_BALL) else s } } ?: assigned
+        val balled = ball?.let { i -> assigned.mapIndexed { j, s -> if (j == i) s.copy(item = IRON_BALL) else s } } ?: assigned
+        // The last word on every set the app made (a saved build stays the user's): moves, nature, Stat Points and item agree.
+        val withItems = brain.sensibleTeam(balled, team.indices.filter { team[it].e.candidate.source != BuildSource.OWNED_BUILD }, readPlan = true)
         val itemNotes = if (ball == null) assignedNotes else assignedNotes - ball
         val finalMembers = withItems.map { brain.member(it)!! }
         val score = scorer.score(finalMembers)

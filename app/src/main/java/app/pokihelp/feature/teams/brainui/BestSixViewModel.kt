@@ -122,9 +122,11 @@ internal fun otherPicks(
     // The replaced member's job (its Trick Room, Tailwind, Fake Out…): when no ranked pick does it, the best ones that do are asked
     // for by role, so the slot can offer a same-job swap ([withSameJob]).
     val roles = jobRolesOf(data, slots[index])
-    val missing = roles.firstOrNull { r -> (fill0.owned + fill0.notOwned).none { s -> memberFacts(data, s.candidate.slot)?.roles?.contains(r) == true } }
-    val fill = missing?.let { r -> brain.fillGaps(open, r, SAME_JOB_PICKS, checkCancel) }?.let { e -> fill0.copy(owned = fill0.owned + e.owned, notOwned = fill0.notOwned + e.notOwned) } ?: fill0
+    // A ranked pick the Species Clause leaves out below (the replaced Pokémon itself) offers nothing.
     val nums = slots.mapNotNullTo(HashSet()) { s -> s.speciesId?.let(data.speciesById::get)?.num }
+    val offered = (fill0.owned + fill0.notOwned).filter { s -> data.speciesById[s.candidate.speciesId]?.num !in nums && s.candidate.speciesId !in exclude }
+    val missing = roles.firstOrNull { r -> offered.none { s -> memberFacts(data, s.candidate.slot)?.roles?.contains(r) == true } }
+    val fill = missing?.let { r -> brain.fillGaps(open, r, SAME_JOB_PICKS + 1, checkCancel) }?.let { e -> fill0.copy(owned = fill0.owned + e.owned, notOwned = fill0.notOwned + e.notOwned) } ?: fill0
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val held = open.mapNotNullTo(HashSet()) { it.item }
     val otherStone = held.any { it in stones }
