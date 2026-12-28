@@ -418,13 +418,13 @@ class GuidedBuild(val b: DefaultTeamBrain) {
                     val t = terrain(m)
                     val drawn = attacks.filter { h -> !h.spread && model.redirects(h.threat.member, h.attack, m, t) }.sortedByDescending { it.threat.weight }
                     val how = m.moves.firstOrNull { it.id in REDIRECT_MOVES }?.name ?: m.ability?.let { data.abilitiesById[it]?.name } ?: "redirection"
-                    val head = drawn.take(2).joinToString(" and ") { "${it.threat.member.name}'s ${it.attack.name}" }
+                    val head = drawn.take(2).joinToString(" and ") { "${it.threat.member.name}'s ${typedMoveName(it.threat.member.ability, it.attack)}" }
                     val taken = drawn.firstOrNull()?.let { h -> model.hit(h.threat.member, m, h.attack).let { if (it.immunity != null) "immune" else "takes ${it.top.toInt()}%" } }
                     val draw = Reason("guided:draw", "Draws $head away from ${anchor.name} with $how" + (taken?.let { " ($it)" } ?: ""), 0.0, Tone.GOOD)
                     val spread = attacks.filter { it.spread }.maxByOrNull { it.threat.weight }?.let { h ->
                         val wide = "wideguard" in m.moveIds
-                        Reason("guided:spread", if (wide) "Wide Guard stops spread hits like ${h.threat.member.name}'s ${h.attack.name}"
-                        else "Spread hits still land: ${h.threat.member.name}'s ${h.attack.name} can't be redirected", 0.0, if (wide) Tone.GOOD else Tone.WARN)
+                        Reason("guided:spread", if (wide) "Wide Guard stops spread hits like ${h.threat.member.name}'s ${typedMoveName(h.threat.member.ability, h.attack)}"
+                        else "Spread hits still land: ${h.threat.member.name}'s ${typedMoveName(h.threat.member.ability, h.attack)} can't be redirected", 0.0, if (wide) Tone.GOOD else Tone.WARN)
                     }
                     listOfNotNull(draw, spread, job)
                 }

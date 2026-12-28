@@ -41,7 +41,7 @@ fun guidedWeakLines(spots: List<WeakSpot>, topN: Int? = null): List<Reason> = sp
     val top = topN?.let { "the top $it" } ?: "the top"
     if (s.hits.isEmpty()) Reason("weak:${s.type}", "${s.type} ${times(s.multiplier)}: no foe in $top carries it", 0.0, Tone.INFO)
     else {
-        val shown = s.hits.take(2).joinToString(" · ") { "${it.threat.member.name} ${it.attack.name}: ${hitWords(it.hits, it.percent)}" }
+        val shown = s.hits.take(2).joinToString(" · ") { "${it.threat.member.name} ${typedMoveName(it.threat.member.ability, it.attack)}: ${hitWords(it.hits, it.percent)}" }
         val more = if (s.hits.size > 2) " +${s.hits.size - 2}" else ""
         val tone = if (s.hits.any { it.threatens }) Tone.BAD else Tone.WARN
         Reason("weak:${s.type}", "${s.type} ${times(s.multiplier)}: ${s.hits.size} of $top carry it · $shown$more", 0.0, tone)

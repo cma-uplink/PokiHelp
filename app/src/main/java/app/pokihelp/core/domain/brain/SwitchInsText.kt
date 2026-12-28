@@ -1,6 +1,7 @@
 package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Move
 import kotlin.math.roundToInt
 
 /*
@@ -24,8 +25,24 @@ private fun accNote(acc: Double): String = if (acc < 1.0) " (${(acc * 100).round
 fun immunityName(data: GameData, id: String): String =
     data.abilitiesById[id]?.name ?: data.itemsById[id]?.name ?: if (id == "fails") "it fails" else id
 
-/** "Garchomp's Earthquake". */
-fun switchAttackName(case: SwitchCase): String = "${case.threat.member.name}'s ${case.attack.name}"
+/** The abilities that change a move's type, as players say them. */
+private val TYPE_ABILITY_NAMES = mapOf(
+    "liquidvoice" to "Liquid Voice", "pixilate" to "Pixilate", "aerilate" to "Aerilate", "refrigerate" to "Refrigerate",
+    "galvanize" to "Galvanize", "dragonize" to "Dragonize", "normalize" to "Normalize",
+)
+
+/**
+ * [move] named for a Pokémon with [ability]: when the ability changes its type, the new type and the ability follow
+ * ("Hyper Voice (Water, Liquid Voice)", "Hyper Voice (Fairy, Pixilate)"); otherwise its name alone.
+ */
+fun typedMoveName(ability: String?, move: Move): String {
+    val type = AbilityEffects.typeAfterAbility(ability, move)
+    if (ability == null || type == move.type) return move.name
+    return "${move.name} ($type, ${TYPE_ABILITY_NAMES[ability] ?: ability.replaceFirstChar(Char::uppercaseChar)})"
+}
+
+/** "Garchomp's Earthquake"; "Primarina's Hyper Voice (Water, Liquid Voice)" when its ability changes the type. */
+fun switchAttackName(case: SwitchCase): String = "${case.threat.member.name}'s ${typedMoveName(case.threat.member.ability, case.attack)}"
 
 /**
  * One switch-in in a line: "Rotom-Wash immune (Levitate), then Dragon Claw 38%, beats it: OHKO with Hydro Pump",
@@ -45,7 +62,7 @@ fun pivotPhrase(data: GameData, p: Pivot): String = buildString {
             else -> append(", then ${f.move.name} ${switchPct(f.percent)}")
         }
     }
-    p.beats?.let { b -> b.uses?.let { append(", beats it: ${koWords(it)} with ${data.movesById[b.moveId]?.name ?: b.moveId}") } }
+    p.beats?.let { b -> b.uses?.let { append(", beats it: ${koWords(it)} with ${data.movesById[b.moveId]?.let { mv -> typedMoveName(p.member.ability, mv) } ?: b.moveId}") } }
 }
 
 /** "Wide Guard from Pelipper blocks it", "Rage Powder from Sinistcha draws it (takes 30%)", "Storm Drain on Tatsugiri draws it". */
@@ -108,7 +125,7 @@ private fun groupLine(data: GameData, cs: List<SwitchCase>): String {
 
 /** "Your Swampert's Earthquake: Talonflame immune (Flying) · Heatran immune once (Air Balloon) · Meganium takes 20%". */
 fun spreadSynergyLine(data: GameData, s: SpreadSynergy): String =
-    "Your ${s.user.name}'s ${s.move.name}: " + s.partners.sortedBy { if (it.immunity != null) 0 else 1 }.joinToString(" · ") { p ->
+    "Your ${s.user.name}'s ${typedMoveName(s.user.ability, s.move)}: " + s.partners.sortedBy { if (it.immunity != null) 0 else 1 }.joinToString(" · ") { p ->
         when {
             p.immunity != null && p.once -> "${p.member.name} immune once (${immunityName(data, p.immunity)})"
             p.immunity != null -> "${p.member.name} immune (${immunityName(data, p.immunity)})"
