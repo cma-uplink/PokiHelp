@@ -70,7 +70,7 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         val opp = b.opp.map { it.second }
         val pairs = brain.pairs
         if (pairs != null && opp.isNotEmpty()) {
-            val lead = pairs.bestLead(set.map { b.mine[it].second }, opp).first
+            val lead = pairs.bestLead(set.map { b.mine[it].second }, opp, b.trickRoom).first
             return set.filter { i -> lead.any { it === b.mine[i].second } }
         }
         fun worth(lead: List<Int>): Double {

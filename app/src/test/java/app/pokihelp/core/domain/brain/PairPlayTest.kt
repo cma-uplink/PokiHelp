@@ -50,7 +50,7 @@ class PairPlayTest {
         val planner = BattlePlanner(brain)
         for (t in teams.take(5)) for (o in teams.take(6)) {
             val plan = planner.bringFour(t.map { it.slot }, o.map { it.slot }) {}
-            for (p in listOf(plan) + plan.alternatives) assertEquals(ids(play.bestLead(p.bring.map { t[it] }, o).first).toSet(), ids(p.lead.map { t[it] }).toSet())
+            for (p in listOf(plan) + plan.alternatives) assertEquals(ids(play.bestLead(p.bring.map { t[it] }, o, speedPlan(t) == SpeedPlan.TRICK_ROOM).first).toSet(), ids(p.lead.map { t[it] }).toSet())
         }
         // Without top teams there are no likely leads to play: the best by jobs and duels, by the one [leadValue].
         val plain = BrainFixtures.brain(withMeta = false)
@@ -125,14 +125,30 @@ class PairPlayTest {
         assertEquals(brain.score(team), fresh.score(team))
     }
 
+    /** As a player leads: a Trick Room team with its setter, and never two Fake Out users. */
+    @Test fun leadsKeepThePlan() {
+        for (team in teams) {
+            val trickRoom = speedPlan(team) == SpeedPlan.TRICK_ROOM
+            for (m in play.read(team).matches) {
+                val names = m.lead.joinToString { it.name }
+                if (trickRoom) assertTrue(names, m.lead.any { Role.TRICK_ROOM in it.roles })
+                assertTrue(names, m.lead.count { Role.FAKE_OUT in it.roles } < 2)
+            }
+        }
+        assertTrue(teams.any { speedPlan(it) == SpeedPlan.TRICK_ROOM })
+        // Two Fake Out users alone still lead.
+        val two = teams.flatten().filter { Role.FAKE_OUT in it.roles }.distinctBy { it.id }.take(2)
+        assertEquals(1, leadPairs(two, false).size)
+    }
+
     /** Leads that can't catch the best are dropped early; that must never change the answer. */
     @Test fun droppingLeadsEarlyIsExact() {
         for (team in teams.take(6)) for (ref in refs) {
             val four = team.take(4)
             val theirs = play.likelyLeads(foes(ref))
-            val (lead, outcome) = play.bestLead(four, foes(ref))
+            val (lead, outcome) = play.bestLead(four, foes(ref), false)
             fun mean(p: List<Member>) = theirs.sumOf { shared.play(data, p, it).value } / theirs.size
-            assertEquals(combinations(four, 2).maxOf(::mean), outcome.value, 1e-9)
+            assertEquals(leadPairs(four, false).maxOf(::mean), outcome.value, 1e-9)
             assertEquals(outcome.value, mean(lead), 1e-9)
         }
     }
@@ -181,8 +197,9 @@ class PairPlayTest {
     }
 
     @Test fun rarelyBroughtMemberIsNamed() {
-        // Kingambit's team against the twelve, with Sinistcha in no best four.
-        val team = teams.first { t -> t.any { it.id == "sinistcha" } && t.any { it.id == "kingambit" } }
+        // A Trick Room team: Farigiraf sets it, so every four has it, and Rillaboom is in the best four against one top team.
+        val team = teams.first { t -> t.any { it.id == "rillaboom" } && t.any { it.id == "farigiraf" } }
+        assertEquals(SpeedPlan.TRICK_ROOM, speedPlan(team))
         val cells = team.map { proof.cellsOn(it, team, team.any { m -> Role.TRICK_ROOM in m.roles }) }
         val rates = play.bringRates(team)
         val rare = brain.scorer.score(team).parts.flatMap { it.reasons }.filter { it.key.startsWith("rare:") }
@@ -194,7 +211,7 @@ class PairPlayTest {
                     val losers = set.count { a -> ref.members.count { j -> cells[a][j] == 0.0 } >= (ref.members.size + 1) / 2 }
                     return maxOf(0.0, answers - 0.3 * losers / set.size)
                 }
-                val all = combinations(team.indices.toList(), 4)
+                val all = combinations(team.indices.toList(), 4).filter { four -> four.any { Role.TRICK_ROOM in team[it].roles } }
                 all.filter { i in it }.maxOf(::v) >= all.maxOf(::v) - 1e-6
             }
             assertEquals(m.name, n.toDouble() / refs.size, rates.getValue(m.id), 1e-9)
@@ -202,7 +219,7 @@ class PairPlayTest {
             assertEquals(m.name, n.toDouble() / refs.size < RARELY_BROUGHT, line != null)
             if (line != null) assertEquals("Rarely brought: ${m.name}, $n of ${refs.size} top teams", line.text)
         }
-        assertEquals(listOf("rare:sinistcha"), rare.map { it.key })
+        assertEquals(listOf("rare:rillaboom"), rare.map { it.key })
     }
 
     @Test fun equallyGoodFoursBringEveryoneInThem() {

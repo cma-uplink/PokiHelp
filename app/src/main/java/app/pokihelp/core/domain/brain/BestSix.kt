@@ -240,16 +240,16 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val c = team[i].e.candidate
             if (c.source != BuildSource.PROPOSED) c.slot
             else {
-                // A team-context build that adds or drops Trick Room or Tailwind changes the speed mode the six were picked for:
+                // A team-context build that adds or drops a job (Trick Room, Fake Out) changes what the six were picked for:
                 // it is kept only when the team scores at least as well with it, its fit counted ([teamFit]).
                 val built = brain.builds.propose(slotWithSpecies(TeamSlot(item = stone.takeIf { i == anchorAt }), team[i].m.species), members.filterIndexed { j, _ -> j != i }).slot
                 val m = brain.member(built)
                 val searched = c.slot.copy(item = stone.takeIf { i == anchorAt } ?: c.slot.item)
                 fun with(x: Member) = members.mapIndexed { j, o -> if (j == i) x else o }.let { scorer.rank(it) + BEST_SIX_FIT_WEIGHT * teamFit(it) }
-                val modeChanged = m != null && SPEED_MODE_ROLES.any { (it in team[i].m.roles) != (it in m.roles) }
+                val jobChanged = m != null && JOB_ROLES.any { (it in team[i].m.roles) != (it in m.roles) }
                 when {
                     m == null -> searched
-                    modeChanged && with(m) < with(team[i].m) - 1e-9 -> searched
+                    jobChanged && with(m) < with(team[i].m) - 1e-9 -> searched
                     else -> built.also { members[i] = m }
                 }
             }
@@ -424,8 +424,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
     }
 }
 
-/** Roles that set a Best 6's speed mode: a team-context build that adds or drops one must not cost the team score (step 6). */
-private val SPEED_MODE_ROLES = listOf(Role.TRICK_ROOM, Role.TAILWIND)
+/** The jobs a Best 6 is picked for: a team-context build that adds or drops one must not cost the team score (step 6). */
+private val JOB_ROLES = listOf(Role.TRICK_ROOM, Role.TAILWIND, Role.FAKE_OUT, Role.REDIRECTION)
 
 private const val TRICK_ROOM_MOVE = "trickroom"
 /** Species tried per Trick Room build kept: a build may still drop the move for better ones. */

@@ -134,12 +134,12 @@ class PairPlay(
     }
 
     /**
-     * The pair of [four] that does best against [foes]' likely leads, and how it does on average over them. Equal pairs go by
-     * [leadValue]. With no foes the pair with the best jobs, at an even outcome.
+     * The pair of [four] ([leadPairs]) that does best against [foes]' likely leads, and how it does on average over them. Equal pairs go
+     * by [leadValue]. With no foes the pair with the best jobs, at an even outcome. [trickRoom]: the whole team's plan is Trick Room.
      */
-    fun bestLead(four: List<Member>, foes: List<Member>): Pair<List<Member>, PairOutcome> {
+    fun bestLead(four: List<Member>, foes: List<Member>, trickRoom: Boolean): Pair<List<Member>, PairOutcome> {
         val theirs = likelyLeads(foes)
-        val pairs = combinations(four.sortedWith(BY_BUILD), minOf(LEAD_DOUBLES, four.size)).map { it to leadValue(it, foes, 0.0) }
+        val pairs = leadPairs(four.sortedWith(BY_BUILD), trickRoom).map { it to leadValue(it, foes, 0.0) }
             .sortedByDescending { it.second }.map { it.first }
         if (theirs.isEmpty() || pairs.isEmpty()) return pairs.firstOrNull().orEmpty() to EVEN
         // Every pair meets the likeliest lead; then the most promising goes on first, and one that can't catch it any more stops.
@@ -176,10 +176,11 @@ class PairPlay(
         val ms = team.sortedWith(BY_BUILD)
         val key = ms.map { it.slot }
         synchronized(readings) { readings[key] }?.let { return it }
+        val trickRoom = speedPlan(ms) == SpeedPlan.TRICK_ROOM
         val matches = if (ms.isEmpty()) emptyList() else fours(ms).mapIndexed { t, pick ->
             checkCancel()
             val four = pick.set.map { ms[it] }
-            val (lead, outcome) = bestLead(four, foeTeams[t])
+            val (lead, outcome) = bestLead(four, foeTeams[t], trickRoom)
             PairMatch(teams[t], four, lead, outcome)
         }
         val value = when { ms.isEmpty() -> 0.0; matches.isEmpty() -> EVEN.value; else -> matches.sumOf { it.outcome.value } / matches.size }

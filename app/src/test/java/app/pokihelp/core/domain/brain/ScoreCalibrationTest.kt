@@ -32,14 +32,17 @@ class ScoreCalibrationTest {
         }
     }
 
-    /** The user's Top N (owner 2026-12-27): the score must separate top teams from random ones at every list size the app offers. */
-    @Test fun topTeamsScoreClearlyHigherThanRandomUsageTeamsAtTop20() = calibrate(20)
+    /**
+     * The user's Top N (owner 2026-12-27): the score must separate top teams from random ones at every list size the app offers, and no
+     * worse than it did [before] Pair play.
+     */
+    @Test fun topTeamsScoreClearlyHigherThanRandomUsageTeamsAtTop20() = calibrate(20, before = 12.2)
 
-    @Test fun topTeamsScoreClearlyHigherThanRandomUsageTeamsAtTop10() = calibrate(10)
+    @Test fun topTeamsScoreClearlyHigherThanRandomUsageTeamsAtTop10() = calibrate(10, before = 10.7)
 
-    @Test fun topTeamsScoreClearlyHigherThanRandomUsageTeamsAtTop50() = calibrate(50)
+    @Test fun topTeamsScoreClearlyHigherThanRandomUsageTeamsAtTop50() = calibrate(50, before = 12.1)
 
-    private fun calibrate(n: Int) {
+    private fun calibrate(n: Int, before: Double) {
         val brain = MetaBrainFixture.brainAt(n)
         assertTrue("Top $n has ${brain.threats.size} threats", brain.threats.size == n)
         val t0 = System.nanoTime()
@@ -68,6 +71,7 @@ class ScoreCalibrationTest {
         println("switch loops: top ${"%.2f".format(loopsTop.average())} ${loopsTop.groupingBy { it }.eachCount().toSortedMap()} vs control ${"%.2f".format(loopsCtl.average())} ${loopsCtl.groupingBy { it }.eachCount().toSortedMap()}")
         assertTrue("need at least 10 top teams, got ${top.size}", top.size >= 10)
         assertTrue("Top $n: top ${"%.1f".format(topMean)} vs control ${"%.1f".format(ctlMean)}", topMean - ctlMean >= CALIBRATION_MARGIN)
+        assertTrue("Top $n: gap ${"%.2f".format(topMean - ctlMean)}, before Pair play $before", topMean - ctlMean >= before - GAP_SLACK)
         assertTrue("Top $n: most top teams grade A or better: $gradeA of ${top.size}", gradeA * 2 > top.size)
         assertTrue("Top $n: 27-0 team ${ladderScore.total} vs control ${"%.1f".format(ctlMean)}", ladderScore.total >= ctlMean + CALIBRATION_MARGIN / 2)
     }
@@ -75,5 +79,7 @@ class ScoreCalibrationTest {
     companion object {
         /** The top teams' mean must beat the control mean by this much: a whole grade band (B 65 to A 75 is 10 points). */
         const val CALIBRATION_MARGIN = 10.0
+        /** How far the gap may fall under the one measured before Pair play: room for a new library of teams, not for a weaker score. */
+        const val GAP_SLACK = 0.5
     }
 }

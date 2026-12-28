@@ -34,6 +34,8 @@ class ImproveSearchTest {
             return TeamScore(total, listOf(rest, fake, power), null, slots.count { it.speciesId != null })
         }
 
+        override fun estimate(slots: List<TeamSlot>) = score(slots)
+
         override fun fillGaps(slots: List<TeamSlot>, role: Role?, limit: Int, checkCancel: () -> Unit): GapFill {
             val target = slots.indexOfFirst { it.speciesId == null }
             val id = swaps[target] ?: return GapFill(emptyList(), emptyList(), 0)

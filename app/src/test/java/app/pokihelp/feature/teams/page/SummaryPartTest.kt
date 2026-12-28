@@ -156,7 +156,7 @@ class SummaryPartTest {
 
     @Test fun theGradeFailingLeavesTheRest() {
         assertEquals(brain.score(handTeam), summaryPart(pageInput(brain = brain)) {}.score)
-        val broken = object : TeamBrain by brain { override fun score(slots: List<TeamSlot>): TeamScore = error("engine bug") }
+        val broken = object : TeamBrain by brain { override fun score(slots: List<TeamSlot>, checkCancel: () -> Unit): TeamScore = error("engine bug") }
         val part = summaryPart(pageInput(brain = broken)) {}
         assertNull(part.score)
         assertEquals(13, part.jobs.size)

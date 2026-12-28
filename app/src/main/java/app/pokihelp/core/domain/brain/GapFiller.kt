@@ -44,6 +44,8 @@ class GapFiller(private val brain: DefaultTeamBrain) {
         val beforeFast = if (deep) brain.scorer.rank(brain.membersOf(slots)) else before.total
         val plan = pickPlan(others)
         fun fit(m: Member) = pickFit(data, others, m, plan)
+        // A pick that clashes with the plan (too fast for Trick Room) goes below every one that fits, whatever it gains.
+        fun PickFit.order() = if (clashes) rank - CLASH_COST else rank
         val heldBy = othersSlots.mapNotNull { it.item }.toSet()
         // Item Clause: no Iron Ball pick when a teammate holds one.
         val ballOpen = (plan == SpeedPlan.TRICK_ROOM || plan == SpeedPlan.DUAL) && IRON_BALL in data.itemsById && IRON_BALL !in heldBy
@@ -106,14 +108,22 @@ class GapFiller(private val brain: DefaultTeamBrain) {
                     if (brain.member(own)?.let(keep) == true) slot = own
                 }
                 if (slot.item == null || slot.item in heldBy) slot = withBestItem(slot, others, needs, heldBy, otherMega, keep)
-                fun value(m: Member) = brain.scorer.rank(others + m) - beforeFast + fit(m).rank
+                fun value(m: Member) = brain.scorer.rank(others + m) - beforeFast + fit(m).order()
                 val m = brain.member(slot)!!
-                val ball = if (!deep || !ballFits(m)) null else brain.member(slot.copy(item = IRON_BALL))
-                Built(e, slot, ballOnly, if (!deep) 0.0 else maxOf(if (ballOnly) Double.NEGATIVE_INFINITY else value(m), ball?.let(::value) ?: Double.NEGATIVE_INFINITY))
+                if (!deep) return@map Built(e, slot, ballOnly, 0.0)
+                // [ironBallPick]'s own limits: a ball it would turn down must not carry a pick too fast without it into the list.
+                val ball = if (!ballFits(m)) null else brain.member(slot.copy(item = IRON_BALL))
+                    ?.takeIf { keep(it) && it.speed <= ballLine && brain.scorer.rank(others + it) >= brain.scorer.rank(others + m) - IRON_BALL_GRADE_SLACK }
+                Built(e, slot, ballOnly, maxOf(if (ballOnly) Double.NEGATIVE_INFINITY else value(m), ball?.let(::value) ?: Double.NEGATIVE_INFINITY))
             }
-            val finalists = if (!deep) built else built.sortedByDescending { it.value }.take(maxOf(limit, DEEP_PICKS / 2))
-            return finalists.mapNotNull { x ->
+            fun clashes(s: Suggestion) = brain.member(s.candidate.slot)?.let { fit(it).clashes } == true
+            val out = ArrayList<Pair<Suggestion, Double>>()
+            val enough = maxOf(limit, DEEP_PICKS / 2)
+            for (x in if (deep) built.sortedByDescending { it.value } else built) {
                 checkCancel()
+                // Enough picks that fit; or enough in all, with only clashing ones left. One listed for a ball the full score turned down
+                // is not counted, so the next that fits is scored in its place.
+                if (deep && (out.count { !clashes(it.first) } >= enough || out.size >= enough && x.value < -CLASH_COST / 2)) break
                 val (e, slot, ballOnly) = Triple(x.e, x.slot, x.ballOnly)
                 val c = e.candidate
                 val m = brain.member(slot)!!
@@ -121,12 +131,13 @@ class GapFiller(private val brain: DefaultTeamBrain) {
                 val f = fit(m)
                 val plain = Suggestion(c.copy(slot = slot), after.total - before.total, withFit(reasonsFor(before, after, e.notes, m), f)) to f.rank
                 val ball = if (ballFits(m)) ironBallPick(e, slot, after.total) else null
-                when {
+                out += when {
                     ball != null && ball.first.gain + ball.second > plain.first.gain + plain.second + 1e-9 -> ball
-                    ballOnly -> null // past the shortlist, it joins only with the ball
+                    ballOnly -> continue // past the shortlist, it joins only with the ball
                     else -> plain
                 }
-            }.sortedWith(compareBy({ -(it.first.gain + it.second) }, { it.first.candidate.speciesId })).map { it.first }.ballsOnMerit().take(limit)
+            }
+            return out.sortedWith(compareBy({ deep && clashes(it.first) }, { -(it.first.gain + it.second) }, { it.first.candidate.speciesId })).map { it.first }.ballsOnMerit().take(limit)
         }
 
         val (extraOwned, extraOther) = extra.partition { it.candidate.owned }
@@ -188,6 +199,9 @@ class GapFiller(private val brain: DefaultTeamBrain) {
 
 /** Picks scored in full per [GapFiller.rank], half of them owned and half not (more when more are asked for). */
 const val DEEP_PICKS = 12
+
+/** More than any gain and fit together: puts a clashing pick below the rest. */
+private const val CLASH_COST = 100.0
 
 /** Fast picks past a shortlist that also get an Iron Ball try (see [GapFiller.rank]). */
 const val IRON_BALL_TRIES = 5

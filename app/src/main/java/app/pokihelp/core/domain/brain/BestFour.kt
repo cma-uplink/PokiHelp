@@ -22,6 +22,16 @@ internal fun bringSets(ms: List<Member>, size: Int, order: List<Int> = ms.indice
     return all.filter { set -> set.any { Role.TRICK_ROOM in ms[it].roles } }
 }
 
+/**
+ * The pairs of [four] that could lead: never two Fake Out users (both want the same first turn), and on a Trick Room team ([trickRoom])
+ * always a setter. A rule that would leave no pair is dropped.
+ */
+internal fun leadPairs(four: List<Member>, trickRoom: Boolean): List<List<Member>> {
+    val all = combinations(four, minOf(LEAD_DOUBLES, four.size))
+    val one = all.filter { p -> p.count { Role.FAKE_OUT in it.roles } < 2 }.ifEmpty { all }
+    return if (!trickRoom) one else one.filter { p -> p.any { Role.TRICK_ROOM in it.roles } }.ifEmpty { one }
+}
+
 /** The best four of a team against one top team: [set] holds places in the team, [value] 0..1. */
 internal class FourPick(val set: List<Int>, val value: Double, private val brought: Int) {
     /** Whether member [i] is in this four or in one as good as it. */

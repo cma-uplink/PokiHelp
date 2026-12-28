@@ -729,23 +729,26 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
 
     /**
      * Slot picks: every candidate for the empty (or replaced) place [index] of [team], scored as the full team, best first, [limit] at
-     * most. Candidates and sets as in [run]: teammate ranks of the rest, top teams, usage, live sets under Item Clause and one Mega.
+     * most. Candidates and sets as in [run]: teammate ranks of the rest, top teams, usage, live sets under Item Clause and one Mega. The
+     * best [FINALISTS] by the quick score come with the full one and go by that.
      */
     fun rankSlot(team: List<TeamSlot>, index: Int, limit: Int = 5, constraints: SearchConstraints = SearchConstraints()): List<Pair<TeamSlot, TeamEval>> {
         val rest = team.filterIndexed { j, s -> j != index && s.speciesId != null }.mapNotNull { fixedCand(it) }
         val forms = pool(rest, constraints.copy(anchors = emptyList(), locked = emptyList()))
         val nums = rest.mapTo(HashSet()) { it.num }
         val seen = HashSet<String>()
-        val out = ArrayList<Pair<TeamSlot, TeamEval>>()
+        val quick = ArrayList<Triple<TeamSlot, List<Member>, Double>>()
         for (f in forms) {
             if (f.num in nums) continue
             val k = buildFor(f, rest, 1) ?: continue
             if (!seen.add(k.key)) continue
             val full = team.toMutableList().also { it[index] = k.slot }
             val ms = full.mapNotNull { s -> s.speciesId?.let { member(s) } }
-            out += k.slot to evaluator.eval(ms, false)
+            quick += Triple(k.slot, ms, evaluator.eval(ms, false).score)
         }
-        return out.sortedWith(compareBy({ -it.second.score }, { it.first.speciesId })).distinctBy { it.first.speciesId }.take(limit)
+        return quick.sortedWith(compareBy({ -it.third }, { it.first.speciesId })).distinctBy { it.first.speciesId }.take(maxOf(limit, FINALISTS))
+            .map { (slot, ms, _) -> slot to evaluator.eval(ms, true) }
+            .sortedWith(compareBy({ -it.second.score }, { it.first.speciesId })).take(limit)
     }
 }
 

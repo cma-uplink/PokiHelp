@@ -11,7 +11,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * The team score (spec 5.4): eleven parts plus the Mega penalty, every part with its reasons. Reason points are what the line
+ * The team score (spec 5.4): the parts of [Part] plus the Mega penalty, each with its reasons. Reason points are what the line
  * costs (negative) or adds over a neutral base (Weather and terrain); GOOD summary lines carry 0, so [diffReasons] reports a
  * fix once, as "Adds Fake Out" or "Fixes: …". Keys carry the level ("threat:garchomp:1", "weak:Ground:2") so a change of level is a new fact.
  * [explain] false skips every reason string: the search scores thousands of teams. [deep] false also plays no battles: Pair play is

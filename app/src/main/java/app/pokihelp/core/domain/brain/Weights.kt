@@ -7,6 +7,17 @@ package app.pokihelp.core.domain.brain
  * counts inside Turn-1 support. Top teams needs real meta teams; with none its points go to the rest, as Meta threats' do with no threats.
  * Switch-ins (pivot spec 2, 2026-12-27) took a third of the type-balance weight (swept on ScoreCalibrationTest at Top 10, 20 and 50): a weak spot that a teammate switches into safely is no
  * hole. Without the switch-in model (a stub brain) its points go back to Type balance.
+ * Pair play (pair judge 2026-12-28) took 4 points from Top teams, 2 from Turn-1 support and 2 from Spread moves, which the played leads
+ * now measure. Swept on ScoreCalibrationTest, top teams' mean minus random usage teams' (Pair play at 0 to 12, half of it always from
+ * Top teams; before it 10.7, 12.2 and 12.1):
+ *
+ *     Pair play     0      4      6      8     10     12
+ *     Top 10    10.73  10.90  10.99  11.07  11.12  11.17
+ *     Top 20    12.20  12.37  12.46  12.55  12.60  12.65
+ *     Top 50    12.05  12.23  12.31  12.40  12.45  12.50
+ *
+ * Every weight separates them at least as well as before. 8, not more: past it each step gains less, Turn-1 support is left with a point
+ * or none, fewer top teams reach A at Top 20 (44, then 40), and more of the score is what the searches can only estimate.
  */
 private val PART_MAX: Map<Part, Pair<Double, Double>> = mapOf(
     Part.THREATS to (26.0 to 32.0), Part.META_TEAMS to (6.0 to 0.0), Part.PAIR_PLAY to (8.0 to 0.0), Part.SPEED_CONTROL to (8.0 to 6.0), Part.TYPE_BALANCE to (8.0 to 11.0),
