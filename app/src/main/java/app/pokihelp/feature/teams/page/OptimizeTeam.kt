@@ -137,6 +137,7 @@ internal class TeamOptimizeRun(private val scope: kotlinx.coroutines.CoroutineSc
                         data, slots, chosen, threats, doubles, { ensureActive() },
                         { k, of, f -> progress = "${names.getOrElse(k) { "" }} (${(k + 1).coerceAtMost(of)} of $of)" to ((k + f) / of.coerceAtLeast(1)) },
                         chooseMoves = chosen.keys - keepMoves, usageOf = { s -> b?.builds?.usageOf(s) }, teamScore = brain?.let { tb -> { t -> tb.score(t).total } },
+                        bans = b?.bans ?: app.pokihelp.core.domain.brain.Bans.NONE,
                     )
                 }
                 if (r.members.none { it.changed }) message = r.members.firstNotNullOfOrNull { it.scoreNote } ?: "No change: the sets already do the most for these roles" else preview = r

@@ -38,6 +38,7 @@ import app.pokihelp.core.data.sprites.Missing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
+import app.pokihelp.feature.settings.SuggestionsForTeam
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.battle.savedTeams
@@ -86,11 +87,12 @@ fun TeamEditorScreen(
                     foesRefresh = threatsRefresh(meta, newestData, container.samples, container.preferences.teamFoeCount),
                     loadThreats = { doubles, n -> meta.loadLiveSets(doubles, newestData, n) },
                     foesCount = container.preferences.teamFoeCount, saveFoesCount = { container.preferences.setTeamFoeCount(it) },
-                    brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
+                    brains = container.brainHub.brains(newestData, teamId), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },
     )
+    SuggestionsForTeam(teamId)
     val data = vm.data
     val screen by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()

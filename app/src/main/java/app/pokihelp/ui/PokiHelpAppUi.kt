@@ -147,7 +147,11 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.data.BlocksState
 import app.pokihelp.core.designsystem.components.LocalTopBarHelp
+import app.pokihelp.feature.settings.DontSuggest
+import app.pokihelp.feature.settings.DontSuggestHost
+import app.pokihelp.feature.settings.LocalDontSuggest
 import app.pokihelp.core.designsystem.components.LocalTopBarTitle
 import app.pokihelp.core.designsystem.components.TopBarTitle
 import app.pokihelp.core.designsystem.components.TopBarHelp
@@ -598,6 +602,8 @@ fun PokiHelpAppUi(
     )
 
     val topBarHelp = remember { TopBarHelp() }
+    val dontSuggest = remember(container) { DontSuggest(container.blocks, scope) }
+    val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
     // Wave 2: the data status page, opened from Settings and from "data is old / couldn't load" notes; the Usage tab's rank history.
@@ -608,12 +614,14 @@ fun PokiHelpAppUi(
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_TOGGLE[format.ordinal].second,
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
+        LocalDontSuggest provides dontSuggest,
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
           // A long press on any sprite tile peeks at that Pokémon without leaving the screen.
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
+            DontSuggestHost(dontSuggest, blocks)
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

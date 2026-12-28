@@ -113,7 +113,7 @@ private fun repairedMoves(data: GameData, slot: TeamSlot, c: SetContext): TeamSl
         if (p in slot.keep || id in c.ownMoves || !misplacedMove(id, shares[id] ?: 0.0, c.rain, slot.item)) continue
         val old = data.movesById[id] ?: continue
         fun with(m: Move) = out.copy(moves = out.moves.toMutableList().also { it[p] = m.id })
-        fun usable(m: Move) = m.id in learnset && m.id !in out.moves && !misplacedMove(m.id, shares[m.id] ?: 0.0, c.rain, slot.item)
+        fun usable(m: Move) = m.id in learnset && m.id !in c.bannedMoves && m.id !in out.moves && !misplacedMove(m.id, shares[m.id] ?: 0.0, c.rain, slot.item)
         fun alike(m: Move) = m.type == old.type && m.category == old.category
         val used = shares.entries.sortedByDescending { it.value }.mapNotNull { data.movesById[it.key] }.filter(::usable)
         val learned = learnset.mapNotNull(data.movesById::get).filter { usable(it) && alike(it) && it.power > 0 && it.id !in RECHARGE_MOVES && it.id !in AWKWARD_MOVES }
@@ -184,9 +184,10 @@ fun setProblems(data: GameData, slot: TeamSlot, plan: SpeedPlan? = null, bulkRol
 
 /**
  * What a repair may use: the team's speed [plan], the items teammates hold ([taken], Item Clause) and the items players run on the
- * species, most used first ([usual]). [keepItem]: the item is not the engine's to change (the user's own, or one locked in place). [bulkRole]: as in [setProblems].
+ * species, most used first ([usual]). Items that may not be suggested go in [taken] too. [keepItem]: the item is not the engine's to change (the user's own, or one locked in place). [bulkRole]: as in [setProblems].
  * [moves]: the share of the species' sets each move is on; with it [misplacedMove]s are replaced ([rain]: the team's, [ownMoves]: the
- * user's own moves, which stay). Null leaves every move alone: a foe's set, or the user's.
+ * user's own moves, which stay; [bannedMoves]: never the replacement, as the user blocked them). Null leaves every move alone: a foe's
+ * set, or the user's.
  */
 class SetContext(
     val plan: SpeedPlan? = null,
@@ -197,6 +198,7 @@ class SetContext(
     val moves: Map<String, Double>? = null,
     val rain: Boolean? = null,
     val ownMoves: Set<String> = emptySet(),
+    val bannedMoves: Set<String> = emptySet(),
 )
 
 /** Each move's share of sets, for [SetContext.moves]. */
@@ -299,7 +301,7 @@ internal fun DefaultTeamBrain.sensible(team: List<TeamSlot>, i: Int, keepItem: B
     val usage = builds.usageOf(slot)
     // Rain matters only to an Electro Shot user: member facts are read for no other set.
     val rain = if (ELECTRO_SHOT in slot.moves) rainOf(membersOf(team)) else null
-    return repairSet(data, slot, SetContext(plan, taken, usage?.items?.map { it.first.id }.orEmpty(), keepItem, moves = usage.moveShares, rain = rain, ownMoves = ownMoves))
+    return repairSet(data, slot, SetContext(plan, taken + bans.items, usage?.items?.map { it.first.id }.orEmpty(), keepItem, moves = usage.moveShares, rain = rain, ownMoves = ownMoves, bannedMoves = bans.moves))
 }
 
 /** Every member of [team] in [which] repaired in turn, so two repairs never pick the same item. */

@@ -19,7 +19,7 @@ import java.io.File
 /** Wave 2, item 2: the team against the top 20 tournament teams. */
 class TopTeamsTest {
     private val data = BrainFixtures.data
-    private val file by lazy { parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText()) }
+    private val file by lazy { parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText()) }
 
     @Test fun theTopTwentyAreNamedOrderedAndOpenInThePlanner() {
         val tops = topTournamentTeams(file, data)

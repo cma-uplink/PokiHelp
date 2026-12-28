@@ -327,10 +327,10 @@ private fun SpeciesLine(species: Species) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MoveSheet(move: Move, data: GameData, species: Species, onDismiss: () -> Unit) {
+internal fun MoveSheet(move: Move, data: GameData, species: Species, action: (@Composable () -> Unit)? = null, onDismiss: () -> Unit) {
     val learners = remember(move.id, data) { moveLearners(data, move.id) }
     val notes = remember(move.id, species.id, data) { listOfNotNull(spreadNote(move.target), calcSupportNote(data, species, move)) }
-    PixelBottomSheet(onDismiss) { MoveSheetContent(move, learners, onOpen = null, notes = notes, onClose = onDismiss) }
+    PixelBottomSheet(onDismiss) { MoveSheetContent(move, learners, onOpen = null, notes = notes, onClose = onDismiss, action = action) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

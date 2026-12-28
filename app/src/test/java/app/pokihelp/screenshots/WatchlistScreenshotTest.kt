@@ -31,7 +31,7 @@ class WatchlistScreenshotTest(look: Look) : ScreenshotTest(look) {
     private val vm = MetaViewModel(
         RealData.data,
         usage = flowOf(parseUsageFile(File("src/main/assets/meta/usage.json").readText())),
-        tournaments = flowOf(parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())),
+        tournaments = flowOf(parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText())),
         format = flowOf(BattleFormat.DOUBLES),
         teams = MutableStateFlow(TeamsState(listOf(Team("a", "Rain Balance", BrainFixtures.meta[1].slots)))),
         pending = flowOf(emptyMap()),

@@ -236,7 +236,7 @@ internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList(),
 /** The two backup actions, for any sheet that offers them. */
 internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)?): List<SheetAction> = listOfNotNull(
     onBackup?.let {
-        SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites and settings to a file.", it)
+        SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites, Don't suggest list and settings to a file.", it)
     },
     onRestore?.let { SheetAction("Restore", IconMeaning.Restore, "Bring them back from a backup file. What you saved on this phone stays.", it) },
 )

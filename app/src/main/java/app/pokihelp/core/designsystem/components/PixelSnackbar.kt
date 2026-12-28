@@ -6,6 +6,8 @@ import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.ResultKind
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarVisuals
+import android.view.Gravity
+import android.view.WindowManager
 import java.util.WeakHashMap
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.Crossfade
@@ -29,12 +31,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.dismiss
@@ -43,6 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
@@ -155,6 +165,34 @@ fun PixelSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
     }
     Crossfade(current, modifier, animationSpec = tween(PokiMotion.reducedCrossfadeMs), label = "snackbar") { data ->
         if (data != null) PixelSnackbar(data, Modifier.semantics { liveRegion = LiveRegionMode.Polite; dismiss { data.dismiss(); true } })
+    }
+}
+
+/** Room under a bar in its own window, so it stands clear of the bottom tabs. */
+private val BAR_LIFT = 80.dp
+
+/**
+ * [state]'s bar in a small window of its own, which opens over every sheet and dialog on the screen: for a message whose action (Undo) must
+ * stay in reach whatever it was chosen from. The window is as large as the bar and takes no focus, so the page or sheet behind it works on.
+ */
+@Composable
+fun PixelSnackbarWindow(state: SnackbarHostState) {
+    val bar = state.currentSnackbarData ?: return
+    val density = LocalDensity.current
+    // A window per bar: a later one opens over what was opened since.
+    key(bar) {
+        Dialog({}, DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect {
+                window?.run {
+                    setWindowAnimations(0) // the bar's own fade
+                    clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+                    attributes = attributes.apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = with(density) { BAR_LIFT.roundToPx() } }
+                }
+            }
+            CompositionLocalProvider(LocalDensity provides density) { PixelSnackbarHost(state) }
+        }
     }
 }
 

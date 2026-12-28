@@ -79,7 +79,7 @@ internal fun ItemMoveDialog(
                 try { b.itemsFor(trial, move.from, 12) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             }
         }
-        value = replacementPicks(trial, move, data, advice, used?.first, stones)
+        value = replacementPicks(trial, move, data, advice, used?.first, stones, blocked = (brain as? app.pokihelp.core.domain.brain.DefaultTeamBrain)?.bans?.items.orEmpty())
     }
     PixelDialog(onDismiss) {
         ItemMoveBody(

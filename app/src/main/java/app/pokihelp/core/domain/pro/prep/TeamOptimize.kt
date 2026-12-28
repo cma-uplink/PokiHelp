@@ -4,6 +4,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.Bans
 import app.pokihelp.core.domain.brain.Job
 import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.SlotUsage
@@ -106,6 +107,8 @@ fun optimizeTeam(
     usageOf: (TeamSlot) -> SlotUsage? = { null },
     /** S5: the team score ([app.pokihelp.core.domain.brain.TeamScorer] through the brain); null skips the team check. */
     teamScore: ((List<TeamSlot>) -> Double)? = null,
+    /** What the user asked not to be suggested. */
+    bans: Bans = Bans.NONE,
 ): TeamOptimize {
     val scoreNow = teamScore?.invoke(team)
     val members = team.map { s -> s.speciesId?.let { memberFacts(data, s) } }
@@ -121,7 +124,7 @@ fun optimizeTeam(
         val auto = if (choice == RoleChoice.AUTO) autoRole(m, plan) else null
         val role = choice.role ?: auto!!.role
         // A teammate's weather (Drought on Mega Charizard Y), unless Cloud Nine or Air Lock is on the team; Item Clause against the rest.
-        val setup = metaSetupFor(data, team, i, plan, doubles, held, i in chooseMoves, usageOf(slot)) ?: return@forEachIndexed
+        val setup = metaSetupFor(data, team, i, plan, doubles, held, i in chooseMoves, usageOf(slot), bans) ?: return@forEachIndexed
         val r = optimizeVsMeta(data, setup, threats, setOf(role), checkCancel) { f -> progress(k, order.size, f) }
         if (r == null) return@forEachIndexed
         val after = r.plans[role] ?: return@forEachIndexed
@@ -158,11 +161,12 @@ fun optimizeTeam(
 /**
  * The one way a team member becomes an Optimize vs meta setup (S5: Calc Optimize, team Optimize, Make spread and Fit read the same):
  * its battle form's calc side, its moves, its speed mode on [team]'s plan, a teammate's weather, Item Clause against [held] and
- * whether its job needs Speed. [chooseMoves]: S4. Null for an empty slot.
+ * whether its job needs Speed. [chooseMoves]: S4. [bans]: moves and items never brought in. Null for an empty slot.
  */
 fun metaSetupFor(
     data: GameData, team: List<TeamSlot>, i: Int, plan: SpeedPlan? = null, doubles: Boolean = true,
     held: Map<Int, String?> = team.mapIndexed { j, s -> j to s.item }.toMap(), chooseMoves: Boolean = false, usage: SlotUsage? = null,
+    bans: Bans = Bans.NONE,
 ): MetaSetup? {
     val slot = team.getOrNull(i)?.takeIf { it.speciesId != null } ?: return null
     val members = team.map { s -> s.speciesId?.let { memberFacts(data, s) } }
@@ -174,8 +178,8 @@ fun metaSetupFor(
     val weather = if (members.any { it?.ability in WEATHER_NEGATE }) null else mates.firstNotNullOfOrNull { WEATHER_SETTERS[it.ability] }
     val speed = memberSpeed(m, p)
     val speedNeeded = m.moveIds.any { it == "tailwind" || it == "icywind" || it == "electroweb" || it == "thunderwave" } && speed != MetaSpeed.TRICK_ROOM
-    val banned = held.filterKeys { it != i }.values.filterNotNull().toSet()
-    return MetaSetup(me, slot.moves.filterNotNull(), speed, doubles, weather, banned, speedNeeded, chooseMoves, usage, p)
+    val banned = held.filterKeys { it != i }.values.filterNotNull().toSet() + (bans.items - setOfNotNull(slot.item)) // a blocked item the user gave it stays
+    return MetaSetup(me, slot.moves.filterNotNull(), speed, doubles, weather, banned, speedNeeded, chooseMoves, usage, p, bannedMoves = bans.moves)
 }
 
 /** "Loses: OHKO on Sneasler · now OHKO'd by Rillaboom" from the foes the old spread did better against; null when it loses none. */

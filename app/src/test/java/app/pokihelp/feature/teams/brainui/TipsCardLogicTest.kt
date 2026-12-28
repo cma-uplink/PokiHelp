@@ -26,7 +26,7 @@ import java.io.File
 class TipsCardLogicTest {
     private val data = RealData.data
     private val smogon = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
-    private val tours = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())
+    private val tours = parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText())
     private val card = File("src/main/java/app/pokihelp/feature/teams/brainui/SlotTipsCard.kt").readText()
 
     /** The same lookup set-up as BrainFixtures.usageBrain: the bundled Smogon file, no live sets. */

@@ -73,7 +73,7 @@ fun answerGaps(b: DefaultTeamBrain, team: List<Member>): List<AnswerGap> {
     if (team.isEmpty()) return emptyList()
     val model = switchInModel(b)
     return b.threats.mapIndexedNotNull { k, foe ->
-        if (answers(model, team, foe)) null else AnswerGap(foe, threatWeight(k), k + 1, wouldTypes(foe))
+        if (answers(model, team, foe)) null else AnswerGap(foe, b.weights[k], k + 1, wouldTypes(foe))
     }
 }
 

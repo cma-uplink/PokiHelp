@@ -197,7 +197,7 @@ const val LIVE_MOVE_SHARE = 0.4
 
 /** True when [th]'s players run [moveId]: in its live top 4 at [LIVE_MOVE_SHARE] or more (any move of its set without usage data). */
 internal fun liveMove(b: DefaultTeamBrain, th: Member, moveId: String): Boolean {
-    val usage = b.builds.usageOf(th.slot) ?: return moveId in th.moveIds
+    val usage = b.rawBuilds.usageOf(th.slot) ?: return moveId in th.moveIds
     return usage.moves.sortedByDescending { it.second }.take(4).any { it.first.id == moveId && it.second >= LIVE_MOVE_SHARE }
 }
 

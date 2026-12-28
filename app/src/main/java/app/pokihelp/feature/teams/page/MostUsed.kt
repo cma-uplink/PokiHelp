@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.brain.Bans
 import app.pokihelp.core.data.meta.liveNatures
 import app.pokihelp.core.domain.brain.SetContext
 import app.pokihelp.core.domain.brain.repairSet
@@ -64,6 +65,10 @@ fun filledFromMostUsed(slot: TeamSlot, used: MostUsed, otherItems: Set<String>):
         moves = slot.moves.map { it ?: spare.removeFirstOrNull() },
     )
 }
+
+/** These choices without the blocked moves and items: Autofill never brings one in (the chips still show what players run). */
+internal fun MostUsed.without(bans: Bans): MostUsed =
+    if (bans.none) this else copy(moves = moves.filter { it.first.id !in bans.moves }, items = items.filter { it.first.id !in bans.items })
 
 /** What the Autofill button would make of [slot]: null when nothing is left to fill, and then the button does not show. */
 fun autofillFor(slot: TeamSlot, used: MostUsed, otherItems: Set<String>): TeamSlot? =

@@ -66,6 +66,10 @@ fun styleCores(file: TournamentFile?, data: GameData): List<StyleCores> {
     }
 }
 
+/** [all] without the cores holding a Pokémon of [banned], and without styles left empty. */
+internal fun coresAllowed(all: List<StyleCores>, banned: Set<String>): List<StyleCores> =
+    if (banned.isEmpty()) all else all.map { s -> s.copy(cores = s.cores.filter { c -> c.ids.none { it in banned } }) }.filter { it.cores.isNotEmpty() }
+
 /** "Counted in 137 top tournament teams · Limitless tournament results · 22 Dec 2026". */
 fun coresSource(file: TournamentFile?, data: GameData): String? {
     file ?: return null
@@ -85,8 +89,10 @@ internal fun ProvenCoresDialog(data: GameData, onDismiss: () -> Unit, onPick: (L
     val found by produceState<Pair<List<StyleCores>, String?>?>(null, file, data) {
         value = withContext(Dispatchers.Default) { runCatching { styleCores(file, data) to coresSource(file, data) }.getOrDefault(emptyList<StyleCores>() to null) }
     }
+    // A core with a Pokémon the user blocked is not a suggestion they want.
+    val shown = remember(found, brain) { found?.first?.let { all -> coresAllowed(all, (brain as? DefaultTeamBrain)?.bans?.pokemon.orEmpty()) } }
     PickerDialog(CORES_TITLE, onDismiss) {
-        ProvenCoresBody(found?.first, found?.second, data, enabled = brain is DefaultTeamBrain) { core ->
+        ProvenCoresBody(shown, found?.second, data, enabled = brain is DefaultTeamBrain) { core ->
             (brain as? DefaultTeamBrain)?.let { onPick(coreTeam(it, core)) }
         }
     }

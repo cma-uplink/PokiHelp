@@ -107,17 +107,17 @@ private const val EPS = 1e-9
 private class TimeUp : RuntimeException(null, null, false, false)
 
 /** What a change to the team [start] must keep, in Improve team and in a matchup's one fix ([fixFor]). [facts]: member facts, no duels needed. */
-internal class ImproveRules(private val data: GameData, private val start: List<TeamSlot>, private val facts: (TeamSlot) -> Member?) {
+internal class ImproveRules(private val data: GameData, private val start: List<TeamSlot>, private val facts: (TeamSlot) -> Member?, private val bans: Bans = Bans.NONE) {
     private val startPlan = archetypeOf(data, start)
     val megaAt: Int? = start.indices.firstOrNull { battleSpecies(data, start[it])?.isMega == true }
 
     /**
      * The team rules, no set that makes no sense ([noNewProblem]), plus Improve's own (owner 2026-12-26 hard rules): the Mega stays a Mega (another Mega only, for
      * [MEGA_TRADE_MIN]), the plan stays, every job stays on the team ([jobBreak]: no only setter, Fake Out or screens taken away,
-     * attacker for attacker, no fast Pokémon into Trick Room), at most [MAX_MEMBER_SWAPS] new members.
+     * attacker for attacker, no fast Pokémon into Trick Room), at most [MAX_MEMBER_SWAPS] new members. Nothing the user blocked comes in ([bans]).
      */
     fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true): Boolean {
-        if (improveClash(data, next, start) != null) return false
+        if (improveClash(data, next, start) != null || next.indices.any { bans.adds(start[it], next[it]) }) return false
         if (next.indices.any { !noNewProblem(data, start[it], next[it]) }) return false
         if (megaAt != null && battleSpecies(data, next[megaAt])?.isMega != true) return false
         if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > MAX_MEMBER_SWAPS) return false
@@ -165,7 +165,7 @@ fun improveTeam(
     var timedOut = false
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val facts: (TeamSlot) -> Member? = (brain as? DefaultTeamBrain)?.let { db -> { s: TeamSlot -> db.member(s) } } ?: { s: TeamSlot -> memberFacts(data, s) }
-    val rules = ImproveRules(data, start, facts)
+    val rules = ImproveRules(data, start, facts, (brain as? DefaultTeamBrain)?.bans ?: Bans.NONE)
     val megaAt = rules.megaAt
     fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true) = rules.allowed(next, capSwaps)
     // Every change scored in the running pass: when the pass kept none, all of them were scored against the team as it is.

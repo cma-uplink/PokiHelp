@@ -10,7 +10,7 @@ import java.io.File
 
 class TournamentSetsTest {
     private val data = RealData.data
-    private val tours = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())
+    private val tours = parseTournamentFile(File("src/test/resources/meta/tournaments-2026-12-21.json").readText())
 
     @Test fun farigirafTopEightSets() {
         val t = tournamentSets("farigiraf", tours, true, data)!!

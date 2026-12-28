@@ -140,6 +140,9 @@ import app.pokihelp.core.domain.brain.fitTeam
 import app.pokihelp.core.domain.brain.FitPreview
 import app.pokihelp.core.domain.brain.FitResult
 import app.pokihelp.core.domain.brain.fitPreview
+import app.pokihelp.feature.settings.DONT_SUGGEST
+import app.pokihelp.feature.settings.LocalDontSuggest
+import app.pokihelp.feature.settings.blockTargets
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -252,6 +255,7 @@ internal fun ColumnScope.PokemonSheetContent(
     // The header shrinks once the body has scrolled, and grows back at the top; both heights are measured as shown.
     val density = LocalDensity.current
     var compact by remember { mutableStateOf(false) }
+    val dont = LocalDontSuggest.current
     val stoneName = { id: String -> data?.itemsById?.get(id)?.name ?: id }
     val megaName = { id: String -> "Mega " + (data?.species?.firstOrNull { it.megaItem == id }?.let { displayName(it).removePrefix("Mega ") } ?: "form") }
     var fullHeight by remember { mutableIntStateOf(0) }
@@ -276,7 +280,11 @@ internal fun ColumnScope.PokemonSheetContent(
         )
     }
     val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
-    val filled = used?.let { u -> remember(slot, u, others) { autofillFor(slot, u.first, others).let { f -> if (data == null) f else soundMostUsed(data, slot, f, u.first, others, all = false) } } }
+    val bans = (brain as? app.pokihelp.core.domain.brain.DefaultTeamBrain)?.bans ?: app.pokihelp.core.domain.brain.Bans.NONE
+    val filled = used?.let { u -> remember(slot, u, others, bans) {
+        val open = u.first.without(bans)
+        autofillFor(slot, open, others).let { f -> if (data == null) f else soundMostUsed(data, slot, f, open, others, all = false) }
+    } }
     // A full set gets "Reset to most used" in the menu; it does not show once the set is the most used one.
     val reset = if (filled != null) null else used?.let { u -> remember(slot, u, others) { resetToMostUsed(slot, u.first, others).let { r -> if (data == null) r else soundMostUsed(data, slot, r, u.first, others, all = true) } } }
     val fit = own && brain != null && data != null && fitTeamShown(state.team.slots, index)
@@ -517,7 +525,8 @@ internal fun ColumnScope.PokemonSheetContent(
             // Scrolled, the compact header has no Mega or Shiny buttons: they head the menu instead (wave 3 follow-up).
             (if (compact && own) headerToggleActions(view, stoneName, { pickItem(it) {} }, { picker = Picker.MEGA }, { actions.onShiny(index, it) }) else emptyList()) +
                 listOfNotNull(reset?.let { r -> SheetAction(RESET_MOST_USED, PixelIcons.restore, RESET_DETAIL) { actions.onApplySlot(index, r) } }) +
-                builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove),
+                builds + listOfNotNull(if (own && data != null && dont != null) SheetAction(DONT_SUGGEST, PixelIcons.cross, "This Pokémon, its item or a move", null, opensList = true) { dont.ask(blockTargets(data, slot)) } else null) +
+                slotMenu(state.team.id, index, nav.onOpenTool, onRemove),
             close,
         )
         Picker.MEGA -> ActionSheet("Which Mega?", megaToggle(view)?.stones.orEmpty().map { stone -> SheetAction(megaName(stone), PixelIcons.sparkle) { pickItem(stone) {} } }, close)
