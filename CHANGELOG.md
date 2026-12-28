@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.47.2
+
+- Step by step follows your anchor's speed plan in every step: on a Trick Room team, picks come with a Trick Room set (a Speed-lowering nature and 0 Speed points into bulk, same moves and item). A pick that still doesn't fit ranks last and says why, such as "Fast: for after Trick Room ends".
+- Tests run faster, so updates come out sooner.
+
 ## 0.47.1
 
 - Fit to team and Fit whole team now start from the Optimize vs meta set too, and never keep a set that scores the team lower than it: one judge for the best set everywhere.
