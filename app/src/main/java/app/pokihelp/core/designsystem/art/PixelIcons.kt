@@ -189,6 +189,9 @@ object PixelIcons {
     val sparkle by lazy {
         b("sparkle", shape(11, 11) { x, y -> sqrt(abs(x - 5.0)) + sqrt(abs(y - 5.0)) <= 1.766 * 1.0 + 0.55 })
     }
+    /** The shiny toggle of a sprite pop-up: a four-point twinkle, outlined for normal colours and [twinkleFilled] for shiny. */
+    val twinkle by lazy { i("twinkle", PixelArt.strokeShape(15, 15, 1, PixelArt.twinkle(7.0))) }
+    val twinkleFilled by lazy { i("twinkle-filled", shape(15, 15, PixelArt.twinkle(7.0))) }
     /** Weak / warning: gold triangle with an engraved "!". */
     val warn by lazy { StatusArt.warn(16) }
     /** Weak ×4: the triangle with "!!". */
@@ -284,7 +287,7 @@ object PixelIcons {
             "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown, "download" to download, "refresh" to refresh, "restore" to restore, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
             "user" to user, "news" to news, "trophy" to trophy, "flame" to flame, "cloudOff" to cloudOff,
             "copy" to copy, "calendar" to calendar, "card" to card, "shield" to shield, "clock" to clock, "bars" to bars, "bell" to bell,
-            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune, "expand" to expand,
+            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune, "expand" to expand, "twinkle" to twinkle, "twinkleFilled" to twinkleFilled,
         )
     }
 }

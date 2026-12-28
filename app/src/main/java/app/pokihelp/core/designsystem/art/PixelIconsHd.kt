@@ -267,6 +267,10 @@ internal object PixelIconsHd {
         })
     }
 
+    /** The shiny toggle's twinkle: a 2px outline (3 would fill it), and the same shape filled. */
+    val twinkle by lazy { u("twinkle", PixelArt.strokeShape(28, 28, 2, PixelArt.twinkle(13.5))) }
+    val twinkleFilled by lazy { u("twinkle-filled", shape(28, 28, PixelArt.twinkle(13.5))) }
+
     val bolt by lazy {
         val pts = listOf(16.0 to 0.0, 4.0 to 15.0, 12.0 to 15.0, 8.0 to 27.0, 24.0 to 11.0, 15.5 to 11.0, 21.0 to 0.0) // tune
         u("bolt", shape(28, 28) { x, y -> inPolygon(pts, x.toDouble(), y.toDouble()) })
@@ -415,7 +419,7 @@ internal object PixelIconsHd {
             "warn" to warn, "sparkle" to sparkle, "bolt" to bolt, "flame" to flame, "shield" to shield,
             "gift" to gift, "download" to download, "eyeOff" to eyeOff, "user" to user, "news" to news, "trophy" to trophy,
             "cloudOff" to cloudOff, "calendar" to calendar, "card" to card, "clock" to clock, "bars" to bars, "bell" to bell,
-            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune, "expand" to expand,
+            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune, "expand" to expand, "twinkle" to twinkle, "twinkleFilled" to twinkleFilled,
         )
     }
 }
