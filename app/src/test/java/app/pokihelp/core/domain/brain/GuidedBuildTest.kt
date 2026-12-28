@@ -50,7 +50,7 @@ class GuidedBuildTest {
         fun clashes(p: GuidedPick) = weatherClash(b, listOf(anchorSlot, p.candidate.slot), anchor)
         (pulls + modes).forEach { assertTrue("${it.candidate.slot.speciesId} rain/sun against Camerupt", !clashes(it)) }
         switchIns.dropLast(1).forEach { assertTrue("${it.candidate.slot.speciesId} weather ranks last", !clashes(it)) }
-        switchIns.filter(::clashes).forEach { p -> assertTrue(p.reasons.toString(), p.reasons.any { it.key == "guided:weather" && it.tone == Tone.WARN && it.text.contains("halves Camerupt's Heat Wave") }) }
+        switchIns.filter(::clashes).forEach { p -> assertTrue(p.reasons.toString(), p.reasons.any { it.key == "guided:weather" && it.tone == Tone.WARN && it.text.contains("halves Mega Camerupt's Heat Wave") }) }
         val support = g.picks(team(), GuidedLane.SUPPORT)
         print("Support", support)
         support.forEach { assertTrue("${it.candidate.slot.speciesId} rain/sun against Camerupt", !clashes(it)) }

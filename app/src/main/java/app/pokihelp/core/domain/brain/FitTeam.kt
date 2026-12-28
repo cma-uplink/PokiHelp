@@ -588,7 +588,7 @@ internal fun fitPhrase(b: DefaultTeamBrain, r: Reason): String? {
         "speed" -> "adds speed control"
         "protect" -> "adds Protect"
         "spread" -> "adds a spread move"
-        "threat" -> parts.getOrNull(1)?.let { id -> b.data.speciesById[id]?.let { "answers ${app.pokihelp.core.domain.displayName(it)}" } }
+        "threat" -> parts.getOrNull(1)?.let { id -> b.threats.firstOrNull { it.id == id }?.let { "answers ${it.name}" } }
         "weak" -> parts.getOrNull(1)?.let { "fewer $it weak spots" }
         "field" -> "fits the weather"
         "power" -> "spends its Stat Points"

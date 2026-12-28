@@ -34,7 +34,7 @@ fun pairedPartners(brain: DefaultTeamBrain, team: List<TeamSlot>, i: Int, limit:
         live = live || u.live
         u.teammates.take(10).forEachIndexed { r, id ->
             points[id] = (points[id] ?: 0.0) + (10 - r)
-            ranks.getOrPut(id) { ArrayList() } += displayName(data, s.speciesId!!) to r + 1
+            ranks.getOrPut(id) { ArrayList() } += battleName(data, s) to r + 1
         }
     }
     val tournament = brain.context.metaTeams.filter { TOURNAMENT_TEAM.matches(it.name) }

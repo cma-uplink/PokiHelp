@@ -245,7 +245,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
         }
         together.forEach { (id, n) ->
             points.merge(id, CO_OCCUR_POINTS * n, Double::plus)
-            why.putIfAbsent(id, "In $n of ${tournamentTeams.size} top teams with ${inWords(core.take(2).map { it.m.name })}")
+            why.putIfAbsent(id, "In $n of ${tournamentTeams.size} top teams with ${inWords(core.take(2).map { displayName(it.m.species) })}")
         }
         val top = brain.threatSource.usageTop
         top.take(USAGE_POOL).forEachIndexed { r, id ->

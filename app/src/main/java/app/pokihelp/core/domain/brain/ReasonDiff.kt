@@ -82,7 +82,7 @@ private fun plainWords(head: String): String {
 }
 
 /** The threat a threat line is about: "No answer to X", "One answer to X: Y", "Thin answers to X: …". */
-private fun answeredName(text: String): String? = THREAT_LINE.matchEntire(text)?.groupValues?.get(1)
+internal fun answeredName(text: String): String? = THREAT_LINE.matchEntire(text)?.groupValues?.get(1)
 
 /** "3 weak, 1 resist (Levitate)" → weak 3, resist 1. */
 private fun counts(text: String): Map<String, Int> = COUNT_ANY.findAll(text).associate { it.groupValues[2] to it.groupValues[1].toInt() }

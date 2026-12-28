@@ -23,8 +23,8 @@ class FoeSetsScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     @Test fun vsMetaRows() = snap("foe_sets_vs_meta") {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-            FoeSetsFixture.vsMeta.filter { it.second != null }.take(3).forEach { (row, line) ->
-                MassRowCard(FoeSetsFixture.data, row, null, Modifier.fillMaxWidth(), sets = line) {}
+            FoeSetsFixture.vsMeta.filter { it.second != null }.take(3).forEach { (row, line, verdict) ->
+                MassRowCard(FoeSetsFixture.data, row, null, Modifier.fillMaxWidth(), sets = line, verdict = verdict) {}
             }
         }
     }

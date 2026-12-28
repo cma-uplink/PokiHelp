@@ -3,6 +3,7 @@ package app.pokihelp.feature.prep
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.ThreatSet
+import app.pokihelp.core.domain.brain.FoeSet
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.pro.prep.CalcCell
@@ -32,6 +33,21 @@ class VsMetaWordsTest {
         assertEquals(Verdict.WIN, matchupVerdict(row("a", cell(2), cell(2), Order.FIRST)))
         assertEquals(Verdict.LOSE, matchupVerdict(row("a", cell(2), cell(2), Order.LAST)))
         assertEquals(Verdict.EVEN, matchupVerdict(row("a", cell(2), cell(2), Order.TIE)))
+    }
+
+    /** Over a threat's sets: three quarters won is a win, a quarter or less a loss; the usual set's own while the rest loads. */
+    @Test fun aVerdictOverSeveralSets() {
+        val won = row("a", cell(1), cell(2))
+        val lost = row("a", cell(3), cell(2))
+        fun sets(top: Double) = listOf(FoeSet(TeamSlot("a"), top, top), FoeSet(TeamSlot("a"), 1 - top, 1 - top))
+        assertEquals(Verdict.WIN, setsVerdict(listOf(won, lost), sets(0.8)))
+        assertEquals(Verdict.EVEN, setsVerdict(listOf(won, lost), sets(0.6)))
+        assertEquals(Verdict.LOSE, setsVerdict(listOf(lost, won), sets(0.8)))
+        assertEquals(Verdict.LOSE, setsVerdict(listOf(lost, null), sets(0.6)))
+        val rows = listOf(won, lost)
+        assertEquals(mapOf(Verdict.WIN to 0, Verdict.EVEN to 2, Verdict.LOSE to 0), verdictCounts(rows) { Verdict.EVEN })
+        assertEquals(rows, filterByVerdict(rows, Verdict.EVEN) { Verdict.EVEN })
+        assertEquals(listOf(lost, won), orderRows(listOf(won, lost), byTrouble = true) { if (it === lost) Verdict.LOSE else Verdict.EVEN })
     }
 
     @Test fun noCellOrNoKoIsNever() {
