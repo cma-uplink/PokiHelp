@@ -391,8 +391,8 @@ private fun verdictLine(brain: TeamBrain, end: List<TeamSlot>): String? {
     val cells = ms.map { it.cellsOn(ms, tr, b.doubles) }
     val answers = b.scorer.answers(ms)
     val handled = b.threats.indices.count { answers[it] >= 2.0 }
-    val worst = b.threats.indices.maxByOrNull { k -> cells.count { it.getOrElse(k) { 0.0 } == 0.0 } }
-    val risk = worst?.let { k -> " Risk: their ${b.threats[k].name} beats ${cells.count { it.getOrElse(k) { 0.0 } == 0.0 }} of your ${ms.size}." } ?: ""
+    val worst = b.threats.indices.maxByOrNull { k -> cells.count { loses(it.getOrElse(k) { 0.0 }) } }
+    val risk = worst?.let { k -> " Risk: their ${b.threats[k].name} beats ${cells.count { loses(it.getOrElse(k) { 0.0 }) }} of your ${ms.size}." } ?: ""
     return "No change clears the bar: each costs a job or wins no real matchup. Two or more answers to $handled of the top ${b.threats.size}.$risk"
 }
 

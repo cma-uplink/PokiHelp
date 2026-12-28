@@ -637,7 +637,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             val a = core.first().m
             val ms = brain.membersOf(best.slots)
             val cells = a.cellsOn(ms, ms.any { Role.TRICK_ROOM in it.roles }, brain.doubles)
-            val losses = threats.indices.filter { k -> cells.getOrElse(k) { 1.0 } == 0.0 && threats[k].id != a.id }.take(2)
+            val losses = threats.indices.filter { k -> loses(cells.getOrElse(k) { 1.0 }) && threats[k].id != a.id }.take(2)
             val head = "$grade, but the partners carry it: ${a.name} wins ${anchorWinCount(best, core.first())} of the top $n duels and rates ${(carriedStrength * 100).toInt()}% of a typical top-30 pick on its own"
             return if (losses.isEmpty()) head else "$head; it loses to their " + inWords(losses.map { threatLine(threats[it], a) })
         }
@@ -646,13 +646,13 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             teams.all { t ->
                 val ms = brain.membersOf(t.slots)
                 val tr = ms.any { Role.TRICK_ROOM in it.roles }
-                ms.sumOf { it.cellsOn(ms, tr, brain.doubles).getOrElse(k) { 0.0 } } < 2.0
+                ms.sumOf { answerOf(it.cellsOn(ms, tr, brain.doubles).getOrElse(k) { 0.0 }) } < 2.0
             }
         }
         val anchor = core.firstOrNull()?.m
         val bestMs = brain.membersOf(best.slots)
         val tr = bestMs.any { Role.TRICK_ROOM in it.roles }
-        val lost = anchor?.let { a -> thin.filter { k -> a.cellsIn(tr).getOrElse(k) { 1.0 } == 0.0 && threats[k].id != a.id } }.orEmpty()
+        val lost = anchor?.let { a -> thin.filter { k -> loses(a.cellsIn(tr).getOrElse(k) { 1.0 }) && threats[k].id != a.id } }.orEmpty()
         val named = (lost.ifEmpty { thin }).take(2)
         val what = when {
             named.isEmpty() -> best.eval.reasons.firstOrNull()?.text?.let { "\"$it\"" } ?: "its matchups against the top threats"
@@ -704,7 +704,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
     private fun anchorWinCount(t: FoundTeam, anchor: Cand): Int {
         val ms = brain.membersOf(t.slots)
         val a = ms.firstOrNull { it.id == anchor.m.id } ?: return 0
-        return a.cellsOn(ms, ms.any { Role.TRICK_ROOM in it.roles }, brain.doubles).count { it >= 1.0 }
+        return a.cellsOn(ms, ms.any { Role.TRICK_ROOM in it.roles }, brain.doubles).count(::beats)
     }
 
     /** "Garchomp (Earthquake OHKOs it)", the move named only when the foe's players run it ([liveMove]). */

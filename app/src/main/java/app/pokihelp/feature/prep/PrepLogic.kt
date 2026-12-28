@@ -1,5 +1,7 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.brain.FoeSet
+import app.pokihelp.core.domain.brain.foeSets
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
@@ -174,6 +176,10 @@ fun mergeMoveRows(perMove: Map<String, List<MassRow>>, moves: List<String>, enab
     }
 }
 
+/** [threat]'s common sets, the row's own first ([foeSets]): one for each item that changes play on at least 15% of its sets. */
+fun threatFoeSets(data: GameData, threat: ThreatSet): List<FoeSet> =
+    foeSets(data, threat.slot, threat.mon.items.map { it.id to it.p }, threat.mon.moves.sortedByDescending { it.p }.map { it.id })
+
 /** [team] with slot [index] given [nature] and [sp]; null when that slot no longer battles as [speciesId]. */
 fun applySpread(data: GameData, team: Team, index: Int, speciesId: String, nature: Nature, sp: Stats): Team? {
     val slot = team.slots.getOrNull(index) ?: return null
@@ -301,7 +307,7 @@ fun massThreatsNote(data: GameData, best: BestUsage?, ids: Collection<String>): 
         liveSpreadGuessed(data, best, ids) -> "Each threat uses the most common choices on the ladder. Some have a typical nature and SP instead."
         else -> "Each threat uses the most common choices on the ladder."
     }
-    return "$sets Unusual sets are not covered. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts. " +
+    return "$sets Unusual sets are not covered. A row says so when another common item changes its result. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts. " +
         "Weather and terrain that either Pokémon's ability sets are counted."
 }
 

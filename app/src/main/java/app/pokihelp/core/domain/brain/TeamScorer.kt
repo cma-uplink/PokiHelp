@@ -66,11 +66,14 @@ class TeamScorer(
     /** The threats as the scorer reads them, for reason builders. */
     val scoredThreats: List<Member> get() = threats
 
-    /** Answers per scored threat on [ms] (cells summed, Trick Room and drawbacks counted as in the score). */
+    /** Weighted cells as the results they count as, for the teams part when it has no teams of its own to play. */
+    private fun snapped(cells: DoubleArray): DoubleArray = DoubleArray(cells.size) { answerOf(cells[it]) }
+
+    /** Answers per scored threat on [ms] ([answerOf] each cell, summed, Trick Room and drawbacks counted as in the score). */
     fun answers(ms: List<Member>): DoubleArray {
         val tr = ms.any { Role.TRICK_ROOM in it.roles }
         val cells = ms.map { it.cellsOn(ms, tr, doubles) }
-        return DoubleArray(threats.size) { k -> cells.sumOf { it.getOrElse(k) { 0.0 } } }
+        return DoubleArray(threats.size) { k -> cells.sumOf { answerOf(it.getOrElse(k) { 0.0 }) } }
     }
 
     fun score(members: List<Member>, explain: Boolean = true): TeamScore {
@@ -89,9 +92,9 @@ class TeamScorer(
         }
         val tr = members.any { Role.TRICK_ROOM in it.roles }
         val cells = members.map { it.cellsOn(members, tr, doubles) }
-        val answers = DoubleArray(threats.size) { k -> cells.sumOf { it.getOrElse(k) { 0.0 } } }
+        val answers = DoubleArray(threats.size) { k -> cells.sumOf { answerOf(it.getOrElse(k) { 0.0 }) } }
         part(Part.THREATS) { m, r -> threatPart(members, cells, answers, m, r) }
-        part(Part.META_TEAMS) { m, r -> metaTeamsPart(members, metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: cells, m, r) }
+        part(Part.META_TEAMS) { m, r -> metaTeamsPart(members, metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: cells.map(::snapped), m, r) }
         part(Part.SPEED_CONTROL) { m, r -> speedControl(members, m, r) }
         part(Part.TYPE_BALANCE) { m, r -> typeBalance(members, m, r) }
         part(Part.COVERAGE) { m, r -> coverage(members, m, r) }
@@ -191,27 +194,31 @@ class TeamScorer(
     private fun threatPart(ms: List<Member>, cells: List<DoubleArray>, answers: DoubleArray, max: Double, r: MutableList<Reason>?): Double {
         var sum = 0.0
         for (k in threats.indices) {
-            val beaten = cells.count { it.size > k && it[k] == 0.0 }
+            val beaten = cells.count { it.size > k && loses(it[k]) }
             val level = answerLevel(answers[k])
             val s = level * pressureFactor(beaten, ms.size)
             sum += s * weights[k]
             if (r == null) continue
             val threat = threats[k]
             val share = max * weights[k] / weightSum
-            val who = ms.filterIndexed { i, _ -> cells[i].getOrElse(k) { 0.0 } > 0.0 }
+            val who = ms.filterIndexed { i, _ -> answerOf(cells[i].getOrElse(k) { 0.0 }) > 0.0 }
             when {
                 level == 0.0 -> r += Reason("threat:${threat.id}:0", "No answer to ${threat.name}", -share, Tone.BAD)
                 s >= 1.0 -> r += Reason("threat:${threat.id}:ok", "Handled: ${threat.name} (${who.size} answers)", 0.0, Tone.GOOD)
                 s < level -> r += Reason("threat:${threat.id}:${(s * 100).roundToInt()}", "Thin answers to ${threat.name}: it beats $beaten of your ${ms.size}", -share * (1 - s), Tone.WARN)
                 else -> r += Reason(
                     "threat:${threat.id}:${(s * 100).roundToInt()}",
-                    if (who.size == 1) "One answer to ${threat.name}: ${who[0].name}" else "Thin answers to ${threat.name}: ${names(who)} (speed ties)",
+                    if (who.size == 1) "One answer to ${threat.name}: ${who[0].name}" else "Thin answers to ${threat.name}: ${names(who)} (${halfWords(cells, k)})",
                     -share * (1 - s), Tone.WARN,
                 )
             }
         }
         return max * sum / weightSum
     }
+
+    /** Why some answers to threat [k] count half: a speed tie, or a win over only part of its sets. */
+    private fun halfWords(cells: List<DoubleArray>, k: Int): String =
+        if (cells.map { it.getOrElse(k) { 0.0 } }.filter { answerOf(it) == 0.5 }.all { it == 0.5 }) "speed ties" else "not against all its sets"
 
     /** 1 while a threat beats at most a third of the team; then down in even steps to 0 when it beats all of them. */
     private fun pressureFactor(beaten: Int, n: Int): Double {
@@ -231,7 +238,7 @@ class TeamScorer(
     fun metaProofValue(members: List<Member>): Double {
         if (!hasTeams || members.isEmpty()) return 1.0
         val tr = members.any { Role.TRICK_ROOM in it.roles }
-        val cells = metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: members.map { it.cellsOn(members, tr, doubles) }
+        val cells = metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: members.map { snapped(it.cellsOn(members, tr, doubles)) }
         return metaTeamsPart(members, cells, 1.0, null)
     }
 
@@ -385,8 +392,8 @@ class TeamScorer(
         }
         // Weighted by usage, so the anchor bar means the same at Top 10 and Top 50.
         val anchor = if (!hasThreats) null else ms.indices.filter { !ms[it].support }
-            .filter { i -> threats.indices.sumOf { k -> if (cells[i].getOrElse(k) { 0.0 } >= 1.0) weights[k] else 0.0 } >= weightSum * ANCHOR_SHARE }
-            .map { it to (cells[it].count { c -> c >= 1.0 }) }.maxByOrNull { it.second }
+            .filter { i -> threats.indices.sumOf { k -> if (beats(cells[i].getOrElse(k) { 0.0 })) weights[k] else 0.0 } >= weightSum * ANCHOR_SHARE }
+            .map { it to (cells[it].count(::beats)) }.maxByOrNull { it.second }
         if (window == null && anchor == null) {
             r?.add(Reason("win:none", "No clear win condition: no anchor and no speed-control window", -max, Tone.BAD))
             return 0.0

@@ -21,14 +21,14 @@ internal fun pickReasons(b: DefaultTeamBrain, ms: List<Member>, i: Int, switches
     val cells = ms.map { it.cellsOn(ms, tr, b.doubles) }
     val mine = cells[i]
     val th = b.threats
-    val beaten = th.indices.filter { mine.getOrElse(it) { 0.0 } >= 1.0 }
+    val beaten = th.indices.filter { beats(mine.getOrElse(it) { 0.0 }) }
     val out = ArrayList<Reason>(4)
     jobLine(ms, i)?.let { job ->
         out += Reason("pick:job", if (beaten.isEmpty()) job else "$job · beats ${beaten.size} of the top ${th.size}", 0.0, Tone.GOOD)
     }
     switches?.let { pickSwitchLine(b.data, it, m) }?.let { out += Reason("pick:switch", it, 0.0, Tone.GOOD) }
     // The threats the rest of the team answers least come first; then the most used.
-    val others = { k: Int -> cells.indices.sumOf { j -> if (j == i) 0.0 else cells[j].getOrElse(k) { 0.0 } } }
+    val others = { k: Int -> cells.indices.sumOf { j -> if (j == i) 0.0 else answerOf(cells[j].getOrElse(k) { 0.0 }) } }
     beaten.sortedWith(compareBy({ minOf(2.0, others(it)) }, { it })).asSequence()
         .mapNotNull { k -> beatsLine(b, m, th[k], tr)?.let { k to it } }
         .take(PICK_DUEL_LINES).forEach { (k, line) -> out += Reason("pick:duel:${th[k].id}", line, 0.0, Tone.GOOD) }

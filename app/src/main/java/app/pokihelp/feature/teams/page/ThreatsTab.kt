@@ -46,15 +46,19 @@ import app.pokihelp.feature.tracker.widestDp
 private const val ANSWER_RULE = "An answer beats it one on one. Tap a row for all moves."
 
 /** How to read Threats, behind the headline's "?" (wave 3 item 6): the answer rule, and the clock's legend when a row shows it. */
-internal fun threatsHelp(clock: Boolean): HelpTopic = HelpTopic(
+internal fun threatsHelp(clock: Boolean, sets: Boolean = false): HelpTopic = HelpTopic(
     "Threats",
     listOfNotNull(
         "Each foe is grouped by how many of your team answer it: no answer, one answer, or handled.",
         ANSWER_RULE,
         FALLS_RULE.takeIf { clock },
         "The percentages are each side's best hit on the other.",
+        SETS_RULE.takeIf { sets },
     ),
 )
+
+/** What a "Beats 78% of its sets" line reads: the hits above it are against the most used set. */
+internal const val SETS_RULE = "A foe's common items count too: an answer beats at least three quarters of its sets. The hits shown are against its most used one."
 
 /** The legend for the speed glyph beside a range (B22): it replaces the words that wrapped onto a second line. */
 internal const val FALLS_RULE = "Clock: that attack's user is knocked out before it moves."
@@ -97,7 +101,7 @@ private fun ThreatsHero(part: ThreatsPart, updating: Boolean, against: @Composab
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(threatHeadline(part), Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
             UpdatingText(updating)
-            HelpButton(threatsHelp(part.rows.any { r -> fallsFirst(r.best) }), boxed = false)
+            HelpButton(threatsHelp(part.rows.any { r -> fallsFirst(r.best) }, part.rows.any { r -> r.sets != null }), boxed = false)
         }
         onlyAnswer(part)?.let { Text(it, style = t.body) }
         part.assumed.forEach { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -159,7 +163,7 @@ internal fun threatSpoken(r: ThreatRow): String {
     val b = r.best
     fun words(h: Hit?, hp: Int, other: Hit?, none: String) = h?.let { "${it.move.name}, ${wholeRange(it).replace("–", " to ")}" + hitNote(it, hp, other)?.let { n -> ", $n" }.orEmpty() } ?: none
     return "${displayName(r.species)}. ${threatLabel(r)}. Your best, ${displayName(b.species)}: ${words(b.mine, b.mineHp, b.theirs, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, b.mine, "no attack")}." +
-        b.needs?.let { " ${needsWords(it)}" }.orEmpty() + r.turnNote?.let { " Turn 1: $it." }.orEmpty()
+        b.needs?.let { " ${needsWords(it)}" }.orEmpty() + r.sets?.let { " ${it.replace(" · ", ". ")}." }.orEmpty() + r.turnNote?.let { " Turn 1: $it." }.orEmpty()
 }
 
 /** Under a row whose win depends on it: "Only in Torkoal's Sun." */
@@ -184,6 +188,7 @@ private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
             HitLine("You", displayName(b.species), b.mine, b.mineHp, b.theirs, "no attack it can use")
             HitLine("Foe", null, b.theirs, b.theirsHp, b.mine, "no attack")
             b.needs?.let { Text(needsWords(it), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            r.sets?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             r.turnNote?.let { Text("Turn 1: $it.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }

@@ -5,6 +5,8 @@ import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.MoveDamage
+import app.pokihelp.core.domain.damage.RESIST_BERRIES
 import app.pokihelp.core.domain.damage.WEATHER_NEGATE
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
@@ -76,6 +78,19 @@ data class DuelResult(
 fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEED_TIE -> 0.5; Matchup.LOSES -> 0.0 }
 
 /**
+ * Uses to KO [b] when its item works once ([Member.itemOnce]): a resist Berry halves the first hit only, a Focus Sash lives one single
+ * hit from full HP. [uses] when neither applies. [full]: expected damage per use while the item holds.
+ */
+private fun usesOnce(b: Member, d: MoveDamage, uses: Int, full: Double, power: Double, acc: Double): Int {
+    val item = b.slot.item ?: return uses
+    if (item == "focussash") return if (uses == 1 && d.counts.keys.max() == 1) 2 else uses
+    if (uses == 1 || d.hits.firstOrNull()?.effects?.none { it.id == item } != false || item !in RESIST_BERRIES) return uses
+    // The first hit is halved; every later one lands in full.
+    val later = full + d.hits[0].rolls.average() * power * acc
+    return 1 + ceil((d.defenderHp - full) / later).toInt()
+}
+
+/**
  * [a]'s best hit on [b] through the calc's own damage path. Mean damage, not the exact KO program: the search runs tens of
  * thousands of duels (Ruling in the spec). A Sitrus Berry adds a quarter of HP when more than one use is needed. [hampered]: [a]'s
  * [Member.drawback] holds (Slow Start halves its Attack through the calc's own switch; Truant's hits count half).
@@ -102,6 +117,7 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         val expected = mean * acc
         var uses = ceil(hp / expected).toInt()
         if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / expected).toInt()
+        if (b.itemOnce) uses = usesOnce(b, d, uses, expected, power, acc)
         // Fake Out works on the first turn out only: it counts when one use is enough.
         if (move.id in FIRST_TURN_MOVES && uses > 1) continue
         val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power, acc,
@@ -190,8 +206,11 @@ fun duelSpeed(m: Member, hampered: Boolean, weather: Weather = Weather.NONE, ite
  * teammate of [a] sets (a Chlorophyll member beside Mega Charizard Y), else the duelists' own ([duelWeather]).
  */
 fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolean = false, hamperB: Boolean = false, teamWeather: Weather? = null): DuelResult {
-    val mine = bestDuelHit(data, a, b, doubles, hamperA, teamWeather)
-    val theirs = bestDuelHit(data, b, a, doubles, hamperB, teamWeather)
+    return duelOf(a, b, bestDuelHit(data, a, b, doubles, hamperA, teamWeather), bestDuelHit(data, b, a, doubles, hamperB, teamWeather), hamperA, hamperB, teamWeather)
+}
+
+/** [duel] from the two best hits already worked out. */
+internal fun duelOf(a: Member, b: Member, mine: DuelHit?, theirs: DuelHit?, hamperA: Boolean = false, hamperB: Boolean = false, teamWeather: Weather? = null): DuelResult {
     val p1 = mine?.priority ?: 0
     val p2 = theirs?.priority ?: 0
     // The weather either side sets doubles a weather speed ability; Unburden doubles from the turn its item goes. With both sides
