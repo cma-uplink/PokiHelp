@@ -6,6 +6,9 @@ import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.Terrain
 import java.util.concurrent.ConcurrentHashMap
 
+/** Builds whose switch-in facts are kept, per brain. */
+private const val FACTS_CACHE = 5_000
+
 /**
  * Share of the Switch-ins part (pivot spec 2) that is coverage: the usage-weighted share of (threat, attack, threatened member) cases with
  * a safe switch-in. The rest is the bonus for a switch-in that also beats the threat. Swept with [SWITCH_FLOOR] on ScoreCalibrationTest
@@ -41,9 +44,9 @@ class SwitchScore internal constructor(private val model: SwitchInModel, val thr
     )
 
     private data class FactsKey(val slot: TeamSlot, val terrain: Terrain)
-    private val facts = ConcurrentHashMap<FactsKey, Facts>()
+    private val facts = ConcurrentHashMap<FactsKey, Facts>() // at most FACTS_CACHE builds ([keep])
 
-    private fun factsOf(m: Member, terrain: Terrain): Facts = facts.getOrPut(FactsKey(m.slot, terrain)) {
+    private fun factsOf(m: Member, terrain: Terrain): Facts = facts.keep(FactsKey(m.slot, terrain), FACTS_CACHE) {
         val threatened = Array(threats.size) { k -> BooleanArray(attacks[k].size) { j -> model.threatens(threats[k].member, attacks[k][j], m, terrain) } }
         val level = Array(threats.size) { k ->
             DoubleArray(attacks[k].size) { j ->

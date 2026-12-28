@@ -9,6 +9,7 @@
 - Why not this one?: pick any Pokémon to see the best team with it, the score before and after, what it wins, what it loses and the rule it breaks. Use it anyway puts it in, with Undo.
 - Suggested sets no longer use Outrage and similar moves that lock a Pokémon in, unless most players run them, and no Electro Shot on a full team without rain.
 - Improve team, Fit to team, Check gaps and Fix never give up your only Mega or a Pokémon's main attack of its own type.
+- The app uses less memory after many team searches in a row.
 
 ## 0.48.0
 

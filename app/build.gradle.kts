@@ -88,6 +88,8 @@ tasks.withType<Test>().configureEach {
     // Test JVMs side by side: half the cores, at most 4 (12 threads: 4 forks; a 4-core CI runner: 2). -PtestForks=N overrides.
     maxParallelForks = providers.gradleProperty("testForks").orNull?.toIntOrNull()
         ?: (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+    // Gradle's default is 512 MB; one test JVM holds about nine team brains with their caches at once, the app one.
+    maxHeapSize = "768m"
 }
 
 // The release APK carries a baseline profile (assets/dexopt/baseline.prof) and profileinstaller compiles it on sideloaded
