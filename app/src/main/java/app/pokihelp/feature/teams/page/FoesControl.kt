@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -186,7 +187,12 @@ internal fun FoesSheets(data: GameData, foes: Foes, tournament: List<MetaTeam>, 
     when (sheet) {
         FoeSheet.SOURCE -> ActionSheet("Check against", listOfNotNull(
             choiceAction("Top Pokémon", foes is Foes.Top, PixelIcons.meta, "The most used in this format") { choices.onFoes(null) }
-                .withBelow { FoeCountPicker(choices.count) { n -> choices.onCount(n); close() } },
+                .withBelow {
+                    Column {
+                        FoeCountPicker(choices.count) { n -> choices.onCount(n); close() }
+                        LearnRow()
+                    }
+                },
             SheetAction(if (sample) "A sample team" else "A tournament team", PixelIcons.teams, if (sample) "Examples, not real results" else "Top placings, with their sets") { next = FoeSheet.TOURNAMENT }
                 .takeIf { tournament.isNotEmpty() },
             SheetAction("One of my teams", PixelIcons.teams) { next = FoeSheet.SAVED }.takeIf { choices.saved.isNotEmpty() },

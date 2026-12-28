@@ -39,7 +39,16 @@ class DefaultTeamBrain(
     internal val threatSource: BrainThreats by lazy { context.threatSource() }
     internal val allThreats: List<TeamSlot> by lazy { threatSource.slots.filter { it.speciesId in data.speciesById } }
     /** The first [BrainContext.topN] (the user's Top N), as members; their duels decide the Meta threats part and every brain feature. */
-    internal val threats: List<Member> by lazy { allThreats.take(context.topN).mapNotNull(::foe) }
+    private val topThreats: List<Member> by lazy { allThreats.take(context.topN).mapNotNull(::foe) }
+    /** [topThreats], then the foes the user's own games add ([joinedFoes]; none without logged games). */
+    internal val threats: List<Member> by lazy { topThreats + context.joinedFoes().mapNotNull(::foe) }
+    /**
+     * Each of [threats]' usage weight, the one list every feature reads: [threatWeight] by rank, times the factor the user's games give
+     * the species ([BrainContext.learned]). A foe they added weighs as the last of the Top N, times its factor.
+     */
+    internal val weights: DoubleArray by lazy {
+        DoubleArray(threats.size) { k -> threatWeight(minOf(k, topThreats.lastIndex)) * (context.learned[threats[k].slot.speciesId] ?: 1.0) }
+    }
 
     /** [slot]'s usage row: its battle form's own (a Mega's), else its species'; null without usage. */
     internal fun usageRowOf(slot: TeamSlot): SlotUsage? = battleSpecies(data, slot)?.let { context.usageFor(it.id) } ?: slot.speciesId?.let { context.usageFor(it) }
@@ -62,8 +71,8 @@ class DefaultTeamBrain(
     internal val search: DefaultTeamBrain by lazy {
         if (context.topN <= SCORED_THREATS || allThreats.size <= SCORED_THREATS) this else DefaultTeamBrain(context.copy(topN = SCORED_THREATS), duels, pairCache)
     }
-    /** The sum of the top N's usage weights ([threatWeight]). */
-    internal val weightSum: Double by lazy { threats.indices.sumOf { threatWeight(it) } }
+    /** The sum of the scored threats' [weights]. */
+    internal val weightSum: Double by lazy { weights.sum() }
 
     /** Team species id to its place in [BrainThreats.usageOrder] (1 = most used); empty when the source has no real usage order. */
     private val usageRanks: Map<String, Int> by lazy {
@@ -101,7 +110,7 @@ class DefaultTeamBrain(
     val switches: SwitchScore by lazy { switchScoreOf(this) }
     /** How a team's pairs play against the top teams: the Pair play part, Plan B and the Battle plan's leads. Null without top teams. */
     internal val pairs: PairPlay? by lazy { metaProof?.let { PairPlay(data, it, metaTeamRefs, pairCache, duels) } }
-    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof, pairs) }
+    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof, pairs, weights) }
 
     /**
      * The meta teams the Top teams part plays against (Doubles only), with every member's own tournament set (meta-proof, 2026-12-27):
@@ -333,8 +342,8 @@ class DefaultTeamBrain(
     internal fun soloValue(m: Member): Double {
         val power = ((m.effectiveBst - 400) / 200.0).coerceIn(0.0, 1.0) * (1.0 - (m.drawback?.powerCut ?: 0.0))
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).count { it in m.roles } * 0.25
-        // Usage-weighted share of the top N won ([threatWeight]), so a long Top N doesn't let rare foes decide the shortlist.
-        val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).let { c -> c.indices.sumOf { c[it] * threatWeight(it) } } / weightSum
+        // Usage-weighted share of the top N won ([weights]), so a long Top N doesn't let rare foes decide the shortlist.
+        val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).let { c -> c.indices.sumOf { c[it] * weights[it] } } / weightSum
         return power + roles + wins + usageBonus(usageRank(m.id))
     }
 

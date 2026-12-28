@@ -3,6 +3,7 @@ package app.pokihelp.core.data.meta
 import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.UpdateResult
 import app.pokihelp.core.data.peekTopLevelLong
 import app.pokihelp.core.data.sample.MetaTeam
@@ -360,6 +361,23 @@ class MetaRepository(
         val sample = runCatching { samples.metaSample() }.getOrNull() // a broken sample file only hides the sample teams
         return combine(usage, liveChanges, tournaments) { _, _, file -> brainThreats(doubles, bestUsage(doubles, data, n), file, sample, data, liveNow(doubles)?.format, n) }
             .distinctUntilChanged().flowOn(Dispatchers.Default)
+    }
+
+    /**
+     * The most used usable set of each of [ids] (team species) that has one, for foes outside the top list: the live ladder's when its
+     * set is held, else the Smogon file's (never the sample file's). A species with neither, or with no damaging move, is left out.
+     * Never a request.
+     */
+    fun foeSets(data: GameData, doubles: Boolean, ids: Collection<String>): List<TeamSlot> {
+        val smogon = usage.value.asBest(doubles).takeIf { it.label != SAMPLE_LABEL }?.format
+        val formats = listOfNotNull(liveSpeedUsage(liveNow(doubles), smogon, data, 1)?.format, smogon)
+        return ids.mapNotNull { id ->
+            formats.firstNotNullOfOrNull { f ->
+                previewGroup(f, id).sortedBy { it.rank }.firstNotNullOfOrNull { m ->
+                    topSet(m, data)?.takeIf { s -> s.moves.any { mv -> mv != null && (data.movesById[mv]?.power ?: 0) > 0 } }
+                }
+            }
+        }
     }
 
     /** Brain meta teams and their label, live (Section 5.4). */

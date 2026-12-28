@@ -206,6 +206,9 @@ class AppContainer(context: Context) {
             usage = combine(meta.usage, meta.liveChanges) { f, _ -> UsageInputs(f, meta.liveNow(true), meta.liveNow(false)) },
             // The Threats tab's Top N: every brain feature scores against the same list.
             foeCount = preferences.teamFoeCount,
+            // A log that can't be read teaches nothing: the scores stay the plain ones.
+            games = combine(preferences.learnFromGames, matches.state) { on, log -> if (on && !log.error) log.matches else emptyList() },
+            foeSets = { data, doubles, ids -> meta.foeSets(data, doubles, ids) },
         )
     }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */

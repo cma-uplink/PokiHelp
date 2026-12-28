@@ -113,7 +113,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
     private val memberCache = HashMap<TeamSlot, Member?>()
     private val rosterIds by lazy { brain.roster.mapTo(HashSet()) { it.id } }
     private val tournamentTeams by lazy { brain.context.metaTeams.filter { TOURNAMENT_TEAM.matches(it.name) } }
-    private val threatWeights by lazy { DoubleArray(brain.threats.size) { threatWeight(it) } }
+    private val threatWeights by lazy { brain.weights }
 
     private fun member(slot: TeamSlot): Member? = memberCache.getOrPut(slot) { brain.member(slot) }
 

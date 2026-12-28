@@ -157,4 +157,4 @@ class SwitchScore internal constructor(private val model: SwitchInModel, val thr
 
 /** [b]'s Switch-ins scorer: its scored threats with their usage weights and live attacks, on [b]'s cached model. */
 internal fun switchScoreOf(b: DefaultTeamBrain): SwitchScore =
-    SwitchScore(switchInModel(b), b.threats.mapIndexed { k, m -> SwitchThreat(m, threatWeight(k), liveAttacks(b, m)) })
+    SwitchScore(switchInModel(b), b.threats.mapIndexed { k, m -> SwitchThreat(m, b.weights[k], liveAttacks(b, m)) })

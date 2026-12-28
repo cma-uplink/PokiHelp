@@ -33,10 +33,19 @@ data class BrainContext(
     val threats: BrainThreats? = null,
     val usageFor: (speciesId: String) -> SlotUsage? = NoUsage,
     val topN: Int = SCORED_THREATS,
+    /** From the match log ([learnedWeights]): per foe species, the factor on its usage weight. Empty: every score is the plain one. */
+    val learned: Map<String, Double> = emptyMap(),
+    /** Sets for [learned] foes that may lie outside the Top N ([joinedFoes] picks the ones that are scored too). */
+    val learnedFoes: List<TeamSlot> = emptyList(),
 )
 
+/** [baseThreats], its labels saying so when the user's own games add foes to them ([joinedFoes]). */
+fun BrainContext.threatSource(): BrainThreats = baseThreats().let { t ->
+    if (joinedFoes().isEmpty()) t else t.copy(short = "${t.short} + your games", line = "${t.line} + your games")
+}
+
 /** The threats the brain uses and their source: [BrainContext.threats], else the species of the meta teams, labelled Sample. */
-fun BrainContext.threatSource(): BrainThreats =
+internal fun BrainContext.baseThreats(): BrainThreats =
     threats ?: BrainThreats(metaThreats(metaTeams), "Sample", "Sample teams, not real usage", isSample = true, fromTeams = true)
 
 enum class Tone { GOOD, WARN, BAD, INFO }

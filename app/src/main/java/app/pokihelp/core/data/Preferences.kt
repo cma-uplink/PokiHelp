@@ -103,6 +103,7 @@ class Preferences(
     private val notifyAskedKey = booleanPreferencesKey("notify_asked")
     private val lastSeenVersionKey = intPreferencesKey("last_seen_version_code")
     private val teamFoeCountKey = intPreferencesKey("team_foe_count")
+    private val learnFromGamesKey = booleanPreferencesKey("learn_from_games")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -159,6 +160,10 @@ class Preferences(
 
     /** Saves [n] when it is one of [TEAM_FOE_COUNTS]; false when it is not, or nothing was saved. */
     suspend fun setTeamFoeCount(n: Int): Boolean = n in TEAM_FOE_COUNTS && edit { it[teamFoeCountKey] = n }
+
+    /** Whether logged games raise the weight of the foes the user loses to (LearnedWeights); on by default. */
+    val learnFromGames: Flow<Boolean> = data.map { it[learnFromGamesKey] ?: true }.distinctUntilChanged()
+    suspend fun setLearnFromGames(v: Boolean) = edit { it[learnFromGamesKey] = v }
 
     /** The team page's open tab per team, as "id=TAB" lines, newest first. */
     suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')
@@ -303,7 +308,7 @@ class Preferences(
     private val textSettings = mapOf(
         formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name }, mascotKey to MascotSetting.entries.map { it.name },
     )
-    private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
+    private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey, learnFromGamesKey)
 
     /** Null when the file can't be read. Only settings the user changed. */
     suspend fun backup(): SettingsBackup? = try {
