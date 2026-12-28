@@ -117,7 +117,7 @@ fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit
     val (win, detail) = winCondition(b, ms, tr, first?.map { ms[idx.getValue(it)] }.orEmpty(), back?.slots?.map { ms[idx.getValue(it)] }.orEmpty())
     // Plan B: what a Taunt on the setter leaves, as the Speed control part charges it.
     val planB = b.pairs?.let { planB(it, ms, checkCancel) }?.line
-    return GamePlan(style, win, detail + listOfNotNull(planB), leads, back, teams.size, th.size)
+    return GamePlan(style, win, detail + listOfNotNull(planB) + combosOf(b, ms).take(PLAN_COMBO_LINES).map { it.line }, leads, back, teams.size, th.size)
 }
 
 /** "each of the top 20 is beaten", "15 of the top 20 are beaten": a union count read as what it is, never as one member's count. */

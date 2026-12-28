@@ -1,6 +1,7 @@
 package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.damage.DamageResult
 import app.pokihelp.core.domain.damage.Field
@@ -26,6 +27,8 @@ internal class PairRow(size: Int) {
     val berry = DoubleArray(size) { 1.0 }
     /** One hit: a Focus Sash or Sturdy holds. */
     val oneHit = BooleanArray(size) { true }
+    /** Super effective on the target: it sets off a Weakness Policy. */
+    val weak = BooleanArray(size)
 }
 
 /**
@@ -100,6 +103,7 @@ class PairTable(private val data: GameData, private val cap: Int = 60_000, inter
             row.first[i] = meanDamage(d) * power / hp
             row.after[i] = struck * power / hp
             row.oneHit[i] = d.hits.size == 1
+            row.weak[i] = d.effectiveness > 1.0
             val berry = target.defender.item?.takeIf { b -> b in RESIST_BERRIES && d.struck.any { r -> r.effects.any { it.id == b } } }
             if (berry != null) row.berry[i] = if (target.ability == "ripen") 4.0 else 2.0
         }
@@ -113,6 +117,10 @@ class PairTable(private val data: GameData, private val cap: Int = 60_000, inter
         attacker: Member, target: Member, moveId: String, weather: Weather = Weather.NONE, terrain: Terrain = Terrain.NONE, spread: Boolean = false,
         intimidated: Boolean = false,
     ): Double = attacker.moves.indexOfFirst { it.id == moveId }.let { if (it < 0) 0.0 else row(attacker, target, weather, terrain, spread, false, intimidated, false).first[it] }
+
+    /** The mean share of [taker]'s HP its partner [giver]'s Beat Up ([move]) takes ([beatUpHits]). */
+    internal fun beatUp(giver: Member, taker: Member, move: Move): Double =
+        beatUpHits(data, move, giver, taker, listOf(giver, taker)).sumOf { it.rolls.average() } / taker.stats.hp
 
     internal fun size(): Int = synchronized(rows) { rows.size }
 

@@ -29,7 +29,7 @@ import app.pokihelp.core.domain.pro.prep.takesSandChip
 /** The job a move does in a [PairFight]; [NONE]: the model doesn't play it (Yawn, Perish Song, Substitute). */
 internal enum class Play {
     ATTACK, FAKE_OUT, PROTECT, REDIRECT, TAILWIND, TRICK_ROOM, REFLECT, LIGHT_SCREEN, VEIL, TAUNT, ENCORE,
-    HELPING_HAND, WIDE_GUARD, QUICK_GUARD, STATUS, DROP, SETUP, HEAL, NONE,
+    HELPING_HAND, WIDE_GUARD, QUICK_GUARD, STATUS, DROP, SETUP, HEAL, BEAT_UP, NONE,
 }
 
 /** Burn, sand, Leftovers and Grassy Terrain, each turn. */
@@ -84,7 +84,11 @@ internal class PairSolo(private val me: Member, private val weather: Weather, te
     val proof = me.ability == "magicguard"
     val recoil = DoubleArray(moves.size) { recoilOf(moves[it], me.ability) }
     val drain = DoubleArray(moves.size) { drainOf(moves[it]) }
-    val cost = DoubleArray(moves.size) { if (proof) 0.0 else HP_COST[moves[it].id] ?: 0.0 }
+    val cost = DoubleArray(moves.size) { if (moves[it].id in SELF_KO_MOVES) 1.0 else if (proof) 0.0 else HP_COST[moves[it].id] ?: 0.0 }
+    /** Its user faints. */
+    val selfKo = BooleanArray(moves.size) { moves[it].id in SELF_KO_MOVES }
+    val steel = BooleanArray(moves.size) { attacks[it] && type[it] == "Steel" }
+    val dark = BooleanArray(moves.size) { type[it] == "Dark" }
     val orb = DoubleArray(moves.size) { if (me.slot.item == "lifeorb" && !proof && !(me.ability == "sheerforce" && moves[it].secondary)) LIFE_ORB_COST else 0.0 }
     val touches = BooleanArray(moves.size) { moves[it].has("contact") && me.ability != "longreach" && !proof }
     /** Rough Skin and Rocky Helmet: what touching it costs a foe. */
@@ -115,6 +119,7 @@ internal class PairSolo(private val me: Member, private val weather: Weather, te
 
     private fun playOf(move: Move): Play = when {
         move.id == FAKE_OUT -> Play.FAKE_OUT
+        move.id == BEAT_UP -> Play.BEAT_UP
         move.category != "Status" -> when {
             move !in me.damaging || charges(move, weather, me.slot.item, me.ability) -> Play.NONE
             else -> Play.ATTACK
