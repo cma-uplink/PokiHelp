@@ -6,6 +6,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.CHOICE_ITEMS
@@ -56,6 +57,8 @@ fun wholeFitLine(fit: WholeFit): String = when {
  */
 fun wholeFit(
     brain: TeamBrain, slots: List<TeamSlot>, budgetMs: Long = FIT_BUDGET_MS, onMember: (Int, Int) -> Unit = { _, _ -> }, checkCancel: () -> Unit = {},
+    /** The Calc's top N foes for the one-judge check ([fitMetaSeeds]); null reads the brain's own. */
+    threats: List<ThreatSet>? = null,
 ): WholeFit? {
     val b = brain as? DefaultTeamBrain ?: return null
     val start = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
@@ -67,7 +70,7 @@ fun wholeFit(
     filled.forEachIndexed { n, i ->
         checkCancel()
         onMember(n + 1, filled.size)
-        val r = fitTeam(b, team, i, budgetMs, checkCancel) ?: return@forEachIndexed
+        val r = fitTeam(b, team, i, budgetMs, checkCancel, threats) ?: return@forEachIndexed
         if (r.slot == team[i]) return@forEachIndexed
         // A fit never takes a job off the team (2026-12-26): the only Trick Room, Fake Out or screens stay.
         if (jobBreak(team, i, r.slot, b::member) != null) return@forEachIndexed
@@ -118,19 +121,30 @@ private class FitTimeUp : RuntimeException(null, null, false, false)
  * stay; a Mega Stone the slot holds stays (Fit team never adds or drops one); Item Clause holds. Null for an empty slot, a slot with
  * no teammates, or a brain that is not the real one. CPU work, at most about [budgetMs]: call it off the main thread.
  */
-fun fitTeam(brain: TeamBrain, slots: List<TeamSlot>, index: Int, budgetMs: Long = FIT_BUDGET_MS, checkCancel: () -> Unit = {}): FitResult? {
+fun fitTeam(
+    brain: TeamBrain, slots: List<TeamSlot>, index: Int, budgetMs: Long = FIT_BUDGET_MS, checkCancel: () -> Unit = {},
+    /** The Calc's top N foes for the one-judge check ([fitMetaSeeds]); null reads the brain's own. */
+    threats: List<ThreatSet>? = null,
+): FitResult? {
     val b = brain as? DefaultTeamBrain ?: return null
     val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
     val now = team.getOrNull(index) ?: return null
     val species = now.speciesId?.let(b.data.speciesById::get) ?: return null
     if (team.withIndex().none { it.index != index && it.value.speciesId != null }) return null
     val rules = b.fitRules(team, index) ?: return null
-    return FitSearch(b, team, index, species, rules, budgetMs, checkCancel).run()
+    // One judge (polish47 P1): Optimize vs meta's sets for this member, worked out before the clock starts (cached, warmed per member).
+    val seeds = try {
+        fitMetaSeeds(b, team, index, threats, checkCancel)
+    } catch (e: Exception) {
+        if (e is java.util.concurrent.CancellationException) throw e
+        emptyList()
+    }
+    return FitSearch(b, team, index, species, rules, budgetMs, checkCancel, seeds).run()
 }
 
 private class FitSearch(
     val b: DefaultTeamBrain, val team: List<TeamSlot>, val index: Int, val species: Species, val rules: FitRules,
-    budgetMs: Long, val checkCancel: () -> Unit,
+    budgetMs: Long, val checkCancel: () -> Unit, seeds: List<TeamSlot> = emptyList(),
 ) {
     val data = b.data
     val now = team[index]
@@ -147,6 +161,22 @@ private class FitSearch(
     fun value(x: TeamSlot): Double = b.scorer.score(b.membersOf(on(x)), explain = false).total
     fun movesOf(x: TeamSlot) = x.moves.mapNotNull { it?.let(data.movesById::get) }
     fun valueOf(x: TeamSlot, m: Move) = b.builds.valueOnSlot(x, m, needs)
+
+    /**
+     * Optimize vs meta's sets for this member ([fitMetaSeeds]) with the kept move places back in place and the slot's own Mega Stone:
+     * starts for the climb, and the floor the answer never ends below (polish47 P1).
+     */
+    val metaSets: List<TeamSlot> by lazy {
+        seeds.mapNotNull { s0 ->
+            val s = withKept(s0)
+            when {
+                s.speciesId != now.speciesId -> null
+                megaStone != null -> s.copy(item = megaStone)
+                s.item in b.megaStones || s.item != null && s.item in held -> null
+                else -> s
+            }
+        }.distinct()
+    }
 
     /** [now] with only its kept moves. */
     val keptOnly = now.copy(moves = now.moves.mapIndexed { i, m -> m.takeIf { i in now.keep } })
@@ -453,7 +483,7 @@ private class FitSearch(
         try {
             mostUsed = popular()?.let(::repair)
             val starts = listOfNotNull(mostUsed) + listOfNotNull(proposal(b.builds), proposal(b.fixedBuilds)).map(::repair) +
-                listOfNotNull(now.takeIf { rules.problems(it).isEmpty() })
+                listOfNotNull(now.takeIf { rules.problems(it).isEmpty() }) + metaSets
             // The cleanest start wins, then the highest aim; a tie keeps the earlier (what players run first).
             val scored = starts.distinct().map { tick(); val v = value(it); Triple(it, rules.problems(it).size, v to v + quality(it)) }
             val first = scored.minWith(compareBy<Triple<TeamSlot, Int, Pair<Double, Double>>>({ it.second }, { -it.third.second }))
@@ -476,6 +506,9 @@ private class FitSearch(
         }
         if (cur != now && rules.problems(now).isEmpty() && rules.problems(cur).isNotEmpty()) cur = now
         if (now.moves.any { it != null } && cur != now) cur = trimNoise(cur)
+        // One judge (polish47 P1): never end on a set that scores the team lower than Optimize vs meta's for the same member and Top N.
+        val curValue = value(cur)
+        metaSets.map { it to value(it) }.maxByOrNull { it.second }?.let { (s, v) -> if (v > curValue + 1e-9) cur = s }
         val after = b.score(on(cur))
         // A slot the user built is compared with itself; a new one (no moves yet) with the most-used set, so only what differs is named.
         val base = if (now.moves.all { it == null }) mostUsed else null
