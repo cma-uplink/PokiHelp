@@ -59,7 +59,7 @@ data class PlanPair(val slots: List<Int>, val names: String, val why: String)
 
 /**
  * The Game plan (coach item 1): the team's [style], its [winCondition] with [winDetail] behind the ▾, the two leads the brain picks most
- * often against the top teams and the back pair that most often goes with the first, each with its reason. [teams]: how many top teams
+ * often against the top teams (by how they play their likely leads) and the back pair that most often goes with the first, each with its reason. [teams]: how many top teams
  * the leads were read against; [threats]: how many top threats the duel counts are out of.
  */
 data class GamePlan(
@@ -84,8 +84,8 @@ fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit
     val style = styleLabel(stylesOf(b.data, slots)).ifEmpty { TeamStyle.BALANCE.label }
     val planner = BattlePlanner(b)
     val teams = b.context.metaTeams.filter { t -> t.slots.count { it.speciesId != null } >= 4 }
-    if (teams.isEmpty()) return winCondition(b, ms, tr, emptyList()).let { (win, detail) -> GamePlan(style, win, detail, emptyList(), null, 0, th.size) }
-    val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, checkCancel) }
+    if (teams.isEmpty()) return winCondition(b, ms, tr, emptyList(), emptyList()).let { (win, detail) -> GamePlan(style, win, detail, emptyList(), null, 0, th.size) }
+    val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, others = 0, checkCancel) }
     val leadCounts = plans.groupingBy { it.lead.sorted() }.eachCount().entries.sortedWith(compareBy({ -it.value }, { it.key.joinToString() }))
     fun name(slot: Int) = ms[idx.getValue(slot)].name
     val leads = leadCounts.take(2).map { (lead, n) ->
@@ -94,12 +94,12 @@ fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit
         // two leads around the same setter read differently.
         val jobs = leadJobs(b, lm, emptyList())
         val hitters = lm.filter { !it.support && Role.TRICK_ROOM !in it.roles && Role.TAILWIND !in it.roles }
-        fun beats(m: Member) = th.indices.count { k -> m.cellsOn(ms, tr, b.doubles).getOrElse(k) { 0.0 } >= 1.0 }
+        fun wins(m: Member) = m.cellsOn(ms, tr, b.doubles).count(::beats)
         val under = if (tr) " under it" else ""
         val why = when {
-            jobs == null -> "attack from turn 1: ${coveredWords(th.indices.count { k -> lm.any { it.cellsOn(ms, false, b.doubles).getOrElse(k) { 0.0 } >= 1.0 } }, th.size)} by at least one of them"
+            jobs == null -> "attack from turn 1: ${coveredWords(th.indices.count { k -> lm.any { beats(it.cellsOn(ms, false, b.doubles).getOrElse(k) { 0.0 }) } }, th.size)} by at least one of them"
             hitters.isEmpty() -> jobs
-            else -> "$jobs; ${hitters.joinToString(", ") { "${it.name} beats ${beats(it)} of the top ${th.size}" }}$under"
+            else -> "$jobs; ${hitters.joinToString(", ") { "${it.name} beats ${wins(it)} of the top ${th.size}" }}$under"
         }
         PlanPair(lead, lead.joinToString(" + ") { name(it) }, "$why · best lead vs $n of ${teams.size} top teams")
     }
@@ -109,13 +109,15 @@ fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit
             .sortedWith(compareBy({ -it.value }, { it.key.joinToString() })).firstOrNull()
     }?.let { (pair, n) ->
         val pm = pair.map { ms[idx.getValue(it)] }
-        val beat = th.indices.count { k -> pm.any { it.cellsOn(ms, tr, b.doubles).getOrElse(k) { 0.0 } >= 1.0 } }
+        val beat = th.indices.count { k -> pm.any { beats(it.cellsOn(ms, tr, b.doubles).getOrElse(k) { 0.0 }) } }
         val under = if (tr) "under Trick Room, " else ""
         PlanPair(pair, pair.joinToString(" + ") { name(it) }, "$under${coveredWords(beat, th.size)} by at least one of them · back in $n of ${teams.size}")
     }
     // The plan's details describe the lead it recommends (coordinator 2026-12-27: no Grimmsnarl Fake Out line when Grimmsnarl is in the back).
-    val (win, detail) = winCondition(b, ms, tr, first?.map { ms[idx.getValue(it)] }.orEmpty())
-    return GamePlan(style, win, detail, leads, back, teams.size, th.size)
+    val (win, detail) = winCondition(b, ms, tr, first?.map { ms[idx.getValue(it)] }.orEmpty(), back?.slots?.map { ms[idx.getValue(it)] }.orEmpty())
+    // Plan B: what a Taunt on the setter leaves, as the Speed control part charges it.
+    val planB = b.pairs?.let { planB(it, ms, checkCancel) }?.line
+    return GamePlan(style, win, detail + listOfNotNull(planB), leads, back, teams.size, th.size)
 }
 
 /** "each of the top 20 is beaten", "15 of the top 20 are beaten": a union count read as what it is, never as one member's count. */
@@ -124,19 +126,20 @@ internal fun coveredWords(n: Int, of: Int): String = if (n >= of) "each of the t
 /**
  * The win condition and its details. Trick Room: the setter and the attackers it serves, with the top threats at least one of them
  * beats under it (each member's own count behind the ▾), what covers the Trick Room turn in the recommended [lead], and who carries the
- * game once it ends. Tailwind: the setter and the fast attackers. Else the anchor: the attacker that beats the most top threats. Every
- * count is a duel count against the live top threats.
+ * game once it ends. Tailwind: the setter and the attackers. Else the anchor: the attacker that beats the most top threats. Every
+ * count is a duel count against the live top threats. The setter named is the one the [lead] brings; a Tailwind setter in the [back]
+ * says so, and one the recommended four leaves home is no plan. With no lead read (no top teams), the team's first setter.
  */
-private fun winCondition(b: DefaultTeamBrain, ms: List<Member>, tr: Boolean, lead: List<Member>): Pair<String, List<String>> {
+private fun winCondition(b: DefaultTeamBrain, ms: List<Member>, tr: Boolean, lead: List<Member>, back: List<Member>): Pair<String, List<String>> {
     val th = b.threats
     val of = "of the top ${th.size}"
-    fun beaten(group: List<Member>, underTr: Boolean) = th.indices.count { k -> group.any { it.cellsOn(ms, underTr, b.doubles).getOrElse(k) { 0.0 } >= 1.0 } }
-    fun own(m: Member, underTr: Boolean) = m.cellsOn(ms, underTr, b.doubles).count { it >= 1.0 }
+    fun beaten(group: List<Member>, underTr: Boolean) = th.indices.count { k -> group.any { beats(it.cellsOn(ms, underTr, b.doubles).getOrElse(k) { 0.0 }) } }
+    fun own(m: Member, underTr: Boolean) = m.cellsOn(ms, underTr, b.doubles).count(::beats)
     fun orWords(names: List<String>) = if (names.size <= 1) names.joinToString() else names.dropLast(1).joinToString(", ") + " or " + names.last()
     val attackers = ms.filter { !it.support }
-    val anchor = attackers.maxByOrNull { m -> m.cellsOn(ms, false, b.doubles).count { it >= 1.0 } }
-    val anchorLine = anchor?.let { a -> "${a.name} beats ${a.cellsOn(ms, false, b.doubles).count { it >= 1.0 }} $of without speed control" }
-    val setter = ms.firstOrNull { Role.TRICK_ROOM in it.roles }
+    val anchor = attackers.maxByOrNull { m -> m.cellsOn(ms, false, b.doubles).count(::beats) }
+    val anchorLine = anchor?.let { a -> "${a.name} beats ${a.cellsOn(ms, false, b.doubles).count(::beats)} $of without speed control" }
+    val setter = (lead + ms).firstOrNull { Role.TRICK_ROOM in it.roles }
     if (tr && setter != null) {
         val users = attackers.filter { it !== setter && it.planSpeed < TRICK_ROOM_TOO_FAST }
         val main = "Under Trick Room from ${setter.name}, ${coveredWords(beaten(users, true), th.size)} by at least one of ${orWords(users.map { it.name })}"
@@ -155,10 +158,12 @@ private fun winCondition(b: DefaultTeamBrain, ms: List<Member>, tr: Boolean, lea
         )
         return main to detail
     }
-    val tw = ms.firstOrNull { Role.TAILWIND in it.roles }
+    val tw = (if (lead.isEmpty()) ms else lead + back).firstOrNull { Role.TAILWIND in it.roles }
     if (tw != null) {
-        val users = attackers.filter { it !== tw }
-        val main = "Tailwind from ${tw.name} for ${inWords(users.take(3).map { it.name })}: even before it, ${coveredWords(beaten(users, false), th.size)} by at least one of them"
+        // The ones it helps: the brought attackers first, since the line names three.
+        val users = attackers.filter { it !== tw }.sortedBy { if (it in lead) 0 else if (it in back) 1 else 2 }
+        val from = if (lead.isEmpty() || tw in lead) "Tailwind from ${tw.name}" else "${tw.name} comes in from the back to set Tailwind"
+        val main = "$from for ${inWords(users.take(3).map { it.name })}: even before it, ${coveredWords(beaten(users.take(3), false), th.size)} by at least one of them"
         return main to listOfNotNull(
             users.takeIf { it.isNotEmpty() }?.let { u -> "Without Tailwind: " + u.joinToString(", ") { "${it.name} beats ${own(it, false)}" } + " $of" },
             anchorLine?.let { "Late game: $it" },

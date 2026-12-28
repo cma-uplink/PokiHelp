@@ -100,6 +100,7 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
  * same need, each further one ranks 8 points lower per row already shown for it). Forms of one Pokémon that read the same fold
  * into the best one ([foldForms]); folded rows come last and carry [PickNumber.foldedInto].
  * [limit] works out only that many of My Pokémon and of the others, the likely best ones: about a tenth of the time.
+ * The number is the picker's own ([FitContext.row]), never the team score, so both sides are estimates ([TeamBrain.estimate]).
  * CPU work: call it off the main thread.
  */
 fun fitNumbers(
@@ -109,11 +110,11 @@ fun fitNumbers(
     val data = brain.context.data
     val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s } // a swap is judged by what the other five need
     val fill = brain.fillGaps(open, limit = limit, checkCancel = checkCancel)
-    val fit = FitContext(data, brain.context.doubles, open.mapNotNull { memberFacts(data, it) }, brain.score(open), teammates)
+    val fit = FitContext(data, brain.context.doubles, open.mapNotNull { memberFacts(data, it) }, brain.estimate(open), teammates)
     val rows = (fill.owned + fill.notOwned).mapNotNull { s ->
         checkCancel()
         val m = memberFacts(data, s.candidate.slot) ?: return@mapNotNull null
-        fit.row(m, brain.score(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o }), usage[m.species.id] ?: 0.0)
+        fit.row(m, brain.estimate(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o }), usage[m.species.id] ?: 0.0)
     }
     val folds = foldForms(rows)
     val folded = rows.filter { it.species.id in folds.into }.sortedWith(compareBy({ -it.shown }, { -it.rank }, { it.species.id }))
@@ -467,7 +468,7 @@ internal fun needMet(r: Reason, m: Member, others: List<Member>, data: GameData)
         "intimidate" -> "Brings Intimidate"
         "redirect" -> move(REDIRECT_MOVES)?.let { "Brings redirection: $it" }
         "spread" -> m.spreadMoves.firstOrNull()?.let { "${it.name}: your ${if (subject == "0") "first" else "second"} spread move" }
-        "threat" -> data.speciesById[subject]?.let { if (parts.getOrNull(2) == "1") "A second answer to ${it.name}" else "Answers ${it.name}" }
+        "threat" -> (r.text.removePrefix("Answers ").takeIf { it != r.text } ?: data.speciesById[subject]?.let(::displayName))?.let { if (parts.getOrNull(2) == "1") "A second answer to $it" else "Answers $it" }
         "weak" -> ALL_TYPES.indexOf(subject).takeIf { it >= 0 && weakTo(it) > 0 }?.let { t ->
             val hits = "which hits ${weakTo(t)} of yours"
             when {

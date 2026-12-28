@@ -136,7 +136,7 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
     val weak = big + small
     // One line for every weak spot; it opens the Defense view of the worst one.
     val open = openToLine(weak, filled)?.let { Attention(it, Routes.weakness(teamId, weak.first().type)) }
-    val threats = unanswered.map { Attention("No answer to ${it.name}", Routes.counters(it.id, teamId)) }
+    val threats = unanswered.map { Attention("No answer to ${displayName(it)}", Routes.counters(it.id, teamId)) }
     val lead = if (big.isNotEmpty()) listOfNotNull(open, threats.firstOrNull(), slots) else listOfNotNull(threats.firstOrNull(), slots, open)
     return (lead + threats.drop(1)).take(MAX_ATTENTION)
 }
@@ -169,7 +169,7 @@ fun teamGlance(
     val filled = team.slots.count { it.speciesId in data.speciesById }
     val threats = threatIds.filter { it in data.speciesById }.take(HOME_THREATS)
     val unanswered = unansweredThreats(team, data, doubles, brain, threatIds, checkCancel, usage)
-    val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    val score = try { brain.score(team.slots, checkCancel) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     // Live threats carry their credit in full ("Top 6 · Battle data provided by ... · updated 22 Dec 2026"), with the link.
     val source = threats.takeIf { it.isNotEmpty() }?.let { if (updated != null) "Top ${it.size} · ${liveHeaderText(updated)}" else foesLabel(Foes.Top(it, label, usage, updated = null)) }
     return TeamGlance(

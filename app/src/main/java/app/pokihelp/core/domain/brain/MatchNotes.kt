@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.damage.FakeOutStop
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
 import app.pokihelp.core.domain.damage.QUICK_GUARD
 import app.pokihelp.core.domain.damage.Terrain
@@ -168,12 +169,13 @@ private fun fieldNotes(data: GameData, bring: List<Member>, theirs: List<Member>
         val key = "note:${if (weather) "weather" else "terrain"}:${mine.first.id}:${their.first.id}"
         val speed = { m: Member -> m.speed }
         val mega = { m: Member -> m.isMega }
-        val why = { m: Member -> if (m.isMega) "Mega Evolves after both are out" else "is slower" }
+        // Before it evolves it goes by its species: "your Charizard Mega Evolves after both are out".
+        val why = { m: Member -> "${displayName(m.species)} ${if (m.isMega) "Mega Evolves after both are out" else "is slower"}" }
         out += when {
             fieldWarTie(mine.first, their.first, speed, mega) -> Reason(key, "$war with their ${their.first.name}: a Speed tie decides it", 0.0, Tone.WARN)
             fieldSetterOrder(listOf(mine.first, their.first), speed, mega).last() === mine.first ->
-                Reason(key, "$war: your ${mine.first.name} ${why(mine.first)}, so your ${mine.second.label} stays if both lead", 0.0, Tone.GOOD)
-            else -> Reason(key, "$war: their ${their.first.name} ${why(their.first)}, so their ${their.second.label} stays if both lead", 0.0, Tone.WARN)
+                Reason(key, "$war: your ${why(mine.first)}, so your ${mine.second.label} stays if both lead", 0.0, Tone.GOOD)
+            else -> Reason(key, "$war: their ${why(their.first)}, so their ${their.second.label} stays if both lead", 0.0, Tone.WARN)
         }
     }
     val usesWeather = bring.any { m -> m.sets.keys.any { it.weather } || m.uses.keys.any { it.weather } }

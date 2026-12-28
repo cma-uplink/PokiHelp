@@ -5,12 +5,15 @@ import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.MoveDamage
+import app.pokihelp.core.domain.damage.RESIST_BERRIES
 import app.pokihelp.core.domain.damage.WEATHER_NEGATE
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
 import app.pokihelp.core.domain.damage.suckerPunchSure
 import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.pro.live.meanDamage
+import app.pokihelp.core.domain.pro.prep.takesSandChip
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.orderOf
@@ -30,6 +33,8 @@ data class DuelHit(
     val accuracy: Double = 1.0,
     /** Doubles: the move hits both foes (Heat Wave, Rock Slide), so it also hurts the partner. */
     val spread: Boolean = false,
+    /** One use would KO; only the target's Focus Sash makes it two. */
+    val sashed: Boolean = false,
 )
 
 /**
@@ -76,6 +81,20 @@ data class DuelResult(
 fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEED_TIE -> 0.5; Matchup.LOSES -> 0.0 }
 
 /**
+ * Uses to KO [b] with its one-use item counted once, as in the calc: a resist Berry halves the first hit only, a Focus Sash lives one
+ * single hit from full HP (a move of several hits gets past it). [uses] when neither applies. [full]: expected damage per use while the
+ * item holds.
+ */
+private fun usesOnce(b: Member, d: MoveDamage, uses: Int, full: Double, power: Double, acc: Double): Int {
+    val item = b.slot.item ?: return uses
+    if (d.sash) return if (uses == 1 && d.counts.keys.max() == 1) 2 else uses
+    if (uses == 1 || d.hits.firstOrNull()?.effects?.none { it.id == item } != false || item !in RESIST_BERRIES) return uses
+    // The first hit is halved; every later one lands in full.
+    val later = full + d.hits[0].rolls.average() * power * acc
+    return 1 + ceil((d.defenderHp - full) / later).toInt()
+}
+
+/**
  * [a]'s best hit on [b] through the calc's own damage path. Mean damage, not the exact KO program: the search runs tens of
  * thousands of duels (Ruling in the spec). A Sitrus Berry adds a quarter of HP when more than one use is needed. [hampered]: [a]'s
  * [Member.drawback] holds (Slow Start halves its Attack through the calc's own switch; Truant's hits count half).
@@ -102,10 +121,12 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         val expected = mean * acc
         var uses = ceil(hp / expected).toInt()
         if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / expected).toInt()
+        val plain = uses
+        uses = usesOnce(b, d, uses, expected, power, acc)
         // Fake Out works on the first turn out only: it counts when one use is enough.
         if (move.id in FIRST_TURN_MOVES && uses > 1) continue
         val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power, acc,
-            spread = doubles && move.target == "allAdjacentFoes")
+            spread = doubles && move.target == "allAdjacentFoes", sashed = d.sash && uses > plain)
         val cur = best
         // Same hits to KO: the move that goes first wins the duel more often (Sucker Punch over Kowtow Cleave), so priority comes before
         // damage (coordinator 2026-12-27: dropping Kowtow Cleave must not "win" a duel Sucker Punch already won); then the move that
@@ -190,8 +211,23 @@ fun duelSpeed(m: Member, hampered: Boolean, weather: Weather = Weather.NONE, ite
  * teammate of [a] sets (a Chlorophyll member beside Mega Charizard Y), else the duelists' own ([duelWeather]).
  */
 fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolean = false, hamperB: Boolean = false, teamWeather: Weather? = null): DuelResult {
-    val mine = bestDuelHit(data, a, b, doubles, hamperA, teamWeather)
-    val theirs = bestDuelHit(data, b, a, doubles, hamperB, teamWeather)
+    return duelOf(a, b, bestDuelHit(data, a, b, doubles, hamperA, teamWeather), bestDuelHit(data, b, a, doubles, hamperB, teamWeather), hamperA, hamperB, teamWeather)
+}
+
+/**
+ * [m]'s Focus Sash is gone after its own first turn: [own] costs it HP (recoil, half its HP for Steel Beam, or contact with [foe]'s
+ * Rough Skin or Rocky Helmet), or the sand chips it. A Sash only holds from full HP.
+ */
+private fun breaksOwnSash(m: Member, foe: Member, own: DuelHit?, weather: Weather): Boolean {
+    if (m.ability == "magicguard") return false
+    if (weather == Weather.SAND && takesSandChip(m.defender)) return true
+    val move = own?.let { h -> m.moves.firstOrNull { it.id == h.moveId } } ?: return false
+    if (recoilOf(move, m.ability) > 0.0 || move.id in HP_COST) return true
+    return move.has("contact") && m.ability != "longreach" && (foe.ability == "roughskin" || foe.ability == "ironbarbs" || foe.slot.item == "rockyhelmet")
+}
+
+/** [duel] from the two best hits already worked out. */
+internal fun duelOf(a: Member, b: Member, mine: DuelHit?, theirs: DuelHit?, hamperA: Boolean = false, hamperB: Boolean = false, teamWeather: Weather? = null): DuelResult {
     val p1 = mine?.priority ?: 0
     val p2 = theirs?.priority ?: 0
     // The weather either side sets doubles a weather speed ability; Unburden doubles from the turn its item goes. With both sides
@@ -206,5 +242,12 @@ fun duel(data: GameData, a: Member, b: Member, doubles: Boolean, hamperA: Boolea
     fun orderWith(reversed: Boolean) = duelOrder(p1, p2, sa, sb, reversed)
     val order = orderWith(false)
     val trOrder = orderWith(true)
-    return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order), matchupOf(mine?.uses, theirs?.uses, trOrder), trOrder, sa, sb)
+    // A Sash holder that moves first and loses HP on its own turn no longer has the Sash when the answer comes: one hit is enough. With a
+    // KO on its first use there is no answer.
+    val bareB = mine?.sashed == true && theirs?.uses != 1 && breaksOwnSash(b, a, theirs, weather)
+    val bareA = theirs?.sashed == true && mine?.uses != 1 && breaksOwnSash(a, b, mine, weather)
+    fun mineIn(o: Order) = if (bareB && o != Order.FIRST) mine?.copy(uses = 1) else mine
+    fun theirsIn(o: Order) = if (bareA && o != Order.LAST) theirs?.copy(uses = 1) else theirs
+    fun result(o: Order) = matchupOf(mineIn(o)?.uses, theirsIn(o)?.uses, o)
+    return DuelResult(mineIn(order), theirsIn(order), order, result(order), result(trOrder), trOrder, sa, sb)
 }

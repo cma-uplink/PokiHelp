@@ -11,10 +11,12 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
- * The team score (spec 5.4): eleven parts plus the Mega penalty, every part with its reasons. Reason points are what the line
+ * The team score (spec 5.4): the parts of [Part] plus the Mega penalty, each with its reasons. Reason points are what the line
  * costs (negative) or adds over a neutral base (Weather and terrain); GOOD summary lines carry 0, so [diffReasons] reports a
  * fix once, as "Adds Fake Out" or "Fixes: …". Keys carry the level ("threat:garchomp:1", "weak:Ground:2") so a change of level is a new fact.
- * [explain] false skips every reason string: the search scores thousands of teams.
+ * [explain] false skips every reason string: the search scores thousands of teams. [deep] false also plays no battles: Pair play is
+ * then taken as good as Top teams, and Plan B costs nothing. Such a score only ranks teams and is never shown; a gain the user sees is
+ * deep minus deep.
  */
 class TeamScorer(
     private val data: GameData, private val doubles: Boolean, private val threats: List<Member>,
@@ -27,6 +29,8 @@ class TeamScorer(
      * plays every member with its tournament set; null: they index [threats] (members outside the Top N are left out).
      */
     private val metaProof: MetaProof? = null,
+    /** How the team's pairs play against the top teams (Pair play part, Plan B's cost); null: Pair play stays at its estimate. */
+    private val pairs: PairPlay? = null,
 ) {
     private val hasThreats = threats.isNotEmpty()
     private val hasTeams = hasThreats && metaTeams.isNotEmpty()
@@ -66,14 +70,21 @@ class TeamScorer(
     /** The threats as the scorer reads them, for reason builders. */
     val scoredThreats: List<Member> get() = threats
 
-    /** Answers per scored threat on [ms] (cells summed, Trick Room and drawbacks counted as in the score). */
+    /** Weighted cells as the results they count as, for the teams part when it has no teams of its own to play. */
+    private fun snapped(cells: DoubleArray): DoubleArray = DoubleArray(cells.size) { answerOf(cells[it]) }
+
+    /** Answers per scored threat on [ms] ([answerOf] each cell, summed, Trick Room and drawbacks counted as in the score). */
     fun answers(ms: List<Member>): DoubleArray {
         val tr = ms.any { Role.TRICK_ROOM in it.roles }
         val cells = ms.map { it.cellsOn(ms, tr, doubles) }
-        return DoubleArray(threats.size) { k -> cells.sumOf { it.getOrElse(k) { 0.0 } } }
+        return DoubleArray(threats.size) { k -> cells.sumOf { answerOf(it.getOrElse(k) { 0.0 }) } }
     }
 
-    fun score(members: List<Member>, explain: Boolean = true): TeamScore {
+    /** The score only for ranking: no reasons, no battles. */
+    fun rank(members: List<Member>): Double = score(members, explain = false, deep = false).total
+
+    /** [checkCancel] runs between the battles of a [deep] score; its exception ends it. */
+    fun score(members: List<Member>, explain: Boolean = true, deep: Boolean = true, checkCancel: () -> Unit = {}): TeamScore {
         val n = members.size
         if (n == 0) {
             val parts = Part.entries.filter { max(it) > 0 }.map { PartScore(it, 0.0, max(it), listOf(Reason("empty", "Add Pokémon to score this"))) }
@@ -89,10 +100,14 @@ class TeamScorer(
         }
         val tr = members.any { Role.TRICK_ROOM in it.roles }
         val cells = members.map { it.cellsOn(members, tr, doubles) }
-        val answers = DoubleArray(threats.size) { k -> cells.sumOf { it.getOrElse(k) { 0.0 } } }
+        val answers = DoubleArray(threats.size) { k -> cells.sumOf { answerOf(it.getOrElse(k) { 0.0 }) } }
         part(Part.THREATS) { m, r -> threatPart(members, cells, answers, m, r) }
-        part(Part.META_TEAMS) { m, r -> metaTeamsPart(members, metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: cells, m, r) }
-        part(Part.SPEED_CONTROL) { m, r -> speedControl(members, m, r) }
+        part(Part.META_TEAMS) { m, r -> metaTeamsPart(members, metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: cells.map(::snapped), m, r) }
+        part(Part.PAIR_PLAY) { m, r ->
+            if (deep && pairs != null) pairPart(pairs.read(members, checkCancel), m, r)
+            else m * parts.first { it.part == Part.META_TEAMS }.let { it.points / it.max }
+        }
+        part(Part.SPEED_CONTROL) { m, r -> speedControl(members, m, r) - if (deep && pairs != null) planBCost(pairs, members, r, checkCancel) else 0.0 }
         part(Part.TYPE_BALANCE) { m, r -> typeBalance(members, m, r) }
         part(Part.COVERAGE) { m, r -> coverage(members, m, r) }
         part(Part.POWER) { m, r -> power(members, m, r) }
@@ -191,27 +206,31 @@ class TeamScorer(
     private fun threatPart(ms: List<Member>, cells: List<DoubleArray>, answers: DoubleArray, max: Double, r: MutableList<Reason>?): Double {
         var sum = 0.0
         for (k in threats.indices) {
-            val beaten = cells.count { it.size > k && it[k] == 0.0 }
+            val beaten = cells.count { it.size > k && loses(it[k]) }
             val level = answerLevel(answers[k])
             val s = level * pressureFactor(beaten, ms.size)
             sum += s * weights[k]
             if (r == null) continue
             val threat = threats[k]
             val share = max * weights[k] / weightSum
-            val who = ms.filterIndexed { i, _ -> cells[i].getOrElse(k) { 0.0 } > 0.0 }
+            val who = ms.filterIndexed { i, _ -> answerOf(cells[i].getOrElse(k) { 0.0 }) > 0.0 }
             when {
                 level == 0.0 -> r += Reason("threat:${threat.id}:0", "No answer to ${threat.name}", -share, Tone.BAD)
                 s >= 1.0 -> r += Reason("threat:${threat.id}:ok", "Handled: ${threat.name} (${who.size} answers)", 0.0, Tone.GOOD)
                 s < level -> r += Reason("threat:${threat.id}:${(s * 100).roundToInt()}", "Thin answers to ${threat.name}: it beats $beaten of your ${ms.size}", -share * (1 - s), Tone.WARN)
                 else -> r += Reason(
                     "threat:${threat.id}:${(s * 100).roundToInt()}",
-                    if (who.size == 1) "One answer to ${threat.name}: ${who[0].name}" else "Thin answers to ${threat.name}: ${names(who)} (speed ties)",
+                    if (who.size == 1) "One answer to ${threat.name}: ${who[0].name}" else "Thin answers to ${threat.name}: ${names(who)} (${halfWords(cells, k)})",
                     -share * (1 - s), Tone.WARN,
                 )
             }
         }
         return max * sum / weightSum
     }
+
+    /** Why some answers to threat [k] count half: a speed tie, or a win over only part of its sets. */
+    private fun halfWords(cells: List<DoubleArray>, k: Int): String =
+        if (cells.map { it.getOrElse(k) { 0.0 } }.filter { answerOf(it) == 0.5 }.all { it == 0.5 }) "speed ties" else "not against all its sets"
 
     /** 1 while a threat beats at most a third of the team; then down in even steps to 0 when it beats all of them. */
     private fun pressureFactor(beaten: Int, n: Int): Double {
@@ -220,59 +239,70 @@ class TeamScorer(
         return (1.0 - (beaten - free).toDouble() / (n - free)).coerceIn(0.0, 1.0)
     }
 
-    /**
-     * Bring 4 (owner 2026-12-26): against each top tournament team, the best four of [ms] (every 4 of 6) by their answers to that
-     * team's members among the scored threats; the part is the mean of those best values. Reasons name the team the best four still
-     * handle worst: "Bring Grimmsnarl, Farigiraf, Heatran, Primarina vs 1st · Worlds: no answer to Sneasler".
-     */
     private fun metaFoeName(j: Int): String = metaProof?.foes?.get(j)?.name ?: threats[j].name
 
     /** The Top teams part's mean match value (0..1) for [members]: the meta-proof figure the grade bands are read against. */
     fun metaProofValue(members: List<Member>): Double {
         if (!hasTeams || members.isEmpty()) return 1.0
         val tr = members.any { Role.TRICK_ROOM in it.roles }
-        val cells = metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: members.map { it.cellsOn(members, tr, doubles) }
+        val cells = metaProof?.let { p -> members.map { p.cellsOn(it, members, tr) } } ?: members.map { snapped(it.cellsOn(members, tr, doubles)) }
         return metaTeamsPart(members, cells, 1.0, null)
     }
 
+    /**
+     * Bring 4 (owner 2026-12-26): against each top tournament team, the best four of [ms] ([Fours]) by their answers to that team's
+     * members; the part is the mean of those best values, less [RARE_COST] of it for each member hardly ever in them. Reasons name the
+     * team the best four still handle worst: "Bring Grimmsnarl, Farigiraf, Heatran, Primarina vs 1st · Worlds: no answer to Sneasler",
+     * and every such member ([rareReason]).
+     */
     private fun metaTeamsPart(ms: List<Member>, cells: List<DoubleArray>, max: Double, r: MutableList<Reason>?): Double {
         if (metaTeams.isEmpty()) return max
-        val sets = combinations(ms.indices.toList(), minOf(PICK_DOUBLES, ms.size))
-        class Best(val team: MetaTeamRef, val set: List<Int>, val value: Double)
-        val best = metaTeams.map { team ->
-            var top: List<Int> = sets.first()
-            var topV = -1.0
-            // A member of the four that loses to half of theirs or more is a liability in that match (the Meta check's rule).
-            val heavy = (team.members.size + 1) / 2
-            for (set in sets) {
-                var v = 0.0
-                for (j in team.members) { var a = 0.0; for (i in set) a += cells[i].getOrElse(j) { 0.0 }; v += answerLevel(a) }
-                v /= team.members.size
-                val losers = set.count { i -> team.members.count { j -> cells[i].size > j && cells[i][j] == 0.0 } >= heavy }
-                v = (v - LOSER_COST * losers / set.size).coerceAtLeast(0.0)
-                if (v > topV + 1e-12) { topV = v; top = set }
-            }
-            Best(team, top, topV)
-        }
-        val mean = best.sumOf { it.value } / best.size
+        val fours = Fours(ms)
+        val best = metaTeams.map { fours.best(cells, it) }
+        val rare = broughtTo(ms, best).withIndex().mapNotNull { (i, n) -> rareReason(ms[i], n, best.size, -max * RARE_COST) }
         if (r != null) {
-            val weak = best.filter { it.value < 1.0 }.sortedBy { it.value }
-            weak.take(3).forEach { b ->
-                val open = b.team.members.filter { j -> b.set.sumOf { cells[it].getOrElse(j) { 0.0 } } <= 0.0 }.map(::metaFoeName)
-                val thin = b.team.members.filter { j -> answerLevel(b.set.sumOf { cells[it].getOrElse(j) { 0.0 } }).let { it > 0 && it < 1 } }.map(::metaFoeName)
-                val heavy = (b.team.members.size + 1) / 2
-                val liabilities = b.set.filter { i -> b.team.members.count { j -> cells[i].size > j && cells[i][j] == 0.0 } >= heavy }.map { ms[it].name }
+            val weak = best.indices.filter { best[it].value < 1.0 }.sortedBy { best[it].value }
+            weak.take(3).forEach { t ->
+                val team = metaTeams[t]
+                val b = best[t]
+                fun level(j: Int) = answerLevel(b.set.sumOf { cells[it][j] })
+                val open = team.members.filter { level(it) == 0.0 }.map(::metaFoeName)
+                val thin = team.members.filter { level(it).let { v -> v > 0 && v < 1 } }.map(::metaFoeName)
+                val liabilities = b.set.filter { Fours.losesToHalf(cells[it], team) }.map { ms[it].name }
                 val gap = when {
                     open.isNotEmpty() -> "no answer to ${inWords(open.take(3))}"
                     thin.isNotEmpty() -> "one answer to ${inWords(thin.take(3))}"
                     else -> "${inWords(liabilities.take(2))} ${if (liabilities.size == 1) "loses" else "lose"} to half of theirs"
                 }
-                r += Reason("teams:${b.team.name}:${(b.value * 100).roundToInt()}", "Bring ${names(b.set.map { ms[it] })} vs ${b.team.name}: $gap",
+                r += Reason("teams:${team.name}:${(b.value * 100).roundToInt()}", "Bring ${names(b.set.map { ms[it] })} vs ${team.name}: $gap",
                     -max * (1 - b.value) / best.size, if (open.isNotEmpty()) Tone.BAD else Tone.WARN)
             }
             if (weak.isEmpty()) r += Reason("teams:ok", "Your best 4 answer every member of the ${best.size} top teams", 0.0, Tone.GOOD)
+            r += rare
         }
-        return max * mean
+        return maxOf(0.0, max * (best.sumOf { it.value } / best.size - RARE_COST * rare.size))
+    }
+
+    /**
+     * Pair play (pair judge 2026-12-28): the mean [PairOutcome.value] of the best four's best lead against each top team's likely leads.
+     * Reasons name up to two top teams whose likely leads come out ahead of it.
+     */
+    private fun pairPart(play: PairPlay.Reading, max: Double, r: MutableList<Reason>?): Double {
+        if (r != null) {
+            val behind = play.matches.filter { it.outcome.value < 0.5 }.sortedBy { it.outcome.value }
+            r += Reason("pairs:${play.matches.size - behind.size}", "Your best lead holds its own against ${play.matches.size - behind.size} of ${play.matches.size} top teams", 0.0, if (behind.isEmpty()) Tone.GOOD else Tone.INFO)
+            behind.take(2).forEach { m ->
+                r += Reason("pair:${m.team.name}:${(m.outcome.value * 100).roundToInt()}", "Behind ${m.team.name}'s likely leads even with ${names(m.lead)}", -max * (1 - m.outcome.value / PAIR_FULL) / play.matches.size, Tone.WARN)
+            }
+        }
+        return max * minOf(1.0, play.value / PAIR_FULL)
+    }
+
+    /** What a Taunt on the setter takes off Speed control ([planB]), with its line. */
+    private fun planBCost(pairs: PairPlay, ms: List<Member>, r: MutableList<Reason>?, checkCancel: () -> Unit): Double {
+        val b = planB(pairs, ms, checkCancel) ?: return 0.0
+        r?.add(Reason("planb:${b.setter.id}:${b.aheadTaunted}", b.line, -b.cost, if (b.aheadTaunted < b.ahead) Tone.WARN else Tone.INFO))
+        return b.cost
     }
 
     /**
@@ -385,8 +415,8 @@ class TeamScorer(
         }
         // Weighted by usage, so the anchor bar means the same at Top 10 and Top 50.
         val anchor = if (!hasThreats) null else ms.indices.filter { !ms[it].support }
-            .filter { i -> threats.indices.sumOf { k -> if (cells[i].getOrElse(k) { 0.0 } >= 1.0) weights[k] else 0.0 } >= weightSum * ANCHOR_SHARE }
-            .map { it to (cells[it].count { c -> c >= 1.0 }) }.maxByOrNull { it.second }
+            .filter { i -> threats.indices.sumOf { k -> if (beats(cells[i].getOrElse(k) { 0.0 })) weights[k] else 0.0 } >= weightSum * ANCHOR_SHARE }
+            .map { it to (cells[it].count(::beats)) }.maxByOrNull { it.second }
         if (window == null && anchor == null) {
             r?.add(Reason("win:none", "No clear win condition: no anchor and no speed-control window", -max, Tone.BAD))
             return 0.0
@@ -622,8 +652,8 @@ internal const val ANCHOR_SHARE = 0.6
 /** Carriers' share of the top N's usage weight at which a weak spot counts in full: about two threats of the top 20 ([threatWeight]). */
 private const val CARRIERS_SHARE = 0.10
 
-/** Top teams: each member of the best four that loses to half of a team's members costs this share of that match. */
-private const val LOSER_COST = 0.3
+/** Top teams: a member brought to under [RARELY_BROUGHT] of them costs this share of the part. A team of six where one never plays is a team of five. */
+internal const val RARE_COST = 0.05
 
 /** Abilities that block priority moves (Fake Out included) aimed at the holder: a setter with one is half covered. */
 private val PRIORITY_BLOCKERS = setOf("armortail", "queenlymajesty", "dazzling")

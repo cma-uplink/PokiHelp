@@ -77,9 +77,11 @@ fun matchupFacts(b: DefaultTeamBrain, beforeTeam: List<TeamSlot>, afterTeam: Lis
     val a1 = b.scorer.answers(ms1)
     fun v0(k: Int) = c0?.getOrElse(k) { 0.0 } ?: 0.0
     fun v1(k: Int) = c1.getOrElse(k) { 0.0 }
-    val won = th.indices.filter { v1(it) >= 1.0 && v0(it) < 1.0 }
-    val lost = th.indices.filter { v0(it) > v1(it) }
-    val gainsAt = won.sortedWith(compareBy({ if (a0[it] < 2.0) 0 else 1 }, { it })).mapNotNull { k -> beatsLine(b, m1, th[k], tr1)?.let { k to it } }
+    val won = th.indices.filter { beats(v1(it)) && !beats(v0(it)) }
+    val lost = th.indices.filter { answerOf(v0(it)) > answerOf(v1(it)) }
+    val gainsAt = won.sortedWith(compareBy({ if (a0[it] < 2.0) 0 else 1 }, { it })).mapNotNull { k ->
+        beatsLine(b, m1, th[k], tr1)?.let { k to it + (m0?.let { old -> alsoNote(b.data, old, m1, th[k], b.doubles, tr0 && old.slow, tr1 && m1.slow) } ?: "") }
+    }
     val gains = gainsAt.map { it.second }
     // A top threat that newly OHKOs the slot is a loss too, even where the old slot lost the duel anyway (Swampert's 4× Grass weakness).
     val costs = {
@@ -87,10 +89,11 @@ fun matchupFacts(b: DefaultTeamBrain, beforeTeam: List<TeamSlot>, afterTeam: Lis
         val newOhko = if (m0 == null) emptyList() else th.indices.filter { k ->
             k !in lost && bestDuelHit(b.data, th[k], m1, b.doubles)?.uses == 1 && (bestDuelHit(b.data, th[k], m0, b.doubles)?.uses ?: Int.MAX_VALUE) > 1
         }
-        (down + newOhko).map { k -> k to lostLine(b, m0!!, m1, th[k], tr0, tr1, v1(k)) }
+        (down + newOhko).map { k -> k to lostLine(b, m0!!, m1, th[k], tr0, tr1) }
     }
     // A real fix moves the threat's answer level (none to one, or thin to two or more): a speed-tie half answer is not one.
-    val fixesTop = won.any { it < TOP_FIX && answerLevel(a1[it]) > answerLevel(a0[it]) }
+    // One that rests on which set the foe runs also needs its line: a fix nobody can name is no reason.
+    val fixesTop = won.any { it < TOP_FIX && (th[it].foeSets.size < 2 || gainsAt.any { (k, _) -> k == it }) && answerLevel(a1[it]) > answerLevel(a0[it]) }
     return MatchupFacts(bench + gains, costs, fixesTop, gainsAt.minOfOrNull { it.first }, b.threats.size)
 }
 
@@ -113,7 +116,7 @@ internal fun beatsLine(b: DefaultTeamBrain, m: Member, th: Member, tr: Boolean, 
         theirs.uses < uses -> return null
         else -> "$theirMove needs ${theirs.uses} ${if (theirs.uses == 1) "hit" else "hits"}"
     }
-    return "Beats their ${th.name}: ${koWord(uses)} with $move, $tail"
+    return "Beats their ${th.name}: ${koWord(uses)} with $move, $tail" + exceptNote(b.data, m, th, b.doubles, tr, weather)
 }
 
 /** "you move first (Speed 45 vs 85 under Trick Room)", "you move first: priority", or null when [m] does not surely move first. */
@@ -133,14 +136,15 @@ internal fun closeSpeeds(a: Int, b: Int): Boolean = kotlin.math.abs(a - b) <= ma
 /**
  * What the change gives up against [th], from the side that got worse (coordinator 2026-12-27). Defensive first: "Loses: their
  * Rillaboom (its Grassy Glide OHKOs Swampert; Primarina took 3 hits)"; then offensive: "Loses: their Farigiraf (was a 2HKO with Dark
- * Pulse, now 3 hits)"; then order: "now a speed tie", "now moves second". [v1] is the new cell.
+ * Pulse, now 3 hits)"; then order: "now a speed tie", "now moves second"; else the set that turns it:
+ * "Loses: their Garchomp with Choice Scarf (22% of sets)".
  */
-private fun lostLine(b: DefaultTeamBrain, old: Member, new: Member, th: Member, tr0: Boolean, tr1: Boolean, v1: Double): String {
+private fun lostLine(b: DefaultTeamBrain, old: Member, new: Member, th: Member, tr0: Boolean, tr1: Boolean): String {
     val d0 = duel(b.data, old, th, b.doubles)
     val d1 = duel(b.data, new, th, b.doubles)
     fun name(id: String) = b.data.movesById[id]?.name ?: id
     fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
-    val same = old.name == new.name
+    val same = old.id == new.id
     val head = "Loses: their ${th.name}"
     // A mirror match reads "OHKOs yours", not "their Gholdengo's Shadow Ball OHKOs Gholdengo".
     val newName = if (new.name == th.name) "yours" else new.name
@@ -167,12 +171,13 @@ private fun lostLine(b: DefaultTeamBrain, old: Member, new: Member, th: Member, 
         }
         return "$head (was ${if (ko.startsWith("O")) "an" else "a"} $ko with ${name(mine0.moveId)}${hitNote(mine0)}, $now)"
     }
-    if (v1 == 0.5) return "$head (now a speed tie)"
+    if ((if (tr1 && new.slow) d1.trValue else d1.value) == 0.5) return "$head (now a speed tie)"
     val o0 = if (tr0) d0.trOrder else d0.order
     val o1 = if (tr1) d1.trOrder else d1.order
     val speeds = "Speed ${new.speed} vs ${th.speed}${if (tr1) " under Trick Room" else ""}"
     if (o1 == Order.LAST && o0 != Order.LAST) return "$head (now moves second: $speeds)"
-    return head
+    val turned = worseSets(b.data, old, new, th, b.doubles, tr0 && old.slow, tr1 && new.slow)
+    return if (turned.isEmpty()) head else "$head with $turned"
 }
 
 /**

@@ -47,7 +47,7 @@ fun metaShiftNote(b: DefaultTeamBrain, team: List<TeamSlot>, prev: ShiftSnapshot
     val ms = b.membersOf(team)
     val tr = speedPlan(ms) == SpeedPlan.TRICK_ROOM
     val cells = ms.map { it.cellsOn(ms, tr, b.doubles) }
-    fun beats(k: Int) = cells.count { it.getOrElse(k) { 1.0 } <= 0.0 }
+    fun beaten(k: Int) = cells.count { loses(it.getOrElse(k) { 1.0 }) }
     val n = ms.size
     if (delta < 0) {
         val risers = b.threats.indices.mapNotNull { k ->
@@ -55,7 +55,7 @@ fun metaShiftNote(b: DefaultTeamBrain, team: List<TeamSlot>, prev: ShiftSnapshot
             val r = now.ranks[id] ?: return@mapNotNull null
             val was = prev.ranks[id]
             if (was != null && was - r < RISE_MIN) return@mapNotNull null
-            val beat = beats(k)
+            val beat = beaten(k)
             if (beat < CAUSE_MIN) null else Triple(k, r, was) to beat
         }.sortedWith(compareBy({ -it.second }, { it.first.second }))
         val (top, beat) = risers.firstOrNull() ?: return null
@@ -68,8 +68,8 @@ fun metaShiftNote(b: DefaultTeamBrain, team: List<TeamSlot>, prev: ShiftSnapshot
     val fallers = prev.ranks.entries.mapNotNull { (id, was) ->
         val r = now.ranks[id]
         if (r != null && r - was < RISE_MIN) return@mapNotNull null
-        val foe = b.threats.firstOrNull { it.id == id } ?: b.allThreats.firstOrNull { it.speciesId == id }?.let { memberFacts(b.data, it) } ?: return@mapNotNull null
-        val beat = ms.count { m -> duel(b.data, m, foe, b.doubles).let { d -> (if (tr) d.trValue else d.value) <= 0.0 } }
+        val foe = b.threats.firstOrNull { it.id == id } ?: b.allThreats.firstOrNull { it.speciesId == id }?.let(b::foe) ?: return@mapNotNull null
+        val beat = ms.count { m -> loses(weighted(foeCells(b.data, m, foe, b.doubles), foe)[if (tr) 1 else 0]) }
         if (beat < CAUSE_MIN) null else Triple(foe, r, was) to beat
     }.sortedWith(compareBy({ -it.second }, { it.first.third }))
     val (top, beat) = fallers.firstOrNull() ?: return null

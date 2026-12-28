@@ -1,11 +1,16 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.brain.FoeSet
+import app.pokihelp.core.domain.brain.setsLine
 import app.pokihelp.core.domain.pro.prep.CalcCell
 import app.pokihelp.core.domain.pro.prep.MassRow
 import app.pokihelp.core.domain.pro.prep.SpeedCompare
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.speed.Order
+import app.pokihelp.core.domain.brain.beats
+import app.pokihelp.core.domain.brain.loses
 import kotlin.math.floor
 
 /** Who comes out ahead in one Vs the meta row (0.21 spec, Part 1 A). */
@@ -32,19 +37,40 @@ internal fun matchupVerdict(row: MassRow): Verdict {
     }
 }
 
-/** How many rows have each verdict; every verdict is a key, 0 when none. */
-internal fun verdictCounts(rows: List<MassRow>): Map<Verdict, Int> {
-    val by = rows.groupingBy(::matchupVerdict).eachCount()
+/**
+ * What the row's other common sets change: "Beats 72% of its sets · Loses to Choice Scarf (28% of sets)", from [rows], one per set of
+ * [sets] in order. Null when they all give the same verdict or one is missing.
+ */
+internal fun rowSetsLine(data: GameData, rows: List<MassRow?>, sets: List<FoeSet>): String? {
+    if (rows.size != sets.size || rows.any { it == null }) return null
+    return setsLine(data, rows.map { verdictValue(it!!) }, sets, even = "Even with")
+}
+
+private fun verdictValue(row: MassRow): Double = when (matchupVerdict(row)) { Verdict.WIN -> 1.0; Verdict.EVEN -> 0.5; Verdict.LOSE -> 0.0 }
+
+/**
+ * The verdict over all of a threat's common sets, read as the team score reads them: a win when you beat three quarters of its sets, a
+ * loss when you beat a quarter or less, else even. From [rows], one per set of [sets] in order; the usual set's own while one is missing.
+ */
+internal fun setsVerdict(rows: List<MassRow?>, sets: List<FoeSet>): Verdict {
+    if (rows.size != sets.size || rows.any { it == null }) return matchupVerdict(rows.first()!!)
+    val share = rows.indices.sumOf { verdictValue(rows[it]!!) * sets[it].share }
+    return if (beats(share)) Verdict.WIN else if (loses(share)) Verdict.LOSE else Verdict.EVEN
+}
+
+/** How many rows have each verdict; every verdict is a key, 0 when none. [verdictOf]: over all of a threat's sets on the screen. */
+internal fun verdictCounts(rows: List<MassRow>, verdictOf: (MassRow) -> Verdict = ::matchupVerdict): Map<Verdict, Int> {
+    val by = rows.groupingBy(verdictOf).eachCount()
     return Verdict.entries.associateWith { by[it] ?: 0 }
 }
 
 /** The rows with [only]'s verdict, or all of them when [only] is null. */
-internal fun filterByVerdict(rows: List<MassRow>, only: Verdict?): List<MassRow> =
-    if (only == null) rows else rows.filter { matchupVerdict(it) == only }
+internal fun filterByVerdict(rows: List<MassRow>, only: Verdict?, verdictOf: (MassRow) -> Verdict = ::matchupVerdict): List<MassRow> =
+    if (only == null) rows else rows.filter { verdictOf(it) == only }
 
 /** Usage order as given; "By trouble" puts losses first, then even, then wins, usage order kept within each. */
-internal fun orderRows(rows: List<MassRow>, byTrouble: Boolean): List<MassRow> =
-    if (!byTrouble) rows else rows.sortedBy { TROUBLE.indexOf(matchupVerdict(it)) } // sortedBy is stable
+internal fun orderRows(rows: List<MassRow>, byTrouble: Boolean, verdictOf: (MassRow) -> Verdict = ::matchupVerdict): List<MassRow> =
+    if (!byTrouble) rows else rows.sortedBy { TROUBLE.indexOf(verdictOf(it)) } // sortedBy is stable
 
 private val TROUBLE = listOf(Verdict.LOSE, Verdict.EVEN, Verdict.WIN)
 
@@ -143,7 +169,7 @@ internal fun myNoHitWords(oneMove: String?): String = if (oneMove != null) "$one
 internal const val THEIR_NO_HIT = "No attack that hurts you"
 
 /** The threat's set note folded to one line; "More" shows the whole [massThreatsNote]. */
-internal const val VS_META_NOTE_SHORT = "Each threat uses its most common set."
+internal const val VS_META_NOTE_SHORT = "Hits are against each threat's most common set."
 
 /** One side of a row read aloud, saying whose HP the range is of: "You: Giga Impact, 45.2–53.1% of their HP, KO in 2 hits." */
 internal fun spokenSide(who: String, move: String?, cell: CalcCell?, range: String?, noHit: String, ofWhom: String): String =
@@ -157,4 +183,5 @@ internal val VS_META_GUIDE: List<Pair<String, String>> = listOf(
     "75.0% for 1 hit" to "When the KO isn't sure: the chance that many hits KO.",
     "$MAX_HITS+ hits" to "No KO within $MAX_HITS hits.",
     "You move first · 153 vs 113" to "Who moves first, then both Speed stats, faster first.",
+    "Beats 72% of its sets" to "Shown when a common item changes the result. Win then means you beat three quarters of its sets or more, Loss a quarter or less. The moves and Speeds on the card are its most used set's.",
 )

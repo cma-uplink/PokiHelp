@@ -146,7 +146,7 @@ fun fitTeam(
 
 private class FitSearch(
     val b: DefaultTeamBrain, val team: List<TeamSlot>, val index: Int, val species: Species, val rules: FitRules,
-    budgetMs: Long, val checkCancel: () -> Unit, seeds: List<TeamSlot> = emptyList(),
+    private val budgetMs: Long, val checkCancel: () -> Unit, seeds: List<TeamSlot> = emptyList(),
 ) {
     val data = b.data
     val now = team[index]
@@ -156,11 +156,22 @@ private class FitSearch(
     val megaStone = now.item?.takeIf { it in b.megaStones }
     val form = battleSpecies(data, now)!!
     val usage = b.builds.usageOf(now)
-    private val deadline = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
+    private var end = 0L
+    /** The climb's own end: the rest of the budget is for the full scores of its best sets. */
+    private var deadline = 0L
+
+    /** Starts the budget: after the team's own score, which on a cold brain can take longer than all of it. */
+    private fun startClock() {
+        end = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
+        deadline = end - (budgetMs.coerceAtLeast(0) * (1 - SEARCH_SHARE) * 1_000_000).toLong()
+    }
 
     fun tick() { checkCancel(); if (System.nanoTime() > deadline) throw FitTimeUp() }
     fun on(x: TeamSlot) = team.toMutableList().also { it[index] = x }
-    fun value(x: TeamSlot): Double = b.scorer.score(b.membersOf(on(x)), explain = false).total
+    /** The team score with [x]: the quick estimate the climb runs on, and in full, which decides between its best sets. */
+    fun quick(x: TeamSlot): Double = b.scorer.rank(b.membersOf(on(x)))
+    private val fullCache = HashMap<TeamSlot, Double>()
+    fun value(x: TeamSlot): Double = fullCache.getOrPut(x) { b.scorer.score(b.membersOf(on(x)), explain = false).total }
     fun movesOf(x: TeamSlot) = x.moves.mapNotNull { it?.let(data.movesById::get) }
     fun valueOf(x: TeamSlot, m: Move) = b.builds.valueOnSlot(x, m, needs)
 
@@ -294,17 +305,19 @@ private class FitSearch(
     fun quality(x: TeamSlot) = movesOf(x).sumOf { moveValue(x, it) } * MOVE_VALUE_WEIGHT / 100.0
 
     /** The team score with [x] before its duels are worked out (the threats part reads none of its answers): a cheap first cut. */
-    fun cheap(x: TeamSlot) = memberFacts(data, x)?.let { b.scorer.score(others + it, explain = false).total } ?: 0.0
+    fun cheap(x: TeamSlot) = memberFacts(data, x)?.let { b.scorer.rank(others + it) } ?: 0.0
 
     var cur: TeamSlot = now
     /** The most-used set made to follow the rules ([popular], [repair]): what a new slot's reasons are compared with. */
     var mostUsed: TeamSlot? = null
+    /** Every set the climb estimated, with its aim: the best few are scored in full at the end. */
+    val weighed = LinkedHashMap<TeamSlot, Double>()
     var curTeam: Double = 0.0
     var curAim: Double = 0.0
 
     /**
-     * Keeps the best of [options] by team score plus [quality] when that rises by more than [FIT_MIN_GAIN] and the team score itself
-     * never drops; a clean set may only become another clean set.
+     * Keeps the best of [options] by estimated team score plus [quality] when that rises by more than [FIT_MIN_GAIN] and the estimate
+     * itself never drops; a clean set may only become another clean set.
      */
     fun tryBest(options: List<TeamSlot>): Boolean {
         val allowed = rules.problems(cur)
@@ -314,9 +327,10 @@ private class FitSearch(
         for (o in options.distinct()) {
             if (o == cur || !allowed.containsAll(rules.problems(o)) || !noNewProblem(data, cur, o)) continue
             tick()
-            val v = value(o)
+            val v = quick(o)
             if (v < curTeam - 1e-9) continue
             val aim = v + quality(o)
+            weighed[o] = aim
             if (aim > topAim) { top = o; topTeam = v; topAim = aim }
         }
         top ?: return false
@@ -484,13 +498,22 @@ private class FitSearch(
 
     fun run(): FitResult {
         val before = b.score(team).total
+        startClock()
         var timedOut = false
         try {
             mostUsed = popular()?.let(::repair)
             val starts = listOfNotNull(mostUsed) + listOfNotNull(proposal(b.builds), proposal(b.fixedBuilds)).map(::repair) +
                 listOfNotNull(now.takeIf { rules.problems(it).isEmpty() }) + metaSets
-            // The cleanest start wins, then the highest aim; a tie keeps the earlier (what players run first).
-            val scored = starts.distinct().map { tick(); val v = value(it); Triple(it, rules.problems(it).size, v to v + quality(it)) }
+            // The cleanest start wins, then the highest aim; a tie keeps the earlier (what players run first). The first of the cleanest
+            // is scored whatever the clock says, so a slow phone never leaves an empty slot empty.
+            val scored = ArrayList<Triple<TeamSlot, Int, Pair<Double, Double>>>()
+            for (x in starts.distinct().sortedBy { rules.problems(it).size }) {
+                checkCancel()
+                if (scored.isNotEmpty() && System.nanoTime() > deadline) break
+                val v = quick(x)
+                scored += Triple(x, rules.problems(x).size, v to v + quality(x))
+            }
+            scored.forEach { (x, _, v) -> weighed[x] = v.second }
             val first = scored.minWith(compareBy<Triple<TeamSlot, Int, Pair<Double, Double>>>({ it.second }, { -it.third.second }))
             cur = first.first
             curTeam = first.third.first
@@ -508,6 +531,15 @@ private class FitSearch(
             }
         } catch (_: FitTimeUp) {
             timedOut = true
+        }
+        // The climb's best sets in full, as long as the clock allows: the battles may order them differently.
+        val allowed = rules.problems(cur)
+        var top = value(cur) + quality(cur)
+        for ((x, _) in weighed.entries.filter { it.key != cur && allowed.containsAll(rules.problems(it.key)) }.sortedByDescending { it.value }.take(FINALISTS - 1)) {
+            checkCancel()
+            if (System.nanoTime() > end) break
+            val v = value(x) + quality(x)
+            if (v > top + FIT_MIN_GAIN) { top = v; cur = x }
         }
         if (cur != now && rules.problems(now).isEmpty() && rules.problems(cur).isNotEmpty()) cur = now
         if (now.moves.any { it != null } && cur != now) cur = trimNoise(cur)
@@ -588,7 +620,7 @@ internal fun fitPhrase(b: DefaultTeamBrain, r: Reason): String? {
         "speed" -> "adds speed control"
         "protect" -> "adds Protect"
         "spread" -> "adds a spread move"
-        "threat" -> parts.getOrNull(1)?.let { id -> b.data.speciesById[id]?.let { "answers ${app.pokihelp.core.domain.displayName(it)}" } }
+        "threat" -> parts.getOrNull(1)?.let { id -> b.threats.firstOrNull { it.id == id }?.let { "answers ${it.name}" } }
         "weak" -> parts.getOrNull(1)?.let { "fewer $it weak spots" }
         "field" -> "fits the weather"
         "power" -> "spends its Stat Points"

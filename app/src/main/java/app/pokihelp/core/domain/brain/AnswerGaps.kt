@@ -128,7 +128,7 @@ internal fun answerWhy(data: app.pokihelp.core.data.GameData, team: List<app.pok
     val types = wordList(g.would, "or")
     val n = team.count { it.speciesId != null }
     if (fitting.isNotEmpty()) {
-        val who = wordList(fitting.sorted().mapNotNull { team.getOrNull(it)?.speciesId?.let { id -> app.pokihelp.core.domain.displayName(data, id) } })
+        val who = wordList(fitting.sorted().mapNotNull { team.getOrNull(it)?.takeIf { s -> s.speciesId != null }?.let { s -> battleName(data, s) } })
         return "$who could run a $types attack, but it costs the team too much."
     }
     val count = listOf("zero", "one", "two", "three", "four", "five", "six").getOrElse(n) { "$n" }
@@ -170,7 +170,8 @@ private const val ANSWER_MOVES_PER_MEMBER = 2
  * Fix by a move (guided spec G4): for each of the [ANSWER_GAPS] most used foes no member of [end] answers, the best single move change
  * that answers it: a legal move the member learns, on its side, that hits the foe super effectively or 2HKOs it, in the place of its
  * least valued move that is not a key move ([keyMove]); never on a [frozen] slot or a kept move place; no new set problem, no team rule
- * broken. It may cost the team score up to [OPTION_SLACK] (Improve's floor for an option that answers a top threat). One row per foe,
+ * broken. It may cost the team score up to [OPTION_SLACK] for a top-[TOP_FIX] foe and has to add [OPTION_MIN] for a
+ * less used one (Improve's floors for its options). One row per foe,
  * fewest hits first, then the smallest cost; its reason names the foe, the hit and the cost.
  */
 internal fun answerMoveOptions(
@@ -203,7 +204,7 @@ internal fun answerMoveOptions(
                 if (improveClash(data, team, end) != null) continue
                 val after = b.score(team)
                 val gain = after.total - final.total
-                if (gain < -OPTION_SLACK) continue
+                if (gain < (if (g.rank <= TOP_FIX) -OPTION_SLACK else OPTION_MIN)) continue
                 val fromId = s.moves[place]
                 // The answer first, then the duels it wins and what it gives up ("Loses: …" lines last), as every Improve option.
                 val reason = matchupFacts(b, end, team, i).reason(listOf(answerAddsLine(g.foe, hit).replaceFirstChar { it.uppercase() }))

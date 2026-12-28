@@ -26,9 +26,19 @@ import app.pokihelp.feature.teams.slotStats
 /** One speed-control source of a member: "Tailwind" 1.0. Trick Room is flagged so the scorer can halve it. */
 data class SpeedSource(val label: String, val credit: Double, val trickRoom: Boolean = false, val item: Boolean = false)
 
+/** A Pokémon as it fights: by its Mega's name when it holds its stone, else by its species ("Garchomp" and "Mega Garchomp Z" are two foes). */
+private fun battleName(species: Species, form: Species): String = displayName(if (form.isMega) form else species)
+
+/** [Member.name] for a bare [slot]; empty for an empty one. A line about the species itself (a row title, who learns what) uses [displayName]. */
+fun battleName(data: GameData, slot: TeamSlot): String {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return slot.speciesId.orEmpty()
+    return battleName(species, battleSpecies(data, slot) ?: species)
+}
+
 /**
  * Everything the brain needs to know about one (species, build), computed once (spec 5.2). [cells]: the duel value
- * (1 wins, 0.5 speed tie, 0 loses) against each scored threat, in threat order; empty for threats themselves.
+ * (1 wins, 0.5 speed tie, 0 loses) against each scored threat, in threat order; empty for threats themselves. Against a threat with
+ * several sets ([foeSets]) it is their share-weighted mean, so read a cell with [beats], [loses] or [answerOf], never `== 0.0`.
  */
 class Member(
     val slot: TeamSlot,
@@ -61,10 +71,17 @@ class Member(
         internal set
     var weatherCellsTr: DoubleArray? = null
         internal set
+    /** As a foe: its common sets, the top one (this member) first. Empty when it is judged on one set, as every real set is. */
+    var foeSets: List<FoeVariant> = emptyList()
+        internal set(v) { field = v; setsKey = if (v.size < 2) null else SetsKey(v.map { it.member.slot }) }
+    /** The builds of [foeSets] for the shared duel cache; null with one set. */
+    internal var setsKey: SetsKey? = null
+        private set
     /** The weather that doubles its Speed (Swift Swim, Chlorophyll, Sand Rush, Slush Rush), or null. */
     val speedWeather: app.pokihelp.core.domain.damage.Weather? get() = WEATHER_SPEED[ability]
     val id: String get() = species.id
-    val name: String get() = displayName(species)
+    /** What every reason calls it ([battleName]): "Mega Garchomp Z" when it holds its stone. */
+    val name: String get() = battleName(species, form)
     val types: List<String> get() = form.types
     val moveIds: Set<String> = moves.mapTo(HashSet()) { it.id }
     /** Damaging moves the calc supports (power above 0). */

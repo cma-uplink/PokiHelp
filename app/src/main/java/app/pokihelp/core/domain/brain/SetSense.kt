@@ -24,8 +24,8 @@ private const val REAL_USE = 2.0
 /** Status moves an attacker runs: with any other one, a set with two attacks is a support that may skip attack Stat Points. */
 private val ATTACKER_STATUS = PROTECT_MOVES.toSet() + SETUP_MOVES + setOf("substitute", "endure")
 
-/** Status moves a Choice item must never lock its holder into. */
-private val NEVER_LOCKED = PROTECT_MOVES.toSet() + setOf("trickroom", "tailwind")
+/** Moves a Choice item must never lock its holder into: Fake Out fails after the first turn, so its holder is stuck until it switches. */
+private val NEVER_LOCKED = PROTECT_MOVES.toSet() + setOf("trickroom", "tailwind", FAKE_OUT)
 
 /** Tried in order when nothing players run on the species fits. */
 private val PLAIN_ITEMS = listOf("sitrusberry", "leftovers", "lumberry", "focussash", "lifeorb", "rockyhelmet", "mentalherb", "covertcloak", "clearamulet", "safetygoggles", "shellbell", "whiteherb")

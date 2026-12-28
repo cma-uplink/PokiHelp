@@ -20,6 +20,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -252,7 +253,10 @@ internal fun OptimizePreviewSheet(
     val changed = preview.members.filter { it.changed }.map { it.slot }.toSet()
     val chosen = changed - off
     val clash = remember(preview, chosen) { improveClash(data, preview.team(chosen), preview.original) }
-    val teamLine = remember(preview, chosen, scoreOf) { scoreOf?.let { f -> teamScoreLine(f(preview.original), f(preview.team(chosen))) } }
+    // Off the main thread: a full score plays the team's leads against every top team.
+    val teamLine by produceState<String?>(null, preview, chosen, scoreOf) {
+        value = scoreOf?.let { f -> withContext(Dispatchers.Default) { teamScoreLine(f(preview.original), f(preview.team(chosen))) } }
+    }
     PixelBottomSheet(onCancel, title = OPTIMIZE_TEAM) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.sm)) {
             OptimizePreviewBody(preview, data, off, { slot, on -> off = if (on) off - slot else off + slot }, view, { view = it })

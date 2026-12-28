@@ -64,7 +64,7 @@ class BattleLogicTest {
             Reason("x", "Bring Garchomp: beats Kingambit"),
             Reason("lead:pair", "Lead Whimsicott and Incineroar: Tailwind on turn 1"),
             Reason("leave:venusaur", "Weak to their Charizard"),
-            Reason("y", "Leave Charizard: slow"),
+            Reason("y", "Leave Mega Charizard Y: slow"),
             Reason("z", "Good into rain"),
         )
         val plan = BringPlan(listOf(2, 3, 4, 5), listOf(3, 2), listOf(4, 5), 7.0, reasons, emptyList(), emptyList())

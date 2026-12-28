@@ -50,12 +50,13 @@ class MechanicsBrainTest {
         // Coach wording (2026-12-27): the lead names "Fake Out" as a turn-1 job only when it makes one of them flinch; no bring line
         // or cost line calls on it either.
         assertTrue(plan.reasons.joinToString { it.text }, plan.reasons.none { "Fake Out" in it.text })
-        // Into foes it flinches, an Incineroar lead says so.
-        val open = brain().bringFour(team, listOf(garchomp, kingambit, mon("tyranitar", "rockslide", "crunch", ability = "sandstream")))
+        // Into foes it flinches, an Incineroar lead says so (leads by their jobs: with top teams the pair that plays best leads).
+        val jobs = brain(withMeta = false)
+        val open = jobs.bringFour(team, listOf(garchomp, kingambit, mon("tyranitar", "rockslide", "crunch", ability = "sandstream")))
         val lead = open.reasons.first { it.key.startsWith("lead:") }.text
         assertTrue(lead, "Incineroar" in lead && "Fake Out" in lead)
         // Beside Farigiraf the line says when it holds.
-        val side = brain().bringFour(team, listOf(garchomp, farigiraf)).reasons.first { it.key.startsWith("lead:") }.text
+        val side = jobs.bringFour(team, listOf(garchomp, farigiraf)).reasons.first { it.key.startsWith("lead:") }.text
         assertTrue(side, "Incineroar" in side && "Fake Out fails beside their Farigiraf" in side)
         // Into the blocking team Incineroar may still lead for Intimidate, never for Fake Out.
         val blockedLead = plan.reasons.first { it.key.startsWith("lead:") }.text

@@ -78,7 +78,9 @@ open class VgcSanityTest {
             }
             val trNext = b.membersOf(next).any { Role.TRICK_ROOM in it.roles }
             for (line in lines.filter { "you move first" in it }) {
-                val foe = b.threats.first { line.startsWith("Beats their ${it.name}:") }
+                // Two threats can share a name (Garchomp and its Mega at Top 50): the line is about the one whose Speeds it shows.
+                val named = b.threats.filter { line.startsWith("Beats their ${it.name}:") }
+                val foe = named.firstOrNull { th -> duel(data, inc, th, b.doubles).let { "Speed ${it.mySpeed} vs ${it.theirSpeed}" in line } } ?: named.first()
                 val d = duel(data, inc, foe, b.doubles)
                 assertEquals("$label: real order under the team's mode: $line", Order.FIRST, if (trNext) d.trOrder else d.order)
                 if (": priority" !in line) {

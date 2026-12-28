@@ -26,7 +26,7 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     val pilot = pilotLevel(input.data, input.slots, input.doubles)
     checkCancel()
     val score = try {
-        input.brain?.score(input.slots)
+        input.brain?.score(input.slots, checkCancel)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

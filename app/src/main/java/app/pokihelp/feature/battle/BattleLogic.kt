@@ -1,11 +1,11 @@
 package app.pokihelp.feature.battle
 
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.core.domain.brain.GridSide
 import app.pokihelp.core.designsystem.percentText
@@ -17,6 +17,7 @@ import app.pokihelp.core.domain.brain.OpponentAnswer
 import app.pokihelp.core.domain.brain.PICK_DOUBLES
 import app.pokihelp.core.domain.brain.PICK_SINGLES
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.battleName
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.core.designsystem.components.StatusTone
 
@@ -40,7 +41,8 @@ val EMPTY_SIX: List<TeamSlot> = sixSlots(emptyList())
 fun restoredOpponents(now: List<TeamSlot>, before: List<TeamSlot>): List<TeamSlot> =
     sixSlots(now).mapIndexed { i, slot -> if (slot.speciesId != null) slot else before.getOrNull(i) ?: slot }
 
-fun nameOf(data: GameData, slot: TeamSlot): String = slot.speciesId?.let { displayName(data, it) } ?: ""
+/** A Pokémon of either side as the reasons name it: "Mega Garchomp Z" with its stone. */
+fun nameOf(data: GameData, slot: TeamSlot): String = battleName(data, slot)
 
 /** What the picker offers for their slot [index]: [roster] minus species sharing a num with another of their slots (Species Clause). */
 fun opponentChoices(data: GameData, roster: List<Species>, opponents: List<TeamSlot>, index: Int): List<Species> {
@@ -53,9 +55,12 @@ fun samplePreset(metaTeams: List<MetaTeam>, index: Int?): List<TeamSlot>? = inde
 
 data class AnswerTag(val text: String, val tone: StatusTone)
 
-/** "Beaten by Rotom-Wash" GOOD, "Speed tie with Garchomp" WARN, "No answer" BAD (spec 9.2). [mine]: the user's six. */
+/**
+ * "Beaten by Rotom-Wash" GOOD, "Speed tie with Garchomp" WARN, "No answer" BAD (spec 9.2). [mine]: the user's six. Your own
+ * six hold one of each species, so the tag keeps the short name and stays on the row's line.
+ */
 fun answerTag(data: GameData, answer: OpponentAnswer, mine: List<TeamSlot>): AnswerTag {
-    val best = answer.bestSlot?.let(mine::getOrNull)?.takeIf { it.speciesId != null }?.let { nameOf(data, it) }
+    val best = answer.bestSlot?.let(mine::getOrNull)?.speciesId?.let { displayName(data, it) }
     return when {
         best != null && answer.outcome == Matchup.WINS -> AnswerTag("Beaten by $best", StatusTone.GOOD)
         best != null && answer.outcome == Matchup.SPEED_TIE -> AnswerTag("Speed tie with $best", StatusTone.WARN)

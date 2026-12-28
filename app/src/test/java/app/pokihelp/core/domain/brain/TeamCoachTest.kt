@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcMoveDamage
@@ -33,7 +35,7 @@ class TeamCoachTest {
         // Honest counts (coordinator 2026-12-27): a union count says "by at least one of", each member's own count is behind the ▾.
         assertTrue(p.winCondition, p.winCondition.startsWith("Under Trick Room from Farigiraf, ") && "by at least one of" in p.winCondition)
         assertFalse(p.winCondition, Regex("beat \\d+ of the top").containsMatchIn(p.winCondition))
-        assertTrue(p.winDetail.toString(), p.winDetail.any { it.startsWith("Under Trick Room: Meganium beats ") })
+        assertTrue(p.winDetail.toString(), p.winDetail.any { it.startsWith("Under Trick Room: Mega Meganium beats ") })
         // The details describe the recommended lead: Grimmsnarl's Fake Out only when Grimmsnarl leads beside Farigiraf.
         val grimmLeads = p.leads.first().slots.containsAll(listOf(2, 3))
         assertEquals(p.winDetail.toString(), grimmLeads, p.winDetail.any { "Grimmsnarl's Fake Out" in it })
@@ -45,6 +47,48 @@ class TeamCoachTest {
         assertTrue("every lead sets Trick Room: ${p.leads.map { it.names }}", p.leads.all { 3 in it.slots })
         assertEquals("two leads read differently", p.leads.size, p.leads.map { it.why.substringBefore(" · ") }.distinct().size)
         assertNotNull(p.back)
+    }
+
+    /** The Win line names a setter the first lead brings, or says it comes in from the back (0.48.0 named one that sat in the back). */
+    private fun checkWinSetter(label: String, team: List<app.pokihelp.core.data.TeamSlot>) {
+        val p = gamePlan(brain, team)!!
+        println("== win setter $label: ${p.winCondition} | lead ${p.leads.first().names} | back ${p.back?.names}")
+        fun names(slots: List<Int>, move: String) = slots.filter { move in team[it].moves }.map { brain.member(team[it])!!.name }
+        val lead = p.leads.first().slots
+        val back = p.back?.slots.orEmpty()
+        val win = p.winCondition
+        when {
+            "Trick Room from " in win -> assertTrue("$label: $win", names(lead, "trickroom").any { "Trick Room from $it," in win })
+            "Tailwind from " in win -> assertTrue("$label: $win", names(lead, "tailwind").any { "Tailwind from $it for" in win })
+            "to set Tailwind" in win -> {
+                assertTrue("$label: a setter leads, but: $win", names(lead, "tailwind").isEmpty())
+                assertTrue("$label: $win", names(back, "tailwind").any { win.startsWith("$it comes in from the back") })
+            }
+            else -> assertTrue("$label: a setter is brought, but: $win", names(lead + back, "tailwind").isEmpty())
+        }
+    }
+
+    @Test fun theWinLinesSetterIsInTheLeadOrSaysWhenItComesIn() {
+        // The reported team: two Tailwind setters, the first of them in the back.
+        fun set(id: String, item: String, ability: String, nature: Nature, sp: Stats, vararg m: String) = app.pokihelp.core.data.TeamSlot(id, ability, item, nature, sp, m.toList())
+        val fast = Stats(2, 32, 0, 0, 0, 32)
+        val special = Stats(2, 0, 0, 32, 0, 32)
+        val two = listOf(
+            set("salamence", "habanberry", "intimidate", Nature.TIMID, special, "protect", "dracometeor", "hypervoice", "tailwind"),
+            set("tinkaton", "airballoon", "moldbreaker", Nature.JOLLY, fast, "gigatonhammer", "playrough", "fakeout", "rockslide"),
+            set("gliscor", "expertbelt", "hypercutter", Nature.JOLLY, fast, "highhorsepower", "dualwingbeat", "tailwind", "powerwhip"),
+            set("sneasler", "payapaberry", "unburden", Nature.ADAMANT, fast, "closecombat", "direclaw", "protect", "fakeout"),
+            set("maushold", "chopleberry", "friendguard", Nature.JOLLY, fast, "followme", "protect", "populationbomb", "encore"),
+            set("dragapult", "lifeorb", "clearbody", Nature.MODEST, special, "dracometeor", "protect", "shadowball", "willowisp"),
+        )
+        val one = two.map { s -> if (s.speciesId == "gliscor") s.copy(moves = listOf("highhorsepower", "dualwingbeat", "protect", "powerwhip")) else s }
+        val other = two.map { s -> if (s.speciesId == "salamence") s.copy(moves = listOf("protect", "dracometeor", "hypervoice", "flamethrower")) else s }
+        checkWinSetter("two setters", two)
+        checkWinSetter("two setters, turned round", two.reversed())
+        checkWinSetter("Salamence alone", one)
+        checkWinSetter("Gliscor alone", other)
+        coachTeams().take(12).forEach { checkWinSetter(it.name, it.slots) }
+        checkWinSetter("owner", owner)
     }
 
     @Test fun bringFourAgainstThe27And0Team() {

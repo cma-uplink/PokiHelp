@@ -37,6 +37,8 @@ class BrainHub(
 
     /** One duel cache for the session's brains: a new Top N or owned list keeps the duels already worked out. */
     private val duels = DuelCache()
+    /** And one cache of played 2v2s, for the same reason. */
+    private val pairs = PairCache()
 
     private val inputs = combine(
         owned.map { it.entries }.distinctUntilChanged(),
@@ -61,6 +63,6 @@ class BrainHub(
     /** The last brain is reused while its context is the same, so screens share one brain and its lazy caches. */
     private fun brainFor(ctx: BrainContext): TeamBrain = synchronized(this) {
         // Data by identity: comparing two parsed copies field by field would walk the whole data set.
-        last?.takeIf { it.context.data === ctx.data && it.context == ctx } ?: BrainFactory.create(ctx, duels).also { last = it }
+        last?.takeIf { it.context.data === ctx.data && it.context == ctx } ?: BrainFactory.create(ctx, duels, pairs).also { last = it }
     }
 }

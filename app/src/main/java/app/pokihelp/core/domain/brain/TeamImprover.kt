@@ -61,6 +61,8 @@ private const val SWAP_TRIES = 4
 private const val ITEM_TRIES = 3
 /** Team-context builds the gap filler makes per group on a swap: fewer than its own 20, so a swap fits the budget on a phone. */
 private const val SWAP_BUILDS = 6
+/** Changes per step scored in full, from the best estimates. */
+private const val FULL_TRIES = 3
 /** Passes over the team at most; the search ends sooner when a pass (and the pair step after it) finds nothing. */
 private const val MAX_ROUNDS = 6
 /** The best single changes of a pass that are tried two at a time when no single one raises the score. */
@@ -133,6 +135,8 @@ fun improveTeam(
     val tick: () -> Unit = { checkCancel(); if (System.nanoTime() > deadline) throw TimeUp() }
     val team = start.toMutableList()
     var best = before
+    // The same team by the quick estimate: a change is tried on it first, and only the best few get the full score.
+    var bestQuick = brain.estimate(start).total
     var timedOut = false
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val startPlan = archetypeOf(data, start)
@@ -164,22 +168,32 @@ fun improveTeam(
         return true
     }
 
-    /** The option for slot [i] that scores highest, kept when it beats the team now by more than [STEP_MIN]; false when none does. */
+    /**
+     * Takes the best of [options] (each a team and its estimate) by its full score, when that beats the team now by more than [STEP_MIN].
+     * Only the [FULL_TRIES] best estimates that beat the team's own are scored in full.
+     */
+    fun keepBest(options: List<Pair<List<TeamSlot>, Double>>): Boolean {
+        val (next, v) = options.filter { it.second > bestQuick + EPS }.sortedByDescending { it.second }.take(FULL_TRIES)
+            .map { (t, _) -> tick(); t to brain.score(t).total }.filter { it.second > best + STEP_MIN }.maxByOrNull { it.second } ?: return false
+        next.forEachIndexed { i, s -> team[i] = s }
+        best = v
+        bestQuick = brain.estimate(team).total
+        return true
+    }
+
+    /** The option for slot [i] that scores highest, kept by [keepBest]; false when none is. */
     fun tryBest(i: Int, options: List<TeamSlot>): Boolean {
-        var top: Pair<TeamSlot, Double>? = null
+        val open = ArrayList<Pair<List<TeamSlot>, Double>>()
         for (s in options.distinct()) {
             if (s == team[i]) continue
             val next = team.toMutableList().also { it[i] = s }
             if (!allowed(next, capSwaps = false)) continue
             tick()
-            val v = brain.score(next).total
+            val v = brain.estimate(next).total
             Tried(i, s).also { tried += it to v; seen += it }
-            if (v > best + STEP_MIN && (top == null || v > top.second) && allowed(next)) top = s to v
+            if (v > bestQuick && allowed(next)) open += next to v
         }
-        val (s, v) = top ?: return false
-        team[i] = s
-        best = v
-        return true
+        return keepBest(open)
     }
 
     // Check gaps' own fixes for the team as it came in: single moves, abilities, natures and items the set builder may not offer.
@@ -190,11 +204,12 @@ fun improveTeam(
             .flatMap { g -> g.fixes.filter { it.kind != FixKind.SWAP }.map { it.change } }
     }
 
-    /** Swaps (weakest member first), then each member's set, items and gap fixes; true when any change was kept. */
+    /** Swaps (empty slots, then rarely brought members, then the weakest first), then each member's set, items and gap fixes; true when any change was kept. */
     fun pass(): Boolean {
         var moved = false
+        val first = swapFirst(brain, team)
         val order = team.indices.filter { it !in frozen && team[it].keep.isEmpty() }
-            .sortedBy { i -> if (team[i].speciesId == null) Double.NEGATIVE_INFINITY else contribution(brain, team, i, best) }
+            .sortedWith(compareBy({ team[it].speciesId != null }, { it !in first }, { i -> if (team[i].speciesId == null) 0.0 else contribution(brain, team, i) }))
         for (i in order) {
             tick()
             moved = tryBest(i, swapCandidates(brain, team, i, tick, sources)) || moved
@@ -221,7 +236,7 @@ fun improveTeam(
     /** The best two of this pass's changes (on two slots) together, kept when they beat the team now; false when no pair does. */
     fun pairs(): Boolean {
         val top = tried.sortedByDescending { it.second }.map { it.first }.distinct().take(PAIR_TOP)
-        var bestPair: Pair<List<TeamSlot>, Double>? = null
+        val open = ArrayList<Pair<List<TeamSlot>, Double>>()
         for (a in top.indices) for (b in a + 1 until top.size) {
             val x = top[a]
             val y = top[b]
@@ -229,14 +244,11 @@ fun improveTeam(
             val next = team.toMutableList().also { it[x.slot] = x.next; it[y.slot] = y.next }
             if (!allowed(next)) continue
             tick()
-            val v = brain.score(next).total
-            // The plan check builds member facts: only for a pair that would be kept.
-            if (v > best + STEP_MIN && (bestPair == null || v > bestPair.second) && fitsPlan(data, next, x.slot, team) && fitsPlan(data, next, y.slot, team)) bestPair = next to v
+            val v = brain.estimate(next).total
+            // The plan check builds member facts: only for a pair that could be kept.
+            if (v > bestQuick && fitsPlan(data, next, x.slot, team) && fitsPlan(data, next, y.slot, team)) open += next to v
         }
-        val (next, v) = bestPair ?: return false
-        next.forEachIndexed { i, s -> team[i] = s }
-        best = v
-        return true
+        return keepBest(open)
     }
 
     try {
@@ -362,19 +374,24 @@ fun improveTeam(
     }
     // Everything tried, on a slot no kept change touches, scored again against the end team.
     val touched = kept.mapTo(HashSet()) { it.slot }
-    val scored = seen.mapNotNull { t ->
+    val finalQuick = brain.estimate(end)
+    fun with(t: Tried) = end.toMutableList().also { it[t.slot] = t.next }
+    val quick = seen.mapNotNull { t ->
         checkCancel()
         if (t.slot in touched || t.next == end[t.slot]) return@mapNotNull null
-        val next = end.toMutableList().also { it[t.slot] = t.next }
+        val next = with(t)
         if (!allowed(next, capSwaps = false) || !fitsPlan(data, next, t.slot, end)) return@mapNotNull null
-        t to brain.score(next)
+        t to brain.estimate(next)
     }
+    // The best of them in full, for the options shown: what they gain is read against the end team's full score.
+    val scored = quick.filter { it.second.total >= finalQuick.total - 2 * OPTION_SLACK }.sortedByDescending { it.second.total }.take(FINALISTS)
+        .map { (t, _) -> checkCancel(); t to brain.score(with(t)) }
     // Fix by a move (guided spec G4): a foe nothing on the end team hits super effectively, answered by one move on a member, beside the swaps.
     val moveOptions = b?.let { answerMoveOptions(it, end, final, frozen, checkCancel) }.orEmpty()
     val options = optionsFor(brain, end, final, scored, sources, megaAt).let { o -> o + moveOptions.filter { m -> o.none { it.slot == m.slot && it.kind == ChangeKind.SET } } }
     return Improvement(
         before, if (explained.isEmpty()) before else final.total, explained, timedOut,
-        options, heldBackOf(brain, end, final, scored.map { it.second }), planLine(brain, end, final),
+        options, heldBackOf(brain, end, final, finalQuick, quick.map { it.second }), planLine(brain, end, final),
         if (explained.isEmpty() && options.isEmpty()) verdictLine(brain, end) else null,
     )
 }
@@ -391,8 +408,8 @@ private fun verdictLine(brain: TeamBrain, end: List<TeamSlot>): String? {
     val cells = ms.map { it.cellsOn(ms, tr, b.doubles) }
     val answers = b.scorer.answers(ms)
     val handled = b.threats.indices.count { answers[it] >= 2.0 }
-    val worst = b.threats.indices.maxByOrNull { k -> cells.count { it.getOrElse(k) { 0.0 } == 0.0 } }
-    val risk = worst?.let { k -> " Risk: their ${b.threats[k].name} beats ${cells.count { it.getOrElse(k) { 0.0 } == 0.0 }} of your ${ms.size}." } ?: ""
+    val worst = b.threats.indices.maxByOrNull { k -> cells.count { loses(it.getOrElse(k) { 0.0 }) } }
+    val risk = worst?.let { k -> " Risk: their ${b.threats[k].name} beats ${cells.count { loses(it.getOrElse(k) { 0.0 }) }} of your ${ms.size}." } ?: ""
     return "No change clears the bar: each costs a job or wins no real matchup. Two or more answers to $handled of the top ${b.threats.size}.$risk"
 }
 
@@ -464,14 +481,16 @@ internal fun optionReason(fixes: List<Reason>, costs: List<Reason>): String =
 
 /**
  * The parts [final] loses at least [HELD_BACK_MIN] on, most first, [HELD_BACK_MAX] at most, each with its worst line in battle terms
- * ([battleWeakLine] for a weak spot). A part is [HeldBack.movable] when one of the [tried] teams scored it higher.
+ * ([battleWeakLine] for a weak spot). A part is [HeldBack.movable] when one of the [tried] teams' estimates has it higher than [quick],
+ * the end team's own.
  */
-private fun heldBackOf(brain: TeamBrain, end: List<TeamSlot>, final: TeamScore, tried: List<TeamScore>): List<HeldBack> =
+private fun heldBackOf(brain: TeamBrain, end: List<TeamSlot>, final: TeamScore, quick: TeamScore, tried: List<TeamScore>): List<HeldBack> =
     final.parts.filter { it.max - it.points >= HELD_BACK_MIN }.sortedByDescending { it.max - it.points }.take(HELD_BACK_MAX).map { p ->
         // Its worst line; a part with none (Power, a neutral field) by its first line ("Average base stats 520"), else its name.
         val worst = p.reasons.minByOrNull { it.points }?.takeIf { it.points < 0 }
         val text = worst?.let { battleWeakLine(brain, end, it) ?: theirLine(it) ?: it.text } ?: p.reasons.firstOrNull()?.text?.substringBefore(": ") ?: p.part.label
-        val movable = tried.any { s -> (s.parts.firstOrNull { it.part == p.part }?.points ?: 0.0) > p.points + EPS }
+        fun points(s: TeamScore) = s.parts.firstOrNull { it.part == p.part }?.points ?: 0.0
+        val movable = tried.any { points(it) > points(quick) + EPS }
         HeldBack(p.part, text, p.max - p.points, movable)
     }
 
@@ -570,9 +589,22 @@ private fun rebuilt(data: GameData, slot: TeamSlot, advice: BuildAdvice): TeamSl
     )
 }
 
-/** How much the team score drops without member [i]: the smallest drop is the weakest member. */
-internal fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: Double): Double =
-    now - brain.score(team.toMutableList().also { it[i] = TeamSlot() }).total
+/** How much the estimated team score ([TeamBrain.estimate]) drops without member [i]: the smallest drop is the weakest member. */
+internal fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int): Double =
+    brain.estimate(team).total - brain.estimate(team.toMutableList().also { it[i] = TeamSlot() }).total
+
+/**
+ * The slots to swap first: members the best four hardly ever hold ([rareReason]), whatever they add to the score. Never the team's only
+ * Trick Room or Tailwind setter: it stays home in the easy matches and still carries the plan.
+ */
+internal fun swapFirst(brain: TeamBrain, team: List<TeamSlot>): Set<Int> {
+    val rare = brain.estimate(team).parts.flatMap { it.reasons }.filter { it.key.startsWith("rare:") }.mapTo(HashSet()) { it.key.removePrefix("rare:") }
+    if (rare.isEmpty()) return emptySet()
+    val members = team.map { s -> s.speciesId?.let { memberFacts(brain.context.data, s) } }
+    fun sets(m: Member) = Role.TRICK_ROOM in m.roles || Role.TAILWIND in m.roles
+    val setters = members.count { it != null && sets(it) }
+    return members.indices.filterTo(HashSet()) { i -> members[i]?.let { it.id in rare && !(sets(it) && setters == 1) } == true }
+}
 
 /**
  * Partners for slot [i] (empty or a swap), best first: owned ones first, then the rest (Improve tags those "Not owned"). Each comes with its
@@ -584,7 +616,7 @@ internal fun contribution(brain: TeamBrain, team: List<TeamSlot>, i: Int, now: D
  * built or duelled for it.
  */
 internal fun partners(brain: TeamBrain, team: List<TeamSlot>, i: Int, tick: () -> Unit, keep: (Member) -> Boolean = { true }): List<TeamSlot> {
-    val (owned, notOwned) = if (brain is DefaultTeamBrain) GapFiller(brain).rank(team, i, keep, SWAP_TRIES, SWAP_BUILDS, tick, swapPoolOnly = true)
+    val (owned, notOwned) = if (brain is DefaultTeamBrain) GapFiller(brain).rank(team, i, keep, SWAP_TRIES, SWAP_BUILDS, tick, swapPoolOnly = true, deep = false)
     else brain.fillGaps(team.toMutableList().also { it[i] = TeamSlot() }, null, SWAP_TRIES, tick).let { it.owned to it.notOwned }
     // Owned first, then the rest (owner 2026-12-26: a collection of only the team's six left Improve with no swap at all).
     val pick = owned + notOwned

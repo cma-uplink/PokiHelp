@@ -76,10 +76,11 @@ data class FollowUp(val move: Move, val percent: Double, val kos: Boolean, val a
  * One teammate coming in on the attack. [taken]: the attack's top roll in % of its HP (0 when immune). [immunity]: what stops it, an
  * ability or item id ("flashfire", "airballoon") or a type name ("Flying"). [once]: only the first time (Air Balloon). [beats]: its hit
  * when it then wins the duel against the threat, else null. [keepsSpeedPlan]: slow on a Trick Room team, fast on a Tailwind team.
+ * [beatsNote]: the threat's common sets it does not beat, for the end of the line ([exceptNote]); empty when it beats them all.
  */
 data class Pivot(
     val member: Member, val taken: Double, val effectiveness: Double, val immunity: String?, val once: Boolean, val safety: SwitchSafety,
-    val followUp: FollowUp?, val beats: DuelHit?, val keepsSpeedPlan: Boolean,
+    val followUp: FollowUp?, val beats: DuelHit?, val keepsSpeedPlan: Boolean, val beatsNote: String = "",
 )
 
 enum class CoverKind { WIDE_GUARD, REDIRECT, ABILITY_REDIRECT }
@@ -239,14 +240,17 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
             val d = duelCache.getOrPut(p.slot to th.member.slot) { duel(data, p, th.member, doubles) }
             val tr = plan == SpeedPlan.TRICK_ROOM && p.slow
             // A win that takes more than 3 hits is no reason to bring it in (brain2k: duel lines above 3HKO are not reasons).
-            d.mine.takeIf { (if (tr) d.trMatchup else d.matchup) == Matchup.WINS && (it?.uses ?: Int.MAX_VALUE) <= BEATS_MAX_HITS }
+            // Its answer to the foe's other common sets counts too ([beats]).
+            d.mine.takeIf { (if (tr) d.trMatchup else d.matchup) == Matchup.WINS && (it?.uses ?: Int.MAX_VALUE) <= BEATS_MAX_HITS &&
+                (th.member.foeSets.size < 2 || beats(weighted(foeCells(data, p, th.member, doubles), th.member)[if (tr) 1 else 0])) }
         }
+        val note = if (beats == null) "" else exceptNote(data, p, th.member, doubles, trickRoom = plan == SpeedPlan.TRICK_ROOM && p.slow)
         val keeps = when (plan) {
             SpeedPlan.TRICK_ROOM -> p.slow
             SpeedPlan.TAILWIND, SpeedPlan.FAST -> !p.slow
             else -> true
         }
-        return Pivot(p, h.top, h.effectiveness, h.immunity, once, safety, follow, beats, keeps)
+        return Pivot(p, h.top, h.effectiveness, h.immunity, once, safety, follow, beats, keeps, note)
     }
 
     /** Next turn the threat can use any of its attacks but Fake Out (first turn out only); Sucker Punch works on an attacking pivot. */

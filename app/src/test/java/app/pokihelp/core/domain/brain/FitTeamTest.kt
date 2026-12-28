@@ -119,6 +119,16 @@ class FitTeamTest {
         assertTrue("${warm}ms", warm < FIT_BUDGET_MS + 600)
     }
 
+    /** A slow phone: the clock is over before the climb starts. The slot still gets a whole, sensible set. */
+    @Test fun `out of time still fills an empty set`() {
+        val team = six(farigiraf, TeamSlot("clawitzer", ability = "megalauncher"))
+        val r = fitTeam(brain, team, 1, budgetMs = 0)!!
+        assertTrue(r.timedOut)
+        assertSensible(team, 1, r.slot)
+        assertEquals(show(r.slot), 4, r.slot.moves.filterNotNull().size)
+        assertTrue(r.after > r.before)
+    }
+
     @Test fun `a new slot's reasons name only what differs from the most-used set`() {
         // Kingambit just picked beside Incineroar: players run Protect on it, so "adds Protect" is no reason to show.
         val team = six(incineroar, TeamSlot("kingambit"))

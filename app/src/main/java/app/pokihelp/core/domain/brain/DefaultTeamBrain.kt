@@ -20,6 +20,8 @@ class DefaultTeamBrain(
     override val context: BrainContext,
     /** Duel cells shared across the session's brains (a new Top N reuses the foes both lists hold). */
     internal val duels: DuelCache = DuelCache(),
+    /** Played 2v2s, shared the same way: they depend on neither the Top N nor the owned list. */
+    private val pairCache: PairCache = PairCache(),
 ) : TeamBrain {
     internal val data = context.data
     internal val doubles = context.doubles
@@ -37,14 +39,28 @@ class DefaultTeamBrain(
     internal val threatSource: BrainThreats by lazy { context.threatSource() }
     internal val allThreats: List<TeamSlot> by lazy { threatSource.slots.filter { it.speciesId in data.speciesById } }
     /** The first [BrainContext.topN] (the user's Top N), as members; their duels decide the Meta threats part and every brain feature. */
-    internal val threats: List<Member> by lazy { allThreats.take(context.topN).mapNotNull { memberFacts(data, it) } }
+    internal val threats: List<Member> by lazy { allThreats.take(context.topN).mapNotNull(::foe) }
+
+    /** [slot]'s usage row: its battle form's own (a Mega's), else its species'; null without usage. */
+    internal fun usageRowOf(slot: TeamSlot): SlotUsage? = battleSpecies(data, slot)?.let { context.usageFor(it.id) } ?: slot.speciesId?.let { context.usageFor(it) }
+
+    /**
+     * A threat's facts with its common sets ([foeVariants]). Sample threats and the sets of whole teams are single real sets, and a
+     * species without a usage row keeps its one set.
+     */
+    internal fun foe(slot: TeamSlot): Member? {
+        val alone = memberFacts(data, slot) ?: return null
+        if (threatSource.isSample || threatSource.fromTeams) return alone
+        val sets = foeVariants(data, slot, usageRowOf(slot))
+        return if (sets.size < 2) alone else sets[0].member.also { it.foeSets = sets }
+    }
 
     /**
      * The brain the searches weigh candidates with: this one at Top 20 or less, else the same context at the top [SCORED_THREATS],
      * sharing [duels]. Best 6, Build around and Improve rank their candidates on it, then score the leaders on this brain (all N).
      */
     internal val search: DefaultTeamBrain by lazy {
-        if (context.topN <= SCORED_THREATS || allThreats.size <= SCORED_THREATS) this else DefaultTeamBrain(context.copy(topN = SCORED_THREATS), duels)
+        if (context.topN <= SCORED_THREATS || allThreats.size <= SCORED_THREATS) this else DefaultTeamBrain(context.copy(topN = SCORED_THREATS), duels, pairCache)
     }
     /** The sum of the top N's usage weights ([threatWeight]). */
     internal val weightSum: Double by lazy { threats.indices.sumOf { threatWeight(it) } }
@@ -83,7 +99,9 @@ class DefaultTeamBrain(
     }
     /** The Switch-ins part and the Summary row: the scored threats' live attacks into each build, read once ([SwitchScore]). */
     val switches: SwitchScore by lazy { switchScoreOf(this) }
-    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof) }
+    /** How a team's pairs play against the top teams: the Pair play part, Plan B and the Battle plan's leads. Null without top teams. */
+    internal val pairs: PairPlay? by lazy { metaProof?.let { PairPlay(data, it, metaTeamRefs, pairCache, duels) } }
+    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof, pairs) }
 
     /**
      * The meta teams the Top teams part plays against (Doubles only), with every member's own tournament set (meta-proof, 2026-12-27):
@@ -184,6 +202,10 @@ class DefaultTeamBrain(
 
     override fun score(slots: List<TeamSlot>): TeamScore = scorer.score(membersOf(slots))
 
+    override fun score(slots: List<TeamSlot>, checkCancel: () -> Unit): TeamScore = scorer.score(membersOf(slots), checkCancel = checkCancel)
+
+    override fun estimate(slots: List<TeamSlot>): TeamScore = scorer.score(membersOf(slots), deep = false)
+
     override fun checklist(slots: List<TeamSlot>): List<CheckItem> = Checklist(this).items(slots)
 
     override fun fillGaps(slots: List<TeamSlot>, role: Role?, limit: Int, checkCancel: () -> Unit): GapFill {
@@ -211,7 +233,7 @@ class DefaultTeamBrain(
         val heldBy = slots.withIndex().filter { it.index != slot }.mapNotNull { (i, o) -> o.item?.let { it to i } }.toMap()
         val otherMega = otherMembers.any { it.isMega }
         // The battle form's own row first (a Mega's), else its species' row: the same row as the popular set.
-        val usage = battleSpecies(data, s)?.let { context.usageFor(it.id) } ?: s.speciesId?.let { context.usageFor(it) }
+        val usage = usageRowOf(s)
         val values = items.values(bare, otherMembers, builds.needs(otherMembers), otherMega, usage)
         return items.advice(values, heldBy, limit, s.item?.takeIf { s in ownedBuildSlots })
     }
@@ -232,7 +254,7 @@ class DefaultTeamBrain(
         WeaknessAdvisor(this).detail(slots, type, checkCancel)
 
     override fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit): BringPlan =
-        BattlePlanner(this).bringFour(slots, opponents, checkCancel)
+        BattlePlanner(this).bringFour(slots, opponents, checkCancel = checkCancel)
 
     override fun metaCheck(slots: List<TeamSlot>, checkCancel: () -> Unit): List<MetaMatchup> =
         BattlePlanner(this).metaCheck(slots, checkCancel)
@@ -285,7 +307,7 @@ class DefaultTeamBrain(
         val limits = buildList {
             if (x4.isNotEmpty()) add(Reason("anchor:weak4", "Weak to ${inWords(x4)} ×4", 0.0, Tone.WARN))
             if (x2.isNotEmpty()) add(Reason("anchor:weak2", "Weak to ${inWords(x2)}", 0.0, Tone.WARN))
-            val losses = threats.indices.filter { m.cells.getOrNull(it) == 0.0 && threats[it].id != m.id }.map { threats[it].name }.distinct()
+            val losses = threats.indices.filter { loses(m.cells[it]) && threats[it].id != m.id }.map { threats[it].name }.distinct()
             if (losses.isNotEmpty()) {
                 val named = if (losses.size <= 2) inWords(losses) else "${losses.take(2).joinToString()} and ${losses.size - 2} more"
                 add(Reason("anchor:loses", "Loses to $named", 0.0, Tone.WARN))
@@ -319,7 +341,7 @@ class DefaultTeamBrain(
     /** Up to 3 plain reasons about a Pokémon on its own, for picks with no team to compare against. */
     internal fun highlights(m: Member): List<Reason> = buildList {
         if (threats.isNotEmpty()) {
-            val wins = m.cellsIn(Role.TRICK_ROOM in m.roles).count { it >= 1.0 }
+            val wins = m.cellsIn(Role.TRICK_ROOM in m.roles).count(::beats)
             if (wins > 0) add(Reason("solo:threats", "Beats $wins of ${threats.size} threats (${threatSource.short})", wins.toDouble(), Tone.GOOD))
         }
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).filter { it in m.roles }

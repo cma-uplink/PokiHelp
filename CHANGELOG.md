@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.48.0
+
+- Pair play: teams are now also judged by how two Pokémon fight side by side. Each likely lead is played out for a few turns against the top tournament teams' likely leads, with Fake Out, redirection, Protect, Tailwind, Trick Room, spread moves and focused attacks counted. It is a new row in the team score, and the game plan picks its leads the same way.
+- Common sets of a foe: a top threat is judged on its usual set and up to two other common ones, weighted by how often each is used. Lines say when an item turns a matchup, such as "not if it holds Choice Scarf (28% of sets)".
+- Rarely brought: the team score tells you when a Pokémon hardly ever makes the best four against top teams, and counts it.
+- Plan B: the game plan shows what is left of your best lead when your Trick Room or Tailwind setter is Taunted.
+- Focus Sash and resist Berries now count once for both sides in every matchup. Before, some foes' Focus Sash was ignored, so some wins were overstated.
+- Vs meta: the Win, Even and Loss tags use all of a foe's common sets, so more matchups read Even.
+- Reasons name the Mega when they mean it, such as "Mega Garchomp Z".
+- Suggested sets no longer put a Choice item on a Pokémon with Fake Out.
+- Game plan: the Win line names the setter your lead really brings, or says it comes in from the back.
+- Fit to team no longer leaves an empty slot empty on a slow phone.
+- Improve team offers a move change against a foe outside the top 10 only when the team score gains at least 1 point.
+- Best 6 and Build around keep the rules a player expects on every team they show: one Mega, one Fake Out user, one Tailwind setter, one weather setter. A second Tailwind setter or a team without a Mega needs a clearly better score. They no longer drop your only Fake Out or redirection for a small gain elsewhere, and slot picks put Pokémon that clash with your speed plan last.
+- Team scores move by a few points with this update, because the points are shared out differently. A lower number does not mean your team got worse.
+
 ## 0.47.3
 
 - Suggested sets make sense: physical attackers get Attack points and a matching nature, special attackers get Sp. Atk, and items fit the moves. One check covers Best 6, Build around, Step by step, Fit, Optimize vs meta, Improve team, Check gaps and slot picks. A Pokémon with Tailwind, Trick Room or Follow Me and three attacks is now built as the attacker it is.

@@ -80,6 +80,8 @@ private const val MOVES_PER_MEMBER = 6
 private const val FULL_MOVES_PER_GAP = 5
 /** Members whose swap is tried for any gap: the weakest ones. A weak spot or a threat also tries the members it is about. */
 private const val SWAP_SLOTS = 2
+/** Fixes per gap scored in full, from the best estimates: one more than a gap shows. */
+private const val FULL_FIXES = FIXES_PER_GAP + 1
 /** Severity of a speed-plan clash (too fast for Trick Room, a weather fight) and of a member not slowed for Trick Room. */
 private const val CLASH_SEVERITY = 2.0
 private const val UNSLOWED_SEVERITY = 1.5
@@ -159,6 +161,8 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     val data = b.data
     val score = b.score(team)
     val before = score.total
+    /** The team by the quick estimate: every change is tried and compared on it, and what a row says it gains is in full ([gainOf]). */
+    val quick = b.estimate(team)
     val members: List<Member?> = team.map { b.member(it) }
     val ms = members.filterNotNull()
     val filled = team.indices.filter { members[it] != null }
@@ -177,14 +181,24 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     fun abilityName(id: String?) = id?.let { data.abilitiesById[it]?.name ?: it } ?: "No ability"
     fun part(s: TeamScore, p: Part) = s.parts.firstOrNull { it.part == p }?.points ?: 0.0
 
-    /** Every changed team scored in full once: the same ability or nature change comes up for several gaps. */
+    /** Every changed team estimated once with all its duels: the same ability or nature change comes up for several gaps. */
     private val fullCache = HashMap<Pair<Int, TeamSlot>, Eval>()
     fun full(i: Int, s: TeamSlot): Eval = fullCache.getOrPut(i to s) {
         tick()
         val next = with(i, s)
         val mm = b.membersOf(next)
-        Eval(next, mm, b.scorer.score(mm, explain = false))
+        Eval(next, mm, b.scorer.score(mm, explain = false, deep = false))
     }
+
+    /** The full score with slot [i] as [s], once: what the fix row shows. */
+    private val afterCache = HashMap<Pair<Int, TeamSlot>, TeamScore>()
+    fun after(i: Int, s: TeamSlot): TeamScore = afterCache.getOrPut(i to s) { tick(); b.score(with(i, s)) }
+
+    /**
+     * The best [FULL_FIXES] of [found] (by estimated gain) with their full gain, best first; one the battles turn below [Gap.minGain] goes.
+     */
+    fun gainOf(g: Gap, found: List<Pair<Option, Double>>): List<Pair<Option, Double>> = found.sortedByDescending { it.second }.take(FULL_FIXES)
+        .map { (o, _) -> o to after(o.slot, o.next).total - before }.filter { it.second > g.minGain }.sortedByDescending { it.second }
 
     /** Member facts without duels, cached: the cheap cut reads only the parts that need no duels. */
     private val bareCache = HashMap<TeamSlot, Member?>()
@@ -194,15 +208,15 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     fun cheap(i: Int, s: TeamSlot): Eval? {
         val m = bare(s) ?: return null
         val mm = filled.map { j -> if (j == i) m else members[j]!! }
-        return Eval(with(i, s), mm, b.scorer.score(mm, explain = false))
+        return Eval(with(i, s), mm, b.scorer.score(mm, explain = false, deep = false))
     }
     private val cheapBase = HashMap<Int, Double>()
-    fun cheapGain(i: Int, e: Eval) = e.score.total - cheapBase.getOrPut(i) { cheap(i, team[i])?.score?.total ?: before }
+    fun cheapGain(i: Int, e: Eval) = e.score.total - cheapBase.getOrPut(i) { cheap(i, team[i])?.score?.total ?: quick.total }
 
     /** Answers to threat [k] the way the Meta threats part counts them. */
     fun answers(mm: List<Member>, k: Int): Double {
         val tr = mm.any { Role.TRICK_ROOM in it.roles }
-        return mm.sumOf { it.cellsOn(mm, tr, b.doubles).getOrElse(k) { 0.0 } }
+        return mm.sumOf { answerOf(it.cellsOn(mm, tr, b.doubles).getOrElse(k) { 0.0 }) }
     }
 
     /**
@@ -269,8 +283,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 // The one duel that matters, before the 12: a change that doesn't win it more is never scored in full.
                 moveFirst = { i, s ->
                     val m = bare(s) ?: return@Gap null
-                    val d = duel(data, m, threat, b.doubles)
-                    val now = if (trickRoom && m.slow) d.trValue else d.value
+                    val now = weighted(foeCells(data, m, threat, b.doubles), threat)[if (trickRoom && m.slow) 1 else 0]
                     val was = cell(i)
                     if (now > was) now - was else null
                 },
@@ -281,7 +294,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         }
         // Missing jobs.
         fun job(p: Part, key: String, title: String, why: String, fits: (Move) -> Boolean, natures: Boolean = false, explain: (Gap) -> String? = { null }) {
-            val was = part(score, p)
+            val was = part(quick, p)
             val lost = b.scorer.max(p) - was
             if (lost < MIN_SEVERITY) return
             add(Gap(key, title, lost, fixed = { e -> part(e.score, p) > was + 1e-9 }, moveFits = { _, m -> fits(m) },
@@ -306,7 +319,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val holes = score.parts.firstOrNull { it.part == Part.COVERAGE }?.reasons.orEmpty()
             .filter { it.key.startsWith("gap:") || it.key.startsWith("resisted:") }.mapNotNull { it.key.split(':').getOrNull(1) }.filter { it in ALL_TYPES }
         if (holes.isNotEmpty()) {
-            val was = part(score, Part.COVERAGE)
+            val was = part(quick, Part.COVERAGE)
             val title = if (holes.size == 1) "Offense hole: ${holes[0]}" else "Offense holes: ${holes.take(3).joinToString(", ")}${if (holes.size > 3) " +${holes.size - 3}" else ""}"
             fun hits(m: Move, i: Int) = holes.filter { h -> b.mult(AbilityEffects.typeAfterAbility(members[i]?.ability, m), listOf(h)) > 1.0 }
             add(Gap("offense", title, b.scorer.max(Part.COVERAGE) - was, fixed = { e -> part(e.score, Part.COVERAGE) > was + 1e-9 },
@@ -430,19 +443,19 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
 
     class Option(val kind: FixKind, val slot: Int, val next: TeamSlot, val why: String, val tag: String? = null)
 
-    /** [g]'s fixes that are not swaps, scored in full, best first; each must close or shrink the gap and raise the score. */
+    /** [g]'s best fixes that are not swaps, best first; each must close or shrink the gap and raise the score. */
     fun ownFixes(g: Gap): List<Pair<Option, Double>> = candidates(g).mapNotNull { f ->
         val e = full(f.slot, f.next)
-        val gain = e.score.total - before
+        val gain = e.score.total - quick.total
         if (gain <= g.minGain || !g.fixed(e)) null else f to gain
-    }.sortedByDescending { it.second }.distinctBy { it.first.slot to it.first.next }
+    }.distinctBy { it.first.slot to it.first.next }.let { gainOf(g, it) }
 
     /** Members a swap may take out: never the anchor, never one with kept moves. */
     val open = filled.filter { it != frozen && team[it].keep.isEmpty() }
 
     /** How much the team score drops without member [i], cached: the cheapest cuts are swapped first. */
     private val worthCache = HashMap<Int, Double>()
-    fun worth(i: Int) = worthCache.getOrPut(i) { tick(); contribution(b, team, i, before) }
+    fun worth(i: Int) = worthCache.getOrPut(i) { tick(); contribution(b, team, i) }
 
     /** Partners for slot [i], cached: the generic ones (any gap), or [g]'s own ones for a member it is about ([Gap.swapKeep]). */
     private val partnerCache = HashMap<Pair<String, Int>, List<TeamSlot>>()
@@ -453,22 +466,26 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         }
     }
 
+    /** Members to swap out first: hardly ever brought, then the cheapest cut. */
+    private val rare by lazy { swapFirst(b, team) }
+    private fun byWorth(slots: List<Int>) = slots.sortedWith(compareBy({ it !in rare }, ::worth))
+
     /**
-     * Swaps for [g] (the last resort), best first: for the weakest members, the members [g] is about ([Gap.swapFrom]) or a speed-plan
+     * Swaps for [g] (the last resort), best first: for the rarely brought and the weakest members, the members [g] is about ([Gap.swapFrom]) or a speed-plan
      * problem's own member, cheapest cut first. A swap the cheap check already rules out is never scored in full.
      */
     fun swapFixes(g: Gap): List<Pair<Option, Double>> {
         if (!g.swaps) return emptyList()
-        val from = if (g.slots != null) open.filter { it in g.slots } else (g.swapFrom.filter { it in open } + open.sortedBy(::worth).take(SWAP_SLOTS)).distinct()
-        return from.sortedBy(::worth).flatMap { i -> partnersFor(g, i).mapNotNull { s -> swapOption(g, i, s) } }
-            .sortedByDescending { it.second }.distinctBy { it.first.next.speciesId }
+        val from = if (g.slots != null) open.filter { it in g.slots } else (g.swapFrom.filter { it in open } + byWorth(open).take(SWAP_SLOTS)).distinct()
+        return byWorth(from).flatMap { i -> partnersFor(g, i).mapNotNull { s -> swapOption(g, i, s) } }
+            .sortedByDescending { it.second }.distinctBy { it.first.next.speciesId }.let { gainOf(g, it) }
     }
 
     fun swapOption(g: Gap, i: Int, s: TeamSlot): Pair<Option, Double>? {
         if (improveClash(data, with(i, s), team) != null) return null
         g.cheapFixed?.let { closes -> tick(); cheap(i, s)?.let { if (!closes(it)) return null } }
         val e = full(i, s)
-        val gain = e.score.total - before
+        val gain = e.score.total - quick.total
         val why = if (g.key.startsWith("plan:")) "${displayName(data, s.speciesId!!)} fits your speed plan" else ""
         return if (gain <= g.minGain || !g.fixed(e)) null else Option(FixKind.SWAP, i, s, why) to gain
     }
@@ -483,7 +500,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val kept = types.filter { it in after }
         val old = team[i].moves[place]?.let(data.movesById::get)
         val replacedStab = old != null && r.isAttack(old) && r.stab(old)
-        return if (kept.isNotEmpty() && (replacedStab || kept.size == types.size)) "$head; ${name(i)} keeps its ${kept.joinToString(" and ")} STAB" else head
+        return if (kept.isNotEmpty() && (replacedStab || kept.size == types.size)) "$head; ${battleName(data, team[i])} keeps its ${kept.joinToString(" and ")} STAB" else head
     }
 
     fun itemWhy(item: String): String = when {
@@ -503,7 +520,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     fun fix(g: Gap, kind: FixKind, i: Int, s: TeamSlot, why: String, gain: Double): GapFix {
         val old = team[i]
         val who = name(i)
-        val afterScore = b.score(with(i, s))
+        val afterScore = after(i, s)
         val reason = why.ifEmpty {
             val diff = diffReasons(score, afterScore, 8).filter { it.points > 0 }
             (diff.firstOrNull { about(g.key, it.key) } ?: diff.firstOrNull())?.text ?: "Raises the team score"
@@ -616,7 +633,7 @@ private fun teamCount(n: Int) = listOf("zero", "one", "two", "three", "four", "f
  */
 internal fun weakSpotWhy(b: DefaultTeamBrain, team: List<TeamSlot>, type: String): String {
     val t = ALL_TYPES.indexOf(type)
-    val named = team.mapNotNull { s -> b.member(s)?.let { displayName(b.data, s.speciesId!!) to it.takes[t] } }
+    val named = team.mapNotNull { s -> b.member(s)?.let { it.name to it.takes[t] } }
     val weak = named.filter { it.second > 1.0 }.map { it.first }
     val resist = named.filter { it.second < 1.0 }.map { it.first }
     val takers = ALL_TYPES.filter { b.mult(type, listOf(it)) < 1.0 }

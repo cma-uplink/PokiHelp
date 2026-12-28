@@ -62,7 +62,7 @@ fun pivotPhrase(data: GameData, p: Pivot): String = buildString {
             else -> append(", then ${f.move.name} ${switchPct(f.percent)}")
         }
     }
-    p.beats?.let { b -> b.uses?.let { append(", beats it: ${koWords(it)} with ${data.movesById[b.moveId]?.let { mv -> typedMoveName(p.member.ability, mv) } ?: b.moveId}") } }
+    p.beats?.let { b -> b.uses?.let { append(", beats it: ${koWords(it)} with ${data.movesById[b.moveId]?.let { mv -> typedMoveName(p.member.ability, mv) } ?: b.moveId}${p.beatsNote}") } }
 }
 
 /** "Wide Guard from Pelipper blocks it", "Rage Powder from Sinistcha draws it (takes 30%)", "Storm Drain on Tatsugiri draws it". */

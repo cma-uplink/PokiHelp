@@ -68,7 +68,7 @@ private val GUARD_NAMES = mapOf("armortail" to "Armor Tail", "queenlymajesty" to
 fun jobsLine(data: GameData, slots: List<TeamSlot>): String = slots.mapNotNull { s ->
     val m = memberFacts(data, s) ?: return@mapNotNull null
     val mega = if (battleSpecies(data, s)?.isMega == true) listOf("Mega") else emptyList()
-    "${m.name}: " + (mega + jobsOf(m).map { it.label }).joinToString(", ")
+    "${app.pokihelp.core.domain.displayName(m.species)}: " + (mega + jobsOf(m).map { it.label }).joinToString(", ")
 }.joinToString(" · ")
 
 /**

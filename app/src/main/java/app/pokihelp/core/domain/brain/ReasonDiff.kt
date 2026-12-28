@@ -47,7 +47,9 @@ internal fun fixedLine(key: String, text: String): String {
     // Meta parts (2026-12-26) say what they now handle; disruption stays general, since only the move's own effect may be claimed.
     if (key.startsWith("disrupt:")) return "Adds an answer to set-up"
     if (key.startsWith("win:")) return "Adds a win condition"
-    if (key.startsWith("teams:")) return "Better into ${key.removePrefix("teams:").substringBeforeLast(':')}"
+    if (key.startsWith("teams:") || key.startsWith("pair:")) return "Better into ${key.substringAfter(':').substringBeforeLast(':')}"
+    if (key.startsWith("planb:")) return "Less open to Taunt"
+    if (key.startsWith("rare:")) return "${FIXES}a rarely brought member"
     val head = text.substringBefore(": ")
     if (head.startsWith("No ")) return "Adds ${head.removePrefix("No ").substringBefore(", but ").removeSuffix(" yet")}" // "No speed control, but 3 fast members"
     return FIXES + plainWords(head)
@@ -71,7 +73,7 @@ internal fun levelLine(key: String, old: String, new: String, better: Boolean): 
         }
     }
     if (key.startsWith("threat:") && better) answeredName(old)?.let { return "Answers $it" }
-    if (key.startsWith("disrupt:") && better) return fixedLine(key, old)
+    if ((key.startsWith("disrupt:") || key.startsWith("pair:")) && better) return fixedLine(key, old)
     return "Now: " + plainWords(new.substringBefore(": "))
 }
 
@@ -82,7 +84,7 @@ private fun plainWords(head: String): String {
 }
 
 /** The threat a threat line is about: "No answer to X", "One answer to X: Y", "Thin answers to X: …". */
-private fun answeredName(text: String): String? = THREAT_LINE.matchEntire(text)?.groupValues?.get(1)
+internal fun answeredName(text: String): String? = THREAT_LINE.matchEntire(text)?.groupValues?.get(1)
 
 /** "3 weak, 1 resist (Levitate)" → weak 3, resist 1. */
 private fun counts(text: String): Map<String, Int> = COUNT_ANY.findAll(text).associate { it.groupValues[2] to it.groupValues[1].toInt() }
