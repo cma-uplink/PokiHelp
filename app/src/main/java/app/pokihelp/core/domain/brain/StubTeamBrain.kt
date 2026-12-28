@@ -207,7 +207,7 @@ class StubTeamBrain(override val context: BrainContext) : TeamBrain {
             Part.SPREAD -> if (doubles) 5.0 else 0.0
             Part.FIELD -> 7.0
             Part.POWER -> if (doubles) 10.0 else 20.0
-            Part.MEGA, Part.META_TEAMS, Part.DISRUPTION, Part.WIN_CONDITION, Part.SWITCH_INS -> 0.0
+            Part.MEGA, Part.META_TEAMS, Part.DISRUPTION, Part.WIN_CONDITION, Part.SWITCH_INS, Part.PAIR_PLAY -> 0.0
         }
     }
 }

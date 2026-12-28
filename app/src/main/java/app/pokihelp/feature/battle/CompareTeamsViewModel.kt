@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 
 const val COMPARE_NEEDS_TWO = "Make a second team to compare with."
 
@@ -41,7 +42,7 @@ class CompareTeamsViewModel(
                 ta == null -> base
                 tb == null || tb.id == ta.id -> base.copy(message = COMPARE_NEEDS_TWO)
                 else -> try {
-                    withContext(work) { base.copy(a = compareSide(data, brain, ta), b = compareSide(data, brain, tb)) }
+                    withContext(work) { base.copy(a = compareSide(data, brain, ta) { ensureActive() }, b = compareSide(data, brain, tb) { ensureActive() }) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

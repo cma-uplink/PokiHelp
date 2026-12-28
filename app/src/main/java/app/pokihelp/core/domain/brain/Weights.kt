@@ -9,15 +9,21 @@ package app.pokihelp.core.domain.brain
  * hole. Without the switch-in model (a stub brain) its points go back to Type balance.
  */
 private val PART_MAX: Map<Part, Pair<Double, Double>> = mapOf(
-    Part.THREATS to (26.0 to 32.0), Part.META_TEAMS to (10.0 to 0.0), Part.SPEED_CONTROL to (8.0 to 6.0), Part.TYPE_BALANCE to (8.0 to 11.0),
+    Part.THREATS to (26.0 to 32.0), Part.META_TEAMS to (6.0 to 0.0), Part.PAIR_PLAY to (8.0 to 0.0), Part.SPEED_CONTROL to (8.0 to 6.0), Part.TYPE_BALANCE to (8.0 to 11.0),
     Part.SWITCH_INS to (4.0 to 5.0),
-    Part.COVERAGE to (5.0 to 14.0), Part.POWER to (5.0 to 20.0), Part.DISRUPTION to (12.0 to 2.0), Part.FAKE_OUT to (4.0 to 0.0),
-    Part.INTIMIDATE to (5.0 to 2.0), Part.REDIRECTION to (0.0 to 0.0), Part.PROTECT to (3.0 to 2.0), Part.SPREAD to (2.0 to 0.0),
+    Part.COVERAGE to (5.0 to 14.0), Part.POWER to (5.0 to 20.0), Part.DISRUPTION to (12.0 to 2.0), Part.FAKE_OUT to (2.0 to 0.0),
+    Part.INTIMIDATE to (5.0 to 2.0), Part.REDIRECTION to (0.0 to 0.0), Part.PROTECT to (3.0 to 2.0), Part.SPREAD to (0.0 to 0.0),
     Part.FIELD to (4.0 to 4.0), Part.WIN_CONDITION to (4.0 to 2.0), Part.MEGA to (0.0 to 0.0),
 )
 
 /**
- * A part's maximum. With no scored threats, Meta threats and Top teams are 0; with no meta teams, Top teams is 0; the parts left
+ * The mean lead value that earns all of Pair play: what the best of the 69 bundled top-4 teams reaches (0.80; their median is 0.71, random
+ * usage teams' 0.64). An even lead is 0.5, so reading the value as a share would cost every real team points for nothing.
+ */
+internal const val PAIR_FULL = 0.8
+
+/**
+ * A part's maximum. With no scored threats, Meta threats, Top teams and Pair play are 0; with no meta teams, the last two; the parts left
  * scale up to fill 100.
  */
 fun partMax(part: Part, doubles: Boolean, hasThreats: Boolean, hasTeams: Boolean = hasThreats, hasSwitches: Boolean = hasThreats): Double {
@@ -29,8 +35,8 @@ fun partMax(part: Part, doubles: Boolean, hasThreats: Boolean, hasTeams: Boolean
         else -> base(p)
     }
     val off = buildSet {
-        if (!hasThreats) { add(Part.THREATS); add(Part.META_TEAMS) }
-        if (!hasTeams) add(Part.META_TEAMS)
+        if (!hasThreats) add(Part.THREATS)
+        if (!hasThreats || !hasTeams) { add(Part.META_TEAMS); add(Part.PAIR_PLAY) }
     }
     if (part in off) return 0.0
     val gone = off.sumOf { raw(it) }

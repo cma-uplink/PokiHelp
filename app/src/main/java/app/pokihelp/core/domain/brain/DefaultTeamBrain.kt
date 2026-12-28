@@ -20,6 +20,8 @@ class DefaultTeamBrain(
     override val context: BrainContext,
     /** Duel cells shared across the session's brains (a new Top N reuses the foes both lists hold). */
     internal val duels: DuelCache = DuelCache(),
+    /** Played 2v2s, shared the same way: they depend on neither the Top N nor the owned list. */
+    private val pairCache: PairCache = PairCache(),
 ) : TeamBrain {
     internal val data = context.data
     internal val doubles = context.doubles
@@ -58,7 +60,7 @@ class DefaultTeamBrain(
      * sharing [duels]. Best 6, Build around and Improve rank their candidates on it, then score the leaders on this brain (all N).
      */
     internal val search: DefaultTeamBrain by lazy {
-        if (context.topN <= SCORED_THREATS || allThreats.size <= SCORED_THREATS) this else DefaultTeamBrain(context.copy(topN = SCORED_THREATS), duels)
+        if (context.topN <= SCORED_THREATS || allThreats.size <= SCORED_THREATS) this else DefaultTeamBrain(context.copy(topN = SCORED_THREATS), duels, pairCache)
     }
     /** The sum of the top N's usage weights ([threatWeight]). */
     internal val weightSum: Double by lazy { threats.indices.sumOf { threatWeight(it) } }
@@ -97,7 +99,9 @@ class DefaultTeamBrain(
     }
     /** The Switch-ins part and the Summary row: the scored threats' live attacks into each build, read once ([SwitchScore]). */
     val switches: SwitchScore by lazy { switchScoreOf(this) }
-    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof) }
+    /** How a team's pairs play against the top teams: the Pair play part, Plan B and the Battle plan's leads. Null without top teams. */
+    internal val pairs: PairPlay? by lazy { metaProof?.let { PairPlay(data, it, metaTeamRefs, pairCache, duels) } }
+    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof, pairs) }
 
     /**
      * The meta teams the Top teams part plays against (Doubles only), with every member's own tournament set (meta-proof, 2026-12-27):
@@ -198,6 +202,10 @@ class DefaultTeamBrain(
 
     override fun score(slots: List<TeamSlot>): TeamScore = scorer.score(membersOf(slots))
 
+    override fun score(slots: List<TeamSlot>, checkCancel: () -> Unit): TeamScore = scorer.score(membersOf(slots), checkCancel = checkCancel)
+
+    override fun estimate(slots: List<TeamSlot>): TeamScore = scorer.score(membersOf(slots), deep = false)
+
     override fun checklist(slots: List<TeamSlot>): List<CheckItem> = Checklist(this).items(slots)
 
     override fun fillGaps(slots: List<TeamSlot>, role: Role?, limit: Int, checkCancel: () -> Unit): GapFill {
@@ -246,7 +254,7 @@ class DefaultTeamBrain(
         WeaknessAdvisor(this).detail(slots, type, checkCancel)
 
     override fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit): BringPlan =
-        BattlePlanner(this).bringFour(slots, opponents, checkCancel)
+        BattlePlanner(this).bringFour(slots, opponents, checkCancel = checkCancel)
 
     override fun metaCheck(slots: List<TeamSlot>, checkCancel: () -> Unit): List<MetaMatchup> =
         BattlePlanner(this).metaCheck(slots, checkCancel)

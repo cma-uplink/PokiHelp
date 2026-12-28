@@ -62,18 +62,23 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         return v
     }
 
-    private fun leadValue(b: Board, lead: List<Int>): Double {
-        val ms = lead.map { b.mine[it].second }
-        var v = if (b.opp.isEmpty()) 0.0 else lead.sumOf { a -> b.opp.indices.sumOf { b.cells[a][it].value } } / (lead.size * b.opp.size) * 4
-        // Two Fake Out users in one lead only get one turn-1 Fake Out between them, and the second is a wasted slot (coach rule).
-        if (ms.count { Role.FAKE_OUT in it.roles } >= 2) v -= 3
-        // A Fake Out lead is worth it only into foes it makes flinch (fakeOutWorth): never into Armor Tail, Psychic Terrain or Inner Focus.
-        v += 2 * fakeOutWorth(ms, b.opp.map { it.second })
-        if (ms.any { Role.TAILWIND in it.roles || Role.TRICK_ROOM in it.roles }) v += 2
-        if (ms.any { Role.INTIMIDATE in it.roles }) v += 1
-        if (ms.any { it.spreadMoves.isNotEmpty() }) v += 1
-        if (ms.size == 2) v -= 1.5 * ALL_TYPES.indices.count { t -> ms.all { it.takes[t] > 1.0 } }
-        return v
+    /**
+     * The lead of [set]: the pair that plays best against their likely leads ([PairPlay.bestLead], as in the Pair play part). In Singles,
+     * with no opponents or no top teams to know leads from, the best by its jobs and duels ([leadValue]).
+     */
+    private fun leadOf(b: Board, set: List<Int>): List<Int> {
+        val opp = b.opp.map { it.second }
+        val pairs = brain.pairs
+        if (pairs != null && opp.isNotEmpty()) {
+            val lead = pairs.bestLead(set.map { b.mine[it].second }, opp).first
+            return set.filter { i -> lead.any { it === b.mine[i].second } }
+        }
+        fun worth(lead: List<Int>): Double {
+            val duels = if (opp.isEmpty()) 0.0 else lead.sumOf { a -> opp.indices.sumOf { b.cells[a][it].value } } / (lead.size * opp.size)
+            return leadValue(lead.map { b.mine[it].second }, opp, duels)
+        }
+        return combinations(set, minOf(leadSize, set.size)).map { it to worth(it) }
+            .sortedWith(compareBy<Pair<List<Int>, Double>> { -it.second }.thenComparing({ it.first }, byIndices)).first().first
     }
 
     /**
@@ -151,15 +156,14 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
 
     private val byIndices = Comparator<List<Int>> { a, b -> a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0 }
 
-    /** Every bring set, best first. A Trick Room plan never leaves its setter home: without it the plan is gone (coach rule). */
+    /** Every bring set ([bringSets]), best first. */
     private fun ranked(b: Board): List<Pair<List<Int>, Double>> =
-        combinations(b.mine.indices.toList(), minOf(pick, b.mine.size)).filter { set -> !b.trickRoom || b.setters.isEmpty() || set.any { it in b.setters } }
+        bringSets(b.mine.map { it.second }, pick)
             .map { it to setValue(b, it) }
             .sortedWith(compareBy<Pair<List<Int>, Double>> { -it.second }.thenComparing({ it.first }, byIndices))
 
     private fun plan(b: Board, set: List<Int>, value: Double, alternatives: List<BringPlan>): BringPlan {
-        val lead = combinations(set, minOf(leadSize, set.size)).map { it to leadValue(b, it) }
-            .sortedWith(compareBy<Pair<List<Int>, Double>> { -it.second }.thenComparing({ it.first }, byIndices)).first().first
+        val lead = leadOf(b, set)
         val name = { a: Int -> b.mine[a].second.name }
         val oppMs = b.opp.map { it.second }
         val reasons = mutableListOf<Reason>()
@@ -198,15 +202,17 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         return BringPlan(slotsOf(set), slotsOf(lead), slotsOf(set.filter { it !in lead }), value, reasons, answers, alternatives, trickRoom = trickRoom)
     }
 
-    private fun bring(b: Board): BringPlan {
+    private fun bring(b: Board, others: Int = 2): BringPlan {
         if (b.mine.isEmpty()) return BringPlan(emptyList(), emptyList(), emptyList(), 0.0, emptyList(), emptyList(), emptyList())
         val sets = ranked(b)
-        val alternatives = sets.drop(1).take(2).map { (set, v) -> plan(b, set, v, emptyList()) }
+        val alternatives = sets.drop(1).take(others).map { (set, v) -> plan(b, set, v, emptyList()) }
         val board = DuelBoard(b.mine.map { it.first }, b.opp.map { it.first }, b.cells.map { it.toList() })
         return plan(b, sets[0].first, sets[0].second, alternatives).copy(board = board)
     }
 
-    fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit): BringPlan = bring(board(slots, opponents, checkCancel))
+    /** [others]: how many next best sets come with the plan. */
+    fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, others: Int = 2, checkCancel: () -> Unit): BringPlan =
+        bring(board(slots, opponents, checkCancel), others)
 
     fun metaCheck(slots: List<TeamSlot>, checkCancel: () -> Unit): List<MetaMatchup> = brain.context.metaTeams.mapIndexed { index, team ->
         checkCancel()

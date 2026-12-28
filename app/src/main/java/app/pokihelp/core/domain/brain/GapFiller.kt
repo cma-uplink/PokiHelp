@@ -6,7 +6,7 @@ import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.slotWithSpecies
 
 /**
- * Fill the gaps (spec 5.9). Pass 1 scores every pool candidate's own build in [target]; pass 2 re-proposes the top ones'
+ * Fill the gaps (spec 5.9). Pass 1 estimates every pool candidate's own build in [target]; pass 2 re-proposes the top ones'
  * builds for this team, gives each the best free item and re-scores. Also scores swaps: [target] may hold a member.
  */
 class GapFiller(private val brain: DefaultTeamBrain) {
@@ -29,14 +29,19 @@ class GapFiller(private val brain: DefaultTeamBrain) {
         swapPoolOnly: Boolean = false,
         /** More candidates with their own sets ([BuildSource.TEAM_SLOT]: kept as they are), ranked with the pool under the same rules. */
         extra: List<PoolEntry> = emptyList(),
+        /**
+         * Whether the picks come with their full gain: the best [DEEP_PICKS] of the shortlist are scored in full and go by that. A longer
+         * list, or a caller that scores the picks itself, gets estimates for every pick.
+         */
+        deep: Boolean = limit <= DEEP_PICKS,
     ): Pair<List<Suggestion>, List<Suggestion>> {
         val only = if (swapPoolOnly) brain.swapPool else null
         val othersSlots = slots.filterIndexed { i, s -> i != target && s.speciesId != null }
         val others = brain.membersOf(othersSlots)
         // Species Clause; a swap never brings back the member it replaces.
         val nums = (others + listOfNotNull(slots.getOrNull(target)?.let(brain::member))).mapTo(HashSet()) { it.species.num }
-        val before = brain.scorer.score(brain.membersOf(slots))
-        val beforeFast = before.total
+        val before = brain.scorer.score(brain.membersOf(slots), deep = deep, checkCancel = checkCancel)
+        val beforeFast = if (deep) brain.scorer.rank(brain.membersOf(slots)) else before.total
         val plan = pickPlan(others)
         fun fit(m: Member) = pickFit(data, others, m, plan)
         val heldBy = othersSlots.mapNotNull { it.item }.toSet()
@@ -56,7 +61,7 @@ class GapFiller(private val brain: DefaultTeamBrain) {
             if (species.num in nums || only != null && species.id !in only) return@mapNotNull null
             val m = brain.member(e.candidate.slot) ?: return@mapNotNull null
             if (!keep(m)) return@mapNotNull null
-            val gain = brain.scorer.score(others + m, explain = false).total - beforeFast
+            val gain = brain.scorer.rank(others + m) - beforeFast
             // A shortlist estimate only (the item it loses and its Trick Room duels are left out): pass 2 scores the real set.
             val ball = if (ballFits(m)) gain + speedFitRank(plan, m, m.planSpeed / 2) + weatherFitRank(data, others, m) else null
             First(e, gain + fit(m).rank, ball)
@@ -76,7 +81,7 @@ class GapFiller(private val brain: DefaultTeamBrain) {
             val ballSlot = slot.copy(item = IRON_BALL)
             val m = brain.member(ballSlot) ?: return null
             if (!keep(m) || m.speed > ballLine) return null
-            val after = brain.scorer.score(others + m)
+            val after = brain.scorer.score(others + m, deep = deep, checkCancel = checkCancel)
             if (after.total < plainTotal - IRON_BALL_GRADE_SLACK) return null
             val f = fit(m)
             val lines = ironBallReasons(f, m, e.candidate.source == BuildSource.OWNED_BUILD, reasonsFor(before, after, e.notes, m))
@@ -90,17 +95,29 @@ class GapFiller(private val brain: DefaultTeamBrain) {
             val bar = (first.getOrNull(limit - 1)?.value ?: Double.NEGATIVE_INFINITY) - IRON_BALL_GRADE_SLACK
             val extra = if (!ballOpen) emptyList() else first.filter { f -> f.e !in listed && f.ball != null && f.ball > f.value && f.ball >= bar }
                 .sortedWith(compareBy({ -it.ball!! }, { it.e.candidate.speciesId })).take(IRON_BALL_TRIES)
-            return (shortlist.map { it.e to false } + extra.map { it.e to true }).mapNotNull { (e, ballOnly) ->
+            /** A shortlisted pick with its set for this team, and its estimate (with an Iron Ball's when that is higher). */
+            class Built(val e: PoolEntry, val slot: TeamSlot, val ballOnly: Boolean, val value: Double)
+            val built = (shortlist.map { it.e to false } + extra.map { it.e to true }).map { (e, ballOnly) ->
                 checkCancel()
                 val c = e.candidate
                 var slot = c.slot
                 if (c.source == BuildSource.PROPOSED) {
-                    val built = brain.builds.propose(slotWithSpecies(TeamSlot(), data.speciesById.getValue(c.speciesId)), others, needs).slot
-                    if (brain.member(built)?.let(keep) == true) slot = built
+                    val own = brain.builds.propose(slotWithSpecies(TeamSlot(), data.speciesById.getValue(c.speciesId)), others, needs).slot
+                    if (brain.member(own)?.let(keep) == true) slot = own
                 }
                 if (slot.item == null || slot.item in heldBy) slot = withBestItem(slot, others, needs, heldBy, otherMega, keep)
+                fun value(m: Member) = brain.scorer.rank(others + m) - beforeFast + fit(m).rank
                 val m = brain.member(slot)!!
-                val after = brain.scorer.score(others + m)
+                val ball = if (!deep || !ballFits(m)) null else brain.member(slot.copy(item = IRON_BALL))
+                Built(e, slot, ballOnly, if (!deep) 0.0 else maxOf(if (ballOnly) Double.NEGATIVE_INFINITY else value(m), ball?.let(::value) ?: Double.NEGATIVE_INFINITY))
+            }
+            val finalists = if (!deep) built else built.sortedByDescending { it.value }.take(maxOf(limit, DEEP_PICKS / 2))
+            return finalists.mapNotNull { x ->
+                checkCancel()
+                val (e, slot, ballOnly) = Triple(x.e, x.slot, x.ballOnly)
+                val c = e.candidate
+                val m = brain.member(slot)!!
+                val after = brain.scorer.score(others + m, deep = deep, checkCancel = checkCancel)
                 val f = fit(m)
                 val plain = Suggestion(c.copy(slot = slot), after.total - before.total, withFit(reasonsFor(before, after, e.notes, m), f)) to f.rank
                 val ball = if (ballFits(m)) ironBallPick(e, slot, after.total) else null
@@ -168,6 +185,9 @@ class GapFiller(private val brain: DefaultTeamBrain) {
         return if (notes.isEmpty()) diff else diff.take(2) + notes.first()
     }
 }
+
+/** Picks scored in full per [GapFiller.rank], half of them owned and half not (more when more are asked for). */
+const val DEEP_PICKS = 12
 
 /** Fast picks past a shortlist that also get an Iron Ball try (see [GapFiller.rank]). */
 const val IRON_BALL_TRIES = 5

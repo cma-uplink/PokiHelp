@@ -28,16 +28,7 @@ class PairPlayTest {
             val b = newPlay(shared).read(team.shuffled(r))
             assertEquals(a.value, b.value, 0.0)
             assertEquals(a.matches.map { ids(it.lead) }, b.matches.map { ids(it.lead) })
-            assertEquals(a.brought, b.brought)
-        }
-    }
-
-    /** The figure read by [MetaTeamRef] is the Top teams part's own, so "Rarely brought" speaks of the same four. */
-    @Test fun theBestFourIsTheTopTeamsParts() {
-        for (team in teams) {
-            val tr = team.any { Role.TRICK_ROOM in it.roles }
-            val cells = team.map { proof.cellsOn(it, team, tr) }
-            assertEquals(brain.scorer.metaProofValue(team), refs.sumOf { bestFour(team, cells, it).value } / refs.size, 1e-9)
+            assertEquals(newPlay(shared).bringRates(team), newPlay(shared).bringRates(team.reversed()))
         }
     }
 
@@ -54,20 +45,84 @@ class PairPlayTest {
         assertTrue(play.likelyLeads(emptyList()).isEmpty())
     }
 
-    /** One definition of a lead's worth: with a team of four, the Battle plan's lead is the best by [leadValue]. */
-    @Test fun leadValueIsTheBattlePlans() {
+    /** The Battle plan sends the pair the Pair play part counts on. */
+    @Test fun planAndScoreAgreeOnTheLead() {
         val planner = BattlePlanner(brain)
-        var checked = 0
-        for (t in teams) for (o in teams.take(6)) {
-            val four = t.take(4)
-            // The Battle plan's board also counts drawbacks and speed weather; this test keeps to plain duels.
-            if (four.any { it.drawback != null || it.speedWeather != null } || o.any { it.drawback != null || it.speedWeather != null }) continue
-            val lead = planner.bringFour(four.map { it.slot }, o.map { it.slot }) {}.lead.map { four[it] }
-            fun worth(p: List<Member>) = leadValue(p, o, p.sumOf { a -> o.sumOf { brain.duels.cells(data, a, it, true)[0] } } / (p.size * o.size))
-            assertEquals(combinations(four, 2).maxOf(::worth), worth(lead), 1e-9)
-            checked++
+        for (t in teams.take(5)) for (o in teams.take(6)) {
+            val plan = planner.bringFour(t.map { it.slot }, o.map { it.slot }) {}
+            for (p in listOf(plan) + plan.alternatives) assertEquals(ids(play.bestLead(p.bring.map { t[it] }, o).first).toSet(), ids(p.lead.map { t[it] }).toSet())
         }
-        assertTrue("$checked", checked >= 10)
+        // Without top teams there are no likely leads to play: the best by jobs and duels, by the one [leadValue].
+        val plain = BrainFixtures.brain(withMeta = false)
+        val lead = BattlePlanner(plain).bringFour(BrainFixtures.sun, BrainFixtures.sun.reversed()) {}.lead
+        assertEquals(2, lead.size)
+    }
+
+    @Test fun partsSumTo100() {
+        for (n in listOf(10, 20, 50)) assertEquals(100.0, MetaBrainFixture.brainAt(n).score(teams[0].map { it.slot }).parts.sumOf { it.max }, 1e-9)
+        for (doubles in listOf(true, false)) for (threats in listOf(true, false)) for (meta in listOf(true, false)) for (switches in listOf(true, false)) {
+            val max = Part.entries.associateWith { partMax(it, doubles, threats, threats && meta, threats && switches) }
+            assertEquals(100.0, max.values.sum(), 1e-9)
+            if (!doubles || !threats || !meta) assertEquals(0.0, max.getValue(Part.PAIR_PLAY), 0.0) else assertTrue(max.getValue(Part.PAIR_PLAY) >= 0.0)
+        }
+        for (b in listOf(BrainFixtures.brain(doubles = false), BrainFixtures.brain(withMeta = false))) {
+            val s = b.score(BrainFixtures.sun)
+            assertEquals(100.0, s.parts.sumOf { it.max }, 1e-9)
+            assertTrue(s.parts.none { it.part == Part.PAIR_PLAY })
+        }
+    }
+
+    /** One judge: every score a screen shows is the brain's full score of the team it shows, never the search's estimate. */
+    @Test fun everyShownScoreIsDeep() {
+        val owner = ImproveOwnerTeamTest.ownerTeam
+        fun full(slots: List<TeamSlot>) = brain.score(slots).total
+        assertNotEquals(full(owner), brain.estimate(owner).total, 1e-6)
+        for (anchor in listOf(null, "cameruptmega", "kingambit", "pelipper")) {
+            val best = brain.bestSix(BestSixOptions(ownedOnly = false, anchor = anchor))
+            for (t in listOf(best) + best.alternatives) assertEquals("$anchor", full(t.slots), t.score.total, 1e-9)
+        }
+        val improved = improveTeam(brain, owner, emptySet(), null) {}
+        assertEquals(full(owner), improved.before, 1e-9)
+        assertEquals(full(applyChanges(owner, improved.changes)), improved.after, 1e-9)
+        val end = applyChanges(owner, improved.changes)
+        improved.options.forEach { assertEquals(it.to, full(applyChanges(end, listOf(it))) - full(end), it.gain, 1e-9) }
+        val fit = fitTeam(brain, owner, 3)!!
+        assertEquals(full(owner), fit.before, 1e-9)
+        assertEquals(full(owner.toMutableList().also { it[3] = fit.slot }), fit.after, 1e-9)
+        val whole = wholeFit(brain, owner)!!
+        assertEquals(full(whole.slots), whole.after, 1e-9)
+        val gaps = checkGaps(brain, owner)
+        assertEquals(full(owner), gaps.before, 1e-9)
+        assertTrue(gaps.gaps.any { it.fixes.isNotEmpty() })
+        for (f in gaps.gaps.flatMap { it.fixes }) assertEquals(f.line, full(applyChanges(owner, listOf(f.change))) - full(owner), f.gain, 1e-9)
+        val open = owner.toMutableList().also { it[5] = TeamSlot() }
+        for (s in brain.fillGaps(open).let { it.owned + it.notOwned }) assertEquals(full(open.toMutableList().also { it[5] = s.candidate.slot }) - full(open), s.gain, 1e-9)
+    }
+
+    @Test fun fewerThanFourMembersScore() {
+        for (n in 1..3) {
+            val s = brain.score(teams[0].take(n).map { it.slot })
+            assertTrue("$n: ${s.total}", s.total in 0.0..100.0)
+            assertEquals(null, s.grade)
+        }
+        assertTrue(brain.score(teams[0].take(5).map { it.slot } + mon("garchomp")).total in 0.0..100.0)
+        assertTrue(brain.score(listOf(mon("garchomp"))).total in 0.0..100.0)
+        assertEquals(0.0, brain.score(emptyList()).total, 0.0)
+    }
+
+    @Test fun scoringStopsWhenCancelled() {
+        class Stop : RuntimeException()
+        val fresh = MetaBrainFixture.newBrain()
+        val team = teams[2].map { it.slot }
+        fun stops(what: String, run: (() -> Unit) -> Unit) {
+            var calls = 0
+            try { run { if (++calls > 2) throw Stop() }; fail("$what not cancelled") } catch (_: Stop) { }
+        }
+        stops("score") { fresh.score(team, it) }
+        stops("bringFour") { fresh.bringFour(team, teams[0].map { m -> m.slot }, it) }
+        stops("metaCheck") { fresh.metaCheck(team, it) }
+        // Nothing half worked out stays behind.
+        assertEquals(brain.score(team), fresh.score(team))
     }
 
     /** Leads that can't catch the best are dropped early; that must never change the answer. */
@@ -130,7 +185,7 @@ class PairPlayTest {
         val team = teams.first { t -> t.any { it.id == "sinistcha" } && t.any { it.id == "kingambit" } }
         val cells = team.map { proof.cellsOn(it, team, team.any { m -> Role.TRICK_ROOM in m.roles }) }
         val rates = play.bringRates(team)
-        val rare = play.rarelyBrought(team)
+        val rare = brain.scorer.score(team).parts.flatMap { it.reasons }.filter { it.key.startsWith("rare:") }
         for ((i, m) in team.withIndex()) {
             // Counted here from the cells: the teams where no four without it is better than every four with it.
             val n = refs.count { ref ->
@@ -154,10 +209,9 @@ class PairPlayTest {
         val team = teams[0].take(5)
         // Members 4 and 5 are the same against this team, so either makes the four.
         val cells = listOf(doubleArrayOf(1.0, 1.0, 1.0), doubleArrayOf(1.0, 1.0, 1.0), doubleArrayOf(1.0, 1.0, 1.0), doubleArrayOf(0.0, 1.0, 1.0), doubleArrayOf(0.0, 1.0, 1.0))
-        val pick = bestFour(team, cells, MetaTeamRef("x", intArrayOf(0, 1, 2)))
+        val pick = Fours(team).best(cells, MetaTeamRef("x", intArrayOf(0, 1, 2)))
         assertEquals(1.0, pick.value, 1e-9)
-        for (i in team.indices) assertTrue(team[i].name, pick.near.any { i in it })
-        assertTrue(pick.set in pick.near)
+        for (i in team.indices) assertTrue(team[i].name, pick.brings(i))
     }
 
     @Test fun smallAndEmptyTeamsWork() {
@@ -165,7 +219,6 @@ class PairPlayTest {
             val team = teams[0].take(n)
             assertTrue(play.value(team) in 0.0..1.0)
             assertEquals(List(n) { 1.0 }, play.bringRates(team).values.toList())
-            assertTrue(play.rarelyBrought(team).isEmpty())
         }
         assertEquals(0.0, play.value(emptyList()), 0.0)
         assertTrue(play.bringRates(emptyList()).isEmpty())
@@ -181,7 +234,7 @@ class PairPlayTest {
             val p = PairPlay(b.data, b.metaProof, b.metaTeamRefs)
             val team = b.membersOf(BrainFixtures.sun)
             assertEquals(0.5, p.value(team), 0.0)
-            assertTrue(p.bringRates(team).isEmpty() && p.rarelyBrought(team).isEmpty())
+            assertTrue(p.bringRates(team).isEmpty())
             assertEquals(0.0, p.value(emptyList()), 0.0)
         }
     }

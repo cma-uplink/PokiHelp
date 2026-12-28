@@ -4,19 +4,10 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 
-/** A member brought to under this share of the top teams is "Rarely brought". */
-const val RARELY_BROUGHT = 0.15
-
-/** Two fours this close in match value are equally good: both count as brought, so rounding never calls a member rare. */
-private const val SAME_FOUR = 1e-6
-
 /** How many likely leads a foe team is met with. */
 internal const val FOE_LEADS = 2
 
 private const val EPS = 1e-9
-
-/** Pokémon in one fixed order, so a pair or a team gives the same result whatever order its slots are in. */
-internal val BY_BUILD: Comparator<Member> = compareBy<Member> { it.id }.thenBy { it.slot.toString() }
 
 /**
  * The played 2v2s, shared by every brain of the session as [DuelCache] is: a pair against a pair does not depend on the Top N, the
@@ -64,38 +55,6 @@ class PairCache(private val cap: Int = PAIR_CACHE, private val everyRow: Boolean
 /** Room for about 100 different teams against twelve top teams: a few MB at most. */
 internal const val PAIR_CACHE = 40_000
 
-/** The best four of a team against one top team: [set] holds places in the team; [near]: every four as good as it, itself included. */
-internal class FourPick(val set: List<Int>, val value: Double, val near: List<List<Int>>)
-
-/**
- * The best four of [ms] (or all of a smaller team) against [team] by the Top teams part's rule: each foe's [answerLevel], less
- * [LOSER_COST] for each member of the four that loses to half of theirs. [cells]: each member's duels, read by [MetaTeamRef.members].
- * Among equally good fours the one that keeps a Trick Room team's setter, then the one with the most answers, then [BY_BUILD] order,
- * so the pick never depends on the slots' order.
- */
-internal fun bestFour(ms: List<Member>, cells: List<DoubleArray>, team: MetaTeamRef): FourPick {
-    val order = ms.indices.sortedWith(compareBy(BY_BUILD) { ms[it] })
-    val sets = combinations(order, minOf(PICK_DOUBLES, ms.size))
-    val heavy = (team.members.size + 1) / 2
-    val losses = IntArray(ms.size) { i -> team.members.count { j -> cells[i].size > j && cells[i][j] == 0.0 } }
-    val values = DoubleArray(sets.size) { n ->
-        val set = sets[n]
-        var v = 0.0
-        for (j in team.members) { var a = 0.0; for (i in set) a += cells[i].getOrElse(j) { 0.0 }; v += answerLevel(a) }
-        (v / team.members.size - LOSER_COST * set.count { losses[it] >= heavy } / set.size).coerceAtLeast(0.0)
-    }
-    val top = values.max()
-    val near = sets.indices.filter { values[it] >= top - SAME_FOUR }
-    val trickRoom = speedPlan(ms) == SpeedPlan.TRICK_ROOM
-    fun keepsPlan(set: List<Int>) = !trickRoom || set.any { Role.TRICK_ROOM in ms[it].roles }
-    fun answers(set: List<Int>) = set.sumOf { i -> team.members.sumOf { cells[i].getOrElse(it) { 0.0 } } }
-    val best = near.sortedWith(compareBy({ !keepsPlan(sets[it]) }, { -answers(sets[it]) }, { it })).first()
-    return FourPick(sets[best].sorted(), top, near.map { sets[it].sorted() })
-}
-
-/** Top teams: each member of the best four that loses to half of a team's members costs this share of that match. */
-private const val LOSER_COST = 0.3
-
 /**
  * What a lead is worth by its jobs and duels, before any battle is played: the one definition for the Battle plan and for a foe's likely
  * leads. [duels]: the pair's mean duel value against [opp]. Two Fake Out users share one turn-1 Fake Out, so the second is a wasted
@@ -117,7 +76,7 @@ internal class PairMatch(val team: MetaTeamRef, val four: List<Member>, val lead
 
 /**
  * How a team's pairs play together (pair judge 2026-12-28): against each top team ([teams], places in [proof]'s foes) its best four
- * ([bestFour], the Top teams part's own) sends the lead that does best in [PairBattle] against that team's likely leads.
+ * ([Fours], the Top teams part's own) sends the lead that does best in [PairBattle] against that team's likely leads.
  *
  * Foe leads come from [leadValue] alone, so nothing here depends on itself. No limit is a time: the same team gives the same number on
  * every phone. Plays come from [cache]; a lead is dropped only once it can't become the best. Doubles only; with no [teams] everything
@@ -127,8 +86,8 @@ class PairPlay(
     private val data: GameData, private val proof: MetaProof?, private val teams: List<MetaTeamRef>, private val cache: PairCache = PairCache(),
     private val duels: DuelCache = DuelCache(),
 ) {
-    /** What [value], [bringRates] and the reasons of one team read. */
-    internal class Reading(val value: Double, val matches: List<PairMatch>, val brought: Map<String, Int>)
+    /** What [value], Plan B and the reasons of one team read. */
+    internal class Reading(val value: Double, val matches: List<PairMatch>)
 
     private val readings = object : LinkedHashMap<List<TeamSlot>, Reading>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<TeamSlot>, Reading>) = size > READINGS
@@ -206,15 +165,10 @@ class PairPlay(
     fun value(team: List<Member>, checkCancel: () -> Unit = {}): Double = read(team, checkCancel).value
 
     /** Species id to the share of the top teams it is brought to; empty with no top teams. */
-    fun bringRates(team: List<Member>, checkCancel: () -> Unit = {}): Map<String, Double> =
-        if (teamCount == 0) emptyMap() else brought(team, checkCancel).mapValues { it.value.toDouble() / teamCount }
-
-    /** "Rarely brought: Pelipper, 1 of 12 top teams" for each member under [RARELY_BROUGHT], in [team]'s order. */
-    fun rarelyBrought(team: List<Member>, checkCancel: () -> Unit = {}): List<Reason> {
-        if (teamCount == 0) return emptyList()
-        val brought = brought(team, checkCancel)
-        return team.filter { brought.getValue(it.id).toDouble() / teamCount < RARELY_BROUGHT }
-            .map { Reason("rare:${it.id}", "Rarely brought: ${it.name}, ${brought.getValue(it.id)} of $teamCount top teams", 0.0, Tone.WARN) }
+    fun bringRates(team: List<Member>): Map<String, Double> {
+        if (teamCount == 0) return emptyMap()
+        val n = broughtTo(team, fours(team))
+        return team.indices.associate { team[it].id to n[it].toDouble() / teamCount }
     }
 
     /** Everything about [team] at once, kept by its set of builds. A cancel through [checkCancel] keeps nothing. */
@@ -229,23 +183,16 @@ class PairPlay(
             PairMatch(teams[t], four, lead, outcome)
         }
         val value = when { ms.isEmpty() -> 0.0; matches.isEmpty() -> EVEN.value; else -> matches.sumOf { it.outcome.value } / matches.size }
-        return Reading(value, matches, brought(ms, checkCancel)).also { synchronized(readings) { readings[key] = it } }
+        return Reading(value, matches).also { synchronized(readings) { readings[key] = it } }
     }
 
     /** The best four against each top team, places in [ms]. No battle is played. */
     private fun fours(ms: List<Member>): List<FourPick> {
-        val p = proof ?: return emptyList()
+        if (proof == null || ms.isEmpty()) return emptyList()
         val trickRoom = ms.any { Role.TRICK_ROOM in it.roles }
-        val cells = ms.map { p.cellsOn(it, ms, trickRoom) }
-        return teams.map { bestFour(ms, cells, it) }
-    }
-
-    /** Species id to how many top teams it is brought to. Fours within a rounding error of the best all count. */
-    private fun brought(team: List<Member>, checkCancel: () -> Unit): Map<String, Int> {
-        if (team.isEmpty()) return emptyMap()
-        checkCancel()
-        val picks = fours(team)
-        return team.withIndex().associate { (i, m) -> m.id to picks.count { p -> p.near.any { i in it } } }
+        val cells = ms.map { proof.cellsOn(it, ms, trickRoom) }
+        val fours = Fours(ms)
+        return teams.map { fours.best(cells, it) }
     }
 
     /** [lead]'s mean outcome against [foes]' likely leads when [stopFor] says what stops it in each. */

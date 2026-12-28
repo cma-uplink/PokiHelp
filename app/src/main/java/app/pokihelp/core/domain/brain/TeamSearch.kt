@@ -16,7 +16,8 @@ data class TeamEval(val score: Double, val grade: Grade?, val reasons: List<Reas
 
 /**
  * The scoring function [TeamSearch] maximises (pivot spec §3: the search takes the score as a parameter, so today's [TeamScorer] and a
- * later switch-in-aware score plug in alike). [explain] false: score only, no reason strings (the search calls it thousands of times).
+ * later switch-in-aware score plug in alike). [explain] true: the full score, as shown, with its reasons. False: a quick number that only
+ * ranks teams (the search calls it thousands of times); the two are never compared.
  */
 fun interface TeamEvaluator {
     fun eval(team: List<Member>, explain: Boolean): TeamEval
@@ -24,7 +25,7 @@ fun interface TeamEvaluator {
 
 /** Today's [TeamScorer] as a [TeamEvaluator]; explained, its reasons are the lines that cost points, biggest cost first. */
 fun scorerEvaluator(scorer: TeamScorer): TeamEvaluator = TeamEvaluator { ms, explain ->
-    val s = scorer.score(ms, explain)
+    val s = scorer.score(ms, explain, deep = explain)
     TeamEval(s.total, s.grade, if (explain) s.parts.flatMap { it.reasons }.filter { it.points < 0 }.sortedBy { it.points } else emptyList())
 }
 
@@ -369,7 +370,9 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
 
     fun run(c: SearchConstraints, tuning: SearchTuning = SearchTuning(), checkCancel: () -> Unit = {}, onProgress: (Float) -> Unit = {}): SearchResult {
         val t0 = System.nanoTime()
-        val run = Run(tuning, checkCancel)
+        // The clock's last part is kept for the full scores of the leaders.
+        val end = t0 + tuning.budgetMs * 1_000_000
+        val run = Run(tuning, checkCancel, t0 + (tuning.budgetMs * SEARCH_SHARE * 1_000_000).toLong())
         val core = ArrayList<Cand>()
         c.locked.forEach { s -> fixedCand(s)?.takeIf { k -> fits(core, k) }?.let { core += it } }
         for (id in c.anchors) {
@@ -397,7 +400,15 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             teams.forEach { (t, v) -> keep(t, plan, v) }
             onProgress((pi + 1f) / plans.size)
         }
-        val ranked = scores.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { found.getValue(it.key) }
+        val quick = scores.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { found.getValue(it.key) }
+        // The leaders again with the full score; they go by that, ahead of the rest.
+        val full = ArrayList<Pair<Pair<List<Cand>, Plan>, Double>>()
+        for (q in quick.take(FINALISTS)) {
+            checkCancel()
+            if (full.isNotEmpty() && System.nanoTime() > end) break
+            full += q to evaluator.eval(q.first.map { it.m }, true).score
+        }
+        val ranked = full.sortedByDescending { it.second }.map { it.first } + quick.drop(full.size)
         val picked = ArrayList<Pair<List<Cand>, Plan>>()
         for (p in ranked) {
             if (picked.size >= tuning.results) break
@@ -739,6 +750,11 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
 }
 
 private const val ANCHOR_SOURCE = "Anchor"
+
+/** The best teams of a search by its quick score that get the full one (battles played), here and in [BestSix]. */
+internal const val FINALISTS = 12
+/** The share of a search's budget before its [FINALISTS] are scored in full. */
+internal const val SEARCH_SHARE = 0.8
 
 /** Tournament teams are named "1st · <event>"; sample teams are not. */
 private val TOURNAMENT_TEAM = Regex("^\\d+(st|nd|rd|th) · .+")

@@ -250,7 +250,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
             val slow = trickRoomSet(fast, plan)?.takeIf { lanes.allowed(it) && keep(it) }
             val m = slow ?: fast
             val s = if (slow == null) found else found.copy(candidate = found.candidate.copy(slot = slow.slot),
-                gain = found.gain + b.scorer.score(others + slow, explain = false).total - b.scorer.score(others + fast, explain = false).total)
+                gain = found.gain + b.scorer.score(others + slow, explain = false).total - b.scorer.score(others + fast, explain = false).total) // both full, as found.gain
             if (!lanes.allowed(m)) return@mapIndexedNotNull null
             // Fits the plan first: a fast pick on a Trick Room team ranks below every pick that fits.
             val key = listOf(if (guidedSpeedMisfit(m, plan)) 0.0 else 1.0) + lanes.key(lane, m) + listOf(-order.toDouble())
