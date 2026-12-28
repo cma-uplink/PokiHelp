@@ -1,21 +1,14 @@
 package app.pokihelp.feature.collection
 
-import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
-import app.pokihelp.core.designsystem.components.SkeletonRows
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -42,34 +35,37 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.CollectionIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCheckbox
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SkeletonRows
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.toggleType
-import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.ui.LocalAppContainer
 
 /** H2, route COLLECTION_ADD (spec 6.5): a tick list mirroring My Pokémon, saved with one button. */
@@ -157,7 +153,7 @@ private fun TickRow(s: Species, on: Boolean, onToggle: () -> Unit) {
             },
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.padding(start = Spacing.xs)) { PixelImage(if (on) CollectionIcons.boxChecked else CollectionIcons.box, 24.dp, null) }
+        Box(Modifier.padding(start = Spacing.xs)) { PixelCheckbox(on, null) }
         Box(Modifier.weight(1f)) { PokemonListRow(s.num, displayName(s), s.types, s.spriteId, owned = on) }
     }
     PixelDivider()

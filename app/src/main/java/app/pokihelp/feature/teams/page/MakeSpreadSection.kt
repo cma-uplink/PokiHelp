@@ -44,7 +44,8 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.SmallFilterChip
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.filterRowFit
@@ -60,7 +61,6 @@ import app.pokihelp.core.domain.brain.makeSpread
 import app.pokihelp.core.domain.brain.spreadGoals
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.ranked.OneLineText
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.brainui.spreadText
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
@@ -206,7 +206,7 @@ internal fun MakeSpreadBody(
                 val result = made?.results?.firstOrNull { it.goal == g }
                 val option = options.firstOrNull { it.goal == g }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-                    StatusGlyph(if (result?.met == false) StatusTone.WARN else StatusTone.GOOD, keepSpace = true, spoken = if (result?.met == false) "Not met" else "Met")
+                    StatusMark(if (result?.met == false) StatusTone.WARN else StatusTone.GOOD, keepSpace = true, spoken = if (result?.met == false) "Not met" else "Met")
                     Column(Modifier.weight(1f)) {
                         Text(result?.text ?: option?.let { "${it.label} (${it.now})" } ?: "", style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         result?.hint?.let { OneLineText("Near miss: $it", Modifier.fillMaxWidth(), style = t.caption, color = muted) }
@@ -312,7 +312,7 @@ private fun GoalRow(
         @Composable
         fun Chip(o: GoalOption) {
             val on = o.goal in chosen
-            SmallFilterChip(
+            PixelFilterChip(
                 (if (o.state == GoalState.MET) "✓ " else "") + o.chip, on, { onToggle(o.goal) },
                 Modifier.then(if (o.state == GoalState.NO) Modifier.alpha(0.6f) else Modifier),
                 enabled = o.state != GoalState.NO && (on || !full), spoken = spokenGoal(o),
@@ -324,7 +324,7 @@ private fun GoalRow(
             val more = "+${options.size} ▾"
             val sizes = subcompose("measure") {
                 options.forEach { o -> androidx.compose.foundation.layout.Box(Modifier.clearAndSetSemantics {}) { Chip(o) } }
-                androidx.compose.foundation.layout.Box(Modifier.clearAndSetSemantics {}) { SmallFilterChip(more, false, {}) }
+                androidx.compose.foundation.layout.Box(Modifier.clearAndSetSemantics {}) { PixelFilterChip(more, false, {}) }
             }.map { it.measure(loose).width }
             val shown = filterRowFit(sizes.dropLast(1), options.map { it.goal in chosen }, gap, constraints.maxWidth, sizes.last())
             val hidden = options.size - shown.size
@@ -332,7 +332,7 @@ private fun GoalRow(
                 shown.forEach { Chip(options[it]) }
                 if (hidden > 0) {
                     val picked = options.indices.count { it !in shown && options[it].goal in chosen }
-                    SmallFilterChip(
+                    PixelFilterChip(
                         "+$hidden ▾", picked > 0, onMore, role = Role.Button,
                         spoken = "$hidden more $label goals${if (picked > 0) ", $picked selected" else ""}, opens list",
                     )

@@ -36,6 +36,7 @@ object Dense {
     /** Segmented track height, a minimum; Pro 36. */
     val segmentTrack = 48.dp
     val glyph = 16.dp
+    /** The box of a bar glyph (Back, Search, the bell): the drawing in it is about 22dp. */
     val glyphButton = 24.dp
     /** Two whole steps of Bitto's 96-pixel art on a 420dpi phone. */
     val emptyArt = 74.dp
@@ -50,6 +51,8 @@ object AppIconSize {
     val menu = 28.dp
     val tile = 24.dp
     val button = 20.dp
+    /** Beside a settings section's label, and in a tool tile. */
+    val section = 18.dp
 }
 
 /** The three sprite sizes: beside text, in a list row, as a card's hero. */

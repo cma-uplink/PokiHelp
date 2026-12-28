@@ -1,7 +1,5 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.core.designsystem.components.StatusMark
-import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,69 +15,63 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.pokiColors
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.rankWeight
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.DigitsBox
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StepButton
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.SearchStat
 import app.pokihelp.core.domain.label
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
-import app.pokihelp.core.data.meta.UsageFormat
-import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.ui.LocalAppContainer
-import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.rankWeight
 import app.pokihelp.feature.meta.rememberBestUsage
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
+import app.pokihelp.ui.LocalAppContainer
 import java.io.IOException
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.components.HelpTopic
-import app.pokihelp.core.designsystem.components.PixelIconButton
+import kotlinx.coroutines.launch
 
 /** Recent searches from Preferences; [add] and [clear] run on the composition's scope, and a failed write is dropped. */
 class RecentSearchesState(val list: List<String>, val add: (String) -> Unit, val clear: () -> Unit)
@@ -237,11 +229,9 @@ fun StatFilterSheet(
     SegmentedControl(listOf("At least", "At most"), if (atLeast) 0 else 1, { atLeast = it == 0 })
     val step = if (bst) 10 else 5
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        PixelIconButton(PixelIcons.minus, "Lower ${stat.label}", { text = ((value ?: 0) - step).coerceIn(range).toString() }, enabled = (value ?: 0) > range.first)
-        NumberBox(text, { t -> text = t.filter(Char::isDigit).take(3) }, "${stat.label} value", Modifier.width(88.dp)) {
-            value?.let { onAdd(statToken(stat, atLeast, it)) }
-        }
-        PixelIconButton(PixelIcons.plus, "Raise ${stat.label}", { text = ((value ?: 0) + step).coerceIn(range).toString() }, enabled = (value ?: 0) < range.last)
+        StepButton(false, "Lower ${stat.label}", { text = ((value ?: 0) - step).coerceIn(range).toString() }, enabled = (value ?: 0) > range.first)
+        DigitsBox(text, { text = it }, "${stat.label} value", onDone = { value?.let { onAdd(statToken(stat, atLeast, it)) } })
+        StepButton(true, "Raise ${stat.label}", { text = ((value ?: 0) + step).coerceIn(range).toString() }, enabled = (value ?: 0) < range.last)
     }
     PixelButton(
         if (value == null) "Type a number" else "Add filter",
@@ -252,21 +242,6 @@ fun StatFilterSheet(
 
 /** "spe>=100": the token the search box understands. */
 fun statToken(stat: SearchStat, atLeast: Boolean, value: Int): String = "${stat.token}${if (atLeast) ">=" else "<="}$value"
-
-/** The app's stepped box, digits only, with the number keyboard. */
-@Composable
-private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, onDone: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    BasicTextField(
-        value, onValueChange,
-        modifier.heightIn(min = Dense.searchHeight).semantics { contentDescription = label }
-            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
-        textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface, textAlign = TextAlign.Center), singleLine = true,
-        cursorBrush = SolidColor(c.onSurface), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
-        decorationBox = { inner -> Box(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), contentAlignment = Alignment.Center) { inner() } },
-    )
-}
 
 /** How many names the move and ability sheets list before anything is typed. */
 private const val START_COUNT = 8

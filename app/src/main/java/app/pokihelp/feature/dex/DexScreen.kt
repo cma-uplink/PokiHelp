@@ -1,62 +1,51 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.ui.openBesideMark
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.StatusMark
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.CompactFilterRow
-import app.pokihelp.core.designsystem.components.filterLabelWidth
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.SheetAction
-import androidx.compose.foundation.layout.RowScope
-import app.pokihelp.core.designsystem.components.appIconVector
-import app.pokihelp.core.designsystem.art.IconMeaning
-
-
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.screenPadding
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.background
-import androidx.compose.ui.text.font.FontWeight
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import androidx.compose.ui.layout.layout
-import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.WidthClass
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,47 +59,58 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.ownedKey
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.ItemTile
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelTabRow
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.domain.ALL_TYPES
-import app.pokihelp.core.domain.ParsedQuery
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
-import app.pokihelp.core.data.ownedKey
-import app.pokihelp.feature.collection.COLLECTION_READY
-import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
-import app.pokihelp.ui.LocalAppContainer
-import app.pokihelp.core.domain.removeToken
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.runtime.rememberUpdatedState
 import app.pokihelp.core.designsystem.components.ScrollToTopOn
-import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.isImeVisible
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TypePickerSheet
+import app.pokihelp.core.designsystem.components.appIconVector
+import app.pokihelp.core.designsystem.components.filterLabelWidth
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.components.rememberTabMotion
 import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.core.designsystem.components.tabContent
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.QueryFilter
-import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.core.domain.removeToken
+import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.megaTypesByItem
-import app.pokihelp.core.designsystem.components.FilterOption
-import androidx.compose.runtime.setValue
+import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
+import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.openBesideMark
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
+
+
 
 
 @Composable
@@ -250,7 +250,7 @@ fun DexContent(
 
     Column(modifier.fillMaxSize().imePadding()) {
         // A new tab starts unfocused: a field still focused from the last tab would raise the keyboard by itself.
-        PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) }, scrollable = false)
+        PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) })
         val empty: @Composable () -> Unit = {
             // Spec 6.3: the Owned filter with nothing marked points at My Pokémon instead of "Nothing found".
             if (pokemonTab && f.ownedOnly && owned.isEmpty()) EmptyState(

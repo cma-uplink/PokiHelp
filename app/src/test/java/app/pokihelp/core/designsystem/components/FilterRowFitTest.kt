@@ -3,7 +3,7 @@ package app.pokihelp.core.designsystem.components
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Which chips a [CompactFilterRow] keeps on its one line ([filterRowFit]): picked first, then the rest in order, "+N" for the others. */
+/** Which chips a [CompactFilterRow] keeps on its one line ([filterRowFit]): all that fit in order, a picked one that would be hidden at the front, "+N" for the others. */
 class FilterRowFitTest {
     private val five = List(5) { 100 }
     private val none = List(5) { false }
@@ -12,14 +12,14 @@ class FilterRowFitTest {
     @Test fun fillsInOrderWithRoomForTheMoreChip() = assertEquals(listOf(0, 1, 2), filterRowFit(five, none, 10, 3 * 110 + 60, 60))
     @Test fun theGapBeforeTheMoreChipCounts() = assertEquals(listOf(0, 1), filterRowFit(five, none, 10, 3 * 110 + 59, 60))
 
-    @Test fun aPickedChipIsPromotedAndTheLineKeepsItsOrder() {
+    @Test fun aPickedChipThatWouldBeHiddenComesFirst() {
         val picked = listOf(false, false, false, false, true)
-        assertEquals(listOf(0, 1, 4), filterRowFit(five, picked, 10, 3 * 110 + 60, 60))
+        assertEquals(listOf(4, 0, 1), filterRowFit(five, picked, 10, 3 * 110 + 60, 60))
     }
 
-    @Test fun severalPickedComeFirstThenTheRestInOrder() {
+    @Test fun severalHiddenPickedComeFirstThenTheRestInOrder() {
         val picked = listOf(false, true, false, true, true)
-        assertEquals(listOf(1, 3, 4), filterRowFit(five, picked, 10, 3 * 110 + 60, 60))
+        assertEquals(listOf(3, 4, 1), filterRowFit(five, picked, 10, 3 * 110 + 60, 60))
     }
 
     @Test fun aWideOneIsSkippedSoAShorterLaterOneUsesTheRoom() {

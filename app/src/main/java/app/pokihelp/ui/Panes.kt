@@ -44,9 +44,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.EmptyState
-import androidx.compose.foundation.layout.wrapContentHeight
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.widthClassFor
 import app.pokihelp.core.designsystem.selection
@@ -227,10 +224,4 @@ fun ListWithPageBeside(
             }
         }
     }
-}
-
-/** The side pane before anything is picked: the mascot and one line on what goes there. */
-@Composable
-fun PageBesideEmpty(title: String, body: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { EmptyState(BittoPose.Idle, title, body, Modifier.wrapContentHeight()) }
 }

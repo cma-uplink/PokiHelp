@@ -19,12 +19,12 @@ import org.junit.Test
 class CalcSlotWave3Test {
     private fun src(path: String) = File("src/main/java/app/pokihelp/$path").readText()
 
-    // Item 1: each arrow has its own 12 dp slot and 2 dp gap, and 6 dp sits before each stat, so no arrow lands on a letter.
+    // Item 1: each arrow has its own slot (10 dp high, so 80/7 wide) and 6 dp gap, and 8 dp sits before each stat, so no arrow lands on a letter.
     @Test fun theNatureChangeIsMeasuredWithItsArrowSlots() {
-        assertEquals(12f, NATURE_ARROW_DP, 0f)
-        assertEquals(2f, NATURE_ARROW_GAP_DP, 0f)
-        assertEquals(6f, NATURE_GAP_DP, 0f)
-        assertEquals(2 * (6f + 12f + 2f) + 20f + 25f, natureChangeDp(20f, 25f), 0.01f)
+        assertEquals(80f / 7, NATURE_ARROW_DP, 0f)
+        assertEquals(6f, NATURE_ARROW_GAP_DP, 0f)
+        assertEquals(8f, NATURE_GAP_DP, 0f)
+        assertEquals(2 * (8f + 80f / 7 + 6f) + 20f + 25f, natureChangeDp(20f, 25f), 0.01f)
     }
 
     // Item 1: the calc field, the slot editor's field and Compare draw the nature picker's own row, never their own arrows.
@@ -33,7 +33,7 @@ class CalcSlotWave3Test {
         val sheets = src("feature/teams/TeamSheets.kt")
         val compare = src("feature/calc/CompareCard.kt")
         assertTrue("NatureChange(nature, style)" in fields)
-        assertTrue("NatureChange(nature, style)" in sheets)
+        assertTrue("NatureChange(nature, MaterialTheme.pokiType.body" in sheets)
         assertTrue("NatureChange(n, MaterialTheme.pokiType.body)" in compare)
         for (s in listOf(fields, sheets)) assertFalse("PixelIcon(PixelIcons.arrowUp" in s)
     }

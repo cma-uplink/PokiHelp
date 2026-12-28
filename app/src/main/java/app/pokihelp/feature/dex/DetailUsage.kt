@@ -1,7 +1,5 @@
 package app.pokihelp.feature.dex
 
-import app.pokihelp.core.designsystem.components.SkeletonCard
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,58 +9,53 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.Rhythm
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.feature.ranked.OneLineText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.meta.RankSnapshot
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.TrendChart
-import app.pokihelp.core.designsystem.components.drawValueBar
-import app.pokihelp.core.designsystem.components.rememberBarFill
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SkeletonCard
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TrendChart
+import app.pokihelp.core.designsystem.components.UsageBar
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.datastatus.DataStatusLink
 import app.pokihelp.feature.meta.trendPoints
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import app.pokihelp.core.data.meta.RankSnapshot
-import app.pokihelp.feature.datastatus.DataStatusLink
+import app.pokihelp.feature.ranked.OneLineText
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -80,12 +73,6 @@ private fun UsageSection(title: String, tag: String? = null, content: @Composabl
         Column(content = content)
     }
 }
-
-/** How a row of a usage section looks: the first (top) row of a section is bigger and bold. */
-internal data class ShareRowStyle(val minHeight: Dp, val bar: Dp, val bold: Boolean)
-
-/** Owner rule (2026-12-26, no wasted space): rows that are read, not tapped, take 40 dp (top) and 32 dp; they were 48 and 36. */
-internal fun shareRowStyle(top: Boolean): ShareRowStyle = if (top) ShareRowStyle(40.dp, 12.dp, true) else ShareRowStyle(32.dp, 8.dp, false)
 
 /** Usage tab (pro spec 8.2/10): real ladder numbers for the app's format, sets and teammates, the trend, and tournament use. */
 @Composable
@@ -215,8 +202,8 @@ private fun ShareCard(title: String, tag: String, lines: List<ShareLine>, other:
     var open by rememberSaveable(title) { mutableStateOf(false) }
     val total = lines.size + if (other != null) 1 else 0
     UsageSection(title, tag) {
-        usageRowsShown(lines, open).forEachIndexed { i, l -> UsageShareRow(l.label, l.p, top = i == 0, spriteId = l.spriteId.takeIf { sprites }, type = l.type) }
-        if (open || total <= USAGE_TOP_ROWS) other?.let { (label, p) -> UsageShareRow(label, p, top = false) }
+        usageRowsShown(lines, open).forEach { l -> UsageShareRow(l.label, l.p, spriteId = l.spriteId.takeIf { sprites }, type = l.type) }
+        if (open || total <= USAGE_TOP_ROWS) other?.let { (label, p) -> UsageShareRow(label, p) }
         if (!open) showAllText(total)?.let { ShowAllRow(it, "Show all $total ${title.lowercase()}") { open = true } }
     }
 }
@@ -234,31 +221,13 @@ private fun ShowAllRow(text: String, spoken: String, onClick: () -> Unit) {
     }
 }
 
-/** One option and its share: the name (one line, 132 dp), a bar and the percent. The full name and share are spoken. */
+/** One option and its share: the shared usage row, with a teammate's sprite before the name. The full name and share are spoken. */
 @Composable
-internal fun UsageShareRow(label: String, p: Double, top: Boolean, spriteId: String? = null, type: String? = null) {
-    val style = shareRowStyle(top)
-    val t = MaterialTheme.pokiType
-    val c = MaterialTheme.colorScheme
-    val ext = MaterialTheme.pokiColors
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = style.minHeight).clearAndSetSemantics { contentDescription = "$label, ${percentText(p).replace("<", "under ")}" },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // The sprite sits before the 132 dp name cell, so a teammate's name gets the full cell.
-        if (spriteId != null) SpriteSlot(spriteId, type ?: "normal", Sprites.inline, contentDescription = null)
-        Text(label, Modifier.width(132.dp), style = if (top) t.cardTitle else t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val shown = rememberBarFill(p.toFloat().coerceIn(0f, 1f)) // fills block by block when the tab opens (item 12)
-        Canvas(Modifier.weight(1f).height(style.bar)) {
-            val f = shown()
-            drawValueBar(f, f, ext.value, ext.value, ext.track, c.outline)
-        }
-        Text(
-            percentText(p), Modifier.widthIn(min = 46.dp),
-            style = t.numberDense.copy(fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal), textAlign = TextAlign.End,
-        )
-    }
-}
+internal fun UsageShareRow(label: String, p: Double, spriteId: String? = null, type: String? = null) = UsageBar(
+    label, p.toFloat(), percentText(p), "$label, ${percentText(p).replace("<", "under ")}",
+    // The sprite sits before the name, so a teammate's name keeps its own room.
+    leading = spriteId?.let { id -> { SpriteSlot(id, type ?: "normal", Sprites.inline, contentDescription = null) } },
+)
 
 @Composable
 private fun TournamentUse(tour: TourPresence?, name: String) {

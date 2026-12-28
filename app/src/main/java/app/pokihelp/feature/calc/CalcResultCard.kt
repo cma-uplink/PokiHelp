@@ -1,65 +1,67 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.domain.displayName
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import app.pokihelp.core.designsystem.LocalNarrowWindow
-
-
-import app.pokihelp.core.designsystem.WidthClass
-
-import app.pokihelp.core.designsystem.LocalWidthClass
-
-import app.pokihelp.core.designsystem.Spacing
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.HpBar
-import app.pokihelp.core.designsystem.components.StatusTone
 import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.pokiExpandEnter
-import app.pokihelp.core.designsystem.pokiExpandExit
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.HpBar
+import app.pokihelp.core.designsystem.components.HpBarHeight
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.koBandOf
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.countUp
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.koBandOf
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.domain.displayName
+
+
+
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -115,7 +117,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
             state.warning?.let { w ->
                 Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    ToneGlyph(StatusTone.WARN)
+                    StatusMark(StatusTone.WARN)
                     Text(w, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
                 }
             }
@@ -151,25 +153,23 @@ internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
     }
 }
 
-/**
- * The app's one HP bar ([HpBar]: the "HP" tag, dark track, green HP left, hatched roll range, a tick at 50% when Sitrus is held),
- * fed from the calc's result; [labels] adds the captions under it. The pinned verdict passes a slim bar with no tag.
- */
+/** The app's one HP bar ([HpBar]) fed from the calc's result; [labels] adds the captions under it. The pinned verdict passes a slim bar. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HpRollBar(
-    r: MoveDamage, sitrus: Boolean, labels: Boolean = true, height: Dp = 20.dp, tag: Boolean = true, shownMin: Double = r.minPercent, shownMax: Double = r.maxPercent,
+    r: MoveDamage, sitrus: Boolean, labels: Boolean = true, height: Dp = HpBarHeight, shownMin: Double = r.minPercent, shownMax: Double = r.maxPercent,
 ) {
     // [shownMin]/[shownMax]: the counting headline's numbers, so the bar follows the % and they finish together (item 12).
     val seg = hpSegmentsShown(hpSegments(r), r.startHp.toDouble() / r.defenderHp, r.minPercent, r.maxPercent, shownMin, shownMax)
     val left = hpLeftText(r)
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrus, "HP left after the hit: $left", height = height, tag = tag)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrus, "HP left after the hit: $left", height = height)
         if (labels) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Caption labels so both usually share one line; the second still drops below rather than breaking a word.
-            val label = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal)
-            Text(if (left == "1 HP") "1 HP left after hit" else "HP left after hit", Modifier.padding(end = 8.dp), style = label) // keeps an 8dp gap; when the pair does not fit, the second label wraps
-            if (sitrus) Text("Sitrus at 50%", style = label)
+            val label = MaterialTheme.pokiType.caption
+            val soft = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(if (left == "1 HP") "1 HP left after hit" else "HP left after hit", Modifier.padding(end = 8.dp), style = label, color = soft) // keeps an 8dp gap; when the pair does not fit, the second label wraps
+            if (sitrus) Text("Sitrus at 50%", style = label, color = soft)
         }
     }
 }

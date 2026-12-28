@@ -1,9 +1,7 @@
 package app.pokihelp.feature.calc
 
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -14,7 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,6 +24,7 @@ import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.koBandOf
 import app.pokihelp.core.designsystem.pokiType
@@ -58,13 +59,13 @@ internal fun PinnedVerdict(state: CalcUiState, onExpand: () -> Unit, modifier: M
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = pinnedBadgeCompact(maxWidth.value, fontScale)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                if (state.warning != null) ToneGlyph(StatusTone.WARN)
+                if (state.warning != null) StatusMark(StatusTone.WARN)
                 Text(formatRange(r.minPercent, r.maxPercent), Modifier.weight(1f), style = MaterialTheme.pokiType.numberMid, color = c.onSurface)
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind, compact = compact, hits = state.ko?.hits)
                 PixelIcon(PixelIcons.chevronDown, null)
             }
         }
-        HpRollBar(r, state.sitrus, labels = false, height = 12.dp, tag = false)
+        HpRollBar(r, state.sitrus, labels = false, height = 8.dp)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = caption, color = c.onSurfaceVariant)
             Text(state.speedLine, style = caption, color = c.onSurfaceVariant)

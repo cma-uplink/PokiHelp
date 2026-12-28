@@ -35,7 +35,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SkeletonCard
-import app.pokihelp.core.designsystem.components.SmallFilterChip
+import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pokiType
@@ -113,7 +113,7 @@ internal fun TradeAnswer(r: TradeResult, state: CalcUiState, actions: CalcAction
 internal fun TradeControls(myTailwind: Boolean, onTailwind: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Text("Speed", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SmallFilterChip("Your Tailwind", myTailwind, { onTailwind(!myTailwind) }, spoken = "Your side has Tailwind")
+        PixelFilterChip("Your Tailwind", myTailwind, { onTailwind(!myTailwind) }, spoken = "Your side has Tailwind")
     }
 }
 
@@ -154,8 +154,8 @@ internal fun TwoHitControls(foes: List<SecondFoe>?, second: SecondFoe?, onSecond
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Text("With", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val label = second?.let { "${it.label} ▾" } ?: if (foes == null) "Reading the top foes…" else "No usage data"
-        SmallFilterChip(label, second != null, { if (!foes.isNullOrEmpty()) open = true }, Modifier.weight(1f, fill = false), role = Role.Button, spoken = "Second foe: $label. Change")
-        SmallFilterChip("Intimidate", intimidate, { onIntimidate(!intimidate) }, spoken = "Your partner's Intimidate")
+        PixelFilterChip(label, second != null, { if (!foes.isNullOrEmpty()) open = true }, Modifier.weight(1f, fill = false), role = Role.Button, spoken = "Second foe: $label. Change")
+        PixelFilterChip("Intimidate", intimidate, { onIntimidate(!intimidate) }, spoken = "Your partner's Intimidate")
     }
     if (open && foes != null) PickerDialog("Second foe", { open = false }) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {

@@ -1,6 +1,5 @@
 package app.pokihelp.feature.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -36,6 +34,7 @@ import app.pokihelp.core.data.parseChangelog
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.NewsDot
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -56,16 +55,12 @@ const val WHATS_NEW = "What's new"
 internal fun whatsNewTitle(version: String) = "What's new in $version"
 
 /**
- * Home's bell: "What's new", with a dot while this version's notes are unseen. The dot is a small red square at the glyph's
- * top end, inside the 48dp target.
+ * Home's bell: "What's new", with a dot while this version's notes are unseen. See [NewsDot].
  */
 @Composable
 fun WhatsNewBell(dot: Boolean, onClick: () -> Unit) = Box {
     PixelIconButton(PixelIcons.bell, WHATS_NEW, onClick, Modifier.semantics { if (dot) stateDescription = "New notes" }, boxed = false)
-    if (dot) Box(
-        Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 9.dp).size(9.dp)
-            .background(MaterialTheme.colorScheme.surface).padding(1.dp).background(MaterialTheme.colorScheme.error),
-    )
+    if (dot) NewsDot()
 }
 
 /**

@@ -1,76 +1,75 @@
 package app.pokihelp.feature.settings
 
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.designsystem.components.HelpTopic
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.StatusMark
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import app.pokihelp.core.notify.Notifier
-import app.pokihelp.core.notify.NotifyKind
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.data.SettingsDamage
-import app.pokihelp.core.designsystem.mascot.MascotSetting
-import app.pokihelp.feature.teams.StartFreshButton
-import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
-import app.pokihelp.feature.datastatus.LocalOpenDataStatus
-import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN
-import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN_SUBTITLE
-
-
-import app.pokihelp.feature.promode.PRO_MODE_READY
-import app.pokihelp.feature.teams.PixelTextBox
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.layout.widthIn
-import app.pokihelp.core.designsystem.MaxContentWidth
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.pokiType
-
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelProgressBar
-import app.pokihelp.feature.ranked.OneLineText
-import kotlinx.coroutines.flow.map
-import app.pokihelp.ui.LocalAppContainer
-
 import androidx.compose.foundation.layout.Arrangement
-import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.AppIdentity
 import app.pokihelp.BuildConfig
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.sprites.SpriteProgress
+import app.pokihelp.core.data.SettingsDamage
 import app.pokihelp.core.data.ThemeMode
+import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
-import app.pokihelp.feature.home.UPDATE_HOW_TO
+import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.mascot.MascotSetting
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.notify.Notifier
+import app.pokihelp.core.notify.NotifyKind
+import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
+import app.pokihelp.feature.datastatus.LocalOpenDataStatus
+import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN
+import app.pokihelp.feature.firstrun.SHOW_TOUR_AGAIN_SUBTITLE
+import app.pokihelp.feature.home.UPDATE_HOW_TO
+import app.pokihelp.feature.promode.PRO_MODE_READY
+import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.feature.teams.StartFreshButton
+import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.flow.map
+
+
+
+
+
 
 private val themeLabels = listOf("System", "Light", "Dark")
 

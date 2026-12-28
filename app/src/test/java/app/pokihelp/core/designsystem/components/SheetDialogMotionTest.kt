@@ -10,7 +10,7 @@ import org.junit.Test
 // Item 15: sheets step in and out over the PokiMotion times; dialogs pop open in three frames.
 class SheetDialogMotionTest {
     @Test fun sheetsStepEveryFiftyMs() {
-        assertEquals(5, sheetSteps(PokiMotion.sheetInMs))
+        assertEquals(4, sheetSteps(PokiMotion.sheetInMs))
         assertEquals(4, sheetSteps(PokiMotion.sheetOutMs))
         assertEquals(2, sheetSteps(40))
     }

@@ -12,9 +12,6 @@ class PokiTypeColors(private val map: Map<String, TypeColor>) {
     operator fun get(type: String): TypeColor = map[type.lowercase()] ?: map.getValue("normal")
 }
 
-/** One category badge: [fill] mid tone, [light] top band, [dark] bottom band and the 1 px outline. */
-data class CategoryShade(val fill: Color, val light: Color, val dark: Color)
-
 object MoveCategoryColors {
     val Physical = Color(0xFFFF6A3D)
     val Special = Color(0xFF4C8DFF)
@@ -22,15 +19,11 @@ object MoveCategoryColors {
     /** Ink for the pixel icon drawn on a category tile. */
     val OnTile = Color(0xFF1C1428)
 
-    // The dark edge doubles as the outline, so it stays readable on both the light and the dark page (3:1 on each).
-    val PhysicalShade = CategoryShade(Physical, Color(0xFFFF9A78), Color(0xFFC4421F))
-    val SpecialShade = CategoryShade(Special, Color(0xFF8DB6FF), Color(0xFF2F66DB))
-    val StatusShade = CategoryShade(Status, Color(0xFFD3D0E0), Color(0xFF746F8C))
-
-    fun shade(category: String): CategoryShade = when (category) {
-        "Physical" -> PhysicalShade
-        "Special" -> SpecialShade
-        else -> StatusShade
+    /** The flat fill of [category]'s badge. */
+    fun fill(category: String): Color = when (category) {
+        "Physical" -> Physical
+        "Special" -> Special
+        else -> Status
     }
 }
 
@@ -78,8 +71,11 @@ private val DarkTypes = PokiTypeColors(mapOf(
 
 fun pokiTypeColors(dark: Boolean): PokiTypeColors = if (dark) DarkTypes else LightTypes
 
-/** Sprite frame fill: the light tint, or in night the type colour at 25% over the raised surface so the frame stays lighter than its card. */
+/** Sprite frame fill: the type colour over the card, at 22% by day and 25% at night (the design's `--t-tint`). */
 fun spriteFrameFill(type: String, dark: Boolean): Color =
-    if (dark) LightTypes[type].chip.copy(alpha = 0.25f).compositeOver(PokiDarkColors.surfaceContainerHigh) else LightTypes[type].tint
+    LightTypes[type].chip.copy(alpha = if (dark) 0.25f else 0.22f).compositeOver(if (dark) PokiDarkExtended.cardFill else PokiLightExtended.cardFill)
+
+/** The 1dp edge of a type tag: its own colour at 72% (the design's `--t-step`). */
+fun TypeColor.tagEdge(): Color = Color(red = chip.red * 0.72f, green = chip.green * 0.72f, blue = chip.blue * 0.72f)
 
 val LocalPokiTypeColors = staticCompositionLocalOf { LightTypes }

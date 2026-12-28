@@ -1,16 +1,23 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -18,19 +25,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiMotion
-import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberReducedMotion
 
 /** The widest a [PixelDialog] gets, so a tablet or landscape phone keeps a readable column. */
 val PixelDialogMaxWidth = 420.dp
@@ -57,16 +66,35 @@ fun PixelDialog(
 @Composable
 fun PixelDialogSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
-    Box(Modifier.padding(12.dp).widthIn(max = PixelDialogMaxWidth), contentAlignment = Alignment.Center) {
+    Box(Modifier.padding(16.dp).widthIn(max = PixelDialogMaxWidth), contentAlignment = Alignment.Center) {
         Surface(
-            modifier.fillMaxWidth().pixelBorder(color = c.outline, shape = PixelShapes.c8),
-            shape = PixelShapes.c8, color = c.surfaceContainerLow, contentColor = c.onSurface,
+            modifier.fillMaxWidth(), shape = PixelShapes.c8, color = c.surfaceContainerLow, contentColor = c.onSurface,
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(Spacing.md),
+                Modifier.pixelBorder(color = c.outline, shape = PixelShapes.c8).verticalScroll(rememberScrollState()).padding(Spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(Rhythm.item), content = content,
             )
         }
+    }
+}
+
+/**
+ * A question before something that cannot be undone: [title] (the question), at most one [text] line, and two equal buttons with Cancel at
+ * the left. [delete]: the main button is never gold but a plain one with the bin and its label in the problem colour. Back, a tap
+ * outside and Cancel are the same.
+ */
+@Composable
+fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false) =
+    PixelDialog(onDismiss, Modifier.semantics { paneTitle = title }) { ConfirmDialogBody(title, confirm, onConfirm, onDismiss, text, delete) }
+
+/** The [ConfirmDialog]'s content, for screenshots in a [PixelDialogSurface]. */
+@Composable
+fun ConfirmDialogBody(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false) = Column {
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+    if (text != null) Text(text, Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().padding(top = 16.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PixelButton("Cancel", onDismiss, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Secondary)
+        PixelButton(confirm, onConfirm, Modifier.weight(1f).fillMaxHeight(), style = if (delete) PixelButtonStyle.Delete else PixelButtonStyle.Primary)
     }
 }
 

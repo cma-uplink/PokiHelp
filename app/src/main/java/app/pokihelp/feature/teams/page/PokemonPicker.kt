@@ -21,7 +21,7 @@ import app.pokihelp.core.designsystem.components.HelpQuestion
 import app.pokihelp.core.designsystem.components.BottomActionBar
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SkeletonBlock
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.realName
@@ -87,7 +87,6 @@ import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.TEAM_LIST_SOURCE_NOTE
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.parseQuery
@@ -106,7 +105,6 @@ import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.brainui.gainText
 import androidx.compose.foundation.layout.widthIn
-import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.Load
@@ -280,9 +278,9 @@ internal fun PokemonPicker(
                     ) { onPick(s.id) }
                 }
                 if (split > 0) {
-                    item(key = "header:pinned") { SectionHeader(FOR_THIS_SLOT) }
+                    item(key = "header:pinned") { SectionLabel(FOR_THIS_SLOT) }
                     items(rows.take(split), key = { it.id }) { row(it) }
-                    item(key = "header:rest") { SectionHeader(EVERYONE_ELSE, Modifier.padding(top = Rhythm.block)) }
+                    item(key = "header:rest") { SectionLabel(EVERYONE_ELSE, Modifier.padding(top = Rhythm.block)) }
                     items(rows.drop(split), key = { it.id }) { row(it) }
                 } else items(rows, key = { it.id }) { row(it) }
                 if (found.isEmpty()) item(key = "empty") {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -36,14 +36,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.art.Glyph
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PinnedChoice
 import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
+import app.pokihelp.core.designsystem.components.PinnedChoice
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.components.longPressAction
@@ -52,9 +55,9 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.DEFAULT_NATURE
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.inChampions
 import app.pokihelp.core.domain.normalizeForSearch
-import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.pro.previewUsageFormat
 import app.pokihelp.feature.pro.shortSource
@@ -103,7 +106,7 @@ internal fun ColumnScope.SetNatureBody(
         sections.forEach { (header, list) ->
             if (header != null && list.isNotEmpty()) item(key = "header:$header") {
                 Column {
-                    SectionHeader(header, Modifier.padding(top = 12.dp))
+                    SectionLabel(header, Modifier.padding(top = 12.dp))
                     if (header == FOR_THIS_SLOT && usage != null && list.any { it in share }) {
                         ShareCaption(shareLabel(usage.live, usage.source, atLeast = !usage.live), Modifier.padding(bottom = 4.dp))
                     }
@@ -212,16 +215,16 @@ internal fun ChosenNature(current: Nature, effect: List<StatDelta>?, share: Doub
 }
 
 /** Gap between the name and each stat, and an arrow's size and its gap to the word: [natureChangeDp] measures with these. */
-internal const val NATURE_GAP_DP = 6f
-internal const val NATURE_ARROW_DP = 12f
-internal const val NATURE_ARROW_GAP_DP = 2f
+internal const val NATURE_GAP_DP = 8f
+internal const val NATURE_ARROW_DP = 80f / 7
+internal const val NATURE_ARROW_GAP_DP = 6f
 
 /** Width, in dp, the stat change takes after the name, from the two stat words' widths: two gaps, two arrows and their gaps. */
 internal fun natureChangeDp(plusWordDp: Float, minusWordDp: Float): Float =
     2 * (NATURE_GAP_DP + NATURE_ARROW_DP + NATURE_ARROW_GAP_DP) + plusWordDp + minusWordDp
 
 /**
- * "▲Spe ▼Atk" (no brackets): each arrow in its own 12 dp slot beside its word, the raised stat in the success colour and the
+ * "▲Spe ▼Atk" (no brackets): each arrow 6 dp before its word, the raised stat in the success colour and the
  * lowered one in the error colour ([tint] instead, on a selected row); nothing for a neutral nature. The picker rows and every
  * nature field draw it, so the arrows never sit on the letters. Place it in a Row spaced [NATURE_GAP_DP] after the name.
  */
@@ -229,14 +232,14 @@ internal fun natureChangeDp(plusWordDp: Float, minusWordDp: Float): Float =
 internal fun NatureChange(n: Nature, style: TextStyle, tint: Color? = null) {
     val plus = n.plus ?: return
     val minus = n.minus!!
-    ArrowStat(PixelIcons.arrowUp, plus.short, tint ?: MaterialTheme.pokiColors.success, style)
-    ArrowStat(PixelIcons.arrowDown, minus.short, tint ?: MaterialTheme.colorScheme.error, style)
+    ArrowStat(Glyphs.raise, plus.short, tint ?: MaterialTheme.pokiColors.success, style)
+    ArrowStat(Glyphs.lower, minus.short, tint ?: MaterialTheme.colorScheme.error, style)
 }
 
 @Composable
-private fun ArrowStat(arrow: androidx.compose.ui.graphics.vector.ImageVector, word: String, colour: Color, style: TextStyle) =
+private fun ArrowStat(arrow: Glyph, word: String, colour: Color, style: TextStyle) =
     Row(horizontalArrangement = Arrangement.spacedBy(NATURE_ARROW_GAP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-        PixelIcon(arrow, null, size = NATURE_ARROW_DP.dp, tint = colour)
+        PixelGlyph(arrow, tint = colour, scale = NATURE_ARROW_DP / arrow.width)
         Text(word, style = style, color = colour, maxLines = 1, softWrap = false)
     }
 

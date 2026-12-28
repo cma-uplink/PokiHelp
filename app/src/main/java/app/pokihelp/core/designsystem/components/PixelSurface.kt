@@ -20,8 +20,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -37,13 +35,11 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.disabledLook
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -54,11 +50,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import app.pokihelp.core.designsystem.SlabRamp
 import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.slabRampFor
-import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.selection
-import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.rememberFeedback
@@ -74,7 +68,7 @@ fun PixelSurface(
     shape: PixelCornerShape = PixelShapes.c6,
     color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor: Color = contentColorFor(color),
-    border: Color = MaterialTheme.colorScheme.outline,
+    border: Color = if (color == MaterialTheme.selection.fill) color else MaterialTheme.colorScheme.outline,
     shadow: Dp = 0.dp,
     depth: SlabDepth = depthForShadow(shadow),
     ramp: SlabRamp? = null,
@@ -178,13 +172,3 @@ private val HERO_CONTENT_START = 18.dp
 /** The hero band inside a [size] card: [width] wide on the leading edge, inset by the [border] on its three outer sides. */
 internal fun bandRect(size: Size, width: Float, border: Float, rtl: Boolean): Rect =
     Rect(Offset(if (rtl) size.width - border - width else border, border), Size(width, size.height - 2 * border))
-
-@Composable
-internal fun PixelCardSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-    PixelCard { Text("Card · rest", style = MaterialTheme.pokiType.cardTitle) }
-    PixelCard(selected = true) { Text("Card · selected", style = MaterialTheme.pokiType.cardTitle) }
-    PixelCard(onClick = {}) { Text("Card · tap me", style = MaterialTheme.pokiType.cardTitle) }
-}
-
-@Preview(showBackground = true) @Composable private fun PixelCardLight() = PokiHelpTheme(darkTheme = false) { Surface { PixelCardSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun PixelCardDark() = PokiHelpTheme(darkTheme = true) { Surface { PixelCardSamples() } }

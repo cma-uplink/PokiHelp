@@ -1,13 +1,5 @@
 package app.pokihelp.feature.teams.history
 
-import app.pokihelp.core.designsystem.components.SkeletonRows
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.feature.teams.share.ShareIcons
-import app.pokihelp.core.designsystem.components.SheetAction
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -37,28 +28,29 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamVersion
 import app.pokihelp.core.data.VERSION_LABEL_MAX
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -66,14 +58,17 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.appIconVector
-import androidx.compose.ui.text.font.FontWeight
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.components.PixelTextField
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.appIconVector
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.ui.LocalAppContainer
 import java.time.ZoneId
 
@@ -234,18 +229,7 @@ private fun NameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Name this version", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            BasicTextField(
-                name, { name = it.take(VERSION_LABEL_MAX) },
-                Modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).semantics { contentDescription = "Version name" }
-                    .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
-                textStyle = MaterialTheme.pokiType.body.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
-                decorationBox = { inner ->
-                    Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                        if (name.isEmpty()) Text("For example: Before the Rain swap", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-                        inner()
-                    }
-                },
-            )
+            PixelTextField(name, { name = it.take(VERSION_LABEL_MAX) }, "Version name", "For example: Before the Rain swap")
             Text("${name.length} of $VERSION_LABEL_MAX characters", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PixelButton("Save", { onSave(name) }, icon = PixelIcons.check, enabled = name.isNotBlank())

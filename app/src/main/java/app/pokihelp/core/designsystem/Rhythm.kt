@@ -8,8 +8,8 @@ object Rhythm {
     val block = 12.dp
     /** Above a section header. */
     val section = 24.dp
-    /** Between a section header and its content. */
-    val header = 8.dp
+    /** Between a section label and its content. */
+    val header = 4.dp
     /** Between items of one group. */
     val item = 8.dp
 }

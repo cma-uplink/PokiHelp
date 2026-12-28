@@ -13,7 +13,7 @@ import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
-import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.core.designsystem.components.SelectRow
 
 /** Field icons shown in the Conditions row at most; the words name every condition. */
 internal const val CONDITION_ICONS = 2
@@ -27,7 +27,7 @@ internal fun conditionIcons(weather: Weather, terrain: Terrain): List<ImageVecto
  * sheet from it, Speed opens its switches under it.
  */
 @Composable
-internal fun ConditionsField(words: String, icons: List<ImageVector>, onClick: () -> Unit, modifier: Modifier = Modifier) = PickerField(
+internal fun ConditionsField(words: String, icons: List<ImageVector>, onClick: () -> Unit, modifier: Modifier = Modifier) = SelectRow(
     "Conditions", words, onClick, modifier.fillMaxWidth(),
     leading = icons.takeIf { it.isNotEmpty() }?.let { shown ->
         {

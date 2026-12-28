@@ -104,7 +104,7 @@ private fun StatLegend(kinds: List<BarSegmentKind>) {
             val (color, label) = when (k) {
                 BarSegmentKind.BASE -> p.value to "Stat"
                 BarSegmentKind.SP -> p.success to "Stat Points"
-                BarSegmentKind.NATURE_UP -> p.accentStep to "Nature +10%"
+                BarSegmentKind.NATURE_UP -> p.warning to "Nature +10%"
                 else -> err to "Nature \u221210%"
             }
             withStyle(SpanStyle(color = color)) { append("\u25A0") }

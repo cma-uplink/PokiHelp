@@ -1,15 +1,12 @@
 package app.pokihelp.feature.meta
 
-import app.pokihelp.core.designsystem.components.peekOnRow
-import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,30 +14,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.data.meta.UsageMon
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
-import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.RankedPokemonRow
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.pro.PercentText
@@ -109,6 +100,15 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
     val columns = fit.layout == UsageLayout.COLUMNS
     val spoken = row.spoken + (setLine?.let { ", $it" } ?: "")
     val arrow = shownArrow(row)
+    if (columns) return RankedPokemonRow(
+        row.mon.rank, row.name, row.species.types, row.species.spriteId, spoken, onClick, modifier, setLine,
+        rankMove = arrow?.let { { RankArrowText(it) } }, middle = if (fit.spark) { { TrendLine(row.mon.trend) } } else null,
+    ) {
+        Column(Modifier.width(with(density) { 59.sp.toDp() }), horizontalAlignment = Alignment.End) {
+            if (!row.rankOnly) PercentText(row.mon.usage)
+            row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
+        }
+    }
     Row(
         modifier.fillMaxWidth().heightIn(min = dense.spriteRowMin) // owner rule (2026-12-26): 56 dp holds the two lines; it was 64
             .pixelClickable(onClickLabel = "Open ${row.name}", role = Role.Button, onClick = onClick).peekOnRow(row.species.spriteId)
@@ -116,44 +116,22 @@ internal fun MetaUsageRow(row: UsageRow, setLine: String?, fit: UsageRowFit, onC
             .padding(vertical = 6.dp), // text never touches the dividers
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Wisp idea 10: the rank arrow sits under the rank it changed.
-        if (columns) Column(Modifier.width(with(density) { 26.sp.toDp() }), horizontalAlignment = Alignment.End) {
-            Text("${row.mon.rank}", style = t.body, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            arrow?.let { RankArrowText(it) }
-        }
         SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (columns) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(breakAfterHyphen(glueShortTail(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The name takes what the rank, types and share leave, and no more, so the types follow it.
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stackedRankText(row), style = t.numberDense, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    FitText(row.name, t.body, Modifier.weight(1f, fill = false).realName(row.name), fontWeight = FontWeight.SemiBold)
                     row.species.types.forEach { TypeIcon(it) }
                 }
-                if (setLine != null) Text(setLine, style = t.body, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // The name takes what the rank, types and share leave, and no more, so the types follow it.
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stackedRankText(row), style = t.numberDense, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                        FitText(row.name, t.body, Modifier.weight(1f, fill = false).realName(row.name), fontWeight = FontWeight.SemiBold)
-                        row.species.types.forEach { TypeIcon(it) }
-                    }
-                    if (stackedShareText(row) != null) PercentText(row.mon.usage)
-                }
-                if (setLine != null || row.mover != null || arrow != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    arrow?.let { RankArrowText(it) } // under the "#12" it changed
-                    setLine?.let { FitText(it, t.body, Modifier.weight(1f, fill = false), color = muted) }
-                    row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
-                }
+                if (stackedShareText(row) != null) PercentText(row.mon.usage)
             }
-        }
-        if (columns) {
-            if (fit.spark) TrendLine(row.mon.trend)
-            Column(Modifier.width(with(density) { 59.sp.toDp() }), horizontalAlignment = Alignment.End) {
-                if (!row.rankOnly) PercentText(row.mon.usage)
+            if (setLine != null || row.mover != null || arrow != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                arrow?.let { RankArrowText(it) } // under the "#12" it changed
+                setLine?.let { FitText(it, t.body, Modifier.weight(1f, fill = false), color = muted) }
                 row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
             }
-            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            PixelIcon(PixelIcons.chevronRight, null, Modifier.graphicsLayer { scaleX = if (rtl) -1f else 1f }, size = Dense.glyph, tint = muted)
         }
     }
 }

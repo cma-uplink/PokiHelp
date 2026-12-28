@@ -1,27 +1,23 @@
 package app.pokihelp.feature.tracker
 
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -48,12 +44,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -61,48 +59,53 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.meta.LocalMetaSource
-import app.pokihelp.feature.meta.loadWhenRanked
-import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.data.meta.BestUsagePair
-import kotlinx.coroutines.flow.flowOf
+import app.pokihelp.core.data.meta.LocalMetaSource
+import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.narrowPad
-import app.pokihelp.core.designsystem.mascot.MascotRow
-import app.pokihelp.core.designsystem.mascot.MascotScreen
-import app.pokihelp.core.designsystem.mascot.mascotRowFits
-import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.BittoImage
+import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.art.BittoImage
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.eyebrowNow
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.PixelTextField
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.eyebrowNow
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.mascotRowFits
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.battle.filledCount
 import app.pokihelp.feature.battle.leadCount
 import app.pokihelp.feature.battle.opponentChoices
@@ -110,20 +113,17 @@ import app.pokihelp.feature.battle.pickCount
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.SwitchRow
+import app.pokihelp.feature.meta.loadWhenRanked
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.feature.ranked.RANKED_READY
-import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.teamRoster
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.coroutines.flow.flowOf
 
 /** Gates the battle tracker (P6) and its entry points. PT4 sets it to true in its last commit. */
 const val TRACKER_READY = true
@@ -334,7 +334,7 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
     }
     PixelCard {
         SwitchRow("Best of 3", "What you see carries to the next game.", s.bestOf3, onChange = vm::onBestOf3)
-        if (s.bestOf3) PixelTextBox(s.setName, vm::onSetName, "Set name", "Set name (optional)")
+        if (s.bestOf3) PixelTextField(s.setName, vm::onSetName, "Set name (optional)")
     }
     val ready = vm.canStart(s)
     PixelButton("Start", { vm.onMessageShown(); vm.onStart() }, Modifier.fillMaxWidth(), enabled = ready)

@@ -29,7 +29,7 @@ const val OPTIONS_DIALOG_TAG = "optionsDialog"
 
 /**
  * Every option of one filter row in a pop-up in the middle of the screen (owner, 2026-12-26: pickers and choosers open centred, never
- * a bottom sheet): [title] (the row's label) and a close ×, then all [options] as small chips wrapping inside the tile (wrapping is
+ * a bottom sheet): [title] (the row's label) and a close ×, then all [options] as chips wrapping inside the tile (wrapping is
  * fine here, never in the row), then "Clear" (only with [onClear] while any is picked) and "Done". A tap picks at once, with the
  * row's own rules ([single]: one choice, a tap on the picked one clears it); the dialog stays open, so several can be picked. An
  * option whose [FilterOption.role] is a button (it opens a list of its own) closes the dialog first. Back or a tap outside closes it. [below]: a setting
@@ -49,13 +49,13 @@ fun ColumnScope.OptionsDialogBody(title: String, options: List<FilterOption>, si
     }
     FlowRow(
         Modifier.fillMaxWidth().then(if (single) Modifier.selectableGroup() else Modifier),
-        // No gap between lines: each chip's 48 dp touch area already leaves 16 dp between the 32 dp chips.
+        // No gap between lines: each chip's 48 dp touch area already leaves 8 dp between the 40 dp chips.
         horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
     ) {
         options.forEach { o ->
             val role = o.role ?: if (single) Role.RadioButton else Role.Checkbox
             val tap = if (role == Role.Button) ({ onDismiss(); o.onClick() }) else o.onClick
-            SmallFilterChip(o.label, o.selected, tap, enabled = o.enabled, leading = o.leading, role = role, spoken = o.spoken)
+            PixelFilterChip(o.label, o.selected, tap, enabled = o.enabled, leading = o.leading, role = role, spoken = o.spoken)
         }
     }
     below?.invoke()

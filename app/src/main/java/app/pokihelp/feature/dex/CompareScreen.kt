@@ -338,12 +338,12 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
                     Mark(d.winner == CompareSide.A)
                     Num(d.a, numW, d.winner == CompareSide.A, TextAlign.End)
                     Spacer(Modifier.width(Spacing.sm))
-                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max) // grows left
+                    StatBar(d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max) // grows left
                     Text(
                         d.stat?.short ?: "Total", Modifier.width(labelW), style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
-                    StatBar(d.b, d.b, Modifier.weight(1f), max = max)
+                    StatBar(d.b, Modifier.weight(1f), max = max)
                     Spacer(Modifier.width(Spacing.sm))
                     Num(d.b, numW, d.winner == CompareSide.B, TextAlign.Start)
                     Mark(d.winner == CompareSide.B)

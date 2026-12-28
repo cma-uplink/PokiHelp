@@ -1,32 +1,5 @@
 package app.pokihelp.feature.home
 
-import app.pokihelp.core.designsystem.components.StatusMark
-import app.pokihelp.core.designsystem.tourSpot
-import app.pokihelp.core.designsystem.TourSpot
-import app.pokihelp.core.designsystem.components.peekOnRow
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.AppIdentity
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.LocalContentColor
-import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
-import app.pokihelp.core.data.meta.ordinal
-import app.pokihelp.core.data.meta.sourceLabel
-import app.pokihelp.core.designsystem.KoBand
-import app.pokihelp.core.designsystem.scales
-import app.pokihelp.core.designsystem.components.CardKind
-import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.PixelButtonSize
-import app.pokihelp.core.designsystem.components.PixelIconButton
-import app.pokihelp.core.designsystem.components.TypeChip
-import app.pokihelp.feature.meta.UsageRow
-import app.pokihelp.feature.meta.copySpoken
-import app.pokihelp.feature.meta.recordText
-import app.pokihelp.feature.meta.dateText
-import app.pokihelp.feature.meta.teamSpecies
-import app.pokihelp.feature.meta.teamSpoken
-import app.pokihelp.feature.pro.TrendWord
-import app.pokihelp.core.designsystem.Sprites
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -37,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -50,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,9 +37,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -77,73 +53,95 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
+import app.pokihelp.core.data.meta.ordinal
+import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.data.update.whatsNew
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.KoBand
+import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.LocalProMode
-import app.pokihelp.core.designsystem.components.AppIcon
-import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.AppIcon
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.GradeSize
+import app.pokihelp.core.designsystem.components.GradeTile
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TeamMember
+import app.pokihelp.core.designsystem.components.ToolTileSmall
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.firstFitting
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.rememberReducedMotion
-import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.core.designsystem.components.StatusGlyphs
-import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
-import app.pokihelp.feature.ranked.headerText
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.feature.teams.brainui.GradeView
-import app.pokihelp.feature.teams.brainui.countingGrade
-import app.pokihelp.feature.teams.brainui.gradeScore
-import app.pokihelp.core.designsystem.AppFont
 import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.MascotRow
 import app.pokihelp.core.designsystem.mascot.MascotState
-import androidx.compose.ui.text.font.FontSynthesis
-import androidx.compose.ui.unit.sp
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.scales
+import app.pokihelp.core.designsystem.tourSpot
+import app.pokihelp.feature.meta.UsageRow
+import app.pokihelp.feature.meta.copySpoken
+import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.meta.recordText
+import app.pokihelp.feature.meta.teamSpecies
+import app.pokihelp.feature.meta.teamSpoken
+import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.feature.pro.TrendWord
+import app.pokihelp.feature.ranked.headerText
+import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.SampleTag
+import app.pokihelp.feature.teams.brainui.countingGrade
+import app.pokihelp.feature.teams.brainui.gradeScore
 import app.pokihelp.ui.Routes
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
-import app.pokihelp.core.designsystem.components.appIconVector
-import app.pokihelp.core.designsystem.AppIconSize
+import kotlinx.coroutines.launch
 
 internal fun UpdateState.shownRelease(): AppRelease? = (this as? UpdateState.Available)?.release
 
@@ -178,9 +176,7 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, onOpenUpdate: () -> U
 const val UPDATE_HOW_TO = "It downloads here, then ${AppIdentity.APP_NAME} restarts on the new version. Your teams stay."
 
 /** The grade tile: the letter fills it (A5), the score sits beside it. */
-private val GRADE_TILE = 64.dp
-/** The letter's size inside [GRADE_TILE], in dp so a large font setting never pushes it out of the tile. */
-private val GRADE_LETTER = 44.dp
+private val GRADE_TILE = GradeSize.Large.side
 private val LINE = 48.dp
 
 /** What TalkBack reads for a team's card: "Team 2 of 4: Rain. Grade B, 68 of 100. Pelipper, ... Weak to Rock: 3 of 6." */
@@ -363,7 +359,7 @@ private fun YourTeamCard(
     val grade = countingGrade(glance?.grade) // the score beside the tile counts up (item 12)
     TeamPage(
         spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
-        tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it) } },
+        tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it.square, it.tone, GradeSize.Large) } },
         name = team.item.name, sub = teamSubline(team, glance?.copy(grade = grade)), pages = pages, pips = pips, members = team.item.members, band = band,
         score = grade?.let { homeScore(it, team) }, mascot = mascot,
         lines = {
@@ -377,7 +373,7 @@ private fun YourTeamCard(
                 }
                 else -> glance.attention.forEachIndexed { i, a ->
                     if (i > 0) PixelDivider()
-                    LinkLine(a.text, StatusGlyphs.watch, { onOpen(a.route) }, MaterialTheme.pokiColors.warning) // wave 3 item 7: amber "!", not the gold triangle
+                    LinkLine(a.text, Glyphs.watch.icon, { onOpen(a.route) }, MaterialTheme.pokiColors.warning) // wave 3 item 7: amber "!", not the gold triangle
                 }
             }
         },
@@ -400,25 +396,6 @@ private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAc
         }
     },
 ) { PixelButton("All teams", { onOpen(Routes.TEAMS) }, Modifier.weight(1f)) }
-
-/** The grade letter ("4/6" while the team isn't full) in the grade's colours, the pixel letter filling the tile (A5); the score sits beside it. */
-@Composable
-private fun GradeTile(view: GradeView) {
-    val c = MaterialTheme.colorScheme
-    val x = MaterialTheme.pokiColors
-    val t = MaterialTheme.pokiType
-    val (bg, ink) = when (view.tone) {
-        StatusTone.GOOD -> x.successContainer to x.onSuccessContainer
-        StatusTone.WARN -> x.warningContainer to x.onWarningContainer
-        StatusTone.BAD -> c.errorContainer to c.onErrorContainer
-        StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
-    }
-    val letterSp = with(LocalDensity.current) { GRADE_LETTER.toSp() }
-    val letter = TextStyle(fontFamily = AppFont.Pixel, fontSize = letterSp, lineHeight = letterSp, fontSynthesis = FontSynthesis.None)
-    Box(Modifier.size(GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg, borderColor = c.outline), contentAlignment = Alignment.Center) {
-        Text(view.square, style = if (view.square.length == 1) letter else t.label, color = ink, maxLines = 1, softWrap = false)
-    }
-}
 
 /** No team yet: what one gives you, and the three ways to get it. */
 @Composable
@@ -480,7 +457,7 @@ val HOME_TOOLS: List<HomeTool> = listOf(
 )
 /** Gap between tiles. */
 internal const val TOOL_GAP_DP = 8f
-/** A tile's padding on each side of its label; the 24dp icon above is narrower than every label. */
+/** A tile's padding on each side of its label; the 18dp icon above is narrower than every label. */
 internal const val TOOL_PAD_DP = 4f
 
 /** A tile's width for a label [labelDp] wide. */
@@ -504,8 +481,7 @@ internal fun homeToolColumns(labelDps: List<Float>, rowDp: Float): Int {
 @Composable
 fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: List<HomeTool> = HOME_TOOLS) = Column(modifier.fillMaxWidth()) {
     LinkHeader("Tools", IconMeaning.AllTools, "Open all tools", { onOpen(Routes.PRO) }, caption = "All tools")
-    val label = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
-    Layout({ tools.forEach { ToolTile(it, label) { onOpen(it.route) } } }, Modifier.fillMaxWidth()) { measurables, constraints ->
+    Layout({ tools.forEach { ToolTileSmall(it.icon, it.label, it.spoken, { onOpen(it.route) }) } }, Modifier.fillMaxWidth()) { measurables, constraints ->
         val gap = TOOL_GAP_DP.dp.roundToPx()
         val avail = constraints.maxWidth
         val labels = measurables.map { (it.maxIntrinsicWidth(Constraints.Infinity) - 2 * TOOL_PAD_DP.dp.roundToPx()).toDp().value }
@@ -526,26 +502,12 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
     }
 }
 
-@Composable
-private fun ToolTile(tool: HomeTool, label: TextStyle, onClick: () -> Unit) = PixelSurface(
-    Modifier.semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4,
-    color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onClick,
-) {
-    Column(
-        Modifier.align(Alignment.Center).padding(horizontal = TOOL_PAD_DP.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        AppIcon(tool.icon, null, size = AppIconSize.tile)
-        Text(tool.label, Modifier.clearAndSetSemantics {}, style = label, maxLines = 1, softWrap = false)
-    }
-}
-
 /**
  * A section's heading that also opens its screen; 48dp, whose air is the gap above and below. [caption] sits before the chevron
  * on one line, at most 60% of the row so the heading keeps its room, and ends in an ellipsis.
  */
 @Composable
-fun LinkHeader(text: String, icon: IconMeaning, openLabel: String, onOpen: () -> Unit, caption: String? = null) = SectionHeader(
+fun LinkHeader(text: String, icon: IconMeaning, openLabel: String, onOpen: () -> Unit, caption: String? = null) = SectionLabel(
     text, Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {

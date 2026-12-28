@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.art.TypeIcons.any
 import app.pokihelp.core.designsystem.art.TypeIcons.line
 import app.pokihelp.core.designsystem.art.TypeIcons.oval
@@ -329,7 +329,7 @@ object FieldIcons {
  * glyphs: untinted, never filtered. Decorative unless [contentDescription] is set; keep the condition's word beside it.
  */
 @Composable
-fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = Dense.glyphButton, contentDescription: String? = null) {
+fun FieldIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null) {
     val density = LocalDensity.current
     val side = with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }
     Box(

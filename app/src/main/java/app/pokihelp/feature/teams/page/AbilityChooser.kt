@@ -3,12 +3,8 @@ package app.pokihelp.feature.teams.page
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.ui.tooling.preview.Preview
-import app.pokihelp.core.designsystem.components.PickerDialog
-import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -26,22 +22,24 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Ability
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.components.PinnedChoice
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.longPressAction
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.teams.NotInChampionsNote
@@ -126,23 +124,14 @@ private fun ChipsOrSelect(allowed: Boolean, chips: @Composable () -> Unit, selec
 @Composable
 private fun RecommendedStar() = PixelIcon(PixelIcons.star, "Recommended", size = 16.dp, tint = LocalContentColor.current)
 
-/** The chosen ability as one 48 dp select row ("Rough Skin ▾") that opens the sheet; "Choose an ability" when none is. */
+/** The chosen ability as one select row ("Rough Skin ▾") that opens the sheet; "Choose an ability" when none is. */
 @Composable
 private fun AbilitySelectRow(chosen: Ability?, a: Boolean, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    PixelSurface(
-        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).semantics { contentDescription = "Ability: ${chosen?.name ?: "none"}. Choose ability" },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp, onClick = onClick,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics {},
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (a) RecommendedStar()
-            FitText(chosen?.name ?: "Choose an ability", MaterialTheme.pokiType.body, Modifier.weight(1f), color = if (chosen != null) c.onSurface else c.onSurfaceVariant)
-            PixelIcon(PixelIcons.chevronDown, null)
-        }
-    }
+    SelectRow(
+        "Ability", chosen?.name ?: "Choose an ability", onClick,
+        Modifier.clearAndSetSemantics { contentDescription = "Ability: ${chosen?.name ?: "none"}. Choose ability"; role = Role.Button; onClick { onClick(); true } },
+        labelShown = false, empty = chosen == null, leading = if (a) ({ RecommendedStar() }) else null,
+    )
 }
 
 /**

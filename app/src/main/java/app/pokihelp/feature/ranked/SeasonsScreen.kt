@@ -1,14 +1,5 @@
 package app.pokihelp.feature.ranked
 
-import app.pokihelp.core.designsystem.components.showResult
-import app.pokihelp.core.designsystem.ResultKind
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.feature.teams.share.ShareIcons
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
@@ -16,13 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.listSaver
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import app.pokihelp.core.data.GameJson
-import app.pokihelp.feature.teams.StartFreshButton
-import kotlinx.coroutines.delay
-import kotlinx.serialization.Serializable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -30,10 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -42,17 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
-import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.components.CardKind
-import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.feature.home.seasonGoalParts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,52 +33,77 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.pro.MatchRecord
-import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
+import app.pokihelp.core.designsystem.components.PixelTextField
 import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.calc.SwitchRow
+import app.pokihelp.feature.home.seasonGoalParts
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.core.designsystem.components.SheetAction
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.feature.teams.StartFreshButton
+import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.ui.LocalAppContainer
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 
 private val SeasonHelp = HelpTopic(
     "Season goals",
@@ -380,8 +378,8 @@ private fun NumberSheet(title: String, label: String, placeholder: String, range
     var text by rememberSaveable { mutableStateOf("") }
     val v = text.toIntOrNull()?.takeIf { it in range }
     SheetBody(title) {
-        PixelTextBox(text, { text = it.filter(Char::isDigit).take(5) }, label, placeholder, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-        if (text.isNotEmpty() && v == null) Text("Enter ${range.first} to ${String.format(java.util.Locale.US, "%,d", range.last)}.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.error)
+        PixelTextField(text, { text = it.filter(Char::isDigit).take(5) }, label, placeholder, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            error = if (text.isNotEmpty() && v == null) "Enter ${range.first} to ${String.format(java.util.Locale.US, "%,d", range.last)}." else null)
         PixelButton("Save", { v?.let(onSave) }, Modifier.fillMaxWidth(), enabled = v != null, icon = PixelIcons.check)
     }
 }
@@ -391,7 +389,7 @@ private fun NumberSheet(title: String, label: String, placeholder: String, range
 private fun TextSheet(title: String, label: String, onSave: (String) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
     var text by rememberSaveable { mutableStateOf("") }
     SheetBody(title) {
-        PixelTextBox(text, { text = it.take(RANK_TEXT_MAX) }, label, label)
+        PixelTextField(text, { text = it.take(RANK_TEXT_MAX) }, label)
         PixelButton("Save", { onSave(text.trim()) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank(), icon = PixelIcons.check)
     }
 }
@@ -410,7 +408,7 @@ private fun SeasonEditSheet(initial: Season, isNew: Boolean, onSave: (name: Stri
         DatePickerDialog(context, { _, y, m, dd -> set(LocalDate.of(y, m + 1, dd).toString()) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
     }
     SheetBody(if (isNew) "New season" else "Edit season") {
-        PixelTextBox(name, { name = it.take(SEASON_NAME_MAX) }, "Season name", "Season name")
+        PixelTextField(name, { name = it.take(SEASON_NAME_MAX) }, "Season name")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
             Text("Starts", style = MaterialTheme.pokiType.body)
             PixelButton(dateText(LocalDate.parse(start), today), { pick(start) { start = it } }, style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, spokenText = "Starts ${dateText(LocalDate.parse(start), today)}. Change")

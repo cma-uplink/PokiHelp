@@ -1,14 +1,10 @@
 package app.pokihelp.feature.collection
 
-import app.pokihelp.core.designsystem.components.SkeletonCard
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,19 +29,25 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.Ability
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.MoveRow
-import app.pokihelp.core.designsystem.components.ReorderColumn
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import androidx.compose.foundation.layout.Spacer
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.PixelTextField
+import app.pokihelp.core.designsystem.components.ReorderColumn
+import app.pokihelp.core.designsystem.components.SelectRow
+import app.pokihelp.core.designsystem.components.SkeletonCard
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -54,32 +56,30 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.battleAbility
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.teams.ItemField
 import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.NatureField
-import app.pokihelp.feature.teams.legalSp
-import app.pokihelp.feature.teams.page.AbilityChooser
-import app.pokihelp.feature.teams.page.SetNatureSheet
-import app.pokihelp.feature.teams.page.natureEffect
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.feature.teams.PickerField
-import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.abilityIds
-import app.pokihelp.feature.teams.learnableMoves
-import app.pokihelp.feature.teams.megaTypesByItem
-import app.pokihelp.feature.teams.itemsForSlot
-import app.pokihelp.feature.teams.ownStones
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.itemsForSlot
+import app.pokihelp.feature.teams.learnableMoves
+import app.pokihelp.feature.teams.legalSp
+import app.pokihelp.feature.teams.megaTypesByItem
 import app.pokihelp.feature.teams.mostUsedFor
-import app.pokihelp.feature.teams.slotStats
+import app.pokihelp.feature.teams.ownStones
+import app.pokihelp.feature.teams.page.AbilityChooser
 import app.pokihelp.feature.teams.page.MovePickContext
 import app.pokihelp.feature.teams.page.SetMoveSheet
+import app.pokihelp.feature.teams.page.SetNatureSheet
+import app.pokihelp.feature.teams.page.natureEffect
 import app.pokihelp.feature.teams.page.pickerUsage
-import app.pokihelp.feature.meta.rememberBestUsage
-import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.core.domain.brain.battleAbility
-import kotlinx.coroutines.flow.map
+import app.pokihelp.feature.teams.slotStats
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.flow.map
 
 private enum class BuildSheet { ITEM, NATURE, MOVE }
 
@@ -135,7 +135,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
                     TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                 }
             }
-            PixelTextBox(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")
+            PixelTextField(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")
             Text("Shown as \"${buildName(state.build, state.index)}\". Up to $BUILD_LABEL_MAX characters.", style = t.body, color = muted)
             PixelText("Ability", style = MaterialTheme.pokiType.body, color = muted) // form label: Inter (F3)
             // The team editor's ability chooser: chips with the chosen one's effect under them (a select row when they don't fit).
@@ -149,7 +149,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
                 Text("${slot.sp.total} of ${data.rules.maxSpTotal} SP", style = t.numberDense)
             }
             // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
-            Column { Stat.entries.forEach { stat -> SpSlider(stat.short, slot.sp[stat], { vm.onSp(stat, it) }, max = data.rules.maxSpPerStat, height = 40.dp) } }
+            Column { Stat.entries.forEach { stat -> SpSlider(stat.short, slot.sp[stat], { vm.onSp(stat, it) }, max = data.rules.maxSpPerStat) } }
         }
         PixelCard {
             PixelText("Moves")
@@ -164,7 +164,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
                 val m = data.movesById[id] ?: return@ReorderColumn
                 MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, rowModifier, onClick = { moveIndex = i; sheet = BuildSheet.MOVE }, iconTips = false)
             }
-            slot.moves.indices.filter { it !in chosen }.forEach { i -> PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = BuildSheet.MOVE }) }
+            slot.moves.indices.filter { it !in chosen }.forEach { i -> SelectRow("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = BuildSheet.MOVE }, empty = true) }
         }
     }
     when (sheet) {

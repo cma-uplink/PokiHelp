@@ -59,6 +59,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.CoroutineScope
@@ -149,7 +150,7 @@ fun PickerDialogLayout(
     val windowHeight = maxHeight
     val latestClose by rememberUpdatedState(onClose)
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = pickerScrimAlpha(progress()) }.background(c.scrim.copy(alpha = 0.55f))
+        Modifier.fillMaxSize().graphicsLayer { alpha = pickerScrimAlpha(progress()) }.background(MaterialTheme.pokiColors.scrim)
             .pointerInput(Unit) { detectTapGestures { latestClose() } }
             // TalkBack closes with the × or Back; the scrim is not a second "Close" in its list.
             .clearAndSetSemantics { testTag = PICKER_SCRIM_TAG },
@@ -176,7 +177,7 @@ fun PickerDialogLayout(
 /** The card's header: the title in the `title` style ([titleLines] at most), the [actions], and the bare close × in the ink. 48 dp tall. */
 @Composable
 private fun PickerDialogHeader(title: String, onClose: () -> Unit, actions: (@Composable RowScope.() -> Unit)?, titleLines: Int) = Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
     actions?.invoke(this)

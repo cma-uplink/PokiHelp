@@ -1,101 +1,101 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.text.font.FontWeight
-import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
-import androidx.compose.runtime.produceState
-import app.pokihelp.core.domain.brain.DefaultTeamBrain
-import app.pokihelp.core.domain.brain.GamePlan
-import app.pokihelp.core.domain.brain.gamePlan
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import app.pokihelp.feature.teams.teamLabel
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import app.pokihelp.core.designsystem.components.PixelProgressBar
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.HelpButton
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
-import app.pokihelp.feature.ranked.OneLineText
-import androidx.compose.foundation.layout.Box
-import app.pokihelp.core.designsystem.components.PixelButtonSize
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.meta.sourceLabel
-import app.pokihelp.feature.meta.dateText
-import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.components.statusIcon
+import app.pokihelp.core.designsystem.components.statusInk
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.CheckKind
-import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.statusIcon
-import app.pokihelp.feature.teams.brainui.ExpandHeader
-import app.pokihelp.feature.teams.brainui.StatusGlyph
-import app.pokihelp.feature.teams.brainui.toneInk
-import androidx.compose.ui.text.style.TextOverflow
-import app.pokihelp.feature.teams.TeamEditorActions
-import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.GamePlan
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.domain.brain.gamePlan
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.TeamEditorActions
+import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.BrainMessage
-import app.pokihelp.feature.teams.brainui.ReasonLine
-import app.pokihelp.feature.teams.megaInfo
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
+import app.pokihelp.feature.teams.brainui.ExpandHeader
 import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
+import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
-import app.pokihelp.feature.teams.brainui.rememberEditorBrain
-import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.feature.teams.brainui.rememberEditorBrain
+import app.pokihelp.feature.teams.megaInfo
+import app.pokihelp.feature.teams.teamLabel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /**
  * The grade, what the other tabs found, what the team brings and what is left to do. A headline opens its tab ([onTab]); a line
@@ -382,7 +382,7 @@ private fun jobTone(job: Job): StatusTone = when (job.status) {
 private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val tone = jobTone(job)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val ink = toneInk(tone)
+    val ink = statusInk(tone)
     // Not a target (Find fixes is), so no minimum height: a one-line "Priority ... None" row is one line tall (owner rule, 2026-12-26).
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
@@ -407,7 +407,7 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(Modifier.padding(ver
         // Level with the title's line, so a one-line row ("Priority ... None") keeps its word beside its title.
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             // Wave 3 item 7: the status system's glyph (check, "!", triangle); a job that doesn't matter here has none.
-            StatusGlyph(tone)
+            StatusMark(tone)
             // A5: a done job is a green check and a muted "Covered", never green words that read like a button.
             Text(jobWord(job), style = MaterialTheme.pokiType.body, color = if (job.status == JobStatus.DONE || tone == StatusTone.NEUTRAL) muted else ink)
         }

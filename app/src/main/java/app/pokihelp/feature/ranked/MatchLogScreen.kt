@@ -1,20 +1,9 @@
 package app.pokihelp.feature.ranked
 
-import app.pokihelp.core.designsystem.components.showResult
-import app.pokihelp.core.designsystem.ResultKind
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.designsystem.rememberItemMotion
-import app.pokihelp.feature.teams.teamLabel
-import app.pokihelp.feature.teams.TeamChoiceRow
-import androidx.compose.ui.text.style.TextOverflow
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,9 +30,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,11 +41,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,62 +56,65 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchLogState
 import app.pokihelp.core.data.pro.MatchRecord
-import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.teamHash
-import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.components.appIconVector
-import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.BottomActionBar
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.BottomActionBar
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
-import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.PixelTextField
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.showResult
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberItemMotion
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.dex.previewDetailData
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.StartFreshButton
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.feature.teams.TeamChoiceRow
 import app.pokihelp.feature.teams.history.rememberTimeLabel
+import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.LocalAppContainer
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Gates the match log, match stats and season goals (P8) and their entry points. */
 const val RANKED_READY = true
@@ -529,12 +526,12 @@ fun MatchEditContent(
         }
         PixelDivider()
         Text("Optional. Kept on this phone and in backups you make.", style = t.body, color = c.onSurfaceVariant)
-        PixelTextBox(
+        PixelTextField(
             d.rating?.toString().orEmpty(), { v -> onChange(d.copy(rating = parseRating(v))) },
-            "Your rating after the battle", "Rating after the battle (optional)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            "Rating after the battle (optional)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        PixelTextBox(d.oppName, { onChange(d.copy(oppName = it.take(OPP_NAME_MAX))) }, "Opponent name", "Opponent name")
-        PixelTextBox(d.note, { onChange(d.copy(note = it.take(MATCH_NOTE_MAX))) }, "Note", "Note: what won or lost it", Modifier.heightIn(min = 96.dp), singleLine = false)
+        PixelTextField(d.oppName, { onChange(d.copy(oppName = it.take(OPP_NAME_MAX))) }, "Opponent name")
+        PixelTextField(d.note, { onChange(d.copy(note = it.take(MATCH_NOTE_MAX))) }, "Note", "Note: what won or lost it", singleLine = false)
     }
     BottomActionBar(Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height; onBarHeight(it.height) }) {
         PixelButton("Save", onSave, Modifier.weight(1f), icon = PixelIcons.check)

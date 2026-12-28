@@ -1,43 +1,31 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.calc.sideSpeed
-import app.pokihelp.feature.teams.page.judge
-import app.pokihelp.core.designsystem.Rhythm
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.semantics.stateDescription
-import app.pokihelp.core.designsystem.components.GuessTag
-import app.pokihelp.core.designsystem.components.MoveListHeader
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,9 +42,10 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -74,47 +63,62 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
-import app.pokihelp.feature.meta.loadWhenRanked
-import app.pokihelp.feature.meta.bestSourceText
-import app.pokihelp.core.data.meta.TOP_THREATS
-import app.pokihelp.core.data.meta.MetaRepository
-import app.pokihelp.core.data.meta.liveSpreadPaired
-import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
-import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
-import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.BestUsagePair
+import app.pokihelp.core.data.meta.MetaRepository
+import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.liveSpreadPaired
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.GuessTag
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.ItemTile
+import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.MoveListHeader
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SelectRow
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SURE_KO
 import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.calc.Side
@@ -122,38 +126,36 @@ import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.formatRange
+import app.pokihelp.feature.calc.sideSpeed
 import app.pokihelp.feature.calc.withSp
+import app.pokihelp.feature.meta.bestSourceText
+import app.pokihelp.feature.meta.loadWhenRanked
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.speed.Order
+import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
+import app.pokihelp.feature.teams.page.judge
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import app.pokihelp.core.designsystem.components.PixelSnackbarHost
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.SheetAction
 
 const val DEFAULT_BUILD_NOTE = "No usage data for this Pokémon, so it gets a hard-hitting build: a nature and 32 SP for its better " +
     "attacking stat, 32 Speed SP and its four strongest moves."
@@ -546,10 +548,10 @@ fun CounterContent(
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     if (natureAndSpShareRow(maxWidth.value, LocalDensity.current.fontScale)) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         NatureField(build.nature, { sheet = CounterSheet.NATURE }, Modifier.weight(1f))
-                        PickerField("Stat Points", spSummary(build.sp), { sheet = CounterSheet.SP }, Modifier.weight(1f))
+                        SelectRow("Stat Points", spSummary(build.sp), { sheet = CounterSheet.SP }, Modifier.weight(1f))
                     } else Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         NatureField(build.nature, { sheet = CounterSheet.NATURE })
-                        PickerField("Stat Points", spSummary(build.sp), { sheet = CounterSheet.SP })
+                        SelectRow("Stat Points", spSummary(build.sp), { sheet = CounterSheet.SP })
                     }
                 }
                 PixelText("Moves", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -557,7 +559,7 @@ fun CounterContent(
                 build.moves.forEachIndexed { i, id ->
                     val m = id?.let(data.movesById::get)
                     if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; sheet = CounterSheet.MOVE })
-                    else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = CounterSheet.MOVE })
+                    else SelectRow("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = CounterSheet.MOVE }, empty = true)
                 }
                 if (state.threatMoves == 0) NoteRow("Give it a damaging move to see what it does to your team.")
             }
@@ -730,7 +732,7 @@ private fun ColumnScope.AbilityRow(data: GameData, state: CounterUiState, build:
 @Composable
 private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String, List<String>>, onPick: (String) -> Unit) {
     if (state.items.isEmpty()) return
-    SectionHeader(if (state.sourceLabel == app.pokihelp.core.data.meta.SAMPLE_LABEL) "Sample items" else "Top items")
+    SectionLabel(if (state.sourceLabel == app.pokihelp.core.data.meta.SAMPLE_LABEL) "Sample items" else "Top items")
     state.items.forEach { (item, p) ->
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).pixelClickable(role = Role.Button) { onPick(item.id) }.padding(horizontal = 8.dp, vertical = 8.dp),

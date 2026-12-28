@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.domain.damage.Status
 import kotlin.math.PI
 import kotlin.math.abs
@@ -220,7 +220,7 @@ object StatusIcons {
  * Decorative unless [contentDescription] is set; pair it with [StatusIcons.word].
  */
 @Composable
-fun StatusIcon(status: Status, modifier: Modifier = Modifier, size: Dp = Dense.glyphButton, contentDescription: String? = null) {
+fun StatusIcon(status: Status, modifier: Modifier = Modifier, size: Dp = AppIconSize.tile, contentDescription: String? = null) {
     val art = StatusIcons.of(status)
     val density = LocalDensity.current
     val side = with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }

@@ -1,33 +1,17 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
-import app.pokihelp.core.designsystem.deltaText
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.deltaNumber
 import java.util.Locale
 import kotlin.math.abs
 
-/** A change in points ("▲ +5.8", "▼ −0.6"): success colour up, error colour down, muted when it rounds to nothing. The arrow is the signal, not the colour. */
+/** A change in points: the triangle and "+5.8" in good, "−0.6" in problem, "0.0" in soft ink when it rounds to nothing. The triangle is the signal, not the colour. */
 @Composable
-fun DeltaText(d: Double, modifier: Modifier = Modifier) {
-    val ext = MaterialTheme.pokiColors
-    val text = deltaText(d)
-    val color = when {
-        abs(d) < 0.05 -> MaterialTheme.colorScheme.onSurfaceVariant
-        d > 0 -> ext.success
-        else -> MaterialTheme.colorScheme.error
-    }
-    Text(
-        text, modifier.clearAndSetSemantics { contentDescription = deltaSpoken(d) }, style = MaterialTheme.pokiType.numberDense,
-        fontWeight = FontWeight.Medium, color = color, maxLines = 1, softWrap = false,
-    )
-}
+fun DeltaText(d: Double, modifier: Modifier = Modifier) =
+    ChangeNumber(deltaNumber(d), if (abs(d) < 0.05) null else d > 0, modifier.clearAndSetSemantics { contentDescription = deltaSpoken(d) })
 
 /** What TalkBack hears: "up 5.8 points", "down 0.6 points", "no change". */
 internal fun deltaSpoken(d: Double): String {

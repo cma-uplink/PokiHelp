@@ -5,337 +5,82 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.HpBarColors
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
-import app.pokihelp.core.designsystem.MoveCategoryColors
-import app.pokihelp.core.designsystem.PixelCornerShape
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.SlabDepth
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.pixelBorder
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.components.PixelCheckbox
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.ProvideSkeletonClock
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.rememberPixelPressed
-import app.pokihelp.core.designsystem.art.BittoImage
-import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.PedestalSize
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.art.SpriteSlotArt
-import app.pokihelp.core.designsystem.components.*
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
-/** Debug-only: `--ez dark true|false --ei page 0..7` (0 Tokens, 1 Chrome, 2 Art, 3 Controls, 4 Data, 5 Containers, 6 Sheet, 7 Calc+Trend); `--ez sheet true` opens the sheet on launch. */
+/**
+ * Debug builds only: every shared part of the design in all its states, light and dark. This file is in src/debug, and so is its
+ * manifest entry, so a release build has neither. Start it with
+ * `adb shell am start -n <package>/app.pokihelp.debug.DesignGalleryActivity --ez dark true --ei page 0..2`
+ * (0 parts of A9, 1 the small parts of the hand-off, 2 the shared states Z).
+ */
 class DesignGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val dark = intent.getBooleanExtra("dark", false)
-        val openOnLaunch = intent.getBooleanExtra("sheet", false)
-        val page = intent.getIntExtra("page", 0).coerceIn(0, 7).let { if (openOnLaunch) 6 else it }
+        val startDark = intent.getBooleanExtra("dark", false)
+        val startPage = intent.getIntExtra("page", 0).coerceIn(0, GALLERY_PAGES.lastIndex)
         setContent {
-            // Real screens get content color from Scaffold/Surface; the gallery has neither.
-            PokiHelpTheme(darkTheme = dark) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
-                Column(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                        .safeDrawingPadding().verticalScroll(rememberScrollState())
-                        .padding(Spacing.screen),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    when (page) {
-                        0 -> Tokens(); 1 -> Chrome(); 2 -> Art(); 3 -> Controls(); 4 -> Data(); 5 -> Containers()
-                        6 -> SheetPage(openOnLaunch)
-                        else -> CalcTrend()
+            var dark by rememberSaveable { mutableStateOf(startDark) }
+            var page by rememberSaveable { mutableIntStateOf(startPage) }
+            PokiHelpTheme(darkTheme = dark) { ProvideSkeletonClock { Gallery(page, { page = it }, dark) { dark = it } } }
+        }
+    }
+}
+
+private val GALLERY_PAGES = listOf("Parts" to A9_PARTS, "Small parts" to SMALL_PARTS, "States" to STATE_PARTS)
+
+@Composable
+private fun Gallery(page: Int, onPage: (Int) -> Unit, dark: Boolean, onDark: (Boolean) -> Unit) =
+    // Real screens get their content colour from the Scaffold; the gallery has none.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                PixelCheckbox(dark, onDark, label = "Dark")
+                SegmentedControl(GALLERY_PAGES.map { it.first }, page, onPage, Modifier.fillMaxWidth())
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                items(GALLERY_PAGES[page].second, key = { it.id }) { part ->
+                    Column(Modifier.padding(top = 16.dp)) {
+                        Text(part.title, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp).semantics { heading() }, style = MaterialTheme.pokiType.title)
+                        PixelDivider()
+                        PartBox(part)
                     }
                 }
-            } }
-        }
-    }
-}
-
-private fun Color.hex(): String {
-    val a = (alpha * 255f + 0.5f).toInt()
-    val rgb = "%06X".format(toArgb() and 0xFFFFFF)
-    return "#" + rgb + if (a < 255) "%02X".format(a) else ""
-}
-
-@Composable private fun H(text: String) = Text(text, style = MaterialTheme.pokiType.title, color = MaterialTheme.colorScheme.primary)
-
-@Composable private fun Label(text: String) = Text(text, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurface)
-
-@Composable
-private fun Swatch(name: String, c: Color) {
-    Column(Modifier.width(104.dp)) {
-        Box(Modifier.fillMaxWidth().height(36.dp).background(c).pixelBorder(color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c2))
-        Label(name); Label(c.hex())
-    }
-}
-
-@Composable
-private fun Swatches(items: List<Pair<String, Color>>) =
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { (n, c) -> Swatch(n, c) }
-    }
-
-@Composable
-private fun Tokens() {
-    val s = MaterialTheme.colorScheme
-    val x = MaterialTheme.pokiColors
-    H("Scheme")
-    Swatches(listOf(
-        "background" to s.background, "surface" to s.surface, "onSurface" to s.onSurface, "onSurfaceVar" to s.onSurfaceVariant,
-        "lowest" to s.surfaceContainerLowest, "low" to s.surfaceContainerLow, "container" to s.surfaceContainer,
-        "high" to s.surfaceContainerHigh, "highest" to s.surfaceContainerHighest,
-        "outline" to s.outline, "outlineVar" to s.outlineVariant, "scrim" to s.scrim,
-        "primary" to s.primary, "onPrimary" to s.onPrimary, "primaryCont" to s.primaryContainer, "onPrimaryCont" to s.onPrimaryContainer,
-        "secondary" to s.secondary, "onSecondary" to s.onSecondary, "secondaryCont" to s.secondaryContainer, "onSecondaryCont" to s.onSecondaryContainer,
-        "tertiary" to s.tertiary, "onTertiary" to s.onTertiary, "tertiaryCont" to s.tertiaryContainer, "onTertiaryCont" to s.onTertiaryContainer,
-        "error" to s.error, "onError" to s.onError, "errorCont" to s.errorContainer, "onErrorCont" to s.onErrorContainer,
-        "inverseSurface" to s.inverseSurface, "inverseOnSurf" to s.inverseOnSurface, "inversePrimary" to s.inversePrimary,
-    ))
-    H("Extended")
-    Swatches(listOf(
-        "success" to x.success, "onSuccess" to x.onSuccess, "successCont" to x.successContainer, "onSuccessCont" to x.onSuccessContainer,
-        "warning" to x.warning, "onWarning" to x.onWarning, "warningCont" to x.warningContainer, "onWarningCont" to x.onWarningContainer,
-        "shadow" to x.shadow, "cardShadow" to x.cardShadow, "bevelHi" to x.bevelHi, "bevelLo" to x.bevelLo,
-    ))
-    H("HP bar")
-    Swatches(listOf(
-        "track" to HpBarColors.Track, "hpLeft" to HpBarColors.HpLeft, "rollA" to HpBarColors.RollA,
-        "rollB" to HpBarColors.RollB, "ink" to HpBarColors.Ink,
-    ))
-    H("Types")
-    val types = listOf("normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying",
-        "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy")
-    val tc = LocalPokiTypeColors.current
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        types.forEach { t ->
-            val c = tc[t]
-            Column(Modifier.width(104.dp)) {
-                Box(
-                    Modifier.fillMaxWidth().height(24.dp).background(c.chip).pixelBorder(color = c.rim, shape = PixelShapes.c2),
-                    contentAlignment = Alignment.Center,
-                ) { Text(t, style = MaterialTheme.pokiType.caption, color = c.onChip) }
-                Label("chip " + c.chip.hex()); Label("on " + c.onChip.hex()); Label("rim " + c.rim.hex())
             }
         }
     }
-    H("Move category")
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf(
-            Triple("Physical", MoveCategoryColors.Physical, PixelIcons.physical),
-            Triple("Special", MoveCategoryColors.Special, PixelIcons.special),
-            Triple("Status", MoveCategoryColors.Status, PixelIcons.status),
-        ).forEach { (n, c, icon) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(40.dp).background(c).pixelBorder(color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c2), contentAlignment = Alignment.Center) {
-                    PixelImage(icon, 32.dp, n, tint = MoveCategoryColors.OnTile)
-                }
-                Label(n); Label(c.hex())
-            }
-        }
-    }
-    H("Type scale")
-    val t = MaterialTheme.pokiType
-    listOf<Triple<String, TextStyle, String>>(
-        Triple("label", t.label, "14"), Triple("eyebrow", t.eyebrow, "13"), Triple("title", t.title, "22 bold"),
-        Triple("headline", t.headline, "28 bold"), Triple("display", t.display, "40 bold"),
-        Triple("numberDense", t.numberDense, "14"), Triple("numberHero", t.numberHero, "24"),
-        Triple("cardTitle", t.cardTitle, "17"), Triple("bodyLarge", t.bodyLarge, "16"), Triple("body", t.body, "14"),
-        Triple("caption", t.caption, "12"),
-    ).forEach { (n, st, sz) -> Text("$n $sz  0123 Pikachu", style = st, color = MaterialTheme.colorScheme.onSurface) }
-    H("Spacing")
-    listOf("xs" to Spacing.xs, "sm" to Spacing.sm, "md" to Spacing.md, "lg" to Spacing.lg, "xl" to Spacing.xl).forEach { (n, d) ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(d, 16.dp).background(MaterialTheme.colorScheme.primary))
-            Spacer(Modifier.width(8.dp)); Label("$n ${d.value.toInt()}dp")
-        }
-    }
-}
 
+/** One part on the page colour, with the page's 16dp sides unless it draws edge to edge. */
 @Composable
-private fun Sample(name: String, shape: PixelCornerShape, w: Dp = 96.dp, h: Dp = 56.dp) {
-    val s = MaterialTheme.colorScheme
-    Column {
-        Box(
-            Modifier.padding(end = 4.dp, bottom = 4.dp).size(w, h).pixelSurface(shape, s.surfaceContainerLowest),
-            contentAlignment = Alignment.Center,
-        ) { Label(name) }
-    }
-}
-
-@Composable
-private fun PressBox(label: String, pressed: Boolean, enabled: Boolean = true) {
-    val s = MaterialTheme.colorScheme
-    Box(Modifier.padding(end = 6.dp, bottom = 6.dp)) {
-        Box(
-            Modifier.size(104.dp, 48.dp).pixelSurface(PixelShapes.c4, s.primaryContainer, pressed = pressed, enabled = enabled, depth = SlabDepth.Raised),
-            contentAlignment = Alignment.Center,
-        ) { Text(label, style = MaterialTheme.pokiType.label, color = s.onPrimaryContainer) }
-    }
-}
-
-@Composable
-private fun Chrome() {
-    H("Shapes")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Sample("c2", PixelShapes.c2); Sample("c4", PixelShapes.c4); Sample("c6", PixelShapes.c6)
-        Sample("c8", PixelShapes.c8); Sample("c8Top", PixelShapes.c8Top); Sample("c8Bottom", PixelShapes.c8Bottom)
-    }
-    H("Press")
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PressBox("Rest", false); PressBox("Pressed", true)
-    }
-    val src = remember { MutableInteractionSource() }
-    Box(Modifier.clickable(src, null) {}) { PressBox("Tap me", rememberPixelPressed(src)) }
-    H("Disabled")
-    PressBox("Disabled", false, enabled = false)
-    Label("6dp block bar: no shared helper, skipped")
-    H("Navigation: bar (compact) / rail (medium+)")
-    NavigationSamples()
-}
-
-@Composable
-private fun Art() {
-    val ink = MaterialTheme.colorScheme.onSurface
-    H("Icons 1x / 2x")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelIcons.all.forEach { (n, v) ->
-            Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    PixelImage(v, 16.dp, n, tint = ink); Spacer(Modifier.width(4.dp)); PixelImage(v, 32.dp, n, tint = ink)
-                }
-                Label(n)
-            }
-        }
-    }
-    H("Wardeko")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BittoPose.entries.forEach {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { BittoImage(it, 74.dp); Label(it.name) }
-        }
-    }
-    H("Silhouette + pedestals")
-    val bg = MaterialTheme.colorScheme.background
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-        PixelImage(SpriteSlotArt.silhouette, 72.dp, "silhouette", tint = ink.copy(alpha = 0.45f))
-        PedestalSize.entries.forEach {
-            PixelImage(SpriteSlotArt.pedestal(it, Color(0xFF4C8DFF), Color(0xFF2F5FB8), bg), (it.width * 2).dp, it.name)
-        }
-    }
-}
-
-@Composable private fun Sample() = Label("Sample data")
-
-@Composable
-private fun Controls() {
-    H("Slab depth"); SlabSamples()
-    H("Buttons"); PixelButtonSamples()
-    H("Filter chips"); PixelFilterChipSamples()
-    H("Segmented"); SegmentedSamples()
-    H("Tabs"); PixelTabRowSamples()
-    H("Search"); PixelSearchBarSamples()
-    H("Type chips"); TypeChipSamples()
-    H("Cards")
-    SectionCard("Section card") { Label("Body text inside a section card.") }
-    PixelCardSamples()
-}
-
-@Composable
-private fun SlabSamples() {
-    val s = MaterialTheme.colorScheme
-    val card = MaterialTheme.pokiColors.raisedFill
-    @Composable fun Slab(label: String, fill: Color, depth: SlabDepth, mod: Modifier = Modifier, pressed: Boolean = false, ink: Color = s.onSurface) =
-        Box(
-            Modifier.padding(end = 12.dp).size(120.dp, 56.dp).then(mod).pixelSurface(PixelShapes.c4, fill = fill, depth = depth, pressed = pressed),
-            contentAlignment = Alignment.Center,
-        ) { Text(label, style = MaterialTheme.pokiType.label, color = ink) }
-    Row { Slab("None", card, SlabDepth.None); Slab("Raised", card, SlabDepth.Raised) }
-    Spacer(Modifier.height(12.dp))
-    Row { Slab("Gold", s.primaryContainer, SlabDepth.Raised, ink = s.onPrimaryContainer) }
-    Spacer(Modifier.height(12.dp))
-    val src = remember { MutableInteractionSource() }
-    val p = rememberPixelPressed(src)
-    Slab("Press me", card, SlabDepth.Raised, Modifier.clickable(src, indication = null) {}, p)
-    Spacer(Modifier.height(12.dp))
-}
-
-@Composable
-private fun Data() {
-    Sample()
-    H("Stat bars"); StatBarSamples()
-    H("Usage bars"); UsageBarSamples()
-    H("SP slider"); SpSliderSamples()
-    H("Weaknesses"); WeaknessSamples()
-    H("KO verdicts"); BadgeSamples()
-    H("Threat matrix"); ThreatCellSamples()
-}
-
-@Composable
-private fun CalcTrend() {
-    Sample()
-    H("Calc result"); CalcResultSamples()
-    H("Trend chart"); TrendChartSamples()
-}
-
-@Composable
-private fun Containers() {
-    Sample()
-    H("Sprite slots"); SpriteSlotSamples()
-    H("Pokemon rows"); PokemonRowSamples()
-    H("Move rows"); MoveRowSamples()
-    H("Divider"); PixelDivider(Modifier.fillMaxWidth())
-    H("Team card"); TeamCardSamples()
-    H("Skeleton"); SkeletonSamples()
-    H("Empty state"); EmptyStateSamples()
-    H("Snackbar"); SnackbarSamples()
-}
-
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun SheetPage(openOnLaunch: Boolean) {
-    var open by remember { mutableStateOf(openOnLaunch) }
-    H("Bottom sheet")
-    PixelButton("Open sheet", onClick = { open = true })
-    BottomSheetSamples()
-    if (open) PixelBottomSheet(onDismissRequest = { open = false }) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Rough Skin", style = MaterialTheme.pokiType.title)
-            Text("Attackers that make contact lose 1/8 of their max HP.", style = MaterialTheme.pokiType.body)
-        }
-    }
-}
+fun PartBox(part: GalleryPart, modifier: Modifier = Modifier) = Box(
+    modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).then(if (part.bleed) Modifier else Modifier.padding(16.dp)), contentAlignment = Alignment.TopStart,
+) { part.content() }

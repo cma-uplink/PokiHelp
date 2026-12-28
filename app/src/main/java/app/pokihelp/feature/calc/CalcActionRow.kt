@@ -28,7 +28,6 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.buttonColors
-import app.pokihelp.core.designsystem.components.buttonIconSize
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -59,10 +58,10 @@ internal fun CalcActionRow(state: CalcUiState, actions: CalcActions, saved: List
             onClick = actions::onCompare, tileHeight = LocalDenseTokens.current.buttonTile,
         ) {
             Row(
-                Modifier.align(Alignment.Center).padding(horizontal = 14.dp, vertical = 4.dp),
+                Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                PixelIcon(icon, null, size = buttonIconSize(icon))
+                PixelIcon(icon, null, size = Dense.glyph)
                 PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = Int.MAX_VALUE)
             }
         }

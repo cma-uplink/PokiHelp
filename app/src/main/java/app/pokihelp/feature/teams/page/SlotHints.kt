@@ -1,6 +1,5 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.designsystem.Feedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,10 +24,16 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.SpreadFrom
 import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.setsWithFallback
+import app.pokihelp.core.data.meta.spreadSources
 import app.pokihelp.core.data.meta.threatSets
-import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
@@ -46,12 +51,7 @@ import app.pokihelp.feature.calc.bulkToSurvive
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.koWithin
 import app.pokihelp.feature.meta.rememberSpeedUsage
-import app.pokihelp.core.data.meta.setsWithFallback
-import app.pokihelp.core.data.meta.BestUsage
-import app.pokihelp.core.data.meta.SpreadFrom
-import app.pokihelp.core.data.meta.spreadSources
 import app.pokihelp.feature.ranked.OneLineText
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.memberSide
@@ -235,7 +235,7 @@ private val HINT_GAP = 6.dp
 @Composable
 private fun HintRow(tone: StatusTone, text: String, trailing: @Composable () -> Unit = {}) =
     Row(Modifier.fillMaxWidth().heightIn(min = 28.dp), horizontalArrangement = Arrangement.spacedBy(HINT_GAP), verticalAlignment = Alignment.CenterVertically) {
-        StatusGlyph(tone, keepSpace = true)
+        StatusMark(tone, keepSpace = true)
         OneLineText(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         trailing()
     }

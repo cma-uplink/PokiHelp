@@ -286,7 +286,7 @@ internal fun detailSideInsets(): WindowInsets = WindowInsets.safeDrawing.only(Wi
 // PixelTabRow, not the stock row: its indicator is square and its scroll honours reduced motion.
 @Composable
 internal fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) =
-    PixelTabRow(DetailTab.entries.map { it.label }, selected.ordinal, { onSelect(DetailTab.entries[it]) }, scrollable = false)
+    PixelTabRow(DetailTab.entries.map { it.label }, selected.ordinal, { onSelect(DetailTab.entries[it]) })
 
 @Composable
 private fun PreviewDetail(dark: Boolean, state: DetailUiState) = PokiHelpTheme(darkTheme = dark) {

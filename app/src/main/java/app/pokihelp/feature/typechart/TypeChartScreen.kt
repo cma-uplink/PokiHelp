@@ -1,9 +1,5 @@
 package app.pokihelp.feature.typechart
 
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.components.groupsShowSymbols
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,13 +11,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -43,54 +39,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.TypeChip
-import app.pokihelp.core.designsystem.art.TypeIcon
-import app.pokihelp.core.designsystem.components.CheckBadge
-import app.pokihelp.core.designsystem.pixelBorder
-import app.pokihelp.core.designsystem.selection
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.em
-import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.TypeChipFlow
+import app.pokihelp.core.designsystem.components.TypePickTile
+import app.pokihelp.core.designsystem.components.groupsShowSymbols
+import app.pokihelp.core.designsystem.components.typeTileColumns
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.multiplier
@@ -108,8 +99,6 @@ val TypeChartHelp = HelpTopic(
 /** The pinned readout is at least one line, so a trace rarely moves the rows and landscape keeps room for the matrix. */
 private val READOUT_H = 40.dp
 private val LINE = 1.dp
-private val TILE_H = 48.dp
-private val TILE_PAD = 6.dp
 private val GRID_GAP = 4.dp
 /** A result row's badge (44dp, a little more for "×½") and gap, beside its chips. */
 private val RESULT_INSET = 60.dp
@@ -170,7 +159,7 @@ fun TypeChartContent(
         }
         item(key = "matrix-title") {
             Column(Modifier.padding(top = Rhythm.section)) {
-                SectionHeader("Full chart")
+                SectionLabel("Full chart")
                 Text(
                     "Rows attack, columns defend. Tap a cell, row or column to trace it.",
                     style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -184,67 +173,22 @@ fun TypeChartContent(
     }
 }
 
-/** The quick-lookup picker: type tiles in as many columns as the widest name allows. Picked tiles are full colour, pressed in, with a check. */
+/** The quick-lookup picker: type tiles, six in a row. Picked tiles are ink with the notch. */
 @Composable
 private fun TypeGrid(picked: List<String>, attackingMode: Boolean, onPick: (String) -> Unit, modifier: Modifier) {
-    val style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium, letterSpacing = (-0.02).em)
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val widest = remember(style, density) { ALL_TYPES.maxOf { measurer.measure(it, style, softWrap = false).size.width } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(
             if (attackingMode) "Pick the attacking type" else "Pick up to 2 defending types",
             style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val layout = typePickerLayout(maxWidth.value, with(density) { widest.toDp() }.value, GRID_GAP.value)
-            val cols = layout.columns
-            Column(verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
-                ALL_TYPES.chunked(cols).forEach { chunk ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GRID_GAP)) {
-                        chunk.forEach { t -> TypeTile(t, t in picked, attackingMode, layout.stacked, style, Modifier.weight(1f)) { onPick(t) } }
-                        repeat(cols - chunk.size) { Spacer(Modifier.weight(1f)) }
-                    }
+        val cols = typeTileColumns()
+        Column(verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
+            ALL_TYPES.chunked(cols).forEach { chunk ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(GRID_GAP)) {
+                    chunk.forEach { t -> TypePickTile(t, t in picked, { onPick(t) }, Modifier.weight(1f), single = attackingMode) }
+                    repeat(cols - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun TypeTile(type: String, on: Boolean, single: Boolean, stacked: Boolean, style: TextStyle, modifier: Modifier, onClick: () -> Unit) {
-    val tc = LocalPokiTypeColors.current[type]
-    val ink = if (on) tc.onChip else tc.onTint
-    PixelSurface(
-        // Single pick (Attacking) reads as a radio button, multi pick as a checkbox.
-        if (single) modifier.semantics { selected = on } else modifier, shape = PixelShapes.c4, color = if (on) tc.chip else tc.tint, contentColor = ink,
-        border = MaterialTheme.colorScheme.outline,
-        shadow = 2.dp, pressed = on, onClick = onClick, role = if (single) Role.RadioButton else Role.Checkbox, tileHeight = TILE_H,
-        toggleState = if (single) null else ToggleableState(on), feedback = Feedback.Select,
-    ) {
-        val name: @Composable () -> Unit = {
-            // Shrinks to 80% in steps when the name overshoots, then ends in an ellipsis: never clipped.
-            var step by remember(type, style) { mutableIntStateOf(0) }
-            Text(
-                type, Modifier.semantics { contentDescription = type }, style = style.scaledBy(1f - 0.05f * step), color = ink, softWrap = false, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow && step < 4) step++ },
-            )
-        }
-        if (stacked) {
-            Column(Modifier.align(Alignment.Center).padding(horizontal = TILE_PAD), horizontalAlignment = Alignment.CenterHorizontally) {
-                TypeIcon(type, size = 16.dp)
-                name()
-            }
-        } else {
-            Row(Modifier.align(Alignment.Center).padding(horizontal = TILE_PAD), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                TypeIcon(type, size = 16.dp)
-                name()
-            }
-        }
-        if (on) {
-            // UI audit A1: the type keeps its own colour; the chosen tile gets the selection ink edge and check, never gold.
-            Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.selection.fill, shape = PixelShapes.c4))
-            CheckBadge()
         }
     }
 }

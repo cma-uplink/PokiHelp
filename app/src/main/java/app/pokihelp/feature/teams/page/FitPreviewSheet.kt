@@ -49,6 +49,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
@@ -66,7 +67,6 @@ import app.pokihelp.core.domain.brain.improveClash
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.ReasonLine
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -118,7 +118,7 @@ internal fun FitPreviewSheet(preview: FitPreview, data: GameData, title: String,
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 OneLineText(fitScoreLine(preview.before, after.first, preview.filled, preview.beforeGrade, after.second), Modifier.fillMaxWidth().semantics { heading() }, style = t.cardTitle.copy(fontFeatureSettings = "tnum"))
                 if (preview.fixes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    StatusGlyph(StatusTone.GOOD)
+                    StatusMark(StatusTone.GOOD)
                     OneLineText(preview.fixes.joinToString(" · "), Modifier.weight(1f), style = t.body)
                 }
             }

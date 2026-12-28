@@ -1,16 +1,5 @@
 package app.pokihelp.feature.tracker
 
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.Confidence
-import app.pokihelp.core.designsystem.confidenceOf
-import app.pokihelp.core.designsystem.components.CompactFilterRow
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.SmallChipIcon
-import app.pokihelp.core.designsystem.components.filterLabelWidth
-import app.pokihelp.core.designsystem.components.ConfidenceDots
-import app.pokihelp.core.designsystem.art.FieldIcon
-import app.pokihelp.core.designsystem.art.FieldIcons
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,43 +15,54 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.ConfidenceDots
+import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PixelTextField
+import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.filterLabelWidth
+import app.pokihelp.core.designsystem.confidenceOf
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.normalizeForSearch
-import app.pokihelp.core.domain.rankByName
 import app.pokihelp.core.domain.pro.abilityShares
 import app.pokihelp.core.domain.pro.itemShares
+import app.pokihelp.core.domain.rankByName
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.ranked.FULL_DROPS_OLDEST
-import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.abilityIds
-import androidx.compose.runtime.saveable.Saver
-import app.pokihelp.core.designsystem.components.FilterOption
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 /** Keeps a chosen Pokémon across rotation and a theme change. */
 internal val RefSaver: Saver<Ref?, Any> = Saver(save = { r -> r?.let { listOf(it.mine, it.index) } }, restore = { l -> (l as List<*>).let { Ref(it[0] as Boolean, it[1] as Int) } })
@@ -370,7 +370,7 @@ internal fun EndGameSheet(state: EndState, onSave: (MatchResult, String, Boolean
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             MatchResult.entries.forEach { r -> PixelFilterChip(r.label, result == r, { result = r }) }
         }
-        PixelTextBox(note, { note = it.take(500) }, "Note", "Note: what worked, what to change", singleLine = false)
+        PixelTextField(note, { note = it.take(500) }, "Note", "Note: what worked, what to change", singleLine = false)
         if (state is EndState.Failed) HonestyNote(state.message)
         if (state == EndState.ConfirmDrop) HonestyNote(FULL_DROPS_OLDEST)
         val confirm = state == EndState.ConfirmDrop
@@ -387,6 +387,6 @@ internal fun EndGameSheet(state: EndState, onSave: (MatchResult, String, Boolean
 internal fun PasteSheet(onUse: (String) -> Unit, onDismiss: () -> Unit) = LogSheetFrame("Paste their team", onDismiss) {
     var text by rememberSaveable { mutableStateOf("") }
     Text("Showdown text or an open team sheet. Items, abilities and moves it lists count as seen.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    PixelTextBox(text, { text = it.take(6000) }, "Their team text", "Garchomp @ Choice Scarf…", singleLine = false)
+    PixelTextField(text, { text = it.take(6000) }, "Their team text", "Garchomp @ Choice Scarf…", singleLine = false)
     PixelButton("Use text", { onUse(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank(), spokenText = "Use this text")
 }

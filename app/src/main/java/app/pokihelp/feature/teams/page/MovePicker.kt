@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.Feedback
@@ -70,6 +72,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.art.typeIconSide
 import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.MoveCategorySymbol
 import app.pokihelp.core.designsystem.components.MoveTypeTile
@@ -86,9 +89,10 @@ import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.components.SheetClearAction
-import app.pokihelp.core.designsystem.components.SmallFilterChip
-import app.pokihelp.core.designsystem.components.filterLabelWidth
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
 import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pixelClickable
@@ -101,16 +105,12 @@ import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.brain.AbilityEffects
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.calc.FitText
-import app.pokihelp.core.data.BlockKind
+import app.pokihelp.feature.dex.MoveSheet as FullMoveSheet
 import app.pokihelp.feature.settings.BlockTarget
 import app.pokihelp.feature.settings.DONT_SUGGEST
 import app.pokihelp.feature.settings.LocalDontSuggest
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.previewTeamData
 import kotlinx.coroutines.launch
-import app.pokihelp.feature.dex.MoveSheet as FullMoveSheet
-import app.pokihelp.core.designsystem.components.FilterOption
-import androidx.compose.runtime.setValue
 
 private val moveFiltersSaver = listSaver<MoveFilters, String>(
     save = { listOf(it.category.orEmpty(), it.target?.name.orEmpty(), it.types.joinToString(","), it.marks.joinToString(",") { m -> m.name }, it.tag?.name.orEmpty()) },
@@ -258,7 +258,7 @@ private fun MoveSortRow(count: Int, sorts: List<MoveSort>, sort: MoveSort, onSor
         FitText(moveCountText(count), MaterialTheme.pokiType.body, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LabelGroup(pixel = false) {
             Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                sorts.forEach { s -> SmallFilterChip(s.label, s == sort, { onSort(s) }, role = Role.RadioButton) }
+                sorts.forEach { s -> PixelFilterChip(s.label, s == sort, { onSort(s) }, role = Role.RadioButton) }
             }
         }
     }
@@ -359,7 +359,7 @@ private fun MoveOption(m: Move, ctx: MovePickContext, doubles: Boolean, onPick: 
                     }
                     when {
                         marks.inPlace != null -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            StatusGlyph(StatusTone.GOOD)
+                            StatusMark(StatusTone.GOOD)
                             Text("In move ${marks.inPlace + 1}", style = t.caption, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
                         }
                         marks.usage != null -> Text("${Math.round(marks.usage * 100)}%", style = t.numberDense, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)

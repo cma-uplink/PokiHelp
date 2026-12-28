@@ -1,11 +1,5 @@
 package app.pokihelp.feature.tracker
 
-import app.pokihelp.core.designsystem.components.SkeletonRows
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.components.ConfidenceDots
-import app.pokihelp.core.designsystem.Confidence
-import app.pokihelp.core.designsystem.confidenceOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,12 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,8 +37,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -60,10 +45,10 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.HpBarColors
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
@@ -72,31 +57,39 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.designsystem.art.TrackerIcons
-import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.ConfidenceDots
+import app.pokihelp.core.designsystem.components.DigitsBox
 import app.pokihelp.core.designsystem.components.HelpGlyph
+import app.pokihelp.core.designsystem.components.ItemTile
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelStepper
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SkeletonRows
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.StepButton
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.nameWords
-import app.pokihelp.core.designsystem.narrowPad
-import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.components.spTyped
+import app.pokihelp.core.designsystem.confidenceOf
 import app.pokihelp.core.designsystem.eyebrowNow
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.pro.abilityShares
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.teams.ItemTile
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.megaTeamForm
@@ -482,42 +475,28 @@ internal fun HpEntry(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(0.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (percent) HP_CHIPS.forEach { v -> PixelFilterChip("$v%", value == v, { onSet(v) }) }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            PixelIconButton(PixelIcons.minus, "$who HP down 1", { onStep(-1) })
+            StepButton(false, "$who HP down 1", { onStep(-1) })
             HpField(value, max, if (percent) "%" else "/ $max", who, onType, onLeave)
-            PixelIconButton(PixelIcons.plus, "$who HP up 1", { onStep(1) })
+            StepButton(true, "$who HP up 1", { onStep(1) })
         }
     }
 }
 
 @Composable
 private fun HpField(value: Int, max: Int, unit: String, who: String, onType: (Int?) -> Unit, onLeave: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val focus = LocalFocusManager.current
     var text by remember(value) { mutableStateOf(value.toString()) }
-    var focused by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        BasicTextField(
+        DigitsBox(
             text,
-            { t ->
-                val typed = t.filter(Char::isDigit).take(3)
-                val hp = typed.toIntOrNull()?.coerceAtMost(max)
+            { typed ->
+                val hp = spTyped(typed, max)
                 text = if (hp == max) "$max" else typed // never shows more than the max
                 onType(hp)
             },
-            Modifier.width(64.dp).heightIn(min = 48.dp).semantics { contentDescription = "$who HP, out of $max" }
-                .onFocusChanged {
-                    if (focused && !it.isFocused) {
-                        text = value.toString() // an emptied field shows the HP again
-                        onLeave()
-                    }
-                    focused = it.isFocused
-                }
-                .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill).padding(horizontal = 10.dp, vertical = 12.dp),
-            textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+            "$who HP, out of $max",
+            onFocus = { if (!it) { text = value.toString(); onLeave() } }, // an emptied field shows the HP again
         )
-        Text(unit, style = MaterialTheme.pokiType.numberDense, color = c.onSurfaceVariant)
+        Text(unit, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -537,11 +516,5 @@ private fun StatusAndStages(sp: Species, m: MonNow, ref: Ref, ability: String?, 
 
 /** "Speed stage", then - value +: the buttons are in the same place on every row. */
 @Composable
-private fun StageStepper(label: String, value: Int, who: String, onStep: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("$label stage", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
-        PixelIconButton(PixelIcons.minus, "$who $label stage down", { onStep(-1) }, enabled = value > -6)
-        Text(signed(value), Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.Center)
-        PixelIconButton(PixelIcons.plus, "$who $label stage up", { onStep(1) }, enabled = value < 6)
-    }
-}
+private fun StageStepper(label: String, value: Int, who: String, onStep: (Int) -> Unit) =
+    PixelStepper("$label stage", value, onStep, lowerSpoken = "$who $label stage down", raiseSpoken = "$who $label stage up")

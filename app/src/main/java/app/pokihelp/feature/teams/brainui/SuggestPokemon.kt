@@ -35,7 +35,7 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -81,7 +81,7 @@ private fun SuggestSheet(
             Load.Failed -> Column(pad) { BrainUnavailable() }
             is Load.Ready -> LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = 24.dp)) {
                 val g = l.value.let { it.copy(owned = it.owned.oneFormEach(data), notOwned = it.notOwned.oneFormEach(data)) }
-                item(key = "h:owned") { SectionHeader("From My Pokémon") }
+                item(key = "h:owned") { SectionLabel("From My Pokémon") }
                 if (g.ownedCount == 0) item(key = "none") {
                     Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Text("Mark the Pokémon you have to see them first.", style = MaterialTheme.pokiType.body)
@@ -92,7 +92,7 @@ private fun SuggestSheet(
                 }
                 val ownedKeys = occurrenceKeys(g.owned.map { it.candidate.speciesId }, "owned:")
                 itemsIndexed(g.owned, key = { i, _ -> ownedKeys[i] }) { _, s -> SuggestionRow(s, data) { onAdd(s) }; PixelDivider() }
-                item(key = "h:all") { SectionHeader("Best overall", Modifier.padding(top = Spacing.lg)) }
+                item(key = "h:all") { SectionLabel("Best overall", Modifier.padding(top = Spacing.lg)) }
                 val notOwnedKeys = occurrenceKeys(g.notOwned.map { it.candidate.speciesId }, "all:")
                 itemsIndexed(g.notOwned, key = { i, _ -> notOwnedKeys[i] }) { _, s -> SuggestionRow(s, data) { onAdd(s) }; PixelDivider() }
                 item(key = "whynot") {

@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,9 +31,12 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.LiveSourceLines
 import app.pokihelp.core.data.meta.liveSourceLines
 import app.pokihelp.core.data.meta.safeLink
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.usageRegulationNote
 
 /**
@@ -85,26 +87,25 @@ fun DataSourceFooter(
 ) = DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed, details, label, format, style = SourceLineStyle.Footer)
 
 /**
- * The live source block: the credit (underlined) over the format and date, beside the link glyph. The whole block is one link to
- * [BATTLE_DATA_SITE]; TalkBack hears both lines and [BATTLE_DATA_LINK_LABEL].
+ * The footer data line (A9-14): the arrow that says it opens a website, then the credit, underlined, and the format and date, on one
+ * line drawn 24dp high in a 48dp target. The whole line is one link to [BATTLE_DATA_SITE]; TalkBack hears both and [BATTLE_DATA_LINK_LABEL].
  */
 @Composable
 internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
     val link = safeLink(BATTLE_DATA_SITE)
     val uri = LocalUriHandler.current
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp)
+        modifier.fillMaxWidth().drawnHeight(24.dp).heightIn(min = 48.dp)
             .then(if (link != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = BATTLE_DATA_LINK_LABEL) { runCatching { uri.openUri(link) } } else Modifier)
-            .semantics(mergeDescendants = true) { contentDescription = "${lines.credit}, ${lines.detail}" }
-            .padding(vertical = 6.dp),
+            .semantics(mergeDescendants = true) { contentDescription = "${lines.credit}, ${lines.detail}" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PixelIcon(PixelIcons.externalLink, null, size = 16.dp, tint = c.onSurfaceVariant)
-        Column(Modifier.weight(1f)) {
-            Text(lines.credit, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant, textDecoration = TextDecoration.Underline)
-            Text(lines.detail, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
-        }
+        PixelGlyph(Glyphs.external, tint = soft)
+        Text(
+            "${lines.credit} · ${lines.detail}", Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = soft,
+            textDecoration = TextDecoration.Underline, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -145,7 +146,7 @@ private fun SourceLineBody(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Wave 3 item 7: the status set's amber "!" for a warning, a muted info glyph otherwise (never the gold triangle or the blue circle).
-                app.pokihelp.core.designsystem.art.PixelImage(if (warn) StatusGlyphs.watch else PixelIcons.info, 16.dp, null, tint = if (warn) MaterialTheme.pokiColors.warning else c.onSurfaceVariant)
+                app.pokihelp.core.designsystem.art.PixelImage(if (warn) Glyphs.watch.icon else PixelIcons.info, 16.dp, null, tint = if (warn) MaterialTheme.pokiColors.warning else c.onSurfaceVariant)
                 Text(
                     if (open) text else shown, Modifier.weight(1f, fill = false),
                     style = if (sourceTextIsBody(warn, open)) MaterialTheme.pokiType.body else MaterialTheme.pokiType.caption, color = c.onSurfaceVariant,

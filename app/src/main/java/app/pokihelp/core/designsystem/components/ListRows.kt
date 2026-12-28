@@ -1,0 +1,207 @@
+package app.pokihelp.core.designsystem.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.KoBand
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.scales
+
+/** Points or places gained or lost: the triangle in good or problem, then the number in the same colour. [up] null: no change, soft and without a triangle. */
+@Composable
+fun ChangeNumber(text: String, up: Boolean?, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = MaterialTheme.pokiType.caption) {
+    val colour = when (up) { null -> MaterialTheme.colorScheme.onSurfaceVariant; true -> MaterialTheme.pokiColors.success; false -> MaterialTheme.colorScheme.error }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (up != null) PixelGlyph(if (up) Glyphs.moveUp else Glyphs.moveDown, tint = colour)
+        Text(text, style = style, color = colour, maxLines = 1, softWrap = false)
+    }
+}
+
+/** Places moved in a ranking, under the rank or the sprite: a 10x6 triangle and the number. Decorative: the row says it. */
+@Composable
+fun RankMove(places: Int, modifier: Modifier = Modifier) {
+    if (places == 0) return
+    val up = places > 0
+    val colour = if (up) MaterialTheme.pokiColors.success else MaterialTheme.colorScheme.error
+    Row(modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        PixelGlyph(if (up) Glyphs.moveUp else Glyphs.moveDown, 6.dp, tint = colour)
+        Text("${kotlin.math.abs(places)}", style = MaterialTheme.pokiType.caption, color = colour, maxLines = 1, softWrap = false)
+    }
+}
+
+/** The rows of a list are 56dp high with the 1dp divider under them, or 64 with large text; this is the row without that divider. */
+@Composable
+fun listRowHeight(): Dp = (if (isLargeText()) 64.dp else Dense.spriteRowMin) - 1.dp
+
+/**
+ * One Pokémon in a ranking (A9-12): its rank and places moved, sprite, name with its types over one caption, the value with its
+ * change, and the arrow. The row opens the Pokémon and is read as [spoken].
+ */
+@Composable
+fun RankedPokemonRow(
+    rank: Int, name: String, types: List<String>, spriteId: String?, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    caption: String? = null, rankMove: (@Composable () -> Unit)? = null, middle: (@Composable () -> Unit)? = null, value: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier.fillMaxWidth().heightIn(min = listRowHeight()).pixelClickable(onClickLabel = "Open $name", role = Role.Button, onClick = onClick).peekOnRow(spriteId)
+            .clearAndSetSemantics { contentDescription = spoken }.padding(top = 7.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.widthIn(min = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("$rank", style = t.label, maxLines = 1, softWrap = false)
+            rankMove?.invoke()
+        }
+        SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, contentDescription = null)
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f, fill = false), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                types.forEach { TypeIcon(it) }
+            }
+            if (caption != null) Text(caption, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        middle?.invoke()
+        if (value != null) Column(horizontalAlignment = Alignment.End, content = value)
+        PixelGlyph(Glyphs.chevronRight, tint = soft)
+    }
+}
+
+/** How a hit ends, in words, after its 8dp square in the KO colour: "2HKO", "7.8% 2HKO", "Survives". */
+@Composable
+fun KoWord(word: String, band: KoBand, modifier: Modifier = Modifier) {
+    val colour = MaterialTheme.scales.ko.getValue(band).band
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(colour))
+        Text(word, style = MaterialTheme.pokiType.label, maxLines = 1, softWrap = false)
+    }
+}
+
+/**
+ * One damage result (A9-12): the foe with its item, the range, the bar, how it ends and the HP it takes. With [onToggle] the row opens
+ * [details] under it. [note] is a line under the row: why the number is what it is. [low] and [high] are fractions of max HP.
+ */
+@Composable
+fun DamageRow(
+    name: String, type: String, spriteId: String?, range: String, low: Float, high: Float, band: KoBand, word: String, hp: String, modifier: Modifier = Modifier,
+    itemId: String? = null, itemMegaTypes: List<String>? = null, note: String? = null, open: Boolean = false, onToggle: (() -> Unit)? = null, details: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier.fillMaxWidth().heightIn(min = listRowHeight())
+            .then(if (onToggle != null) Modifier.pixelClickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = if (open) "Expanded" else "Collapsed" } else Modifier)
+            .semantics(mergeDescendants = true) {}.padding(top = 7.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SpriteSlot(spriteId, type, Dense.listSprite, contentDescription = null, itemId = itemId, itemMegaTypes = itemMegaTypes)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(range, style = t.numberDense, maxLines = 1, softWrap = false)
+            }
+            RollBar(low, high, MaterialTheme.scales.ko.getValue(band).band, height = 6.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                KoWord(word, band)
+                Text(hp, Modifier.weight(1f), style = t.caption, color = soft, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (onToggle != null) PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft)
+            }
+            if (note != null) Text(note, style = t.caption, color = soft)
+            if (open) details?.invoke(this)
+        }
+    }
+}
+
+/**
+ * One change, before and after (A9-21): what it touches, the old value, the new one and what it gains, then up to two lines why. With
+ * [onChecked] the whole row ticks its box. [onReason] opens the reason through its own arrow.
+ */
+@Composable
+fun ChangeRow(
+    place: String, before: String, after: String, gain: String?, gainUp: Boolean?, modifier: Modifier = Modifier, reason: String? = null,
+    checked: Boolean = false, onChecked: ((Boolean) -> Unit)? = null, reasonOpen: Boolean = false, onReason: (() -> Unit)? = null,
+) {
+    val t = MaterialTheme.pokiType
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier.fillMaxWidth().heightIn(min = listRowHeight())
+            .then(if (onChecked != null) Modifier.toggleable(checked, role = Role.Checkbox, onValueChange = onChecked) else Modifier).padding(top = 7.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = if (onChecked != null) Alignment.Top else Alignment.CenterVertically,
+    ) {
+        if (onChecked != null) Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { PixelCheckbox(checked, null) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(place, style = t.caption, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                BeforeAfter(Modifier.weight(1f)) {
+                    Text(before, style = t.cardTitle, fontWeight = FontWeight.Normal, color = soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    PixelGlyph(Glyphs.arrowRight, tint = soft)
+                    Text(after, style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (gain != null) ChangeNumber(gain, gainUp, style = t.label)
+            }
+            if (reason != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(reason, Modifier.weight(1f), style = t.caption, color = soft, maxLines = if (reasonOpen) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                if (onReason != null) Box(
+                    // Drawn as the arrow alone; its 48dp target reaches past the row's text.
+                    Modifier.drawnSize(10.dp, 14.dp).size(48.dp).pixelClickable(role = Role.Button, onClick = onReason)
+                        .semantics { contentDescription = "Why"; stateDescription = if (reasonOpen) "Expanded" else "Collapsed" },
+                    contentAlignment = Alignment.Center,
+                ) { PixelGlyph(if (reasonOpen) Glyphs.chevronUp else Glyphs.chevronDown, tint = soft) }
+            }
+        }
+    }
+}
+
+/** The old value, the arrow and the new value from the start of the line. When they do not fit, the shorter value stays whole and the longer one is cut. */
+@Composable
+private fun BeforeAfter(modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { m, k ->
+    val gap = 8.dp.roundToPx()
+    val arrow = m[1].measure(Constraints())
+    val room = (k.maxWidth - arrow.width - 2 * gap).coerceAtLeast(0)
+    val old = m[0].maxIntrinsicWidth(Constraints.Infinity)
+    val new = m[2].maxIntrinsicWidth(Constraints.Infinity)
+    val oldRoom = when { old + new <= room -> old; old <= room / 2 -> old; new <= room / 2 -> room - new; else -> room / 2 }
+    val a = m[0].measure(Constraints(maxWidth = oldRoom))
+    val b = m[2].measure(Constraints(maxWidth = room - oldRoom))
+    val h = maxOf(a.height, arrow.height, b.height)
+    layout(k.maxWidth, h) {
+        var x = 0
+        for (p in listOf(a, arrow, b)) { p.placeRelative(x, (h - p.height) / 2); x += p.width + gap }
+    }
+}

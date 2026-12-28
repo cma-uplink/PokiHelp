@@ -23,10 +23,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.pokiExpandEnter
-import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.GuessTag
+import app.pokihelp.core.designsystem.components.PixelStepper
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
@@ -79,8 +80,8 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
         val type = MaterialTheme.pokiType
         val floor = type.fieldFloor(type.body)
         // Paired, a label takes only its own width (no 52 dp column to line values up), so Item and Ability share a row more often.
-        val itemNeed = fieldNeedDp(measurer.widthDp("Item", type.body, density), measurer.widthDp(view.itemName, floor, density), if (s.item != null) ITEM_ICON else 0f, labelMinDp = 0f)
-        val abilityNeed = fieldNeedDp(measurer.widthDp("Ability", type.body, density), measurer.widthDp(view.ability.name, floor, density), labelMinDp = 0f)
+        val itemNeed = fieldNeedDp(measurer.widthDp("Item", type.body, density), measurer.widthDp(view.itemName, floor, density), if (s.item != null) ITEM_ICON else 0f)
+        val abilityNeed = fieldNeedDp(measurer.widthDp("Ability", type.body, density), measurer.widthDp(view.ability.name, floor, density))
         val itemsPaired = fieldsPairFit(w, itemNeed, abilityNeed)
         val natureLabel = measurer.widthDp("Nature", type.body, density)
         val natureFloor = natureLineDp(measurer, s.nature, floor, density)
@@ -115,7 +116,7 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
                 state.hitRange?.takeIf { it.min < it.max }?.let { r ->
                     // 2–5 hit moves: Showdown's odds or a fixed count, as chips; longer ranges (Population Bomb) keep the stepper.
                     if (r.min == 2 && r.max == 5) HitChips(s.hits, actions::onHitsSet)
-                    else Stepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false)
+                    else PixelStepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false)
                 }
                 if (!targetAttack) CalcSpSlider("${stat.short} SP", s.sp[stat]) { actions.onSp(side, stat, it) }
             } else {
@@ -126,14 +127,14 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
             }
             FieldPair(
                 itemsPaired,
-                { m -> ItemPicker(view, s.item, state.items, m, paired = itemsPaired) { actions.onItem(side, it) } },
-                { m -> AbilityPicker(view, state.allAbilities, m, paired = itemsPaired) { actions.onAbility(side, it) } },
+                { m -> ItemPicker(view, s.item, state.items, m) { actions.onItem(side, it) } },
+                { m -> AbilityPicker(view, state.allAbilities, m) { actions.onAbility(side, it) } },
             )
             if (attacker) {
                 FieldPair(
                     naturePaired,
                     { m -> Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) { NaturePicker(s.nature, natureFit) { actions.onNature(side, it) }; if (guess) GuessTag() } },
-                    { m -> BoostStepper(boostLabel(move), s.boost, actions::onBoost, m) },
+                    { m -> PixelStepper(boostLabel(move), s.boost, actions::onBoost, m) },
                 )
             } else {
                 // Intimidate is an ability now: its switch shows only while Intimidate is the ability in use.
@@ -146,7 +147,7 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
             val extra: @Composable () -> Unit = {
                 if (attacker) {
                     state.attackerToggle?.let { SwitchRow(it, null, s.abilityOn, onChange = actions::onAbilityOn) }
-                    state.counter?.let { k -> Stepper(k.label, counterValue(s, k), { actions.onCounter(k, counterValue(s, k) + it) }, range = 0..k.max, signed = false) }
+                    state.counter?.let { k -> PixelStepper(k.label, counterValue(s, k), { actions.onCounter(k, counterValue(s, k) + it) }, range = 0..k.max, signed = false) }
                 }
             }
             if (!allSp && !more && pairFits(w, 150f, 150f, fontScale, gapDp = 20f)) {

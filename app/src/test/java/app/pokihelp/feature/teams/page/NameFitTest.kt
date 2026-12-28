@@ -37,7 +37,7 @@ class NameFitTest {
     @Test fun aMoveNameIsOneLineThatShrinksThenEnds() {
         val src = java.io.File("src/main/java/app/pokihelp/core/designsystem/components/MoveRow.kt").readText()
         assertTrue("maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis" in src)
-        assertTrue("TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.bodyLarge.fontSize" in src)
+        assertTrue("TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.cardTitle.fontSize" in src)
     }
 
     @Test fun theCompactHeaderNameDropsTheSpriteBeforeItIsCut() {

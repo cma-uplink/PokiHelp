@@ -14,9 +14,9 @@ class ValueOnGoldTest {
 
     /** UI audit A1: a selected picker row is now the selection fill (ink by day, cream by night), so its share takes the teal that reads there. */
     @Test fun selectionTakesTheTealThatReads() {
-        for (scheme in listOf(PokiLightColors, PokiDarkColors)) {
+        for ((scheme, ext) in listOf(PokiLightColors to PokiLightExtended, PokiDarkColors to PokiDarkExtended)) {
             val fill = selectionLook(scheme).fill
-            val teal = app.pokihelp.feature.teams.valueOnSelection(fill)
+            val teal = ext.selectedValue
             assertTrue("share on $fill is ${contrast(teal, fill)}", contrast(teal, fill) >= 3.0) // large text (numberMid 18 sp)
         }
     }

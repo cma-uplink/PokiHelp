@@ -25,10 +25,10 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.calc.SwitchRow
-import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
 
@@ -71,7 +71,7 @@ internal fun PickerFiltersSheet(
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Column {
-            SectionHeader("Order")
+            SectionLabel("Order")
             PickSort.entries.forEachIndexed { i, o ->
                 if (i > 0) PixelDivider()
                 Row(
@@ -87,9 +87,9 @@ internal fun PickerFiltersSheet(
             }
         }
         SwitchRow("My Pokémon", null, mine, onChange = onMine)
-        PickerField("Type", typesLabel, onTypes)
-        PickerField("Move", moveLabel, onMove)
-        PickerField("Ability", abilityLabel, onAbility)
+        SelectRow("Type", typesLabel, onTypes)
+        SelectRow("Move", moveLabel, onMove)
+        SelectRow("Ability", abilityLabel, onAbility)
         onClear?.let { PixelButton("Clear all", it, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Clear all filters") }
     }
 }

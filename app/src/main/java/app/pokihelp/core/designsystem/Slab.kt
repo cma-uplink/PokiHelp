@@ -15,38 +15,41 @@ enum class SlabDepth { None, Raised }
 /** The slab's own geometry. The edge sits inside the box; nothing is drawn outside it. */
 object Slab { val edge = 3.dp }
 
-/** Colours for a slab's top highlight and bottom step; [outline] is the 1dp line above the step. */
+/** Colours of a slab's bottom step and, on gold only, the 1dp light line along its top ([hi]). */
 @Immutable
-data class SlabRamp(val hi: Color, val step: Color, val outline: Color)
+data class SlabRamp(val step: Color, val hi: Color? = null)
 
-enum class SlabRole { Highlight, Face, Line, Step }
+enum class SlabRole { Highlight, Face, Step }
 
 /** One horizontal band of the slab, in dp from the top of the box. */
 data class SlabBand(val top: Float, val bottom: Float, val role: SlabRole)
 
 /**
- * Inside the 1dp border, from the top: 1dp highlight, the face, a 1dp line, then the 3dp step.
- * Pressed, the step turns the line colour (one band) and the face is as tall as before.
+ * Inside the 1dp border, from the top: a 1dp highlight when [lit] (gold), the face, then the 3dp step.
+ * Pressed, the box itself starts 3dp lower and is only its face: no highlight, no step, and the bottom edge stays put.
  */
-fun slabBands(heightDp: Float, pressed: Boolean): List<SlabBand> {
-    val line = heightDp - 1f - Slab.edge.value - 1f
-    val face = SlabBand(1f, 2f, SlabRole.Highlight) to SlabBand(2f, line, SlabRole.Face)
-    return if (pressed) listOf(face.first, face.second, SlabBand(line, heightDp - 1f, SlabRole.Line))
-    else listOf(face.first, face.second, SlabBand(line, line + 1f, SlabRole.Line), SlabBand(line + 1f, heightDp - 1f, SlabRole.Step))
+fun slabBands(heightDp: Float, pressed: Boolean, lit: Boolean = false): List<SlabBand> {
+    if (pressed) return listOf(SlabBand(Slab.edge.value + 1f, heightDp - 1f, SlabRole.Face))
+    val step = heightDp - 1f - Slab.edge.value
+    val top = if (lit) 2f else 1f
+    return listOfNotNull(
+        if (lit) SlabBand(1f, 2f, SlabRole.Highlight) else null,
+        SlabBand(top, step, SlabRole.Face), SlabBand(step, heightDp - 1f, SlabRole.Step),
+    )
 }
 
 /** For fills without a spec ramp: the step blends 30% of the way to the outline. */
-fun derivedSlabRamp(fill: Color, outline: Color, hi: Color): SlabRamp =
-    SlabRamp(hi, lerp(fill, outline, 0.30f), outline)
+fun derivedSlabRamp(fill: Color, outline: Color): SlabRamp = SlabRamp(lerp(fill, outline, 0.30f))
 
-/** Spec ramp for the raised fill and the gold accent, a derived ramp for anything else. */
+/** Spec ramp for the raised fill and the gold accent; a selected (ink) fill has no visible step; a derived ramp for anything else. */
 @Composable
 fun slabRampFor(fill: Color): SlabRamp = slabRampFor(fill, MaterialTheme.pokiColors, MaterialTheme.colorScheme)
 
 internal fun slabRampFor(fill: Color, p: PokiExtendedColors, c: ColorScheme): SlabRamp = when (fill) {
-    p.raisedFill -> SlabRamp(p.slabHi, p.slabStep, c.outline)
-    c.primaryContainer, c.primary -> SlabRamp(p.accentHi, p.accentStep, c.outline)
-    else -> derivedSlabRamp(fill, c.outline, p.bevelHi)
+    p.raisedFill -> SlabRamp(p.slabStep)
+    c.primaryContainer, c.primary -> SlabRamp(p.accentStep, p.accentHi)
+    c.inverseSurface -> SlabRamp(fill)
+    else -> derivedSlabRamp(fill, c.outline)
 }
 
 /** Existing hard-shadow sizes map onto the slab: any shadow is raised. */
@@ -61,5 +64,5 @@ fun slabInsets(raised: Boolean, pressed: Boolean): SlabInsets =
 /** Fill, border and ink of a surface. */
 data class SurfaceLook(val fill: Color, val border: Color, val content: Color)
 
-/** A disabled control is a quiet tile (wardeko.css `.off`): no slab, no fade. */
-internal fun disabledLook(c: ColorScheme): SurfaceLook = SurfaceLook(c.surfaceContainerHigh, c.outlineVariant, c.onSurfaceVariant)
+/** A disabled control is a quiet tile (the design's `.btn.dis`): container mid, a soft edge, soft ink, no step. */
+internal fun disabledLook(c: ColorScheme): SurfaceLook = SurfaceLook(c.surfaceContainer, c.outlineVariant, c.onSurfaceVariant)

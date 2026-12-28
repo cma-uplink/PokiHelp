@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +14,17 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -44,11 +47,12 @@ import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.LocalSpritePeek
-import app.pokihelp.core.designsystem.components.peekOnLongPress
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -57,9 +61,12 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SelectedNotch
 import app.pokihelp.core.designsystem.components.SkeletonCard
+import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.choiceAction
+import app.pokihelp.core.designsystem.components.peekOnLongPress
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -78,15 +85,8 @@ import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 import app.pokihelp.feature.teams.buildEditorState
 import app.pokihelp.feature.teams.slotWithMove
-import app.pokihelp.core.designsystem.components.FilterOption
-import app.pokihelp.core.designsystem.components.SmallChipIcon
-import app.pokihelp.core.designsystem.components.CompactFilterRow
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 
 private enum class DamageSheet { ANY_FOE, WEATHER, TERRAIN }
 
@@ -189,7 +189,7 @@ internal fun DamageTab(
             val (tone, words) = verdictLine(duel)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    StatusGlyph(tone, keepSpace = false)
+                    StatusMark(tone, keepSpace = false)
                     FitText(words, t.body, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.SemiBold)
                     UpdatingText(updating)
                     HelpButton(DAMAGE_HELP, boxed = false)

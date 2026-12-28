@@ -21,12 +21,6 @@ fun selectionLook(c: ColorScheme): SelectionLook = SelectionLook(c.inverseSurfac
 /** [selectionLook] for the current theme. */
 val MaterialTheme.selection: SelectionLook @Composable get() = selectionLook(colorScheme)
 
-/** How much of the ink unselected tab words keep (UI audit A2: "ink at 70%", not a pale grey). */
-const val UnselectedInkAlpha = 0.7f
-
-/** Unselected tab words: the [ink] at 70% over [page], dimmer than the selected ink but still above 4.5:1 (UI audit A2). */
-fun unselectedInk(ink: Color, page: Color): Color = ink.copy(alpha = UnselectedInkAlpha).compositeOver(page)
-
 /** WCAG 2 contrast ratio of [a] on [b] (a translucent [a] is first laid over [b]), 1.0 to 21.0. */
 fun contrastOver(a: Color, b: Color): Double = contrast(if (a.alpha < 1f) a.compositeOver(b) else a, b)
 

@@ -31,6 +31,7 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
@@ -39,7 +40,6 @@ import app.pokihelp.core.domain.brain.SetFlag
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.setCheck
 import app.pokihelp.core.domain.brain.threatSource
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -97,7 +97,7 @@ private fun FlagRow(f: SetFlag, startOpen: Boolean, onFix: (TeamSlot) -> Unit) {
                 .pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide the fix" else "Show the fix") { open = !open },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusGlyph(StatusTone.WARN)
+            StatusMark(StatusTone.WARN)
             Text(f.text, Modifier.weight(1f), style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }

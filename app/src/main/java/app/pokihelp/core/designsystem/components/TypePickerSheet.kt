@@ -1,22 +1,16 @@
 package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,23 +19,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.isLargeText
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.ALL_TYPES
@@ -79,19 +65,12 @@ fun TypePickerSheet(selected: Set<String>, max: Int, onDone: (Set<String>) -> Un
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text("${set.size} of $max picked", style = t.body, color = c.onSurfaceVariant)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Three columns, two when the names would not fit whole (a 320 dp phone, large font). The card's grid is 296 dp wide on a
-            // 360 dp phone: three columns of 93 dp hold "Electric" and "Fighting" with their symbols.
-            val cols = if (maxWidth >= TYPE_GRID_THREE_COLUMNS * LocalDensity.current.fontScale) 3 else 2
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                ALL_TYPES.chunked(cols).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        row.forEach { type ->
-                            val on = type in set
-                            TypeTile(type, on, enabled = on || max == 1 || set.size < max, Modifier.weight(1f)) {
-                                picked = toggleType(set, type, max).toList()
-                            }
-                        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ALL_TYPES.chunked(typeTileColumns()).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { type ->
+                        val on = type in set
+                        TypePickTile(type, on, { picked = toggleType(set, type, max).toList() }, Modifier.weight(1f), enabled = on || max == 1 || set.size < max)
                     }
                 }
             }
@@ -103,31 +82,9 @@ fun TypePickerSheet(selected: Set<String>, max: Int, onDone: (Set<String>) -> Un
     }
 }
 
-/** The narrowest grid (at 1× text) that gets three columns of type tiles. */
-internal val TYPE_GRID_THREE_COLUMNS = 280.dp
-
-/** One type tile: its chip colours, symbol and name, a check when picked; greyed when the limit is reached. */
+/** Type tiles in a row: six, or three with large text. */
 @Composable
-private fun TypeTile(type: String, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val tc = LocalPokiTypeColors.current[type]
-    PixelSurface(
-        modifier, shape = PixelShapes.c2, color = tc.chip, contentColor = tc.onChip, shadow = 2.dp, onClick = onClick,
-        enabled = enabled, role = Role.Checkbox, tileHeight = LocalDenseTokens.current.chipTile, toggleState = ToggleableState(on),
-        feedback = Feedback.Select,
-    ) {
-        Box(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(6.dp, 4.dp), vertical = 4.dp)) {
-            SymbolAndName(type, Dense.glyph) { Text(type, style = MaterialTheme.pokiType.label, color = if (enabled) tc.onChip else LocalContentColor.current, softWrap = false) }
-        }
-        if (on) CheckBadge()
-    }
-}
-
-/** A picked tile's check, on its top right corner, so it never takes width from the name. */
-@Composable
-internal fun BoxScope.CheckBadge() = PixelSurface(
-    Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp), shape = PixelShapes.c2,
-    color = MaterialTheme.selection.fill, contentColor = MaterialTheme.selection.content, role = null, feedback = null,
-) { PixelIcon(PixelIcons.check, null, Modifier.padding(1.dp), size = 14.dp) }
+fun typeTileColumns(): Int = if (isLargeText()) 3 else 6
 
 /**
  * One compact chip reading [typeFilterLabel] ("Types: Fire, Water" or "All types") with a chevron; [onClick] opens a
@@ -156,11 +113,3 @@ fun TypeFilterButton(selected: Set<String>, onClick: () -> Unit, modifier: Modif
         }
     }
 }
-
-@Composable
-internal fun TypePickerSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    TypeFilterButton(emptySet(), {})
-    TypeFilterButton(setOf("Water", "Fire"), {})
-}
-
-@Preview(showBackground = true) @Composable private fun TypePickerLight() = PokiHelpTheme(darkTheme = false) { Surface { TypePickerSamples() } }

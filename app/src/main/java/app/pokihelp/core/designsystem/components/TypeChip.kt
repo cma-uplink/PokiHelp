@@ -1,15 +1,10 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.narrowPad
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -25,7 +20,6 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -36,13 +30,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.SlabDepth
-import app.pokihelp.core.designsystem.SlabRamp
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.art.TypeIcon
 import app.pokihelp.core.designsystem.art.typeIconSide
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.tagEdge
 import app.pokihelp.core.domain.ALL_TYPES
 import kotlin.math.ceil
 
@@ -53,7 +46,10 @@ import kotlin.math.ceil
 enum class ChipSize(val height: Dp, val symbol: Dp) { Full(24.dp, 16.dp), Symbol(16.dp, 16.dp) }
 
 /** Between a type's symbol and its name. */
-private val SYMBOL_GAP = 3.dp
+private val SYMBOL_GAP = 6.dp
+
+/** How far a tag's symbol stands into its side padding: 5dp from the edge where a name alone has 8. */
+private val SYMBOL_INSET = 3.dp
 
 /** Marks a chip for [TypeChipFlow]: its least width is the name alone, its full width adds the symbol. */
 internal const val CHIP_ID = "type-chip"
@@ -65,7 +61,7 @@ internal val LONGEST_TYPE = ALL_TYPES.maxOf { it.length }
 internal const val LABEL_LETTER_EM = 7f / 11f + 0.01f
 
 /**
- * Always shows the type name, so color is never the only signal. 2dp bottom bevel in the type's rim color. The type's symbol
+ * Always shows the type name, so color is never the only signal. Flat c2, 1dp edge in a darker type colour. The type's symbol
  * goes before the name; it is dropped where the longest type name would not fit beside it (so chips in equally wide columns
  * agree), or when [symbol] is false. Put chips that share a line in a [TypeChipFlow]; cards decide once with
  * [groupsShowSymbols].
@@ -78,16 +74,14 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
         return
     }
     val c = LocalPokiTypeColors.current[type]
-    val ext = MaterialTheme.pokiColors
-    val outline = MaterialTheme.colorScheme.outline
     Box(
         modifier.layoutId(CHIP_ID).heightIn(min = size.height).pixelSurface(
-            shape = PixelShapes.c2, fill = c.chip, borderColor = outline, depth = SlabDepth.Raised, ramp = SlabRamp(ext.bevelHi, c.accent, outline),
+            shape = PixelShapes.c2, fill = c.chip, borderColor = c.tagEdge(),
         ).padding(horizontal = chipPad()),
         contentAlignment = Alignment.Center,
     ) {
         val label = MaterialTheme.pokiType.pixelTag // type chips stay in the pixel face (UI audit A2)
-        SymbolAndName(type, size.symbol, symbol) {
+        SymbolAndName(type, size.symbol, symbol, SYMBOL_INSET) {
             PixelText(type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() }, style = label)
         }
     }
@@ -121,20 +115,20 @@ private val MARK_GAP = 4.dp
 
 /** The width a chip's symbol and its gap add at [size]. */
 @Composable
-internal fun chipSymbolWidth(size: ChipSize): Dp = typeIconSide(size.symbol) + SYMBOL_GAP
+internal fun chipSymbolWidth(size: ChipSize): Dp = typeIconSide(size.symbol) + SYMBOL_GAP - SYMBOL_INSET
 
 /**
- * [type]'s symbol, then its one-line [name] in the label font; the symbol is left out when [symbol] is false, or when it and
+ * [type]'s symbol, then its one-line [name] in the label font; [inset] lets the symbol stand into the caller's own padding; the symbol is left out when [symbol] is false, or when it and
  * the longest type name would not fit, so tiles of one width all show it or none do.
  */
 @Composable
-internal fun SymbolAndName(type: String, symbolSize: Dp, symbol: Boolean = true, name: @Composable () -> Unit) =
-    Layout({ name(); if (symbol) TypeIcon(type, size = symbolSize, nameOnLongPress = false) }, measurePolicy = remember(type) { SymbolAndNamePolicy(type.length) })
+internal fun SymbolAndName(type: String, symbolSize: Dp, symbol: Boolean = true, inset: Dp = 0.dp, name: @Composable () -> Unit) =
+    Layout({ name(); if (symbol) TypeIcon(type, size = symbolSize, nameOnLongPress = false) }, measurePolicy = remember(type, inset) { SymbolAndNamePolicy(type.length, inset) })
 
-internal class SymbolAndNamePolicy(private val letters: Int) : MeasurePolicy {
+internal class SymbolAndNamePolicy(private val letters: Int, private val inset: Dp = 0.dp) : MeasurePolicy {
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val icon = measurables.getOrNull(1)?.measure(Constraints())
-        val lead = icon?.let { it.width + SYMBOL_GAP.roundToPx() } ?: 0
+        val lead = icon?.let { it.width + SYMBOL_GAP.roundToPx() - inset.roundToPx() } ?: 0
         // The label font is monospaced, so this name's width gives the longest name's.
         val longest = measurables[0].maxIntrinsicWidth(Constraints.Infinity) * LONGEST_TYPE / letters
         val shown = icon?.takeIf { lead + longest <= constraints.maxWidth && it.height <= constraints.maxHeight }
@@ -142,7 +136,7 @@ internal class SymbolAndNamePolicy(private val letters: Int) : MeasurePolicy {
         val name = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0).offset(horizontal = -start))
         // The name sets the height; the symbol is centred on it, so it never makes a chip or a row taller.
         return layout(constraints.constrainWidth(start + name.width), constraints.constrainHeight(name.height)) {
-            shown?.placeRelative(0, (name.height - shown.height) / 2)
+            shown?.placeRelative(-inset.roundToPx(), (name.height - shown.height) / 2)
             name.placeRelative(start, 0)
         }
     }
@@ -150,7 +144,7 @@ internal class SymbolAndNamePolicy(private val letters: Int) : MeasurePolicy {
     override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = measurables[0].maxIntrinsicWidth(height)
 
     override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) =
-        measurables[0].maxIntrinsicWidth(height) + (measurables.getOrNull(1)?.let { it.maxIntrinsicWidth(Constraints.Infinity) + SYMBOL_GAP.roundToPx() } ?: 0)
+        measurables[0].maxIntrinsicWidth(height) + (measurables.getOrNull(1)?.let { it.maxIntrinsicWidth(Constraints.Infinity) + SYMBOL_GAP.roundToPx() - inset.roundToPx() } ?: 0)
 
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = measurables[0].minIntrinsicHeight(width)
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = measurables[0].maxIntrinsicHeight(width)
@@ -233,11 +227,3 @@ internal class ChipFlowPolicy(private val gap: Dp, private val lineGap: Dp, priv
         }
     }
 }
-
-@Composable
-internal fun TypeChipSamples() = FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    ALL_TYPES.forEach { TypeChip(it) }
-}
-
-@Preview(showBackground = true) @Composable private fun TypeChipLight() = PokiHelpTheme(darkTheme = false) { Surface { TypeChipSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun TypeChipDark() = PokiHelpTheme(darkTheme = true) { Surface { TypeChipSamples() } }

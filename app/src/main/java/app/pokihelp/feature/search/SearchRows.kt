@@ -42,7 +42,7 @@ fun SearchGroupHeader(label: String, count: String, modifier: Modifier = Modifie
     val t = MaterialTheme.pokiType
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading(); contentDescription = groupSpoken(label, count) }) {
         Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Wraps at words and turns Inter above 1.15x, as SectionHeader does.
+            // Wraps at words and turns Inter above 1.15x, as SectionLabel does.
             label.uppercase().let { caps -> PixelText(caps, Modifier.weight(1f, fill = false), style = t.eyebrowNow(caps), maxLines = Int.MAX_VALUE, spokenText = label) }
             Text(count, style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

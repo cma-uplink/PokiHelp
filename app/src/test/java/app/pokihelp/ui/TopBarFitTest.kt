@@ -99,8 +99,8 @@ class TopBarFitTest {
 
     @Test fun geometryPieces() {
         assertEquals(48f, TopBarGeometry.pill(10f))
-        assertEquals(4f + 50 + 4 + 16 + 4, TopBarGeometry.pill(50f))
-        assertEquals(4f + 50 + 4, TopBarGeometry.pill(50f, chevron = false))
+        assertEquals(10f + 50 + 6 + 10 + 10, TopBarGeometry.pill(50f))
+        assertEquals(10f + 50 + 10, TopBarGeometry.pill(50f, chevron = false))
         assertEquals(0f, TopBarGeometry.spacer(16f)) // 16 - 12 - M3's 4
     }
 }

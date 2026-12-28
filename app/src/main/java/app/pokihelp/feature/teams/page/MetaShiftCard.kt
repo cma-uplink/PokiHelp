@@ -21,6 +21,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.Change
@@ -33,14 +34,13 @@ import app.pokihelp.core.domain.brain.shiftHead
 import app.pokihelp.core.domain.brain.shiftSnapshot
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.meta.dateText
-import app.pokihelp.feature.teams.brainui.StatusGlyph
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** The note's label (coach item 6). */
 internal const val META_SHIFT = "Meta shift"
@@ -102,7 +102,7 @@ internal fun MetaShiftBody(s: ShiftShown, source: String, onApply: (Change) -> U
     val drop = s.note.delta < 0
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            StatusGlyph(if (drop) StatusTone.WARN else StatusTone.GOOD)
+            StatusMark(if (drop) StatusTone.WARN else StatusTone.GOOD)
             Text("$META_SHIFT: score ${shiftHead(s.note) { dateText(it) }}", Modifier.weight(1f), style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(s.note.cause, style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -1,28 +1,28 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.domain.displayName
-import androidx.compose.foundation.layout.Arrangement
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.runtime.movableContentOf
-import app.pokihelp.core.designsystem.SafeBarsInsets
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -30,122 +30,122 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
-import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.appIconVector
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.LabelGroup
+import app.pokihelp.core.designsystem.components.LocalFormatName
+import app.pokihelp.core.designsystem.components.MoreChip
+import app.pokihelp.core.designsystem.components.MoveListHeader
 import app.pokihelp.core.designsystem.components.MoveRow
-import app.pokihelp.core.designsystem.components.ReorderColumn
+import app.pokihelp.core.designsystem.components.OneRowChips
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.ReorderColumn
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
+import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
-import app.pokihelp.feature.dex.statRows
+import app.pokihelp.core.domain.brain.FitPreview
+import app.pokihelp.core.domain.brain.FitResult
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.battleAbility
+import app.pokihelp.core.domain.brain.fitLine
+import app.pokihelp.core.domain.brain.fitPreview
+import app.pokihelp.core.domain.brain.fitTeam
+import app.pokihelp.core.domain.brain.roleOf
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.ownedBuildActions
-import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.feature.dex.statRows
+import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.feature.settings.DONT_SUGGEST
+import app.pokihelp.feature.settings.LocalDontSuggest
+import app.pokihelp.feature.settings.blockTargets
 import app.pokihelp.feature.teams.ItemField
 import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.MoveSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.feature.teams.itemsForSlot
-import app.pokihelp.feature.teams.PickerField
-import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
+import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.SlotTipsCard
 import app.pokihelp.feature.teams.brainui.SuggestedItems
 import app.pokihelp.feature.teams.history.UndoButton
-import app.pokihelp.feature.teams.share.ShareIcons
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.layout.onSizeChanged
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.components.LocalFormatName
-import app.pokihelp.core.designsystem.components.MoveListHeader
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.MoreChip
-import app.pokihelp.core.designsystem.components.OneRowChips
-import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.HelpButton
-import app.pokihelp.core.designsystem.components.HelpTopic
-import app.pokihelp.feature.calc.FitText
-import app.pokihelp.feature.calc.ToneGlyph
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.feature.teams.brainui.NO_USAGE_TEXT
-import app.pokihelp.core.domain.brain.battleAbility
-import app.pokihelp.core.domain.brain.roleOf
+import app.pokihelp.feature.teams.itemsForSlot
 import app.pokihelp.feature.teams.legalSp
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.rememberCoroutineScope
-import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.fitLine
-import app.pokihelp.core.domain.brain.fitTeam
-import app.pokihelp.core.domain.brain.FitPreview
-import app.pokihelp.core.domain.brain.FitResult
-import app.pokihelp.core.domain.brain.fitPreview
-import app.pokihelp.feature.settings.DONT_SUGGEST
-import app.pokihelp.feature.settings.LocalDontSuggest
-import app.pokihelp.feature.settings.blockTargets
-import androidx.compose.runtime.rememberUpdatedState
+import app.pokihelp.feature.teams.share.ShareIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -442,7 +442,7 @@ internal fun ColumnScope.PokemonSheetContent(
                 }
                 view.moves.indices.filter { view.moves[it] == null }.forEach { i ->
                     if (chosen.isNotEmpty() || i != view.moves.indexOfFirst { it == null }) PixelDivider()
-                    PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
+                    SelectRow("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE }, empty = true)
                     placed.byMove[i]?.forEach { MoveBreakLine(it) }
                 }
             }
@@ -612,14 +612,14 @@ private val LOCK_GAP = 4.dp
  */
 @Composable
 private fun SlotNote(text: String) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-    ToneGlyph(StatusTone.WARN, Modifier.padding(top = 2.dp), contentDescription = "Warning")
+    StatusMark(StatusTone.WARN, Modifier.padding(top = 2.dp), spoken = "Warning")
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }
 
 /** A rule break under its move: the warning glyph, then the sentence, in line with the move's name. */
 @Composable
 private fun MoveBreakLine(text: String) = Row(Modifier.fillMaxWidth().padding(start = 44.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
-    ToneGlyph(StatusTone.BAD, Modifier.padding(top = 4.dp), contentDescription = "Problem") // the status system's ▲ (wave 3, item 7)
+    StatusMark(StatusTone.BAD, Modifier.padding(top = 4.dp), spoken = "Problem") // the status system's ▲ (wave 3, item 7)
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }
 

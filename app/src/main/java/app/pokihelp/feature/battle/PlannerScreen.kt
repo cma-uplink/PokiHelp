@@ -6,7 +6,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.data.meta.theirBuildsLine
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -178,7 +178,7 @@ fun PlannerContent(
         // The meta team and where its builds come from sit under the card, not in it (frame 115).
         val source = LocalMetaSource.current
         fun metaName(i: Int) = state.metaTeams[i].name + if (source.isSample) " · Sample" else ""
-        if (state.metaTeams.isNotEmpty()) PickerField("Meta team", state.loadedSample?.takeIf { it in state.metaTeams.indices }?.let(::metaName) ?: state.foeName ?: "Load one", { loading = true })
+        if (state.metaTeams.isNotEmpty()) SelectRow("Meta team", state.loadedSample?.takeIf { it in state.metaTeams.indices }?.let(::metaName) ?: state.foeName ?: "Load one", { loading = true })
         if (loading) ActionSheet("Load a meta team", state.metaTeams.indices.map { i ->
             choiceAction(metaName(i), state.loadedSample == i) { actions.onLoadSample(i) }
         }) { loading = false }

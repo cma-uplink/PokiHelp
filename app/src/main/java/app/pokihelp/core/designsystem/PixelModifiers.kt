@@ -6,25 +6,31 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Dp to whole physical pixels (>= 1, 0 stays 0), the same snapping as [PixelCornerShape.stepPx]. */
 internal fun Dp.snapPx(density: Float): Float =
@@ -38,14 +44,13 @@ private fun DrawScope.drawBorder(shape: PixelCornerShape, width: Dp, color: Colo
     drawPath(ring(shape, 0f, width.snapPx(density)), color)
 
 /** The slab bands, clipped to the shape inside the border. Band edges snap to whole pixels. */
-private fun DrawScope.drawSlab(shape: PixelCornerShape, ramp: SlabRamp, pressed: Boolean) {
+private fun DrawScope.drawSlab(shape: PixelCornerShape, ramp: SlabRamp) {
     val b = PixelLines.outline.snapPx(density)
     clipPath(shape.sharedPath(size, density, b)) {
-        for (band in slabBands(size.height / density, pressed)) {
+        for (band in slabBands(size.height / density, pressed = false, lit = ramp.hi != null)) {
             val color = when (band.role) {
-                SlabRole.Highlight -> ramp.hi
+                SlabRole.Highlight -> ramp.hi ?: continue
                 SlabRole.Face -> continue
-                SlabRole.Line -> ramp.outline
                 SlabRole.Step -> ramp.step
             }
             val top = (band.top * density).roundToInt().toFloat()
@@ -61,8 +66,8 @@ fun Modifier.pixelBorder(width: Dp = PixelLines.outline, color: Color, shape: Pi
 
 /**
  * Pixel surface: fill, then (when [depth] is raised and [enabled]) the slab inside the box, then the 1dp border.
- * Pressed, the step turns the line colour and the content moves down by the edge without resizing. The content keeps the edge as
- * bottom padding, enabled or not. [pressed] swaps at once, with no animation. A disabled surface has no slab: callers pass its quiet colours.
+ * Pressed, the step is gone and the box starts one edge lower, content and all; the measured size stays the same. The content keeps
+ * the edge as bottom padding, enabled or not. [pressed] swaps at once. A disabled surface has no slab: callers pass its quiet colours.
  */
 fun Modifier.pixelSurface(
     shape: PixelCornerShape,
@@ -100,10 +105,18 @@ private class PixelSurfaceNode(
     var shape: PixelCornerShape, var fill: Color, var borderColor: Color, var ramp: SlabRamp?, var pressed: Boolean,
 ) : Modifier.Node(), DrawModifierNode {
     override fun ContentDrawScope.draw() {
-        drawPath(shape.sharedPath(size, density), fill)
-        ramp?.let { drawSlab(shape, it, pressed) }
-        drawBorder(shape, PixelLines.outline, borderColor)
+        val r = ramp
+        if (r != null && pressed) {
+            // The whole box is one edge shorter from the top; its bottom stays where it was.
+            inset(left = 0f, top = Slab.edge.snapPx(density), right = 0f, bottom = 0f) { drawFrame(null) }
+        } else drawFrame(r)
         drawContent()
+    }
+
+    private fun DrawScope.drawFrame(ramp: SlabRamp?) {
+        drawPath(shape.sharedPath(size, density), fill)
+        ramp?.let { drawSlab(shape, it) }
+        drawBorder(shape, PixelLines.outline, borderColor)
     }
 }
 
@@ -120,9 +133,18 @@ fun Modifier.pixelSurface(
     depth = depth, ramp = if (depth == SlabDepth.None) null else slabRampFor(fill),
 )
 
-/** True while the surface is pressed: the slab swaps at once, with no animation. */
+/**
+ * True while the surface is pressed and for [PokiMotion.releaseMs] after: it goes down at once and comes up 80 ms after the finger
+ * lifts, so a quick tap shows too. Reduced motion lets go at once.
+ */
 @Composable
 fun rememberPixelPressed(interaction: InteractionSource): Boolean {
     val pressed by interaction.collectIsPressedAsState()
-    return pressed
+    val reduced = LocalReducedMotion.current ?: false
+    var held by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed, reduced) {
+        if (pressed) held = true
+        else if (held) { if (!reduced) delay(PokiMotion.releaseMs.toLong()); held = false }
+    }
+    return pressed || (held && !reduced)
 }

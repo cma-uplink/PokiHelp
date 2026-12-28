@@ -79,9 +79,9 @@ class ResultFeedbackTest {
         assertNotEquals(Feedback.Success, snackbarFeedback(plain("Saved calcs are full (50). Delete one first.")))
     }
 
-    @Test fun resultVisualsKeepM3Defaults() {
+    @Test fun aBarWithAnActionStaysLongerAndThenLeaves() {
         assertEquals(SnackbarDuration.Short, ResultVisuals("a", ResultKind.Neutral).duration)
-        assertEquals(SnackbarDuration.Indefinite, ResultVisuals("a", ResultKind.Neutral, actionLabel = "Undo").duration)
+        assertEquals(SnackbarDuration.Long, ResultVisuals("a", ResultKind.Neutral, actionLabel = "Undo").duration)
         assertFalse(ResultVisuals("a", ResultKind.Neutral).withDismissAction)
     }
 

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * HD spec §1: chrome shows words as written in code. Only short codes (type chips, KO verdict badge, threat matrix) and
+ * HD spec §1: chrome shows words as written in code. Only short codes (type chips, KO verdict badge) and
  * eyebrow section headers keep caps. Counts `.uppercase()` calls, not the `{ it.uppercase() }` of replaceFirstChar.
  */
 class ChromeCaseTest {
@@ -17,10 +17,10 @@ class ChromeCaseTest {
     private val expected = mapOf(
         "$ds/PixelText.kt" to 0, "$ds/PixelTopAppBar.kt" to 0, "$ds/PixelTabRow.kt" to 0, "$ds/PixelNavigationBar.kt" to 0,
         "$ds/PixelButton.kt" to 0, "$ds/SegmentedControl.kt" to 0, "$ds/PixelSnackbar.kt" to 0, "$ds/EmptyState.kt" to 0,
-        "$ds/CalcResultCard.kt" to 0, "$ds/WeaknessGroup.kt" to 0,
+        "$ds/WeaknessGroup.kt" to 0,
         "$ds/PokemonListRow.kt" to 0,
-        "$ds/SectionHeader.kt" to 1, "$ds/SectionCard.kt" to 1, "$ds/SectionLabel.kt" to 1, // eyebrows
-        "$ds/TypeChip.kt" to 1, "$ds/KoVerdictBadge.kt" to 1, "$ds/ThreatMatrixCell.kt" to 1, // short codes
+        "$ds/SectionCard.kt" to 1, "$ds/SectionLabel.kt" to 1, // eyebrows
+        "$ds/TypeChip.kt" to 1, "$ds/KoVerdictBadge.kt" to 1, // short codes
         "feature/home/HomeCards.kt" to 0, "feature/dex/DexScreen.kt" to 0, "feature/dex/DetailTabs.kt" to 0,
         "feature/teams/TeamSheets.kt" to 0, "ui/PokiHelpAppUi.kt" to 0,
     )

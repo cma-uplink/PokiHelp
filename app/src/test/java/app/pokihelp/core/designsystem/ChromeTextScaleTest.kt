@@ -27,7 +27,7 @@ class ChromeTextScaleTest {
         assertEquals(15f * k, t.tag.lineHeight.value, 1e-4f)
         assertEquals(13f * k, t.pixelTag.fontSize.value, 1e-4f)
         assertEquals(d.eyebrow, t.eyebrow) // eyebrow has its own 1.3x rule (eyebrowStyle)
-        assertEquals(17f * k, t.title.fontSize.value, 1e-4f)
+        assertEquals(18f * k, t.title.fontSize.value, 1e-4f)
         assertEquals(22f * k, t.title.lineHeight.value, 1e-4f)
         assertEquals(d.label.letterSpacing, t.label.letterSpacing) // em tracking follows the scaled size by itself
         assertEquals(d.headline, t.headline)

@@ -7,7 +7,7 @@ import app.pokihelp.core.designsystem.components.DataSourceLine
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.feature.teams.slotUsageOf
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
@@ -242,7 +242,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, data: Game
             val picked = c.pick?.let { data.speciesById[it.speciesId] }
             PixelCard(Modifier.padding(top = Rhythm.block, bottom = Rhythm.block)) {
                 Text("Which Pokémon gives you trouble?", Modifier.semantics { heading() }, style = t.cardTitle)
-                PickerField("Pokémon", picked?.let { displayName(it) } ?: "Choose a Pokémon", onClick = { speciesSheet = true })
+                SelectRow("Pokémon", picked?.let { displayName(it) } ?: "Choose a Pokémon", onClick = { speciesSheet = true })
                 if (s.suggestions.ids.isNotEmpty()) {
                     Text("Today's top threats", style = t.label.forLabel("Today's top threats"), color = muted)
                     val names = s.suggestions.ids.mapNotNull { data.speciesById[it] }

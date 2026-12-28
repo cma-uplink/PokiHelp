@@ -211,7 +211,7 @@ private fun ViewSampleBlock() {
                     Box(Modifier.size(dense.listSprite), contentAlignment = Alignment.Center) { TypeIcon(s.type, size = 24.dp) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(s.name, style = t.body, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                        StatBar(s.total / 6, s.total / 6)
+                        StatBar(s.total / 6)
                     }
                     if (pro) GridCells((s.stats + s.total).map { "$it" }, widths, t.numberDense, Color.Unspecified)
                     else GridCells(listOf("Speed ${s.speed}"), listOf(SPEED_CELL_SP), t.numberDense, Color.Unspecified)

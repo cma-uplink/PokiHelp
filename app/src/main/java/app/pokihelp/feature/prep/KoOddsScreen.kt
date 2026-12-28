@@ -1,27 +1,12 @@
 package app.pokihelp.feature.prep
 
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.art.FieldIcon
-import app.pokihelp.core.designsystem.art.FieldIcons
-import app.pokihelp.core.designsystem.art.ItemGlyph
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
-import app.pokihelp.core.designsystem.components.CardKind
-import app.pokihelp.core.designsystem.components.PixelCard
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.eyebrowNow
-import app.pokihelp.core.domain.pro.prep.chanceText
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,22 +27,37 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
+import app.pokihelp.core.designsystem.art.ItemGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.PixelStepper
+import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SkeletonPage
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
@@ -66,24 +66,25 @@ import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.offenseStat
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.pro.prep.EndOfTurn
 import app.pokihelp.core.domain.pro.prep.KoOdds
 import app.pokihelp.core.domain.pro.prep.OddsHit
 import app.pokihelp.core.domain.pro.prep.OddsInput
 import app.pokihelp.core.domain.pro.prep.OddsTurn
+import app.pokihelp.core.domain.pro.prep.chanceText
 import app.pokihelp.core.domain.pro.prep.koOdds
 import app.pokihelp.core.domain.pro.prep.oddsHit
 import app.pokihelp.core.domain.pro.prep.takesSandChip
-import app.pokihelp.feature.calc.defenderBattler
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.calc.MovePickerSheet
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.calc.Stepper
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.defaultMoveId
+import app.pokihelp.feature.calc.defenderBattler
 import app.pokihelp.feature.calc.intimidates
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.calc.withOneTarget
@@ -91,11 +92,10 @@ import app.pokihelp.feature.calc.withSpecies
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.teams.threatSide
 import app.pokihelp.ui.LocalAppContainer
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /** What the KO odds screen is set to; kept across rotation. */
 class KoOddsState : ViewModel() {
@@ -228,8 +228,8 @@ fun KoOddsScreen(data: GameData) {
                     st.field = withOneTarget(st.field, it)
                 }
             }
-            Stepper("Intimidate", st.intimidate, { st.intimidate = (st.intimidate + it).coerceIn(-2, 0) }, range = -2..0)
-            Stepper("Start HP %", st.hp, { st.hp = (st.hp + it * 5).coerceIn(1, 100) }, range = 1..100, signed = false)
+            PixelStepper("Intimidate", st.intimidate, { st.intimidate = (st.intimidate + it).coerceIn(-2, 0) }, range = -2..0)
+            PixelStepper("Start HP %", st.hp, { st.hp = (st.hp + it * 5).coerceIn(1, 100) }, range = 1..100, signed = false)
             Text("End of each turn", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target spaces the rows
                 PixelFilterChip("Leftovers", st.leftovers, { st.leftovers = !st.leftovers }, leading = { ItemGlyph("leftovers") })

@@ -1,8 +1,5 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.components.StatusGlyphs
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,11 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,17 +56,14 @@ import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.components.EmptySlot
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.rememberReducedMotion
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.SlotView
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -224,17 +217,13 @@ internal fun TeamStrip(
                 ) {
                     Box(Modifier.size(sprite), contentAlignment = Alignment.Center) {
                         val look = slotLook(v)
+                        val held = if (compact) null else v.slot.item
                         if (look != null) {
-                            SpriteSlot(look.spriteId, look.types.first(), sprite, shiny = look.shiny, contentDescription = null, peekable = false) // long press drags the slot
-                            if (!compact) v.slot.item?.let { ItemTile(it, megaTypes[it], Modifier.align(Alignment.BottomEnd).offset(x = 5.dp, y = 3.dp), size = 20.dp) }
-                        } else {
-                            Box(Modifier.size(sprite).pixelSurface(PixelShapes.c4, MaterialTheme.pokiColors.raisedFill), contentAlignment = Alignment.Center) { PixelIcon(PixelIcons.plus, null) }
-                        }
-                        if (unfinished) Box(
-                            Modifier.align(Alignment.TopStart).offset(x = (-4).dp, y = (-4).dp).size(18.dp)
-                                .pixelSurface(PixelShapes.c2, MaterialTheme.pokiColors.warningContainer),
-                            contentAlignment = Alignment.Center,
-                        ) { PixelIcon(StatusGlyphs.watch, null, size = 12.dp, tint = MaterialTheme.pokiColors.onWarningContainer) } // Watch: the status system's "!"
+                            SpriteSlot(
+                                look.spriteId, look.types.first(), sprite, shiny = look.shiny, contentDescription = null, peekable = false, // long press drags the slot
+                                itemId = held, itemMegaTypes = held?.let { megaTypes[it] }, watch = unfinished,
+                            )
+                        } else EmptySlot(sprite)
                     }
                     // One line, never wrapped or cut: when the longest name would not fit, no names show at all.
                     if (showNames) Text(names[i], style = nameStyle, color = if (species == null) c.onSurfaceVariant else c.onSurface, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)

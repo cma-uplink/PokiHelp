@@ -1,101 +1,48 @@
 package app.pokihelp.ui
 
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.feature.teams.page.TeamPageNav
-import app.pokihelp.feature.teams.RemovedTeam
-import app.pokihelp.feature.teams.restoredTo
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarResult
-import kotlinx.coroutines.CancellationException
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import app.pokihelp.core.designsystem.titleSteps
-import app.pokihelp.core.designsystem.isNarrowWindow
-import app.pokihelp.core.designsystem.LocalNarrowWindow
 import android.app.Activity
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.navigation.NavBackStackEntry
-import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.PokiMotion
-import app.pokihelp.core.designsystem.pixelDissolve
-import app.pokihelp.core.designsystem.rememberReducedMotion
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
-import app.pokihelp.core.designsystem.Motion
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.navigation.NavType
-import androidx.navigation.navArgument
-import app.pokihelp.feature.dex.DetailScreen
-import app.pokihelp.feature.dex.DexScreen
-import app.pokihelp.feature.dex.AbilityPage
-import app.pokihelp.feature.dex.ItemPage
-import app.pokihelp.feature.dex.MovePage
-import app.pokihelp.feature.dex.CompareScreen
-import app.pokihelp.feature.battle.CompareTeamsScreen
-import app.pokihelp.feature.battle.MetaCheckScreen
-import app.pokihelp.feature.battle.PlannerScreen
-import app.pokihelp.feature.collection.BulkAddScreen
-import app.pokihelp.feature.collection.CollectionScreen
-import app.pokihelp.feature.collection.OwnedBuildScreen
-import app.pokihelp.feature.teams.brainui.BestSixScreen
-import app.pokihelp.feature.teams.brainui.GuidedBuildScreen
-import app.pokihelp.feature.teams.brainui.STEP_BY_STEP
-import app.pokihelp.feature.teams.brainui.bestSixTitle
-import app.pokihelp.feature.teams.history.HistoryScreen
-import app.pokihelp.feature.teams.history.TeamDiffScreen
-import app.pokihelp.feature.teams.weakness.MatchFinderScreen
-import app.pokihelp.feature.teams.weakness.WeaknessScreen
-import app.pokihelp.core.data.meta.LocalMetaSource
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.LocalProMode
-import app.pokihelp.core.designsystem.components.LocalFormatName
-import app.pokihelp.core.designsystem.ProDense
-import app.pokihelp.core.designsystem.StandardDense
-import app.pokihelp.feature.calc.CalcInputs
-import app.pokihelp.feature.drills.DrillsScreen
-import app.pokihelp.feature.export.TeamSheetScreen
-import app.pokihelp.feature.meta.META_READY
-import app.pokihelp.feature.meta.MetaScreen
-import app.pokihelp.feature.meta.TournamentScreen
-import app.pokihelp.feature.prep.KoOddsScreen
-import app.pokihelp.feature.prep.MassCalcScreen
-import app.pokihelp.feature.prep.OptimizerScreen
-import app.pokihelp.feature.pro.ProHubScreen
-import app.pokihelp.feature.promode.PRO_MODE_READY
-import app.pokihelp.feature.ranked.MatchEditScreen
-import app.pokihelp.feature.ranked.restoredMatches
-import app.pokihelp.feature.ranked.MatchLogScreen
-import app.pokihelp.feature.ranked.MatchStatsScreen
-import app.pokihelp.feature.ranked.SeasonsScreen
-import app.pokihelp.feature.tracker.TrackerScreen
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -104,150 +51,198 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
-import androidx.compose.runtime.produceState
-import kotlinx.coroutines.flow.first
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.pokihelp.AppContainer
-import app.pokihelp.feature.dex.ProvidePokemonPeek
+import app.pokihelp.BuildConfig
 import app.pokihelp.StartupLook
 import app.pokihelp.core.data.BattleFormat
-import app.pokihelp.core.data.ThemeMode
-import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.ProvidePokiFeedback
-import app.pokihelp.core.designsystem.ProvideReducedMotion
-import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
-import app.pokihelp.core.designsystem.mascot.MascotSetting
-import app.pokihelp.core.designsystem.rememberChipSounds
-import androidx.compose.ui.semantics.contentDescription
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.AppIcon
-import app.pokihelp.core.designsystem.art.IconMeaning
-import androidx.compose.ui.graphics.Color
-import app.pokihelp.core.designsystem.components.PixelIconButton
-import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.data.BlocksState
-import app.pokihelp.core.designsystem.components.LocalTopBarHelp
-import app.pokihelp.feature.settings.DontSuggest
-import app.pokihelp.feature.settings.DontSuggestHost
-import app.pokihelp.feature.settings.LocalDontSuggest
-import app.pokihelp.core.designsystem.components.LocalTopBarTitle
-import app.pokihelp.core.designsystem.components.TopBarTitle
-import app.pokihelp.core.designsystem.components.TopBarHelp
-import app.pokihelp.core.designsystem.components.LocalTopBarMore
-import app.pokihelp.core.designsystem.components.MoreAction
-import app.pokihelp.core.designsystem.components.TopBarMore
-import app.pokihelp.core.designsystem.components.PixelNavItem
-import app.pokihelp.core.designsystem.components.PixelNavigationBar
-import app.pokihelp.core.designsystem.components.PixelSnackbarHost
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.components.PixelTopAppBar
-import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.ProvideSkeletonClock
-import app.pokihelp.feature.calc.CalcScreen
-import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.feature.calc.Side
-import app.pokihelp.feature.calc.calcAttackerFromSlot
-import app.pokihelp.feature.home.HomeScreen
-import app.pokihelp.feature.placeholder.ComingSoonScreen
-import app.pokihelp.feature.regulation.RegulationDetailScreen
-import app.pokihelp.feature.regulation.RegulationScreen
-import app.pokihelp.feature.search.SearchScreen
-import app.pokihelp.feature.settings.LegalPage
-import app.pokihelp.feature.settings.LegalScreen
-import app.pokihelp.feature.settings.SettingsScreen
-import app.pokihelp.feature.rules.RulesScreen
-import app.pokihelp.feature.board.BoardScreen
-import app.pokihelp.feature.speed.SpeedScreen
-import app.pokihelp.feature.typechart.TypeChartScreen
-import app.pokihelp.feature.settings.SettingsViewModel
-import app.pokihelp.feature.teams.CounterScreen
-import app.pokihelp.feature.teams.TeamEditorScreen
-import app.pokihelp.feature.teams.TeamsScreen
-import app.pokihelp.feature.teams.IncomingTeamHost
-import androidx.compose.foundation.isSystemInDarkTheme
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.ThemeMode
+import app.pokihelp.core.data.meta.LocalMetaSource
+import app.pokihelp.core.data.sprites.offlinePictureCount
+import app.pokihelp.core.data.whatsNewDot
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
-import app.pokihelp.core.designsystem.SafeBarsInsets
-import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.components.PixelNavigationRail
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.pokiColors
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.saveable.rememberSaveable
-import app.pokihelp.feature.update.UpdateDialogHost
-import app.pokihelp.BuildConfig
-import app.pokihelp.core.data.whatsNewDot
-import app.pokihelp.feature.home.WhatsNewBell
-import app.pokihelp.feature.home.WhatsNewHost
-import app.pokihelp.feature.settings.rememberIssueOpener
-import app.pokihelp.core.data.update.UpdateState
-import app.pokihelp.feature.update.rememberUpdateDialogRequests
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Motion
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.ProDense
+import app.pokihelp.core.designsystem.ProvidePokiFeedback
+import app.pokihelp.core.designsystem.ProvideReducedMotion
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.SafeBarsInsets
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.StandardDense
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.AppIcon
+import app.pokihelp.core.designsystem.components.BottomBarRoom
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.LocalBottomBarRoom
+import app.pokihelp.core.designsystem.components.LocalFormatName
+import app.pokihelp.core.designsystem.components.LocalTopBarHelp
+import app.pokihelp.core.designsystem.components.LocalTopBarMore
+import app.pokihelp.core.designsystem.components.LocalTopBarTitle
+import app.pokihelp.core.designsystem.components.MoreAction
+import app.pokihelp.core.designsystem.components.NothingSelected
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelNavItem
+import app.pokihelp.core.designsystem.components.PixelNavigationBar
+import app.pokihelp.core.designsystem.components.PixelNavigationRail
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.PixelTopAppBar
+import app.pokihelp.core.designsystem.components.ProvideSkeletonClock
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SelectPill
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.TopBarHelp
+import app.pokihelp.core.designsystem.components.TopBarMore
+import app.pokihelp.core.designsystem.components.TopBarTitle
+import app.pokihelp.core.designsystem.isNarrowWindow
+import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
+import app.pokihelp.core.designsystem.mascot.MascotSetting
+import app.pokihelp.core.designsystem.pixelDissolve
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberChipSounds
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.widthClassFor
-import app.pokihelp.core.designsystem.AppIconSize
-import app.pokihelp.feature.firstrun.FirstRunFormatScreen
-import app.pokihelp.feature.firstrun.FirstRunPicturesScreen
-import app.pokihelp.feature.firstrun.FirstRunStep
-import app.pokihelp.feature.firstrun.ViewChoiceScreen
-import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
-import app.pokihelp.feature.firstrun.firstRunStep
-import app.pokihelp.feature.firstrun.isUpgrade
-import app.pokihelp.feature.firstrun.FirstRunTourHost
+import app.pokihelp.feature.battle.CompareTeamsScreen
+import app.pokihelp.feature.battle.MetaCheckScreen
+import app.pokihelp.feature.battle.PlannerScreen
+import app.pokihelp.feature.board.BoardScreen
+import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.feature.calc.CalcScreen
+import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.calc.calcAttackerFromSlot
+import app.pokihelp.feature.collection.BulkAddScreen
+import app.pokihelp.feature.collection.CollectionScreen
+import app.pokihelp.feature.collection.OwnedBuildScreen
 import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
 import app.pokihelp.feature.datastatus.DataStatusScreen
 import app.pokihelp.feature.datastatus.LocalOpenDataStatus
+import app.pokihelp.feature.dex.AbilityPage
+import app.pokihelp.feature.dex.CompareScreen
+import app.pokihelp.feature.dex.DetailScreen
+import app.pokihelp.feature.dex.DexScreen
+import app.pokihelp.feature.dex.ItemPage
 import app.pokihelp.feature.dex.LocalRankHistory
+import app.pokihelp.feature.dex.MovePage
+import app.pokihelp.feature.dex.ProvidePokemonPeek
+import app.pokihelp.feature.drills.DrillsScreen
+import app.pokihelp.feature.export.TeamSheetScreen
+import app.pokihelp.feature.firstrun.FirstRunFormatScreen
+import app.pokihelp.feature.firstrun.FirstRunPicturesScreen
+import app.pokihelp.feature.firstrun.FirstRunStep
+import app.pokihelp.feature.firstrun.FirstRunTourHost
+import app.pokihelp.feature.firstrun.OFFLINE_PICTURES_APPROX_MB
+import app.pokihelp.feature.firstrun.ViewChoiceScreen
+import app.pokihelp.feature.firstrun.firstRunStep
+import app.pokihelp.feature.firstrun.isUpgrade
 import app.pokihelp.feature.firstrun.shouldHandleExternalNav
-import app.pokihelp.core.data.sprites.offlinePictureCount
-import androidx.compose.ui.input.pointer.pointerInput
+import app.pokihelp.feature.home.HomeScreen
+import app.pokihelp.feature.home.WhatsNewBell
+import app.pokihelp.feature.home.WhatsNewHost
+import app.pokihelp.feature.meta.META_READY
+import app.pokihelp.feature.meta.MetaScreen
+import app.pokihelp.feature.meta.TournamentScreen
+import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.feature.prep.KoOddsScreen
+import app.pokihelp.feature.prep.MassCalcScreen
+import app.pokihelp.feature.prep.OptimizerScreen
+import app.pokihelp.feature.pro.ProHubScreen
+import app.pokihelp.feature.promode.PRO_MODE_READY
+import app.pokihelp.feature.ranked.MatchEditScreen
+import app.pokihelp.feature.ranked.MatchLogScreen
+import app.pokihelp.feature.ranked.MatchStatsScreen
+import app.pokihelp.feature.ranked.SeasonsScreen
+import app.pokihelp.feature.ranked.restoredMatches
+import app.pokihelp.feature.regulation.RegulationDetailScreen
+import app.pokihelp.feature.regulation.RegulationScreen
+import app.pokihelp.feature.rules.RulesScreen
+import app.pokihelp.feature.search.SearchScreen
+import app.pokihelp.feature.settings.DontSuggest
+import app.pokihelp.feature.settings.DontSuggestHost
+import app.pokihelp.feature.settings.LegalPage
+import app.pokihelp.feature.settings.LegalScreen
+import app.pokihelp.feature.settings.LocalDontSuggest
+import app.pokihelp.feature.settings.SettingsScreen
+import app.pokihelp.feature.settings.SettingsViewModel
+import app.pokihelp.feature.settings.rememberIssueOpener
+import app.pokihelp.feature.speed.SpeedScreen
+import app.pokihelp.feature.teams.CounterScreen
+import app.pokihelp.feature.teams.IncomingTeamHost
+import app.pokihelp.feature.teams.RemovedTeam
+import app.pokihelp.feature.teams.TeamEditorScreen
+import app.pokihelp.feature.teams.TeamsScreen
+import app.pokihelp.feature.teams.brainui.BestSixScreen
+import app.pokihelp.feature.teams.brainui.GuidedBuildScreen
+import app.pokihelp.feature.teams.brainui.STEP_BY_STEP
+import app.pokihelp.feature.teams.brainui.bestSixTitle
+import app.pokihelp.feature.teams.history.HistoryScreen
+import app.pokihelp.feature.teams.history.TeamDiffScreen
+import app.pokihelp.feature.teams.page.TeamPageNav
+import app.pokihelp.feature.teams.restoredTo
+import app.pokihelp.feature.teams.weakness.MatchFinderScreen
+import app.pokihelp.feature.teams.weakness.WeaknessScreen
+import app.pokihelp.feature.tracker.TrackerScreen
+import app.pokihelp.feature.typechart.TypeChartScreen
+import app.pokihelp.feature.update.UpdateDialogHost
+import app.pokihelp.feature.update.rememberUpdateDialogRequests
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 
 /**
  * A handoff into a tab (Open in calc, Open teams...) pushes the tab on top when it starts from a pushed sub-screen, so Back returns there.
@@ -596,7 +591,7 @@ fun PokiHelpAppUi(
         name,
         onOpenPage = { id -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id)) }, // a double tap must not push two
         onKeepPage = { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } },
-        empty = { PageBesideEmpty("Pick a Pokémon", "Its page opens here.") },
+        empty = { NothingSelected("Pick a Pokémon. Its page opens here.") },
         page = { id, close -> pokemonPage(entry, d, id, close) },
         list = list,
     )
@@ -614,7 +609,7 @@ fun PokiHelpAppUi(
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_TOGGLE[format.ordinal].second,
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
-        LocalDontSuggest provides dontSuggest,
+        LocalDontSuggest provides dontSuggest, LocalBottomBarRoom provides remember { BottomBarRoom() },
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
@@ -790,7 +785,7 @@ fun PokiHelpAppUi(
                                             if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id))
                                         },
                                         onKeepPage = { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } },
-                                        empty = { PageBesideEmpty("Pick a team", "Its page opens here.") },
+                                        empty = { NothingSelected("Pick a team. Its page opens here.") },
                                         page = { id, close -> teamPage(entry, it, id, close) { removed -> scope.launch { offerUndoDelete(snackbar, removed) { container.teams.update { l -> restoredTo(l, removed) } } }; close(); true } },
                                     ) { openTeam ->
                                         TeamsScreen(it, snackbar, onOpenTeam = openTeam, onOpenCollection = { open(entry, Routes.COLLECTION) }, onOpenBestSix = { open(entry, Routes.bestSix()) },
@@ -1082,20 +1077,18 @@ internal object TopBarGeometry {
     const val M3_END = 4f
     /** M3 lays the title out 16dp in (a narrow window only draws it further left). */
     const val TITLE_START = 16f
-    /** Room kept between the title and the first action. */
-    const val TITLE_SPARE = 16f
     /** Left over when the pill picks its text, for rounding. */
     const val SPARE = 4f
 
-    /** The format pill: 4dp, the label, 4dp, the 16dp chevron (dropped when even the short label is tight), 4dp; at least a 48dp target. */
-    fun pill(labelDp: Float, chevron: Boolean = true) = maxOf(TARGET, 4f + labelDp + 4f + (if (chevron) 16f + 4f else 0f))
+    /** The format pill: its side padding, the label, 6dp and the 10dp chevron (dropped when even the short label is tight); at least a 48dp target. */
+    fun pill(labelDp: Float, chevron: Boolean = true) = maxOf(TARGET, 10f + labelDp + (if (chevron) 6f + 10f else 0f) + 10f)
     /** Space after the last action so its glyph edge lines up with the content: the glyph has [BAR_INSET] of its own. */
     fun spacer(pad: Float, inset: Float = BAR_INSET) = maxOf(0f, pad - inset - M3_END)
-    /** The title row puts 8dp between the title and the pill. */
-    const val Spacing_SM = 8f
+    /** The title row's space between the title and the pill (less with large text, which this counts the same). */
+    const val PILL_GAP = 12f
     /** The title, the pill (in the title slot, not an action) and [actions] 48dp targets: three at most (Home: search, the bell and Settings). */
     fun width(pad: Float, titleDp: Float, pillLabelDp: Float, actions: Int, chevron: Boolean = true) =
-        TITLE_START + titleDp + Spacing_SM + pill(pillLabelDp, chevron) + TITLE_SPARE + actions * TARGET + spacer(pad) + M3_END
+        TITLE_START + titleDp + PILL_GAP + pill(pillLabelDp, chevron) + actions * TARGET + spacer(pad) + M3_END
 }
 
 /** One top-level tab's bar: its title's width and how many actions it can show (see [barActions]). */
@@ -1180,22 +1173,9 @@ private fun MainTopBar(
                 { PixelIconButton(PixelIcons.back, "Back", back, Modifier.padding(start = (pad - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) }
             },
             titleEnd = {
-                PixelSurface(
-                    Modifier.semantics(mergeDescendants = true) {
-                        contentDescription = battleSetupSpoken(format, regulation)
-                        onClick(label = "Change battle format or open regulation") { setupOpen = true; true }
-                    },
-                    shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, // a secondary control, not an accent
-                    shadow = 2.dp, onClick = { setupOpen = true }, tileHeight = LocalDenseTokens.current.iconTile,
-                ) {
-                    Row(
-                        Modifier.align(Alignment.Center).padding(horizontal = Spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        PixelText(pillText, Modifier.clearAndSetSemantics {})
-                        if (chevron) PixelIcon(PixelIcons.chevronDown, null)
-                    }
-                }
+                SelectPill(
+                    pillText, { setupOpen = true }, spoken = battleSetupSpoken(format, regulation), action = "Change battle format or open regulation", chevron = chevron,
+                )
             },
             actions = {
                 if ("search" in drawn) PixelIconButton(PixelIcons.search, "Search", onSearch, boxed = false)

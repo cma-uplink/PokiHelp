@@ -93,7 +93,12 @@ class MovePickerPanelTest {
         compose.onNode(hasContentDescription("Filters") and state("Expanded")).assertExists()
         compose.onNodeWithText("Category").assertExists()
         compose.onNode(hasText("STAB") and hasContentDescription("Same type (STAB)")).assertExists()
-        compose.onAllNodesWithText("Status")[0].performClick()
+        // "Status" is past the end of the Category row at 360 dp: "+N ▾" holds it.
+        compose.onNode(hasContentDescription("more Category options", substring = true)).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Status") and hasAnyAncestor(hasTestTag(OPTIONS_DIALOG_TAG))).performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle()
         compose.onNode(hasContentDescription("Filters, 1 on")).assertExists()
         val status = moves.count { it.category == "Status" }
         compose.onNodeWithText(moveCountText(status)).assertExists()

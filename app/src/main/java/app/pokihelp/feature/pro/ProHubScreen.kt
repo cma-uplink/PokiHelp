@@ -42,7 +42,7 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -144,7 +144,7 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
     ) {
         sections.forEach { s ->
             Column(verticalArrangement = Arrangement.spacedBy(if (pro) dense.headerGap else 0.dp)) {
-                SectionHeader(s.title)
+                SectionLabel(s.title)
                 PixelCard {
                     s.tools.forEachIndexed { i, tool ->
                         if (i > 0) PixelDivider()

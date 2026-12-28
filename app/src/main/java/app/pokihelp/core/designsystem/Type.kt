@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -30,19 +31,22 @@ object AppFont {
 // Aligned digits (see NumberStyleTest). The phone's body font keeps tnum on digits; Monospace is fixed-width anyway.
 private const val Tnum = "tnum"
 
+/** A line is as high as its line height says, a single one too: Compose otherwise trims the first and the last line of a text. */
+private val FullLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
 private fun departure(size: Int, lineHeight: Int = size) = TextStyle(
     fontFamily = AppFont.Pixel, fontSize = size.sp, lineHeight = lineHeight.sp,
-    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
+    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None, lineHeightStyle = FullLines,
 )
 
 private fun mono(w: Int, size: Int, lh: Int) = TextStyle(
     fontFamily = AppFont.Numbers, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
-    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
+    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None, lineHeightStyle = FullLines,
 )
 
 private fun bodyFace(w: Int, size: Int, lh: Int) = TextStyle(
     fontFamily = AppFont.Body, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
-    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
+    fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None, lineHeightStyle = FullLines,
 )
 
 /**
@@ -93,6 +97,10 @@ const val LabelSp = 13f
 
 /** Largest font scale the chrome roles (label, eyebrow, title) follow; everything else keeps the full user scale. */
 const val ChromeMaxFontScale = 1.15f
+
+/** True when the phone's text is larger than [ChromeMaxFontScale]: single-line bars, labels and rows then take their taller sizes (the design's 1.3 column). */
+@Composable
+fun isLargeText(): Boolean = LocalDensity.current.fontScale > ChromeMaxFontScale
 
 /** Factor on chrome sizes so chrome renders at min(fontScale, [max]): 1 at or below the cap, below 1 above it. */
 fun chromeTextScale(fontScale: Float, max: Float = ChromeMaxFontScale): Float = minOf(fontScale, max) / fontScale
@@ -166,7 +174,7 @@ fun TextStyle.forLabel(text: String, groupPixel: Boolean?): TextStyle = when {
 }
 
 /** [PokiTypography.title]'s size at font 1.0; title step-downs are written in sp and divide by this. */
-const val TitleSp = 17f
+const val TitleSp = 18f
 
 /** Top bar title fit (spec §1): the title, then the body face 600 15sp when it does not fit. */
 val PokiTypography.titleSteps: List<TextStyle> get() = listOf(title, title.scaledBy(15f / TitleSp))

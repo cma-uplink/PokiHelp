@@ -93,7 +93,7 @@ class TypographyTest {
 
     /** Density pass: headings are semibold, never 700, so the app reads light. */
     @Test fun titleHeadlineAndDisplayAreInterSemiBold() {
-        for ((s, size, lh) in listOf(Triple(poki.title, 17f, 22f), Triple(poki.headline, 20f, 24f), Triple(poki.display, 26f, 32f))) {
+        for ((s, size, lh) in listOf(Triple(poki.title, 18f, 22f), Triple(poki.headline, 20f, 24f), Triple(poki.display, 26f, 32f))) {
             assertEquals(AppFont.Body, s.fontFamily)
             assertEquals(FontWeight.SemiBold, s.fontWeight)
             assertEquals(size, s.fontSize.value); assertEquals(lh, s.lineHeight.value)

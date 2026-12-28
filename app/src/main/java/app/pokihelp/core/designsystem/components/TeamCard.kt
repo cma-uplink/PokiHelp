@@ -12,16 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Dp
-import app.pokihelp.core.designsystem.SlabDepth
-import app.pokihelp.core.designsystem.art.PixelIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -30,10 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
@@ -123,21 +117,11 @@ fun TeamCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 cardSlots(members).forEach { m ->
                     if (m != null) SpriteSlot(m.spriteId, m.primaryType, slot, shiny = m.shiny, contentDescription = null, peekable = false)
-                    else FreeSlotTile(slot)
+                    else EmptySlot(slot)
                 }
             }
         }
     }
-}
-
-/** A free slot: solid edge (dashes mean a guess), a small "+". Decorative: the card's tap opens the team and the card speaks its members. */
-@Composable
-private fun FreeSlotTile(size: Dp) {
-    val c = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(size).pixelSurface(shape = PixelShapes.c4, fill = c.background, borderColor = c.outlineVariant, depth = SlabDepth.None),
-        contentAlignment = Alignment.Center,
-    ) { PixelIcon(PixelIcons.plus, null, size = 12.dp, tint = c.onSurfaceVariant) }
 }
 
 /**
@@ -152,16 +136,3 @@ internal fun shortenKeepingTail(name: String, fits: (String) -> Boolean): String
     for (n in words.size - 1 downTo 1) words.take(n).joinToString(" ").plus("…").plus(tail).let { if (fits(it)) return it }
     return words.first() + "…" + tail
 }
-
-@Composable
-internal fun TeamCardSamples() = Column(Modifier.padding(16.dp)) {
-    // Handoff §5 sample team "Rain Balance" (score 89). Sprites load at runtime; previews show silhouettes.
-    TeamCard("Rain Balance", 89, listOf(
-        TeamMember("garchomp", "dragon", "Garchomp"), TeamMember("incineroar", "fire", "Incineroar"),
-        TeamMember("rillaboom", "grass", "Rillaboom"), TeamMember("sneasler", "fighting", "Sneasler"),
-        TeamMember("pelipper", "water", "Pelipper"), TeamMember("greninja", "water", "Greninja"),
-    ))
-}
-
-@Preview(showBackground = true) @Composable private fun TeamLight() = PokiHelpTheme(darkTheme = false) { Surface { TeamCardSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun TeamDark() = PokiHelpTheme(darkTheme = true) { Surface { TeamCardSamples() } }

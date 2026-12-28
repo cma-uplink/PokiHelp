@@ -5,7 +5,7 @@ import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.feature.teams.teamLabel
-import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.domain.QuizQuestion
 import app.pokihelp.core.domain.dailyQuiz
 import java.time.LocalDate
@@ -263,7 +263,7 @@ fun DrillsContent(
         ) {
             if (!playing) quiz()
             Column {
-                if (!playing) SectionHeader("Drills", Modifier.padding(top = Rhythm.section - Rhythm.block))
+                if (!playing) SectionLabel("Drills", Modifier.padding(top = Rhythm.section - Rhythm.block))
                 SegmentedControl(modes.map { it.label }, modes.indexOf(current).coerceAtLeast(0), { onMode(modes[it]) }, Modifier.fillMaxWidth(), allowStack = true)
             }
             val top = scores.best[current] // the best score, not the usage
@@ -323,7 +323,7 @@ private fun StartCard(
         }
         if (mode == DrillMode.LEAD) {
             val side = leadTeam?.let { teamLabel(it.name.ifBlank { "Your team" }) } ?: "A tournament team"
-            PickerField("Practice as", side, { choosing = true })
+            SelectRow("Practice as", side, { choosing = true })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton("Daily drill", { onStart(true) }, Modifier.weight(1f), icon = PixelIcons.calendar, shorter = listOf("Daily"))

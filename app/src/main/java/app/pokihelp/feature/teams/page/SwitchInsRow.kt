@@ -26,22 +26,22 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.brain.SWITCH_LOOP_LINES
 import app.pokihelp.core.domain.brain.SwitchInReport
 import app.pokihelp.core.domain.brain.ThreatSwitchIns
 import app.pokihelp.core.domain.brain.spreadSynergyLine
-import app.pokihelp.core.domain.brain.SWITCH_LOOP_LINES
+import app.pokihelp.core.domain.brain.switchInsSummary
 import app.pokihelp.core.domain.brain.switchLoopDetail
 import app.pokihelp.core.domain.brain.switchLoopLine
 import app.pokihelp.core.domain.brain.switchLoops
 import app.pokihelp.core.domain.brain.switchThreatLines
-import app.pokihelp.core.domain.brain.switchInsSummary
 import app.pokihelp.core.domain.brain.threatSwitchHeader
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.brainui.ExpandHeader
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 
 /** The row's name, as the Summary's other checks (Defense, Offense, Threats). */
 internal const val SWITCH_INS = "Switch-ins"
@@ -144,7 +144,7 @@ private fun ThreatRow(g: ThreatSwitchIns, data: GameData, startOpen: Boolean) {
                 .pixelClickable(role = Role.Button, onClickLabel = if (open) "Hide lines" else "Show lines") { open = !open },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusGlyph(threatSwitchTone(g))
+            StatusMark(threatSwitchTone(g))
             OneLineText(threatSwitchHeader(g), Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.SemiBold))
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }

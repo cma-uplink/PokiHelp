@@ -44,7 +44,7 @@ fun PinnedChoice(
     spoken: String, modifier: Modifier = Modifier, onClear: (() -> Unit)? = null, clearSpoken: String = "Clear",
     leading: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) = Column(modifier.fillMaxWidth()) {
-    SectionHeader(CHOSEN_EYEBROW)
+    SectionLabel(CHOSEN_EYEBROW)
     val pick = MaterialTheme.selection
     PixelSurface(Modifier.fillMaxWidth(), shape = PixelShapes.c4, color = pick.fill, contentColor = pick.content, shadow = 2.dp, role = null) {
         SelectedNotch(pick.notch)

@@ -54,16 +54,6 @@ class TypeChartLogicTest {
         assertEquals("Normal defending: ×2 from 1 · ×0 from 1", columnSummary(chart, "Normal"))
     }
 
-    @Test fun pickerColumnsNeverCutAName() {
-        // "Fighting" in body Medium: 56 dp at 1×, 73 dp at 1.3×.
-        assertEquals(PickerLayout(4, false), typePickerLayout(379f, 56f)) // 411 dp phone: 4 × 89 + 3 × 4 = 368
-        assertEquals(PickerLayout(3, false), typePickerLayout(328f, 56f)) // 360 dp
-        assertEquals(PickerLayout(3, false), typePickerLayout(379f, 73f)) // 411 dp at 1.3×: 3 × 106 + 8 = 326
-        assertEquals(PickerLayout(3, true), typePickerLayout(288f, 73f))  // 320 dp at 1.3×: the symbol goes above the name
-        assertEquals(PickerLayout(2, true), typePickerLayout(200f, 73f))
-        assertEquals(PickerLayout(4, false), typePickerLayout(1000f, 56f)) // wide: still four (Q105)
-    }
-
     @Test fun matrixFitsTheWidth() {
         assertEquals(19.95f, matrixCellDp(379f), 0.01f) // 411 dp phone
         assertEquals(17.26f, matrixCellDp(328f), 0.01f) // 360 dp phone

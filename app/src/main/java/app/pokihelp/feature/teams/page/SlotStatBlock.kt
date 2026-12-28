@@ -42,7 +42,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.SelectedNotch
-import app.pokihelp.core.designsystem.components.SlimStatBar
+import app.pokihelp.core.designsystem.components.StatBar
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
@@ -210,6 +210,6 @@ private fun StatTile(row: StatRow, sp: Int, active: Boolean, cols: StatTileColum
             OneLineText(shown, Modifier.width(cols.value), style = t.numberDense.copy(fontWeight = FontWeight.Bold), color = numberColor, textAlign = TextAlign.End)
             OneLineText(spTag(sp), Modifier.width(cols.sp), style = t.caption, color = c.onSurfaceVariant, textAlign = TextAlign.End)
         }
-        SlimStatBar(row.segments(), Modifier.padding(top = 4.dp))
+        StatBar(row.segments(), Modifier.padding(top = 4.dp), height = 4.dp)
     }
 }

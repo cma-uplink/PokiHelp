@@ -274,7 +274,7 @@ private fun PeekStatLine(label: String, value: Int, bar: Boolean, spoken: String
     ) {
         OneLineText(label, Modifier.width(STAT_NAME_WIDTH), style = t.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value.toString(), Modifier.width(36.dp), style = t.numberDense.copy(fontWeight = if (bar) FontWeight.Normal else FontWeight.SemiBold), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-        if (bar) StatBar(value, value, Modifier.weight(1f))
+        if (bar) StatBar(value, Modifier.weight(1f))
     }
 }
 

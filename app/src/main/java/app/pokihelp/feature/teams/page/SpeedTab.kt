@@ -44,7 +44,7 @@ import app.pokihelp.core.designsystem.art.ItemGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -99,7 +99,7 @@ internal fun SpeedTab(
             SpeedRowView(r, onEdit)
         }
     }
-    SectionHeader("Level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))
+    SectionLabel("Level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))
     part.members.forEach { m ->
         PixelCard(onClick = { onEdit(m.slot) }, chevron = true) {
             // One line: sprite, name, and the Stat Points at its end (was a second line under the name; owner rule, 2026-12-26).

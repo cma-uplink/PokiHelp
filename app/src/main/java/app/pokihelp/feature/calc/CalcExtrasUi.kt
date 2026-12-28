@@ -56,7 +56,6 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -238,7 +237,7 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
                     Text("Show all abilities", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.primary)
                 }
             } else {
-                item(key = "header") { SectionHeader("Other abilities", Modifier.padding(top = 16.dp)) }
+                item(key = "header") { SectionLabel("Other abilities", Modifier.padding(top = 16.dp)) }
                 items(others, key = { it.id }) { AbilityRow(it, it.id == current, legal = false) { onPick(it.id) }; PixelDivider() }
             }
         }
@@ -352,7 +351,7 @@ internal fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: ()
             }
             listOf("Slower" to m.outspeeds, "Speed tie" to m.ties, "Faster" to m.outspedBy).forEach { (title, list) ->
                 if (list.isNotEmpty()) {
-                    item(key = title) { SectionHeader("$title (${list.size})", Modifier.padding(top = 16.dp)) }
+                    item(key = title) { SectionLabel("$title (${list.size})", Modifier.padding(top = 16.dp)) }
                     items(list, key = { "$title:${it.id}" }) { SpeedEntryRow(it) }
                 }
             }

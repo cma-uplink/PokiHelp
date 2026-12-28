@@ -1,28 +1,35 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.LocalProMode
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.mascot.BubbleLine
 import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
 import app.pokihelp.core.designsystem.mascot.MascotCue
@@ -69,21 +76,52 @@ private fun BittoArt(pose: BittoPose) {
     }
 }
 
+/** The body stays a short block of even lines, not one long one. */
+private val EMPTY_BODY_WIDTH = 280.dp
+
 @Composable
 private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String?, action: (@Composable () -> Unit)?) {
-    Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         art()
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle, textAlign = TextAlign.Center)
-        if (body != null) Text(body, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        action?.invoke()
+        Text(title, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.title, textAlign = TextAlign.Center)
+        if (body != null) Text(
+            body, Modifier.widthIn(max = EMPTY_BODY_WIDTH), style = MaterialTheme.pokiType.body.copy(lineBreak = LineBreak.Heading),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
+        if (action != null) Box(Modifier.padding(top = Spacing.sm)) { action() }
     }
 }
 
-@Composable
-internal fun EmptyStateSamples() = Column {
-    EmptyState(BittoPose.Thinking, "No Pokémon found", "Check the spelling or clear filters.")
-    EmptyState(BittoPose.Offline, "You're offline", "Reconnect to load data.")
+/** The three states of a page that could not load, with one plain "Try again" (or "Go to Home"): the design's Z2, Z3 and Z4. */
+enum class LoadProblem(val pose: BittoPose, val title: String, val body: String, val action: String) {
+    /** No network and nothing saved to show. */
+    Offline(BittoPose.Offline, "No connection", "Connect to load data", "Try again"),
+    /** A file or an answer is broken. */
+    Unreadable(BittoPose.Error, "Data could not be read", "Your teams are safe", "Try again"),
+    /** An old link, a deleted team, or a Pokémon that is not in the data. */
+    NotFound(BittoPose.NoResults, "Not found", "This page is not in ${AppIdentity.APP_NAME}", "Go to Home"),
 }
 
-@Preview(showBackground = true) @Composable private fun EmptyLight() = PokiHelpTheme(darkTheme = false) { Surface { EmptyStateSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun EmptyDark() = PokiHelpTheme(darkTheme = true) { Surface { EmptyStateSamples() } }
+@Composable
+fun LoadProblemState(problem: LoadProblem, onAction: () -> Unit, modifier: Modifier = Modifier) =
+    EmptyState(problem.pose, problem.title, problem.body, modifier) { PixelButton(problem.action, onAction, style = PixelButtonStyle.Secondary) }
+
+/** One line under the top bar while there is no network and saved data is shown (Z2): "Offline" and how old the data is. */
+@Composable
+fun OfflineLine(dataFrom: String, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
+    Row(Modifier.heightIn(min = 24.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        PixelGlyph(Glyphs.watch, height = 11.dp, tint = statusInk(StatusTone.WARN))
+        PixelText("Offline")
+        Text("Data from $dataFrom", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    PixelDivider()
+}
+
+/** Beside a list with nothing chosen yet (Z13): the mascot and one sentence, in the middle of the empty pane. */
+@Composable
+fun NothingSelected(text: String, modifier: Modifier = Modifier) = Column(
+    modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+) {
+    if (!LocalProMode.current) BittoArt(BittoPose.Idle)
+    Text(text, Modifier.widthIn(max = 220.dp), style = MaterialTheme.pokiType.body.copy(lineBreak = LineBreak.Heading), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+}

@@ -1,12 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -16,24 +11,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -47,23 +45,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import app.pokihelp.core.designsystem.art.PixelIcons
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.PokiMotion
-import app.pokihelp.core.designsystem.SafeBarsInsets
-import app.pokihelp.core.designsystem.pixelBorder
-import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.rememberReducedMotion
-import kotlinx.coroutines.CoroutineScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.SafeBarsInsets
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -87,8 +86,11 @@ private fun rememberSheetShown(): Boolean {
     return last[0]
 }
 
+/** The tallest a sheet gets, as a share of the window. */
+private const val SHEET_MAX_SHARE = 0.85f
+
 /**
- * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, 55% scrim, 3-dash handle.
+ * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, the scrim, a 3-dash handle; at most [SHEET_MAX_SHARE] of the window high and 640dp wide.
  * Under reduced motion it neither slides up nor down (see [rememberStillSheetState]).
  * [title] adds a header row: the title and a close X.
  *
@@ -119,6 +121,7 @@ fun PixelBottomSheet(
     // The sheet is a window of its own, whose root density is the context's: carry the screen's, so a sheet always scales its text
     // as the screen under it does (wave 3 item 5: with a density set in code, as the screenshot tests do, it was lost).
     val density = LocalDensity.current
+    val maxHeight = with(density) { (LocalWindowInfo.current.containerSize.height * SHEET_MAX_SHARE).toDp() }
     ModalBottomSheet(
         onDismissRequest = close,
         modifier = modifier,
@@ -128,7 +131,7 @@ fun PixelBottomSheet(
         containerColor = Color.Transparent,
         contentColor = c.onSurface,
         tonalElevation = 0.dp,
-        scrimColor = c.scrim.copy(alpha = 0.55f),
+        scrimColor = MaterialTheme.pokiColors.scrim,
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) { CompositionLocalProvider(LocalDensity provides density) {
@@ -138,16 +141,13 @@ fun PixelBottomSheet(
             (if (reduced) Modifier else Modifier.graphicsLayer { translationY = slide.shiftPx(size.height) })
                 .closeOnDragDown({ slide.state }, bottomInsets) { latestClose() }
                 .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
-                .fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
+                .heightIn(max = maxHeight).fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
                 // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
         ) {
             // UI audit A7: with a title, the handle and the title row are one header at least 48dp tall, so the whole row is the
             // place to grab (M3 drags the sheet from anything that does not scroll itself), not only the dashes.
-            if (title != null) Column(Modifier.fillMaxWidth()) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SheetHandle(top = 8.dp, bottom = 0.dp) }
-                SheetTitle(title, close, titleAction)
-            } else Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SheetHandle() }
+            SheetHeader(title, close, titleAction)
             content()
         }
     } }
@@ -282,26 +282,12 @@ private fun rememberDismissOnce(onDismissRequest: () -> Unit): () -> Unit {
     }
 }
 
+/** The sheet's fixed top: the handle in its 16dp band, 4dp under the edge, then the title row when there is a [title]. */
 @Composable
-private fun SheetHandle(top: Dp = 12.dp, bottom: Dp = 12.dp) = Row(Modifier.padding(top = top, bottom = bottom).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-    repeat(3) { Box(Modifier.size(8.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant)) }
-}
-
-/** Static look of the sheet for previews and the gallery (a modal sheet can't render inline). */
-@Composable
-internal fun BottomSheetSamples() = Column(Modifier.padding(16.dp)) {
-    Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, PixelShapes.c8Top)
-            .pixelBorder(color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c8Top).padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        SheetHandle()
-        Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Rough Skin", style = MaterialTheme.pokiType.title)
-            Text("Attackers that make contact lose 1/8 of their max HP.", style = MaterialTheme.pokiType.body)
-        }
+internal fun SheetHeader(title: String?, onClose: () -> Unit, action: (@Composable () -> Unit)? = null) = Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().height(16.dp).clearAndSetSemantics {}, Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        repeat(3) { Box(Modifier.size(8.dp, 2.dp).background(ink)) }
     }
+    if (title != null) SheetTitle(title, onClose, action)
 }
-
-@Preview(showBackground = true) @Composable private fun SheetLight() = PokiHelpTheme(darkTheme = false) { Surface { BottomSheetSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun SheetDark() = PokiHelpTheme(darkTheme = true) { Surface { BottomSheetSamples() } }

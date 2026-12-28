@@ -32,13 +32,13 @@ import app.pokihelp.core.designsystem.components.MoveCategorySymbol
 import app.pokihelp.core.designsystem.components.MoveTypeTile
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.formatRange
-import app.pokihelp.feature.teams.brainui.StatusGlyph
 
 /** The thin bar's height under an attack: flat, square ends, our pixel look. */
 internal val DAMAGE_BAR = 8.dp
@@ -110,7 +110,7 @@ internal fun MoveDamageRow(l: DamageLine, onOpen: (CalcInputs) -> Unit) {
             }
             l.hurt?.let { h ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StatusGlyph(StatusTone.WARN)
+                    StatusMark(StatusTone.WARN)
                     Text(
                         "At ${l.hurtHp}% HP when it moves second: ${formatRange(h.damage.minPercent, h.damage.maxPercent)}", Modifier.weight(1f),
                         style = t.caption, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,

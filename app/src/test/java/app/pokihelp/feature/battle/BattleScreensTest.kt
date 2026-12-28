@@ -37,10 +37,12 @@ class BattleScreensTest {
         val grid = code("MatchupGridCard.kt")
         // Help is the one sentence behind a "?"; no win-rate wording; squares are buttons that speak; arrows, not colour alone.
         assertEquals(listOf("Each square is one of yours against one of theirs, one on one: what you deal against what you take, and who moves first. A guide, not a prediction. Trick Room flips who moves first."), MATCHUP_GRID_HELP.lines)
-        for (piece in listOf("HelpButton(MATCHUP_GRID_HELP, boxed = false)", "role = Role.Button", "contentDescription = spoken", "PixelIcons.arrowUp", "PixelIcons.arrowDown", "GRID_CELL_HEIGHT = 44.dp",
+        for (piece in listOf("HelpButton(MATCHUP_GRID_HELP, boxed = false)", "MatchupSquare(", "gridSpoken(", "strong = square.tone.arrows == 2", "GRID_CELL_HEIGHT = 44.dp",
             // Trick Room: a plain toggle chip (not gold), off unless the bring is built for it.
             "PixelFilterChip(TRICK_ROOM_CHIP, trickRoom, onTrickRoom", "const val TRICK_ROOM_CHIP = \"Trick Room\""))
             assertTrue("MatchupGridCard lost $piece", piece in grid)
+        val square = File("src/main/java/app/pokihelp/core/designsystem/components/Marks.kt").readText().substringAfter("fun MatchupSquare(").substringBefore("\n}")
+        for (piece in listOf("role = Role.Button", "contentDescription = spoken", "verdictGlyph(tone)")) assertTrue("MatchupSquare lost $piece", piece in square)
         for (banned in listOf("win %", "win rate", "Win rate", "PixelButtonStyle.Primary", "IntrinsicSize"))
             assertTrue("MatchupGridCard has $banned", banned !in grid && banned !in MATCHUP_GRID_HELP.lines.joinToString())
     }

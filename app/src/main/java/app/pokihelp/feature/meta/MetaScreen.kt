@@ -1,54 +1,25 @@
 package app.pokihelp.feature.meta
 
-import app.pokihelp.ui.openBesideMark
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.components.PixelFilterChip
-import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
-import app.pokihelp.core.designsystem.components.showResult
-import androidx.compose.foundation.layout.width
-import app.pokihelp.core.designsystem.rememberOnline
-import app.pokihelp.core.designsystem.components.PixelProgressBar
-import app.pokihelp.core.designsystem.components.loadProblemPose
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.Rhythm
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.items
-import app.pokihelp.core.designsystem.ResultKind
-import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.feature.teams.megaTypesByItem
-import app.pokihelp.feature.teams.share.ShareIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import app.pokihelp.core.designsystem.components.ScrollToTopOn
-import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -65,6 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -74,47 +50,65 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.SheetAction
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.meta.TournamentFile
-import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.MaxContentWidth
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.ResultKind
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelTabRow
+import app.pokihelp.core.designsystem.components.ScrollToTopOn
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.TextLink
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import app.pokihelp.core.designsystem.components.loadProblemPose
 import app.pokihelp.core.designsystem.components.rememberTabMotion
+import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.components.swipeTabs
 import app.pokihelp.core.designsystem.components.tabContent
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberOnline
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.datastatus.DataStatusLink
+import app.pokihelp.feature.datastatus.liveRetry
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
-import app.pokihelp.feature.teams.share.CardShareSheet
-import app.pokihelp.ui.LocalAppContainer
-import app.pokihelp.feature.datastatus.DataStatusLink
-import java.util.UUID
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.feature.datastatus.liveRetry
+import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.ranked.OneLineText
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontWeight
-import kotlinx.coroutines.launch
+import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.feature.teams.share.CardShareSheet
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.ui.openBesideMark
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** Gates the Meta tab and the tournament screen (P1, P2). PT5 sets it to true in its last commit. */
 const val META_READY = true
@@ -290,23 +284,9 @@ internal fun LiveFallbackNotice(retry: FallbackRetry, onRetry: () -> Unit, modif
     Column(modifier) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             OneLineText(LIVE_FALLBACK_NOTE, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = muted)
-            InlineTextButton(if (retry.running) "Fetching…" else RETRY, onRetry, enabled = retry.allowed, spoken = "Try live ranks again")
+            TextLink(if (retry.running) "Fetching…" else RETRY, onRetry, enabled = retry.allowed, spoken = "Try live ranks again")
         }
         retry.note?.let { OneLineText(it, Modifier.padding(bottom = Spacing.xs), style = MaterialTheme.pokiType.caption, color = muted) }
-    }
-}
-
-/** A quiet text action: the label only (semibold ink), a 48 dp target, no tile. Disabled reads muted. */
-@Composable
-internal fun InlineTextButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, spoken: String = label) {
-    val c = MaterialTheme.colorScheme
-    Box(
-        modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; if (!enabled) disabled() }
-            .padding(horizontal = Spacing.sm),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(label, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold), color = if (enabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.6f), maxLines = 1, softWrap = false)
     }
 }
 
@@ -483,7 +463,7 @@ internal fun AmberNotice(text: String, modifier: Modifier = Modifier) {
         modifier.pixelSurface(shape = PixelShapes.c4, fill = x.warningContainer).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        PixelIcon(app.pokihelp.core.designsystem.components.StatusGlyphs.watch, null, Modifier.padding(top = 2.dp), size = Dense.glyph, tint = x.onWarningContainer) // wave 3 item 7: amber is "!"
+        PixelIcon(Glyphs.watch.icon, null, Modifier.padding(top = 2.dp), size = Dense.glyph, tint = x.onWarningContainer) // wave 3 item 7: amber is "!"
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = x.onWarningContainer)
     }
 }

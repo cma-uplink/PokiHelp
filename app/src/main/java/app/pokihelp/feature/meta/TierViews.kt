@@ -1,12 +1,11 @@
 package app.pokihelp.feature.meta
 
-import app.pokihelp.core.designsystem.components.peekOnRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -15,23 +14,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.ItemArt
 import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.RankMove
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.peekOnRow
 import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.calc.FitText
 
@@ -39,16 +37,13 @@ import app.pokihelp.feature.calc.FitText
 private val TIER_SPRITE = 40.dp
 private val TIER_SPRITE_MAX = 48.dp
 
-/** "▲3" in green, "▼2" in red, "NEW" muted: the rank arrow under a sprite or beside a row's rank. Decorative: the row or tile says it. */
+/** Places moved under a sprite or a row's rank ([RankMove]), "NEW" in soft ink for a newcomer. Decorative: the row or tile says it. */
 @Composable
-internal fun RankArrowText(a: RankArrow, modifier: Modifier = Modifier) = Text(
-    arrowText(a), modifier, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-    color = when (a.kind) {
-        Mover.RISING -> MaterialTheme.pokiColors.success
-        Mover.FALLING -> MaterialTheme.colorScheme.error
-        Mover.NEW -> MaterialTheme.colorScheme.onSurfaceVariant
-    },
-)
+internal fun RankArrowText(a: RankArrow, modifier: Modifier = Modifier) = when (a.kind) {
+    Mover.RISING -> RankMove(a.places, modifier)
+    Mover.FALLING -> RankMove(-a.places, modifier)
+    Mover.NEW -> Text("NEW", modifier, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+}
 
 /**
  * Wisp idea 9: one tier, its letter tile and then its sprites in rows; each sprite opens the Pokémon like a List row. UI wave B32:

@@ -52,7 +52,7 @@ import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.IncomingSheet
 import app.pokihelp.feature.teams.IncomingState
 import app.pokihelp.feature.teams.IncomingTeamViewModel
-import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.core.designsystem.components.SelectRow
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.core.designsystem.components.choiceAction
@@ -163,7 +163,7 @@ internal fun FoesChip(data: GameData, foes: Foes, tournament: List<MetaTeam>, ch
 @Composable
 internal fun FoesControl(data: GameData, foes: Foes, tournament: List<MetaTeam>, choices: FoeChoices) {
     var open by rememberSaveable { mutableStateOf(false) }
-    PickerField("Against", foesShort(foes), { open = true }, Modifier.fillMaxWidth())
+    SelectRow("Against", foesShort(foes), { open = true }, Modifier.fillMaxWidth())
     FoesSheets(data, foes, tournament, choices, open) { open = false }
 }
 

@@ -1,9 +1,5 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.components.HelpGlyph
-import app.pokihelp.core.designsystem.components.HelpInTopBar
-import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,16 +47,22 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.StatusIcon
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.HelpGlyph
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpSheet
+import app.pokihelp.core.designsystem.components.ItemTile
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
@@ -71,9 +73,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.Status
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.feature.teams.ItemTile
-import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.share.ShareIcons
 
 /**
@@ -232,7 +232,7 @@ private val ITEM_GAP = 6.dp
 private fun MiniHpBar(r: MoveDamage) {
     // The app's one HP bar, slim and without its tag; the tile's numbers beside it carry the words.
     val seg = hpSegments(r)
-    app.pokihelp.core.designsystem.components.HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrusTick = false, "HP left after the hit: ${hpLeftText(r)}", height = 10.dp, tag = false)
+    app.pokihelp.core.designsystem.components.HpBar(seg.safe.toFloat(), seg.rollEnd.toFloat(), sitrusTick = false, "HP left after the hit: ${hpLeftText(r)}", height = 8.dp)
 }
 
 @Composable

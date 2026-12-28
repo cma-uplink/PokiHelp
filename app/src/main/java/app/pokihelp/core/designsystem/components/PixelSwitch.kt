@@ -1,14 +1,15 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -17,24 +18,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import app.pokihelp.core.designsystem.disabledLook
-import app.pokihelp.core.designsystem.pokiColors
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PokiMotion
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.rememberReducedMotion
-import kotlin.math.round
-import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.core.designsystem.toggleFeedback
-import app.pokihelp.core.designsystem.bestContrast
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.PixelLines
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiExtendedColors
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.disabledLook
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.snapPx
+import app.pokihelp.core.designsystem.toggleFeedback
+import kotlin.math.round
 
 /** A [w]-thick outline of the rect at [topLeft] with [size], drawn as four bars (nothing inside). */
 private fun DrawScope.frame(color: Color, topLeft: Offset, size: Size, w: Float) {
@@ -50,24 +58,22 @@ internal fun switchKnobX(checked: Boolean, trackPx: Float, knobPx: Float, insetP
     return if (rtl) trackPx - knobPx - x else x
 }
 
-/** The colours of a [PixelSwitch]: [trackFill] null is a hollow track; [knobFill] null a hollow knob. */
-internal data class SwitchLook(val trackFill: Color?, val trackEdge: Color, val knobFill: Color?, val knobEdge: Color, val check: Color?)
+/** The colours of a [PixelSwitch]: a null [knobFill] is a hollow knob with a 2dp [knobEdge]. */
+internal data class SwitchLook(val trackFill: Color, val trackEdge: Color, val knobFill: Color?, val knobEdge: Color, val check: Color?)
 
 /**
- * UI audit A7: off = a hollow track with a 2dp outline and a hollow knob on the start side (nothing filled, so off never looks
- * "on"); on = the teal (value) track and a solid knob on the end side with a pixel check. The knob is the cream or the page
- * colour, whichever stands out more on the teal (cream by day, the navy page by night), and the check is the teal on it.
+ * Off = the raised fill with a hollow knob on the start side; on = the value (teal) track and a card-coloured knob on the end side
+ * with a check in the same teal. Disabled is the quiet tile with a soft knob. The knob's side, its fill and the check all say the state.
  */
-internal fun switchLook(checked: Boolean, outline: Color, value: Color, cream: Color, page: Color): SwitchLook =
-    if (!checked) SwitchLook(null, outline, null, outline, null)
-    else bestContrast(value, cream, page).let { knob -> SwitchLook(value, outline, knob, outline, value) }
-
-/** The pixel check on the on knob, in rows of whole steps: a short stroke down, then the long one up. */
-internal val SWITCH_CHECK = listOf("....#", "...#.", "#.#..", ".#...")
+internal fun switchLook(checked: Boolean, enabled: Boolean, c: ColorScheme, x: PokiExtendedColors): SwitchLook = when {
+    !enabled -> disabledLook(c).let { q -> SwitchLook(q.fill, q.border, if (checked) q.border else null, q.border, if (checked) q.content else null) }
+    checked -> SwitchLook(x.value, c.outline, x.cardFill, x.cardFill, x.value)
+    else -> SwitchLook(x.raisedFill, c.outline, null, c.outline, null)
+}
 
 /**
  * Square pixel switch (spec §4): a 44x26dp track and a blocky 18dp knob that moves in 2 steps (instantly under reduced
- * motion). Off and on per [switchLook] (UI audit A7: hollow when off, teal with a checked knob when on; both edges at least 3:1).
+ * motion). Off, on and disabled per [switchLook].
  * No On/Off text: the state is `stateDescription`. No slab.
  * Disabled is the quiet tile, never faded. [onCheckedChange]
  * null = display only: the row owns the toggle, as with M3's `Switch(onCheckedChange = null)`, and the state is not read twice.
@@ -76,7 +82,6 @@ internal val SWITCH_CHECK = listOf("....#", "...#.", "#.#..", ".#...")
 fun PixelSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
-    val quiet = if (enabled) null else disabledLook(c)
     val reduced = rememberReducedMotion()
     val fire = rememberFeedback()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl // a Canvas never mirrors by itself
@@ -92,40 +97,54 @@ fun PixelSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
         modifier.then(toggle),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        val look = switchLook(checked, c.outline, ext.value, ext.cardFill.takeIf { it.luminance() > 0.5f } ?: c.onSurface, c.background)
+        val look = switchLook(checked, enabled, c, ext)
         Canvas(Modifier.size(44.dp, 26.dp)) {
-            val b = round(PixelLines.outline.toPx()).coerceAtLeast(1f)
+            val b = PixelLines.outline.snapPx(density)
             val inset = b + round(3.dp.toPx())
             val knob = size.height - 2 * inset
             val off = switchKnobX(false, size.width, knob, inset, rtl)
             val on = switchKnobX(true, size.width, knob, inset, rtl)
             val knobAt = Offset(round(off + (on - off) * t), inset)
-            if (quiet != null) {
-                // Disabled: the quiet tile, filled, as before.
-                drawRect(quiet.border)
-                drawRect(quiet.fill, Offset(b, b), Size(size.width - 2 * b, size.height - 2 * b))
-                drawRect(quiet.content, knobAt, Size(knob, knob))
-                return@Canvas
+            drawRect(look.trackEdge)
+            drawRect(look.trackFill, Offset(b, b), Size(size.width - 2 * b, size.height - 2 * b))
+            if (look.knobFill == null) frame(look.knobEdge, knobAt, Size(knob, knob), 2 * b)
+            else {
+                drawRect(look.knobFill, knobAt, Size(knob, knob))
+                look.check?.let { ink -> drawCheck(ink, knobAt, knob) }
             }
-            val track = look.trackFill
-            if (track != null) {
-                drawRect(look.trackEdge)
-                drawRect(track, Offset(b, b), Size(size.width - 2 * b, size.height - 2 * b))
-            } else frame(look.trackEdge, Offset.Zero, size, 2 * b) // hollow: a 2dp outline, nothing inside
-            val knobFill = look.knobFill
-            if (knobFill != null) {
-                drawRect(look.knobEdge, knobAt, Size(knob, knob))
-                drawRect(knobFill, knobAt + Offset(b, b), Size(knob - 2 * b, knob - 2 * b))
-                look.check?.let { ink ->
-                    val step = round(2.dp.toPx()).coerceAtLeast(1f)
-                    val w = SWITCH_CHECK[0].length * step; val h = SWITCH_CHECK.size * step
-                    val x0 = knobAt.x + round((knob - w) / 2); val y0 = knobAt.y + round((knob - h) / 2)
-                    SWITCH_CHECK.forEachIndexed { row, cells -> cells.forEachIndexed { col, ch ->
-                        val x = if (rtl) x0 + w - (col + 1) * step else x0 + col * step
-                        if (ch == '#') drawRect(ink, Offset(x, y0 + row * step), Size(step, step))
-                    } }
-                }
-            } else frame(look.knobEdge, knobAt, Size(knob, knob), 2 * b) // hollow knob
         }
+    }
+}
+
+/** The flat check in the middle of a [side] box at [at], in whole pixels; the switch's knob. */
+private fun DrawScope.drawCheck(ink: Color, at: Offset, side: Float) {
+    val rows = Glyphs.check.rows
+    val cell = PixelLines.outline.snapPx(density)
+    val x0 = at.x + round((side - rows[0].length * cell) / 2); val y0 = at.y + round((side - rows.size * cell) / 2)
+    rows.forEachIndexed { y, row -> row.forEachIndexed { x, ch -> if (ch == '#') drawRect(ink, Offset(x0 + x * cell, y0 + y * cell), Size(cell, cell)) } }
+}
+
+/**
+ * A 24dp c2 tick box in a 48dp target: the raised fill when off, the selection ink with a check when on. [onCheckedChange] null =
+ * display only: the row owns the toggle and says the state. [label] is what TalkBack calls a box that stands without a row.
+ */
+@Composable
+fun PixelCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true, label: String? = null) {
+    val c = MaterialTheme.colorScheme
+    val pick = MaterialTheme.selection
+    val quiet = if (enabled) null else disabledLook(c)
+    val fire = rememberFeedback()
+    val toggle = if (onCheckedChange == null) Modifier else Modifier.minimumInteractiveComponentSize()
+        .semantics { if (label != null) contentDescription = label }
+        .toggleable(checked, enabled = enabled, role = Role.Checkbox) { fire(toggleFeedback(it)); onCheckedChange(it) }
+    Box(modifier.then(toggle), contentAlignment = Alignment.Center) {
+        val on = checked && enabled
+        Box(
+            Modifier.size(24.dp).pixelSurface(
+                PixelShapes.c2, fill = if (on) pick.fill else quiet?.fill ?: MaterialTheme.pokiColors.raisedFill,
+                borderColor = if (on) pick.fill else quiet?.border ?: c.outline,
+            ),
+            contentAlignment = Alignment.Center,
+        ) { if (checked) PixelGlyph(Glyphs.check, tint = if (on) pick.content else c.onSurfaceVariant) }
     }
 }

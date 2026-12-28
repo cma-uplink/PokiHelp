@@ -3,38 +3,44 @@ package app.pokihelp.feature.teams.page
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.TypeChip
-import app.pokihelp.core.domain.ALL_TYPES
-import app.pokihelp.core.domain.brain.CoverNeed
-import app.pokihelp.core.domain.brain.GAPS_MIN_MEMBERS
-import app.pokihelp.feature.teams.battleSpecies
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -46,43 +52,37 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusMark
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.brain.CoverNeed
 import app.pokihelp.core.domain.brain.FIXES_PER_GAP
-import app.pokihelp.core.domain.brain.isFixedLine
+import app.pokihelp.core.domain.brain.FixKind
+import app.pokihelp.core.domain.brain.GAPS_MIN_MEMBERS
 import app.pokihelp.core.domain.brain.GAP_BUDGET_MS
 import app.pokihelp.core.domain.brain.GAP_TOTAL_MS
 import app.pokihelp.core.domain.brain.GapFix
 import app.pokihelp.core.domain.brain.GapReport
 import app.pokihelp.core.domain.brain.GapStage
+import app.pokihelp.core.domain.brain.Grade
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.TeamGap
 import app.pokihelp.core.domain.brain.applyChanges
+import app.pokihelp.core.domain.brain.isFixedLine
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.NoteRow
-import app.pokihelp.feature.teams.brainui.StatusGlyph
-import app.pokihelp.core.domain.brain.FixKind
-import app.pokihelp.core.domain.brain.Grade
-import app.pokihelp.core.data.TEAM_SIZE
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import kotlin.math.roundToInt
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.gradedAgainst
-import java.util.Locale
-import app.pokihelp.core.designsystem.Feedback
+import java.util.Locale
+import kotlin.math.roundToInt
 
 internal const val GAPS_BUTTON = "Check gaps"
 internal const val GAPS_TITLE = "Gaps and fixes"
@@ -327,7 +327,7 @@ private fun GapTitle(gap: TeamGap) = Row(
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
     val style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold)
-    StatusGlyph(StatusTone.WARN) // wave 3 item 7: the status system's "!", not the yellow warning sign
+    StatusMark(StatusTone.WARN) // wave 3 item 7: the status system's "!", not the yellow warning sign
     val parts = gapTitleParts(gap)
     val types = parts.count { it is TitlePart.Type }
     parts.forEachIndexed { i, p ->

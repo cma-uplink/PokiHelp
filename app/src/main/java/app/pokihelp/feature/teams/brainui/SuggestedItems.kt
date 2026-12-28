@@ -2,12 +2,6 @@ package app.pokihelp.feature.teams.brainui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import app.pokihelp.core.data.BlockKind
-import app.pokihelp.core.designsystem.Feedback
-import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.feature.settings.BlockTarget
-import app.pokihelp.feature.settings.DONT_SUGGEST
-import app.pokihelp.feature.settings.LocalDontSuggest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -25,16 +19,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.DataSourceLine
 import app.pokihelp.core.designsystem.components.GuessTag
+import app.pokihelp.core.designsystem.components.ItemTile
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.domain.brain.Reason
-import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.settings.BlockTarget
+import app.pokihelp.feature.settings.DONT_SUGGEST
+import app.pokihelp.feature.settings.LocalDontSuggest
 import app.pokihelp.feature.teams.TeamEditorUiState
 
 /**
@@ -55,7 +55,7 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
     val rows = (l as? Load.Ready)?.value?.let { suggestedItemRows(it, state.team.slots, index, data, stones) }.orEmpty().filter { it.id !in skip } // the picker already lists these, with their shares
     val taken = (l as? Load.Ready)?.value?.let { betterButTakenText(it, state.team.slots, data) }
     if (l is Load.Ready && rows.isEmpty() && taken == null) return
-    SectionHeader("Suggested")
+    SectionLabel("Suggested")
     when (l) {
         Load.Loading -> BrainLoading(1)
         Load.Failed -> BrainUnavailable()

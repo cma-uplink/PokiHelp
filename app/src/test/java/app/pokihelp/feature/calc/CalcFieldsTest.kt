@@ -8,10 +8,10 @@ import org.junit.Test
 /** One-line calc fields and side tiles (gate smoke fix): widths a field needs, when two share a row, how the nature fits. */
 class CalcFieldsTest {
     @Test fun aFieldNeedsItsFixedPartsPlusTheValue() {
-        // padding 10 + label (min 52) + 8 + icon 28 + 8 + value + 8 + chevron 16 + padding 10
-        assertEquals(190f, fieldNeedDp(30f, 50f, ITEM_ICON), 0.01f)
-        assertEquals(162f, fieldNeedDp(60f, 50f), 0.01f)
-        assertEquals(100f, fieldValueRoomDp(212f, 60f), 0.01f)
+        // padding 12 + label + 8 + icon 20 + 8 + value + 8 + chevron 10 + padding 12
+        assertEquals(158f, fieldNeedDp(30f, 50f, ITEM_ICON), 0.01f)
+        assertEquals(160f, fieldNeedDp(60f, 50f), 0.01f)
+        assertEquals(102f, fieldValueRoomDp(212f, 60f), 0.01f)
     }
 
     // Panel widths (on the page, no card): 411 dp → 379, 360 dp → 328; at 1.3x text "Life Orb" at the floor needs about 200 dp.

@@ -59,7 +59,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.toggleFeedback
@@ -116,46 +115,6 @@ internal fun MoveRow(move: Move, doubles: Boolean, onClick: () -> Unit, chip: Ch
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit, range: IntRange = -6..6, signed: Boolean = true) {
-    val shown = if (signed && value > 0) "+$value" else "$value"
-    // FlowRow: the controls drop below the label when narrow instead of touching it; weight(1f) keeps them end-aligned.
-    FlowRow(
-        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Label and value read as one: "Attack boost, +1".
-        Text(
-            label, Modifier.semantics(mergeDescendants = true) { stateDescription = shown },
-            style = MaterialTheme.pokiType.body,
-        )
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            PixelIconButton(PixelIcons.minus, "Lower $label", { onDelta(-1) }, enabled = value > range.first)
-            Text(
-                shown, Modifier.widthIn(min = 32.dp).clearAndSetSemantics {},
-                textAlign = TextAlign.Center, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
-            )
-            PixelIconButton(PixelIcons.plus, "Raise $label", { onDelta(1) }, enabled = value < range.last)
-        }
-    }
-}
-
-/** The attacker's boost as the design draws it: minus, a centred "Attack boost" over the value, plus; at least 170dp wide. */
-@Composable
-internal fun BoostStepper(label: String, value: Int, onDelta: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val shown = if (value > 0) "+$value" else "$value"
-    Row(modifier.widthIn(min = 170.dp), verticalAlignment = Alignment.CenterVertically) {
-        PixelIconButton(PixelIcons.minus, "Lower $label", { onDelta(-1) }, enabled = value > -6)
-        // Label and value read as one: "Attack boost, +1".
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = shown }, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Text(shown, Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold)
-        }
-        PixelIconButton(PixelIcons.plus, "Raise $label", { onDelta(1) }, enabled = value < 6)
-    }
-}
-
 /** Nature field that opens the shared nature sheet (the one the team editor uses). */
 @Composable
 internal fun NaturePicker(nature: Nature, fit: NatureFit, modifier: Modifier = Modifier, onPick: (Nature) -> Unit) {
@@ -170,11 +129,11 @@ internal fun NaturePicker(nature: Nature, fit: NatureFit, modifier: Modifier = M
  * item or its × makes it the base form again (CalcViewModel.onItem).
  */
 @Composable
-internal fun ItemPicker(view: SideView, item: String?, items: List<Item>, modifier: Modifier = Modifier, paired: Boolean = false, onPick: (String?) -> Unit) {
+internal fun ItemPicker(view: SideView, item: String?, items: List<Item>, modifier: Modifier = Modifier, onPick: (String?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val mega = view.species.isMega
     // A Mega's own types are its stone's colours.
-    CalcItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, modifier, paired = paired)
+    CalcItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, modifier)
     val all = remember(view.stones, items) { view.stones + items }
     if (open) ItemSheet(all, item, view.megaTypes, { onPick(it); open = false }, { open = false }, popular = view.popular)
 }
@@ -229,9 +188,9 @@ internal fun HitChips(hits: Int?, onPick: (Int?) -> Unit) {
 
 /** Ability field that opens the calc's ability sheet: the species' own, the rest behind "Show all abilities". */
 @Composable
-internal fun AbilityPicker(view: SideView, all: List<Ability>, modifier: Modifier = Modifier, paired: Boolean = false, onPick: (String) -> Unit) {
+internal fun AbilityPicker(view: SideView, all: List<Ability>, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    CalcAbilityField(view.ability, { open = true }, modifier, paired)
+    CalcAbilityField(view.ability, { open = true }, modifier)
     if (open) CalcAbilitySheet(all, view.abilities, view.ability.id, { onPick(it); open = false }, { open = false })
 }
 

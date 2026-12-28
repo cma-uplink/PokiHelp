@@ -23,10 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,13 +50,11 @@ import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.CompactFilterRow
+import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.HelpTopic
-import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.SheetClearAction
-import app.pokihelp.core.designsystem.components.SmallChipIcon
-import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -63,21 +63,24 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
+import app.pokihelp.core.designsystem.components.PixelStepper
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SheetClearAction
+import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.filterLabelWidth
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
-import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.calc.Stepper
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.enumLabel
 import app.pokihelp.feature.meta.BestSourceLine
@@ -91,9 +94,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
-import app.pokihelp.core.designsystem.components.FilterOption
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 /** The Board's "?" (spec 14). */
 val BOARD_HELP = HelpTopic(
@@ -428,9 +428,9 @@ private fun MonSheet(
                 PixelButton("Change Pokémon", onSwap, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap)
                 PixelButton("Remove", onRemove, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
             }
-            Stepper("HP %", mon.side.hpPercent, { d -> onChange { it.copy(side = it.side.copy(hpPercent = (it.side.hpPercent + d * 5).coerceIn(1, 100))) } }, range = 1..100, signed = false)
-            Stepper("Attack stage", mon.side.boost, { d -> onChange { it.copy(side = it.side.copy(boost = (it.side.boost + d).coerceIn(-6, 6))) } })
-            Stepper("Speed stage", mon.speStage, { d -> onChange { it.copy(speStage = (it.speStage + d).coerceIn(-6, 6)) } })
+            PixelStepper("HP %", mon.side.hpPercent, { d -> onChange { it.copy(side = it.side.copy(hpPercent = (it.side.hpPercent + d * 5).coerceIn(1, 100))) } }, range = 1..100, signed = false)
+            PixelStepper("Attack stage", mon.side.boost, { d -> onChange { it.copy(side = it.side.copy(boost = (it.side.boost + d).coerceIn(-6, 6))) } })
+            PixelStepper("Speed stage", mon.speStage, { d -> onChange { it.copy(speStage = (it.speStage + d).coerceIn(-6, 6)) } })
             LabelGroup(BOARD_STATUSES.map { it.label }) {
                 CompactFilterRow(
                     "Status", BOARD_STATUSES.map { s -> FilterOption(s.label, mon.side.status == s, { onChange { it.copy(side = it.side.copy(status = s, burned = false)) } }) },

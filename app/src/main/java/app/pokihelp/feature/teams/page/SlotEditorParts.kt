@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
@@ -22,30 +21,23 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelArt
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.components.LocalLabelGroupPixel
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.forLabel
-import app.pokihelp.core.designsystem.pokiColors
-import androidx.compose.ui.semantics.onClick
-import app.pokihelp.core.designsystem.components.buttonIconSize
 import app.pokihelp.core.designsystem.pixelBorder
-import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
-import app.pokihelp.core.designsystem.Feedback
 
 /** The move lock, shut: a padlock with its shackle down. Our own drawing, single colour (tinted where it is drawn). */
 internal val LockShut: ImageVector by lazy {
@@ -102,24 +94,10 @@ internal fun LockToggle(locked: Boolean, moveName: String, onToggle: (Boolean) -
     }
 }
 
-/**
- * A header action as an outline chip (wave 3, item 10): the unselected filter chip's look (cream raised fill, border, c4, the chip
- * tile height), icon and label on one line, so "Change" and "Calc" match the Mega and Shiny chips beside them. A plain button to
- * TalkBack; never gold, so the one gold button below stays Fit team.
- */
+/** A header action (Change, Calc) in the compact button, beside the Mega and Shiny chips; never gold, so the one gold button below stays Fit team. */
 @Composable
-internal fun HeaderChipButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, spoken: String = label) {
-    PixelSurface(
-        modifier.clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick { onClick(); true } }, shape = PixelShapes.c4,
-        color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onClick,
-        role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
-    ) {
-        Row(Modifier.align(Alignment.Center).padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            PixelIcon(icon, null, size = buttonIconSize(icon))
-            PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current), maxLines = 1)
-        }
-    }
-}
+internal fun HeaderChipButton(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, spoken: String = label) =
+    PixelButton(label, onClick, modifier, style = PixelButtonStyle.Secondary, icon = icon, maxLines = 1, spokenText = spoken, size = PixelButtonSize.Compact)
 
 /** The recommended card's badge (A1): a small check and "Pick" in an ink-edged tag, on the card's cream. */
 @Composable

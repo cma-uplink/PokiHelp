@@ -4,7 +4,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import app.pokihelp.core.designsystem.selection
-import app.pokihelp.core.designsystem.unselectedInk
 import app.pokihelp.core.designsystem.components.SelectedNotch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.pixelSurface
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -241,7 +239,7 @@ private fun SideTile(
         }
         val shownName: @Composable (Modifier) -> Unit = { m -> FitText(name, MaterialTheme.pokiType.body, m, fontWeight = FontWeight.SemiBold) }
         // The other side's hint under its name (wave 3 follow-up): one line in the body face, shrinking, then "…"; the open side has none.
-        val hintInk = unselectedInk(c.onSurface, MaterialTheme.pokiColors.raisedFill)
+        val hintInk = c.onSurfaceVariant
         val hint: @Composable () -> Unit = { if (!selected) FitText(SIDE_HINT, MaterialTheme.pokiType.body, color = hintInk) }
         val spriteSlot: @Composable () -> Unit = {
             SpriteSlot(view.species.spriteId, view.species.types.first(), sprite, shiny = shownShiny(side, s), contentDescription = null)

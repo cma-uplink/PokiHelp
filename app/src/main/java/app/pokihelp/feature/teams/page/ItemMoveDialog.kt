@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,6 +29,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.components.ItemTile
 import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -38,9 +39,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.FitText
-import app.pokihelp.feature.meta.InlineTextButton
+import app.pokihelp.core.designsystem.components.TextLink
 import app.pokihelp.feature.meta.liveHeaderText
-import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.PickRow
 import app.pokihelp.feature.teams.brainui.megaStoneUsers
 import kotlinx.coroutines.CancellationException
@@ -120,7 +120,7 @@ internal fun ItemMoveBody(
         }
     }
     if (picks != null && !open && picks.isNotEmpty()) {
-        InlineTextButton(OTHER_ITEM, { open = true }, spoken = "Choose another item for $holder")
+        TextLink(OTHER_ITEM, { open = true }, spoken = "Choose another item for $holder")
     }
     if (choice?.fromUsage == true && source != null) UsageSourceLine(source.first, source.second)
     LabelGroup(listOf("Cancel", MOVE_ITEM)) {

@@ -1,9 +1,10 @@
 package app.pokihelp.feature
 
+import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Owner rule (2026-12-26, no wasted space): option panels are one labelled line of small chips per group, never an eyebrow over a
@@ -20,7 +21,9 @@ class CompactFiltersScanTest {
 
     @Test fun theMovePanelHasNoBigChipsAllChipsOrDropDown() {
         val s = src("feature/teams/page/MovePicker.kt")
-        assertFalse("PixelFilterChip(" in s)
+        // The one chip size since design 0.51; outside the rows only the sort line places its two chips itself.
+        assertEquals(1, Regex("""\bPixelFilterChip\(""").findAll(s).count())
+        assertTrue("PixelFilterChip(s.label, s == sort" in s)
         assertFalse("OneRowChips(" in s)
         assertFalse("const val ALL" in s)
         assertFalse("tagsOpen" in s)

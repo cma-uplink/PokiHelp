@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.tooling.preview.Preview
-import app.pokihelp.feature.teams.previewTeamData
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,34 +17,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Item
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PickerDialogPreview
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.core.designsystem.art.PixelGlyph
+import app.pokihelp.core.designsystem.components.CHOSEN_EYEBROW
 import app.pokihelp.core.designsystem.components.CompactFilterRow
 import app.pokihelp.core.designsystem.components.FilterOption
+import app.pokihelp.core.designsystem.components.ItemTile
 import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.feature.teams.MEGA_INFO
-import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PickerDialogPreview
+import app.pokihelp.core.designsystem.components.PinnedChoice
+import app.pokihelp.core.designsystem.components.listRowHeight
+import app.pokihelp.core.designsystem.components.longPressAction
+import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.SlotUsage
-import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.calc.FitText
+import app.pokihelp.feature.teams.MEGA_INFO
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.PickRow
+import app.pokihelp.feature.teams.previewTeamData
 import app.pokihelp.feature.teams.valueInk
-import app.pokihelp.feature.calc.FitText
-import app.pokihelp.feature.calc.ToneGlyph
-import app.pokihelp.core.designsystem.components.StatusTone
-import app.pokihelp.core.designsystem.components.CHOSEN_EYEBROW
-import app.pokihelp.core.designsystem.components.PinnedChoice
-import app.pokihelp.core.designsystem.components.longPressAction
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.pixelBorder
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 
 /**
  * The team editor's item picker (wave 4): the search, one compact row of category chips ([ItemFilterRow]; nothing picked = every
@@ -130,20 +128,20 @@ internal fun ItemRow(
 ) {
     val t = MaterialTheme.pokiType
     PickRow(
-        false, onPick, enabled = available, minHeight = 56.dp,
+        false, onPick, enabled = available, minHeight = listRowHeight(),
         modifier = if (item.desc.isNotEmpty()) Modifier.longPressAction(if (open) HIDE_EFFECT else SHOW_EFFECT, onOpen) else Modifier,
         spoken = itemRowSpoken(item, share, available, mate, megaMate),
         leading = { ItemTile(item.id, megaTypes, Modifier.alpha(if (available) 1f else 0.4f)) },
-        trailing = share?.let { s -> { Text("${sharePercent(s)}%", style = t.numberMid, color = valueInk(onSelection = false), maxLines = 1, softWrap = false) } },
+        trailing = share?.let { s -> { Text("${sharePercent(s)}%", style = t.numberDense, color = valueInk(onSelection = false), maxLines = 1, softWrap = false) } },
     ) { muted ->
-        FitText(item.name, t.body, color = if (available) Color.Unspecified else muted, fontWeight = FontWeight.SemiBold)
+        FitText(item.name, t.cardTitle, color = if (available) Color.Unspecified else muted)
         when {
             !available -> NotInChampionsNote(muted)
             mate != null -> HeldByLine(mate, muted)
             megaMate != null -> MegaTakenLine(megaMate)
-            !open && item.desc.isNotEmpty() -> FitText(item.desc, t.body, color = muted)
+            !open && item.desc.isNotEmpty() -> Text(item.desc, style = t.caption, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (open && available && item.desc.isNotEmpty()) Text(item.desc, style = t.body, color = muted)
+        if (open && available && item.desc.isNotEmpty()) Text(item.desc, style = t.caption, color = muted)
     }
 }
 
@@ -179,7 +177,7 @@ internal fun ChosenItem(item: Item, megaTypes: List<String>?, share: Double?, on
             FitText(item.name, t.body, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             share?.let { Text("${sharePercent(it)}%", style = t.numberMid, color = valueInk(onSelection = true), maxLines = 1, softWrap = false) }
         }
-        if (item.desc.isNotEmpty()) FitText(item.desc, t.body, color = muted)
+        if (item.desc.isNotEmpty()) Text(item.desc, style = t.caption, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -190,11 +188,12 @@ internal fun ChosenItem(item: Item, megaTypes: List<String>?, share: Double?, on
 @Composable
 internal fun HeldByLine(mate: String, muted: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Row(
     Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = heldBySpoken(mate) },
-    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     val t = MaterialTheme.pokiType
-    ToneGlyph(StatusTone.WARN)
-    FitText(heldByLine(mate), t.body, Modifier.weight(1f, fill = false))
+    val watch = MaterialTheme.pokiColors.warning
+    PixelGlyph(Glyphs.watch, tint = watch)
+    Text(heldByLine(mate), Modifier.weight(1f, fill = false), style = t.caption, color = watch, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text(
         MOVE_TAG, Modifier.pixelBorder(width = 1.dp, color = muted, shape = PixelShapes.c2).padding(horizontal = 4.dp, vertical = 1.dp),
         style = t.caption, color = muted, maxLines = 1, softWrap = false,
@@ -206,9 +205,10 @@ internal fun HeldByLine(mate: String, muted: Color = MaterialTheme.colorScheme.o
  * battle ([MEGA_INFO], said with it).
  */
 @Composable
-internal fun MegaTakenLine(mate: String) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    ToneGlyph(StatusTone.WARN)
-    FitText(megaTakenLine(mate), MaterialTheme.pokiType.body, Modifier.weight(1f, fill = false))
+internal fun MegaTakenLine(mate: String) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val watch = MaterialTheme.pokiColors.warning
+    PixelGlyph(Glyphs.watch, tint = watch)
+    Text(megaTakenLine(mate), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.caption, color = watch, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** The line on a Mega Stone's row while [mate] is already the team's Mega. */

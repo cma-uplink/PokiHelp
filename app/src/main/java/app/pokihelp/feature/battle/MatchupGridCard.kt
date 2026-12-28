@@ -20,11 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -40,10 +38,12 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.MatchupSquare
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
@@ -71,7 +71,6 @@ private val GRID_GAP = 4.dp
 private val GRID_CELL_HEIGHT = 44.dp
 private val GRID_SPRITE = 36.dp
 private val GRID_CELL_MAX = 56.dp
-private val GRID_ARROW = 14.dp
 
 /**
  * "Which of mine handles which of theirs": your Pokémon down the side, theirs along the top, one square per pair, toned
@@ -125,9 +124,9 @@ internal fun MatchupGridCard(
                         RowSprite(data, mine.getOrNull(slot), markPicks && slot in picked, picked.size, myName(r))
                         grid.cells[r].forEachIndexed { c, square ->
                             val index = r * 8 + c
-                            GridSquare(square, cell, chosen == index, gridSpoken(myName(r), theirName(c), square.tone, square.order)) {
-                                chosen = if (chosen == index) -1 else index
-                            }
+                            MatchupSquare(
+                                gridTone(square.tone), gridSpoken(myName(r), theirName(c), square.tone, square.order), { chosen = if (chosen == index) -1 else index }, strong = square.tone.arrows == 2, chosen = chosen == index, width = cell,
+                            )
                         }
                     }
                 }
@@ -161,38 +160,6 @@ private fun RowSprite(data: GameData, slot: TeamSlot?, picked: Boolean, pickSize
     }
 }
 
-@Composable
-private fun toneColours(tone: GridTone): Pair<Color, Color> {
-    val c = MaterialTheme.colorScheme
-    val x = MaterialTheme.pokiColors
-    return when (tone) {
-        GridTone.STRONG -> x.success to x.onSuccess
-        GridTone.GOOD -> x.successContainer to x.onSuccessContainer
-        GridTone.EVEN -> c.surfaceContainerHigh to c.onSurface
-        GridTone.BAD -> x.warningContainer to x.onWarningContainer
-        GridTone.WEAK -> c.errorContainer to c.onErrorContainer
-    }
-}
-
-/** One square: its tone's fill and arrows (up for Strong and Good, a bar for Even, down for Bad and Weak). The tapped one gets a double edge. */
-@Composable
-private fun GridSquare(square: GridCell, width: Dp, chosen: Boolean, spoken: String, onTap: () -> Unit) {
-    val (fill, ink) = toneColours(square.tone)
-    val edge = if (chosen) MaterialTheme.selection.fill else MaterialTheme.colorScheme.outline
-    Box(
-        Modifier.width(width).height(GRID_CELL_HEIGHT).pixelSurface(PixelShapes.c2, fill, edge)
-            .pixelClickable(role = Role.Button, onClickLabel = if (chosen) "Hide details" else "Show details", onClick = onTap)
-            .semantics { contentDescription = spoken; selected = chosen },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (chosen) Box(Modifier.matchParentSize().padding(2.dp).pixelSurface(PixelShapes.c2, Color.Transparent, edge))
-        val icon = when (square.tone) { GridTone.STRONG, GridTone.GOOD -> PixelIcons.arrowUp; GridTone.EVEN -> PixelIcons.minus; else -> PixelIcons.arrowDown }
-        Row {
-            repeat(maxOf(1, square.tone.arrows)) { PixelImage(icon, GRID_ARROW, null, tint = ink) }
-        }
-    }
-}
-
 /** The tapped square in words: who against whom and its tone, both best moves with their range, and who moves first. */
 @Composable
 private fun SquareDetail(data: GameData, mine: String, theirs: String, square: GridCell) {
@@ -203,4 +170,11 @@ private fun SquareDetail(data: GameData, mine: String, theirs: String, square: G
         FitText(gridSideLine(data, "They", square.theirs), MaterialTheme.pokiType.body, Modifier.fillMaxWidth())
         FitText(orderLine(square.order), MaterialTheme.pokiType.body, Modifier.fillMaxWidth(), color = muted)
     }
+}
+
+/** The tone of a square: five grades on three colours, the outer two with a second mark ([MatchupSquare]). */
+private fun gridTone(tone: GridTone): StatusTone = when (tone) {
+    GridTone.STRONG, GridTone.GOOD -> StatusTone.GOOD
+    GridTone.EVEN -> StatusTone.WARN
+    GridTone.BAD, GridTone.WEAK -> StatusTone.BAD
 }

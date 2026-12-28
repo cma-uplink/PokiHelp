@@ -52,7 +52,7 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.domain.normalizeForSearch
@@ -156,7 +156,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
         item(key = "picker:line") { Box1dp(c.outline) }
         if (normalizeForSearch(controls.query).isEmpty()) item(key = "picker:top") { Column(content = top) }
         sections.forEach { (header, rows) ->
-            if (header != null && rows.isNotEmpty()) item(key = "header:$header") { Column { SectionHeader(header, Modifier.padding(top = 16.dp)); note(header) } }
+            if (header != null && rows.isNotEmpty()) item(key = "header:$header") { Column { SectionLabel(header, Modifier.padding(top = 16.dp)); note(header) } }
             items(rows, key = key) { row(it); PixelDivider() }
         }
         if (sections.all { it.second.isEmpty() }) item(key = "picker:empty") {

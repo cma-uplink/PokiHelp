@@ -1,38 +1,18 @@
 package app.pokihelp.feature.prep
 
-import app.pokihelp.core.designsystem.components.SkeletonPage
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.meta.rememberBestUsage
-import app.pokihelp.core.designsystem.art.FieldIcon
-import app.pokihelp.core.designsystem.art.FieldIcons
-import app.pokihelp.core.designsystem.art.ItemGlyph
-import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.feature.calc.FitText
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.components.SelectedNotch
-import app.pokihelp.core.designsystem.selection
-import app.pokihelp.core.designsystem.components.SpriteSlot
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -48,10 +28,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -61,7 +47,12 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.threatSets
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
+import app.pokihelp.core.designsystem.art.ItemGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -70,12 +61,22 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSlider
+import app.pokihelp.core.designsystem.components.PixelStepper
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.components.SkeletonPage
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.pro.prep.Goal
 import app.pokihelp.core.domain.pro.prep.MAX_GOALS
 import app.pokihelp.core.domain.pro.prep.SpreadPlan
@@ -83,10 +84,10 @@ import app.pokihelp.core.domain.pro.prep.defaultLeftoverOrder
 import app.pokihelp.core.domain.pro.prep.optimizeSpread
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.feature.calc.FitText
 import app.pokihelp.feature.calc.MovePickerSheet
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.calc.Stepper
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.calc.calcItems
 import app.pokihelp.feature.calc.calcRoster
@@ -96,11 +97,10 @@ import app.pokihelp.feature.calc.liveSetNote
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.calc.withSpecies
 import app.pokihelp.feature.meta.BestSourceLine
+import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.teams.ItemSheet
-import app.pokihelp.core.designsystem.components.StatusBadge
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.bestHit
 import app.pokihelp.feature.teams.broughtField
@@ -427,7 +427,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                     1 -> PixelButton(speciesId?.let { data.speciesById[it]?.let(::displayName) } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
                     else -> {
                         PixelSlider(number, { number = it.coerceAtLeast(1) }, 400, "Target Speed", "$number")
-                        Stepper("Target Speed", number, { number = (number + it).coerceIn(1, 400) }, range = 1..400, signed = false)
+                        PixelStepper("Target Speed", number, { number = (number + it).coerceIn(1, 400) }, range = 1..400, signed = false)
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

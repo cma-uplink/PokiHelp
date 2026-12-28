@@ -1,16 +1,5 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.AppIdentity
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.components.SectionLabel
-import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.platform.LocalUriHandler
-import app.pokihelp.core.designsystem.Rhythm
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -23,14 +12,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,58 +31,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.components.PixelTextField
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.teams.share.ShareIcons
+import java.io.ByteArrayOutputStream
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.time.LocalDate
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.SheetAction
-
-/** The app's stepped text box: [label] is what TalkBack hears, [placeholder] shows while empty. */
-@Composable
-internal fun PixelTextBox(
-    value: String, onValueChange: (String) -> Unit, label: String, placeholder: String,
-    modifier: Modifier = Modifier, singleLine: Boolean = true,
-    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
-) {
-    val c = MaterialTheme.colorScheme
-    val style = MaterialTheme.pokiType.body
-    BasicTextField(
-        value, onValueChange,
-        modifier.fillMaxWidth().heightIn(min = if (singleLine) Dense.searchHeight else 96.dp).semantics { contentDescription = label }
-            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
-        textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface), keyboardOptions = keyboardOptions,
-        decorationBox = { inner ->
-            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
-                if (value.isEmpty()) Text(placeholder, style = style, color = c.onSurfaceVariant)
-                inner()
-            }
-        },
-    )
-}
 
 /** The team's own note (game plan, leads), saved as typed. */
 @Composable
@@ -103,7 +74,7 @@ internal fun TeamNoteCard(note: String, onNote: (String) -> Unit) = PixelCard {
     val (text, link) = splitNote(note)
     val uri = LocalUriHandler.current
     // Clearing the whole note clears its link too; any other edit keeps it.
-    PixelTextBox(text, { onNote(noteWithLink(it, link.takeIf { _ -> it.isNotEmpty() })) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
+    PixelTextField(text, { onNote(noteWithLink(it, link.takeIf { _ -> it.isNotEmpty() })) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
     if (link != null) Box(
         Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(role = Role.Button) { runCatching { uri.openUri(link) } }
             .semantics(mergeDescendants = true) { contentDescription = "Open the tournament standings" },
@@ -163,7 +134,7 @@ internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List
                 }
             }
             PixelText("New folder")
-            PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "New folder name", "Folder name")
+            PixelTextField(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "New folder name")
             PixelButton("Move", { onMove(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null, spokenText = "Move to new folder")
         }
     }
@@ -176,7 +147,7 @@ internal fun FolderNameSheet(current: String, onSave: (String) -> Unit, onDismis
     PixelBottomSheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Rename folder", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "Folder name", "Folder name")
+            PixelTextField(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "Folder name")
             PixelButton("Save", { onSave(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null)
         }
     }
