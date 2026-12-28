@@ -58,15 +58,19 @@ class BestSix(private val brain: DefaultTeamBrain) {
     fun run(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
         // The budget is for the search: it starts after the pool's facts and duels are worked out (step 2), which on a
         // phone's first run can take longer than the whole budget and left the search with no time ("Checked 2 teams").
+        // [deadline] ends the search; the leaders' full scores run on to [end].
         var deadline = Long.MAX_VALUE
+        var end = Long.MAX_VALUE
         fun timeUp() = System.nanoTime() > deadline
         var timedOut = false
         var evaluated = 0
         val target = options.anchor?.let { anchorTarget(data, it) }
         var anchor: Entry? = null
-        /** The grade on [sc], plus the anchor's support: what the team scores before its members' fit. */
+        /** The [FINALISTS] best whole teams seen, by [total], best first. */
+        val leaders = ArrayList<Pair<List<Entry>, Double>>()
+        /** The quick grade on [sc] ([TeamScorer.rank]), plus the anchor's support: what the team scores before its members' fit. */
         fun base(team: List<Entry>, ms: List<Member>, sc: TeamScorer, a: Entry?): Double {
-            val plain = sc.score(ms, explain = false).total
+            val plain = sc.rank(ms)
             a ?: return plain
             val partners = team.filter { it !== a }.map { it.m }
             return plain + ANCHOR_WEIGHT * anchorSupport(a.m, partners, speedPlan(ms), data.typeChart, brain.doubles)
@@ -77,7 +81,12 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val ms = team.map { it.m }
             val b = base(team, ms, sc, a)
             onBase?.invoke(b)
-            return b + BEST_SIX_FIT_WEIGHT * entryFit(team, ms, a)
+            val v = b + BEST_SIX_FIT_WEIGHT * entryFit(team, ms, a)
+            if (team.size == TEAM_SIZE && (leaders.size < FINALISTS || v > leaders.last().second) && leaders.none { (t, _) -> t.containsAll(team) }) {
+                leaders.add(leaders.indexOfFirst { it.second < v }.let { if (it < 0) leaders.size else it }, team.toList() to v)
+                if (leaders.size > FINALISTS) leaders.removeAt(leaders.lastIndex)
+            }
+            return v
         }
         val mustIds = options.mustInclude + listOfNotNull(target?.speciesId)
 
@@ -107,7 +116,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
         // The Switch-ins part's facts for every pool build, before the clock: on a cold brain they were most of the budget.
         brain.switches.warm(pool.map { it.m }, checkCancel)
         onProgress(0.3f)
-        deadline = System.nanoTime() + options.budgetMs * 1_000_000
+        end = System.nanoTime() + options.budgetMs * 1_000_000
+        deadline = System.nanoTime() + (options.budgetMs * SEARCH_SHARE * 1_000_000).toLong()
         if (pool.isEmpty()) return BestTeam(List(TEAM_SIZE) { TeamSlot() }, scorer.score(emptyList()), emptyList(), 0, false, 0)
 
         // 3. Shortlist. Above Top 20 a member moves to [brain] (the same build, all N duels, its solo value at N): first the best
@@ -169,35 +179,56 @@ class BestSix(private val brain: DefaultTeamBrain) {
         for (c in fillOrder) { if (team.size >= TEAM_SIZE) break; if (fits(team, c)) team += full(c) }
         var best = total(team)
 
-        // 5. Local search: best improving single swap, repeated. The last full pass also keeps, per place, the best [base] of a
+        // 5. Local search: best improving single swap, repeated. A pass over every swap also keeps, per place, the best [base] of a
         // swap: a member whose place a swap would score higher without the fit was kept by its fit with the team.
         onProgress(0.8f)
         var keptByFit = BooleanArray(team.size)
-        while (!timedOut) {
-            checkCancel()
-            var swap: Triple<Int, Entry, Double>? = null
-            val bestBase = DoubleArray(team.size) { Double.NEGATIVE_INFINITY }
-            for (i in team.indices) {
-                if (team[i] in must) continue
-                val rest = team.filterIndexed { j, _ -> j != i }
+        /** Every single swap of [now]: calls [better] with each and its value; per place, the best [base]. Null when the time ran out. */
+        fun swaps(now: List<Entry>, better: (Int, Entry, Double) -> Unit): DoubleArray? {
+            val bestBase = DoubleArray(now.size) { Double.NEGATIVE_INFINITY }
+            for (i in now.indices) {
+                if (now[i] in must) continue
+                val rest = now.filterIndexed { j, _ -> j != i }
                 val note: (Double) -> Unit = { b -> if (b > bestBase[i]) bestBase[i] = b }
                 for (c in list) {
                     if (!fits(rest, c)) continue
-                    val v = total(rest + c, note.takeIf { c !== team[i] })
-                    if (v > best + 1e-9 && (swap == null || v > swap.third)) swap = Triple(i, c, v)
+                    better(i, c, total(rest + c, note.takeIf { c !== now[i] }))
                 }
-                if (timeUp()) { timedOut = true; break }
+                if (timeUp()) return null
             }
-            if (timedOut) break
+            return bestBase
+        }
+        fun fitKept(now: List<Entry>, bestBase: DoubleArray): BooleanArray {
+            var own = 0.0
+            total(now, { own = it })
+            return BooleanArray(now.size) { bestBase[it] > own + 1e-9 }
+        }
+        while (!timedOut) {
+            checkCancel()
+            var swap: Triple<Int, Entry, Double>? = null
+            val bestBase = swaps(team) { i, c, v -> if (v > best + 1e-9 && (swap == null || v > swap!!.third)) swap = Triple(i, c, v) }
+            if (bestBase == null) { timedOut = true; break }
             val s = swap
-            if (s == null) {
-                var now = 0.0
-                total(team, { now = it })
-                keptByFit = BooleanArray(team.size) { bestBase[it] > now + 1e-9 }
-                break
-            }
+            if (s == null) { keptByFit = fitKept(team, bestBase); break }
             team[s.first] = s.second
             best = s.third
+        }
+        // The leaders again with the battles played: the full score may order them differently.
+        fun full(t: List<Entry>, v: Double): Double {
+            val ms = t.map { it.m }
+            return v - scorer.rank(ms) + scorer.score(ms, explain = false, checkCancel = checkCancel).total
+        }
+        var bestFull = full(team, best)
+        val quick = team.toList()
+        for ((t, v) in leaders.toList()) {
+            if (System.nanoTime() > end) break
+            if (t.containsAll(quick)) continue
+            val f = full(t, v)
+            if (f > bestFull + 1e-9) { bestFull = f; team = t.toMutableList() }
+        }
+        if (!team.containsAll(quick)) {
+            deadline = end
+            keptByFit = swaps(team) { _, _, _ -> }?.let { fitKept(team, it) } ?: BooleanArray(team.size)
         }
         onProgress(0.95f)
 
@@ -209,16 +240,16 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val c = team[i].e.candidate
             if (c.source != BuildSource.PROPOSED) c.slot
             else {
-                // A team-context build that adds or drops Trick Room or Tailwind changes the speed mode the six were picked for:
+                // A team-context build that adds or drops a job (Trick Room, Fake Out) changes what the six were picked for:
                 // it is kept only when the team scores at least as well with it, its fit counted ([teamFit]).
                 val built = brain.builds.propose(slotWithSpecies(TeamSlot(item = stone.takeIf { i == anchorAt }), team[i].m.species), members.filterIndexed { j, _ -> j != i }).slot
                 val m = brain.member(built)
                 val searched = c.slot.copy(item = stone.takeIf { i == anchorAt } ?: c.slot.item)
-                fun with(x: Member) = members.mapIndexed { j, o -> if (j == i) x else o }.let { scorer.score(it, explain = false).total + BEST_SIX_FIT_WEIGHT * teamFit(it) }
-                val modeChanged = m != null && SPEED_MODE_ROLES.any { (it in team[i].m.roles) != (it in m.roles) }
+                fun with(x: Member) = members.mapIndexed { j, o -> if (j == i) x else o }.let { scorer.rank(it) + BEST_SIX_FIT_WEIGHT * teamFit(it) }
+                val jobChanged = m != null && JOB_ROLES.any { (it in team[i].m.roles) != (it in m.roles) }
                 when {
                     m == null -> searched
-                    modeChanged && with(m) < with(team[i].m) - 1e-9 -> searched
+                    jobChanged && with(m) < with(team[i].m) - 1e-9 -> searched
                     else -> built.also { members[i] = m }
                 }
             }
@@ -242,15 +273,17 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val score = scorer.score(finalMembers)
         val plan = speedPlan(finalMembers)
         val scoreLines = score.parts.flatMap { it.reasons }
+        val quickScore = scorer.score(finalMembers, deep = false)
         val picks = team.indices.map { i ->
             val m = finalMembers[i]
-            val without = scorer.score(finalMembers.filterIndexed { j, _ -> j != i })
+            // Only for its reason lines, so both sides are estimates.
+            val without = scorer.score(finalMembers.filterIndexed { j, _ -> j != i }, deep = false)
             val withAnchor = if (anchorAt >= 0 && i != anchorAt) anchorReasons(finalMembers[anchorAt], m, plan, brain.doubles) else emptyList()
             // Its own drawback line, or the drawback it lifts (once: the anchor reasons may already say it), stand in for the
             // Power lines the diff would show for them.
             val own = activeDrawback(m, finalMembers, brain.doubles)?.let { d -> scoreLines.firstOrNull { it.key == "drawback:${m.id}:${d.ability}" } }
             val lifts = enablerReasons(m, finalMembers, brain.doubles).filter { withAnchor.none { a -> a.key == "anchor:enabler" } }
-            val diff = diffReasons(without, score, 3).filterNot { it.key.startsWith("drawback:") }
+            val diff = diffReasons(without, quickScore, 3).filterNot { it.key.startsWith("drawback:") }
             val fit = speedFitLines(finalMembers, i, keptByFit.getOrElse(i) { false } || i == ball)
             val rest = (listOfNotNull(own) + lifts + diff.ifEmpty { brain.highlights(m) } + team[i].e.notes + itemNotes[i].orEmpty()).filter { r -> fit.none { it.text == r.text } }
             val reasons = (fit + rest).take(3)
@@ -314,7 +347,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
     internal fun ironBall(slots: List<TeamSlot>, fixed: Set<Int>): Int? {
         if (IRON_BALL !in data.itemsById || slots.any { it.item == IRON_BALL }) return null
         val ms = slots.map { brain.member(it)!! }
-        val grade = scorer.score(ms, explain = false).total
+        val grade = scorer.rank(ms)
         val fit = teamFit(ms)
         return ms.indices.mapNotNull { i ->
             val m = ms[i]
@@ -327,7 +360,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val ground = ALL_TYPES.indexOf("Ground")
             if (m.takes[ground] == 0.0 && balled.takes[ground] > 1.0) return@mapNotNull null
             val trial = ms.mapIndexed { j, o -> if (j == i) balled else o }
-            val dGrade = scorer.score(trial, explain = false).total - grade
+            val dGrade = scorer.rank(trial) - grade
             val gain = dGrade + BEST_SIX_FIT_WEIGHT * (teamFit(trial) - fit)
             if (dGrade < -IRON_BALL_GRADE_SLACK || gain <= 1e-9) null else i to gain
         }.maxByOrNull { it.second }?.first
@@ -391,8 +424,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
     }
 }
 
-/** Roles that set a Best 6's speed mode: a team-context build that adds or drops one must not cost the team score (step 6). */
-private val SPEED_MODE_ROLES = listOf(Role.TRICK_ROOM, Role.TAILWIND)
+/** The jobs a Best 6 is picked for: a team-context build that adds or drops one must not cost the team score (step 6). */
+private val JOB_ROLES = listOf(Role.TRICK_ROOM, Role.TAILWIND, Role.FAKE_OUT, Role.REDIRECTION)
 
 private const val TRICK_ROOM_MOVE = "trickroom"
 /** Species tried per Trick Room build kept: a build may still drop the move for better ones. */

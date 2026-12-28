@@ -64,8 +64,8 @@ fun improveTargetViaSearch(
 /** Partners for the empty slot [index] of [slots], best full-team score first, as [Suggestion]s whose gain is the score change. */
 fun slotPicksViaSearch(brain: DefaultTeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = 5, search: TeamSearch = TeamSearch(brain)): List<Suggestion> {
     val now = brain.score(slots).total
-    return search.rankSlot(slots, index, limit).map { (s, e) ->
-        Suggestion(Candidate(s, s.speciesId in brain.ownedIds, BuildSource.PROPOSED), e.score - now, listOfNotNull(brain.useLine(s.speciesId!!)?.let { Reason("search:source", it, 0.0, Tone.INFO) }))
+    return search.rankSlot(slots, index, limit).map { (s, full) ->
+        Suggestion(Candidate(s, s.speciesId in brain.ownedIds, BuildSource.PROPOSED), full.score - now, listOfNotNull(brain.useLine(s.speciesId!!)?.let { Reason("search:source", it, 0.0, Tone.INFO) }))
     }
 }
 

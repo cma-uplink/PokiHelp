@@ -67,9 +67,9 @@ private fun threatNames(data: GameData, score: TeamScore, level: String): List<S
         .map { answeredName(it.text) ?: displayName(data, it.key.removePrefix("threat:").substringBeforeLast(':')) }
 
 /** [team]'s side, from [brain]'s score and checklist and the members' own Speed. */
-fun compareSide(data: GameData, brain: TeamBrain, team: Team): CompareSide {
+fun compareSide(data: GameData, brain: TeamBrain, team: Team, checkCancel: () -> Unit = {}): CompareSide {
     val slots = sixSlots(team.slots)
-    val score = brain.score(slots)
+    val score = brain.score(slots, checkCancel)
     return CompareSide(
         team, score,
         gaps = brain.checklist(slots).filter { it.status != CheckStatus.DONE },

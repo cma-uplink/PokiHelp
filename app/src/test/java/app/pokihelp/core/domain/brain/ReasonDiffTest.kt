@@ -36,6 +36,16 @@ class ReasonDiffTest {
         assertEquals(listOf(Reason("weak:Ice:2.0", "Ice: 1\u00A0resist now (was 2)", -3.0, Tone.BAD)), diffReasons(after, before))
     }
 
+    @Test fun pairPlayLinesSayWhatGotBetter() {
+        fun of(vararg r: Reason) = score(PartScore(Part.PAIR_PLAY, 5.0, 8.0, r.toList()))
+        val behind = Reason("pair:1st · Worlds:31", "Behind 1st · Worlds's likely leads even with Garchomp, Sneasler", -0.4, Tone.WARN)
+        val closer = Reason("pair:1st · Worlds:44", "Behind 1st · Worlds's likely leads even with Garchomp, Rillaboom", -0.2, Tone.WARN)
+        val taunt = Reason("planb:farigiraf:4", "If Farigiraf is Taunted, your best lead is ahead against 4 of 12 top teams, not 9", -1.0, Tone.WARN)
+        val rare = Reason("rare:pelipper", "Rarely brought: Pelipper, 1 of 12 top teams", -0.3, Tone.WARN)
+        assertEquals(listOf("Less open to Taunt", "Better into 1st · Worlds", "Fixes: a rarely brought member"), diffReasons(of(behind, taunt, rare), of()).map { it.text })
+        assertEquals(listOf("Better into 1st · Worlds"), diffReasons(of(behind), of(closer)).map { it.text })
+    }
+
     @Test fun twoMembersFactsNeverPairUp() {
         val before = score(PartScore(Part.POWER, 8.0, 10.0, listOf(Reason("power:low:a", "A has low base stats", -1.0, Tone.WARN))))
         val after = score(PartScore(Part.POWER, 8.0, 10.0, listOf(Reason("power:low:b", "B has low base stats", -1.0, Tone.WARN))))

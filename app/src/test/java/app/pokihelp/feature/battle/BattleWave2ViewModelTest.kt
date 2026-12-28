@@ -88,7 +88,7 @@ class BattleWave2ViewModelTest {
         val none = CompareTeamsViewModel(data, MutableStateFlow(emptyList()), MutableStateFlow(brain()), null, null, work = Dispatchers.Unconfined).state.first { it != null }!!
         assertTrue(none.teams.isEmpty()); assertNull(none.message); assertNull(none.a)
         val broken = object : TeamBrain by brain() {
-            override fun score(slots: List<TeamSlot>) = error("boom")
+            override fun score(slots: List<TeamSlot>, checkCancel: () -> Unit) = error("boom")
         }
         val vm = CompareTeamsViewModel(data, teams, MutableStateFlow(broken), "a", "b", work = Dispatchers.Unconfined)
         assertEquals(UNAVAILABLE, vm.state.first { it != null }!!.message)

@@ -1,0 +1,217 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.ALL_TYPES
+
+/** How many likely leads a foe team is met with. */
+internal const val FOE_LEADS = 2
+
+private const val EPS = 1e-9
+
+/**
+ * The played 2v2s, shared by every brain of the session as [DuelCache] is: a pair against a pair does not depend on the Top N, the
+ * owned list or the teammates left out. Best 6's finalists share most of their members, so most of their plays are already here.
+ * LRU-capped; cleared when the game data changes. Doubles only. [everyRow]: see [PairTable].
+ */
+class PairCache(private val cap: Int = PAIR_CACHE, private val everyRow: Boolean = false) {
+    private data class Key(val a: Int, val b: Int, val c: Int, val d: Int, val stop: PlanStop)
+    private class Model(val data: GameData, everyRow: Boolean) {
+        val table = PairTable(data, everyRow = everyRow)
+        val battle = PairBattle(data, table)
+    }
+
+    private var model: Model? = null // guarded by this
+    private val map = object : LinkedHashMap<Key, PairOutcome>(1024, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, PairOutcome>) = size > cap
+    }
+    /** Lookups answered from the cache and battles played, for tests and timing probes. */
+    @Volatile internal var hits = 0L
+    @Volatile internal var plays = 0L
+
+    private fun modelFor(data: GameData): Model = synchronized(this) {
+        model?.takeIf { it.data === data } ?: Model(data, everyRow).also { map.clear(); model = it }
+    }
+
+    /** The one 2v2 model for [data], for what is not a plain result (turn lines, whether a Taunt lands). */
+    internal fun battle(data: GameData): PairBattle = modelFor(data).battle
+
+    /** [PairBattle.play] for two pairs, each put in [BY_BUILD] order first. */
+    fun play(data: GameData, mine: List<Member>, foes: List<Member>, stop: PlanStop = PlanStop.NONE): PairOutcome {
+        val m = modelFor(data)
+        val a = mine.sortedWith(BY_BUILD)
+        val b = foes.sortedWith(BY_BUILD)
+        fun id(side: List<Member>, k: Int) = side.getOrNull(k)?.let { m.table.idOf(it.slot) } ?: -1
+        val key = Key(id(a, 0), id(a, 1), id(b, 0), id(b, 1), stop)
+        synchronized(this) { map[key]?.let { hits++; return it } }
+        val out = m.battle.play(a, b, stop)
+        synchronized(this) { plays++; if (model === m) map[key] = out }
+        return out
+    }
+
+    internal fun size(): Int = synchronized(this) { map.size }
+}
+
+/** Room for about 100 different teams against twelve top teams: a few MB at most. */
+internal const val PAIR_CACHE = 40_000
+
+/**
+ * What a lead is worth by its jobs and duels, before any battle is played: the one definition for the Battle plan and for a foe's likely
+ * leads. [duels]: the pair's mean duel value against [opp]. Two Fake Out users share one turn-1 Fake Out, so the second is a wasted
+ * slot; Fake Out counts only for the foes it makes flinch ([fakeOutWorth]).
+ */
+internal fun leadValue(lead: List<Member>, opp: List<Member>, duels: Double): Double {
+    var v = duels * 4
+    if (lead.count { Role.FAKE_OUT in it.roles } >= 2) v -= 3
+    v += 2 * fakeOutWorth(lead, opp)
+    if (lead.any { Role.TAILWIND in it.roles || Role.TRICK_ROOM in it.roles }) v += 2
+    if (lead.any { Role.INTIMIDATE in it.roles }) v += 1
+    if (lead.any { it.spreadMoves.isNotEmpty() }) v += 1
+    if (lead.size == LEAD_DOUBLES) v -= 1.5 * ALL_TYPES.indices.count { t -> lead.all { it.takes[t] > 1.0 } }
+    return v
+}
+
+/** One top team met by the best four: who comes, who leads, and how the lead does against that team's likely leads. */
+internal class PairMatch(val team: MetaTeamRef, val four: List<Member>, val lead: List<Member>, val outcome: PairOutcome)
+
+/**
+ * How a team's pairs play together (pair judge 2026-12-28): against each top team ([teams], places in [proof]'s foes) its best four
+ * ([Fours], the Top teams part's own) sends the lead that does best in [PairBattle] against that team's likely leads.
+ *
+ * Foe leads come from [leadValue] alone, so nothing here depends on itself. No limit is a time: the same team gives the same number on
+ * every phone. Plays come from [cache]; a lead is dropped only once it can't become the best. Doubles only; with no [teams] everything
+ * is even.
+ */
+class PairPlay(
+    private val data: GameData, private val proof: MetaProof?, private val teams: List<MetaTeamRef>, private val cache: PairCache = PairCache(),
+    private val duels: DuelCache = DuelCache(),
+) {
+    /** What [value], Plan B and the reasons of one team read. */
+    internal class Reading(val value: Double, val matches: List<PairMatch>)
+
+    private val readings = object : LinkedHashMap<List<TeamSlot>, Reading>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<TeamSlot>, Reading>) = size > READINGS
+    }
+    private val leads = HashMap<List<TeamSlot>, List<List<Member>>>() // guarded by itself
+
+    /** The top teams' members, in [teams] order. */
+    private val foeTeams: List<List<Member>> = if (proof == null) emptyList() else teams.map { t -> t.members.map { proof.foes[it] } }
+
+    internal val teamCount: Int get() = foeTeams.size
+
+    /**
+     * The [RIVALS] Pokémon on the most top teams, one build each. A foe's likely leads are weighed by its duels with these alone: every
+     * foe against every other would be about 5,000 duels before the first score.
+     */
+    private val rivals: List<Member> by lazy {
+        val all = foeTeams.flatten()
+        val count = all.groupingBy { it.id }.eachCount()
+        all.distinctBy { it.id }.sortedWith(compareBy({ -count.getValue(it.id) }, { it.id })).take(RIVALS)
+    }
+
+    /**
+     * The [FOE_LEADS] pairs [foes] most likely lead: the best by [leadValue] against the top teams. We have no record of real leads, so
+     * screens call them "likely leads".
+     */
+    fun likelyLeads(foes: List<Member>): List<List<Member>> {
+        if (foes.isEmpty()) return emptyList()
+        val side = foes.sortedWith(BY_BUILD)
+        val key = side.map { it.slot }
+        synchronized(leads) { leads[key] }?.let { return it }
+        val duel = side.associateWith { m ->
+            val hampered = m.drawback?.inDuels == true && !drawbackLifted(m, side, true)
+            if (rivals.isEmpty()) 0.0 else rivals.sumOf { duels.cells(data, m, it, true, hamper = hampered)[0] } / rivals.size
+        }
+        // The jobs are weighed over every top team: whom its Fake Out makes flinch differs from team to team.
+        fun worth(pair: List<Member>): Double {
+            val duels = pair.sumOf(duel::getValue) / pair.size
+            return if (foeTeams.isEmpty()) leadValue(pair, emptyList(), duels) else foeTeams.sumOf { leadValue(pair, it, duels) } / foeTeams.size
+        }
+        val best = combinations(side, minOf(LEAD_DOUBLES, side.size)).map { it to worth(it) }
+            .sortedByDescending { Math.round(it.second / EPS) }.take(FOE_LEADS).map { it.first }
+        synchronized(leads) { if (leads.size >= READINGS) leads.clear(); leads[key] = best }
+        return best
+    }
+
+    /**
+     * The pair of [four] ([leadPairs]) that does best against [foes]' likely leads, and how it does on average over them. Equal pairs go
+     * by [leadValue]. With no foes the pair with the best jobs, at an even outcome. [trickRoom]: the whole team's plan is Trick Room.
+     */
+    fun bestLead(four: List<Member>, foes: List<Member>, trickRoom: Boolean): Pair<List<Member>, PairOutcome> {
+        val theirs = likelyLeads(foes)
+        val pairs = leadPairs(four.sortedWith(BY_BUILD), trickRoom).map { it to leadValue(it, foes, 0.0) }
+            .sortedByDescending { it.second }.map { it.first }
+        if (theirs.isEmpty() || pairs.isEmpty()) return pairs.firstOrNull().orEmpty() to EVEN
+        // Every pair meets the likeliest lead; then the most promising goes on first, and one that can't catch it any more stops.
+        val first = pairs.map { cache.play(data, it, theirs[0]) }
+        var best = -1
+        var bestValue = Double.NEGATIVE_INFINITY
+        var bestOutcome = EVEN
+        for (n in pairs.indices.sortedByDescending { first[it].value }) {
+            val outcomes = arrayListOf(first[n])
+            var sum = first[n].value
+            for (t in 1 until theirs.size) {
+                if ((sum + theirs.size - t) / theirs.size < bestValue - EPS) break
+                outcomes += cache.play(data, pairs[n], theirs[t]).also { sum += it.value }
+            }
+            if (outcomes.size < theirs.size) continue
+            val v = sum / theirs.size
+            if (v > bestValue + EPS || v > bestValue - EPS && n < best) { best = n; bestValue = v; bestOutcome = mean(outcomes) }
+        }
+        return pairs[best] to bestOutcome
+    }
+
+    /** 0..1: the mean value of [team]'s best lead over the top teams; 0 for an empty team, even with no top teams. */
+    fun value(team: List<Member>, checkCancel: () -> Unit = {}): Double = read(team, checkCancel).value
+
+    /** Species id to the share of the top teams it is brought to; empty with no top teams. */
+    fun bringRates(team: List<Member>): Map<String, Double> {
+        if (teamCount == 0) return emptyMap()
+        val n = broughtTo(team, fours(team))
+        return team.indices.associate { team[it].id to n[it].toDouble() / teamCount }
+    }
+
+    /** Everything about [team] at once, kept by its set of builds. A cancel through [checkCancel] keeps nothing. */
+    internal fun read(team: List<Member>, checkCancel: () -> Unit = {}): Reading {
+        val ms = team.sortedWith(BY_BUILD)
+        val key = ms.map { it.slot }
+        synchronized(readings) { readings[key] }?.let { return it }
+        val trickRoom = speedPlan(ms) == SpeedPlan.TRICK_ROOM
+        val matches = if (ms.isEmpty()) emptyList() else fours(ms).mapIndexed { t, pick ->
+            checkCancel()
+            val four = pick.set.map { ms[it] }
+            val (lead, outcome) = bestLead(four, foeTeams[t], trickRoom)
+            PairMatch(teams[t], four, lead, outcome)
+        }
+        val value = when { ms.isEmpty() -> 0.0; matches.isEmpty() -> EVEN.value; else -> matches.sumOf { it.outcome.value } / matches.size }
+        return Reading(value, matches).also { synchronized(readings) { readings[key] = it } }
+    }
+
+    /** The best four against each top team, places in [ms]. No battle is played. */
+    private fun fours(ms: List<Member>): List<FourPick> {
+        if (proof == null || ms.isEmpty()) return emptyList()
+        val trickRoom = ms.any { Role.TRICK_ROOM in it.roles }
+        val cells = ms.map { proof.cellsOn(it, ms, trickRoom) }
+        val fours = Fours(ms)
+        return teams.map { fours.best(cells, it) }
+    }
+
+    /** [lead]'s mean outcome against [foes]' likely leads when [stopFor] says what stops it in each. */
+    internal fun outcome(lead: List<Member>, foes: List<Member>, stopFor: (List<Member>) -> PlanStop): PairOutcome =
+        likelyLeads(foes).map { cache.play(data, lead, it, stopFor(it)) }.let { if (it.isEmpty()) EVEN else mean(it) }
+
+    /** The top team's members behind [ref]. */
+    internal fun membersOf(ref: MetaTeamRef): List<Member> = foeTeams[teams.indexOf(ref)]
+
+    /** Whether a Taunt from [foes] works on [setter] beside its partner in [lead]. */
+    internal fun tauntLands(setter: Member, lead: List<Member>, foes: List<Member>): Boolean = cache.battle(data).tauntLands(setter, lead, foes)
+
+    private fun mean(xs: List<PairOutcome>) =
+        if (xs.size == 1) xs[0] else PairOutcome(xs.sumOf { it.value } / xs.size, xs.sumOf { it.myHp } / xs.size, xs.sumOf { it.foeHp } / xs.size, emptyList())
+
+    private companion object {
+        const val READINGS = 512
+        const val RIVALS = 6
+        val EVEN = PairOutcome(0.5, 1.0, 1.0, emptyList())
+    }
+}

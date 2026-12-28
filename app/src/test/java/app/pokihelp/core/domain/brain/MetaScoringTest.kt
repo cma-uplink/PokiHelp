@@ -19,7 +19,7 @@ class MetaScoringTest {
             assertEquals("doubles=$doubles threats=$threats teams=$teams", 100.0, sum, 1e-9)
         }
         assertEquals(0.0, partMax(Part.META_TEAMS, true, hasThreats = true, hasTeams = false), 0.0)
-        assertTrue("the meta parts lead a Doubles score", listOf(Part.THREATS, Part.META_TEAMS, Part.DISRUPTION, Part.INTIMIDATE, Part.FAKE_OUT, Part.TYPE_BALANCE).sumOf { partMax(it, true, true) } >= 60.0)
+        assertTrue("the meta parts lead a Doubles score", listOf(Part.THREATS, Part.META_TEAMS, Part.PAIR_PLAY, Part.DISRUPTION, Part.INTIMIDATE, Part.FAKE_OUT, Part.TYPE_BALANCE).sumOf { partMax(it, true, true) } >= 60.0)
     }
 
     @Test fun threatWeightsFollowRankOnlyAndFallSmoothly() {

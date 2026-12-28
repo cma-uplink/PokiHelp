@@ -59,7 +59,7 @@ data class PlanPair(val slots: List<Int>, val names: String, val why: String)
 
 /**
  * The Game plan (coach item 1): the team's [style], its [winCondition] with [winDetail] behind the ▾, the two leads the brain picks most
- * often against the top teams and the back pair that most often goes with the first, each with its reason. [teams]: how many top teams
+ * often against the top teams (by how they play their likely leads) and the back pair that most often goes with the first, each with its reason. [teams]: how many top teams
  * the leads were read against; [threats]: how many top threats the duel counts are out of.
  */
 data class GamePlan(
@@ -85,7 +85,7 @@ fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit
     val planner = BattlePlanner(b)
     val teams = b.context.metaTeams.filter { t -> t.slots.count { it.speciesId != null } >= 4 }
     if (teams.isEmpty()) return winCondition(b, ms, tr, emptyList()).let { (win, detail) -> GamePlan(style, win, detail, emptyList(), null, 0, th.size) }
-    val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, checkCancel) }
+    val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, others = 0, checkCancel) }
     val leadCounts = plans.groupingBy { it.lead.sorted() }.eachCount().entries.sortedWith(compareBy({ -it.value }, { it.key.joinToString() }))
     fun name(slot: Int) = ms[idx.getValue(slot)].name
     val leads = leadCounts.take(2).map { (lead, n) ->
@@ -115,7 +115,9 @@ fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit
     }
     // The plan's details describe the lead it recommends (coordinator 2026-12-27: no Grimmsnarl Fake Out line when Grimmsnarl is in the back).
     val (win, detail) = winCondition(b, ms, tr, first?.map { ms[idx.getValue(it)] }.orEmpty())
-    return GamePlan(style, win, detail, leads, back, teams.size, th.size)
+    // Plan B: what a Taunt on the setter leaves, as the Speed control part charges it.
+    val planB = b.pairs?.let { planB(it, ms, checkCancel) }?.line
+    return GamePlan(style, win, detail + listOfNotNull(planB), leads, back, teams.size, th.size)
 }
 
 /** "each of the top 20 is beaten", "15 of the top 20 are beaten": a union count read as what it is, never as one member's count. */

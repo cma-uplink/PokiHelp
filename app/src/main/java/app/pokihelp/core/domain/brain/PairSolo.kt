@@ -61,6 +61,8 @@ internal class PairSolo(private val me: Member, private val weather: Weather, te
     /** Priority once hurt (Gale Wings is gone). */
     val prioHurt = IntArray(moves.size) { effectivePriority(moves[it], me.ability, 50.0, terrain, grounded) }
     private val target = Array(moves.size) { t -> resolveMove(moves[t], me.attacker, me.defender, field).target }
+    /** Intimidate changes what one of its attacks does. */
+    val feelsIntimidate = me.damaging.any { m -> offenseStat(m).let { (me.attacker.boosts[it] ?: 0) != (me.attackerIntimidated.boosts[it] ?: 0) } }
     val spread = BooleanArray(moves.size) { attacks[it] && (target[it] == "allAdjacentFoes" || target[it] == "allAdjacent") }
     val hitsPartner = BooleanArray(moves.size) { attacks[it] && target[it] == "allAdjacent" }
     val sucker = BooleanArray(moves.size) { moves[it].id in NEEDS_FOE_ATTACK }

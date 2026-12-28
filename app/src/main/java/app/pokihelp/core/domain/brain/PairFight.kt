@@ -335,6 +335,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
             val multi = flags and 1 != 0
             val row = u.rowInto(t, multi, flags and 2 != 0) ?: continue
             for (mv in u.moves.indices) {
+                if (multi && !u.spread[mv] && !table.everyRow) continue
                 val at = place(u.i, mv, t)
                 // Telepathy takes nothing from its partner.
                 if (t == u.i xor 1 && AbilityEffects.partnerImmuneTo(m[t]!!.ability, u.moves[mv].type)) continue

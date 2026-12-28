@@ -169,7 +169,7 @@ fun teamGlance(
     val filled = team.slots.count { it.speciesId in data.speciesById }
     val threats = threatIds.filter { it in data.speciesById }.take(HOME_THREATS)
     val unanswered = unansweredThreats(team, data, doubles, brain, threatIds, checkCancel, usage)
-    val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    val score = try { brain.score(team.slots, checkCancel) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     // Live threats carry their credit in full ("Top 6 · Battle data provided by ... · updated 22 Dec 2026"), with the link.
     val source = threats.takeIf { it.isNotEmpty() }?.let { if (updated != null) "Top ${it.size} · ${liveHeaderText(updated)}" else foesLabel(Foes.Top(it, label, usage, updated = null)) }
     return TeamGlance(

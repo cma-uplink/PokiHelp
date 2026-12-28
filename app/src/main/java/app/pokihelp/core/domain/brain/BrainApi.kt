@@ -52,6 +52,7 @@ enum class Part(val label: String) {
     FAKE_OUT("Turn-1 support"), INTIMIDATE("Intimidate"), REDIRECTION("Redirection"), PROTECT("Protect"),
     SPREAD("Spread moves"), FIELD("Weather and terrain"), POWER("Power"), MEGA("Mega Evolution"),
     META_TEAMS("Top teams"), DISRUPTION("Disruption"), WIN_CONDITION("Win condition"), SWITCH_INS("Switch-ins"),
+    PAIR_PLAY("Pair play"),
 }
 
 data class PartScore(val part: Part, val points: Double, val max: Double, val reasons: List<Reason>)
@@ -236,6 +237,13 @@ data class MetaMatchup(val index: Int, val team: MetaTeam, val verdict: MatchVer
 interface TeamBrain {
     val context: BrainContext
     fun score(slots: List<TeamSlot>): TeamScore
+    /** [score] that stops when [checkCancel] throws: for a screen whose team can change while it runs. */
+    fun score(slots: List<TeamSlot>, checkCancel: () -> Unit): TeamScore = score(slots)
+    /**
+     * [score] without the battles behind Pair play and Plan B: many times faster, for ranking candidates. Compare estimates only with
+     * estimates, and never show one: what the user sees comes from [score].
+     */
+    fun estimate(slots: List<TeamSlot>): TeamScore = score(slots)
     fun checklist(slots: List<TeamSlot>): List<CheckItem>
     fun fillGaps(slots: List<TeamSlot>, role: Role? = null, limit: Int = 5, checkCancel: () -> Unit = {}): GapFill
     fun bestSix(options: BestSixOptions = BestSixOptions(), checkCancel: () -> Unit = {}, onProgress: (Float) -> Unit = {}): BestTeam
