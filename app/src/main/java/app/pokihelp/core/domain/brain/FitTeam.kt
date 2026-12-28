@@ -508,7 +508,9 @@ private class FitSearch(
         if (now.moves.any { it != null } && cur != now) cur = trimNoise(cur)
         // One judge (polish47 P1): never end on a set that scores the team lower than Optimize vs meta's for the same member and Top N.
         val curValue = value(cur)
-        metaSets.map { it to value(it) }.maxByOrNull { it.second }?.let { (s, v) -> if (v > curValue + 1e-9) cur = s }
+        // The Optimize sets pass Fit's own move rules first ([keepJobs]: key moves, no less accurate attack of the same type…).
+        val floor = if (now.moves.any { it != null }) metaSets.map(::keepJobs).distinct() else metaSets
+        floor.map { it to value(it) }.maxByOrNull { it.second }?.let { (s, v) -> if (v > curValue + 1e-9) cur = s }
         val after = b.score(on(cur))
         // A slot the user built is compared with itself; a new one (no moves yet) with the most-used set, so only what differs is named.
         val base = if (now.moves.all { it == null }) mostUsed else null
