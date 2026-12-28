@@ -8,6 +8,7 @@ import app.pokihelp.core.data.pro.Reveal
 import app.pokihelp.core.data.pro.teamHash
 import app.pokihelp.core.domain.brain.BrainFixtures.data
 import app.pokihelp.feature.ranked.versionRecord
+import app.pokihelp.feature.ranked.worstLossLine
 import app.pokihelp.feature.teams.battleSpecies
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -63,6 +64,13 @@ class AfterLossTest {
         // Seen only through what it showed.
         assertEquals(listOf("sneasler", "kingambit", "rillaboom", "incineroar"),
             knownFoes(data, loss("sneasler", "kingambit").copy(reveals = listOf(Reveal("rillaboom"), Reveal("incineroar"), Reveal("missingno")))))
+    }
+
+    @Test fun theLineSaysWhatTheDuelsSay() {
+        val foe = brain.threats.first { it.id == "sneasler" }
+        assertEquals("Sneasler is your worst matchup here: it beats 3 of your 4.", worstLossLine(LossReport(foe, 3, 4, null)))
+        assertEquals("Sneasler is your worst matchup here: none of your 4 beats it.", worstLossLine(LossReport(foe, 0, 4, null)))
+        assertNull(worstLossLine(LossReport(null, 0, 4, null)))
     }
 
     @Test fun theVersionsRecord() {
