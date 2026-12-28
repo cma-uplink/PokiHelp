@@ -698,9 +698,9 @@ fun PokiHelpAppUi(
                             Routes.SEASONS -> "Season goals"
                             Routes.DRILLS -> "Train"
                             Routes.TEAM_SHEET -> "Team sheet"
-                            Routes.ABILITY -> "Ability"
-                            Routes.ITEM -> "Item"
-                            Routes.MOVE -> "Move"
+                            Routes.ABILITY -> topBarTitle.current ?: "Ability"
+                            Routes.ITEM -> topBarTitle.current ?: "Item"
+                            Routes.MOVE -> topBarTitle.current ?: "Move"
                             else -> "Regulation"
                         }
                         SubTopBar(subTitle, titleIconFor(route), topBarHelp.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
@@ -757,9 +757,10 @@ fun PokiHelpAppUi(
                                                 onOpenCollection = { open(entry, Routes.COLLECTION) },
                                                 onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList(), advanced = true)) }, // the Dex entry keeps the type sentence open
                                                 onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) },
+                                                onOpenMove = { id -> open(entry, Routes.move(id)) },
                                                 scrollToTop = remember(reselects) { reselects.of(Routes.DEX) })
                                         }
-                                    } ?: LoadingSkeleton()
+                                    } ?: DexScreen(null, onOpenPokemon = {})
                                 }
                             } }
                             composable(Routes.CALC) { entry -> Dissolving {
@@ -861,7 +862,7 @@ fun PokiHelpAppUi(
                                 Routes.COMPARE,
                                 arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType; nullable = true; defaultValue = null }),
                             ) { entry -> Dissolving {
-                                data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b")) } ?: LoadingSkeleton()
+                                data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.ABILITY, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 data?.let { AbilityPage(it, entry.arguments?.getString("id").orEmpty(), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
@@ -1269,7 +1270,7 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
 }
 
 @Composable
-private fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBack: () -> Unit) {
+internal fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBack: () -> Unit) {
     PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
 }
 

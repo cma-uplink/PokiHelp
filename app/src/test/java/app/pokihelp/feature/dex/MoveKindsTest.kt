@@ -28,6 +28,20 @@ class MoveKindsTest {
         assertTrue(MoveKind.HITS_BOTH_FOES.matches(mv("rockslide", target = "allAdjacentFoes")))
     }
 
+    @Test fun `spread is both kinds of spread move`() {
+        assertEquals(listOf(true, true, false), listOf("allAdjacent", "allAdjacentFoes", "normal").map { MoveKind.SPREAD.matches(mv("x", target = it)) })
+    }
+
+    /** The three kinds told by move id: every id they name is a move of the game data. */
+    @Test fun `pivoting, redirection and speed control`() {
+        val moves = app.pokihelp.RealData.data.moves
+        fun ids(k: MoveKind) = moves.filter(k::matches).map { it.id }
+        assertTrue(ids(MoveKind.PIVOTING).containsAll(listOf("uturn", "voltswitch", "partingshot", "batonpass")))
+        assertTrue(ids(MoveKind.REDIRECTION).containsAll(listOf("followme", "ragepowder")))
+        assertTrue(ids(MoveKind.SPEED_CONTROL).containsAll(listOf("tailwind", "trickroom", "icywind", "electroweb", "thunderwave")))
+        assertFalse("protect" in ids(MoveKind.SPEED_CONTROL)); assertFalse("earthquake" in ids(MoveKind.PIVOTING))
+    }
+
     @Test fun `heal and charge flags map to Healing and Two-turn`() {
         assertTrue(MoveKind.HEALING.matches(mv("roost", listOf("heal"))))
         assertTrue(MoveKind.TWO_TURN.matches(mv("solarbeam", listOf("charge"))))
@@ -40,7 +54,7 @@ class MoveKindsTest {
 
     @Test fun `chips count per kind and omit zero`() {
         val chips = kindChips(moves, emptySet(), doubles = true)
-        assertEquals(listOf(MoveKind.SOUND to 2, MoveKind.PULSE to 2, MoveKind.HITS_BOTH_FOES to 1, MoveKind.HITS_EVERYONE to 1), chips)
+        assertEquals(listOf(MoveKind.SPREAD to 2, MoveKind.SOUND to 2, MoveKind.PULSE to 2, MoveKind.HITS_BOTH_FOES to 1, MoveKind.HITS_EVERYONE to 1), chips)
     }
 
     @Test fun `singles omits both spread kinds`() {

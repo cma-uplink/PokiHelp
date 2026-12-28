@@ -18,12 +18,12 @@ class DexListPlacedTest {
 
     @Test fun everyPieceOfTheOldDexListIsStillPlaced() {
         val pieces = listOf(
-            "RecentSearches(", "SearchFilterChips(", "emptyStatRange(", "No Pokémon fits both", "Has all selected types",
-            "No Pokémon marked", "No favourites yet", "Nothing found", "Clear filters", "Show all",
+            "RecentSearches(", "SearchFilterChips(", "emptyStatRange(", "No Pokémon fits both", "With two types, a Pokémon has both.",
+            "No Pokémon marked", "Tap the star on a Pokémon’s page to keep it here.", " found\", filtersOnText(", "Clear filters", "My Pokémon",
             "\"Filter Pokémon\"", "Owned only", "Favourites only", "By matchup", "TypePickerSheet(", "StatFilterSheet(",
-            "\"Learns a move\"", "\"Has an ability\"", "PickSheet(\"Sort by\"", "\"Move category\"", "NotInChampionsTag(", "ItemTile(",
+            "NameFilterSheet(FilterGroup.MOVE", "NameFilterSheet(FilterGroup.ABILITY", "DexSortDialog(", "MovePart.CATEGORY", "championsCaption(", "ItemTile(",
             "GridCells.Fixed(columns)", "HelpInTopBar(DEX_HELP)", "focusRequests", "onOpenMatchFinder", "onOpenCollection",
-            "onSearchUsed(", "MoveSheet(m, legalLearners(", "ownedKey(s) in owned",
+            "onSearchUsed(", "onOpenMove(m.id)", "DexActiveChips(", "ownedKey(s) in owned",
         ) + (if (shinyMerged) listOf("shinySpecies") else emptyList())
         assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
     }

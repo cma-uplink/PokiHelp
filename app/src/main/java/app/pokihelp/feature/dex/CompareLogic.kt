@@ -96,12 +96,22 @@ data class MatchupSummary(val shared: List<String>, val aWeak: Int, val bWeak: I
 fun matchupSummary(t: MatchupTable): MatchupSummary =
     MatchupSummary(t.rows.filter { it.a > 1.0 && it.b > 1.0 }.map { it.type }, t.rows.count { it.a > 1.0 }, t.rows.count { it.b > 1.0 })
 
-/** "Both weak to Ice, Dragon · Garchomp: 3 weaknesses · Dragonite: 1 weakness". */
-fun matchupSummaryText(s: MatchupSummary, aName: String, bName: String): String {
-    fun n(k: Int) = "$k " + if (k == 1) "weakness" else "weaknesses"
-    val shared = if (s.shared.isEmpty()) "No shared weakness" else "Both weak to " + s.shared.joinToString(", ")
-    return "$shared · $aName: ${n(s.aWeak)} · $bName: ${n(s.bWeak)}"
+/** The types to list: the ones that hit the two differently. The rest are told in words ([sameDamageText]). */
+fun differingRows(t: MatchupTable): List<MatchupRow> = t.rows.filter { it.a != it.b }
+
+/** "Both weak to Ice and Fairy", or "No shared weakness". */
+fun sharedWeaknessText(s: MatchupSummary): String = if (s.shared.isEmpty()) "No shared weakness" else "Both weak to ${wordList(s.shared)}"
+
+/** What hits both sides alike: "Both take ×½ damage from Fire. Both take normal damage from the other 5 types." */
+fun sameDamageText(t: MatchupTable): String {
+    val same = t.rows.filter { it.a == it.b }.groupBy { it.a }.entries.sortedByDescending { it.key }
+        .map { (m, rows) -> "Both take ${if (m == 0.0) "no" else matchupWord(m).first} damage from ${wordList(rows.map { it.type })}." }
+    val rest = when (t.neutral) { 0 -> null; 1 -> "Both take normal damage from the other type."; else -> "Both take normal damage from the other ${t.neutral} types." }
+    return (same + listOfNotNull(rest)).joinToString(" ")
 }
+
+/** "Ice", "Ice and Fairy", "Ice, Rock and Fairy". */
+internal fun wordList(words: List<String>): String = if (words.size < 2) words.joinToString("") else words.dropLast(1).joinToString(", ") + " and " + words.last()
 
 /** TalkBack for one cell: "Rotom-Wash: immune to Ground (Levitate)", "Garchomp: weak to Ice, 4 times damage". */
 fun matchupSpoken(name: String, type: String, m: Double, ability: String?): String {

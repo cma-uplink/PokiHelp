@@ -1,5 +1,17 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.foundation.layout.offset
+import app.pokihelp.core.designsystem.components.TextLink
+import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.PickerDialog
+import app.pokihelp.core.designsystem.components.NameCaptionRow
+import app.pokihelp.core.designsystem.components.MoveRow
+import app.pokihelp.core.designsystem.Rhythm
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,12 +22,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,7 +47,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.UsageFormat
-import app.pokihelp.core.data.meta.rankWeight
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelShapes
@@ -48,13 +56,11 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DigitsBox
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LabelGroup
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SegmentedControl
@@ -163,152 +169,150 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
 val DEX_HELP = HelpTopic(
     "Dex filters",
     listOf(
-        "Sort changes the order: number, name, base stat total or Speed.",
-        "Filters adds a type, a stat, a move or an ability, or shows only your Pokémon or favourites. What is on shows as chips under the search box; tap a chip to remove it.",
+        "Sort changes the order: number, name, a base stat, the total or usage. The column at the end of the rows shows the last value you sorted by.",
+        "Filters adds a type, a stat, a move or an ability, or shows only your Pokémon or favourites. With two types, a Pokémon has both. What is on shows as chips under the search box; tap a chip to remove it.",
+        "Forms gives every Mega and other form its own row.",
         "You can type filters too, like spe>100 or move:trick room.",
     ),
     "Speed at least 100, then Ability Intimidate: fast Pokémon that can have Intimidate. Typed: spe>=100 ability:intimidate",
 )
 
-/** A small sheet with a heading: the frame of each chip-bar picker. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The filters of one kind that are on, as chips a tap removes, over the pop-up that adds another. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilterSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) =
-    // Fully open: the move and ability pickers raise the keyboard.
-    PixelBottomSheet(onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            content()
-        }
+private fun OnNow(on: List<QueryFilter>, onRemove: (QueryFilter) -> Unit) {
+    if (on.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        on.forEach { f -> PixelFilterChip(shortFilterLabel(f), true, {}, maxLines = 1, spoken = "Remove filter: ${f.label}", onRemove = { onRemove(f) }) }
     }
-
-private val STATS = SearchStat.entries
-
-/**
- * What this sheet's kind has on now, each with Remove, and Remove all for more than one: the way back to nothing set.
- * Removing keeps the sheet open, so another can still be added.
- */
-@Composable
-private fun OnNow(on: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, onClear: () -> Unit) {
-    if (on.isEmpty()) return
-    Text("On now", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    on.forEach { f ->
-        Row(Modifier.fillMaxWidth().heightIn(min = Dense.rowMin), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(f.label, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
-            PixelIconButton(PixelIcons.cross, "Remove filter: ${f.label}", { onRemove(f) })
-        }
-        PixelDivider()
-    }
-    if (on.size > 1) PixelButton("Remove all", onClear, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.close)
 }
 
+/** The six stats in the game's order, as the stat pop-up shows them, three to a row. */
+private val SIX_STATS = listOf(SearchStat.HP, SearchStat.ATK, SearchStat.DEF, SearchStat.SPA, SearchStat.SPD, SearchStat.SPE)
+private val STAT_CHIPS = listOf("HP", "Atk", "Def", "SpA", "SpD", "Spe")
+
+/** "Base Speed", "Base stat total": what the number is. */
+internal fun statRowLabel(stat: SearchStat): String = if (stat == SearchStat.BST) "Base stat total" else "Base ${stat.label}"
+
 /**
- * Stat filter: a slim stat row, at least / at most, and a number box with − and +. [onAdd] gets the token ("spe>=100").
- * [on]: the stat filters set now, listed first with Remove ([onRemove], [onClear] for all).
+ * Stat filter: one of the six stats, at least or at most, and a number with − and + (hold to repeat). "Total" in the header filters by the
+ * base stat total instead. [onAdd] gets the token ("spe>=100"). [on]: the stat filters set now, each removable ([onRemove]).
  */
 @Composable
-fun StatFilterSheet(
-    onAdd: (String) -> Unit, onDismiss: () -> Unit,
-    on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}, onClear: () -> Unit = {},
-) = FilterSheet("Stat filter", onDismiss) {
-    OnNow(on, onRemove, onClear)
+fun StatFilterSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit, on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}) {
     var stat by rememberSaveable { mutableStateOf(SearchStat.SPE) }
     var atLeast by rememberSaveable { mutableStateOf(true) }
     var text by rememberSaveable { mutableStateOf("100") }
     val bst = stat == SearchStat.BST
-    val range = if (bst) 0..800 else 0..255
+    val range = if (bst) 0..800 else 1..255
     val value = text.toIntOrNull()?.coerceIn(range)
-    SegmentedControl(STATS.map { it.label }, STATS.indexOf(stat), { i ->
-        // BST lives on a different scale, so switching to or from it resets the value.
-        if ((STATS[i] == SearchStat.BST) != bst) text = if (STATS[i] == SearchStat.BST) "500" else "100"
-        stat = STATS[i]
-    })
-    SegmentedControl(listOf("At least", "At most"), if (atLeast) 0 else 1, { atLeast = it == 0 })
-    val step = if (bst) 10 else 5
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        StepButton(false, "Lower ${stat.label}", { text = ((value ?: 0) - step).coerceIn(range).toString() }, enabled = (value ?: 0) > range.first)
-        DigitsBox(text, { text = it }, "${stat.label} value", onDone = { value?.let { onAdd(statToken(stat, atLeast, it)) } })
-        StepButton(true, "Raise ${stat.label}", { text = ((value ?: 0) + step).coerceIn(range).toString() }, enabled = (value ?: 0) < range.last)
+    // The total lives on a different scale, so switching to or from it resets the value.
+    val total = { if (bst) { stat = SearchStat.SPE; text = "100" } else { stat = SearchStat.BST; text = "500" } }
+    PickerDialog("Filter by stat", onDismiss, actions = { TextLink(if (bst) "One stat" else "Total", total, Modifier.padding(horizontal = 12.dp), spoken = if (bst) "Filter by one stat" else "Filter by base stat total") }) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)) {
+            OnNow(on, onRemove)
+            if (!bst) SegmentedControl(
+                STAT_CHIPS, SIX_STATS.indexOf(stat), { stat = SIX_STATS[it] }, Modifier.padding(bottom = Spacing.sm), contentDescriptions = SIX_STATS.map { it.label }, rows = 2,
+            )
+            SegmentedControl(listOf("At least", "At most"), if (atLeast) 0 else 1, { atLeast = it == 0 })
+            val step = if (bst) 10 else 5
+            Row(
+                Modifier.fillMaxWidth().padding(top = Spacing.sm, bottom = Rhythm.block), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Text(statRowLabel(stat), Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The tiles are 40 in 48 targets: moved by the 4 between them, so the gaps read 12 and the last tile meets the row's end.
+                StepButton(false, "Lower ${stat.label}", { text = ((value ?: 0) - step).coerceIn(range).toString() }, Modifier.offset(x = 4.dp), enabled = (value ?: 0) > range.first)
+                DigitsBox(text, { text = it }, "${stat.label} value", Modifier.offset(x = 4.dp), onDone = { value?.let { onAdd(statToken(stat, atLeast, it)) } })
+                StepButton(true, "Raise ${stat.label}", { text = ((value ?: 0) + step).coerceIn(range).toString() }, Modifier.offset(x = 4.dp), enabled = (value ?: 0) < range.last)
+            }
+            PixelButton(
+                "Add filter", { value?.let { onAdd(statToken(stat, atLeast, it)) } }, Modifier.fillMaxWidth(), enabled = value != null,
+                spokenText = if (value == null) "Add filter. Type a number" else "Add ${stat.label} ${if (atLeast) "at least" else "at most"} $value",
+            )
+        }
     }
-    PixelButton(
-        if (value == null) "Type a number" else "Add filter",
-        { value?.let { onAdd(statToken(stat, atLeast, it)) } }, Modifier.fillMaxWidth(), enabled = value != null, icon = PixelIcons.plus,
-        spokenText = if (value == null) "Type a number" else "Add ${stat.label} ${if (atLeast) "at least" else "at most"} $value",
-    )
 }
 
 /** "spe>=100": the token the search box understands. */
 fun statToken(stat: SearchStat, atLeast: Boolean, value: Int): String = "${stat.token}${if (atLeast) ">=" else "<="}$value"
 
-/** How many names the move and ability sheets list before anything is typed. */
-private const val START_COUNT = 8
+/** How many names the move and ability pop-ups list before anything is typed, and at most for a typed name. */
+private const val START_COUNT = 20
 
 /** Ability (or move) ids most used across [f], most first; empty without real usage. */
-fun popularIds(f: UsageFormat?, abilities: Boolean): List<String> {
-    f ?: return emptyList()
-    if (!f.rankOnly) return (if (abilities) f.abilityUsage else f.moveUsage).map { it.id }
-    // Live data has no format-wide counts: each Pokémon's own shares, weighed by its rank.
-    return f.pokemon.flatMap { m -> (if (abilities) m.abilities else m.moves).map { it.id to it.p * rankWeight(m.rank) } }
-        .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key }
+fun popularIds(f: UsageFormat?, abilities: Boolean): List<String> = when {
+    f == null -> emptyList()
+    !f.rankOnly -> (if (abilities) f.abilityUsage else f.moveUsage).map { it.id }
+    else -> liveOrder(f) { if (abilities) it.abilities else it.moves }
 }
+
+/** One move or ability a filter pop-up can add: a move has its [type] and [category], an ability its [caption]; [share]: how much of all Pokémon run it (Smogon only). */
+data class NameOption(val id: String, val name: String, val type: String? = null, val category: String? = null, val caption: String? = null, val share: Double? = null)
+
+/** Every move or ability of [data], with its share in [f] where the source has one. */
+fun nameOptions(data: GameData, group: FilterGroup, f: UsageFormat?): List<NameOption> =
+    if (group == FilterGroup.MOVE) f?.moveUsage.orEmpty().associate { it.id to it.pct }.let { p -> data.moves.map { NameOption(it.id, it.name, it.type, it.category, share = p[it.id]) } }
+    else f?.abilityUsage.orEmpty().associate { it.id to it.pct }.let { p -> data.abilities.map { NameOption(it.id, it.name, caption = shortDesc(it.desc), share = p[it.id]) } }
 
 /**
- * What a name sheet lists before anything is typed: the [popular] ids that are in [options], else the first names A to Z.
+ * What a name pop-up lists before anything is typed: the [popular] ids that are in [options], else the first names A to Z.
  * Ids in [skip] (filters on already) are left out.
  */
-internal fun nameFilterStart(options: List<Pair<String, String>>, popular: List<String>, skip: Set<String>, n: Int = START_COUNT): List<Pair<String, String>> {
-    val byId = options.toMap()
-    val used = popular.mapNotNull { id -> byId[id]?.let { id to it } }
-    return (used.ifEmpty { options.sortedBy { it.second } }).filter { it.first !in skip }.take(n)
+internal fun nameFilterStart(options: List<NameOption>, popular: List<String>, skip: Set<String>, n: Int = START_COUNT): List<NameOption> {
+    val byId = options.associateBy { it.id }
+    val used = popular.mapNotNull { byId[it] }
+    return (used.ifEmpty { options.sortedBy { it.name } }).filter { it.id !in skip }.take(n)
 }
 
-/** The current format's most used abilities or moves (see [popularIds]); empty until read and without real usage. */
+/** The usage the app shows for the current format, for shares and "Most used"; null until read and without real usage. */
 @Composable
-fun rememberPopularIds(data: GameData, abilities: Boolean): List<String> {
+fun rememberShownUsage(data: GameData): UsageFormat? {
     val container = LocalAppContainer.current
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     // A passive list: live sets only when already cached, never a request.
-    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = false)
-    return remember(best, abilities) { popularIds(realUsage(best), abilities) }
+    return realUsage(rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = false))
 }
 
 /**
- * A move or ability filter: a search box (focused on open) and the best 6 matches; a tap adds "[key]:id". [options] are id to name.
- * Before anything is typed it lists the [popular] ones (most used first), or the first few A to Z without usage.
- * [on]: the filters of this kind set now, listed first with Remove ([onRemove], [onClear] for all).
+ * A move or ability filter ([group]): a search field over the most used ones (A to Z without usage), which the best name matches replace.
+ * A tap adds "move:id" and closes. [on]: the filters of this kind set now, each removable ([onRemove]). [usage] gives the order and, from
+ * Smogon, the shares.
  */
 @Composable
 fun NameFilterSheet(
-    title: String, placeholder: String, options: List<Pair<String, String>>, key: String, onAdd: (String) -> Unit, onDismiss: () -> Unit,
-    on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}, onClear: () -> Unit = {}, popular: List<String> = emptyList(),
-) =
-    FilterSheet(title, onDismiss) {
-        OnNow(on, onRemove, onClear)
-        var query by rememberSaveable { mutableStateOf("") }
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-        PixelSearchBar(query, { query = it }, placeholder, onClear = { query = "" }, focusRequester = focus)
-        val q = normalizeForSearch(query)
-        val skip = remember(on) { on.mapNotNullTo(HashSet()) { (it as? QueryFilter.Learns)?.move?.id ?: (it as? QueryFilter.HasAbility)?.ability?.id } }
-        val matches = remember(query, options, popular, skip) { if (q.isEmpty()) nameFilterStart(options, popular, skip) else rankByName(options, query, 6) { it.second } }
-        if (q.isEmpty() && matches.isNotEmpty()) {
-            Text(if (popular.any { id -> options.any { it.first == id } }) "Most used" else "A to Z", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (q.isNotEmpty() && matches.isEmpty()) Text("No match. Check the spelling.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        matches.forEach { (id, name) ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).pixelClickable(role = Role.Button, onClickLabel = "Add filter") { onAdd("$key:$id") },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                PixelIcon(PixelIcons.plus, null)
-                Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
+    group: FilterGroup, data: GameData, usage: UsageFormat?, onAdd: (String) -> Unit, onDismiss: () -> Unit, on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {},
+) = PickerDialog(if (group == FilterGroup.MOVE) "Filter by move" else "Filter by ability", onDismiss) {
+    val options = remember(data, group, usage) { nameOptions(data, group, usage) }
+    val popular = remember(usage, group) { popularIds(usage, abilities = group == FilterGroup.ABILITY) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val typed = normalizeForSearch(query).isNotEmpty()
+    val skip = remember(on) { on.mapNotNullTo(HashSet()) { (it as? QueryFilter.Learns)?.move?.id ?: (it as? QueryFilter.HasAbility)?.ability?.id } }
+    val matches = remember(query, options, popular, skip) { if (!typed) nameFilterStart(options, popular, skip) else rankByName(options, query, START_COUNT) { it.name } }
+    Column(Modifier.padding(horizontal = Spacing.lg)) {
+        OnNow(on, onRemove)
+        PixelSearchBar(query, { query = it }, if (group == FilterGroup.MOVE) "Search moves" else "Search abilities")
+        if (!typed) SectionLabel(if (popular.isNotEmpty()) "Most used" else "A to Z", Modifier.padding(top = Rhythm.block))
+    }
+    LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = if (typed) Spacing.sm else 0.dp, bottom = Spacing.lg)) {
+        if (matches.isEmpty()) item(key = "none") {
+            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                Text("No results for “${query.trim()}”", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            PixelDivider()
+        }
+        itemsIndexed(matches, key = { _, o -> o.id }) { i, o ->
+            val add = { onAdd("${if (group == FilterGroup.MOVE) "move" else "ability"}:${o.id}") }
+            val last = i == matches.lastIndex
+            if (o.type != null && o.category != null) Column {
+                MoveRow(o.name, o.type, o.category, 0, null, 0, onClick = add, columns = 0, used = o.share?.let(::shareText), typeSize = DEX_TYPE_ICON)
+                if (!last) PixelDivider()
+            } else NameCaptionRow(o.name, o.caption, add, divider = !last, trailing = o.share?.let { { ShareText(shareText(it)) } })
         }
     }
+}
+
+/** A share of sets or teams at the end of a row, in the value colour. */
+@Composable
+internal fun ShareText(text: String) =
+    Text(text, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold, color = MaterialTheme.pokiColors.value, maxLines = 1, softWrap = false)
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f)
 @Composable

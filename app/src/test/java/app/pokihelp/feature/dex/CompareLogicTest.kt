@@ -102,9 +102,22 @@ class CompareLogicTest {
         val s = matchupSummary(matchupTable(data, sp("garchomp"), sp("dragonite")))
         assertEquals(listOf("Ice", "Dragon", "Fairy"), s.shared)
         assertEquals(3, s.aWeak); assertEquals(4, s.bWeak) // Dragonite is also weak to Rock
-        assertEquals("Both weak to Ice, Dragon, Fairy · Garchomp: 3 weaknesses · Dragonite: 4 weaknesses", matchupSummaryText(s, "Garchomp", "Dragonite"))
+        assertEquals("Both weak to Ice, Dragon and Fairy", sharedWeaknessText(s))
         val r = matchupSummary(matchupTable(data, sp("rotomwash"), sp("garchomp"))) // Levitate: only Grass hurts Rotom-Wash
-        assertEquals("No shared weakness · Rotom-Wash: 1 weakness · Garchomp: 3 weaknesses", matchupSummaryText(r, "Rotom-Wash", "Garchomp"))
+        assertEquals("No shared weakness", sharedWeaknessText(r))
+    }
+
+    /** The table lists only what tells the two apart; the words under it cover every other type once. */
+    @Test fun damageTakenListsDifferencesAndTellsTheRest() {
+        val t = matchupTable(data, sp("garchomp"), sp("dragonite"))
+        val differ = differingRows(t).map { it.type }
+        assertFalse("Ice" in differ); assertTrue("Electric" in differ && "Ground" in differ)
+        val words = sameDamageText(t)
+        assertTrue(words, words.startsWith("Both take ×4 damage from Ice."))
+        assertTrue(words, words.endsWith("Both take normal damage from the other ${t.neutral} types."))
+        t.rows.forEach { assertEquals(it.type, it.type !in differ, it.type in words) }
+        assertEquals("Both take normal damage from the other type.", sameDamageText(MatchupTable(emptyList(), 1)))
+        assertEquals(listOf("", "Ice", "Ice and Fairy", "Ice, Rock and Fairy"), listOf(emptyList(), listOf("Ice"), listOf("Ice", "Fairy"), listOf("Ice", "Rock", "Fairy")).map(::wordList))
     }
 
     @Test fun cellsSayTheWordForTalkBack() {

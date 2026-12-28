@@ -1,16 +1,33 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.domain.brain.PIVOT_MOVES
+import app.pokihelp.core.domain.brain.REDIRECT_MOVES
+import app.pokihelp.core.domain.brain.SPEED_DROP_MOVES
 
 /** The "Kind" filter on both move lists: what a move does besides its type and category. Order is the sheet's order. */
 enum class MoveKind(val label: String) {
-    PRIORITY("Priority"), CONTACT("Contact"), SOUND("Sound"), PUNCH("Punch"), BITE("Bite"), SLICING("Slicing"), PULSE("Pulse"),
-    BULLET("Bullet"), WIND("Wind"), DANCE("Dance"), POWDER("Powder"), HEALING("Healing"), TWO_TURN("Two-turn"),
+    PRIORITY("Priority"), SPREAD("Spread"), PIVOTING("Pivoting"), REDIRECTION("Redirection"), SPEED_CONTROL("Speed control"), HEALING("Healing"),
+    CONTACT("Contact"), SOUND("Sound"), PUNCH("Punch"), BITE("Bite"), SLICING("Slicing"), PULSE("Pulse"),
+    BULLET("Bullet"), WIND("Wind"), DANCE("Dance"), POWDER("Powder"), TWO_TURN("Two-turn"),
     HITS_BOTH_FOES("Hits both foes"), HITS_EVERYONE("Hits everyone"),
 }
 
+/** Moves the user leaves the field with, besides the attacks the team engines count ([PIVOT_MOVES]). */
+private val OTHER_PIVOTS = setOf("batonpass", "chillyreception", "shedtail")
+
+/** Moves that decide who is first, besides the ones the team engines count ([SPEED_DROP_MOVES]): the field effects, paralysis and the other sure Speed drops. */
+private val OTHER_SPEED_CONTROL = setOf(
+    "tailwind", "trickroom", "stickyweb", "thunderwave", "glare", "nuzzle", "stunspore", "stringshot", "cottonspore", "toxicthread", "mudshot", "drumbeating",
+    "pounce", "syrupbomb",
+)
+
 fun MoveKind.matches(m: Move): Boolean = when (this) {
     MoveKind.PRIORITY -> m.priority > 0
+    MoveKind.SPREAD -> m.target == "allAdjacentFoes" || m.target == "allAdjacent"
+    MoveKind.PIVOTING -> m.id in PIVOT_MOVES || m.id in OTHER_PIVOTS
+    MoveKind.REDIRECTION -> m.id in REDIRECT_MOVES
+    MoveKind.SPEED_CONTROL -> m.id in SPEED_DROP_MOVES || m.id in OTHER_SPEED_CONTROL
     MoveKind.CONTACT -> m.has("contact")
     MoveKind.SOUND -> m.has("sound")
     MoveKind.PUNCH -> m.has("punch")
@@ -27,11 +44,11 @@ fun MoveKind.matches(m: Move): Boolean = when (this) {
     MoveKind.HITS_EVERYONE -> m.target == "allAdjacent"
 }
 
-private val SPREAD_KINDS = setOf(MoveKind.HITS_BOTH_FOES, MoveKind.HITS_EVERYONE)
+private val SPREAD_KINDS = setOf(MoveKind.SPREAD, MoveKind.REDIRECTION, MoveKind.HITS_BOTH_FOES, MoveKind.HITS_EVERYONE)
 
 /**
  * The chips of the Kind sheet with their counts over [moves] (already narrowed by Type and Category).
- * A kind with no move is left out, unless it is [selected]: it stays so it can be unselected. Spread kinds only matter in Doubles.
+ * A kind with no move is left out, unless it is [selected]: it stays so it can be unselected. Spread and redirection only matter in Doubles.
  */
 fun kindChips(moves: List<Move>, selected: Set<MoveKind>, doubles: Boolean): List<Pair<MoveKind, Int>> =
     MoveKind.entries.mapNotNull { k ->
