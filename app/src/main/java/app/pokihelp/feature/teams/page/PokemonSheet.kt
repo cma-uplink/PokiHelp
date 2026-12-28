@@ -190,6 +190,8 @@ internal fun SlotEditorPage(
 }
 
 internal const val FIT_TEAM = "Fit team"
+/** How long the sheet waits before warming Optimize vs meta's sets for Fit team (edits in between restart the wait). */
+internal const val FIT_WARM_DELAY_MS = 1500L
 internal const val FIT_WORKING = "Fitting…"
 internal const val FIT_SPOKEN = "Fill this Pokémon for your team"
 internal const val FIT_FAILED = "Fit team can't run right now. Your Pokémon is not changed."
@@ -282,6 +284,13 @@ internal fun ColumnScope.PokemonSheetContent(
     // Fit team's proposal while its preview is open (owner 2026-12-26): nothing changes until Apply changes.
     var proposal by remember(index) { mutableStateOf<FitProposal?>(null) }
     val latestTeam by rememberUpdatedState(state.team.slots)
+    // One judge (polish47 P1): Optimize vs meta's sets for this member are worked out once, shortly after the sheet settles, so Fit
+    // team reads them from the cache and stays inside its own budget.
+    if (fit) LaunchedEffect(state.team.slots, index) {
+        delay(FIT_WARM_DELAY_MS)
+        val team = state.team.slots
+        withContext(Dispatchers.Default) { runCatching { app.pokihelp.core.domain.brain.fitMetaSeeds(brain!!, team, index) { ensureActive() } } }
+    }
     val scope = rememberCoroutineScope()
     val fire = rememberFeedback()
     Column(
@@ -300,7 +309,8 @@ internal fun ColumnScope.PokemonSheetContent(
                 scope.launch {
                     val result = try {
                         withContext(Dispatchers.Default) {
-                            fitTeam(brain!!, team, index) { ensureActive() }?.let { r ->
+                            // One judge (polish47 P1): Fit compares against Optimize vs meta at the brain's own Top N (fitMetaSeeds).
+                            fitTeam(brain!!, team, index, checkCancel = { ensureActive() })?.let { r ->
                                 FitProposal(r, team, if (r.slot == team[index]) null else fitPreview(brain, team, team.toMutableList().also { it[index] = r.slot }) { ensureActive() })
                             }
                         }

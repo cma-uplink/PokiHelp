@@ -762,6 +762,12 @@ open class VgcSanityTest {
                 val place = s.moves.indices.single { s.moves[it] != next.moves[it] }
                 assertFalse("${f.line} drops a key move", keyMove(data, brain.member(s)!!, s, place))
                 assertTrue(f.line, f.gain >= -OPTION_SLACK)
+                // Polish 0.47.1 P3: Improve's rules: its answer place, no second attack of a type, a calc-backed answer (accuracy counted).
+                val m = ownerMembers.first { it.slot == s }
+                val mv = data.movesById.getValue(next.moves[place]!!)
+                assertEquals(f.line, answerPlace(brain, ownerMembers, s, m), place)
+                assertFalse("${f.line} repeats a type", repeatsType(data, m, s, place, mv))
+                assertNotNull("${f.line} answers the foe", g.key.removePrefix("hit:").let { id -> brain.threats.first { it.id == id } }.let { moveAnswer(switchInModel(brain), m, it, mv) })
             }
         }
     }

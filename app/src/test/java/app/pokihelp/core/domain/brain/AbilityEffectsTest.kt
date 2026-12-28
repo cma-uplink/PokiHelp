@@ -16,6 +16,15 @@ class AbilityEffectsTest {
     private fun move(id: String) = data.movesById.getValue(id)
     private fun species(id: String) = data.speciesById.getValue(id)
 
+    @Test fun typedMoveNameSaysTheTypeAnAbilityGivesIt() {
+        // Polish 0.47.1 P4: "Primarina Hyper Voice (Water, Liquid Voice): OHKO" in switch-in and weak-spot lines.
+        assertEquals("Hyper Voice (Water, Liquid Voice)", typedMoveName("liquidvoice", move("hypervoice")))
+        assertEquals("Hyper Voice (Fairy, Pixilate)", typedMoveName("pixilate", move("hypervoice")))
+        assertEquals("Hyper Voice", typedMoveName(null, move("hypervoice")))
+        assertEquals("Moonblast", typedMoveName("liquidvoice", move("moonblast")))
+        assertEquals("Earthquake", typedMoveName("pixilate", move("earthquake")))
+    }
+
     @Test fun megaLauncherBoostsPulseMovesOnly() {
         val claw = species("clawitzer")
         assertEquals(1.5, AbilityEffects.powerMultiplier("megalauncher", move("dragonpulse"), claw), 0.0)

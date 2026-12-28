@@ -126,6 +126,35 @@ class LiveAndHitTest {
         assertNotNull("some near miss in the top 40", found)
     }
 
+    @Test fun nearMissIntimidateSaysWhenOneIsAlreadyIn() {
+        // Polish 0.47.1 P2: with Intimidate already applied the hint is a second one, its stage counted; none in force: a partner's.
+        val chomp = usual("garchomp").copy(moveId = "earthquake")
+        val target = usual("incineroar")
+        assertEquals("With a partner's Intimidate", intimidateHint(data, CalcInputs(chomp, target.copy(intimidate = false, ability = "blaze"), doubles)))
+        assertEquals("With a second Intimidate (\u22122 Atk)", intimidateHint(data, CalcInputs(chomp.copy(intimidated = 1), target.copy(ability = "blaze"), doubles)))
+        assertEquals("With a second Intimidate (\u22122 Atk)", intimidateHint(data, CalcInputs(chomp, target.copy(intimidate = true, ability = "intimidate"), doubles)))
+        assertEquals("With a third Intimidate (\u22123 Atk)", intimidateHint(data, CalcInputs(chomp.copy(intimidated = 1), target.copy(intimidate = true, ability = "intimidate"), doubles)))
+    }
+
+    @Test fun nearMissHelpingHandSaysWhatChanges() {
+        // Polish 0.47.1 P2: "With Helping Hand: 2HKO" on a result that already reads 2HKO said nothing; the line names the sure KO.
+        val chomp = usual("garchomp").copy(moveId = "earthquake")
+        val target = usual("incineroar")
+        var seen = 0
+        for (hp in 100 downTo 1) {
+            val inputs = CalcInputs(chomp, target.copy(hpPercent = hp), doubles)
+            val p2 = koWithin(data, inputs, 2)
+            if (p2 <= 0.0 || p2 >= 1.0) continue
+            val h = helpingHandHint(data, inputs, 2) ?: continue
+            note("S3 HH Garchomp Earthquake into Incineroar at $hp% (2HKO ${of16(p2)} of 16): $h")
+            assertTrue(h, h == "With Helping Hand: 2HKO 16 of 16" || h == "With Helping Hand: OHKO 16 of 16")
+            if (h.contains("OHKO")) assertTrue("a sure OHKO with it", koWithin(data, inputs.copy(field = doubles.copy(helpingHand = true)), 1) >= 1.0)
+            seen++
+        }
+        assertTrue("some 2HKO near miss Helping Hand makes sure", seen > 0)
+        assertNull("not in Singles", helpingHandHint(data, CalcInputs(chomp, target, Field(doubles = false)), 2))
+    }
+
     @Test fun addSpRespectsTheRules() {
         val full = Stats(32, 32, 2, 0, 0, 0) // 66
         val (sp, donor) = addSp(full, mapOf(Stat.DEF to 3), listOf(Stat.ATK, Stat.SPA, Stat.SPD), 32, 66)!!
