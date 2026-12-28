@@ -89,8 +89,8 @@ class PairPlay(
     /** What [value], Plan B and the reasons of one team read. */
     internal class Reading(val value: Double, val matches: List<PairMatch>)
 
-    private val readings = object : LinkedHashMap<List<TeamSlot>, Reading>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<TeamSlot>, Reading>) = size > READINGS
+    private val readings = object : LinkedHashMap<Pair<List<TeamSlot>, RoleHold?>, Reading>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<List<TeamSlot>, RoleHold?>, Reading>) = size > READINGS
     }
     private val leads = HashMap<List<TeamSlot>, List<List<Member>>>() // guarded by itself
 
@@ -135,11 +135,12 @@ class PairPlay(
 
     /**
      * The pair of [four] ([leadPairs]) that does best against [foes]' likely leads, and how it does on average over them. Equal pairs go
-     * by [leadValue]. With no foes the pair with the best jobs, at an even outcome. [trickRoom]: the whole team's plan is Trick Room.
+     * by [leadValue]. With no foes the pair with the best jobs, at an even outcome. [trickRoom]: the whole team's plan is Trick Room. [hold]: only
+     * the pairs "Play it as" allows.
      */
-    fun bestLead(four: List<Member>, foes: List<Member>, trickRoom: Boolean): Pair<List<Member>, PairOutcome> {
+    internal fun bestLead(four: List<Member>, foes: List<Member>, trickRoom: Boolean, hold: RoleHold? = null): Pair<List<Member>, PairOutcome> {
         val theirs = likelyLeads(foes)
-        val pairs = leadPairs(four.sortedWith(BY_BUILD), trickRoom).map { it to leadValue(it, foes, 0.0) }
+        val pairs = leadPairs(four.sortedWith(BY_BUILD), trickRoom).let { hold?.pairs(it) ?: it }.map { it to leadValue(it, foes, 0.0) }
             .sortedByDescending { it.second }.map { it.first }
         if (theirs.isEmpty() || pairs.isEmpty()) return pairs.firstOrNull().orEmpty() to EVEN
         // Every pair meets the likeliest lead; then the most promising goes on first, and one that can't catch it any more stops.
@@ -171,16 +172,16 @@ class PairPlay(
         return team.indices.associate { team[it].id to n[it].toDouble() / teamCount }
     }
 
-    /** Everything about [team] at once, kept by its set of builds. A cancel through [checkCancel] keeps nothing. */
-    internal fun read(team: List<Member>, checkCancel: () -> Unit = {}): Reading {
+    /** Everything about [team] at once, kept by its set of builds, with its anchor where [hold] puts it. A cancel through [checkCancel] keeps nothing. */
+    internal fun read(team: List<Member>, checkCancel: () -> Unit = {}, hold: RoleHold? = null): Reading {
         val ms = team.sortedWith(BY_BUILD)
-        val key = ms.map { it.slot }
+        val key = ms.map { it.slot } to hold
         synchronized(readings) { readings[key] }?.let { return it }
         val trickRoom = speedPlan(ms) == SpeedPlan.TRICK_ROOM
-        val matches = if (ms.isEmpty()) emptyList() else fours(ms).mapIndexed { t, pick ->
+        val matches = if (ms.isEmpty()) emptyList() else fours(ms, hold).mapIndexed { t, pick ->
             checkCancel()
             val four = pick.set.map { ms[it] }
-            val (lead, outcome) = bestLead(four, foeTeams[t], trickRoom)
+            val (lead, outcome) = bestLead(four, foeTeams[t], trickRoom, hold)
             PairMatch(teams[t], four, lead, outcome)
         }
         val value = when { ms.isEmpty() -> 0.0; matches.isEmpty() -> EVEN.value; else -> matches.sumOf { it.outcome.value } / matches.size }
@@ -188,11 +189,11 @@ class PairPlay(
     }
 
     /** The best four against each top team, places in [ms]. No battle is played. */
-    private fun fours(ms: List<Member>): List<FourPick> {
+    private fun fours(ms: List<Member>, hold: RoleHold? = null): List<FourPick> {
         if (proof == null || ms.isEmpty()) return emptyList()
         val trickRoom = ms.any { Role.TRICK_ROOM in it.roles }
         val cells = ms.map { proof.cellsOn(it, ms, trickRoom) }
-        val fours = Fours(ms)
+        val fours = Fours(ms, hold)
         return teams.map { fours.best(cells, it) }
     }
 

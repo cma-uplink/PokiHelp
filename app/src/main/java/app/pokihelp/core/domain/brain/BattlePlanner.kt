@@ -66,11 +66,11 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
      * The lead of [set]: the pair that plays best against their likely leads ([PairPlay.bestLead], as in the Pair play part). In Singles,
      * with no opponents or no top teams to know leads from, the best by its jobs and duels ([leadValue]).
      */
-    private fun leadOf(b: Board, set: List<Int>): List<Int> {
+    private fun leadOf(b: Board, set: List<Int>, hold: RoleHold? = null): List<Int> {
         val opp = b.opp.map { it.second }
         val pairs = brain.pairs
         if (pairs != null && opp.isNotEmpty()) {
-            val lead = pairs.bestLead(set.map { b.mine[it].second }, opp, b.trickRoom).first
+            val lead = pairs.bestLead(set.map { b.mine[it].second }, opp, b.trickRoom, hold).first
             return set.filter { i -> lead.any { it === b.mine[i].second } }
         }
         fun worth(lead: List<Int>): Double {
@@ -157,13 +157,13 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
     private val byIndices = Comparator<List<Int>> { a, b -> a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0 }
 
     /** Every bring set ([bringSets]), best first. */
-    private fun ranked(b: Board): List<Pair<List<Int>, Double>> =
-        bringSets(b.mine.map { it.second }, pick)
+    private fun ranked(b: Board, hold: RoleHold? = null): List<Pair<List<Int>, Double>> =
+        bringSets(b.mine.map { it.second }, pick).let { all -> if (hold == null) all else hold.sets(all) { set -> set.map { b.mine[it].second } } }
             .map { it to setValue(b, it) }
             .sortedWith(compareBy<Pair<List<Int>, Double>> { -it.second }.thenComparing({ it.first }, byIndices))
 
-    private fun plan(b: Board, set: List<Int>, value: Double, alternatives: List<BringPlan>): BringPlan {
-        val lead = leadOf(b, set)
+    private fun plan(b: Board, set: List<Int>, value: Double, alternatives: List<BringPlan>, hold: RoleHold? = null): BringPlan {
+        val lead = leadOf(b, set, hold)
         val name = { a: Int -> b.mine[a].second.name }
         val oppMs = b.opp.map { it.second }
         val reasons = mutableListOf<Reason>()
@@ -202,17 +202,18 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         return BringPlan(slotsOf(set), slotsOf(lead), slotsOf(set.filter { it !in lead }), value, reasons, answers, alternatives, trickRoom = trickRoom)
     }
 
-    private fun bring(b: Board, others: Int = 2): BringPlan {
+    private fun bring(b: Board, others: Int = 2, hold: RoleHold? = null): BringPlan {
         if (b.mine.isEmpty()) return BringPlan(emptyList(), emptyList(), emptyList(), 0.0, emptyList(), emptyList(), emptyList())
-        val sets = ranked(b)
-        val alternatives = sets.drop(1).take(others).map { (set, v) -> plan(b, set, v, emptyList()) }
+        val sets = ranked(b, hold)
+        val alternatives = sets.drop(1).take(others).map { (set, v) -> plan(b, set, v, emptyList(), hold) }
         val board = DuelBoard(b.mine.map { it.first }, b.opp.map { it.first }, b.cells.map { it.toList() })
-        return plan(b, sets[0].first, sets[0].second, alternatives).copy(board = board)
+        return plan(b, sets[0].first, sets[0].second, alternatives, hold).copy(board = board)
     }
 
     /** [others]: how many next best sets come with the plan. */
-    fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, others: Int = 2, checkCancel: () -> Unit): BringPlan =
-        bring(board(slots, opponents, checkCancel), others)
+    /** [hold]: the anchor starts where "Play it as" puts it. */
+    internal fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, others: Int = 2, hold: RoleHold? = null, checkCancel: () -> Unit): BringPlan =
+        bring(board(slots, opponents, checkCancel), others, hold)
 
     fun metaCheck(slots: List<TeamSlot>, checkCancel: () -> Unit): List<MetaMatchup> = brain.context.metaTeams.mapIndexed { index, team ->
         checkCancel()

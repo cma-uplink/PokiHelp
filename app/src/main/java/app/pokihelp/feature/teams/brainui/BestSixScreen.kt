@@ -90,6 +90,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.AnchorProfile
+import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
@@ -132,6 +133,8 @@ fun BestSixScreen(
     )
     val anchor by vm.anchor.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val role by vm.role.collectAsStateWithLifecycle()
+    val roleWarning by vm.roleWarning.collectAsStateWithLifecycle()
     var choosing by rememberSaveable { mutableStateOf(false) }
     TitleInTopBar(bestSixTitle(anchor))
     if (anchor != null) HelpInTopBar(BuildAroundHelp) else HelpInTopBar(BestSixHelp)
@@ -185,6 +188,7 @@ fun BestSixScreen(
             if (pick != null) {
                 // Build around: the anchor first, then (before a build) what it brings, its limits and what partners should bring.
                 AnchorCard(data, pick) { choosing = true }
+                PlayItAsRow(role, roleWarning, vm::setRole)
                 val p = profile
                 if (idle && p != null) AnchorProfileSections(p)
             }
@@ -246,7 +250,7 @@ fun BestSixScreen(
     }
     val done = (state as? BestSixState.Done)?.team
     val shareAnchor = anchor
-    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format) { sharing = false }
+    if (sharing && done != null && shareAnchor != null) AroundCardSheet(done, data, shareAnchor, profile, format, role) { sharing = false }
     val mode = picking
     if (mode != null && done != null) MemberPickSheet(mode, done, data, anchored = anchor != null, onDismiss = { picking = null }) { ids ->
         picking = null
@@ -345,6 +349,7 @@ private fun Result(
         GradeBlock(gradeView(team.score), partHighlights(team.score))
         // The honest line when the anchor limits every team, or its partners carry it (pivot spec 3).
         team.note?.let { ReasonLine(Reason("best6:note", it, 0.0, Tone.WARN)) }
+        team.plan?.let { RolePlanLines(it) }
         // UI wave B31: one muted line, no glyph ("Checked 4,391 teams · none owned").
         Text(
             bestSixInfoLine(team.evaluated, team.notOwnedCount, if (team.timedOut) seconds(BEST_SIX_BUDGET_MS) else null),
@@ -397,10 +402,10 @@ internal const val OTHER_CORES = "Other cores"
 
 /** The Built around card in the share sheet: "Built around <Name>", the six, the grade and each partner's first reason. */
 @Composable
-private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, onDismiss: () -> Unit) {
+private fun AroundCardSheet(team: BestTeam, data: GameData, anchor: String, profile: AnchorProfile?, format: BattleFormat?, role: AnchorRole, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val name = displayName(data, anchor)
-    val card = remember(team, data, name, profile, format) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate())) }
+    val card = remember(team, data, name, profile, format, role) { aroundCardContent(team, data, name, profile, cardSubLine(format, data.regulation, cardDate()), role) }
     if (card == null) { LaunchedEffect(Unit) { onDismiss() }; return }
     val spoken = remember(card) { card.title + ": " + card.partners.joinToString(", ") { it.name } + ", grade " + card.grade }
     CardShareSheet(

@@ -9,6 +9,7 @@ import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.AnchorProfile
+import app.pokihelp.core.domain.brain.AnchorRole
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.BestTeam
@@ -181,6 +182,50 @@ class BestSixViewModelTest {
         vm.rebuildWithout(setOf("incineroar"))
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         assertEquals("garchomp", asked?.anchor)
+    }
+
+    @Test fun playItAsIsRememberedPerAnchorAndRebuildsTheTeamOnScreen() = runBlocking {
+        val asked = java.util.concurrent.CopyOnWriteArrayList<BestSixOptions>()
+        val recording = object : TeamBrain by stub {
+            override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
+                asked += options
+                return stub.bestSix(options, checkCancel, onProgress)
+            }
+        }
+        val vm = vm(recording)
+        vm.setRole(AnchorRole.SWEEP) // no anchor: nothing to play
+        assertEquals(AnchorRole.AUTO, vm.role.value)
+        vm.setAnchor("garchomp")
+        vm.setRole(AnchorRole.SWEEP)
+        assertEquals(AnchorRole.SWEEP, vm.role.value)
+        assertEquals(BestSixState.Idle, vm.state.value) // nothing on screen yet, nothing to build again
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(AnchorRole.SWEEP, asked.last().anchorRole)
+        vm.setRole(AnchorRole.LEAD)
+        withTimeout(5_000) { while (asked.size < 2) delay(5); vm.state.first { it is BestSixState.Done } }
+        assertEquals(AnchorRole.LEAD, asked.last().anchorRole)
+        // Without… keeps the role; another anchor starts on Auto; coming back finds the choice again.
+        vm.rebuildWithout(setOf("incineroar"))
+        withTimeout(5_000) { while (asked.size < 3) delay(5); vm.state.first { it is BestSixState.Done } }
+        assertEquals(AnchorRole.LEAD, asked.last().anchorRole)
+        vm.setAnchor("incineroar")
+        assertEquals(AnchorRole.AUTO, vm.role.value)
+        vm.setAnchor("garchomp")
+        assertEquals(AnchorRole.LEAD, vm.role.value)
+    }
+
+    @Test fun aRoleChangedWhileTheSearchRunsCancelsIt() = runBlocking {
+        val slow = Slow(stub)
+        val vm = vm(slow)
+        vm.setAnchor("garchomp")
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it == BestSixState.Running(0.5f) } }
+        vm.setRole(AnchorRole.SUPPORT)
+        withTimeout(5_000) { while (!slow.cancelled.get()) delay(5) }
+        slow.release.countDown()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(AnchorRole.SUPPORT, slow.options?.anchorRole)
     }
 
     @Test fun savedNameSaysBuiltAround() = runBlocking {

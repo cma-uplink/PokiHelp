@@ -10,6 +10,10 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.AnchorProfile
+import app.pokihelp.core.domain.brain.AnchorRole
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.rolePlan
+import app.pokihelp.core.domain.brain.roleWarning
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.BuildSource
@@ -187,9 +191,9 @@ internal fun withSameJob(brain: TeamBrain, replaced: TeamSlot, ranked: List<Othe
 /**
  * [team] with [pick] in slot [index]: the team score, the grade and every member's reasons worked out again for the edited six
  * (each member's score diff, as Best 6 explains them; its old reasons when the diff is empty). A partner keeps its reasons for the
- * anchor; the swapped-in member has none of those, only its own [OtherPick.reason] when the diff says nothing.
+ * anchor; the swapped-in member has none of those, only its own [OtherPick.reason] when the diff says nothing. The anchor (slot 0) keeps its [role] in the new plan.
  */
-internal fun swappedTeam(brain: TeamBrain, team: BestTeam, index: Int, pick: OtherPick): BestTeam {
+internal fun swappedTeam(brain: TeamBrain, team: BestTeam, index: Int, pick: OtherPick, role: AnchorRole = AnchorRole.AUTO): BestTeam {
     val slots = team.slots.mapIndexed { i, s -> if (i == index) pick.candidate.slot else s }
     val score = brain.score(slots)
     val members = team.members.map { m ->
@@ -199,7 +203,7 @@ internal fun swappedTeam(brain: TeamBrain, team: BestTeam, index: Int, pick: Oth
         val reasons = diffReasons(without, score, 3).ifEmpty { old }
         if (swapped) MemberPick(index, pick.candidate, reasons) else m.copy(candidate = m.candidate.copy(slot = slots[m.slotIndex]), reasons = reasons)
     }
-    return team.copy(slots = slots, score = score, members = members, notOwnedCount = members.count { !it.candidate.owned })
+    return team.copy(slots = slots, score = score, members = members, notOwnedCount = members.count { !it.candidate.owned }, plan = (brain as? DefaultTeamBrain)?.let { rolePlan(it, slots, role) })
 }
 
 /**
@@ -267,6 +271,25 @@ class BestSixViewModel(
         .flowOn(dispatcher)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** "Play it as" per anchor while the screen lives: coming back to an anchor finds its choice again. */
+    private val roles = MutableStateFlow(emptyMap<String, AnchorRole>())
+    private fun roleNow() = _anchor.value?.let { roles.value[it] } ?: AnchorRole.AUTO
+    val role: StateFlow<AnchorRole> = combine(_anchor, roles) { a, r -> r[a] ?: AnchorRole.AUTO }.stateIn(viewModelScope, SharingStarted.Eagerly, AnchorRole.AUTO)
+
+    /** Why the anchor does not suit the chosen role; null when it does. */
+    val roleWarning: StateFlow<String?> = combine(brain.filterNotNull(), _anchor, role) { b, a, r -> Triple(b, a, r) }
+        .transformLatest { (b, a, r) -> emit(null); if (a != null && b is DefaultTeamBrain) emit(runCatching { roleWarning(b, a, r) }.getOrNull()) }
+        .flowOn(dispatcher)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Picks "Play it as" for the anchor. A team on screen (or on its way) is built again for it, so none shows under another role. */
+    fun setRole(role: AnchorRole) {
+        val a = _anchor.value ?: return
+        if (roleNow() == role) return
+        roles.update { it + (a to role) }
+        if (_state.value is BestSixState.Done || _state.value is BestSixState.Running) run(last.copy(anchorRole = role))
+    }
+
     /** Picks (or with null clears) the anchor: any search stops and the page goes back to its idle state. */
     fun setAnchor(id: String?) {
         if (id == _anchor.value) return
@@ -308,7 +331,7 @@ class BestSixViewModel(
         val anchor = _anchor.value
         val must = _mustHave.value.toSet()
         run(BestSixOptions(
-            ownedOnly = _ownedOnly.value, anchor = anchor, mustInclude = must,
+            ownedOnly = _ownedOnly.value, anchor = anchor, anchorRole = roleNow(), mustInclude = must,
             exclude = bestSixExclude(_leaveOut.value, _skipTop.value, topUsage.value, must, anchor, baseOf),
         ))
     }
@@ -391,7 +414,7 @@ class BestSixViewModel(
         if (isAnchorSlot(index) || index !in done.team.slots.indices || swapJob?.isActive == true) return
         swapJob = viewModelScope.launch {
             val b = brain.filterNotNull().first()
-            val team = try { withContext(dispatcher) { swappedTeam(b, done.team, index, pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+            val team = try { withContext(dispatcher) { swappedTeam(b, done.team, index, pick, last.anchorRole) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
             if (_state.value !== done) return@launch // a new build or a cancel came first
             val before = SwapUndo(done.team.slots[index].speciesId, pick.speciesId, done, _swapped.value, _savedId.value)
             // Clear the saved state before the swap shows, so no one sees the edited six with the old saved id.
