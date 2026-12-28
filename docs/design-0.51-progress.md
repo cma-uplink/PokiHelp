@@ -32,7 +32,7 @@ Everywhere else the app's own rules and limits stay (list below).
 | Phase | Content | State |
 |---|---|---|
 | 0 | Plan | done, answered on 2026-12-28 |
-| 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | in progress |
+| 1 | Shared parts: tokens, type, shapes, icons, A9, the hand-off table, Z1 to Z14, debug preview screen | done |
 | 2 to 13 | Batches 1 to 12 | not started |
 | Last | Whole-app walk-through | not started |
 
@@ -61,7 +61,9 @@ For the screen batches:
 
 - Number box hint "0 to 32" (Z10b) is ready (`hint`) but no screen passes it yet: batch 6.
 - `SeasonsScreen` shows its error while typing; Z10a forbids that: batch 10 or 11, with its board.
+- 0.51.0 (`redesign` 6d529ade) is merged in.
 - Text now grows to 1.3x everywhere (labels, tabs, titles stopped at 1.15x before). Screens that are not rebuilt yet can be tight at 1.3x until their batch.
+- Slot editor at 1.3x: the Shiny, Change, Calc row is wider than the screen and scrolls sideways, so Calc starts cut off: batch 6.
 - Not looked at yet: a message over the keyboard (Z5c), the focused number box, TalkBack and motion on a device.
 
 ## Engine rules that stay as they are (design value in brackets)
