@@ -7,7 +7,10 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.OwnOrder
 import app.pokihelp.core.domain.brain.battleAbility
+import app.pokihelp.core.domain.brain.ownOrder
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.PRIORITY_BLOCKERS
@@ -40,8 +43,11 @@ data class SpeedLine(
     val moves: Set<String> = emptySet(),
 )
 
-/** [lines]: the six and [foes] together, before any switch; [speedOrder] sorts them. [turnOne]: the field their abilities set. */
-data class SpeedPart(val foes: Foes, val members: List<SpeedMember>, val lines: List<SpeedLine>, val turnOne: TurnOne = TurnOne.NONE, val foesNote: String = "")
+/** [lines]: the six and [foes] together, before any switch; [speedOrder] sorts them. [turnOne]: the field their abilities set.
+ * [orders]: the ties inside the team that matter ([ownOrder]); empty until the brain is there. */
+data class SpeedPart(val foes: Foes, val members: List<SpeedMember>, val lines: List<SpeedLine>, val turnOne: TurnOne = TurnOne.NONE, val foesNote: String = "",
+    val orders: List<OwnOrder> = emptyList(),
+)
 
 /**
  * The weather and terrain that come up by themselves on turn 1, from an ability on switch-in or after Mega Evolution. [setters]: who
@@ -123,7 +129,8 @@ fun speedPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache()): Spe
     // The battle form of its set: a top foe can be listed by its base.
     val foes = cache.foes(input).map { speedLine(data, null, it.slot, data.speciesById.getValue(it.threat.side.speciesId), guess = input.foes is Foes.Top && !it.fromUsage) }
     // A top list is many possible foes, not who leads: only a chosen team's setters count for turn 1.
-    return SpeedPart(input.foes, members, mine + foes, turnOne(if (input.foes is Foes.Team) mine + foes else mine), speedFoesNote(input.data, input.foes))
+    return SpeedPart(input.foes, members, mine + foes, turnOne(if (input.foes is Foes.Team) mine + foes else mine), speedFoesNote(input.data, input.foes),
+        (input.brain as? DefaultTeamBrain)?.let { ownOrder(it, input.slots) }.orEmpty())
 }
 
 /** [turnOne] for the six in [slots] and the foe builds [foes]: the default field of Threats, Damage and the counter finder, so all agree with Speed. */

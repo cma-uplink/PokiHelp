@@ -1,10 +1,15 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.DamageResult
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.RESIST_BERRIES
 import app.pokihelp.core.domain.damage.SELF_LOWERING
 import app.pokihelp.core.domain.damage.StatDrop
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.calcDamage
 import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.damage.statDropBoosts
 import app.pokihelp.feature.calc.SETUP_MOVES as SETUP_STAGES
@@ -25,8 +30,37 @@ internal val FOE_DROPS: Map<String, Map<Stat, Int>> = SPEED_DROP_MOVES.associate
     "snarl" to mapOf(Stat.SPA to 1), "strugglebug" to mapOf(Stat.SPA to 1), "mysticalfire" to mapOf(Stat.SPA to 1), "spiritbreak" to mapOf(Stat.SPA to 1),
     "skittersmack" to mapOf(Stat.SPA to 1), "breakingswipe" to mapOf(Stat.ATK to 1), "lunge" to mapOf(Stat.ATK to 1), "tropkick" to mapOf(Stat.ATK to 1),
     "chillingwater" to mapOf(Stat.ATK to 1), "firelash" to mapOf(Stat.DEF to 1), "appleacid" to mapOf(Stat.SPD to 1),
-    "acidspray" to mapOf(Stat.SPD to 2), "luminacrash" to mapOf(Stat.SPD to 2),
+    "acidspray" to mapOf(Stat.SPD to 2), "luminacrash" to mapOf(Stat.SPD to 2), "memento" to mapOf(Stat.ATK to 2, Stat.SPA to 2),
 )
+
+/** Moves that make their user faint. The model plays the ones that also hit or weaken a foe; it has no bench, so not Healing Wish. */
+internal val SELF_KO_MOVES = setOf("explosion", "selfdestruct", "mistyexplosion", "memento", "healingwish", "finalgambit")
+
+/** Weakness Policy: +2 Attack and Sp. Atk, once, after a super-effective hit. */
+internal const val WEAKNESS_POLICY = "weaknesspolicy"
+/** Justified: +1 Attack per Dark hit taken. */
+internal const val JUSTIFIED = "justified"
+internal const val BEAT_UP = "beatup"
+internal const val UNNERVE = "unnerve"
+internal const val STEELY_SPIRIT = "steelyspirit"
+internal const val KNOCK_OFF = "knockoff"
+
+/** Items a [KNOCK_OFF] takes that a battle plays as used up: the ones that work once. */
+internal val ONE_USE_ITEMS = RESIST_BERRIES.keys + setOf("sitrusberry", "lumberry", "focussash", "whiteherb", "mentalherb", WEAKNESS_POLICY)
+
+/** The most Pokémon that add a hit to [BEAT_UP]: the four brought to a Doubles battle. */
+internal const val BEAT_UP_HITS = 4
+
+/**
+ * [giver]'s [BEAT_UP] ([move]) into its own partner [taker], one hit per healthy member: each has the power its helper's base Attack
+ * gives (a tenth of it, plus 5). [helpers]: the ones known to stand, [giver] first; up to [hits] in all, the missing ones as the mean
+ * of the known.
+ */
+internal fun beatUpHits(data: GameData, move: Move, giver: Member, taker: Member, helpers: List<Member>, hits: Int = BEAT_UP_HITS): List<DamageResult> {
+    val known = helpers.take(hits).map { it.form.baseStats.atk / 10 + 5 }
+    val powers = known + List(hits - known.size) { known.average().toInt() }
+    return powers.map { calcDamage(giver.attacker, taker.defender, move.copy(power = it), Field(doubles = true), data.typeChart) }
+}
 
 /** Stages an attack changes on its own user when it lands, besides [SELF_LOWERING]'s. */
 private val OWN_CHANGES: Map<String, Map<Stat, Int>> = mapOf(
@@ -81,6 +115,9 @@ internal fun ownStages(move: Move, ability: String?): IntArray? {
     }
     return stages(change.mapValues { it.value * times(ability) })
 }
+
+/** What a Weakness Policy does to its holder with [ability], by [STAGED]. */
+internal fun policyStages(ability: String?): IntArray = stages(mapOf(Stat.ATK to 2 * times(ability), Stat.SPA to 2 * times(ability)))!!
 
 /**
  * The stages [move] takes off a foe with ability [target], by [STAGED]; null when nothing changes. Which abilities stop, turn or answer a drop

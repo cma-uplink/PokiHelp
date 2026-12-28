@@ -7,9 +7,11 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.usableMetaTeam
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.feature.battle.topTournamentTeams
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -38,6 +40,8 @@ class BrainHub(
     private val foeSets: (GameData, Boolean, Collection<String>) -> List<TeamSlot> = { _, _, _ -> emptyList() },
     private val now: () -> Long = System::currentTimeMillis,
     blocks: Flow<Set<Block>> = flowOf(emptySet()),
+    /** The tournament file now, for the top teams [invites] reads. Read with each new brain: a new file gives new [metaTeams] too. */
+    private val library: () -> TournamentFile? = { null },
 ) {
     /** No usage: keeps `BrainHub(owned, format, metaTeams) { data, doubles -> threats }` working, since a trailing lambda binds the last parameter. */
     constructor(owned: Flow<CollectionState>, format: Flow<BattleFormat>, metaTeams: Flow<List<MetaTeam>>, threats: (GameData, Boolean) -> Flow<BrainThreats?>) :
@@ -77,7 +81,7 @@ class BrainHub(
                 .map { t ->
                     // Read again with each new threat source, so the added foes come from the same usage data as the rest.
                     val sets = if (join.isEmpty()) emptyList() else foeSets(data, i.doubles, join)
-                    brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN, learned, sets, i.blocks))
+                    brainFor(BrainContext(data, i.doubles, i.owned, i.meta.filter { usableMetaTeam(it, data) }, t, usageFor, i.topN, learned, sets, i.blocks, library = topTournamentTeams(library(), data).map { it.team }))
                 }
         }.map { if (teamId == null) it else it.forTeam(teamId) }.distinctUntilChanged()
 

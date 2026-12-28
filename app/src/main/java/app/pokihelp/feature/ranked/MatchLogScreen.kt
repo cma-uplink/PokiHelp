@@ -96,6 +96,7 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.brain.canFixLoss
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.calcRoster
@@ -425,6 +426,10 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit, onDeleted: (
                         }, "Couldn't delete the match. Try again.") { removed?.let { (rec, at) -> onDeleted(rec, at) } }
                     },
                     onBarHeight = { barHeight = it },
+                    // On the match as it is stored: an unsaved edit is not a battle yet.
+                    afterLoss = original?.takeIf { m -> canFixLoss(data, m) }?.let { m -> teams.firstOrNull { it.id == m.teamId }?.let { m to it } }?.let { (m, team) ->
+                        { AfterLoss(data, m, team, versionRecord(s.matches, m)) { scope.launch { snackbar.showResult("Couldn't change the team. Try again.", ResultKind.Failure) } } }
+                    },
                 )
                 if (fullWarning) ActionSheet("The log is full", listOf(
                     SheetAction("Save and remove the oldest", PixelIcons.check, FULL_DROPS_OLDEST) { save() },
@@ -447,6 +452,8 @@ fun MatchEditContent(
     onChange: (MatchRecord) -> Unit, onSave: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier,
     /** The pinned bar's height in px, 0 once the form is gone, so the screen can lift its snackbar clear of Save and Delete. */
     onBarHeight: (Int) -> Unit = {},
+    /** "Fix what beat you", on a stored loss. */
+    afterLoss: (@Composable () -> Unit)? = null,
 ) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
@@ -528,6 +535,7 @@ fun MatchEditContent(
             Side(d.oppPreview, d.oppBrought, d.oppLeads) { (b, l) -> onChange(d.copy(oppBrought = b, oppLeads = l)) }
         }
         PixelDivider()
+        afterLoss?.let { it(); PixelDivider() }
         Text("Optional. Kept on this phone and in backups you make.", style = t.body, color = c.onSurfaceVariant)
         PixelTextBox(
             d.rating?.toString().orEmpty(), { v -> onChange(d.copy(rating = parseRating(v))) },

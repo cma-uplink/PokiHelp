@@ -86,6 +86,10 @@ class FitAndGapsUiTest {
         assertEquals(GapsView.FAILED, gapsView(null, true))
         assertEquals(GapsView.EMPTY, gapsView(GapReport(80.0, emptyList()), false))
         assertEquals(GapsView.GAPS, gapsView(GapReport(70.0, listOf(gap)), false))
+        // A Speed tie inside the team is a row of its own, after the gaps, also when there is no gap.
+        val tie = gap.copy(key = "order:0:1", title = "Farigiraf and Terrakion tie at 73")
+        assertEquals(GapsView.GAPS, gapsView(GapReport(80.0, emptyList(), orders = listOf(tie)), false))
+        assertEquals(listOf(gap.key, tie.key), shownGaps(GapReport(70.0, listOf(gap), orders = listOf(tie))).map { it.key })
         assertEquals("No big gaps.", GAPS_EMPTY_TITLE)
         assertEquals("Your team covers the top threats.", GAPS_EMPTY_BODY)
         assertEquals("Gaps and fixes", GAPS_TITLE)

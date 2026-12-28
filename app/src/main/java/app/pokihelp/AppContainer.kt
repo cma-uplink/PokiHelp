@@ -214,6 +214,7 @@ class AppContainer(context: Context) {
             games = combine(preferences.learnFromGames, matches.state) { on, log -> if (on && !log.error) log.matches else emptyList() },
             foeSets = { data, doubles, ids -> meta.foeSets(data, doubles, ids) },
             blocks = blocks.state.map { it.blocks.toSet() },
+            library = { meta.tournaments.value },
         )
     }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */

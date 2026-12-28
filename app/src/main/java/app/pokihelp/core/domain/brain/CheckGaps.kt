@@ -11,8 +11,10 @@ import app.pokihelp.core.domain.damage.priorityLands
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
 
-/** What a fix changes, in the words of its row: "Change a move", "Change item", "Change ability", "Change nature", "Swap a Pokémon". */
-enum class FixKind(val label: String) { MOVE("Change a move"), ITEM("Change item"), ABILITY("Change ability"), NATURE("Change nature"), SWAP("Swap a Pokémon") }
+/** What a fix changes, in the words of its row: "Change a move", "Change item", "Change ability", "Change nature", "Change Stat Points", "Swap a Pokémon". */
+enum class FixKind(val label: String) {
+    MOVE("Change a move"), ITEM("Change item"), ABILITY("Change ability"), NATURE("Change nature"), POINTS("Change Stat Points"), SWAP("Swap a Pokémon")
+}
 
 /**
  * One fix for a gap: [line] reads "Garchomp: Dragon Claw → Iron Head" (a swap: "Garchomp → Landorus"), [why] says what it does
@@ -54,6 +56,8 @@ data class GapReport(
     val before: Double, val gaps: List<TeamGap>, val timedOut: Boolean = false, val cover: List<CoverNeed> = emptyList(),
     /** The team's grade now ([TeamScore.grade]). */
     val beforeGrade: Grade? = null,
+    /** Speed ties inside the team that matter ([ownOrder]), shown after the gaps: they are no hole in the team, so they never count as one. */
+    val orders: List<TeamGap> = emptyList(),
 ) {
     val searching: Boolean get() = gaps.any { it.stage != GapStage.DONE }
 }
@@ -87,6 +91,8 @@ private const val FIX_ITEMS = 6
 /** Severity of a speed-plan clash (too fast for Trick Room, a weather fight) and of a member not slowed for Trick Room. */
 private const val CLASH_SEVERITY = 2.0
 private const val UNSLOWED_SEVERITY = 1.5
+/** A Speed tie inside the team ([ownOrder]): it shows last. */
+private const val ORDER_SEVERITY = 0.5
 
 /**
  * The [pickFit] warnings that are real team gaps: too fast for Trick Room, Trick Room against a fast team, a weather fight. "Slow even
@@ -590,7 +596,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
             }
             FixKind.ITEM -> Change(i, ChangeKind.ITEM, who, itemName(old.item), itemName(s.item), reason) { it.copy(item = s.item) }
             FixKind.ABILITY -> Change(i, ChangeKind.SET, who, abilityName(old.ability), abilityName(s.ability), reason) { it.copy(ability = s.ability) }
-            FixKind.NATURE -> {
+            FixKind.NATURE, FixKind.POINTS -> {
                 val same = old.nature == s.nature
                 Change(i, ChangeKind.SET, who, natureWords(old, same), natureWords(s, same), reason) { it.copy(nature = s.nature, sp = s.sp) }
             }
@@ -621,6 +627,17 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
         val threats = big.filter { it.key.startsWith("threat:") && it.title.startsWith(NO_ANSWER) }.map { CoverNeed(it.key, it.title.removePrefix(NO_ANSWER)) }
         (types + jobs + threats).take(MAX_COVER)
     }
+    /** [orderRows] once they are done; null while no run had the time. */
+    private var orders: List<TeamGap>? = null
+
+    /** The Speed ties inside the team that matter ([ownOrder]), each with the score after its fix. */
+    private fun orderRows(): List<TeamGap> =
+        ownOrder(b, team).map { o ->
+            val g = Gap("order:${o.first}:${o.second}", o.tie, ORDER_SEVERITY, fixed = { true }, swaps = false)
+            val fix = o.fix?.let { f -> fix(g, FixKind.POINTS, f.slot, f.next, listOfNotNull("${o.why}. ${f.line}", f.cost).joinToString(". "), after(f.slot, f.next).total - before) }
+            TeamGap(g.key, g.title, g.severity, listOfNotNull(fix), why = if (fix == null) "${o.why}. Both sets have kept moves, so neither is changed." else null)
+        }
+
     private val fixes = HashMap<String, List<GapFix>>()
     /** A change shows once, under the most serious gap it fixes (its line kept): the next gap gets its own rows or none. */
     private val shown = HashMap<Pair<Int, TeamSlot>, String>()
@@ -654,6 +671,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                 fixes[g.key] = take(g, ownFixes(g), FIXES_PER_GAP)
                 ownDone += g.key
             }
+            if (orders == null) orders = orderRows()
             if (swapsToo) for (g in found) if (g.key !in swapsDone) {
                 val have = fixes[g.key].orEmpty()
                 if (have.size < FIXES_PER_GAP) fixes[g.key] = have + take(g, swapFixes(g), FIXES_PER_GAP - have.size)
@@ -670,7 +688,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                 else -> GapStage.SWAPS
             }
             TeamGap(g.key, g.title, g.severity, rows, stage, if (stage == GapStage.DONE && rows.isEmpty()) noFixWhy(g) else null, shownAbove[g.key])
-        }, timedOut, cover, score.grade)
+        }, timedOut, cover, score.grade, orders.orEmpty())
     }
 }
 

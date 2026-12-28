@@ -11,7 +11,7 @@ const val PICK_DUEL_LINES = 2
 
 /**
  * [ms][i]'s reasons: "Job: Sets Trick Room for Meganium and Swampert · Fake Out", its switch-in role from [switches] ([pickSwitchLine]:
- * "Switches into Garchomp's Earthquake for Heatran: immune (Levitate), …"), "Beats 31 of the top 50", then up to [PICK_DUEL_LINES]
+ * "Switches into Garchomp's Earthquake for Heatran: immune (Levitate), …"), a combo it plays with a teammate ([comboReasons]), "Beats 31 of the top 50", then up to [PICK_DUEL_LINES]
  * [beatsLine]s against the threats its teammates answer least ("Beats their Garchomp: OHKO with Ice Beam, its Earthquake needs 2 hits").
  * Every line names a job, a count of real duels, or a foe and a calc.
  */
@@ -26,6 +26,7 @@ internal fun pickReasons(b: DefaultTeamBrain, ms: List<Member>, i: Int, switches
     jobLine(ms, i)?.let { job ->
         out += Reason("pick:job", if (beaten.isEmpty()) job else "$job · beats ${beaten.size} of the top ${th.size}", 0.0, Tone.GOOD)
     }
+    out += comboReasons(b, ms, i)
     switches?.let { pickSwitchLine(b.data, it, m) }?.let { out += Reason("pick:switch", it, 0.0, Tone.GOOD) }
     // The threats the rest of the team answers least come first; then the most used.
     val others = { k: Int -> cells.indices.sumOf { j -> if (j == i) 0.0 else answerOf(cells[j].getOrElse(k) { 0.0 }) } }
