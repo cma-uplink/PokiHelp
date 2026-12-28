@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
@@ -64,6 +65,9 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.meta.shortSourceText
 import app.pokihelp.feature.ranked.OneLineText
+import app.pokihelp.feature.settings.BlockTarget
+import app.pokihelp.feature.settings.DONT_SUGGEST
+import app.pokihelp.feature.settings.LocalDontSuggest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -131,6 +135,7 @@ fun ProvidePokemonPeek(
     CompositionLocalProvider(LocalSpritePeek provides if (data != null) open else null, content = content)
     // B8: the team list replaces the peek card; it outlives it, so it is drawn before the card's own early returns.
     adding?.let { add -> data?.let { AddToTeamSheet(it, add, onMessage) { adding = null } } }
+    val dont = LocalDontSuggest.current
     val id = peeking ?: return
     val species = data?.let { d -> remember(d, id) { speciesForSprite(d, id) } }
     if (data == null || species == null) {
@@ -145,6 +150,7 @@ fun ProvidePokemonPeek(
         data, card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
         onAddToTeam = newMemberSlot(data, species.id)?.let { { peeking = null; adding = species.id } },
         onCompare = onCompare?.let { go -> { peeking = null; go(species.id) } },
+        onDontSuggest = dont?.let { d -> newMemberSlot(data, species.id)?.speciesId?.let { id -> { peeking = null; d.ask(listOf(BlockTarget(BlockKind.POKEMON, id, displayName(data, id)))) } } },
         openShiny = peekingShiny,
     )
 }
@@ -157,12 +163,12 @@ fun ProvidePokemonPeek(
 @Composable
 internal fun PokemonPeekSheet(
     data: GameData, card: PeekCard, onOpenPage: () -> Unit, onDismiss: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null,
-    openShiny: Boolean = false,
+    openShiny: Boolean = false, onDontSuggest: (() -> Unit)? = null,
 ) {
     var shiny by rememberSaveable(card.speciesId, openShiny) { mutableStateOf(openShiny) }
     var viewing by rememberSaveable(card.speciesId) { mutableStateOf(false) }
     PixelBottomSheet(onDismiss, title = card.name, titleAction = { ShinyToggleButton(shiny) { shiny = it } }) {
-        PeekBody(card, onOpenPage, onAddToTeam, onCompare, shiny) { viewing = true }
+        PeekBody(card, onOpenPage, onAddToTeam, onCompare, shiny, onDontSuggest) { viewing = true }
     }
     if (viewing) data.speciesById[card.speciesId]?.let { SpriteViewer(data, it, shiny) { viewing = false } }
 }
@@ -170,7 +176,7 @@ internal fun PokemonPeekSheet(
 @Composable
 internal fun PeekBody(
     card: PeekCard, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null,
-    shiny: Boolean = false, onOpenPicture: () -> Unit = {},
+    shiny: Boolean = false, onDontSuggest: (() -> Unit)? = null, onOpenPicture: () -> Unit = {},
 ) {
     var picture by remember(card.spriteId) { mutableStateOf(SlotPicture.Loading) }
     val t = MaterialTheme.pokiType
@@ -203,7 +209,7 @@ internal fun PeekBody(
             }
             OneLineText(peekSpeedNote(card.maxSp), style = t.caption, color = muted)
         }
-        PeekButtons(card.name, onOpenPage, onAddToTeam, onCompare)
+        PeekButtons(card.name, onOpenPage, onAddToTeam, onCompare, onDontSuggest)
     }
 }
 
@@ -212,7 +218,10 @@ internal fun PeekBody(
  * ([peekButtonsOneRow]); else Add to team across the width above the other two, side by side. Labels never wrap.
  */
 @Composable
-private fun PeekButtons(name: String, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)?, onCompare: (() -> Unit)?) {
+private fun PeekButtons(name: String, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)?, onCompare: (() -> Unit)?, onDontSuggest: (() -> Unit)? = null) {
+    val dont: (@Composable (Modifier) -> Unit)? = onDontSuggest?.let { go ->
+        { m -> PixelButton(DONT_SUGGEST, go, m, style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Don't suggest $name") }
+    }
     val add: (@Composable (Modifier) -> Unit)? = onAddToTeam?.let { go ->
         { m -> PixelButton("Add to team", go, m, icon = PixelIcons.plus, maxLines = 1, shorter = listOf("Add"), spokenText = "Add $name to a team") }
     }
@@ -229,7 +238,12 @@ private fun PeekButtons(name: String, onOpenPage: () -> Unit, onAddToTeam: (() -
     val labelDps = remember(labels, style, density) { labels.map { with(density) { measurer.measure(it, style, maxLines = 1).size.width.toDp().value } } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val all = listOfNotNull(add, page, compare)
-        if (all.size < 3 || peekButtonsOneRow(maxWidth.value, labelDps)) ButtonPair(Modifier) { m -> all.forEach { it(m) } }
+        if (dont != null) Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            // Four: two rows of two, so the card grows by nothing over three on a phone.
+            if (add != null) ButtonPair(Modifier) { m -> add(m); page(m) }
+            ButtonPair(Modifier) { m -> if (add == null) page(m); compare?.invoke(m); dont(m) }
+        }
+        else if (all.size < 3 || peekButtonsOneRow(maxWidth.value, labelDps)) ButtonPair(Modifier) { m -> all.forEach { it(m) } }
         else Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             add!!(Modifier.fillMaxWidth())
             ButtonPair(Modifier) { m -> page(m); compare!!(m) }

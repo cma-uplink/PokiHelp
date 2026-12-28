@@ -21,10 +21,34 @@ class DefaultTeamBrain(
     /** Duel cells shared across the session's brains (a new Top N reuses the foes both lists hold). */
     internal val duels: DuelCache = DuelCache(),
     /** Played 2v2s, shared the same way: they depend on neither the Top N nor the owned list. */
-    private val pairCache: PairCache = PairCache(),
+    internal val pairCache: PairCache = PairCache(),
 ) : TeamBrain {
     internal val data = context.data
     internal val doubles = context.doubles
+    /** What may not be suggested here ([BrainContext.blocks] for [BrainContext.teamId]). */
+    internal val bans: Bans = Bans.of(context.blocks, context.teamId)
+    /**
+     * What players run on a species, without what the user blocked: every suggestion reads this. Foes and facts about usage read
+     * [BrainContext.usageFor] ([usageRowOf], [rawBuilds]).
+     */
+    internal val usageFor: (String) -> SlotUsage? = if (bans.moves.isEmpty() && bans.items.isEmpty() || context.usageFor === NoUsage) context.usageFor else {
+        val rows = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<SlotUsage>>();
+        { id -> rows.getOrPut(id) { java.util.Optional.ofNullable(context.usageFor(id)?.let(bans::filter)) }.orElse(null) }
+    }
+    private val byTeam = HashMap<String, DefaultTeamBrain>()
+
+    /** This brain without the "Don't suggest" list, for a foe's sets: what the user blocks for themselves does not bind the foe. */
+    internal val unblocked: DefaultTeamBrain by lazy {
+        if (context.blocks.isEmpty()) this else DefaultTeamBrain(context.copy(blocks = emptySet(), teamId = null), duels, pairCache)
+    }
+
+    override fun forTeam(teamId: String?): TeamBrain {
+        if (teamId == context.teamId) return this
+        if (teamId == null || context.blocks.none { it.teamId == teamId }) {
+            return if (context.teamId == null) this else DefaultTeamBrain(context.copy(teamId = null), duels, pairCache)
+        }
+        return synchronized(byTeam) { byTeam.getOrPut(teamId) { DefaultTeamBrain(context.copy(teamId = teamId), duels, pairCache) } }
+    }
     private val lock = Any()
     /**
      * LRU-capped so a long editing session can't grow it without end. The cap must hold a whole candidate pass (about 300
@@ -39,7 +63,16 @@ class DefaultTeamBrain(
     internal val threatSource: BrainThreats by lazy { context.threatSource() }
     internal val allThreats: List<TeamSlot> by lazy { threatSource.slots.filter { it.speciesId in data.speciesById } }
     /** The first [BrainContext.topN] (the user's Top N), as members; their duels decide the Meta threats part and every brain feature. */
-    internal val threats: List<Member> by lazy { allThreats.take(context.topN).mapNotNull(::foe) }
+    private val topThreats: List<Member> by lazy { allThreats.take(context.topN).mapNotNull(::foe) }
+    /** [topThreats], then the foes the user's own games add ([joinedFoes]; none without logged games). */
+    internal val threats: List<Member> by lazy { topThreats + context.joinedFoes().mapNotNull(::foe) }
+    /**
+     * Each of [threats]' usage weight, the one list every feature reads: [threatWeight] by rank, times the factor the user's games give
+     * the species ([BrainContext.learned]). A foe they added weighs as the last of the Top N, times its factor.
+     */
+    internal val weights: DoubleArray by lazy {
+        DoubleArray(threats.size) { k -> threatWeight(minOf(k, topThreats.lastIndex)) * (context.learned[threats[k].slot.speciesId] ?: 1.0) }
+    }
 
     /** [slot]'s usage row: its battle form's own (a Mega's), else its species'; null without usage. */
     internal fun usageRowOf(slot: TeamSlot): SlotUsage? = battleSpecies(data, slot)?.let { context.usageFor(it.id) } ?: slot.speciesId?.let { context.usageFor(it) }
@@ -62,8 +95,8 @@ class DefaultTeamBrain(
     internal val search: DefaultTeamBrain by lazy {
         if (context.topN <= SCORED_THREATS || allThreats.size <= SCORED_THREATS) this else DefaultTeamBrain(context.copy(topN = SCORED_THREATS), duels, pairCache)
     }
-    /** The sum of the top N's usage weights ([threatWeight]). */
-    internal val weightSum: Double by lazy { threats.indices.sumOf { threatWeight(it) } }
+    /** The sum of the scored threats' [weights]. */
+    internal val weightSum: Double by lazy { weights.sum() }
 
     /** Team species id to its place in [BrainThreats.usageOrder] (1 = most used); empty when the source has no real usage order. */
     private val usageRanks: Map<String, Int> by lazy {
@@ -103,7 +136,7 @@ class DefaultTeamBrain(
     internal val pairs: PairPlay? by lazy { metaProof?.let { PairPlay(data, it, metaTeamRefs, pairCache, duels) } }
     /** The top teams that answer this brain's teams at preview ([invites]). */
     internal val inviteBoard by lazy { InviteBoard(this) }
-    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof, pairs) }
+    internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof, pairs, weights) }
 
     /**
      * The meta teams the Top teams part plays against (Doubles only), with every member's own tournament set (meta-proof, 2026-12-27):
@@ -118,10 +151,12 @@ class DefaultTeamBrain(
     }
     internal val metaTeamRefs: List<MetaTeamRef> get() = metaSetup.first
     internal val metaProof: MetaProof? get() = metaSetup.second
-    internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
+    internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, usageFor, bans) }
+    /** The advisor as if nothing were blocked: for foes, and for what players run whatever the user wants suggested. */
+    internal val rawBuilds by lazy { if (bans.none) builds else BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
     /** The fixed scorer for "Rebuild from scratch": the same threats and tag, no usage ([builds] itself when there is none). */
-    internal val fixedBuilds by lazy { if (context.usageFor === NoUsage) builds else BuildAdvisor(data, doubles, threats, threatSource.short) }
-    internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member, threatSource.short) }
+    internal val fixedBuilds by lazy { if (context.usageFor === NoUsage) builds else BuildAdvisor(data, doubles, threats, threatSource.short, bans = bans) }
+    internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member, threatSource.short, bans) }
     internal val roster: List<Species> by lazy { teamRoster(data).sortedBy { it.id } }
     private val rosterIds by lazy { roster.mapTo(HashSet()) { it.id } }
     internal val ownedIds: Set<String> by lazy { context.owned.mapTo(HashSet()) { it.speciesId } }
@@ -172,7 +207,8 @@ class DefaultTeamBrain(
 
     /**
      * Owned variants (each cleaned owned build, or a proposed build when it has none), collection order by species id. A move
-     * cleaning dropped is replaced, so a suggestion never comes with fewer moves than the build had.
+     * cleaning dropped is replaced, so a suggestion never comes with fewer moves than the build had. A blocked move is replaced the
+     * same way and a blocked item left out, each with a note: the saved build itself stays as it is.
      */
     internal val ownedPool: List<PoolEntry> by lazy {
         context.owned.sortedBy { it.speciesId }.flatMap { e ->
@@ -180,7 +216,11 @@ class DefaultTeamBrain(
             if (e.builds.isEmpty()) listOf(PoolEntry(Candidate(proposed(species), true, BuildSource.PROPOSED), emptyList()))
             else e.builds.map { b ->
                 val raw = b.slot.copy(speciesId = species.id)
-                val (clean, notes) = cleanBuild(data, raw)
+                val (cleaned, cleanNotes) = cleanBuild(data, raw)
+                val clean = bans.strip(cleaned)
+                val gone = (cleaned.moves - clean.moves.toSet()).mapNotNull { it?.let(data.movesById::get)?.name } +
+                    listOfNotNull(cleaned.item?.takeIf { it != clean.item }?.let { data.itemsById[it]?.name ?: it })
+                val notes = if (gone.isEmpty()) cleanNotes else listOf(Reason("block:build", "Without ${inWords(gone)}: on your Don't suggest list")) + cleanNotes
                 val slot = builds.fillMoves(clean, clean.moves.indices.filter { clean.moves[it] == null && raw.moves[it] != null })
                 val added = slot.moves.filterIndexed { i, m -> m != clean.moves[i] }.mapNotNull { it?.let(data.movesById::get)?.name }
                 val filled = if (added.isEmpty()) emptyList() else listOf(Reason("fill:moves", "Added ${inWords(added)} in ${if (added.size == 1) "its place" else "their places"}"))
@@ -262,7 +302,7 @@ class DefaultTeamBrain(
         BattlePlanner(this).metaCheck(slots, checkCancel)
 
     override fun strongPicks(limit: Int, checkCancel: () -> Unit): List<Suggestion> {
-        val scored = notOwnedPool.mapNotNull { e ->
+        val scored = notOwnedPool.filter { it.candidate.speciesId !in bans.pokemon }.mapNotNull { e ->
             checkCancel()
             val m = member(e.candidate.slot) ?: return@mapNotNull null
             Triple(e.candidate, m, soloValue(m))
@@ -335,8 +375,8 @@ class DefaultTeamBrain(
     internal fun soloValue(m: Member): Double {
         val power = ((m.effectiveBst - 400) / 200.0).coerceIn(0.0, 1.0) * (1.0 - (m.drawback?.powerCut ?: 0.0))
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).count { it in m.roles } * 0.25
-        // Usage-weighted share of the top N won ([threatWeight]), so a long Top N doesn't let rare foes decide the shortlist.
-        val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).let { c -> c.indices.sumOf { c[it] * threatWeight(it) } } / weightSum
+        // Usage-weighted share of the top N won ([weights]), so a long Top N doesn't let rare foes decide the shortlist.
+        val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).let { c -> c.indices.sumOf { c[it] * weights[it] } } / weightSum
         return power + roles + wins + usageBonus(usageRank(m.id))
     }
 

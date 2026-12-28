@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.50.0
+
+- Learn from my games: Pokémon that you lose to more often than usual count more in team scores and suggestions, up to 2×. It reads your match log from the last 60 days, and starts after 10 games where you noted the other team. You see which Pokémon count more, and can turn it off, where you choose the Top foes.
+- Don't suggest: tell the app to leave a Pokémon, a move or an item out of its suggestions, for one team or for every team. Hold a Pokémon and tap Don't suggest, or use the ⋮ menu of a team slot. A message with Undo follows.
+- Best 6, Build around, Step by step, Improve team, Check gaps, Fit, Fix and the slot picks all follow your Don't suggest list. What you put on a team yourself stays, team scores don't change, and foes still use everything.
+- Settings > Suggestions shows your Don't suggest list. Remove one entry or clear them all. When it leaves fewer than six Pokémon to pick from, the builders say so.
+- Backups include your Don't suggest list. Everything stays on your phone.
+
 ## 0.49.0
 
 - Best 6 shows three teams: Strongest, Safest (its worst matchup is the least bad) and Different (another plan or core). Pick one in the row above the team; Save keeps the one on screen.

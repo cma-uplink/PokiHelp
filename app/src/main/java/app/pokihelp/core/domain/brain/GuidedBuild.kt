@@ -145,7 +145,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
             .mapNotNull { e -> b.member(e.candidate.slot.let { s -> if (t.megaStone != null) s.copy(item = t.megaStone) else s })?.let { e.candidate.slot to b.soloValue(it) } }
             .maxByOrNull { it.second }?.first
         if (saved != null) return if (t.megaStone != null) saved.copy(item = t.megaStone) else saved
-        val usage = b.context.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: b.context.usageFor(species.id)?.takeIf { it.moves.isNotEmpty() }
+        val usage = b.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: b.usageFor(species.id)?.takeIf { it.moves.isNotEmpty() }
         val live = usage?.let { liveSlot(species, it, t.megaStone, emptySet()) }
         return live ?: b.proposed(species).copy(item = t.megaStone)
     }
@@ -161,7 +161,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val ab = ability?.takeIf { it in legal } ?: u.abilities.map { it.first.id }.firstOrNull { it in legal } ?: species.abilities.slot0
         val (nature, sp) = u.spreads.firstOrNull() ?: ((u.natures.firstOrNull()?.first ?: Nature.SERIOUS) to b.proposed(species).sp)
         val item = stone ?: u.items.map { it.first.id }.firstOrNull { it !in held && it !in b.megaStones && it in data.itemsById && it !in data.notInChampionsItems }
-        return repairSet(data, TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }, moves = u.moveShares))
+        return repairSet(data, b.refilled(TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null })), SetContext(null, held + b.bans.items, u.items.map { it.first.id }, moves = u.moveShares, bannedMoves = b.bans.moves))
     }
 
     /** Step 2: the anchor's attacking types and its best attack into each Top N foe. */
@@ -285,7 +285,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val rosterIds = b.roster.mapTo(HashSet()) { it.id }
         val live = ids.flatMap { id ->
             val species = data.speciesById[id]?.takeIf { it.id in rosterIds && !it.isMega } ?: return@flatMap emptyList()
-            val u = b.context.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: return@flatMap emptyList()
+            val u = b.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: return@flatMap emptyList()
             val main = liveSlot(species, u, null, held) ?: return@flatMap emptyList()
             val redirect = abilityIds(species).firstOrNull { it in PULL_ABILITIES && it != main.ability }?.let { liveSlot(species, u, null, held, it) }
             // Its weather would work against the anchor (Pelipper's Drizzle beside Mega Camerupt): the same Pokémon with a legal

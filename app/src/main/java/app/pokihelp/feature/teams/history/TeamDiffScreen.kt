@@ -61,7 +61,7 @@ fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
         factory = viewModelFactory {
             initializer {
                 TeamDiffViewModel(
-                    data, teamId, a, b, container.teams.teams, container.teamSaver.pending, container.teamHistory, container.brainHub.brains(data),
+                    data, teamId, a, b, container.teams.teams, container.teamSaver.pending, container.teamHistory, container.brainHub.brains(data, teamId),
                 )
             }
         },

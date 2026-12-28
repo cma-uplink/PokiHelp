@@ -33,6 +33,11 @@ class ItemMoveTest {
     private fun used(vararg items: Pair<String, Double>) =
         MostUsed(emptyList(), items.map { (id, p) -> data.itemsById.getValue(id) to p }, emptyList(), emptyList(), emptyList(), live = true)
 
+    @Test fun aBlockedItemIsNoReplacement() {
+        val u = used("focussash" to 0.4, "assaultvest" to 0.3)
+        assertEquals(listOf("assaultvest"), replacementPicks(trial, move, data, suggest("focussash"), u, stones, blocked = setOf("focussash")).map { it.itemId })
+    }
+
     @Test fun aPickOfAnItemAnotherMemberHoldsIsAMove() {
         assertEquals(move, itemMoveFor("lifeorb", team, 1))
         assertNull(itemMoveFor("choicespecs", team, 1)) // nobody holds it: the pick applies as it is

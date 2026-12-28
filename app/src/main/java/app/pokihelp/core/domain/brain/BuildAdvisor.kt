@@ -77,6 +77,8 @@ data class Proposal(
 class BuildAdvisor(
     private val data: GameData, private val doubles: Boolean, private val threats: List<Member>, private val threatTag: String = "Sample",
     private val usageFor: (String) -> SlotUsage? = NoUsage,
+    /** Moves never proposed. */
+    private val bans: Bans = Bans.NONE,
 ) {
     private val chart = data.typeChart
     private fun mult(type: String, defending: List<String>) = multiplier(chart, type, defending)
@@ -108,10 +110,10 @@ class BuildAdvisor(
 
     /**
      * Moves worth considering: learnable, in the data, never recharge moves or fixed-damage moves, nor a move that locks its user in
-     * unless half its players run it ([misplacedMove]).
+     * unless half its players run it ([misplacedMove]), nor one the user blocked.
      */
     fun learnable(species: Species): List<Move> = species.learnset.mapNotNull(data.movesById::get).filter {
-        it.id !in RECHARGE_MOVES && (it.category == "Status" || it.power > 0 || it.id in VARIABLE_POWER) &&
+        it.id !in RECHARGE_MOVES && it.id !in bans.moves && (it.category == "Status" || it.power > 0 || it.id in VARIABLE_POWER) &&
             (it.id !in LOCK_MOVES || !misplacedMove(it.id, playedShare(species, it.id), null, null))
     }.sortedBy { it.id }
 
@@ -875,7 +877,7 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int, kee
             placed[id] = MoveSuggestion(id, pick.value, listOfNotNull(dead) + pick.reasons, place, parts = pick.parts)
         } else swaps += pick
     }
-    val shares = builds.usageOf(s)?.moves?.associate { it.first.id to it.second }.orEmpty()
+    val shares = rawBuilds.usageOf(s)?.moves?.associate { it.first.id to it.second }.orEmpty()
     var made = 0
     // Each round rechecks every candidate against the set as it now stands and applies the best.
     while (made < MAX_SWAPS && swaps.isNotEmpty()) {
@@ -953,7 +955,7 @@ private fun DefaultTeamBrain.finishBuild(
         sp = final.slot.sp, spReasons = final.spReasons,
         speedTarget = final.speedTarget, items = itemsFor(finalSlots, index),
         sources = listOf("Threats: ${threatSource.line}"),
-        options = options, fullProposal = full, usage = advisor.usageOf(s),
+        options = options, fullProposal = full, usage = (if (advisor === builds) rawBuilds else advisor).usageOf(s),
     )
 }
 

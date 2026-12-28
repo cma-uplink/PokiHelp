@@ -38,6 +38,8 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.feature.ranked.OneLineText
+import kotlinx.coroutines.flow.map
+import app.pokihelp.ui.LocalAppContainer
 
 import androidx.compose.foundation.layout.Arrangement
 import app.pokihelp.core.designsystem.art.IconMeaning
@@ -84,6 +86,9 @@ fun SettingsScreen(
     val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(false)
     val mascot by vm.prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val dataCheck by vm.dataCheck.collectAsStateWithLifecycle()
+    val container = LocalAppContainer.current
+    val blocks by container.blocks.state.collectAsStateWithLifecycle(null)
+    var listOpen by rememberSaveable { mutableStateOf(false) }
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
@@ -111,7 +116,13 @@ fun SettingsScreen(
         onNotify = alerts.onChange, notifyBlocked = alerts.blocked(notifyUpdate || notifyRegulation || notifyWatchlist || notifyTeams),
         onOpenNotificationSettings = alerts.openSettings,
         onOpenDataStatus = LocalOpenDataStatus.current, onShowTour = vm::showTourAgain,
+        blocksLine = blocks?.let(::blocksLine), onOpenBlocks = { listOpen = true },
     )
+    val list = blocks
+    if (listOpen && list != null) {
+        val names by remember(container) { container.teams.teams.map { l -> l.takeUnless { it.error }?.teams?.associate { it.id to it.name } } }.collectAsStateWithLifecycle(null)
+        BlocksDialog(data, list, names, container.blocks, vm::say) { listOpen = false }
+    }
 }
 
 /** What the Alerts group needs from the system: the permission flow, and whether notifications are blocked. */
@@ -179,6 +190,8 @@ fun SettingsContent(
     notifyUpdate: Boolean = false, notifyRegulation: Boolean = false, notifyWatchlist: Boolean = false, notifyTeams: Boolean = false,
     onNotify: (NotifyKind, Boolean) -> Unit = { _, _ -> }, notifyBlocked: Boolean = false, onOpenNotificationSettings: () -> Unit = {},
     onOpenDataStatus: (() -> Unit)? = null, onShowTour: () -> Unit = {},
+    /** Settings › Suggestions: what the "Don't suggest" list holds; null hides the group. */
+    blocksLine: String? = null, onOpenBlocks: () -> Unit = {},
 ) {
     HelpInTopBar(SETTINGS_HELP) // wave 3 item 6: the rows keep one line each; the detail is behind the top bar's "?"
     LazyColumn(
@@ -240,6 +253,9 @@ fun SettingsContent(
                     )
                 }
             }
+        }
+        if (blocksLine != null) item {
+            SettingsGroup("Suggestions", IconMeaning.BestSix, wide) { LinkSettingRow(DONT_SUGGEST, blocksLine, onOpenBlocks) }
         }
         item {
             SettingsGroup("Data", IconMeaning.GameData, wide) {
@@ -316,6 +332,7 @@ internal val SETTINGS_HELP = HelpTopic(
         "Alerts: When a new ${AppIdentity.APP_NAME} is out. Tap to update. Watchlist: Big rank moves of your favourites and team Pokémon, plus a Monday summary. " +
             "Team alerts: When a saved team gets a new top threat it has no answer to.",
         ALERTS_NOTE,
+        "$DONT_SUGGEST: The Pokémon, moves and items the app leaves out of its suggestions, for one team or every team. Scores don't change.",
     ),
 )
 

@@ -31,14 +31,15 @@ class TeamScorer(
     private val metaProof: MetaProof? = null,
     /** How the team's pairs play against the top teams (Pair play part, Plan B's cost); null: Pair play stays at its estimate. */
     private val pairs: PairPlay? = null,
+    /** Each threat's usage weight ([DefaultTeamBrain.weights]); null: [threatWeight] by rank, the same at every Top N. */
+    threatWeights: DoubleArray? = null,
 ) {
     private val hasThreats = threats.isNotEmpty()
     private val hasTeams = hasThreats && metaTeams.isNotEmpty()
     private val hasSwitches = hasThreats && switchesOf != null
     private val switches: SwitchScore? by lazy { if (hasSwitches) switchesOf!!.invoke() else null }
     fun max(part: Part): Double = partMax(part, doubles, hasThreats, hasTeams, hasSwitches)
-    /** Each threat's usage weight ([threatWeight]: by rank, the same at every Top N). */
-    private val weights = DoubleArray(threats.size) { threatWeight(it) }
+    private val weights = threatWeights ?: DoubleArray(threats.size) { threatWeight(it) }
     private val weightSum = weights.sum()
 
     /** Per type, the top threats whose damaging moves carry it (most used first): the meta's use of that type. */

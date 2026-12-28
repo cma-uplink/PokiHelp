@@ -63,17 +63,17 @@ internal fun freeForHolder(itemId: String, trial: List<TeamSlot>, from: Int, dat
 /**
  * The previous holder's replacements, best first (at most [limit]). The item advisor's free picks for it on the [trial] team come
  * first ([advice]: usage, then its rules, which know Trick Room, Iron Ball and the rest of the set); then its most used items not
- * listed yet ([used], live numbers first, Smogon as the fallback). Every pick passes [freeForHolder]. Empty: it is left with no item.
+ * listed yet ([used], live numbers first, Smogon as the fallback). Every pick passes [freeForHolder] and is not [blocked] by the user. Empty: it is left with no item.
  * The why is the usage line when [used] lists the item, else the advisor's first reason.
  */
 internal fun replacementPicks(
     trial: List<TeamSlot>, move: ItemMove, data: GameData, advice: ItemAdvice?, used: MostUsed?, stones: Map<String, Set<String>>,
-    limit: Int = REPLACEMENT_PICKS,
+    limit: Int = REPLACEMENT_PICKS, blocked: Set<String> = emptySet(),
 ): List<ReplacementPick> {
     val holder = trial.getOrNull(move.from)?.speciesId?.let { displayName(data, it) } ?: return emptyList()
     val movedName = data.itemsById[move.itemId]?.name ?: move.itemId
     val usedItems = used?.items.orEmpty().map { it.first.id to it.second }
-    fun free(id: String) = id != move.itemId && freeForHolder(id, trial, move.from, data, stones)
+    fun free(id: String) = id != move.itemId && id !in blocked && freeForHolder(id, trial, move.from, data, stones)
     fun usageReason(id: String): String? {
         val at = usedItems.indexOfFirst { it.first == id }.takeIf { it >= 0 } ?: return null
         return when {

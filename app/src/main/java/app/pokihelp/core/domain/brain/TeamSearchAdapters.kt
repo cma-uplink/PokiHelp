@@ -140,7 +140,7 @@ private fun secondCore(brain: DefaultTeamBrain, options: BestSixOptions, search:
     val past = Int.MAX_VALUE
     val out = first.slots.mapNotNull { it.speciesId }.filter { it !in chosen }.sortedBy { brain.usageRank(it) ?: past }.take(TEAM_SIZE - BEST_KINDS_SHARED)
     if (out.size < TEAM_SIZE - BEST_KINDS_SHARED) return emptyList()
-    if (options.ownedOnly && brain.ownedIds.isNotEmpty() && (brain.ownedIds - options.exclude - out.toSet() + chosen).size < TEAM_SIZE) return emptyList()
+    if (options.ownedOnly && brain.ownedIds.isNotEmpty() && (brain.ownedIds - options.exclude - out.toSet() - brain.bans.pokemon + chosen).size < TEAM_SIZE) return emptyList()
     val o = options.copy(exclude = options.exclude + out, budgetMs = minOf(options.budgetMs, leftMs))
     val teams = if (search == null) listOf(BestSix(brain).run(o, { checkCancel() }, {})) else {
         val slow = speedPlan(brain.membersOf(first.slots)) == SpeedPlan.TRICK_ROOM

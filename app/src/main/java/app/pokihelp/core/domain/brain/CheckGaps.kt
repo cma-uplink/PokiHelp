@@ -361,14 +361,14 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                 moveWhy = { _, m -> why.ifEmpty { "adds ${m.name}" } }, natures = natures, explain = explain))
         }
         fun firstBad(p: Part) = score.parts.firstOrNull { it.part == p }?.reasons?.firstOrNull { it.points < 0 }?.text
-        job(Part.FAKE_OUT, "fakeout", "No Fake Out", "brings Fake Out", { it.id == FAKE_OUT }, explain = { g -> learnsWhy(data, team, listOf(FAKE_OUT), g.fitting) })
+        job(Part.FAKE_OUT, "fakeout", "No Fake Out", "brings Fake Out", { it.id == FAKE_OUT }, explain = { g -> learnsWhy(data, team, listOf(FAKE_OUT), g.fitting, b.bans.moves) })
         job(Part.SPEED_CONTROL, "speed", firstBad(Part.SPEED_CONTROL) ?: "Little speed control", "", { m ->
             val k = MoveKinds.of(m)
             MoveKind.SPEED_CONTROL in k || MoveKind.TRICK_ROOM in k || MoveKind.TAILWIND in k
         }, natures = true)
         job(Part.INTIMIDATE, "intimidate", "No Intimidate", "", { false }, explain = { intimidateWhy(data, team) })
         job(Part.REDIRECTION, "redirect", firstBad(Part.REDIRECTION) ?: "No redirection", "brings redirection", { it.id in REDIRECT_MOVES },
-            explain = { g -> learnsWhy(data, team, REDIRECT_MOVES, g.fitting) })
+            explain = { g -> learnsWhy(data, team, REDIRECT_MOVES, g.fitting, b.bans.moves) })
         job(Part.PROTECT, "protect", firstBad(Part.PROTECT) ?: "Few can Protect", "adds Protect", { it.id in PROTECT_MOVES })
         // Switch-ins (pivot spec 4): the heaviest attack nothing on the team switches into, fixed by a partner that does (a swap), or by
         // Wide Guard or redirection cover.
@@ -442,7 +442,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     fun candidates(g: Gap): List<Option> {
         val out = ArrayList<Option>()
         fun allowed(i: Int) = g.slots == null || i in g.slots
-        fun ruleOk(i: Int, s: TeamSlot) = noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true && !losesCore(i, s)
+        fun ruleOk(i: Int, s: TeamSlot) = !b.bans.adds(team[i], s) && noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true && !losesCore(i, s)
         g.moveFits?.let { fits ->
             val moves = ArrayList<Pair<Option, Double>>()
             for (i in filled) {
@@ -723,11 +723,13 @@ internal fun weakSpotWhy(b: DefaultTeamBrain, team: List<TeamSlot>, type: String
 }
 
 /**
- * Why no fix brings one of [moveIds] (Fake Out; Follow Me or Rage Powder), in one sentence: "None of your six learns Fake Out." only
+ * Why no fix brings one of [all] (minus the [blocked] ones) (Fake Out; Follow Me or Rage Powder), in one sentence: "None of your six learns Fake Out." only
  * when none of the team can learn it; else who could and that the change doesn't raise the team score ([fitting]: members with a legal
  * change), or that it doesn't fit their sets. Null when the moves are not in the data.
  */
-internal fun learnsWhy(data: GameData, team: List<TeamSlot>, moveIds: List<String>, fitting: Set<Int>): String? {
+internal fun learnsWhy(data: GameData, team: List<TeamSlot>, all: List<String>, fitting: Set<Int>, blocked: Set<String> = emptySet()): String? {
+    val moveIds = all.filter { it !in blocked }
+    if (moveIds.isEmpty()) return "${wordList(all.mapNotNull { data.movesById[it]?.name }).ifEmpty { return null }} ${if (all.size == 1) "is" else "are"} on your Don't suggest list."
     val moves = wordList(moveIds.mapNotNull { data.movesById[it]?.name }, "or").ifEmpty { return null }
     val filled = team.indices.filter { team[it].speciesId != null }
     val learners = filled.filter { i -> data.speciesById[team[i].speciesId]?.learnset?.let { l -> moveIds.any { it in l } } == true }

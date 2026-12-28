@@ -20,7 +20,9 @@ data class SummaryPart(
 )
 
 fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
-    val jobs = teamJobs(input.data, input.slots, input.doubles)
+    val jobs = teamJobs(
+        input.data, input.slots, input.doubles, (input.brain as? app.pokihelp.core.domain.brain.DefaultTeamBrain)?.bans?.moves.orEmpty(),
+    )
     val todo = leftToDo(input.data, input.rosterIds, input.slots)
     val plans = winPlans(input.data, input.slots, input.doubles)
     val pilot = pilotLevel(input.data, input.slots, input.doubles)

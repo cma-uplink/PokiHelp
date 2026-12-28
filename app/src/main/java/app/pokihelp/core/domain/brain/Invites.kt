@@ -70,7 +70,7 @@ internal class InviteBoard(private val brain: DefaultTeamBrain) {
     private fun preview(slots: List<TeamSlot>): List<Member> {
         var team = List(slots.size) { TeamSlot() }
         for ((i, s) in slots.withIndex()) {
-            val set = s.speciesId?.let { usualSlot(brain, it, team, i) } ?: continue
+            val set = s.speciesId?.let { usualSlot(brain.unblocked, it, team, i) } ?: continue
             team = team.toMutableList().also { it[i] = set }
         }
         return team.mapNotNull { memberFacts(brain.data, it) }

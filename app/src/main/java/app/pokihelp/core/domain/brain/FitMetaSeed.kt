@@ -50,7 +50,7 @@ fun fitMetaSeeds(brain: TeamBrain, team: List<TeamSlot>, index: Int, threats: Li
     val roles = listOf(SpreadRole.BALANCED, autoRole(m, plan).role).distinct()
     val ids = slot.moves.filterNotNull()
     val keep = keptMoves(b.data, ids, b.doubles) + slot.keep.mapNotNull { slot.moves.getOrNull(it) }
-    val setup = metaSetupFor(b.data, team, index, plan, b.doubles, chooseMoves = true, usage = b.builds.usageOf(slot))?.copy(keep = keep) ?: return emptyList()
+    val setup = metaSetupFor(b.data, team, index, plan, b.doubles, chooseMoves = true, usage = b.builds.usageOf(slot), bans = b.bans)?.copy(keep = keep) ?: return emptyList()
     val key = SeedKey(setup, foes.map { it.slot }, roles)
     synchronized(seedCache) { seedCache[key] }?.let { return it }
     val r = optimizeVsMeta(b.data, setup, foes, roles, checkCancel) ?: return emptyList()

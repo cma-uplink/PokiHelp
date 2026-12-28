@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.Block
+import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import app.pokihelp.feature.teams.page.inviteLine
@@ -49,6 +51,14 @@ class InvitesTest {
         val odd = owner.map { it.copy(item = null, moves = listOf("protect", null, null, null)) }
         assertEquals(picks(invites(brain, owner)), picks(invites(brain, odd)))
         assertTrue("Protect alone beats nothing", invites(brain, odd)!!.drawsIn.none { it.beaten })
+    }
+
+    /** "Don't suggest" is about the user's own team, not about what the foe expects to see. */
+    @Test fun theDontSuggestListChangesNothing() {
+        val blocks = owner.flatMap { s -> s.moves.filterNotNull().map { Block(BlockKind.MOVE, it) } + listOfNotNull(s.item?.let { Block(BlockKind.ITEM, it) }) }.toSet()
+        val strict = DefaultTeamBrain(brain.context.copy(blocks = blocks), brain.duels)
+        fun picks(r: Invites?) = r!!.let { (it.drawsIn + it.keepsHome).map { i -> Triple(i.foe.form.id, i.brought, i.seen) } }
+        assertEquals(picks(invites(brain, owner)), picks(invites(strict, owner)))
     }
 
     @Test fun beatenIsWhatTheThreatsTabSays() {
