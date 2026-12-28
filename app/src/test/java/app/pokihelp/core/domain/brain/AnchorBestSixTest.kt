@@ -110,8 +110,9 @@ class AnchorBestSixTest {
 
     // The app's default is owned only; with nothing marked the six come from a real search of all Pokémon, not the best-solo five.
     @Test fun nothingMarkedSearchesAllPokemonUnderTheOwnedOnlyDefault() {
-        val ownedOnly = brain.bestSix(BestSixOptions(ownedOnly = true))
-        assertEquals(brain.bestSix(BestSixOptions(ownedOnly = false)).slots, ownedOnly.slots)
+        // A budget the searches finish in: two clocked runs on a busy machine can stop at different places.
+        val ownedOnly = brain.bestSix(BestSixOptions(ownedOnly = true, budgetMs = 60_000))
+        assertEquals(brain.bestSix(BestSixOptions(ownedOnly = false, budgetMs = 60_000)).slots, ownedOnly.slots)
         assertTrue("evaluated ${ownedOnly.evaluated}", ownedOnly.evaluated > 100)
         val gigas = around("regigigas", ownedOnly = true)
         assertTrue(gigas.slots.toString(), brain.membersOf(gigas.slots).drop(1).any { it.enabler != null })

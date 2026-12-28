@@ -6,6 +6,7 @@ import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.Job
 import app.pokihelp.core.domain.brain.Member
+import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.TRICK_ROOM_TOO_FAST
 import app.pokihelp.core.domain.brain.jobsOf
@@ -59,17 +60,33 @@ fun memberSpeed(m: Member, plan: SpeedPlan): MetaSpeed = when {
 data class MemberOptimize(
     val slot: Int, val name: String, val role: SpreadRole, val autoWhy: String?, val before: MetaPlan, val after: MetaPlan,
     val changes: List<Pair<String, Pair<String, String>>>, val loses: String?, val notes: List<String>,
+    /** S5: the team score with only this change, against the team as it is (null without a scorer). */
+    val teamScore: Pair<Double, Double>? = null,
+    /** S5: why a change that lowers the team score is still offered (the role asked for it), or why it was dropped. */
+    val scoreNote: String? = null,
 ) {
     val changed: Boolean get() = changes.isNotEmpty()
 }
 
 /** The team proposal: per chosen member, and the team with every proposal applied ([team] for a subset). */
 data class TeamOptimize(val original: List<TeamSlot>, val members: List<MemberOptimize>, val top: Int) {
-    /** [original] with the proposals of [chosen] slots applied: nature, Stat Points and item only, never moves. */
+    /** [original] with the proposals of [chosen] slots applied: nature, Stat Points, item and (S4) the moves the role picked. */
     fun team(chosen: Set<Int>): List<TeamSlot> = original.mapIndexed { i, s ->
         val m = members.firstOrNull { it.slot == i && i in chosen && it.changed } ?: return@mapIndexed s
-        s.copy(nature = m.after.nature, sp = m.after.sp, item = m.after.item)
+        applyPlan(s, m.after)
     }
+}
+
+/** [s] with [p]'s nature, Stat Points, item and, when the plan picked moves, its moveset. */
+fun applyPlan(s: TeamSlot, p: MetaPlan): TeamSlot {
+    val moves = if (p.moveChanges.isNotEmpty() && p.moves.isNotEmpty()) List(4) { p.moves.getOrNull(it) } else s.moves
+    return s.copy(nature = p.nature, sp = p.sp, item = p.item, moves = moves)
+}
+
+/** "Moves" change row: the old and new sets, the moves that stay left out. */
+private fun movesRow(data: GameData, old: List<String>, new: List<String>): Pair<String, Pair<String, String>> {
+    fun name(id: String) = data.movesById[id]?.name ?: id
+    return "Moves" to (old.filter { it !in new }.joinToString(", ", transform = ::name) to new.filter { it !in old }.joinToString(", ", transform = ::name))
 }
 
 private fun spLine(sp: app.pokihelp.core.data.Stats): String =
@@ -83,7 +100,14 @@ private fun spLine(sp: app.pokihelp.core.data.Stats): String =
 fun optimizeTeam(
     data: GameData, team: List<TeamSlot>, chosen: Map<Int, RoleChoice>, threats: List<ThreatSet>, doubles: Boolean = true,
     checkCancel: () -> Unit = {}, progress: (Int, Int, Float) -> Unit = { _, _, _ -> },
+    /** S4: slots whose moveset is picked too ("Keep my moves" off for them). */
+    chooseMoves: Set<Int> = emptySet(),
+    /** What players run on a slot (live first), for the move chooser. */
+    usageOf: (TeamSlot) -> SlotUsage? = { null },
+    /** S5: the team score ([app.pokihelp.core.domain.brain.TeamScorer] through the brain); null skips the team check. */
+    teamScore: ((List<TeamSlot>) -> Double)? = null,
 ): TeamOptimize {
+    val scoreNow = teamScore?.invoke(team)
     val members = team.map { s -> s.speciesId?.let { memberFacts(data, s) } }
     val plan = speedPlan(members.filterNotNull())
     val held = team.mapIndexed { i, s -> i to s.item }.toMap().toMutableMap()
@@ -96,31 +120,66 @@ fun optimizeTeam(
         val choice = chosen.getValue(i)
         val auto = if (choice == RoleChoice.AUTO) autoRole(m, plan) else null
         val role = choice.role ?: auto!!.role
-        val firstAttack = m.damaging.firstOrNull()?.id
-        val me = m.side(data, firstAttack).copy(ability = if (m.form.isMega) null else slot.ability, setMoves = slot.moves.filterNotNull())
-        // A teammate's weather (Drought on Mega Charizard Y), unless Cloud Nine or Air Lock is on the team.
-        val mates = members.filterIndexed { j, x -> j != i && x != null }.filterNotNull()
-        val weather = if (members.any { it?.ability in WEATHER_NEGATE }) null else mates.firstNotNullOfOrNull { WEATHER_SETTERS[it.ability] }
-        val speedNeeded = m.moveIds.any { it == "tailwind" || it == "icywind" || it == "electroweb" || it == "thunderwave" } && memberSpeed(m, plan) != MetaSpeed.TRICK_ROOM
-        val banned = held.filterKeys { it != i }.values.filterNotNull().toSet()
-        val setup = MetaSetup(me, slot.moves.filterNotNull(), memberSpeed(m, plan), doubles, weather, banned, speedNeeded)
+        // A teammate's weather (Drought on Mega Charizard Y), unless Cloud Nine or Air Lock is on the team; Item Clause against the rest.
+        val setup = metaSetupFor(data, team, i, plan, doubles, held, i in chooseMoves, usageOf(slot)) ?: return@forEachIndexed
         val r = optimizeVsMeta(data, setup, threats, setOf(role), checkCancel) { f -> progress(k, order.size, f) }
         if (r == null) return@forEachIndexed
         val after = r.plans[role] ?: return@forEachIndexed
-        held[i] = after.item
         val changes = buildList {
             if (after.nature != slot.nature) add("Nature" to (slot.nature.displayName to after.nature.displayName))
             if (after.sp != slot.sp) add("Stat Points" to (spLine(slot.sp) to spLine(after.sp)))
             if (after.item != (if (m.form.isMega) m.form.megaItem else slot.item)) add("Item" to (itemName(data, slot.item) to itemName(data, after.item)))
+            if (after.moveChanges.isNotEmpty()) add(movesRow(data, slot.moves.filterNotNull(), after.moves))
         }
-        out += MemberOptimize(i, m.name, role, auto?.why, r.now, after, changes, losesLine(r.now, after), r.notes)
+        // S5: one judge. The change alone is scored on the whole team; Auto never offers one that lowers it, a role the user picked
+        // may, and says so.
+        val with = if (teamScore != null && scoreNow != null && changes.isNotEmpty()) teamScore(team.toMutableList().also { it[i] = applyPlan(slot, after) }) else null
+        val lowers = with != null && scoreNow != null && with < scoreNow - 1e-6
+        val word = { v: Double -> String.format(java.util.Locale.ROOT, "%.1f", v) }
+        if (lowers && choice == RoleChoice.AUTO) {
+            out += MemberOptimize(
+                i, m.name, role, auto?.why, r.now, r.now, emptyList(), null, r.notes, scoreNow!! to with!!,
+                "Kept as it is: the change would lower the team score ${word(scoreNow)} → ${word(with)}",
+            )
+            progress(k + 1, order.size, 0f)
+            return@forEachIndexed
+        }
+        held[i] = after.item
+        val note = if (lowers) "Lowers the team score ${word(scoreNow!!)} → ${word(with!!)}: the ${role.label} role asks for it" else null
+        out += MemberOptimize(
+            i, m.name, role, auto?.why, r.now, after, changes, listOfNotNull(losesLine(r.now, after, after.moveCost), after.moveCost).joinToString(" · ").ifEmpty { null },
+            r.notes, if (with != null && scoreNow != null) scoreNow to with else null, note,
+        )
         progress(k + 1, order.size, 0f)
     }
     return TeamOptimize(team, out, threats.size)
 }
 
+/**
+ * The one way a team member becomes an Optimize vs meta setup (S5: Calc Optimize, team Optimize, Make spread and Fit read the same):
+ * its battle form's calc side, its moves, its speed mode on [team]'s plan, a teammate's weather, Item Clause against [held] and
+ * whether its job needs Speed. [chooseMoves]: S4. Null for an empty slot.
+ */
+fun metaSetupFor(
+    data: GameData, team: List<TeamSlot>, i: Int, plan: SpeedPlan? = null, doubles: Boolean = true,
+    held: Map<Int, String?> = team.mapIndexed { j, s -> j to s.item }.toMap(), chooseMoves: Boolean = false, usage: SlotUsage? = null,
+): MetaSetup? {
+    val slot = team.getOrNull(i)?.takeIf { it.speciesId != null } ?: return null
+    val members = team.map { s -> s.speciesId?.let { memberFacts(data, s) } }
+    val m = members[i] ?: return null
+    val p = plan ?: speedPlan(members.filterNotNull())
+    val firstAttack = m.damaging.firstOrNull()?.id
+    val me = m.side(data, firstAttack).copy(ability = if (m.form.isMega) null else slot.ability, setMoves = slot.moves.filterNotNull())
+    val mates = members.filterIndexed { j, x -> j != i && x != null }.filterNotNull()
+    val weather = if (members.any { it?.ability in WEATHER_NEGATE }) null else mates.firstNotNullOfOrNull { WEATHER_SETTERS[it.ability] }
+    val speed = memberSpeed(m, p)
+    val speedNeeded = m.moveIds.any { it == "tailwind" || it == "icywind" || it == "electroweb" || it == "thunderwave" } && speed != MetaSpeed.TRICK_ROOM
+    val banned = held.filterKeys { it != i }.values.filterNotNull().toSet()
+    return MetaSetup(me, slot.moves.filterNotNull(), speed, doubles, weather, banned, speedNeeded, chooseMoves, usage, p)
+}
+
 /** "Loses: OHKO on Sneasler · now OHKO'd by Rillaboom" from the foes the old spread did better against; null when it loses none. */
-fun losesLine(before: MetaPlan, after: MetaPlan): String? {
+fun losesLine(before: MetaPlan, after: MetaPlan, covered: String? = null): String? {
     val lost = ArrayList<String>()
     val was = before.rows.associateBy { it.speciesId + it.name }
     for (r in after.rows) {
@@ -128,6 +187,8 @@ fun losesLine(before: MetaPlan, after: MetaPlan): String? {
         if (b.myTier in 1..2 && (r.myTier == 0 || r.myTier > b.myTier)) lost += (if (b.myTier == 1) "OHKO" else "2HKO") + " on ${r.name}"
         if (b.theirTier >= 2 && r.theirTier == 1) lost += "now OHKO'd by ${r.name}"
     }
+    // A loss the move cost already names with its move ("OHKO on Kingambit (Aura Sphere)") is said once, there.
+    if (covered != null) lost.removeAll { "$it (" in covered }
     if (lost.isEmpty()) return null
     val shown = lost.take(3)
     return "Loses: " + shown.joinToString(" · ") + if (lost.size > shown.size) " · ${lost.size - shown.size} more" else ""

@@ -32,6 +32,10 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.SwitchInReport
 import app.pokihelp.core.domain.brain.ThreatSwitchIns
 import app.pokihelp.core.domain.brain.spreadSynergyLine
+import app.pokihelp.core.domain.brain.SWITCH_LOOP_LINES
+import app.pokihelp.core.domain.brain.switchLoopDetail
+import app.pokihelp.core.domain.brain.switchLoopLine
+import app.pokihelp.core.domain.brain.switchLoops
 import app.pokihelp.core.domain.brain.switchThreatLines
 import app.pokihelp.core.domain.brain.switchInsSummary
 import app.pokihelp.core.domain.brain.threatSwitchHeader
@@ -105,6 +109,17 @@ internal fun SwitchInsRow(report: SwitchInReport, data: GameData, modifier: Modi
             if (coveredOpen) covered.forEach { g ->
                 PixelDivider()
                 ThreatRow(g, data, startOpen = startAllOpen)
+            }
+        }
+        // Switch loops (guided spec G2): one line per pair that switches into each other's threats.
+        val loops = switchLoops(report).take(SWITCH_LOOP_LINES)
+        if (loops.isNotEmpty()) {
+            PixelDivider()
+            Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                loops.forEach { l ->
+                    Text(switchLoopLine(l), style = t.body.copy(fontWeight = FontWeight.SemiBold))
+                    Text(switchLoopDetail(data, l), style = t.body, color = muted)
+                }
             }
         }
         val synergies = report.synergies.filter { s -> s.immune.isNotEmpty() }

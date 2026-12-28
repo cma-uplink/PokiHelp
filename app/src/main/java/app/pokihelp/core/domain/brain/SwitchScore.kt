@@ -105,6 +105,30 @@ class SwitchScore internal constructor(private val model: SwitchInModel, val thr
         return if (total <= 0.0) 1.0 to 1.0 else sum / total to beat / total
     }
 
+    /**
+     * Switch loops in [ms] (guided spec G2): pairs where each member is a fully safe switch-in into a super-effective attack that 2HKOs
+     * the other, read from the same facts as [shares], counted up to [SWITCH_LOOP_CAP]. Not scored: calibrated on the bundled library
+     * (ScoreCalibrationTest), top tournament teams average 2.00 loops and random top-60 usage teams 1.93 at Top 20, so a bonus would
+     * not separate them. The Switch-ins row and the guided build show the loops instead.
+     */
+    fun loopCount(ms: List<Member>): Int {
+        if (threats.isEmpty() || ms.size < 2) return 0
+        val terrain = switchTerrain(ms)
+        val f = ms.map { factsOf(it, terrain) }
+        fun into(i: Int, p: Int): Boolean {
+            for (k in threats.indices) for (j in attacks[k].indices) {
+                if (f[p].level[k][j] >= CASE_SAFE && f[i].threatened[k][j] && hitsWeakness(threats[k].member, attacks[k][j], ms[i])) return true
+            }
+            return false
+        }
+        var n = 0
+        for (i in ms.indices) for (p in i + 1 until ms.size) {
+            if (into(i, p) && into(p, i)) n++
+            if (n >= SWITCH_LOOP_CAP) return n
+        }
+        return n
+    }
+
     /** The part's points out of [max]; with [r], its lines: each case with no switch-in at all, then the summary. */
     internal fun part(ms: List<Member>, cells: List<DoubleArray>, max: Double, r: MutableList<Reason>?): Double {
         val (coverage, beats) = shares(ms, cells)

@@ -53,7 +53,7 @@ class OptimizeScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     private fun vsMeta(name: String, mode: Int, open: Boolean = false) = snap(name) {
         PickerDialogPreview(VS_META_TITLE, look.dark) {
-            VsMetaBody(Result.success(OptimizeFixtures2.vsMeta), 1f, 20, {}, mode, {}, open, {}, {})
+            VsMetaBody(Result.success(OptimizeFixtures2.vsMeta), 1f, 20, {}, mode, {}, open, {}, onUse = {})
         }
     }
 

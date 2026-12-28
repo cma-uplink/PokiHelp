@@ -19,6 +19,13 @@ sealed interface SpreadGoal {
     data class Outspeed(override val threatId: String, val mode: SpeedMode) : SpreadGoal
     /** KO the threat in [hits] (1 or 2) uses of [moveId] at its lowest roll. */
     data class Ko(override val threatId: String, val moveId: String, val hits: Int) : SpreadGoal
+    /**
+     * S1: live the threat's [moveId] at its top roll (only when it moves first, [foeFirst], read on the team when the goal was offered),
+     * then OHKO it with [myMoveId] at the lowest roll.
+     */
+    data class LiveThenKo(override val threatId: String, val moveId: String, val myMoveId: String, val foeFirst: Boolean) : SpreadGoal
+    /** S2: live the threat's [moveId] and [partnerId]'s [partnerMoveId] in one turn (both top rolls together under 100%). */
+    data class TwoHits(override val threatId: String, val moveId: String, val partnerId: String, val partnerMoveId: String) : SpreadGoal
 }
 
 /** Where a goal stands for the set as it is: [REACH] Stat Points can meet it, [MET] it already holds, [NO] no legal spread meets it. */
@@ -34,8 +41,8 @@ data class GoalOption(
     val why: String? = null, val detail: String = "",
 )
 
-/** One goal's result: [met], with the numbers ("Survives Sneasler's Close Combat: top roll 91%"), or why not. */
-data class GoalResult(val goal: SpreadGoal, val met: Boolean, val text: String)
+/** One goal's result: [met], with the numbers ("Survives Sneasler's Close Combat: top roll 91%"), or why not; [hint]: S3's near miss for a miss. */
+data class GoalResult(val goal: SpreadGoal, val met: Boolean, val text: String, val hint: String? = null)
 
 /**
  * The made spread (legal: each stat at most the rules' cap, the total at most the rules' total), its results and where the rest went.
@@ -55,7 +62,7 @@ private fun Stats.with(stat: Stat, v: Int): Stats = when (stat) {
 internal fun topThreats(b: DefaultTeamBrain, top: Int): List<Member> =
     if (top <= b.threats.size) b.threats.take(top) else b.allThreats.take(minOf(top, SPREAD_THREATS_MAX)).mapNotNull(b::member)
 
-private fun threat(b: DefaultTeamBrain, id: String): Member? =
+internal fun threat(b: DefaultTeamBrain, id: String): Member? =
     b.threats.firstOrNull { it.id == id } ?: topThreats(b, SPREAD_THREATS_MAX).firstOrNull { it.id == id }
 
 private fun hit(b: DefaultTeamBrain, att: Member, def: Member, move: Move) = calcMoveDamage(
@@ -200,13 +207,26 @@ fun makeSpread(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, goals: List<Sp
     val (sp, rest) = fillRest(b, me, base, max, total, speedMode(wanted))
     val final = withSp(b, slot, sp) ?: return null
     val results = wanted.map { g -> result(b, final, g, g in met || cheapest(b, slot, me, listOf(g), max, total) != null, slot) }
+        .map { r -> if (r.met) r else r.copy(hint = missHint(b, team, i, team[i].copy(sp = sp), final, r.goal)) }
     return MadeSpread(sp, results, rest, total - base.total, base)
 }
 
 private fun speedMode(goals: List<SpreadGoal>): SpeedMode? = goals.filterIsInstance<SpreadGoal.Outspeed>().firstOrNull()?.mode
 
-/** The least-SP spread meeting every goal in [goals], or null when none fits the rules. */
-private fun cheapest(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals: List<SpreadGoal>, max: Int, total: Int): Stats? {
+/** S1 as its parts: live the hit (only when the foe moves first) and the OHKO; other goals as they are. */
+private fun expand(g: SpreadGoal): List<SpreadGoal> = when (g) {
+    is SpreadGoal.LiveThenKo -> listOfNotNull(SpreadGoal.Survive(g.threatId, g.moveId).takeIf { g.foeFirst }, SpreadGoal.Ko(g.threatId, g.myMoveId, 1))
+    else -> listOf(g)
+}
+
+/** The least-SP spread meeting every goal in [goals0], or null when none fits the rules. */
+private fun cheapest(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals0: List<SpreadGoal>, max: Int, total: Int): Stats? {
+    val goals = goals0.flatMap(::expand)
+    val two = goals.filterIsInstance<SpreadGoal.TwoHits>().map { g ->
+        val a = threat(b, g.threatId) ?: return null
+        val c = threat(b, g.partnerId) ?: return null
+        Triple(a, b.data.movesById[g.moveId] ?: return null, c to (b.data.movesById[g.partnerMoveId] ?: return null))
+    }
     val zero = Stats.ZERO
     fun member(sp: Stats) = withSp(b, slot, sp)
     // Speed: the least Spe SP (Trick Room: 0, and it must already be slower).
@@ -251,9 +271,12 @@ private fun cheapest(b: DefaultTeamBrain, slot: TeamSlot, me: Member, goals: Lis
             if (stat == Stat.DEF) def = maxOf(def, need) else spd = maxOf(spd, need)
         }
         if (!ok) continue
-        val sp = Stats(if (survive.isEmpty()) 0 else hp, atk, def, spa, spd, spe)
+        var sp = Stats(if (survive.isEmpty() && two.isEmpty()) 0 else hp, atk, def, spa, spd, spe)
+        // S2: both hits together, from the defences the single goals already need.
+        for ((a, ma, cm) in two) { sp = cheapestTwo(b, slot, sp, a, ma, cm.first, cm.second, hpOverride = hp) ?: break }
+        if (two.isNotEmpty() && two.any { (a, ma, cm) -> memberFacts(b.data, slot.copy(sp = sp))?.let { m -> twoTop(b, m, a, ma, cm.first, cm.second).let { it.first + it.second >= 100.0 } } != false }) continue
         if (sp.total <= total && (bestSp == null || sp.total < bestSp.total)) bestSp = sp
-        if (survive.isEmpty()) break
+        if (survive.isEmpty() && two.isEmpty()) break
     }
     return bestSp
 }
@@ -309,6 +332,42 @@ private fun result(b: DefaultTeamBrain, me: Member, g: SpreadGoal, possible: Boo
             val ko = if (g.hits == 1) "OHKO" else "2HKO"
             GoalResult(g, met, if (met) "${ko}s ${th.name} with ${move.name}: lowest roll ${pct(low)}" else whyNot(possible, "$ko ${th.name} with ${move.name}", "lowest roll ${pct(low)}"))
         }
+        is SpreadGoal.LiveThenKo -> {
+            val move = b.data.movesById[g.moveId]!!
+            val mine = b.data.movesById[g.myMoveId]!!
+            val top = hitPercent(b, th, me, move).second
+            val low = hitPercent(b, me, th, mine).first
+            val met = (!g.foeFirst || top < 100.0) && low >= 100.0
+            val text = when {
+                met && g.foeFirst -> "Lives ${th.name}'s ${move.name} (top roll ${pct(top)}), then OHKOs it with ${mine.name} (lowest roll ${pct(low)})"
+                met -> "Moves first: OHKOs ${th.name} with ${mine.name} (lowest roll ${pct(low)})"
+                g.foeFirst -> whyNot(possible, "Live ${th.name}'s ${move.name}, then OHKO it", "top roll ${pct(top)}, lowest roll ${pct(low)}")
+                else -> whyNot(possible, "OHKO ${th.name} with ${mine.name}", "lowest roll ${pct(low)}")
+            }
+            GoalResult(g, met, text)
+        }
+        is SpreadGoal.TwoHits -> {
+            val c = threat(b, g.partnerId) ?: return GoalResult(g, false, "Not in the top threats any more")
+            val ma = b.data.movesById[g.moveId]!!
+            val mc = b.data.movesById[g.partnerMoveId]!!
+            val (x, y) = twoTop(b, me, th, ma, c, mc)
+            val met = x + y < 100.0
+            val what = "${th.name}'s ${ma.name} + ${c.name}'s ${mc.name}"
+            GoalResult(g, met, if (met) "Lives $what together: top rolls ${pct(x)} + ${pct(y)} = ${pct(x + y)}" else whyNot(possible, "Live $what together", "top rolls ${pct(x + y)}"))
+        }
+    }
+}
+
+/** S3 for a missed goal: the item swap or teammate's support that fixes it ([goalHint]), or null. */
+private fun missHint(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, slot: TeamSlot, me: Member, g: SpreadGoal): String? {
+    val th = threat(b, g.threatId) ?: return null
+    val moves = b.data.movesById
+    return when (g) {
+        is SpreadGoal.Survive -> goalHint(b, team, i, slot, me, th, moves[g.moveId], null)
+        is SpreadGoal.Ko -> if (g.hits == 1) goalHint(b, team, i, slot, me, th, null, moves[g.moveId]) else null
+        is SpreadGoal.LiveThenKo -> goalHint(b, team, i, slot, me, th, moves[g.moveId].takeIf { g.foeFirst }, moves[g.myMoveId])
+        is SpreadGoal.TwoHits -> threat(b, g.partnerId)?.let { c -> moves[g.partnerMoveId]?.let { goalHint(b, team, i, slot, me, th, moves[g.moveId], null, c to it) } }
+        is SpreadGoal.Outspeed -> null
     }
 }
 
