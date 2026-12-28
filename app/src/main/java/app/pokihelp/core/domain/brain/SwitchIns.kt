@@ -239,7 +239,9 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
             val d = duelCache.getOrPut(p.slot to th.member.slot) { duel(data, p, th.member, doubles) }
             val tr = plan == SpeedPlan.TRICK_ROOM && p.slow
             // A win that takes more than 3 hits is no reason to bring it in (brain2k: duel lines above 3HKO are not reasons).
-            d.mine.takeIf { (if (tr) d.trMatchup else d.matchup) == Matchup.WINS && (it?.uses ?: Int.MAX_VALUE) <= BEATS_MAX_HITS }
+            // Its answer to the foe's other common sets counts too ([beats]).
+            d.mine.takeIf { (if (tr) d.trMatchup else d.matchup) == Matchup.WINS && (it?.uses ?: Int.MAX_VALUE) <= BEATS_MAX_HITS &&
+                (th.member.foeSets.size < 2 || beats(weighted(foeCells(data, p, th.member, doubles), th.member)[if (tr) 1 else 0])) }
         }
         val keeps = when (plan) {
             SpeedPlan.TRICK_ROOM -> p.slow

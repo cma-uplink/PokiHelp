@@ -4,7 +4,13 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.brain.FoeSet
+import app.pokihelp.core.domain.brain.answerOf
+import app.pokihelp.core.domain.brain.beats
+import app.pokihelp.core.domain.brain.foeSets
+import app.pokihelp.core.domain.brain.setsLine
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.feature.teams.Matchup
@@ -12,6 +18,7 @@ import app.pokihelp.feature.teams.Threat
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.threatOf
+import app.pokihelp.feature.teams.usageMon
 
 /** A member's duel with one foe. [slot] is its place in the team. [mineHp], [theirsHp]: and [needs]: see [Judged]. */
 data class Duelist(
@@ -22,8 +29,9 @@ data class Duelist(
 /**
  * One foe: [foe] is its [Foe.key], for the Damage pair; [answers] how many of the team beat it in the field the two bring; [best] the
  * one that does best against it. [turnNote]: who would win or lose instead in a teammate's turn 1 weather or terrain, or null.
+ * [sets]: what [best] does against the foe's other common sets, when they don't all go the same way ([setsLine]).
  */
-data class ThreatRow(val foe: String, val species: Species, val answers: Int, val best: Duelist, val turnNote: String? = null) {
+data class ThreatRow(val foe: String, val species: Species, val answers: Int, val best: Duelist, val turnNote: String? = null, val sets: String? = null) {
     val level: ThreatLevel get() = when (answers) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED }
 }
 
@@ -35,6 +43,20 @@ data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<Thre
     /** Nobody is unanswered, and fewer than a third hang on one Pokémon. */
     val safe: Boolean get() = unanswered == 0 && thin * 3 < rows.size
 }
+
+/** One of a foe's common sets ready to judge. */
+private class FoeBuild(val set: FoeSet, val threat: Threat)
+
+/** [foe]'s common sets in the top list, its shown one first; that one alone for a team's foe, a changed set or a Pokémon without usage. */
+private fun buildsOf(data: GameData, foes: Foes, foe: Foe): List<FoeBuild> {
+    val alone = listOf(FoeBuild(FoeSet(foe.slot, 1.0, 1.0), foe.threat))
+    val mon = (foes as? Foes.Top)?.takeIf { foe.fromUsage }?.let { usageMon(it.usage, foe.key) } ?: return alone
+    val sets = foeSets(data, foe.slot, mon.items.map { it.id to it.p }, mon.moves.sortedByDescending { it.p }.map { it.id })
+    if (sets.size < 2) return alone
+    return sets.mapIndexed { i, s -> FoeBuild(s, if (i == 0) foe.threat else threatOf(data, s.slot) ?: return alone) }
+}
+
+private fun valueOf(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEED_TIE -> 0.5; Matchup.LOSES -> 0.0 }
 
 /** Best first: a win, then the fewest turns to the KO, then the longest time to fall, then the most damage. */
 private val BEST_DUEL: Comparator<Judged> = compareBy(
@@ -50,17 +72,27 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
     return ThreatsPart(input.foes, true, list.map { foe ->
         // An answer counts in the field the two bring, never a teammate's: the safe side. Turn 1's field only adds a line.
         val turn = turnOneFor(data, input.slots, turnOneFoes(input, list, foe))
+        val builds = buildsOf(data, input.foes, foe)
+        // Each member's result against every common set of the foe, in [builds]' order.
+        val values = HashMap<Int, List<Double>>()
         val duels = team.map { m ->
             checkCancel()
             val own = broughtField(data, m.threat.side, foe.threat.side, input.doubles)
             val honest = cache.pair(m.build, foe.slot, input.doubles) { judge(data, m.threat, foe.threat, own) }
+            values[m.slot] = builds.mapIndexed { i, b ->
+                valueOf((if (i == 0) honest else cache.pair(m.build, b.set.slot, input.doubles) {
+                    judge(data, m.threat, b.threat, broughtField(data, m.threat.side, b.threat.side, input.doubles))
+                }).bout.matchup)
+            }
             // A teammate's Armor Tail (or theirs) changes the duel too, as turn 1's field does: it only adds a line.
             val guards = input.doubles && (turn.guardFor(m.species.id, true) != null || turn.guardFor(foe.species.id, false) != null)
             val other = turnField(turn, input.doubles).let { t -> if (t.weather == own.weather && t.terrain == own.terrain && !guards) null else t }
             Triple(m, honest, other?.let { f -> TurnDuel(cache.pair(m.build, foe.slot, input.doubles, turn) { judge(data, m.threat, foe.threat, f, turn) }.bout.matchup, f, own) })
         }
-        val (m, best) = duels.minWith { x, y -> BEST_DUEL.compare(x.second, y.second) }.let { it.first to it.second }
-        ThreatRow(foe.key, foe.species, duels.count { it.second.bout.matchup == Matchup.WINS }, duelist(m.slot, m.species, best), turnNote(duels, turn, mine, foe.species.id))
+        fun share(m: Member) = values.getValue(m.slot).withIndex().sumOf { (i, v) -> v * builds[i].set.share }
+        val (m, best) = duels.minWith(compareBy<Triple<Member, Judged, TurnDuel?>> { -answerOf(share(it.first)) }.thenComparing({ it.second }, BEST_DUEL)).let { it.first to it.second }
+        ThreatRow(foe.key, foe.species, duels.count { beats(share(it.first)) }, duelist(m.slot, m.species, best), turnNote(duels, turn, mine, foe.species.id),
+            setsLine(data, values.getValue(m.slot), builds.map { it.set }))
     }.sortedBy { it.level }, assumedAbilities(data, input.slots))
 }
 

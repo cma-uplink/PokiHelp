@@ -28,7 +28,8 @@ data class SpeedSource(val label: String, val credit: Double, val trickRoom: Boo
 
 /**
  * Everything the brain needs to know about one (species, build), computed once (spec 5.2). [cells]: the duel value
- * (1 wins, 0.5 speed tie, 0 loses) against each scored threat, in threat order; empty for threats themselves.
+ * (1 wins, 0.5 speed tie, 0 loses) against each scored threat, in threat order; empty for threats themselves. Against a threat with
+ * several sets ([foeSets]) it is their share-weighted mean, so read a cell with [beats], [loses] or [answerOf], never `== 0.0`.
  */
 class Member(
     val slot: TeamSlot,
@@ -60,6 +61,16 @@ class Member(
     var weatherCells: DoubleArray? = null
         internal set
     var weatherCellsTr: DoubleArray? = null
+        internal set
+    /** As a foe: its common sets, the top one (this member) first. Empty when it is judged on one set, as every real set is. */
+    var foeSets: List<FoeVariant> = emptyList()
+        internal set(v) { field = v; setsKey = if (v.size < 2) null else SetsKey(v.map { it.member.slot }) }
+    /** The builds of [foeSets] for the shared duel cache; null with one set. */
+    internal var setsKey: SetsKey? = null
+        private set
+    /** One of several sets of a foe: a Focus Sash or resist Berry on either side then works once in its duels,
+     * since "it loses to the Life Orb set" has to be true of a member that holds a Sash. */
+    var itemOnce: Boolean = false
         internal set
     /** The weather that doubles its Speed (Swift Swim, Chlorophyll, Sand Rush, Slush Rush), or null. */
     val speedWeather: app.pokihelp.core.domain.damage.Weather? get() = WEATHER_SPEED[ability]

@@ -1,5 +1,8 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.brain.FoeSet
+import app.pokihelp.core.domain.brain.setsLine
 import app.pokihelp.core.domain.pro.prep.CalcCell
 import app.pokihelp.core.domain.pro.prep.MassRow
 import app.pokihelp.core.domain.pro.prep.SpeedCompare
@@ -30,6 +33,15 @@ internal fun matchupVerdict(row: MassRow): Verdict {
             Order.TIE -> Verdict.EVEN
         }
     }
+}
+
+/**
+ * What the row's other common sets change: "Beats 72% of its sets · Loses to Choice Scarf (28% of sets)", from [rows], one per set of
+ * [sets] in order. Null when they all give the same verdict or one is missing.
+ */
+internal fun rowSetsLine(data: GameData, rows: List<MassRow?>, sets: List<FoeSet>): String? {
+    if (rows.size != sets.size || rows.any { it == null }) return null
+    return setsLine(data, rows.map { r -> when (matchupVerdict(r!!)) { Verdict.WIN -> 1.0; Verdict.EVEN -> 0.5; Verdict.LOSE -> 0.0 } }, sets, even = "Even with")
 }
 
 /** How many rows have each verdict; every verdict is a key, 0 when none. */
@@ -143,7 +155,7 @@ internal fun myNoHitWords(oneMove: String?): String = if (oneMove != null) "$one
 internal const val THEIR_NO_HIT = "No attack that hurts you"
 
 /** The threat's set note folded to one line; "More" shows the whole [massThreatsNote]. */
-internal const val VS_META_NOTE_SHORT = "Each threat uses its most common set."
+internal const val VS_META_NOTE_SHORT = "Hits are against each threat's most common set."
 
 /** One side of a row read aloud, saying whose HP the range is of: "You: Giga Impact, 45.2–53.1% of their HP, KO in 2 hits." */
 internal fun spokenSide(who: String, move: String?, cell: CalcCell?, range: String?, noHit: String, ofWhom: String): String =
@@ -157,4 +169,5 @@ internal val VS_META_GUIDE: List<Pair<String, String>> = listOf(
     "75.0% for 1 hit" to "When the KO isn't sure: the chance that many hits KO.",
     "$MAX_HITS+ hits" to "No KO within $MAX_HITS hits.",
     "You move first · 153 vs 113" to "Who moves first, then both Speed stats, faster first.",
+    "Beats 72% of its sets" to "Shown when a common item changes the result. The rest of the card is about its most used set.",
 )

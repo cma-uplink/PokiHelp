@@ -222,7 +222,29 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             }
         }
     }
+    // The threats' other common sets, each run like the rows; they follow the rows, so the list never waits for them.
+    val foeSets = remember(threats, data) { threats.associate { th -> th.mon.id to threatFoeSets(data, th) }.filterValues { it.size > 1 } }
+    val setRuns by produceState<List<Map<String, List<MassRow>>>?>(null, result, foeSets) {
+        value = null
+        if (mine == null || options == null || result?.isSuccess != true || foeSets.isEmpty()) return@produceState
+        value = safely {
+            withContext(Dispatchers.Default) {
+                val run = MassCalcs.create()
+                (1 until foeSets.values.maxOf { it.size }).map { i ->
+                    val set = threats.mapNotNull { th -> foeSets[th.mon.id]?.getOrNull(i)?.let { th.copy(slot = it.slot) } }
+                    moves.associateWith { m -> run.run(data, mine.copy(moves = List(MOVES_PER_SLOT) { if (it == 0) m else null }), set, options) { ensureActive() } }
+                }
+            }
+        }.getOrNull()
+    }
     val rows = remember(result, moves, enabled) { result?.getOrNull()?.let { mergeMoveRows(it, moves, enabled) } }
+    val setLines = remember(rows, setRuns, moves, enabled) {
+        val others = setRuns?.map { run -> mergeMoveRows(run, moves, enabled).associateBy { it.threat.mon.id } }
+        if (others == null) emptyMap() else rows.orEmpty().mapNotNull { r ->
+            val sets = foeSets[r.threat.mon.id] ?: return@mapNotNull null
+            rowSetsLine(data, listOf(r) + (1 until sets.size).map { others[it - 1][r.threat.mon.id] }, sets)?.let { r.threat.mon.id to it }
+        }.toMap()
+    }
     val shown = remember(rows, byTrouble, only) { rows?.let { orderRows(filterByVerdict(it, only), byTrouble) } }
     // The "You" line's words when nothing hits: the one enabled move by name, else "Your moves".
     val oneMove = enabled.singleOrNull()?.let { data.movesById[it]?.name ?: it }
@@ -301,7 +323,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             else -> items(rowPairs, key = { pair -> vsMetaRowKey(pair.first()) }) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                     pair.forEach { row ->
-                        MassRowCard(data, row, oneMove, Modifier.weight(1f), rankOnly = usage.format?.rankOnly == true) {
+                        MassRowCard(data, row, oneMove, Modifier.weight(1f), rankOnly = usage.format?.rankOnly == true, sets = setLines[row.threat.mon.id]) {
                             // Your attack; the calc's swap shows theirs. A row your moves can't hit opens theirs instead.
                             mine?.let { m ->
                                 options?.let { o -> massCalcInputs(data, m, row, true, o) ?: massCalcInputs(data, m, row, false, o) }
@@ -531,10 +553,10 @@ private fun moveText(data: GameData, cell: CalcCell?): String? =
 /**
  * One threat, both ways, as its own tappable card (opens the calc) with a thin leading edge in the verdict's tone: sprite, name,
  * usage and the verdict tag; then the "You" line (your best enabled move, its whole-number range and short hit words), the
- * "Them" line (its best move into you), and who moves first. TalkBack reads the full ranges and KO sentences.
+ * "Them" line (its best move into you), and who moves first; [sets] when its other common sets change the result. TalkBack reads the full ranges and KO sentences.
  */
 @Composable
-private fun MassRowCard(data: GameData, row: MassRow, oneMove: String?, modifier: Modifier, rankOnly: Boolean = false, onClick: () -> Unit) {
+internal fun MassRowCard(data: GameData, row: MassRow, oneMove: String?, modifier: Modifier, rankOnly: Boolean = false, sets: String? = null, onClick: () -> Unit) {
     val species = data.speciesById[row.threat.slot.speciesId]
     val verdict = matchupVerdict(row)
     val step = verdictStep(verdict)
@@ -549,6 +571,7 @@ private fun MassRowCard(data: GameData, row: MassRow, oneMove: String?, modifier
         append(spokenSide("You", myMove, row.myHit, myRange, myNoHit, "their")).append(' ')
         append(spokenSide("Them", theirMove, row.theirHit, theirRange, THEIR_NO_HIT, "your")).append(' ')
         append(speedWords(row.speed).replace(" · ", ", "))
+        sets?.let { append(". ").append(it.replace(" · ", ". ")) }
         append(". Opens in the calc.")
     }
     val pad = Spacing.md
@@ -580,6 +603,7 @@ private fun MassRowCard(data: GameData, row: MassRow, oneMove: String?, modifier
             SideLine("You", myMove ?: myNoHit, row.myHit?.let { "${rowRange(it.minPercent, it.maxPercent)} · ${koShort(it)}" })
             SideLine("Them", theirMove ?: THEIR_NO_HIT, row.theirHit?.let { "${rowRange(it.minPercent, it.maxPercent)} · ${koShort(it)}" })
             SpeedLine(row.speed)
+            sets?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

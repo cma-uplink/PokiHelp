@@ -202,7 +202,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     /** Answers to threat [k] the way the Meta threats part counts them. */
     fun answers(mm: List<Member>, k: Int): Double {
         val tr = mm.any { Role.TRICK_ROOM in it.roles }
-        return mm.sumOf { it.cellsOn(mm, tr, b.doubles).getOrElse(k) { 0.0 } }
+        return mm.sumOf { answerOf(it.cellsOn(mm, tr, b.doubles).getOrElse(k) { 0.0 }) }
     }
 
     /**
@@ -269,8 +269,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 // The one duel that matters, before the 12: a change that doesn't win it more is never scored in full.
                 moveFirst = { i, s ->
                     val m = bare(s) ?: return@Gap null
-                    val d = duel(data, m, threat, b.doubles)
-                    val now = if (trickRoom && m.slow) d.trValue else d.value
+                    val now = weighted(foeCells(data, m, threat, b.doubles), threat)[if (trickRoom && m.slow) 1 else 0]
                     val was = cell(i)
                     if (now > was) now - was else null
                 },
