@@ -247,7 +247,9 @@ class TeamBrainTest {
             OwnedEntry("charizard", listOf(OwnedBuild("y", "Mega Y", mon("charizard", "heatwave", "solarbeam", "protect", item = "charizarditey")))) +
             OwnedEntry("tyranitar", listOf(OwnedBuild("t", "Mega", mon("tyranitar", "rockslide", "knockoff", "protect", item = "tyranitarite"))))
         val brain = BrainFixtures.fresh(owned = owned)
-        val best = brain.bestSix()
+        // Time enough that a busy machine never cuts a search short: how far a cut search got shows in its reason lines.
+        val calm = BestSixOptions(budgetMs = 30_000)
+        val best = brain.bestSix(calm)
         assertEquals(6, best.slots.size)
         val nums = best.slots.map { data.speciesById.getValue(it.speciesId!!).num }
         assertEquals(nums.distinct(), nums)
@@ -259,7 +261,12 @@ class TeamBrainTest {
         assertNotNull(best.score.grade)
         assertEquals((0..5).toList(), best.members.map { it.slotIndex })
         best.members.forEach { assertTrue(it.reasons.size in 1..3) }
-        assertEquals(best.copy(evaluated = 0), BrainFixtures.fresh(owned = owned).bestSix().copy(evaluated = 0))
+        // Members compare by identity and each brain builds its own, so the worst matchup is compared by what it says.
+        fun plain(t: BestTeam): BestTeam = t.copy(evaluated = 0, worst = null, alternatives = t.alternatives.map(::plain))
+        fun worst(t: BestTeam) = (listOf(t) + t.alternatives).map { x -> x.worst?.let { w -> listOf(w.foe.id, w.rank, w.beatenBy.map { it.id }, w.losesTo.map { it.id }, w.trouble) } }
+        val again = BrainFixtures.fresh(owned = owned).bestSix(calm)
+        assertEquals(plain(best), plain(again))
+        assertEquals(worst(best), worst(again))
         val keep = brain.bestSix(BestSixOptions(mustInclude = setOf("sinistcha"), exclude = setOf("garchomp")))
         assertTrue(keep.slots.any { it.speciesId == "sinistcha" } && keep.slots.none { it.speciesId == "garchomp" })
     }

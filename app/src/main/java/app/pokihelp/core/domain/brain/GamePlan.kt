@@ -74,7 +74,10 @@ data class GamePlan(
  * own bring-4 leads against each top team ([BattlePlanner]), counted, each with its turn-1 jobs against the top threats. Null with fewer
  * than 4 members or no meta teams to read the leads against.
  */
-fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit = {}): GamePlan? {
+fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit = {}): GamePlan? = gamePlan(b, slots, null, checkCancel)
+
+/** As above, with the anchor where [hold] ("Play it as") starts it. */
+internal fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, hold: RoleHold?, checkCancel: () -> Unit = {}): GamePlan? {
     val filled = slots.indices.filter { slots[it].speciesId != null && b.member(slots[it]) != null }
     if (filled.size < 4) return null
     val ms = filled.map { b.member(slots[it])!! }
@@ -85,7 +88,7 @@ fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, checkCancel: () -> Unit
     val planner = BattlePlanner(b)
     val teams = b.context.metaTeams.filter { t -> t.slots.count { it.speciesId != null } >= 4 }
     if (teams.isEmpty()) return winCondition(b, ms, tr, emptyList(), emptyList()).let { (win, detail) -> GamePlan(style, win, detail, emptyList(), null, 0, th.size) }
-    val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, others = 0, checkCancel) }
+    val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, others = 0, hold, checkCancel) }
     val leadCounts = plans.groupingBy { it.lead.sorted() }.eachCount().entries.sortedWith(compareBy({ -it.value }, { it.key.joinToString() }))
     fun name(slot: Int) = ms[idx.getValue(slot)].name
     val leads = leadCounts.take(2).map { (lead, n) ->

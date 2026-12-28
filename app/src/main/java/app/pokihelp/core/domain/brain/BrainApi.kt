@@ -75,7 +75,11 @@ val Role.inSentence: String get() = when (this) {
     else -> label.lowercase()
 }
 
-enum class BuildSource { OWNED_BUILD, TEAM_SLOT, PROPOSED }
+enum class BuildSource {
+    OWNED_BUILD, TEAM_SLOT, PROPOSED,
+    /** The anchor's set for its chosen role ([AnchorRole]): kept as it is. */
+    PLAYED_AS,
+}
 
 /** A Pokémon with a concrete build. [buildLabel]: the owned build's label, or null. */
 data class Candidate(val slot: TeamSlot, val owned: Boolean, val source: BuildSource, val buildLabel: String? = null) {
@@ -84,6 +88,9 @@ data class Candidate(val slot: TeamSlot, val owned: Boolean, val source: BuildSo
 
 /** [gain]: score points the team gains with [candidate] (may be negative). [reasons]: at most 3, biggest first. */
 data class Suggestion(val candidate: Candidate, val gain: Double, val reasons: List<Reason>)
+
+/** How Build around's anchor is meant to be played ("Play it as"). Auto leaves it to the search. */
+enum class AnchorRole(val label: String) { AUTO("Auto"), SWEEP("Sweep late"), LEAD("Lead hard"), SUPPORT("Support") }
 
 /** [owned] first in the UI; [notOwned] are shown with the "Not owned" tag. [ownedCount]: size of the collection. */
 data class GapFill(val owned: List<Suggestion>, val notOwned: List<Suggestion>, val ownedCount: Int)
@@ -95,6 +102,8 @@ data class BestSixOptions(
     val budgetMs: Long = 1500,
     /** Build around this species id (base or Mega form): it is always in, at slot 0, and partners are pulled toward supporting it. */
     val anchor: String? = null,
+    /** How [anchor] is played: its set, its partners and its place in battle; Auto gives the teams as without it. */
+    val anchorRole: AnchorRole = AnchorRole.AUTO,
 )
 
 /** [anchorReasons]: why this partner was picked with the anchor, at most 2, GOOD; empty for the anchor itself and with no anchor. */
@@ -122,7 +131,12 @@ data class BestTeam(
     val evaluated: Int,          // teams scored, for the progress line
     /** The honest line when the anchor limits every team ("Best found with X: B (71.2) — its weakness to …"), else null. */
     val note: String? = null,
-    /** Other teams from the search with clearly different cores (at most three members shared), best first. */
+    /** How to play it, when the user chose a role for the anchor ([BestSixOptions.anchorRole]): its lead or back holds the anchor. */
+    val plan: GamePlan? = null,
+    /** Which of the three teams this is, and its worst matchup among the top foes; [worst] is null when it answers them all. */
+    val kind: BestKind = BestKind.STRONGEST,
+    val worst: FoeMatchup? = null,
+    /** The other teams of the three ([BestKind]), at most two; any two share at most three members. */
     val alternatives: List<BestTeam> = emptyList(),
 )
 
