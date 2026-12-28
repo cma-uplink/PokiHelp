@@ -56,6 +56,8 @@ data class GuidedUi(
     val failed: Boolean = false,
     val savedId: String? = null,
     val saveFailed: Boolean = false,
+    /** Some Pokémon are marked owned: only then does a pick say "Not owned" (as Best 6). */
+    val ownedMarked: Boolean = false,
 ) {
     val filled: Int get() = team.count { it.speciesId != null }
     val full: Boolean get() = filled >= TEAM_SIZE
@@ -192,12 +194,12 @@ class GuidedBuildViewModel(
             val result = try {
                 withContext(dispatcher) {
                     val g = engine() ?: return@withContext null
-                    stepContent(g, s.step, s.team) { ensureActive() }
+                    stepContent(g, s.step, s.team) { ensureActive() } to g.b.context.owned.isNotEmpty()
                 }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             _ui.update {
                 if (result == null) it.copy(loading = false, failed = true)
-                else it.copy(loading = false, lines = result.first, lanes = result.second, score = result.third)
+                else result.first.let { r -> it.copy(loading = false, lines = r.first, lanes = r.second, score = r.third, ownedMarked = result.second) }
             }
         }
     }

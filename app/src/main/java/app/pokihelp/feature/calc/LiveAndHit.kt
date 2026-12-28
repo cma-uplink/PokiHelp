@@ -250,7 +250,7 @@ private fun tradeOptions(data: GameData, inputs: CalcInputs, myTailwind: Boolean
     val myMove = data.movesById.getValue(me.moveId!!)
     val canItem = !species.isMega && !isOwnMegaStone(data, me.item, species)
     val trials = ArrayList<Triple<String, CalcInputs, Boolean>>()
-    if (mustLive && foeMove.category == "Physical") trials += Triple("With an Intimidate partner", inputs.copy(attacker = inputs.attacker.copy(intimidated = inputs.attacker.intimidated + 1)), false)
+    if (mustLive && foeMove.category == "Physical") trials += Triple(intimidateHint(data, inputs), inputs.copy(attacker = inputs.attacker.copy(intimidated = inputs.attacker.intimidated + 1)), false)
     if (inputs.field.doubles) trials += Triple("With Helping Hand", inputs, true)
     if (canItem) {
         val eff = damageOf(data, inputs).effectiveness
@@ -299,6 +299,19 @@ internal fun statsWith(sp: Stats, st: Stat, v: Int): Stats = when (st) {
 }
 
 private fun hitsWord(hits: Int) = if (hits == 1) "survives" else "survives $hits hits"
+
+/**
+ * The near-miss label for one more Intimidate on [inputs]' attacker. None in force yet: "With a partner's Intimidate". Already one
+ * (the defender's own, or drops the attacker took): "With a second Intimidate (−2 Atk)", the stage counted through the attacker's ability.
+ */
+internal fun intimidateHint(data: GameData, inputs: CalcInputs): String {
+    val already = inputs.attacker.intimidated.coerceAtLeast(0) + if (intimidates(data, inputs.defender)) 1 else 0
+    if (already == 0) return "With a partner's Intimidate"
+    val nth = listOf("second", "third", "fourth", "fifth", "sixth").getOrElse(already - 1) { "another" }
+    val atk = (dropBoosts(data, inputs.attacker.copy(intimidated = already + 1))[Stat.ATK] ?: 0).coerceIn(-6, 6)
+    val stage = if (atk < 0) " (\u2212${-atk} Atk)" else ""
+    return "With a $nth Intimidate$stage"
+}
 private fun koWord(hits: Int) = if (hits == 1) "OHKO" else "${hits}HKO"
 
 /**
@@ -331,7 +344,7 @@ fun nearMissSurvive(data: GameData, inputs: CalcInputs, hits: Int, takenItems: S
             .filter { it != me.item && it !in takenItems && it in data.itemsById }
         for (it in items) if (p(inputs.copy(defender = me.copy(item = it))) == 0.0) return "${itemName(data, it)} → ${hitsWord(hits)}"
     }
-    if (move.category == "Physical" && p(inputs.copy(attacker = inputs.attacker.copy(intimidated = inputs.attacker.intimidated + 1))) == 0.0) return "With a partner's Intimidate: ${hitsWord(hits)}"
+    if (move.category == "Physical" && p(inputs.copy(attacker = inputs.attacker.copy(intimidated = inputs.attacker.intimidated + 1))) == 0.0) return "${intimidateHint(data, inputs)}: ${hitsWord(hits)}"
     if (inputs.field.doubles) {
         val physical = move.category == "Physical"
         val already = if (physical) inputs.field.reflect else inputs.field.lightScreen
@@ -344,7 +357,7 @@ fun nearMissSurvive(data: GameData, inputs: CalcInputs, hits: Int, takenItems: S
 /**
  * S3 for the attacker of [inputs]: the smallest change that makes its move KO within [hits] uses every roll. At most [NEAR_MISS_SP]
  * more SP in the stat it attacks with (taken from another stat, never Speed, when the budget is full), then an item (Life Orb, the
- * Choice item) unless [takenItems] holds it, then Helping Hand. "+4 Atk SP → OHKO 16 of 16", "Life Orb → 2HKO 16 of 16", "With Helping Hand: OHKO".
+ * Choice item) unless [takenItems] holds it, then Helping Hand. "+4 Atk SP → OHKO 16 of 16", "Life Orb → 2HKO 16 of 16", "With Helping Hand: OHKO 16 of 16".
  */
 fun nearMissKo(data: GameData, inputs: CalcInputs, hits: Int, takenItems: Set<String> = emptySet(), checkCancel: () -> Unit = {}): String? {
     val me = inputs.attacker
@@ -366,8 +379,19 @@ fun nearMissKo(data: GameData, inputs: CalcInputs, hits: Int, takenItems: Set<St
         val items = listOf("lifeorb", if (move.category == "Physical") "choiceband" else "choicespecs").filter { it != me.item && it !in takenItems && it in data.itemsById }
         for (it in items) if (p(inputs.copy(attacker = me.copy(item = it))) >= SURE_KO) return "${itemName(data, it)} → $done"
     }
-    if (inputs.field.doubles && !inputs.field.helpingHand && p(inputs.copy(field = inputs.field.copy(helpingHand = true))) >= SURE_KO) return "With Helping Hand: ${koWord(hits)}"
-    return null
+    return helpingHandHint(data, inputs, hits, checkCancel)
+}
+
+/**
+ * Helping Hand's near miss, saying what it changes: the fewest uses (at most [hits]) it makes a sure KO, "With Helping Hand: OHKO 16 of 16"
+ * on a 2HKO it turns into a sure OHKO, never a bare "2HKO" on a result that already reads 2HKO. Null in Singles, when Helping Hand is
+ * already on, or when it makes nothing sure.
+ */
+internal fun helpingHandHint(data: GameData, inputs: CalcInputs, hits: Int, checkCancel: () -> Unit = {}): String? {
+    if (!inputs.field.doubles || inputs.field.helpingHand) return null
+    val helped = inputs.copy(field = inputs.field.copy(helpingHand = true))
+    val fewest = (1..hits).firstOrNull { checkCancel(); koWithin(data, helped, it) >= SURE_KO } ?: return null
+    return "With Helping Hand: ${koWord(fewest)} 16 of 16"
 }
 
 // --- S2: two hits in one turn -------------------------------------------------------------------------------------------------------

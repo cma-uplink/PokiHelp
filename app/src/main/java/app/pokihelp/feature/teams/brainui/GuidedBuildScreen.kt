@@ -238,7 +238,7 @@ internal fun GuidedContent(
         }
         if (ui.loading) Text(if (ui.step == GuidedStep.ANCHOR) "Reading its set…" else "Checking partners…", style = t.body, color = muted)
         if (ui.failed) ReasonLine(Reason("guided:failed", "Couldn't work this out. Try again.", 0.0, Tone.WARN))
-        ui.lanes.forEach { lane -> LaneSection(lane, ui.team, data, onAdd) }
+        ui.lanes.forEach { lane -> LaneSection(lane, ui.team, data, ui.ownedMarked, onAdd) }
         if (ui.saveFailed) ReasonLine(Reason("guided:savefail", "Couldn't save the team. Try again.", 0.0, Tone.WARN))
     }
 }
@@ -296,7 +296,7 @@ private fun TeamStrip(team: List<TeamSlot>, data: GameData, onRemove: (Int) -> U
 
 /** One lane: its eyebrow, then its picks in one card with dividers (or the note when it has none). */
 @Composable
-private fun LaneSection(lane: GuidedLaneView, team: List<TeamSlot>, data: GameData, onAdd: (GuidedPick) -> Unit) {
+private fun LaneSection(lane: GuidedLaneView, team: List<TeamSlot>, data: GameData, ownedMarked: Boolean, onAdd: (GuidedPick) -> Unit) {
     SectionLabel(lane.lane.label)
     if (lane.picks.isEmpty()) {
         lane.note?.let { ReasonLine(Reason("lane:empty", it), oneLine = false) }
@@ -306,14 +306,14 @@ private fun LaneSection(lane: GuidedLaneView, team: List<TeamSlot>, data: GameDa
     PixelCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
         lane.picks.forEachIndexed { i, p ->
             if (i > 0) PixelDivider()
-            PickRow(p, data, added = team.any { it.speciesId == p.candidate.speciesId }, canAdd = !full, onAdd = { onAdd(p) })
+            PickRow(p, data, added = team.any { it.speciesId == p.candidate.speciesId }, canAdd = !full, ownedMarked = ownedMarked, onAdd = { onAdd(p) })
         }
     }
 }
 
-/** A pick: sprite, name (and Not owned), its reasons; "Add" on the right, "Added" once it is in the team. */
+/** A pick: sprite, name (and Not owned, only when some Pokémon are marked owned), its reasons; "Add" on the right, "Added" once it is in the team. */
 @Composable
-private fun PickRow(p: GuidedPick, data: GameData, added: Boolean, canAdd: Boolean, onAdd: () -> Unit) {
+private fun PickRow(p: GuidedPick, data: GameData, added: Boolean, canAdd: Boolean, ownedMarked: Boolean, onAdd: () -> Unit) {
     val t = MaterialTheme.pokiType
     val slot = p.candidate.slot
     val form = battleSpecies(data, slot) ?: return
@@ -325,7 +325,7 @@ private fun PickRow(p: GuidedPick, data: GameData, added: Boolean, canAdd: Boole
                 Text(breakAfterHyphen(name), style = t.cardTitle, maxLines = 1)
                 OneLineText(buildSummary(slot, data), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!p.candidate.owned && p.candidate.source != BuildSource.OWNED_BUILD) NotOwnedTag()
+            if (ownedMarked && !p.candidate.owned && p.candidate.source != BuildSource.OWNED_BUILD) NotOwnedTag()
             PixelButton(
                 if (added) GUIDED_ADDED else GUIDED_ADD, onAdd, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact,
                 icon = if (added) PixelIcons.check else PixelIcons.plus, enabled = !added && canAdd, maxLines = 1,
