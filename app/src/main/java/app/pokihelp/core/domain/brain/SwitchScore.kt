@@ -85,17 +85,17 @@ class SwitchScore internal constructor(private val model: SwitchInModel, val thr
                 if (!f[i].threatened[k][j]) continue
                 cases++
                 var best = 0.0
-                var beats = false
+                var wins = false
                 var cover = wide && spread[k][j] || f[i].balloon[k][j]
                 for (p in ms.indices) {
                     if (p == i) continue
                     val lv = f[p].level[k][j]
                     if (lv > best) best = lv
-                    if (lv > 0.0 && cells[p].getOrElse(k) { 0.0 } >= 1.0) beats = true
+                    if (lv > 0.0 && beats(cells[p].getOrElse(k) { 0.0 })) wins = true
                     if (f[p].redirects[k][j]) cover = true
                 }
                 value += if (best > 0.0) best else if (cover) CASE_COVER else 0.0
-                if (beats) won++
+                if (wins) won++
             }
             if (cases == 0) continue
             total += w
