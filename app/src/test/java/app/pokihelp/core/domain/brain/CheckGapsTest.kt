@@ -79,7 +79,9 @@ class CheckGapsTest {
             for (f in g.fixes) {
                 val next = applyChanges(team, listOf(f.change))
                 assertNull(f.line, improveClash(data, next, team))
-                assertTrue(f.line, if (g.key == "unslowed") f.gain >= -1e-9 && f.kind == FixKind.NATURE else f.gain > 0)
+                assertTrue(f.line, if (g.key == "unslowed") f.gain >= -1e-9 && f.kind == FixKind.NATURE
+                // An answer to a top foe may cost up to a point (guided spec G3).
+                else f.gain > if (g.key.startsWith("hit:")) -OPTION_SLACK else 0.0)
                 assertEquals(f.line, brain.score(team).total + f.gain, brain.score(next).total, 1e-6)
                 val s = next[f.change.slot]
                 val added = s.moves.filterNotNull() - team[f.change.slot].moves.filterNotNull().toSet()

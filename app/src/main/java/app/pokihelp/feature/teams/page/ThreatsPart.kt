@@ -10,7 +10,10 @@ import app.pokihelp.core.domain.brain.FoeSet
 import app.pokihelp.core.domain.brain.answerOf
 import app.pokihelp.core.domain.brain.beats
 import app.pokihelp.core.domain.brain.foeSets
+import app.pokihelp.core.domain.brain.handledShare
+import app.pokihelp.core.domain.brain.loses
 import app.pokihelp.core.domain.brain.setsLine
+import app.pokihelp.core.domain.brain.threatWeight
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.feature.teams.Matchup
@@ -29,13 +32,16 @@ data class Duelist(
 /**
  * One foe: [foe] is its [Foe.key], for the Damage pair; [answers] how many of the team beat it in the field the two bring; [best] the
  * one that does best against it. [turnNote]: who would win or lose instead in a teammate's turn 1 weather or terrain, or null.
- * [sets]: what [best] does against the foe's other common sets, when they don't all go the same way ([setsLine]).
+ * [sets]: what [best] does against the foe's other common sets, when they don't all go the same way ([setsLine]). [trouble]: how badly
+ * the foe is handled, by its usage in a top list, as the team score weighs it ([handledShare], [threatWeight]); 0 = fully answered.
  */
-data class ThreatRow(val foe: String, val species: Species, val answers: Int, val best: Duelist, val turnNote: String? = null, val sets: String? = null) {
+data class ThreatRow(
+    val foe: String, val species: Species, val answers: Int, val best: Duelist, val turnNote: String? = null, val sets: String? = null, val trouble: Double = 0.0,
+) {
     val level: ThreatLevel get() = when (answers) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED }
 }
 
-/** The [foes] with no answer first, then those with one, each group in the foes' own order. Empty without a team ([hasTeam] false) or a known foe. */
+/** The [foes] with no answer first, then those with one, the worst first in each group ([ThreatRow.trouble]; ties in the foes' own order). Empty without a team ([hasTeam] false) or a known foe. */
 data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<ThreatRow>, val assumed: List<String> = emptyList()) {
     val unanswered: Int get() = rows.count { it.level == ThreatLevel.DANGER }
     /** Foes with a single answer. */
@@ -69,7 +75,7 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
     if (team.isEmpty()) return ThreatsPart(input.foes, false, emptyList())
     val list = cache.foes(input)
     val mine = team.mapTo(HashSet()) { it.species.id }
-    return ThreatsPart(input.foes, true, list.map { foe ->
+    return ThreatsPart(input.foes, true, list.mapIndexed { place, foe ->
         // An answer counts in the field the two bring, never a teammate's: the safe side. Turn 1's field only adds a line.
         val turn = turnOneFor(data, input.slots, turnOneFoes(input, list, foe))
         val builds = buildsOf(data, input.foes, foe)
@@ -92,8 +98,11 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
         fun share(m: Member) = values.getValue(m.slot).withIndex().sumOf { (i, v) -> v * builds[i].set.share }
         val (m, best) = duels.minWith(compareBy<Triple<Member, Judged, TurnDuel?>> { -answerOf(share(it.first)) }.thenComparing({ it.second }, BEST_DUEL)).let { it.first to it.second }
         ThreatRow(foe.key, foe.species, duels.count { beats(share(it.first)) }, duelist(m.slot, m.species, best), turnNote(duels, turn, mine, foe.species.id),
-            setsLine(data, values.getValue(m.slot), builds.map { it.set }))
-    }.sortedBy { it.level }, assumedAbilities(data, input.slots))
+            setsLine(data, values.getValue(m.slot), builds.map { it.set }),
+            // A team's foes weigh the same: only the top list is in usage order.
+            trouble = (if (input.foes is Foes.Top) threatWeight(place) else 1.0) *
+                (1 - handledShare(duels.sumOf { answerOf(share(it.first)) }, duels.count { loses(share(it.first)) }, team.size)))
+    }.sortedWith(compareBy({ it.level }, { -it.trouble })), assumedAbilities(data, input.slots))
 }
 
 /** "Venusaur wins in your Torkoal's Sun", or "Garchomp loses in your Rillaboom's Grassy Terrain": wins first, one line. */

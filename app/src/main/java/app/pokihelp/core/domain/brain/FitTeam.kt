@@ -191,8 +191,10 @@ private class FitSearch(
         }.distinct()
     }
 
+    private val ownMoves = now.moves.filterNotNullTo(HashSet())
+
     /** [x] with its moves, nature, Stat Points and item made to agree ([repairSet]); a Mega Stone stays. */
-    fun sound(x: TeamSlot): TeamSlot = b.sensible(on(x), index, keepItem = megaStone != null)
+    fun sound(x: TeamSlot): TeamSlot = b.sensible(on(x), index, keepItem = megaStone != null, ownMoves = ownMoves)
 
     /** [now] with only its kept moves. */
     val keptOnly = now.copy(moves = now.moves.mapIndexed { i, m -> m.takeIf { i in now.keep } })
@@ -225,9 +227,9 @@ private class FitSearch(
     fun popular(): TeamSlot? {
         val u = usage?.takeIf { it.moves.isNotEmpty() } ?: return null
         var x = keptOnly
-        for ((m, _) in u.moves) {
+        for ((m, share) in u.moves) {
             val free = x.moves.indexOf(null).takeIf { it >= 0 } ?: break
-            if (m.id in x.moves || !rules.moveAllowed(m)) continue
+            if (m.id in x.moves || !rules.moveAllowed(m) || m.id !in ownMoves && misplacedMove(m.id, share, null, null)) continue
             val next = x.copy(moves = x.moves.toMutableList().also { it[free] = m.id })
             if ((rules.problems(next) - BREAK_FULL - BREAK_PROTECT - BREAK_ATTACKS - BREAK_STAB).isEmpty()) x = next
         }

@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.CHAMPIONS_NATURES
 import app.pokihelp.core.domain.Nature
@@ -78,6 +79,52 @@ private fun statName(s: Stat) = when (s) {
 
 private fun kindName(s: Stat) = if (s == Stat.ATK) "physical" else "special"
 
+/** Share of a species' sets from which a move that locks its user in ([LOCK_MOVES]) is what players run, so a proposal may run it too. */
+internal const val LOCK_SHARE = 0.5
+private const val ELECTRO_SHOT = "electroshot"
+private const val POWER_HERB = "powerherb"
+
+/**
+ * True for a move a proposed set should not run. Outrage and its kind ([LOCK_MOVES]) lock the user in, hit a target it can't choose and
+ * leave it confused: only when at least [LOCK_SHARE] of the species' sets run it ([share]). Electro Shot charges a turn without rain
+ * ([rain] false) or a Power Herb; [rain] null: the rest of the team is not known yet, so it stays.
+ */
+internal fun misplacedMove(id: String, share: Double, rain: Boolean?, item: String?): Boolean =
+    id in LOCK_MOVES && share < LOCK_SHARE || id == ELECTRO_SHOT && rain == false && item != POWER_HERB
+
+/** Whether a team of [members] brings rain; null while it has none and is not full, as a later pick may bring it. */
+internal fun rainOf(members: List<Member>): Boolean? = when {
+    members.any { FIELD_SETTER_ABILITIES[it.ability] == FieldKind.RAIN || it.moveIds.any { m -> FIELD_SETTER_MOVES[m] == FieldKind.RAIN } } -> true
+    members.size >= TEAM_SIZE -> false
+    else -> null
+}
+
+/**
+ * [slot] with each [misplacedMove] replaced: by the most used move of the same type and category, else by the next most used one, else by
+ * the strongest attack of that type and category it learns. Kept places and the user's own moves ([SetContext.ownMoves]) stay. A
+ * replacement never makes the item senseless while another one doesn't.
+ */
+private fun repairedMoves(data: GameData, slot: TeamSlot, c: SetContext): TeamSlot {
+    val shares = c.moves ?: return slot
+    val learnset = slot.speciesId?.let(data.speciesById::get)?.learnset ?: return slot
+    var out = slot
+    for (p in slot.moves.indices) {
+        val id = slot.moves[p] ?: continue
+        if (p in slot.keep || id in c.ownMoves || !misplacedMove(id, shares[id] ?: 0.0, c.rain, slot.item)) continue
+        val old = data.movesById[id] ?: continue
+        fun with(m: Move) = out.copy(moves = out.moves.toMutableList().also { it[p] = m.id })
+        fun usable(m: Move) = m.id in learnset && m.id !in out.moves && !misplacedMove(m.id, shares[m.id] ?: 0.0, c.rain, slot.item)
+        fun alike(m: Move) = m.type == old.type && m.category == old.category
+        val used = shares.entries.sortedByDescending { it.value }.mapNotNull { data.movesById[it.key] }.filter(::usable)
+        val learned = learnset.mapNotNull(data.movesById::get).filter { usable(it) && alike(it) && it.power > 0 && it.id !in RECHARGE_MOVES && it.id !in AWKWARD_MOVES }
+            .sortedWith(compareBy({ -it.power * (it.accuracy ?: 100) }, { it.id }))
+        val order = used.filter { alike(it) && (shares[it.id] ?: 0.0) >= RARE_SHARE } + used + learned
+        val next = order.firstOrNull { m -> with(m).let { itemProblem(data, SetRead(data, it), it.item) == null } } ?: order.firstOrNull() ?: continue
+        out = with(next)
+    }
+    return out
+}
+
 /** Why [item] makes no sense on the set, or null. */
 private fun itemProblem(data: GameData, r: SetRead, item: String?): String? {
     if (item == null) return null
@@ -133,6 +180,8 @@ fun setProblems(data: GameData, slot: TeamSlot, plan: SpeedPlan? = null, bulkRol
 /**
  * What a repair may use: the team's speed [plan], the items teammates hold ([taken], Item Clause) and the items players run on the
  * species, most used first ([usual]). [keepItem]: the item is not the engine's to change (the user's own, or one locked in place). [bulkRole]: as in [setProblems].
+ * [moves]: the share of the species' sets each move is on; with it [misplacedMove]s are replaced ([rain]: the team's, [ownMoves]: the
+ * user's own moves, which stay). Null leaves every move alone: a foe's set, or the user's.
  */
 class SetContext(
     val plan: SpeedPlan? = null,
@@ -140,14 +189,22 @@ class SetContext(
     val usual: List<String> = emptyList(),
     val keepItem: Boolean = false,
     val bulkRole: Boolean = false,
+    val moves: Map<String, Double>? = null,
+    val rain: Boolean? = null,
+    val ownMoves: Set<String> = emptySet(),
 )
 
+/** Each move's share of sets, for [SetContext.moves]. */
+internal val SlotUsage?.moveShares: Map<String, Double> get() = this?.moves.orEmpty().associate { it.first.id to it.second }
+
 /**
- * [slot] with its [setProblems] fixed by the least change, or [slot] itself when it has none. Moves never change. Attack Stat Points
+ * [slot] with its [setProblems] fixed by the least change, or [slot] itself when it has none. Only a move out of place
+ * ([misplacedMove], with [SetContext.moves]) changes, and first. Attack Stat Points
  * no attack uses go to the stat its attacks do use, else to bulk; an attacker with none there takes them from its defences, then HP,
  * so its Speed benchmark stays (a Trick Room set gives up Speed first). The nature follows, and a min-Speed nature stays min-Speed.
  */
-fun repairSet(data: GameData, slot: TeamSlot, context: SetContext = SetContext()): TeamSlot {
+fun repairSet(data: GameData, proposed: TeamSlot, context: SetContext = SetContext()): TeamSlot {
+    val slot = repairedMoves(data, proposed, context)
     if (setProblems(data, slot, context.plan, context.bulkRole).isEmpty()) return slot
     val r = SetRead(data, slot)
     val sp = repairedSp(r, data.rules.maxSpPerStat, context.bulkRole)
@@ -223,14 +280,19 @@ internal fun noNewProblem(data: GameData, was: TeamSlot, next: TeamSlot): Boolea
     return now.isEmpty() || was.speciesId == next.speciesId && setProblems(data, was).containsAll(now)
 }
 
-/** Member [i] of [team] repaired with what the brain knows: teammates' items, the species' usage and, with [readPlan], the team's speed plan. */
-internal fun DefaultTeamBrain.sensible(team: List<TeamSlot>, i: Int, keepItem: Boolean = false, readPlan: Boolean = false): TeamSlot {
+/**
+ * Member [i] of [team] repaired with what the brain knows: teammates' items and rain, the species' usage and, with [readPlan], the team's
+ * speed plan. [ownMoves]: the user's own moves, which stay.
+ */
+internal fun DefaultTeamBrain.sensible(team: List<TeamSlot>, i: Int, keepItem: Boolean = false, readPlan: Boolean = false, ownMoves: Set<String> = emptySet()): TeamSlot {
     val slot = team[i]
     if (slot.speciesId == null) return slot
     val plan = if (readPlan) pickPlan(membersOf(team.filterIndexed { j, _ -> j != i })) else null
-    if (setProblems(data, slot, plan).isEmpty()) return slot
     val taken = team.filterIndexed { j, s -> j != i && s.speciesId != null }.mapNotNullTo(HashSet()) { it.item }
-    return repairSet(data, slot, SetContext(plan, taken, builds.usageOf(slot)?.items?.map { it.first.id }.orEmpty(), keepItem))
+    val usage = builds.usageOf(slot)
+    // Rain matters only to an Electro Shot user: member facts are read for no other set.
+    val rain = if (ELECTRO_SHOT in slot.moves) rainOf(membersOf(team)) else null
+    return repairSet(data, slot, SetContext(plan, taken, usage?.items?.map { it.first.id }.orEmpty(), keepItem, moves = usage.moveShares, rain = rain, ownMoves = ownMoves))
 }
 
 /** Every member of [team] in [which] repaired in turn, so two repairs never pick the same item. */

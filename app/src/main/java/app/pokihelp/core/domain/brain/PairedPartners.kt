@@ -90,7 +90,9 @@ fun usualSlot(brain: DefaultTeamBrain, speciesId: String, team: List<TeamSlot>, 
     val stones = brain.megaStones
     val ownStones = megas.mapNotNullTo(HashSet()) { it.megaItem }
     val item = usage.items.map { it.first.id }.firstOrNull { it !in held && (it !in stones || it in ownStones && !otherMega) }
-    return repairSet(data, TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, usage.items.map { it.first.id }))
+    val slot = TeamSlot(speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null })
+    val rain = rainOf((others + slot).mapNotNull { memberFacts(data, it) })
+    return repairSet(data, slot, SetContext(null, held, usage.items.map { it.first.id }, moves = usage.moveShares, rain = rain))
 }
 
 /**

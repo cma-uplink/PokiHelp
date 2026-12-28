@@ -158,12 +158,12 @@ class BestSix(private val brain: DefaultTeamBrain) {
 
         fun legal(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega }) &&
             (!capped || c.num in ownNums || team.count { it.num !in ownNums } < fillCap)
-        /** The team rules ([crowdedJobs]) hold for every pick, but a second Tailwind setter only costs ([ruleCost]); a small collection's own species go in whatever they do. */
+        /** The team rules ([crowdedJobs]) hold for every pick; from a collection a second Tailwind setter only costs ([ruleCost]), as it may have little else; a small collection's own species go in whatever they do. */
         val mustJobs = must.map { it.jobs }
         fixedMembers = must.map { it.m }
         var ruled = true
         fun crowds(team: List<Entry>, c: Entry): Int = if (!ruled || capped && c.num in ownNums) 0 else crowdedJobs(team.map { it.jobs } + c.jobs, mustJobs) and c.jobs
-        fun fits(team: List<Entry>, c: Entry) = legal(team, c) && crowds(team, c) and TAILWIND_JOB.inv() == 0
+        fun fits(team: List<Entry>, c: Entry) = legal(team, c) && crowds(team, c) and (if (options.ownedOnly) TAILWIND_JOB.inv() else -1) == 0
 
         // 4. Beam search
         var beams = listOf(must to total(must))
