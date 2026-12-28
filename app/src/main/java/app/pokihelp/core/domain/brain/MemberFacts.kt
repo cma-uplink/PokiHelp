@@ -68,7 +68,8 @@ class Member(
     /** The builds of [foeSets] for the shared duel cache; null with one set. */
     internal var setsKey: SetsKey? = null
         private set
-    /** One of several sets of a foe: its Focus Sash or resist Berry then works once in a duel, since that is what sets it apart. */
+    /** One of several sets of a foe: a Focus Sash or resist Berry on either side then works once in its duels,
+     * since "it loses to the Life Orb set" has to be true of a member that holds a Sash. */
     var itemOnce: Boolean = false
         internal set
     /** The weather that doubles its Speed (Swift Swim, Chlorophyll, Sand Rush, Slush Rush), or null. */

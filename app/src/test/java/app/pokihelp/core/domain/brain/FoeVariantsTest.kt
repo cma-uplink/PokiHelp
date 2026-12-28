@@ -154,6 +154,17 @@ class FoeVariantsTest {
         assertEquals("several hits get past a Sash", 1, bestDuelHit(data, multi, chomp[1].member, true)!!.uses)
     }
 
+    /** Sash Armarouge lives Life Orb Kingambit's Sucker Punch and KOs it back: never "not if it holds Life Orb". */
+    @Test fun myOwnSashCountsAgainstEverySet() {
+        val v = variants("kingambit", "chopleberry" to 0.6, "lifeorb" to 0.4)
+        val foe = v[0].member.also { it.foeSets = v }
+        val armarouge = usual("armarouge").copy(item = "focussash")
+        val sash = foeCells(data, memberFacts(data, armarouge)!!, foe, true)
+        val bare = foeCells(data, memberFacts(data, armarouge.copy(item = null))!!, foe, true)
+        assertEquals("without the Sash the Life Orb set wins", 0.0, bare[2], 0.0)
+        assertEquals("with it Armarouge does", 1.0, sash[2], 0.0)
+    }
+
     @Test fun theHelpersReadAWeightedCell() {
         assertTrue(beats(1.0) && beats(0.75) && !beats(0.74))
         assertTrue(loses(0.0) && loses(0.25) && !loses(0.26))

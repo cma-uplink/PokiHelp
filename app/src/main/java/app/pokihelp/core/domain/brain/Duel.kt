@@ -78,7 +78,7 @@ data class DuelResult(
 fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEED_TIE -> 0.5; Matchup.LOSES -> 0.0 }
 
 /**
- * Uses to KO [b] when its item works once ([Member.itemOnce]): a resist Berry halves the first hit only, a Focus Sash lives one single
+ * Uses to KO [b] when its item works once (either side is one of a foe's several sets, [Member.itemOnce]): a resist Berry halves the first hit only, a Focus Sash lives one single
  * hit from full HP. [uses] when neither applies. [full]: expected damage per use while the item holds.
  */
 private fun usesOnce(b: Member, d: MoveDamage, uses: Int, full: Double, power: Double, acc: Double): Int {
@@ -117,7 +117,7 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean, hampered
         val expected = mean * acc
         var uses = ceil(hp / expected).toInt()
         if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / expected).toInt()
-        if (b.itemOnce) uses = usesOnce(b, d, uses, expected, power, acc)
+        if (a.itemOnce || b.itemOnce) uses = usesOnce(b, d, uses, expected, power, acc)
         // Fake Out works on the first turn out only: it counts when one use is enough.
         if (move.id in FIRST_TURN_MOVES && uses > 1) continue
         val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, effectivePriority(move, a.ability, 100.0, Terrain.NONE), d.minPercent * power, d.maxPercent * power, acc,
