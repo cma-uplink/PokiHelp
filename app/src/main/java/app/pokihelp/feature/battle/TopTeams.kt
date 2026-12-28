@@ -19,7 +19,6 @@ import app.pokihelp.core.domain.brain.boardVerdict
 import app.pokihelp.core.domain.brain.matchNotes
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.threatSource
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.inWords
 
 /** Wave 2, item 2: your team against this many tournament teams. */
@@ -84,12 +83,12 @@ fun topMatchup(data: GameData, brain: TeamBrain, index: Int, top: TopTeam, mine:
     val plan = brain.bringFour(mine, top.team.slots, checkCancel)
     val v = boardVerdict(plan)
     val pick = plan.bring.size
-    fun theirName(j: Int) = top.team.slots.getOrNull(j)?.speciesId?.let { displayName(data, it) }
+    fun theirName(j: Int) = top.team.slots.getOrNull(j)?.takeIf { it.speciesId != null }?.let { nameOf(data, it) }
     val notes = planNotes(data, brain, mine, plan, top.team.slots)
     val unanswered = v.unanswered.mapNotNull(::theirName).takeIf { it.isNotEmpty() }?.let {
         Reason("top:none", "Nothing in your $pick beats ${inWords(it.take(3))}", 0.0, Tone.BAD)
     }
-    val losers = v.losers.mapNotNull { s -> mine.getOrNull(s)?.speciesId?.let { displayName(data, it) } }.takeIf { it.isNotEmpty() }?.let {
+    val losers = v.losers.mapNotNull { s -> mine.getOrNull(s)?.takeIf { it.speciesId != null }?.let { nameOf(data, it) } }.takeIf { it.isNotEmpty() }?.let {
         Reason("top:loses", "${inWords(it)} ${if (it.size == 1) "loses" else "lose"} to 3 or more of theirs", 0.0, Tone.WARN)
     }
     val thin = v.thin.mapNotNull(::theirName).takeIf { it.isNotEmpty() }?.let {

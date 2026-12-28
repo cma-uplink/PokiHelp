@@ -88,9 +88,7 @@ private fun withItem(data: GameData, top: TeamSlot, item: String, usual: List<St
 /** [top]'s sets by [usage] ([foeSets]) with their battle facts, the top set first; only [top] without usage. */
 fun foeVariants(data: GameData, top: TeamSlot, usage: SlotUsage?): List<FoeVariant> {
     val sets = if (usage == null) listOf(FoeSet(top, 1.0, 1.0)) else foeSets(data, top, usage.items.map { it.first.id to it.second }, usage.moves.map { it.first.id })
-    val members = sets.mapNotNull { s -> memberFacts(data, s.slot)?.let { FoeVariant(it, s.share, s.slot.item, s.usage) } }
-    if (members.size > 1) members.forEach { it.member.itemOnce = true }
-    return members
+    return sets.mapNotNull { s -> memberFacts(data, s.slot)?.let { FoeVariant(it, s.share, s.slot.item, s.usage) } }
 }
 
 /** The share-weighted mean of [cells], one per set of [variants]: how much of the foe's play a member beats. */

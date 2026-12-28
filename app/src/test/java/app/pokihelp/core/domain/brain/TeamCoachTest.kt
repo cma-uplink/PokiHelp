@@ -33,7 +33,7 @@ class TeamCoachTest {
         // Honest counts (coordinator 2026-12-27): a union count says "by at least one of", each member's own count is behind the ▾.
         assertTrue(p.winCondition, p.winCondition.startsWith("Under Trick Room from Farigiraf, ") && "by at least one of" in p.winCondition)
         assertFalse(p.winCondition, Regex("beat \\d+ of the top").containsMatchIn(p.winCondition))
-        assertTrue(p.winDetail.toString(), p.winDetail.any { it.startsWith("Under Trick Room: Meganium beats ") })
+        assertTrue(p.winDetail.toString(), p.winDetail.any { it.startsWith("Under Trick Room: Mega Meganium beats ") })
         // The details describe the recommended lead: Grimmsnarl's Fake Out only when Grimmsnarl leads beside Farigiraf.
         val grimmLeads = p.leads.first().slots.containsAll(listOf(2, 3))
         assertEquals(p.winDetail.toString(), grimmLeads, p.winDetail.any { "Grimmsnarl's Fake Out" in it })

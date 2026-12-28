@@ -11,6 +11,7 @@ import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.SpeedPlan
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.brain.answeredName
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.speedPlan
 import app.pokihelp.core.domain.displayName
@@ -63,7 +64,7 @@ fun speedFacts(ms: List<Member>): SpeedFacts {
 private fun threatNames(data: GameData, score: TeamScore, level: String): List<String> =
     score.parts.firstOrNull { it.part == Part.THREATS }?.reasons.orEmpty()
         .filter { it.key.startsWith("threat:") && it.key.endsWith(":$level") }
-        .map { displayName(data, it.key.removePrefix("threat:").substringBeforeLast(':')) }
+        .map { answeredName(it.text) ?: displayName(data, it.key.removePrefix("threat:").substringBeforeLast(':')) }
 
 /** [team]'s side, from [brain]'s score and checklist and the members' own Speed. */
 fun compareSide(data: GameData, brain: TeamBrain, team: Team, checkCancel: () -> Unit = {}): CompareSide {

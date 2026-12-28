@@ -500,7 +500,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val kept = types.filter { it in after }
         val old = team[i].moves[place]?.let(data.movesById::get)
         val replacedStab = old != null && r.isAttack(old) && r.stab(old)
-        return if (kept.isNotEmpty() && (replacedStab || kept.size == types.size)) "$head; ${name(i)} keeps its ${kept.joinToString(" and ")} STAB" else head
+        return if (kept.isNotEmpty() && (replacedStab || kept.size == types.size)) "$head; ${battleName(data, team[i])} keeps its ${kept.joinToString(" and ")} STAB" else head
     }
 
     fun itemWhy(item: String): String = when {
@@ -633,7 +633,7 @@ private fun teamCount(n: Int) = listOf("zero", "one", "two", "three", "four", "f
  */
 internal fun weakSpotWhy(b: DefaultTeamBrain, team: List<TeamSlot>, type: String): String {
     val t = ALL_TYPES.indexOf(type)
-    val named = team.mapNotNull { s -> b.member(s)?.let { displayName(b.data, s.speciesId!!) to it.takes[t] } }
+    val named = team.mapNotNull { s -> b.member(s)?.let { it.name to it.takes[t] } }
     val weak = named.filter { it.second > 1.0 }.map { it.first }
     val resist = named.filter { it.second < 1.0 }.map { it.first }
     val takers = ALL_TYPES.filter { b.mult(type, listOf(it)) < 1.0 }

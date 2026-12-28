@@ -144,7 +144,7 @@ private fun lostLine(b: DefaultTeamBrain, old: Member, new: Member, th: Member, 
     val d1 = duel(b.data, new, th, b.doubles)
     fun name(id: String) = b.data.movesById[id]?.name ?: id
     fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
-    val same = old.name == new.name
+    val same = old.id == new.id
     val head = "Loses: their ${th.name}"
     // A mirror match reads "OHKOs yours", not "their Gholdengo's Shadow Ball OHKOs Gholdengo".
     val newName = if (new.name == th.name) "yours" else new.name

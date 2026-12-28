@@ -136,7 +136,7 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
     val weak = big + small
     // One line for every weak spot; it opens the Defense view of the worst one.
     val open = openToLine(weak, filled)?.let { Attention(it, Routes.weakness(teamId, weak.first().type)) }
-    val threats = unanswered.map { Attention("No answer to ${it.name}", Routes.counters(it.id, teamId)) }
+    val threats = unanswered.map { Attention("No answer to ${displayName(it)}", Routes.counters(it.id, teamId)) }
     val lead = if (big.isNotEmpty()) listOfNotNull(open, threats.firstOrNull(), slots) else listOfNotNull(threats.firstOrNull(), slots, open)
     return (lead + threats.drop(1)).take(MAX_ATTENTION)
 }
