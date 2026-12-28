@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.47.1
+
+- Fit to team and Fit whole team now start from the Optimize vs meta set too, and never keep a set that scores the team lower than it: one judge for the best set everywhere.
+- Calc near-miss hints are clearer: "With a second Intimidate (−2 Atk)" when one is already applied, and Helping Hand names the KO it makes sure, such as "OHKO 16 of 16".
+- Check gaps' move fixes follow the same rules as Improve team: key moves stay, no second attack of a type a Pokémon already has, and only real answers with accuracy counted.
+- Step by step: "Not owned" shows only when you have marked Pokémon. Moves whose type an ability changes are named with it, such as "Hyper Voice (Water, Liquid Voice)".
+
 ## 0.47.0
 
 - Step by step: Build around a Pokémon has a Step by step mode beside Build team. Pick your main Pokémon or Mega, see the types its moves cover and which top foes they hit hard, then its weak spots and which top foes really carry those moves. Cover them with a partner that pulls the attack away (Follow Me, Rage Powder, Storm Drain, Lightning Rod; spread moves can't be redirected) or a switch-in that takes little from them and hits back. Then pick a speed mode setter or support, and fill the rest from what the team still lacks. Auto the rest finishes the team at any step.
