@@ -1,6 +1,5 @@
 package app.pokihelp.feature.teams.page
 
-import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -8,19 +7,16 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,31 +26,35 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.pokiColors
-import app.pokihelp.core.designsystem.selection
-import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.SelectedNotch
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Motion
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PickerDialog
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.SheetClearAction
 import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.SelectedNotch
+import app.pokihelp.core.designsystem.components.SheetClearAction
+import app.pokihelp.core.designsystem.components.hideKeyboardOnDrag
+import app.pokihelp.core.designsystem.pixelClickable
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.domain.normalizeForSearch
 
 /**
@@ -68,8 +68,8 @@ internal class PickerControls(
 
 /**
  * The frame of the team editor's pickers (html 137, 137b): search and Filters on one row, the Order row (hidden while the list is
- * scrolled), an optional clear action, then the list in [sections] under their headers. [top] shows first while the query is blank; [note] sits under a section's header.
- * [pinned] sits between the controls and the list and stays in view while the list scrolls (the list's top line is its divider).
+ * scrolled), an optional clear action, then the list in [sections] under their headers. [top] shows first while the query is blank; [note] sits at the end of a section's header line.
+ * [pinned] sits between the controls and the list and stays in view while the list scrolls.
  * [footer] ends the list: where its numbers come from, once per picker (A4/A8). [filters] sits under the search: one compact
  * filter row (the item picker's categories).
  */
@@ -124,7 +124,8 @@ internal fun <T> ColumnScope.PickerSheetBody(
     val reduced = rememberReducedMotion()
     val list = rememberLazyListState()
     val atTop by remember(list) { derivedStateOf { list.firstVisibleItemIndex == 0 } }
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val scrolled by remember(list) { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
+    Column(Modifier.padding(horizontal = 16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PixelSearchBar(controls.query, controls.onQuery, controls.hint, Modifier.weight(1f))
             controls.filters?.let { n -> PickerFiltersButton(n, controls.onFilters) }
@@ -136,7 +137,7 @@ internal fun <T> ColumnScope.PickerSheetBody(
                 atTop, enter = expandVertically(glide) + fadeIn(if (reduced) snap() else tween(Motion.glideMs)),
                 exit = shrinkVertically(glide) + fadeOut(if (reduced) snap() else tween(Motion.glideMs)),
             ) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Order", style = t.body, color = c.onSurfaceVariant)
                     Row(
                         Modifier.heightIn(min = 48.dp).pixelClickable(role = Role.Button, onClick = controls.onOrder).semantics { contentDescription = "Order by $order" },
@@ -152,12 +153,13 @@ internal fun <T> ColumnScope.PickerSheetBody(
     }
     Column(Modifier.padding(horizontal = 16.dp), content = pinned)
     // No fillMaxHeight: the card's own content decides how tall it is (up to its cap, then the list scrolls).
-    LazyColumn(Modifier.fillMaxWidth().hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-        item(key = "picker:line") { Box1dp(c.outline) }
+    // Once the list moves under what is pinned, a line says so.
+    val line = Modifier.drawWithContent { drawContent(); if (scrolled) drawRect(c.outline, size = Size(size.width, 1.dp.toPx())) }
+    LazyColumn(Modifier.fillMaxWidth().then(line).hideKeyboardOnDrag(), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         if (normalizeForSearch(controls.query).isEmpty()) item(key = "picker:top") { Column(content = top) }
         sections.forEach { (header, rows) ->
-            if (header != null && rows.isNotEmpty()) item(key = "header:$header") { Column { SectionLabel(header, Modifier.padding(top = 16.dp)); note(header) } }
-            items(rows, key = key) { row(it); PixelDivider() }
+            if (header != null && rows.isNotEmpty()) item(key = "header:$header") { SectionLabel(header, Modifier.padding(top = 12.dp), trailing = { note(header) }) }
+            itemsIndexed(rows, key = { _, it -> key(it) }) { i, it -> row(it); if (i < rows.lastIndex) PixelDivider() }
         }
         if (sections.all { it.second.isEmpty() }) item(key = "picker:empty") {
             Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -168,6 +170,3 @@ internal fun <T> ColumnScope.PickerSheetBody(
         item(key = "picker:footer") { Column(content = footer) }
     }
 }
-
-@Composable
-private fun Box1dp(color: androidx.compose.ui.graphics.Color) = androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(color))

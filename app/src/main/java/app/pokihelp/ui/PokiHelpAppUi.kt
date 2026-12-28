@@ -639,7 +639,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), so it takes the whole width; each pane caps its own.
-                modifier = if (detail || (opensBeside(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (detail || (usesWholeWidth(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,

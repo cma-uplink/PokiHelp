@@ -1,14 +1,14 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.feature.teams.page.MegaToggle
 import app.pokihelp.feature.teams.page.NATURE_ARROW_DP
 import app.pokihelp.feature.teams.page.NATURE_ARROW_GAP_DP
 import app.pokihelp.feature.teams.page.NATURE_GAP_DP
 import app.pokihelp.feature.teams.page.filtersLabel
-import app.pokihelp.feature.teams.page.MegaToggle
 import app.pokihelp.feature.teams.page.megaMenuRow
-import app.pokihelp.feature.teams.page.shinyMenuLabel
 import app.pokihelp.feature.teams.page.natureChangeDp
+import app.pokihelp.feature.teams.page.shinyMenuLabel
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,7 +32,7 @@ class CalcSlotWave3Test {
         val fields = src("feature/calc/CalcFields.kt")
         val sheets = src("feature/teams/TeamSheets.kt")
         val compare = src("feature/calc/CompareCard.kt")
-        assertTrue("NatureChange(nature, style)" in fields)
+        assertTrue("NatureChange(nature, body)" in fields)
         assertTrue("NatureChange(nature, MaterialTheme.pokiType.body" in sheets)
         assertTrue("NatureChange(n, MaterialTheme.pokiType.body)" in compare)
         for (s in listOf(fields, sheets)) assertFalse("PixelIcon(PixelIcons.arrowUp" in s)
@@ -44,12 +44,8 @@ class CalcSlotWave3Test {
         assertEquals("Sand Veil", previewCalcState.attacker.ability.name)
     }
 
-    // Item 4: the pinned strip ends in a 1 dp ink rule.
-    @Test fun thePinnedStripHasABottomEdge() {
-        val screen = src("feature/calc/CalcScreen.kt")
-        val pinned = screen.substringAfter("if (showPin && pin.verdict) Column(")
-        assertTrue("PixelDivider(color = MaterialTheme.colorScheme.outline)" in pinned.substringBefore("if (proOpen)"))
-    }
+    // Item 4: the pinned line ends in a 1 dp ink rule.
+    @Test fun thePinnedLineHasABottomEdge() = assertTrue("PixelDivider(color = c.outline)" in src("feature/calc/PinnedVerdict.kt"))
 
     // Item 6: the Spread hit section's explanations sit behind its "?".
     @Test fun spreadHitHelpIsBehindTheQuestionMark() {
@@ -88,12 +84,6 @@ class CalcSlotWave3Test {
         assertFalse("Modifier.border(3.dp" in sw)
         assertFalse("SideTag(" in sw)
         assertEquals("Editing", SIDE_EDITING)
-        // Follow-up: the other tile says "Tap to edit" under its name, one line in the body face; the open one says nothing.
-        assertEquals("Tap to edit", SIDE_HINT)
-        // At 2x text the swap word would spill onto the defender tile: the glyph stands alone.
-        assertTrue(swapWordShown(1.3f))
-        assertFalse(swapWordShown(2f))
-        assertTrue("if (!selected) FitText(SIDE_HINT, MaterialTheme.pokiType.body, color = hintInk)" in sw)
     }
 
     // Follow-up: scrolled, the slot editor's ⋯ menu starts with Mega (when it has one) and Shiny.

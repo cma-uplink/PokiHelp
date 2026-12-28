@@ -1,6 +1,7 @@
 package app.pokihelp.core.designsystem
 
 import java.io.File
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,7 +27,7 @@ class ValueOnGoldTest {
         // Wave 4: the pinned chosen block is the selection fill, so its share takes the teal that reads there; so do selected tiles.
         assertTrue("valueInk(onSelection)" in src("AbilityChooser.kt"))
         assertTrue("valueInk(onSelection = true)" in src("ItemPicker.kt"))
-        assertTrue("valueInk(onSelection = selected)" in src("NaturePicker.kt"))
-        assertTrue("valueInk(onSelection = true)" in src("NaturePicker.kt"))
+        // The nature picker's chosen row shows the stats, not a share, so its shares never stand on the selection fill.
+        assertFalse("onSelection = true" in src("NaturePicker.kt"))
     }
 }

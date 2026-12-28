@@ -126,7 +126,7 @@ fun sideToSlot(data: GameData, side: Side): TeamSlot {
 }
 
 /** The calc's attacker at full HP, healthy, with no boost or ability switch: a build, not a battle moment. */
-fun freshSide(side: Side): Side = side.copy(hpPercent = 100, status = Status.NONE, burned = false, boost = 0, abilityOn = false)
+fun freshSide(side: Side): Side = side.copy(hpPercent = 100, status = Status.NONE, burned = false, boost = 0, stages = emptyMap(), abilityOn = false)
 
 /**
  * The calc's attacker as a prep set: its build, with its whole set's moves rather than only the calc's one (the move the calc

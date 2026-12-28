@@ -119,7 +119,7 @@ class CalcPolishTest {
         assertEquals(formatRange(bare.minPercent, bare.maxPercent), noIntimidate.spread!![0].range)
         assertEquals(emptyList<SpreadLine>(), buildState(d, data).spread) // spread move, no partners picked yet
         assertNull(buildState(d.copy(field = d.field.copy(doubles = false), foe2 = foe2), data).spread)
-        val swapped = swapSides(d.copy(foe2 = foe2, ally = ally))
+        val swapped = swapSides(d.copy(foe2 = foe2, ally = ally), data)
         assertEquals(ally, swapped.foe2)
         assertEquals(foe2, swapped.ally)
     }

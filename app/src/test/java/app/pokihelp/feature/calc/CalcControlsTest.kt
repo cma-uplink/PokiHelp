@@ -1,29 +1,17 @@
 package app.pokihelp.feature.calc
 
-
-
 import app.pokihelp.RealData
-
 import app.pokihelp.core.data.Stats
-
+import app.pokihelp.core.designsystem.components.mergeHelp
 import app.pokihelp.core.domain.damage.DamageResult
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MoveDamage
-
 import app.pokihelp.core.domain.damage.Terrain
-
 import app.pokihelp.core.domain.damage.Weather
-
-import app.pokihelp.core.designsystem.components.mergeHelp
 import org.junit.Assert.assertEquals
-
 import org.junit.Assert.assertFalse
-
 import org.junit.Assert.assertTrue
-
 import org.junit.Test
-
-
 
 class CalcControlsTest {
 
@@ -67,8 +55,8 @@ class CalcControlsTest {
 
     @Test fun spreadLineDropsZerosAndEndsInTheStat() {
 
-        assertEquals("HP 2 · Atk 32 · Spe 32 → Atk 200", spreadLine(Stats(2, 32, 0, 0, 0, 32), "Atk 200"))
-        assertEquals("No SP → HP 155 · Def 100", spreadLine(Stats.ZERO, "HP 155 · Def 100"))
+        assertEquals("HP 2 · Atk 32 · Spe 32", spOnly(Stats(2, 32, 0, 0, 0, 32)))
+        assertEquals("No SP", spOnly(Stats.ZERO))
 
     }
 
@@ -130,21 +118,22 @@ class CalcControlsTest {
     @Test fun footnoteNamesWhatIsStillNotModelled() {
         val footnote = CALC_FOOTNOTE_LINES.joinToString(" ")
         assertFalse("special rules" in footnote.lowercase()) // the 23 special moves are supported now
-        // Abilities, items, HP, accuracy and weight are counted now; only stages and a few odd moves are left.
+        // Abilities, items, HP, accuracy and weight are counted now; stat stages too; only accuracy stages and a few odd moves are left.
         for (gone in listOf("full HP", "Intimidate", "Levitate", "Air Balloon", "weight")) assertFalse(gone, gone in footnote)
-        assertTrue("stat stages" in footnote)
+        assertFalse("stat stages" in footnote)
+        assertTrue("accuracy and evasion stages" in footnote)
         assertTrue("Counter" in footnote)
-        assertTrue("Choice Scarf" in SPEED_FOOTNOTE && "not Speed stages" in SPEED_FOOTNOTE)
+        assertTrue("Choice Scarf" in SPEED_FOOTNOTE && "Speed stages" in SPEED_FOOTNOTE)
     }
 
     @Test fun footnoteIsTheDamageTabsSecondHelpTopic() {
         assertEquals(FOOTNOTE_TITLE, CALC_FOOTNOTE_HELP.title)
-        assertEquals(CALC_FOOTNOTE_LINES, CALC_FOOTNOTE_HELP.lines)
+        assertEquals(CALC_FOOTNOTE_LINES + SPEED_FOOTNOTE, CALC_FOOTNOTE_HELP.lines)
         assertTrue(CALC_FOOTNOTE_HELP.example.isNotBlank())
         // Merged under the top bar's "?" after the tool's own topic (order 0): its title heads its lines, at the end.
         val merged = mergeHelp(listOf(helpFor(CalcTool.DAMAGE), CALC_FOOTNOTE_HELP))!!
         assertEquals(DAMAGE_HELP.title, merged.title)
-        assertEquals(listOf(FOOTNOTE_TITLE) + CALC_FOOTNOTE_LINES, merged.lines.takeLast(CALC_FOOTNOTE_LINES.size + 1))
+        assertEquals(listOf(FOOTNOTE_TITLE) + CALC_FOOTNOTE_LINES + SPEED_FOOTNOTE, merged.lines.takeLast(CALC_FOOTNOTE_LINES.size + 2))
     }
 
     @Test fun toolsAndReverseChoicesReadPlainly() {

@@ -1,31 +1,31 @@
 package app.pokihelp.feature.calc
 
+import androidx.lifecycle.viewModelScope
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
-import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcDamage
-import androidx.lifecycle.viewModelScope
+import app.pokihelp.feature.calc.calcAttackerFromSlot
+import app.pokihelp.releaseMain
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
-import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -326,7 +326,7 @@ class CalcViewModelTest {
     }
 
     @Test fun restoresTheSavedCalc() = runTest(dispatcher) {
-        val saved = swapSides(defaultInputs(data))
+        val saved = swapSides(defaultInputs(data), data)
         val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(encodeLastCalc(saved)), work = Dispatchers.Unconfined)
         runCurrent()
         assertEquals(saved, vm.state.value!!.inputs)
@@ -384,11 +384,11 @@ class CalcViewModelTest {
         assertNull(vm.state.value!!.inputs.attacker.hits)
     }
 
-    @Test fun presetsKeepTheFormat() = runTest(dispatcher) {
+    @Test fun clearingTheFieldKeepsTheFormat() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
-        vm.onPreset(FieldPreset.SUN)
-        vm.onPreset(FieldPreset.TRICK_ROOM)
+        vm.onField(vm.state.value!!.inputs.field.copy(weather = Weather.SUN))
+        vm.onTrickRoom(true)
         assertEquals(Weather.SUN, vm.state.value!!.inputs.field.weather)
         assertTrue(vm.state.value!!.inputs.trickRoom)
         vm.onClearField()
@@ -497,7 +497,7 @@ class CalcViewModelTest {
         runCurrent()
         assertNull(vm.clearFieldForUndo()) // nothing on the field: nothing to undo
         vm.onTailwind(true)
-        vm.onPreset(FieldPreset.RAIN)
+        vm.onField(vm.state.value!!.inputs.field.copy(weather = Weather.RAIN))
         val before = vm.clearFieldForUndo()!!
         assertFalse(vm.state.value!!.inputs.tailwind)
         vm.onSpecies(CalcSide.DEFENDER, "rotomwash")

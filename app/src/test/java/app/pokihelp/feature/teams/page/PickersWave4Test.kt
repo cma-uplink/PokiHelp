@@ -52,7 +52,7 @@ class PickersWave4Test {
     @Test fun theGridKeepsEveryGroupWhole() {
         val s = natureGridSections(listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL, Nature.IMPISH, Nature.BOLD))
         assertEquals(FOR_THIS_SLOT to listOf(Nature.JOLLY, Nature.ADAMANT, Nature.CAREFUL, Nature.IMPISH), s.first())
-        assertEquals(listOf(FOR_THIS_SLOT, "Attack", "Sp. Atk", "Speed", "Defense", "Sp. Def", "No change"), s.map { it.first })
+        assertEquals(listOf(FOR_THIS_SLOT, "Attack", "Sp. Atk", "Defense", "Sp. Def", "Speed", "Neutral"), s.map { it.first })
         assertTrue(s.drop(1).dropLast(1).all { it.second.size == 4 }) // each raised stat: four natures, two rows of two
         assertEquals(listOf(Nature.SERIOUS), s.last().second) // the four Champions lacks: one line under the grid
         assertEquals("Not in Champions: Hardy, Docile, Bashful, Quirky", GREYED_NATURES_LINE)

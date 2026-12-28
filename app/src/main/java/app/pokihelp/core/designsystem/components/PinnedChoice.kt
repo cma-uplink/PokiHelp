@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,10 +20,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -34,30 +41,55 @@ import kotlinx.coroutines.withTimeoutOrNull
 const val CHOSEN_EYEBROW = "Chosen"
 
 /**
- * A picker's current choice, pinned over its list (wave 4, pattern 1): the [CHOSEN_EYEBROW] eyebrow, then one block in the app's
- * selection look (ink fill, corner notch) with [leading] art, the choice in [content] (given the muted colour that reads on the
- * ink), and a bare × that calls [onClear] (TalkBack: [clearSpoken]). No × when [onClear] is null (nothing to clear: the neutral
- * default is already chosen). The block itself is not a button: the choice is already made. TalkBack reads it as [spoken].
+ * A picker's current choice (wave 4, pattern 1): the [CHOSEN_EYEBROW] eyebrow, then its [SelectedRow] with [leading] art, the choice
+ * in [content] (given the muted colour that reads on the ink), its number in [trailing], and a bare × that calls [onClear]
+ * (TalkBack: [clearSpoken]). No × when [onClear] is null.
  */
 @Composable
 fun PinnedChoice(
     spoken: String, modifier: Modifier = Modifier, onClear: (() -> Unit)? = null, clearSpoken: String = "Clear",
-    leading: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) = Column(modifier.fillMaxWidth()) {
     SectionLabel(CHOSEN_EYEBROW)
+    SelectedRow(spoken, onClear = onClear, clearSpoken = clearSpoken, leading = leading, trailing = trailing, content = content)
+}
+
+/** How far the chosen row's block reaches past the list on both sides, so its content lines up with the rows. */
+private val OUTSET = 8.dp
+
+/**
+ * The chosen row of a picker, in the app's selection look (ink fill, corner notch), 8dp wider than the list on both sides. It is a
+ * button only with [onClick] (a list where every row is one); TalkBack reads it as [spoken].
+ */
+@Composable
+fun SelectedRow(
+    spoken: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, onClear: (() -> Unit)? = null, clearSpoken: String = "Clear",
+    padding: PaddingValues = PaddingValues(start = OUTSET, top = 8.dp, end = 16.dp, bottom = 8.dp), minHeight: Dp = 0.dp,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
+) {
     val pick = MaterialTheme.selection
-    PixelSurface(Modifier.fillMaxWidth(), shape = PixelShapes.c4, color = pick.fill, contentColor = pick.content, shadow = 2.dp, role = null) {
+    val wide = modifier.layout { measurable, constraints ->
+        val out = OUTSET.roundToPx()
+        val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + 2 * out, maxWidth = constraints.maxWidth + 2 * out))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-out, 0) }
+    }
+    val read = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken; selected = true }
+    PixelSurface(
+        if (onClick != null) wide.then(read) else wide, shape = PixelShapes.c4, color = pick.fill, contentColor = pick.content, onClick = onClick,
+        role = if (onClick != null) Role.Button else null,
+    ) {
         SelectedNotch(pick.notch)
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 8.dp, end = if (onClear != null) 0.dp else 8.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            leading?.invoke()
-            Column(
-                Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = spoken },
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) { content(pick.content.copy(alpha = 0.8f)) }
-            if (onClear != null) PixelIconButton(PixelIcons.close, clearSpoken, onClear, boxed = false)
+        val gap = Arrangement.spacedBy(12.dp)
+        Row(Modifier.fillMaxWidth().heightIn(min = minHeight), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).then(if (onClick == null) read else Modifier.clearAndSetSemantics {}).padding(padding),
+                horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leading?.invoke()
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { content(pick.content.copy(alpha = 0.8f)) }
+                trailing?.invoke()
+            }
+            if (onClear != null) PixelIconButton(PixelIcons.close, clearSpoken, onClear, boxed = false, glyphSize = Dense.glyph)
         }
     }
 }
