@@ -276,9 +276,9 @@ internal fun ColumnScope.PokemonSheetContent(
         )
     }
     val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
-    val filled = used?.let { u -> remember(slot, u, others) { autofillFor(slot, u.first, others) } }
+    val filled = used?.let { u -> remember(slot, u, others) { autofillFor(slot, u.first, others).let { f -> if (data == null) f else soundMostUsed(data, slot, f, u.first, others, all = false) } } }
     // A full set gets "Reset to most used" in the menu; it does not show once the set is the most used one.
-    val reset = if (filled != null) null else used?.let { u -> remember(slot, u, others) { resetToMostUsed(slot, u.first, others) } }
+    val reset = if (filled != null) null else used?.let { u -> remember(slot, u, others) { resetToMostUsed(slot, u.first, others).let { r -> if (data == null) r else soundMostUsed(data, slot, r, u.first, others, all = true) } } }
     val fit = own && brain != null && data != null && fitTeamShown(state.team.slots, index)
     var fitting by remember(index) { mutableStateOf(false) }
     // Fit team's proposal while its preview is open (owner 2026-12-26): nothing changes until Apply changes.

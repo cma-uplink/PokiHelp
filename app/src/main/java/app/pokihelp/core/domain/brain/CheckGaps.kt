@@ -369,7 +369,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
     fun candidates(g: Gap): List<Option> {
         val out = ArrayList<Option>()
         fun allowed(i: Int) = g.slots == null || i in g.slots
-        fun ruleOk(i: Int, s: TeamSlot) = rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true
+        fun ruleOk(i: Int, s: TeamSlot) = noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true
         g.moveFits?.let { fits ->
             val moves = ArrayList<Pair<Option, Double>>()
             for (i in filled) {

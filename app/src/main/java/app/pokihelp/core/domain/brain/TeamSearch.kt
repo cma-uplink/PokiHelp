@@ -187,7 +187,8 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
                 if (megas >= maxMegas || f.stone in held) return null
                 f.stone
             } else u.items.map { it.first.id }.firstOrNull { it !in held && it !in stones && it in data.itemsById && it !in data.notInChampionsItems }
-            TeamSlot(f.speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null })
+            // Moves, item and spread are each the most used on their own: a mix that makes no sense together is repaired.
+            repairSet(data, TeamSlot(f.speciesId, ability, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }))
         }
         val m = member(slot) ?: return null
         if (m.isMega && megas >= maxMegas) return null
@@ -556,7 +557,7 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
                 if (k.fixed || f.usage == null) continue
                 val rest = team.filterIndexed { j, _ -> j != i }
                 val held = rest.mapNotNullTo(HashSet()) { it.slot.item }
-                val items = f.usage.items.map { it.first.id }.filter { it !in held && it != k.slot.item && it !in brain.megaStones && it in data.itemsById && it !in data.notInChampionsItems }.take(POLISH_ITEMS)
+                val items = f.usage.items.map { it.first.id }.filter { it !in held && it != k.slot.item && it !in brain.megaStones && it in data.itemsById && it !in data.notInChampionsItems && itemMakesSense(data, k.slot, it) }.take(POLISH_ITEMS)
                 val tries = ArrayList<List<Cand>>()
                 if (f.stone == null) for (item in items) {
                     val m = member(k.slot.copy(item = item)) ?: continue

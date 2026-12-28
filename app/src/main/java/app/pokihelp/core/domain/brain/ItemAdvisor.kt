@@ -33,9 +33,13 @@ class ItemAdvisor(
     /**
      * Every suggestible item for [bare] (its build without an item) among [others], unsorted. [otherMega]: another slot
      * holds a Mega Stone. [usage]: what players run on it; each of its items in the data and in Champions ranks above every
-     * rule item, with its share, and keeps the rule's reasons after its own.
+     * rule item, with its share, and keeps the rule's reasons after its own. An item that fights the set's moves ([itemMakesSense]: Choice
+     * Specs on physical attacks, Assault Vest over Protect) is never one, however many players run it on another set.
      */
-    fun values(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean, usage: SlotUsage? = null): List<ItemSuggestion> {
+    fun values(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean, usage: SlotUsage? = null): List<ItemSuggestion> =
+        ranked(bare, others, needs, otherMega, usage).filter { itemMakesSense(data, bare.slot, it.itemId) }
+
+    private fun ranked(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean, usage: SlotUsage?): List<ItemSuggestion> {
         val rules = ruleValues(bare, others, needs, otherMega)
         if (usage == null) return rules
         val ruleReasons = rules.groupBy({ it.itemId }, { it.reasons })

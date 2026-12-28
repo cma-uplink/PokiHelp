@@ -79,7 +79,9 @@ fun wholeFit(
         val next = b.score(team.toMutableList().also { it[i] = r.slot }).total
         val bench = r.slot.speciesId == team[i].speciesId && (r.slot.nature != team[i].nature || r.slot.sp != team[i].sp) &&
             benchmarks(b, r.slot.copy(nature = team[i].nature, sp = team[i].sp), r.slot, team.any { "trickroom" in it.moves }).isNotEmpty()
-        if (next > total + WHOLE_FIT_MIN || bench && next >= total - 1e-9) { team[i] = r.slot; total = next; changed++ }
+        // A set that makes no sense gives way to one that does, whatever the score says.
+        val mends = setProblems(b.data, team[i]).isNotEmpty() && setProblems(b.data, r.slot).isEmpty()
+        if (next > total + WHOLE_FIT_MIN || mends || bench && next >= total - 1e-9) { team[i] = r.slot; total = next; changed++ }
     }
     val before = b.score(start)
     val after = b.score(team)
@@ -168,7 +170,7 @@ private class FitSearch(
      */
     val metaSets: List<TeamSlot> by lazy {
         seeds.mapNotNull { s0 ->
-            val s = withKept(s0)
+            val s = sound(withKept(s0))
             when {
                 s.speciesId != now.speciesId -> null
                 megaStone != null -> s.copy(item = megaStone)
@@ -177,6 +179,9 @@ private class FitSearch(
             }
         }.distinct()
     }
+
+    /** [x] with its moves, nature, Stat Points and item made to agree ([repairSet]); a Mega Stone stays. */
+    fun sound(x: TeamSlot): TeamSlot = b.sensible(on(x), index, keepItem = megaStone != null)
 
     /** [now] with only its kept moves. */
     val keptOnly = now.copy(moves = now.moves.mapIndexed { i, m -> m.takeIf { i in now.keep } })
@@ -265,7 +270,7 @@ private class FitSearch(
         if (megaStone == null && (x.item == null || x.item in held || x.item in b.megaStones || BREAK_ITEM in rules.problems(x))) {
             x = x.copy(item = itemOptions(x).firstOrNull())
         }
-        return x
+        return sound(x)
     }
 
     /** Free items for [x], best first by the item advice: never one a teammate holds, never a Mega Stone, never one the set breaks. */
@@ -307,7 +312,7 @@ private class FitSearch(
         var topTeam = curTeam
         var topAim = curAim + FIT_MIN_GAIN
         for (o in options.distinct()) {
-            if (o == cur || !allowed.containsAll(rules.problems(o))) continue
+            if (o == cur || !allowed.containsAll(rules.problems(o)) || !noNewProblem(data, cur, o)) continue
             tick()
             val v = value(o)
             if (v < curTeam - 1e-9) continue
@@ -511,6 +516,7 @@ private class FitSearch(
         // The Optimize sets pass Fit's own move rules first ([keepJobs]: key moves, no less accurate attack of the same type…).
         val floor = if (now.moves.any { it != null }) metaSets.map(::keepJobs).distinct() else metaSets
         floor.map { it to value(it) }.maxByOrNull { it.second }?.let { (s, v) -> if (v > curValue + 1e-9) cur = s }
+        cur = sound(cur)
         val after = b.score(on(cur))
         // A slot the user built is compared with itself; a new one (no moves yet) with the most-used set, so only what differs is named.
         val base = if (now.moves.all { it == null }) mostUsed else null
