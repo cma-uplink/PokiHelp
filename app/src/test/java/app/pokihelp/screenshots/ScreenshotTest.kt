@@ -65,10 +65,13 @@ abstract class ScreenshotTest(val look: Look) {
     }
 
     /** Draws [content] in this test's look. */
-    fun show(content: @Composable () -> Unit) {
+    fun show(content: @Composable () -> Unit) = show(inspection = true, content)
+
+    /** As [show]; [inspection] false draws pictures as the app does (previews filter them), for made-up sprites. */
+    fun show(inspection: Boolean, content: @Composable () -> Unit) {
         compose.setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, look.fontScale), LocalInspectionMode provides true) {
+            CompositionLocalProvider(LocalDensity provides Density(density.density, look.fontScale), LocalInspectionMode provides inspection) {
                 PokiHelpTheme(darkTheme = look.dark) { Surface(Modifier.fillMaxSize()) { content() } }
             }
         }

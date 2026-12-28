@@ -3,6 +3,7 @@ package app.pokihelp.feature.dex
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,7 +49,11 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.SectionLabel
+import app.pokihelp.core.designsystem.components.ShinySprite
+import app.pokihelp.core.designsystem.components.ShinyToggleButton
+import app.pokihelp.core.designsystem.components.SlotPicture
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.shinyNote
 import app.pokihelp.core.designsystem.components.StatBar
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pokiColors
@@ -135,36 +141,50 @@ fun ProvidePokemonPeek(
     val file by usageFile.collectAsStateWithLifecycle()
     val card = remember(species, data, shown, file, doubles) { peekCard(species, data, shown, file?.label, doubles) }
     PokemonPeekSheet(
-        card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
+        data, card, onOpenPage = { peeking = null; onOpenPage(species.id) }, onDismiss = { peeking = null },
         onAddToTeam = newMemberSlot(data, species.id)?.let { { peeking = null; adding = species.id } },
         onCompare = onCompare?.let { go -> { peeking = null; go(species.id) } },
     )
 }
 
 /**
- * The peek card: sprite, types and rank; the six base stats as small bars with the total; the level-50 Speeds; a way to the page
+ * The peek card, with the shiny toggle before its Close; a tap on the picture opens it big ([SpriteViewer]) in the same colours.
+ * Its body: sprite, types and rank; the six base stats as small bars with the total; the level-50 Speeds; a way to the page
  * and (B8) "Add to team", which opens the team list. [onAddToTeam] is null for a Pokémon no team can hold.
  */
 @Composable
 internal fun PokemonPeekSheet(
-    card: PeekCard, onOpenPage: () -> Unit, onDismiss: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null,
-) = PixelBottomSheet(onDismiss, title = card.name) {
-    PeekBody(card, onOpenPage, onAddToTeam, onCompare)
+    data: GameData, card: PeekCard, onOpenPage: () -> Unit, onDismiss: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null,
+) {
+    var shiny by rememberSaveable(card.speciesId) { mutableStateOf(false) }
+    var viewing by rememberSaveable(card.speciesId) { mutableStateOf(false) }
+    PixelBottomSheet(onDismiss, title = card.name, titleAction = { ShinyToggleButton(shiny) { shiny = it } }) {
+        PeekBody(card, onOpenPage, onAddToTeam, onCompare, shiny) { viewing = true }
+    }
+    if (viewing) data.speciesById[card.speciesId]?.let { SpriteViewer(data, it, shiny) { viewing = false } }
 }
 
 @Composable
-internal fun PeekBody(card: PeekCard, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null) {
+internal fun PeekBody(
+    card: PeekCard, onOpenPage: () -> Unit, onAddToTeam: (() -> Unit)? = null, onCompare: (() -> Unit)? = null,
+    shiny: Boolean = false, onOpenPicture: () -> Unit = {},
+) {
+    var picture by remember(card.spriteId) { mutableStateOf(SlotPicture.Loading) }
     val t = MaterialTheme.pokiType
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(card.spriteId, card.types.firstOrNull() ?: "normal", Sprites.hero, contentDescription = null, peekable = false)
+            ShinySprite(
+                card.spriteId, card.types.firstOrNull() ?: "normal", Sprites.hero, shiny, card.name,
+                Modifier.clickable(onClickLabel = SEE_BIGGER, role = Role.Button, onClick = onOpenPicture), tapRetries = false,
+            ) { picture = it }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { card.types.forEach { TypeChip(it) } }
                 card.rank?.let { r ->
                     OneLineText(peekRankText(r), style = t.body.copy(fontWeight = FontWeight.SemiBold))
                     OneLineText(r.source, style = t.caption, color = muted)
                 }
+                shinyNote(shiny, picture)?.let { OneLineText(it, style = t.caption, color = muted) }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -213,6 +233,9 @@ private fun PeekButtons(name: String, onOpenPage: () -> Unit, onAddToTeam: (() -
         }
     }
 }
+
+/** What TalkBack says a tap on the peek card's picture does. */
+internal const val SEE_BIGGER = "See it bigger"
 
 /** Item 23: the peek card's Compare button. */
 internal const val PEEK_COMPARE = "Compare"
