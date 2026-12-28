@@ -206,9 +206,9 @@ class TeamScorer(
     private fun threatPart(ms: List<Member>, cells: List<DoubleArray>, answers: DoubleArray, max: Double, r: MutableList<Reason>?): Double {
         var sum = 0.0
         for (k in threats.indices) {
-            val beaten = cells.count { it.size > k && loses(it[k]) }
+            val beaten = beatenBy(k, cells)
             val level = answerLevel(answers[k])
-            val s = level * pressureFactor(beaten, ms.size)
+            val s = handled(k, cells, answers)
             sum += s * weights[k]
             if (r == null) continue
             val threat = threats[k]
@@ -226,6 +226,21 @@ class TeamScorer(
             }
         }
         return max * sum / weightSum
+    }
+
+    /** How many members threat [k] beats. */
+    private fun beatenBy(k: Int, cells: List<DoubleArray>): Int = cells.count { it.size > k && loses(it[k]) }
+
+    /** How far the team handles threat [k], 0..1: its answers times how few of the team it beats. */
+    private fun handled(k: Int, cells: List<DoubleArray>, answers: DoubleArray): Double =
+        answerLevel(answers[k]) * pressureFactor(beatenBy(k, cells), cells.size)
+
+    /** Per scored threat, the share of the Meta threats part it costs [ms]: 0 when it is fully answered ([worstMatchups] orders by it). */
+    fun threatTrouble(ms: List<Member>): DoubleArray {
+        val tr = ms.any { Role.TRICK_ROOM in it.roles }
+        val cells = ms.map { it.cellsOn(ms, tr, doubles) }
+        val answers = answers(ms)
+        return DoubleArray(threats.size) { k -> (1 - handled(k, cells, answers)) * weights[k] / weightSum }
     }
 
     /** Why some answers to threat [k] count half: a speed tie, or a win over only part of its sets. */
