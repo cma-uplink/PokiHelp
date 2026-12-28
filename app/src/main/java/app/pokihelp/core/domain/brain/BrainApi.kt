@@ -133,7 +133,10 @@ data class BestTeam(
     val note: String? = null,
     /** How to play it, when the user chose a role for the anchor ([BestSixOptions.anchorRole]): its lead or back holds the anchor. */
     val plan: GamePlan? = null,
-    /** Other teams from the search with clearly different cores (at most three members shared), best first. */
+    /** Which of the three teams this is, and its worst matchup among the top foes; [worst] is null when it answers them all. */
+    val kind: BestKind = BestKind.STRONGEST,
+    val worst: FoeMatchup? = null,
+    /** The other teams of the three ([BestKind]), at most two; any two share at most three members. */
     val alternatives: List<BestTeam> = emptyList(),
 )
 

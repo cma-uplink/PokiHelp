@@ -10,6 +10,7 @@ import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.AnchorRole
+import app.pokihelp.core.domain.brain.BestKind
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.BestTeam
@@ -226,6 +227,34 @@ class BestSixViewModelTest {
         slow.release.countDown()
         withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
         assertEquals(AnchorRole.SUPPORT, slow.options?.anchorRole)
+    }
+
+    @Test fun theChooserShowsOneOfTheThreeAndSavesTheOneOnScreen() = runBlocking {
+        val base = stub.bestSix(BestSixOptions())
+        fun as_(k: BestKind, n: Double) = base.copy(kind = k, slots = base.slots.mapIndexed { i, s -> if (i == 5) s.copy(item = "leftovers$n") else s }, score = base.score.copy(total = n))
+        val three = as_(BestKind.STRONGEST, 90.0).copy(alternatives = listOf(as_(BestKind.SAFEST, 88.0), as_(BestKind.DIFFERENT, 86.0)))
+        var next = 0
+        val store = TeamsStore(MemoryPrefsStore())
+        val brain = object : TeamBrain by stub { override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit) = three }
+        val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new${next++}" }).also { made += it }
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        fun shown() = (vm.state.value as BestSixState.Done).team
+        vm.save { }
+        withTimeout(5_000) { vm.savedId.first { it == "new0" } }
+        vm.showKind(BestKind.DIFFERENT)
+        assertEquals(BestKind.DIFFERENT, shown().kind)
+        assertEquals(listOf(BestKind.STRONGEST, BestKind.SAFEST), shown().alternatives.map { it.kind })
+        assertEquals("Different is not saved yet", null, vm.savedId.value)
+        vm.save { }
+        withTimeout(5_000) { vm.savedId.first { it == "new1" } }
+        assertEquals(three.alternatives[1].slots, store.teams.first().teams.first { it.id == "new1" }.slots)
+        // Going back finds the first one saved, not to be saved twice.
+        vm.showKind(BestKind.STRONGEST)
+        assertEquals("new0", vm.savedId.value)
+        assertEquals(90.0, shown().score.total, 0.0)
+        vm.showKind(BestKind.STRONGEST) // the one on screen: nothing to do
+        assertEquals("new0", vm.savedId.value)
     }
 
     @Test fun savedNameSaysBuiltAround() = runBlocking {

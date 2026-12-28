@@ -63,7 +63,7 @@ class SetSenseEnginesTest {
         for (s in team) if (s.sp.total > data.rules.maxSpTotal) found += "$engine: ${s.speciesId} has ${s.sp.total} Stat Points"
     }
 
-    /** Best 6 and Build around: the pool search's team, TeamSearch's teams and the shown one with its other cores. */
+    /** Best 6 and Build around: the pool search's team, TeamSearch's teams and the shown three. */
     @Test fun buildAround() {
         for (a in anchors) {
             val t = brain.bestSix(BestSixOptions(ownedOnly = false, anchor = a))

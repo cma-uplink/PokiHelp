@@ -152,6 +152,10 @@ private fun noPower(r: SetRead): Boolean = r.attacker && r.main != null && r.slo
 
 private fun fastForNothing(r: SetRead): Boolean = r.trickRoom && r.slot.sp.total > 0 && r.slot.nature.plus == Stat.SPE && r.slot.sp.spe == 0
 
+/** Speed Stat Points, or a Speed nature, beside the Iron Ball that is there to make it slow under its team's Trick Room. */
+private fun fastBall(r: SetRead, plan: SpeedPlan?): Boolean =
+    plan == SpeedPlan.TRICK_ROOM && r.slot.item == IRON_BALL && (r.slot.sp.spe > 0 || r.slot.nature.plus == Stat.SPE)
+
 /**
  * What makes [slot]'s set senseless, one line each; empty for a set that holds together. It reads the moves' categories (Body Press
  * uses Defense, Foul Play the foe's Attack, Photon Geyser the higher stat) against nature, Stat Points and item. With the team's
@@ -173,6 +177,7 @@ fun setProblems(data: GameData, slot: TeamSlot, plan: SpeedPlan? = null, bulkRol
         if (!bulkRole && noPower(r)) add("No Stat Points in ${statName(main!!)}, which its attacks use")
         itemProblem(data, r, slot.item)?.let(::add)
         if (fastForNothing(r)) add("${slot.nature.displayName} raises Speed with no Speed Stat Points on a Trick Room set")
+        if (fastBall(r, plan)) add("Speed raised beside an Iron Ball on a Trick Room team")
         if (slowInTailwind(r, plan)) add("${slot.nature.displayName} lowers Speed on a Tailwind attacker")
     }
 }
@@ -207,16 +212,17 @@ fun repairSet(data: GameData, proposed: TeamSlot, context: SetContext = SetConte
     val slot = repairedMoves(data, proposed, context)
     if (setProblems(data, slot, context.plan, context.bulkRole).isEmpty()) return slot
     val r = SetRead(data, slot)
-    val sp = repairedSp(r, data.rules.maxSpPerStat, context.bulkRole)
+    val sp = repairedSp(r, data.rules.maxSpPerStat, context.bulkRole, fastBall(r, context.plan))
     val fixed = slot.copy(sp = sp, nature = repairedNature(r, sp, context.plan, context.bulkRole))
     if (context.keepItem || itemProblem(data, r, slot.item) == null) return fixed
     return fixed.copy(item = repairedItem(data, r, context))
 }
 
-private fun repairedSp(r: SetRead, per: Int, bulkRole: Boolean): Stats {
+private fun repairedSp(r: SetRead, per: Int, bulkRole: Boolean, ball: Boolean): Stats {
     val v = Stat.entries.associateWithTo(LinkedHashMap()) { r.slot.sp[it] }
     var spare = 0
     for (st in listOf(Stat.ATK, Stat.SPA)) if (r.use(st) == 0.0) { spare += v.getValue(st); v[st] = 0 }
+    if (ball) { spare += v.getValue(Stat.SPE); v[Stat.SPE] = 0 }
     fun give(st: Stat) { val d = minOf(spare, per - v.getValue(st)); v[st] = v.getValue(st) + d; spare -= d }
     val main = r.main
     val bigger = if (v.getValue(Stat.DEF) >= v.getValue(Stat.SPD)) Stat.DEF else Stat.SPD
@@ -234,7 +240,7 @@ private fun repairedSp(r: SetRead, per: Int, bulkRole: Boolean): Stats {
         give(main)
     }
     for (st in listOf(Stat.HP, bigger, smaller)) give(st)
-    if (!r.trickRoom && r.slot.nature.minus != Stat.SPE) give(Stat.SPE)
+    if (!ball && !r.trickRoom && r.slot.nature.minus != Stat.SPE) give(Stat.SPE)
     return Stats(v.getValue(Stat.HP), v.getValue(Stat.ATK), v.getValue(Stat.DEF), v.getValue(Stat.SPA), v.getValue(Stat.SPD), v.getValue(Stat.SPE))
 }
 
@@ -242,9 +248,10 @@ private fun repairedNature(r: SetRead, sp: Stats, plan: SpeedPlan?, bulkRole: Bo
     val now = r.slot.nature
     val main = r.main
     val attackStats = listOf(Stat.ATK, Stat.SPA)
-    val badPlus = now.plus in attackStats && r.use(now.plus!!) == 0.0 || fastForNothing(r) || !bulkRole && noPower(r) && now.plus != Stat.SPE && now.plus != main
+    val ball = fastBall(r, plan)
+    val badPlus = now.plus in attackStats && r.use(now.plus!!) == 0.0 || fastForNothing(r) || ball && now.plus == Stat.SPE || !bulkRole && noPower(r) && now.plus != Stat.SPE && now.plus != main
     val badMinus = r.lowersUse(now) || slowInTailwind(r, plan)
-    val slow = now.minus == Stat.SPE && !slowInTailwind(r, plan) || fastForNothing(r)
+    val slow = now.minus == Stat.SPE && !slowInTailwind(r, plan) || fastForNothing(r) || ball
     if (!badPlus && !badMinus && (now.minus == Stat.SPE) == slow) return now
     val bulk = if (sp.def >= sp.spd) Stat.DEF else Stat.SPD
     // A nature that raises one attacking stat and lowers the one the set hits with is turned round.

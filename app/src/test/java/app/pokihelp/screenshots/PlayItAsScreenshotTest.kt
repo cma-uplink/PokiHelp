@@ -3,6 +3,8 @@ package app.pokihelp.screenshots
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
@@ -18,7 +20,7 @@ import org.junit.Test
 /** "Play it as" on Build around: the anchor, the four roles, a role that does not suit it, and the lead and back a role gives. */
 class PlayItAsScreenshotTest(look: Look) : ScreenshotTest(look) {
     @Test fun row() = snap("play_it_as") {
-        Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             AnchorCard(data, "kingambit") {}
             PlayItAsRow(AnchorRole.SWEEP, null) {}
             PlayItAsRow(AnchorRole.SUPPORT, "Kingambit has no support moves") {}
