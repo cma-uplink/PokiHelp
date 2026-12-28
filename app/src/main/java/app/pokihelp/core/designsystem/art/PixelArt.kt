@@ -16,7 +16,9 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.pow
 
 /** Grid-of-characters to whole-pixel ImageVector DSL. '.' is transparent. */
 object PixelArt {
@@ -98,6 +100,10 @@ object PixelArt {
 
     internal fun shape(w: Int, h: Int, f: (Int, Int) -> Boolean): List<String> =
         List(h) { y -> String(CharArray(w) { x -> if (f(x, y)) '#' else '.' }) }
+
+    /** A four-point twinkle around ([centre], [centre]), its points [centre] px long: full enough in the body to be drawn as an outline too. */
+    internal fun twinkle(centre: Double): (Int, Int) -> Boolean =
+        { x, y -> (abs(x - centre) / (centre + 0.5)).pow(0.72) + (abs(y - centre) / (centre + 0.5)).pow(0.72) <= 1.0 }
 
     internal fun outlineShape(w: Int, h: Int, f: (Int, Int) -> Boolean): List<String> =
         shape(w, h) { x, y ->

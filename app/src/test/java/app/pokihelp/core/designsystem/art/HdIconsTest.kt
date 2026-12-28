@@ -86,9 +86,9 @@ class HdIconsTest {
     }
 
     @Test fun statusGlyphsAreHd() {
-        listOf("star", "physical", "special", "status", "sparkle", "bolt", "flame").forEach(::checkUtility)
-        listOf("star", "physical", "special", "sparkle").forEach(::assertMirrored)
-        listOf("physical", "special", "status", "sparkle").forEach(::assertFlippedY)
+        listOf("star", "physical", "special", "status", "sparkle", "twinkle", "twinkleFilled", "bolt", "flame").forEach(::checkUtility)
+        listOf("star", "physical", "special", "sparkle", "twinkle", "twinkleFilled").forEach(::assertMirrored)
+        listOf("physical", "special", "status", "sparkle", "twinkle", "twinkleFilled").forEach(::assertFlippedY)
     }
 
     @Test fun objectGlyphsAreHd() {

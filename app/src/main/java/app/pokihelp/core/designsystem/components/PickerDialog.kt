@@ -104,6 +104,7 @@ fun PickerDialog(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    titleLines: Int = 1, // more for a card named by its content (a long form name), which must read in full
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!rememberPickerShown()) return
@@ -124,7 +125,7 @@ fun PickerDialog(
             }
         }
         CompositionLocalProvider(LocalDensity provides density) {
-            PickerDialogLayout(title, pop::close, modifier, pop::progress, actions = actions, content = content)
+            PickerDialogLayout(title, pop::close, modifier, pop::progress, actions = actions, titleLines = titleLines, content = content)
         }
     }
 }
@@ -141,6 +142,7 @@ fun PickerDialogLayout(
     progress: () -> Float = { 1f },
     insets: WindowInsets = WindowInsets.safeDrawing,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    titleLines: Int = 1,
     content: @Composable ColumnScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val c = MaterialTheme.colorScheme
@@ -165,18 +167,18 @@ fun PickerDialogLayout(
                 .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } }
                 .semantics { paneTitle = title },
         ) {
-            PickerDialogHeader(title, onClose, actions)
+            PickerDialogHeader(title, onClose, actions, titleLines)
             content()
         }
     }
 }
 
-/** The card's header: the title in the `title` style (one line), the [actions], and the bare close × in the ink. 48 dp tall. */
+/** The card's header: the title in the `title` style ([titleLines] at most), the [actions], and the bare close × in the ink. 48 dp tall. */
 @Composable
-private fun PickerDialogHeader(title: String, onClose: () -> Unit, actions: (@Composable RowScope.() -> Unit)?) = Row(
+private fun PickerDialogHeader(title: String, onClose: () -> Unit, actions: (@Composable RowScope.() -> Unit)?, titleLines: Int) = Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
     actions?.invoke(this)
     PixelIconButton(PixelIcons.close, "Close", onClick = onClose, boxed = false)
 }

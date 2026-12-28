@@ -116,6 +116,8 @@ fun SpriteSlot(
     bobUp: (() -> Boolean)? = null,
     uncropped: Boolean = false, // the sprite viewer: at large sizes the ground margin would cut rows off the sprite
     peekable: Boolean = true, // false where a long press already means something (a drag, a long-click action)
+    tapRetries: Boolean = true, // false where a tap means something else: no retry gesture and no retry glyph
+    onPicture: ((SlotPicture) -> Unit)? = null, // told what became of the picture asked for
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
     // A long press opens the peek card (LocalSpritePeek); a tap stays the parent's.
@@ -146,7 +148,9 @@ fun SpriteSlot(
     val url = id?.let { Sprites.gen5(it, shiny) }
     var useHome by remember(url, attempt) { mutableStateOf(url != null && Sprites.isGen5Missing(url)) }
     var homeFailed by remember(url, attempt) { mutableStateOf(id != null && !Sprites.hasHome(id)) }
-    val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
+    // The viewer has no crop, so its picture takes nearly the whole tile: a whole step or two larger than on the ground line.
+    val box = size * (if (uncropped) 0.96f else 0.8f)
+    val boxPx = with(LocalDensity.current) { box.roundToPx() }
     val scale = Sprites.pixelScale(Sprites.GEN5_PX, boxPx)
     // The base sprite failed live on every source it tries: the crystal drawn in code replaces today's fallback (spec J §3).
     val own = remember(spriteId) { spriteId?.let(OwnSprites::forId) }
@@ -155,7 +159,13 @@ fun SpriteSlot(
     val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
     // A9: nothing left to try (a network failure waiting for a retry, or both the pixel sprite and the HOME render failed).
     val dead = spriteId != null && !crystal && spriteFailed(passing, gen5Failed = useHome, homeFailed = homeFailed)
-    val retry = if (!dead) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { attempt++ } }
+    var shown by remember(ownUrl, attempt) { mutableStateOf(false) }
+    if (onPicture != null) {
+        val picture = if (shown) SlotPicture.Shown else if (!dead && !crystal) SlotPicture.Loading else if (passing) SlotPicture.Offline else SlotPicture.Missing
+        val tell by rememberUpdatedState(onPicture)
+        LaunchedEffect(picture) { tell(picture) }
+    }
+    val retry = if (!dead || !tapRetries) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { attempt++ } }
         .semantics { customActions = listOf(CustomAccessibilityAction(RETRY_PICTURE) { attempt++; true }) }
     Box(
         modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }.then(peekModifier).then(retry)
@@ -175,27 +185,32 @@ fun SpriteSlot(
         }
         val ground = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
         // The shadow is drawn outside the layer, so it stays on the ground while the sprite lifts.
-        val living = if (uncropped) Modifier.requiredSize(size * 0.8f) else if (bobUp == null) Modifier else Modifier
+        val living = if (uncropped) Modifier.requiredSize(box) else if (bobUp == null) Modifier else Modifier
             .drawBehind { groundShadow(ground, bobUp()) }
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
         // An ani still has no margin left to crop, so it may stand up into the tile's own margin (the tile still clips it).
         val clip = if (stage == STAGE_ANI) Modifier else Modifier.clip(RectangleShape)
-        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).then(clip), contentAlignment = Alignment.BottomCenter) {
+        Box(
+            // The viewer's picture stands just clear of the tile's lower edge; elsewhere the ground margin is cropped off.
+            (if (uncropped) Modifier.padding(bottom = size * 0.02f).size(box) else Modifier.size(box).padding(bottom = size * 0.1f))
+                .then(living).then(clip),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
             if (spriteId == null || id == null || url == null) { quiet(); return@Box }
             if (stage == STAGE_ANI && aniUrl != null) {
-                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, loading = silhouette, onError = { failed(aniUrl, it); stage = if (base != null) STAGE_BASE else STAGE_OWN }) }
+                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, loading = silhouette, onLoaded = { shown = true }, onError = { failed(aniUrl, it); stage = if (base != null) STAGE_BASE else STAGE_OWN }) }
                 return@Box
             }
             val homeUrl = Sprites.home(id, shiny)
             val smooth: @Composable () -> Unit = {
                 SpriteLayers(
-                    homeUrl, Modifier.size(size * 0.8f), ContentScale.Fit, FilterQuality.Low, shadow,
+                    homeUrl, Modifier.size(box), ContentScale.Fit, FilterQuality.Low, shadow,
                     dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() }, castShadow = bobUp == null,
-                    onLoaded = {}, onError = { failed(homeUrl, it); if (stage == STAGE_OWN && base != null) ownFailed() else homeFailed = true }, loadingContent = { silhouette() },
+                    onLoaded = { shown = true }, onError = { failed(homeUrl, it); if (stage == STAGE_OWN && base != null) ownFailed() else homeFailed = true }, loadingContent = { silhouette() },
                 )
             }
             var loaded by remember(url, attempt) { mutableStateOf(false) }
-            if (crystal && own != null) { PixelImage(own, size * 0.8f, null); return@Box }
+            if (crystal && own != null) { PixelImage(own, box, null); return@Box }
             // Smooth style, tiles too small to crop safely, or no gen5 art (e.g. new Champions forms) -> HOME render;
             // a failed HOME (offline, not saved) tries the gen5 picture, which loads from disk once saved.
             // Keyed by picture, so a slot moving from a Mega's 404 to its base form never reuses the old request's state.
@@ -204,8 +219,8 @@ fun SpriteSlot(
             key(url, source, attempt) { if (source == SlotSource.Home) { if (Sprites.hasHome(id)) smooth() else silhouette() } else if (scale == 0) {
                 // Too small for whole pixels, and no HOME render to show (offline, or Showdown has none): the pixel sprite, fitted smoothly.
                 SpriteLayers(
-                    url, Modifier.size(size * 0.8f), ContentScale.Fit, FilterQuality.Low, shadow, dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() },
-                    castShadow = bobUp == null, onLoaded = {}, onError = gen5Failed, loadingContent = { silhouette() },
+                    url, Modifier.size(box), ContentScale.Fit, FilterQuality.Low, shadow, dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() },
+                    castShadow = bobUp == null, onLoaded = { shown = true }, onError = gen5Failed, loadingContent = { silhouette() },
                 )
             } else {
                 if (!loaded) silhouette() // outside the requiredSize image so it keeps its own size
@@ -213,14 +228,14 @@ fun SpriteSlot(
                 // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
                 SpriteLayers(
                     url, Modifier.requiredSize(drawDp), ContentScale.FillBounds, FilterQuality.None, shadow,
-                    dxPx = (2 * scale).toFloat(), castShadow = bobUp == null, onLoaded = { loaded = true }, loadingContent = {},
+                    dxPx = (2 * scale).toFloat(), castShadow = bobUp == null, onLoaded = { loaded = true; shown = true }, loadingContent = {},
                     onError = gen5Failed,
                 )
             } }
         }
         if (stage == STAGE_BASE && !crystal && spriteId != null) MegaBadge(spriteId, size * 0.3f, Modifier.align(Alignment.BottomEnd).padding(size * 0.04f))
         // The retry glyph sits in the top corner, only where the slot is big enough to keep the silhouette clear.
-        if (dead && size >= RETRY_GLYPH_MIN_SLOT) PixelIcon(
+        if (dead && tapRetries && size >= RETRY_GLYPH_MIN_SLOT) PixelIcon(
             PixelIcons.refresh, null, Modifier.align(Alignment.TopEnd).padding(size * 0.06f), size = retryGlyphSize(size),
         )
     }
@@ -271,7 +286,7 @@ internal fun showCrystal(stage: Int, gen5Failed: Boolean, homeFailed: Boolean): 
  * opaque area and stood on the slot's ground line at [aniScale], so it matches the gen5 sprites around it.
  */
 @Composable
-private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
+private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
     val context = LocalPlatformContext.current
     // The same AsyncImage path as the gen5 sprites (network, disk cache, saved files), at the original size; a software
     // bitmap, because the opaque area is read from its pixels.
@@ -290,7 +305,7 @@ private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onEr
             AsyncImage(
                 model = request, contentDescription = null, modifier = Modifier.size(box).graphicsLayer { alpha = 0f },
                 onState = {
-                    if (it is AsyncImagePainter.State.Success) loaded = it.result.image
+                    if (it is AsyncImagePainter.State.Success) { loaded = it.result.image; onLoaded() }
                     if (it is AsyncImagePainter.State.Error) onError(it)
                 },
             )
