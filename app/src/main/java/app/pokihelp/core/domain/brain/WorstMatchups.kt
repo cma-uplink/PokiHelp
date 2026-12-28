@@ -25,14 +25,40 @@ internal fun handledShare(answers: Double, beaten: Int, n: Int): Double = answer
  * ([TeamScorer.threatTrouble]), so the first foe is the one that part takes the most points for. Empty for an empty team.
  */
 fun worstMatchups(brain: DefaultTeamBrain, slots: List<TeamSlot>): List<FoeMatchup> {
-    val ms = brain.membersOf(slots)
-    if (ms.isEmpty()) return emptyList()
-    val trickRoom = ms.any { Role.TRICK_ROOM in it.roles }
-    val cells = ms.map { it.cellsOn(ms, trickRoom, brain.doubles) }
-    val trouble = brain.scorer.threatTrouble(ms)
-    return brain.threats.mapIndexed { k, foe ->
-        FoeMatchup(foe, k + 1, ms.filterIndexed { i, _ -> beats(cells[i][k]) }, ms.filterIndexed { i, _ -> loses(cells[i][k]) }, trouble[k])
-    }.sortedWith(compareBy({ -it.trouble }, { it.rank }))
+    return TeamMatchups(brain, slots).all
+}
+
+/** [slots] against [brain]'s top foes: [worstMatchups] and the cells under it, which the Threats tab shows too, so the two always agree. */
+class TeamMatchups(private val brain: DefaultTeamBrain, slots: List<TeamSlot>) {
+    private val ms = brain.membersOf(slots)
+    private val trickRoom = ms.any { Role.TRICK_ROOM in it.roles }
+    private val cells = ms.map { it.cellsOn(ms, trickRoom, brain.doubles) }
+
+    /** Worst first. */
+    val all: List<FoeMatchup> = if (ms.isEmpty()) emptyList() else {
+        val trouble = brain.scorer.threatTrouble(ms)
+        brain.threats.mapIndexed { k, foe ->
+            FoeMatchup(foe, k + 1, ms.filterIndexed { i, _ -> beats(cells[i][k]) }, ms.filterIndexed { i, _ -> loses(cells[i][k]) }, trouble[k])
+        }.sortedWith(compareBy({ -it.trouble }, { it.rank }))
+    }
+    private val byForm = all.associateBy { it.foe.form.id }
+
+    /** The matchup with the foe whose battle form is [formId], null when it is not one of the top foes. */
+    fun of(formId: String): FoeMatchup? = byForm[formId]
+
+    /** How the member with the set [slot] does against [m]; null for a set that is not on the team. */
+    fun cell(slot: TeamSlot, m: FoeMatchup): Double? = ms.indexOfFirst { it.slot == slot }.takeIf { it >= 0 }?.let { cells[it][m.rank - 1] }
+
+    /** The team sets Trick Room and the member with the set [slot] is slow, so its duels are read under it. */
+    fun underTrickRoom(slot: TeamSlot): Boolean = trickRoom && ms.any { it.slot == slot && it.slow }
+
+    /** "Beats 78% of its sets · Loses to Choice Scarf (22% of sets)" for the member with the set [slot], or null when all go one way. */
+    fun setsLine(slot: TeamSlot, m: FoeMatchup): String? {
+        val me = ms.firstOrNull { it.slot == slot } ?: return null
+        if (m.foe.foeSets.size < 2) return null
+        val weather = me.speedWeather.takeIf { teamSetsSpeedWeather(me, ms) }
+        return setsLine(brain.data, setValues(brain.data, me, m.foe, brain.doubles, trickRoom && me.slow, weather), m.foe.foeSets.map { it.asSet })
+    }
 }
 
 /**
@@ -45,6 +71,9 @@ data class MatchupFix(val change: Change, val fixes: String, val costs: String?,
     val line: String get() = if (change.kind == ChangeKind.SWAP) "${change.from} → ${change.to}" else "${change.who}: ${change.to} over ${change.from}"
 }
 
+/** A fix may look this long; the sheet then offers to keep looking, and the search carries on where it stopped. */
+const val FIX_BUDGET_MS = 8000L
+
 /**
  * One fix for [m]: the change of a member's own move, item, ability or nature that lets it beat the foe, else a swap that does; the best
  * team score first, and never one that lowers it. Null when nothing helps. It keeps Improve team's rules ([ImproveRules]: the Mega, the
@@ -55,60 +84,66 @@ data class MatchupFix(val change: Change, val fixes: String, val costs: String?,
 fun fixFor(
     brain: DefaultTeamBrain, slots: List<TeamSlot>, m: FoeMatchup, checkCancel: () -> Unit = {},
     locked: Set<Int> = emptySet(), anchor: String? = null, onTimeOut: () -> Unit = {},
-): MatchupFix? {
-    val data = brain.data
-    val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
-    val k = brain.threats.indexOfFirst { it.slot == m.foe.slot }.takeIf { it >= 0 } ?: return null
-    val foe = brain.threats[k]
-    val before = brain.membersOf(team)
-    if (before.isEmpty()) return null
-    val rules = ImproveRules(data, team, brain::member)
-    val crowded = crowdedJobs(before.map(::limitedJobs))
+): MatchupFix? = FixSearch(brain, slots, anchor).fix(m, checkCancel, locked, FIX_BUDGET_MS, onTimeOut)
 
-    /** How the changed member [i] beats the foe, or null when it doesn't, or did before, or for no reason that can be named. */
-    fun win(i: Int, next: TeamSlot): String? {
-        val after = team.toMutableList().also { it[i] = next }
-        val ms = brain.membersOf(after)
-        val tr = ms.any { Role.TRICK_ROOM in it.roles }
-        val inc = brain.member(next) ?: return null
-        if (!beats(inc.cellsOn(ms, tr, brain.doubles)[k])) return null
-        val was = brain.member(team[i])
-        if (was != null && beats(was.cellsOn(before, before.any { Role.TRICK_ROOM in it.roles }, brain.doubles)[k])) return null
-        // Three hits each and the faster one wins is a race, not an answer: a partner's hit turns it. Three with no KO back holds.
-        val d = duel(data, inc, foe, brain.doubles)
-        if ((d.mine?.uses ?: return null) > ANSWER_HITS && d.theirs?.uses != null) return null
-        return beatsLine(brain, inc, foe, tr)?.removePrefix("Beats their ")
-    }
-    fun ok(i: Int, next: TeamSlot): Boolean {
-        val after = team.toMutableList().also { it[i] = next }
-        if (!rules.allowed(after) || !fitsPlan(data, after, i, team)) return false
-        val inc = brain.member(next) ?: return false
-        if (next.speciesId != team[i].speciesId && crowdedJobs(before.filter { it.slot != team[i] }.map(::limitedJobs) + limitedJobs(inc)) and crowded.inv() != 0) return false
-        return win(i, next) != null
-    }
-    val search = GapSearch(brain, team, anchor)
-    for (f in search.fixesFor(k, locked, checkCancel, ::ok) ?: run { onTimeOut(); return null }) {
-        val c = f.change
-        val next = applyChanges(team, listOf(c))
-        val out = team[c.slot]
-        // The Mega, the only speed setter's job and the only priority blocker go only for a clear gain, as in Improve team.
-        val swap = next[c.slot].speciesId != out.speciesId
-        val dear = swap && (c.slot == rules.megaAt || keptJobNote(team, c.slot, next[c.slot], brain::member) != null || next[c.slot].speciesId?.let(brain::useLine) == null) ||
-            guardLossNote(team, c.slot, next[c.slot], brain::member) != null
-        if (dear && f.gain < MEGA_TRADE_MIN) continue
-        val facts = matchupFacts(brain, team, next, c.slot)
-        // Losing a more used foe to beat this one is a trade, not a fix, unless the team clearly gains.
-        if (facts.outweighed && f.gain < CHANGE_MIN) continue
-        if (groundedBallPlan(brain, team, next, c.slot) == NO_PLAN) continue
-        val lost = when {
-            swap || f.kind == FixKind.MOVE && out.moves.any { it != null && it !in next[c.slot].moves } || f.kind == FixKind.ITEM && out.item != null || f.kind == FixKind.ABILITY -> "You lose ${c.from}"
-            else -> null
+/** [fixFor] with its caches kept, so a search that ran out of time carries on where it stopped. */
+class FixSearch(private val brain: DefaultTeamBrain, slots: List<TeamSlot>, private val anchor: String? = null) {
+    private val data = brain.data
+    private val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
+    private val search by lazy { GapSearch(brain, team, anchor) }
+
+    fun fix(m: FoeMatchup, checkCancel: () -> Unit = {}, locked: Set<Int> = emptySet(), budgetMs: Long = FIX_BUDGET_MS, onTimeOut: () -> Unit = {}): MatchupFix? {
+        val k = brain.threats.indexOfFirst { it.slot == m.foe.slot }.takeIf { it >= 0 } ?: return null
+        val foe = brain.threats[k]
+        val before = brain.membersOf(team)
+        if (before.isEmpty()) return null
+        val rules = ImproveRules(data, team, brain::member)
+        val crowded = crowdedJobs(before.map(::limitedJobs))
+
+        /** How the changed member [i] beats the foe, or null when it doesn't, or did before, or for no reason that can be named. */
+        fun win(i: Int, next: TeamSlot): String? {
+            val after = team.toMutableList().also { it[i] = next }
+            val ms = brain.membersOf(after)
+            val tr = ms.any { Role.TRICK_ROOM in it.roles }
+            val inc = brain.member(next) ?: return null
+            if (!beats(inc.cellsOn(ms, tr, brain.doubles)[k])) return null
+            val was = brain.member(team[i])
+            if (was != null && beats(was.cellsOn(before, before.any { Role.TRICK_ROOM in it.roles }, brain.doubles)[k])) return null
+            // Three hits each and the faster one wins is a race, not an answer: a partner's hit turns it. Three with no KO back holds.
+            val d = duel(data, inc, foe, brain.doubles)
+            if ((d.mine?.uses ?: return null) > ANSWER_HITS && d.theirs?.uses != null) return null
+            return beatsLine(brain, inc, foe, tr)?.removePrefix("Beats their ")
         }
-        val costs = listOfNotNull(lost) + facts.costLines.take(MAX_FIX_COSTS)
-        val start = brain.score(team).total
-        return MatchupFix(c, "Fixes ${win(c.slot, next[c.slot])}", costs.joinToString("\n").ifEmpty { null }, start, start + f.gain)
+        fun ok(i: Int, next: TeamSlot): Boolean {
+            val after = team.toMutableList().also { it[i] = next }
+            if (!rules.allowed(after) || !fitsPlan(data, after, i, team)) return false
+            val inc = brain.member(next) ?: return false
+            if (next.speciesId != team[i].speciesId && crowdedJobs(before.filter { it.slot != team[i] }.map(::limitedJobs) + limitedJobs(inc)) and crowded.inv() != 0) return false
+            return win(i, next) != null
+        }
+        for (f in search.fixesFor(k, locked, budgetMs, checkCancel, ::ok) ?: run { onTimeOut(); return null }) {
+            val c = f.change
+            val next = applyChanges(team, listOf(c))
+            val out = team[c.slot]
+            // The Mega, the only speed setter's job and the only priority blocker go only for a clear gain, as in Improve team.
+            val swap = next[c.slot].speciesId != out.speciesId
+            val dear = swap && (c.slot == rules.megaAt || keptJobNote(team, c.slot, next[c.slot], brain::member) != null || next[c.slot].speciesId?.let(brain::useLine) == null) ||
+                guardLossNote(team, c.slot, next[c.slot], brain::member) != null
+            if (dear && f.gain < MEGA_TRADE_MIN) continue
+            val facts = matchupFacts(brain, team, next, c.slot)
+            // Losing a more used foe to beat this one is a trade, not a fix, unless the team clearly gains.
+            if (facts.outweighed && f.gain < CHANGE_MIN) continue
+            if (groundedBallPlan(brain, team, next, c.slot) == NO_PLAN) continue
+            val lost = when {
+                swap || f.kind == FixKind.MOVE && out.moves.any { it != null && it !in next[c.slot].moves } || f.kind == FixKind.ITEM && out.item != null || f.kind == FixKind.ABILITY -> "You lose ${c.from}"
+                else -> null
+            }
+            val costs = listOfNotNull(lost) + facts.costLines.take(MAX_FIX_COSTS)
+            val start = brain.score(team).total
+            return MatchupFix(c, "Fixes ${win(c.slot, next[c.slot])}", costs.joinToString("\n").ifEmpty { null }, start, start + f.gain)
+        }
+        return null
     }
-    return null
 }
 
 /** Matchups a fix gives up, named at most. */

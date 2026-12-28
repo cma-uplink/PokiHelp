@@ -376,7 +376,7 @@ private fun OpenTab(
                 ThreatsTab(
                     part, updating, against, fixable = { r -> top != null && r.foe !in top.edits && r.species.id in known },
                     onFix = if (brain == null || data == null) null else { r -> fixing = r.species.id },
-                ) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
+                ) { damage.onConditions(Conditions(trickRoom = it.best.trickRoom)); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
                 val foe = fixing
                 if (foe != null && brain != null && data != null) {
                     val slots = state.team.slots

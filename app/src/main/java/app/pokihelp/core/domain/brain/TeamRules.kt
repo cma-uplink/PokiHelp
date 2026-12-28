@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.TEAM_SIZE
 
 /*
@@ -25,6 +26,21 @@ private val CROWDED_JOBS = listOf(
     CrowdedJob(1) { Role.TAILWIND in it.roles },
     CrowdedJob(1) { FIELD_SETTER_ABILITIES[it.ability]?.weather == true },
 )
+
+/**
+ * What putting [inc] in the place of [out] beside [others] takes from the core of a team, or null: its only Mega, or, for the same
+ * Pokémon with another set, the last attack of the type it hits hardest with ("Wood Hammer goes, no other Grass attack stays"). One
+ * rule for Improve, Fit team and a matchup's fix ([jobBreak]) and for Check gaps ([GapSearch]).
+ */
+internal fun coreLoss(out: Member, inc: Member, others: List<Member>): String? {
+    if (out.isMega && !inc.isMega && others.none { it.isMega }) return "${out.name} is your only Mega"
+    if (inc.id != out.id) return null
+    fun type(m: Member, v: Move) = AbilityEffects.typeAfterAbility(m.ability, v)
+    val main = out.coverage.filter { type(out, it) in out.types }
+        .maxByOrNull { it.power * hitChance(it, out.ability) * (if (it.category == "Physical") out.stats.atk else out.stats.spa) } ?: return null
+    val kept = type(out, main)
+    return if (inc.coverage.any { type(inc, it) == kept }) null else "${main.name} goes, no other $kept attack stays"
+}
 
 /** The first bit after the ones [crowdedJobs] uses, for callers that add rules of their own. */
 internal val TEAM_RULE_BITS: Int = 1 shl CROWDED_JOBS.size
