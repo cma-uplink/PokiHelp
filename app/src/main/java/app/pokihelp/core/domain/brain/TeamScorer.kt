@@ -233,7 +233,7 @@ class TeamScorer(
 
     /** How far the team handles threat [k], 0..1: its answers times how few of the team it beats. */
     private fun handled(k: Int, cells: List<DoubleArray>, answers: DoubleArray): Double =
-        answerLevel(answers[k]) * pressureFactor(beatenBy(k, cells), cells.size)
+        handledShare(answers[k], beatenBy(k, cells), cells.size)
 
     /** Per scored threat, the share of the Meta threats part it costs [ms]: 0 when it is fully answered ([worstMatchups] orders by it). */
     fun threatTrouble(ms: List<Member>): DoubleArray {
@@ -246,13 +246,6 @@ class TeamScorer(
     /** Why some answers to threat [k] count half: a speed tie, or a win over only part of its sets. */
     private fun halfWords(cells: List<DoubleArray>, k: Int): String =
         if (cells.map { it.getOrElse(k) { 0.0 } }.filter { answerOf(it) == 0.5 }.all { it == 0.5 }) "speed ties" else "not against all its sets"
-
-    /** 1 while a threat beats at most a third of the team; then down in even steps to 0 when it beats all of them. */
-    private fun pressureFactor(beaten: Int, n: Int): Double {
-        val free = ceil(n / 3.0).toInt()
-        if (beaten <= free || n <= free) return 1.0
-        return (1.0 - (beaten - free).toDouble() / (n - free)).coerceIn(0.0, 1.0)
-    }
 
     private fun metaFoeName(j: Int): String = metaProof?.foes?.get(j)?.name ?: threats[j].name
 

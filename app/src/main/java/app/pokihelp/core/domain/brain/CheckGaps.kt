@@ -82,6 +82,8 @@ private const val FULL_MOVES_PER_GAP = 5
 private const val SWAP_SLOTS = 2
 /** Fixes per gap scored in full, from the best estimates: one more than a gap shows. */
 private const val FULL_FIXES = FIXES_PER_GAP + 1
+/** Items tried per member for one matchup's fix, most used first (beside the berries that soften the foe's attacks). */
+private const val FIX_ITEMS = 6
 /** Severity of a speed-plan clash (too fast for Trick Room, a weather fight) and of a member not slowed for Trick Room. */
 private const val CLASH_SEVERITY = 2.0
 private const val UNSLOWED_SEVERITY = 1.5
@@ -155,9 +157,9 @@ class GapCheck private constructor(private val brain: TeamBrain, private val tea
 }
 
 /** A changed team as a fix check reads it: the slots, the members (the changed one may lack its duels) and the score. */
-private class Eval(val slots: List<TeamSlot>, val members: List<Member>, val score: TeamScore)
+internal class Eval(val slots: List<TeamSlot>, val members: List<Member>, val score: TeamScore)
 
-private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anchor: String?) {
+internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anchor: String?) {
     val data = b.data
     val score = b.score(team)
     val before = score.total
@@ -250,6 +252,71 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val fitting = HashSet<Int>()
     }
 
+    /** The gap a threat leaves: closed or shrunk by a change that adds an answer to threat [k]. */
+    fun threatGap(
+        k: Int, title: String, severity: Double, minGain: Double = MIN_FIX_GAIN,
+        items: (Int) -> List<String> = { emptyList() }, placeFits: ((Int, Move, Int) -> Boolean)? = null,
+    ): Gap {
+        val threat = b.threats[k]
+        val had = answers(ms, k)
+        fun cell(i: Int) = members[i]!!.cellsOn(ms, trickRoom, b.doubles).getOrElse(k) { 0.0 }
+        return Gap("threat:${threat.id}", title, severity, fixed = { e -> answers(e.members, k) > had + 1e-9 }, cheapFixed = null,
+            moveFits = { i, m -> m.category != "Status" && (b.mult(AbilityEffects.typeAfterAbility(members[i]?.ability, m), threat.types) > 1.0 || priorityLands(m, members[i]?.ability, threat.ability)) },
+            moveWhy = { _, _ -> "answers ${threat.name}" },
+            // The one duel that matters, before the 12: a change that doesn't win it more is never scored in full.
+            moveFirst = { i, s ->
+                val m = bare(s) ?: return@Gap null
+                val now = weighted(foeCells(data, m, threat, b.doubles), threat)[if (trickRoom && m.slow) 1 else 0]
+                val was = cell(i)
+                if (now > was) now - was else null
+            },
+            natures = true, minGain = minGain, items = items, placeFits = placeFits,
+            // The members that do worst against it, swapped for partners that do better.
+            swapFrom = filled.sortedBy(::cell).take(SWAP_SLOTS + 1),
+            swapKeep = { i, m -> (if (trickRoom && m.slow) m.cellsTr else m.cells).getOrElse(k) { 0.0 } > cell(i) })
+    }
+
+    /**
+     * One matchup's fixes ([fixFor]): the changes of a member's own set that add an answer to threat [k], else the swaps that do, best
+     * team score first. None costs the team score anything. [ok]: the caller's rules on the changed slot, read before the full score;
+     * [locked] members never change. Null when [GAP_TOTAL_MS] ran out first.
+     */
+    fun fixesFor(k: Int, locked: Set<Int>, checkCancel: () -> Unit, ok: (Int, TeamSlot) -> Boolean): List<GapFix>? {
+        this.checkCancel = checkCancel
+        deadline = System.nanoTime() + GAP_TOTAL_MS * 1_000_000
+        val threat = b.threats[k]
+        val hits = threat.damaging.map { AbilityEffects.typeAfterAbility(threat.ability, it) }
+        val g = threatGap(k, "", 0.0, minGain = -1e-9,
+            items = { i -> b.builds.usageOf(team[i])?.items.orEmpty().map { it.first.id }.filter { it !in b.megaStones && it !in data.notInChampionsItems }.take(FIX_ITEMS) + RESIST_BERRY.filterKeys { t -> t in hits && members[i]!!.takesFrom(t) > 1.0 }.values },
+            // Protect may go when the set's rules let it ([FitRules]); a job, a status move or the last attack of its own type never does.
+            placeFits = { i, m, p ->
+                val mm = members[i]!!
+                (team[i].moves[p] in PROTECT_MOVES || !keyMove(data, mm, team[i], p)) && !repeatsType(data, mm, team[i], p, m)
+            })
+        // The one duel that matters before the member's other duels: a change that doesn't win it is dropped here.
+        fun wins(o: Option): Boolean {
+            tick()
+            val m = bare(o.next) ?: return false
+            if (m.speedWeather != null || m.drawback != null) return true // its duels depend on its teammates
+            return beats(weighted(foeCells(data, m, threat, b.doubles), threat)[if (m.slow && with(o.slot, o.next).any { "trickroom" in it.moves }) 1 else 0])
+        }
+        fun best(options: List<Option>): List<GapFix> {
+            val left = options.distinctBy { it.slot to it.next }.filter { it.slot !in locked && wins(it) && ok(it.slot, it.next) }.mapNotNull { o ->
+                val e = full(o.slot, o.next)
+                (o to e.score.total - quick.total).takeIf { g.fixed(e) }
+            }
+            return gainOf(g, left).map { (o, gain) -> fix(g, o.kind, o.slot, o.next, o.why, gain) }
+        }
+        return try {
+            best(candidates(g)).ifEmpty {
+                val from = (g.swapFrom.filter { it in open } + byWorth(open).take(SWAP_SLOTS)).distinct().filter { it !in locked }
+                best(from.flatMap { i -> partnersFor(g, i).map { Option(FixKind.SWAP, i, it, "") } }.filter { improveClash(data, with(it.slot, it.next), team) == null })
+            }
+        } catch (_: GapTimeUp) {
+            null
+        }
+    }
+
     fun gaps(): List<Gap> = buildList {
         val n = ms.size
         // Weak spots shared by 3 or more.
@@ -269,28 +336,12 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         score.parts.firstOrNull { it.part == Part.THREATS }?.reasons.orEmpty().filter { it.points < 0 }.forEach { r ->
             val id = r.key.split(':').getOrNull(1) ?: return@forEach
             val k = b.threats.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@forEach
-            val threat = b.threats[k]
-            val had = answers(ms, k)
-            fun cell(i: Int) = members[i]!!.cellsOn(ms, trickRoom, b.doubles).getOrElse(k) { 0.0 }
             val title = when {
-                r.key.endsWith(":0") -> "$NO_ANSWER${threat.name}"
-                r.text.startsWith("Thin") -> "Thin answers to ${threat.name}"
-                else -> "One answer to ${threat.name}"
+                r.key.endsWith(":0") -> "$NO_ANSWER${b.threats[k].name}"
+                r.text.startsWith("Thin") -> "Thin answers to ${b.threats[k].name}"
+                else -> "One answer to ${b.threats[k].name}"
             }
-            add(Gap("threat:$id", title, -r.points, fixed = { e -> answers(e.members, k) > had + 1e-9 }, cheapFixed = null,
-                moveFits = { i, m -> m.category != "Status" && (b.mult(AbilityEffects.typeAfterAbility(members[i]?.ability, m), threat.types) > 1.0 || priorityLands(m, members[i]?.ability, threat.ability)) },
-                moveWhy = { _, _ -> "answers ${threat.name}" },
-                // The one duel that matters, before the 12: a change that doesn't win it more is never scored in full.
-                moveFirst = { i, s ->
-                    val m = bare(s) ?: return@Gap null
-                    val now = weighted(foeCells(data, m, threat, b.doubles), threat)[if (trickRoom && m.slow) 1 else 0]
-                    val was = cell(i)
-                    if (now > was) now - was else null
-                },
-                natures = true,
-                // The members that do worst against it, swapped for partners that do better.
-                swapFrom = filled.sortedBy(::cell).take(SWAP_SLOTS + 1),
-                swapKeep = { i, m -> (if (trickRoom && m.slow) m.cellsTr else m.cells).getOrElse(k) { 0.0 } > cell(i) }))
+            add(threatGap(k, title, -r.points))
         }
         // Missing jobs.
         fun job(p: Part, key: String, title: String, why: String, fits: (Move) -> Boolean, natures: Boolean = false, explain: (Gap) -> String? = { null }) {
