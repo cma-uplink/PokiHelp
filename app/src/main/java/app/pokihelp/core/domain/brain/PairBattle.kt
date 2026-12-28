@@ -1,6 +1,7 @@
 package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
@@ -32,6 +33,14 @@ internal const val PAIR_TURNS = 3
 /** What moving first against everything after the last turn adds to the value; moving last takes it off. */
 internal const val SPEED_CONTROL_VALUE = 0.05
 
+// Protect's three judgment numbers, for a sweep to set. None is measured yet.
+/** How often a foe reads a Protect and aims at the partner instead: nobody attacks into it every time. */
+internal const val PROTECT_READ = 0.5
+/** What a side counts a Protect as costing, in Pokémon: a turn given away. */
+internal const val PROTECT_COST = 0.25
+/** The last turn a Protect is offered: the battle goes on after [PAIR_TURNS], so one there would only hide damage. */
+internal const val PROTECT_LAST_TURN = PAIR_TURNS - 1
+
 /**
  * A deterministic 2v2 (pair judge 2026-12-28): the first two of each side play three turns, no switches. Each turn a side takes the
  * joint action that leaves it best off against the other side's best plain attacks, looking ahead with plain attacks to the last
@@ -39,6 +48,22 @@ internal const val SPEED_CONTROL_VALUE = 0.05
  * is an expected value and a pair against itself is exactly 0.5.
  */
 class PairBattle(private val data: GameData, private val table: PairTable) {
+
+    private data class Matchup(val a: List<TeamSlot>, val b: List<TeamSlot>, val weather: Weather, val terrain: Terrain)
+
+    /** Worked-out battles not in use, the latest used last: the same four meet again for every [PlanStop] and after an edit elsewhere. */
+    private val idle = object : LinkedHashMap<Matchup, PairFight>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Matchup, PairFight>) = size > KEPT
+    }
+
+    /** Runs [block] on the battle of these four, which no other thread has meanwhile. */
+    private inline fun <T> fight(a: List<Member>, b: List<Member>, weather: Weather, terrain: Terrain, block: (PairFight) -> T): T {
+        val key = Matchup(a.map { it.slot }, b.map { it.slot }, weather, terrain)
+        val fight = synchronized(idle) { idle.remove(key) } ?: PairFight(table, a, b, weather, terrain)
+        val out = block(fight)
+        synchronized(idle) { idle[key] = fight }
+        return out
+    }
 
     fun play(mine: List<Member>, foes: List<Member>, stop: PlanStop = PlanStop.NONE, explain: Boolean = false): PairOutcome {
         val a = mine.take(2)
@@ -49,8 +74,7 @@ class PairBattle(private val data: GameData, private val table: PairTable) {
         var my = 0.0
         var their = 0.0
         var turns = emptyList<String>()
-        fields.forEachIndexed { n, (weather, terrain) ->
-            val fight = PairFight(table, a, b, weather, terrain)
+        fields.forEachIndexed { n, (weather, terrain) -> fight(a, b, weather, terrain) { fight ->
             val state = fight.start()
             if (stop != PlanStop.NONE) planSetter(a)?.let { setter ->
                 val at = a.indexOf(setter)
@@ -62,7 +86,7 @@ class PairBattle(private val data: GameData, private val table: PairTable) {
             my += fight.hp(state, 0) / 2
             their += fight.hp(state, 1) / 2
             if (lines != null) turns = lines
-        }
+        } }
         return PairOutcome((value / fields.size).coerceIn(0.0, 1.0), my / fields.size, their / fields.size, turns)
     }
 
@@ -113,6 +137,10 @@ class PairBattle(private val data: GameData, private val table: PairTable) {
         }
         return PairEnd(mine.take(2).indices.map { fight.hpOf(s, it) }, foes.take(2).indices.map { fight.hpOf(s, it + 2) }, fight.trickRoom(s), lines)
     }
+
+    private companion object {
+        const val KEPT = 512
+    }
 }
 
 /** The Pokémon a stopped plan is about: the first of [pair] with Trick Room, else with Tailwind. */
@@ -122,7 +150,7 @@ internal const val MENTAL_HERB = "mentalherb"
 
 /** Abilities that keep Taunt and Encore off their holder (Oblivious: Taunt only; Magic Bounce sends them back). */
 private const val AROMA_VEIL = "aromaveil"
-private const val MAGIC_BOUNCE = "magicbounce"
+internal const val MAGIC_BOUNCE = "magicbounce"
 
 /** An ability stops Taunt (or Encore, [encore]) on [target]: its own, or its partner's Aroma Veil. */
 internal fun tauntShield(target: Member, partner: Member?, encore: Boolean = false): Boolean =

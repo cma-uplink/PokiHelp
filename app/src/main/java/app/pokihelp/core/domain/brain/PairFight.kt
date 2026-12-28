@@ -3,38 +3,28 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.damage.COVERT_CLOAK
-import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
-import app.pokihelp.core.domain.damage.Field
-import app.pokihelp.core.domain.damage.MOLD_BREAKERS
-import app.pokihelp.core.domain.damage.NEEDS_FOE_ATTACK
-import app.pokihelp.core.domain.damage.StatDrop
-import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.damage.QUICK_GUARD
+import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.WIDE_GUARD
 import app.pokihelp.core.domain.damage.Weather
-import app.pokihelp.core.domain.damage.choiceLocked
 import app.pokihelp.core.domain.damage.defenseStat
-import app.pokihelp.core.domain.damage.effectivePriority
 import app.pokihelp.core.domain.damage.fakeOutStop
 import app.pokihelp.core.domain.damage.goodAsGoldBlocks
-import app.pokihelp.core.domain.damage.ignoresRedirection
 import app.pokihelp.core.domain.damage.intimidateBoosts
 import app.pokihelp.core.domain.damage.isGrounded
-import app.pokihelp.core.domain.damage.offenseStat
+import app.pokihelp.core.domain.damage.powderBlock
 import app.pokihelp.core.domain.damage.priorityBlock
 import app.pokihelp.core.domain.damage.redirectMiss
-import app.pokihelp.core.domain.damage.resolveMove
 import app.pokihelp.core.domain.damage.stageMultiplier
-import app.pokihelp.core.domain.damage.statDropBoosts
-import app.pokihelp.core.domain.pro.live.charges
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
+import app.pokihelp.feature.teams.abilityTypeModifier
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-
-/** The job a move does in a [PairFight]; [NONE]: the model doesn't play it (Spore, Parting Shot, Swords Dance). */
-private enum class Play { ATTACK, FAKE_OUT, PROTECT, REDIRECT, TAILWIND, TRICK_ROOM, REFLECT, LIGHT_SCREEN, VEIL, TAUNT, ENCORE, NONE }
 
 /** No action. */
 internal const val IDLE = -1
@@ -51,40 +41,102 @@ private const val LANDED = 8
 private const val SURE = 12
 /** The chance it isn't flinching this turn. */
 private const val ACT = 16
+/** The chance it is burned, paralyzed or asleep; it has one at most, so they add up to 1 or less. In [Status] order from [BURN]. */
+private const val BURN = 20
+private const val PARA = 24
+private const val SLEEP = 28
+/** Turns it has slept through. */
+private const val NAPS = 32
 /** Its item is used up. */
-private const val GONE = 20
-private const val BUSTED = 24
-private const val PROTECTED = 28
-private const val TAUNTED = 32
+private const val GONE = 36
+private const val BUSTED = 40
+private const val PROTECTED = 44
+private const val TAUNTED = 48
 /** The move it is stuck with (Encore, a Choice item) plus one; 0 none. */
-private const val STUCK = 36
-/** What its physical and special hits are worth after its own and the foes' stat drops. */
-private const val ATK = 40
-private const val SPA = 44
-private const val STAGE = 48
+private const val STUCK = 52
+/** Stat stages since the battle began, four places a stat in [STAGED] order; Intimidate and Seeds are counted apart ([PairFight.Mon.base]). */
+private const val STAGE = 56
+private const val SPE = 72
 /** Its last action's code plus one; 0 none. */
-private const val LAST = 52
-private const val RECHARGE = 56
+private const val LAST = 76
+private const val RECHARGE = 80
 // This turn only.
-private const val GUARD = 60
-private const val MOVED = 64
-private const val PULL = 68
-private const val CHOICE = 72
-private const val WIND = 76
-private const val REFLECTED = 78
-private const val LIT = 80
-private const val ROOM = 82
-private const val TURN = 83
-private const val STATE = 84
+private const val GUARD = 84
+private const val MOVED = 88
+private const val PULL = 92
+private const val CHOICE = 96
+/** The chance its partner's Helping Hand is on it. */
+private const val HELPED = 100
+private const val WIND = 104
+private const val REFLECTED = 106
+private const val LIT = 108
+/** The chance Wide Guard or Quick Guard covers the side this turn. */
+private const val WIDE = 110
+private const val QUICK = 112
+private const val ROOM = 114
+private const val TURN = 115
+/** Its Speed now, kept up by [PairFight.pace]. */
+private const val PACE = 116
+private const val STATE = 120
 
 // Offsets into the flattened damage rows.
 private const val MOVES = MOVES_PER_SLOT
 private const val PLACES = MOVES * 32
+private const val PAIRS = MOVES * 4
 private const val MULTI = 1
 private const val TOUCHED = 2
 private const val SCREENED = 4
 
+// One number per move for the yes-or-no facts every hit reads.
+private const val IS_ATTACK = 1
+private const val IS_STATUS = 1 shl 1
+private const val SPREAD = 1 shl 2
+private const val HITS_PARTNER = 1 shl 3
+private const val SUCKER = 1 shl 4
+private const val FIRST_TURN = 1 shl 5
+private const val PHYSICAL = 1 shl 6
+private const val HP_POWERED_BIT = 1 shl 7
+private const val RECHARGES = 1 shl 8
+private const val POWER_HERB = 1 shl 9
+private const val PIERCES = 1 shl 10
+private const val FOUL = 1 shl 11
+private const val HITS_DEF = 1 shl 12
+private const val CRITS = 1 shl 13
+private const val STOPPED_WIDE = 1 shl 14
+private const val STOPPED_QUICK = 1 shl 15
+private const val TOUCHES = 1 shl 16
+private const val SIDE_EFFECT = 1 shl 17
+/** It drains or has recoil. */
+private const val PAYS = 1 shl 18
+/** It changes its user's stages, costs it HP, sets off a Life Orb, a Power Herb or a recharge. */
+private const val OWN_EFFECT = 1 shl 19
+/** A partner's Armor Tail and the like can stop it. */
+private const val TAILED = 1 shl 20
+/** Protect and its kin; a move that only helps an attacking partner. */
+private const val IS_PROTECT = 1 shl 25
+private const val NEEDS_PARTNER = 1 shl 26
+/** Neither Lightning Rod nor Follow Me ever moves it. */
+private const val STRAIGHT = 1 shl 21
+/** Three bits from here: the stat it hits with, by [STAGED]. */
+private const val SCALE_SHIFT = 22
+
+// One number per place for what a Pokémon does when it is hit.
+private const val HAS_DISGUISE = 1
+private const val HAS_SASH = 1 shl 1
+private const val HAS_STURDY = 1 shl 2
+private const val HAS_THORNS = 1 shl 3
+/** Its partner has Friend Guard. */
+private const val FRIEND_GUARDED = 1 shl 4
+
+// How [PairFight.blend] joins the two orders of a Speed tie.
+private val STANDING_ONLY = intArrayOf(LANDED, SURE, ACT, BURN, PARA, SLEEP, GUARD)
+private val FLAGS = intArrayOf(NAPS, GONE, BUSTED, PROTECTED, TAUNTED, STUCK, LAST, RECHARGE, MOVED, CHOICE)
+private val MEANS = intArrayOf(HP, ALIVE, PULL, HELPED)
+
 private const val EPS = 1e-9
+// Kotlin's own min and max also order NaN and -0.0, which costs time in the innermost loop and never happens here.
+private fun larger(a: Double, b: Double) = if (a > b) a else b
+private fun smaller(a: Double, b: Double) = if (a < b) a else b
 /** An action that isn't damage happens when its user is at least this likely to get there. */
 private const val LIKELY = 0.5
 /** What a Pokémon still standing is worth beside its HP when a side weighs its actions: a KO beats the same damage spread out. */
@@ -94,66 +146,101 @@ private const val SMALL = 0.02
 private const val SITRUS = "sitrusberry"
 private const val DISGUISE_CHIP = 1.0 / 8
 private const val SITRUS_HEAL = 0.25
-/** Contact moves of these abilities hit through Protect for a quarter of their damage. */
-private val THROUGH_PROTECT = setOf("unseenfist", "piercingdrill")
 private const val THROUGH_PROTECT_SHARE = 0.25
-/** How often a foe reads a Protect and aims at the partner instead: nobody attacks into it every time. */
-private const val PROTECT_READ = 0.5
-/** What a side counts a Protect as costing, in Pokémon: a turn given away. */
-private const val PROTECT_COST = 0.25
 private const val FRIEND_GUARD_CUT = 0.25
-/** Their power falls with the user's HP. */
-private val HP_POWERED = setOf("eruption", "waterspout", "dragonenergy")
+/** The game's own numbers (Champions): a paralyzed Pokémon loses one turn in eight, a sleeping one wakes on its second try a third of the time. */
+private const val PARALYSIS_STOPS = 1.0 / 8
+private const val WAKES_SECOND = 1.0 / 3
+private const val BURN_CUT = 0.5
+private const val HELPING_HAND_BOOST = 0.5
+private const val STAGES = 13
+private const val NOBODY = Long.MIN_VALUE
+
+/** What going from stage [from] to [from]+[by] multiplies a stat by, for both from -6 to 6. */
+private val STAGE_RATIO = DoubleArray(STAGES * STAGES) { stageMultiplier((it / STAGES - 6 + it % STAGES - 6).coerceIn(-6, 6)) / stageMultiplier(it / STAGES - 6) }
+private fun ratio(from: Int, by: Double) = if (by == 0.0) 1.0 else STAGE_RATIO[(from + 6) * STAGES + by.toInt() + 6]
 
 /**
  * One battle of [PairBattle]: everything that doesn't change over it, worked out once from the shared mechanics helpers, and the turn
- * rules over a flat state. Not thread-safe; one per play.
+ * rules over a flat state. Not thread-safe: [PairBattle] lends it to one play at a time.
  */
 internal class PairFight(private val table: PairTable, mine: List<Member>, foes: List<Member>, private val weather: Weather, private val terrain: Terrain) {
     private val m = arrayOf(mine.getOrNull(0), mine.getOrNull(1), foes.getOrNull(0), foes.getOrNull(1))
+    private val ids = IntArray(4) { i -> m[i]?.let { table.idOf(it.slot) } ?: -1 }
 
     /** One Pokémon's fixed facts; arrays run along its moves, then the four places. */
     private inner class Mon(val i: Int, val me: Member) {
+        private val id = ids[i]
+        val solo = table.solo(id, me, weather, terrain)
+        val moves = solo.moves
         val partner = m[i xor 1]
-        val moves: List<Move> = me.moves.take(MOVES)
         val foe0 = (i and 2) xor 2
-        val mold = me.ability in MOLD_BREAKERS
-        val grounded = isGrounded(me.defender, me.ability, me.slot.item)
+        val own = if (moves.any { it.id == COACHING }) Array(moves.size) { if (moves[it].id == COACHING) ownStages(moves[it], partner?.ability) else solo.own[it] } else solo.own
+        val mold = solo.mold
+        val grounded = solo.grounded
+        val play = solo.play
+        val attacks = solo.attacks
+        val prio = solo.prio
+        val prioHurt = solo.prioHurt
+        val spread = solo.spread
+        val hitsPartner = solo.hitsPartner
+        val sucker = solo.sucker
+        val firstTurn = solo.firstTurn
+        val physical = solo.physical
+        val scale = solo.scale
+        val foul = solo.foul
+        val hitsDef = solo.hitsDef
+        val crits = solo.crits
+        val unaware = solo.unaware
+        val hpPowered = solo.hpPowered
+        val recharges = solo.recharges
+        val powerHerb = solo.powerHerb
+        val pierces = solo.pierces
+        val raisesFirst = solo.raisesFirst
+        val proof = solo.proof
+        val recoil = solo.recoil
+        val drain = solo.drain
+        val cost = solo.cost
+        val orb = solo.orb
+        val touches = solo.touches
+        val thorns = solo.thorns
+        val sandy = solo.sandy
+        val mends = solo.mends
+        val lum = solo.lum
+        val whiteHerb = solo.whiteHerb
+        val guts = solo.guts
+        val burden = solo.burden
+        val wide = solo.wide
+        val quick = solo.quick
+        val free = solo.free
+        val order = solo.order
+        val locks = solo.locks
+        val hasStatus = solo.hasStatus
+        val attacker = solo.attacker
+        val maxHp = solo.maxHp
+        val sash = solo.sash
+        val sturdy = solo.sturdy
+        val disguise = solo.disguise
+        val friendGuard = solo.friendGuard
+
         private val foesIntimidate = m[foe0]?.ability == INTIMIDATE || m[foe0 + 1]?.ability == INTIMIDATE
         private val dropped = foesIntimidate && intimidateBoosts(me.ability).values.any { it < 0 }
         /** White Herb takes Intimidate's drop back at once; a terrain Seed goes as the terrain comes up. */
         private val herbOnEntry = dropped && me.slot.item == "whiteherb"
-        private val seed = TERRAIN_SEEDS[me.slot.item]?.takeIf { it == terrainKind(terrain) }
-        val itemGoneAtStart = herbOnEntry || seed != null
-        /** The Seed's +1 on Defense (Electric, Grassy) or Sp. Def (Psychic, Misty). */
-        private val seedDef = seed != null && (seed == FieldKind.ELECTRIC || seed == FieldKind.GRASSY)
-        fun guarded(stat: Stat): Double = if (seed != null && (stat == Stat.DEF) == seedDef) 1.0 / stageMultiplier(1) else 1.0
+        val itemGoneAtStart = herbOnEntry || solo.seeded
+        private val entry = if (foesIntimidate && !herbOnEntry) intimidateBoosts(me.ability) else emptyMap()
+        /** The stage each stat starts at, by [STAGED]: Intimidate and a Seed. The rows have it counted. */
+        val base = IntArray(STAGED.size) { k -> (entry[STAGED[k]] ?: 0) + if (solo.seeded && STAGED[k] == (if (solo.seedDef) Stat.DEF else Stat.SPD)) 1 else 0 }
         val intimidated = foesIntimidate && !herbOnEntry
         private val hampered = me.drawback?.inDuels == true && !drawbackLifted(me, listOfNotNull(me, partner), true)
 
-        val play = Array(moves.size) { playOf(moves[it]) }
-        val attacks = BooleanArray(moves.size) { play[it] == Play.ATTACK }
-        val prio = IntArray(moves.size) { effectivePriority(moves[it], me.ability, 100.0, terrain, grounded) }
-        /** Priority once hurt (Gale Wings is gone). */
-        val prioHurt = IntArray(moves.size) { effectivePriority(moves[it], me.ability, 50.0, terrain, grounded) }
-        private val target = Array(moves.size) { t -> resolveMove(moves[t], me.attacker, (m[foe0] ?: m[foe0 + 1] ?: me).defender, field).target }
-        val spread = BooleanArray(moves.size) { attacks[it] && (target[it] == "allAdjacentFoes" || target[it] == "allAdjacent") }
-        val hitsPartner = BooleanArray(moves.size) { attacks[it] && target[it] == "allAdjacent" }
-        val sucker = BooleanArray(moves.size) { moves[it].id in NEEDS_FOE_ATTACK }
-        val firstTurn = BooleanArray(moves.size) { moves[it].id in FIRST_TURN_MOVES }
-        val physical = BooleanArray(moves.size) { moves[it].category == "Physical" }
-        /** Which of [ATK] and [SPA] scales it; -1 neither (Body Press, Foul Play). */
-        val scale = IntArray(moves.size) { if (moves[it].id in TARGET_ATTACK) -1 else when (offenseStat(moves[it])) { Stat.ATK -> ATK; Stat.SPA -> SPA; else -> -1 } }
-        val hpPowered = BooleanArray(moves.size) { moves[it].id in HP_POWERED }
-        val recharges = BooleanArray(moves.size) { moves[it].id in RECHARGE_MOVES }
-        val powerHerb = BooleanArray(moves.size) { moves[it].has("charge") && me.slot.item == "powerherb" && charges(moves[it], weather, null, me.ability) }
-        val pierces = BooleanArray(moves.size) { me.ability in THROUGH_PROTECT && moves[it].has("contact") }
-        /** Speed stages and Sp. Atk drops the move leaves on each place it hits. */
-        val slows = Array(moves.size) { mv -> IntArray(4) { t -> m[t]?.let { speedDrop(moves[mv], it) } ?: 0 } }
-        val weakens = Array(moves.size) { mv -> DoubleArray(4) { t -> m[t]?.let { snarl(moves[mv], it) } ?: 1.0 } }
-        val sideEffect = BooleanArray(moves.size) { mv -> slows[mv].any { it != 0 } || weakens[mv].any { it != 1.0 } }
+        /** Stages the move leaves on each place it hits, and on its user (or the partner Coaching helps); null for none. */
+        val drops = Array(moves.size) { mv -> Array(4) { t -> m[t]?.takeIf { t != i && (play[mv] == Play.DROP || added(it)) }?.let { foeStages(moves[mv], it.ability, mold) } } }
+        /** The status the move gives each place, as its offset in the state; 0 for none or an immune one. */
+        val ails = Array(moves.size) { mv -> IntArray(4) { t -> m[t]?.takeIf { t != i }?.let { ailment(moves[mv], it, m[t xor 1]) } ?: 0 } }
+        val sideEffect = BooleanArray(moves.size) { mv -> drops[mv].any { it != null } || ails[mv].any { it != 0 } }
 
-        private fun row(t: Int, spread: Boolean, screens: Boolean) = m[t]?.takeIf { t != i }?.let { table.row(me, it, weather, terrain, spread, screens, intimidated, hampered) }
+        private fun row(t: Int, spread: Boolean, screens: Boolean) = m[t]?.takeIf { t != i }?.let { table.row(me, it, weather, terrain, spread, screens, intimidated, hampered, id, ids[t]) }
         private val anySpread = spread.any { it }
         private val one = Array(4) { t -> if (t shr 1 != i shr 1) row(t, false, false) else null }
         private val many = Array(4) { t -> if (anySpread) row(t, true, false) else null }
@@ -165,8 +252,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
             else -> if (screened) oneScreened[t] ?: one[t] else one[t]
         }
 
-        /** [PairRow.drop] and [PairRow.oneHit]: the same into any foe the move touches. */
-        val drop = DoubleArray(moves.size) { mv -> (foe0..foe0 + 1).firstNotNullOfOrNull { t -> one[t]?.takeIf { it.first[mv] > 0 }?.drop?.get(mv) } ?: 1.0 }
+        /** [PairRow.oneHit]: the same into any foe the move touches. */
         val oneHit = BooleanArray(moves.size) { mv -> (foe0..foe0 + 1).firstNotNullOfOrNull { t -> one[t]?.takeIf { it.first[mv] > 0 }?.oneHit?.get(mv) } ?: true }
 
         /** The target's partner stops the move while it stands (Armor Tail beside it). */
@@ -175,13 +261,20 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
                 t shr 1 != i shr 1 && m[t] != null && priorityBlock(moves[mv], prio[mv], me.ability, null, m[t xor 1]?.ability, emptyList(), false, Terrain.NONE) != null
             }
         }
-        /** Taunt or Encore does nothing to the target, whoever stands beside it. */
+        /** The status move does nothing to the target, whoever stands beside it. */
         val statusStops = Array(moves.size) { mv ->
             BooleanArray(4) { t ->
                 val foe = m[t]
-                (play[mv] == Play.TAUNT || play[mv] == Play.ENCORE) && foe != null && (
-                    goodAsGoldBlocks(moves[mv], foe.ability, me.ability) || tauntShield(foe, m[t xor 1], encore = play[mv] == Play.ENCORE) ||
-                        priorityBlock(moves[mv], prio[mv], me.ability, foe.ability, null, foe.types, isGrounded(foe.defender, foe.ability, foe.slot.item), terrain) != null
+                val move = moves[mv]
+                if (foe == null || t shr 1 == i shr 1) true else when (play[mv]) {
+                    Play.TAUNT, Play.ENCORE -> tauntShield(foe, m[t xor 1], encore = play[mv] == Play.ENCORE)
+                    Play.STATUS -> ails[mv][t] == 0 || one[t]?.accuracy?.get(mv) == 0.0
+                    Play.DROP -> drops[mv][t] == null
+                    else -> false
+                } || move.category == "Status" && (
+                    goodAsGoldBlocks(move, foe.ability, me.ability) || powderBlock(move, foe.types, foe.ability, foe.slot.item, me.ability) != null ||
+                        !mold && (foe.ability == MAGIC_BOUNCE || (abilityTypeModifier(foe.ability, move.type) == 0.0 || move.has("sound") && foe.ability == "soundproof")) ||
+                        priorityBlock(move, prio[mv], me.ability, foe.ability, null, foe.types, isGrounded(foe.defender, foe.ability, foe.slot.item), terrain) != null
                     )
             }
         }
@@ -193,82 +286,49 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         val pulledBy = BooleanArray(4) { r ->
             r shr 1 != i shr 1 && m[r]?.moves?.firstOrNull { it.id in REDIRECT_MOVES }?.let { redirectMiss(it, me.types, me.ability, me.slot.item) == null } == true
         }
-        private val free = BooleanArray(moves.size) { ignoresRedirection(moves[it], me.ability) }
         /** The place whose Lightning Rod or Storm Drain draws the move, or -1. */
         val drawnTo = IntArray(moves.size) { mv ->
-            val type = AbilityEffects.typeAfterAbility(me.ability, resolveMove(moves[mv], me.attacker, me.defender, field))
+            val type = solo.type[mv]
             if (free[mv] || mold || moves[mv].category == "Status") -1
             else (0..3).firstOrNull { h -> h != i && (m[h]?.ability == "lightningrod" && type == "Electric" || m[h]?.ability == "stormdrain" && type == "Water") } ?: -1
         }
         fun pulls(r: Int, mv: Int) = pulledBy[r] && !free[mv]
 
-        /** Moves by id, so ties always break the same way. */
-        val order: IntArray = moves.indices.sortedBy { moves[it].id }.toIntArray()
-        val locks = choiceLocked(me.slot.item) || me.ability == "gorillatactics"
-        val hasStatus = moves.any { it.category == "Status" }
-        val attacker = attacks.any { it }
-        /** Its White Herb goes on this move's own stat drop, which starts Unburden. */
-        val spendsHerb = BooleanArray(moves.size) { mv ->
-            me.slot.item == "whiteherb" && me.ability == "unburden" && unburdenOf(me, me, DuelHit(moves[mv].id, 1, 1.0, 0), null) == Unburden.FROM_TURN_2
-        }
-        val maxHp = me.stats.hp.toDouble()
-        val sash = me.slot.item == "focussash"
-        val sturdy = me.ability == "sturdy"
-        val disguise = me.ability == "disguise"
         val sitrus = me.slot.item == SITRUS && m[foe0]?.ability != "unnerve" && m[foe0 + 1]?.ability != "unnerve"
-        val friendGuard = me.ability == "friendguard"
-
-        private val speeds = IntArray(13 * 4) { -1 }
-        /** Speed at [stage], under Tailwind ([wind]), with its item used up ([gone]: Unburden). */
-        fun speed(stage: Int, wind: Boolean, gone: Boolean): Int {
-            val at = (stage + 6) * 4 + (if (wind) 2 else 0) + (if (gone) 1 else 0)
-            if (speeds[at] < 0) speeds[at] = effectiveSpeed(duelSpeed(me, hampered, weather, gone && me.ability == "unburden"), SpeedMods(stage, wind))
+        /** Its HP can go up while it only attacks. */
+        val heals = sitrus || mends > 0 || drain.any { it > 0 }
+        private val speeds = IntArray(STAGES * 8) { -1 }
+        /** Speed at [stage], under Tailwind ([wind]), with its item used up ([gone]: Unburden), [paralyzed]. */
+        fun speed(stage: Int, wind: Boolean, gone: Boolean, paralyzed: Boolean): Int {
+            val at = (stage + 6) * 8 + (if (wind) 4 else 0) + (if (gone) 2 else 0) + (if (paralyzed) 1 else 0)
+            if (speeds[at] < 0) speeds[at] = effectiveSpeed(duelSpeed(me, hampered, weather, gone && me.ability == "unburden"), SpeedMods(stage, wind, paralyzed = paralyzed && me.ability != "quickfeet"))
             return speeds[at]
-        }
-
-        private fun playOf(move: Move): Play = when {
-            move.id == FAKE_OUT -> Play.FAKE_OUT
-            move.category != "Status" -> when {
-                move !in me.damaging || charges(move, weather, me.slot.item, me.ability) -> Play.NONE
-                else -> Play.ATTACK
-            }
-            me.slot.item == "assaultvest" -> Play.NONE
-            move.id in PROTECT_MOVES -> Play.PROTECT
-            move.id in REDIRECT_MOVES -> Play.REDIRECT
-            move.id == "tailwind" -> Play.TAILWIND
-            move.id == "trickroom" -> Play.TRICK_ROOM
-            move.id == "reflect" -> Play.REFLECT
-            move.id == "lightscreen" -> Play.LIGHT_SCREEN
-            move.id == "auroraveil" -> if (weather == Weather.SNOW) Play.VEIL else Play.NONE
-            move.id == "taunt" -> Play.TAUNT
-            move.id == "encore" -> Play.ENCORE
-            else -> Play.NONE
         }
 
         /** Added effects never reach a Covert Cloak or Shield Dust, nor come from Sheer Force. */
         private fun added(foe: Member) = me.ability != "sheerforce" && foe.slot.item != COVERT_CLOAK && (foe.ability != "shielddust" || mold)
 
-        private fun speedDrop(move: Move, foe: Member): Int {
-            if (move.category == "Status" || move.id !in SPEED_DROP_MOVES || !added(foe)) return 0
-            // The abilities that stop any drop are the ones Snarl's rule leaves empty.
-            if (statDropBoosts(StatDrop.SNARL, foe.ability).isEmpty()) return 0
-            return when (foe.ability) { "contrary" -> 1; "simple" -> -2; else -> -1 }
+        /** The status [move] gives [foe] ([beside] is its partner), as an offset; 0 when it can't have it. */
+        private fun ailment(move: Move, foe: Member, beside: Member?): Int {
+            val status = STATUS_GIVEN[move.id] ?: return 0
+            if (move.category != "Status" && !added(foe)) return 0
+            val onGround = isGrounded(foe.defender, foe.ability, foe.slot.item)
+            if (onGround && (terrain == Terrain.MISTY || terrain == Terrain.ELECTRIC && status == Status.SLEEP)) return 0
+            if (!StatusRules.allowed(status, foe.types, if (mold) null else foe.ability) || status == Status.SLEEP && beside?.ability == "sweetveil") return 0
+            return when (status) { Status.BURN -> BURN; Status.PARALYSIS -> PARA; else -> SLEEP }
         }
-
-        private fun snarl(move: Move, foe: Member): Double =
-            if (move.id != "snarl" || !added(foe)) 1.0 else stageMultiplier(statDropBoosts(StatDrop.SNARL, foe.ability)[Stat.SPA] ?: 0)
     }
 
-    private val field = Field(true, weather, terrain)
     private val units = arrayOfNulls<Mon>(4).also { for (i in 0..3) it[i] = m[i]?.let { me -> Mon(i, me) } }
     /** A Seed's raised defence, per target place and defending stat. */
-    private val seedCut = Array(4) { t -> doubleArrayOf(units[t]?.guarded(Stat.DEF) ?: 1.0, units[t]?.guarded(Stat.SPD) ?: 1.0) }
+    private val seedCut = Array(4) { t -> doubleArrayOf(units[t]?.solo?.guarded(Stat.DEF) ?: 1.0, units[t]?.solo?.guarded(Stat.SPD) ?: 1.0) }
 
     // The rows flattened, so a turn reads one number per hit: user, move, target, then the four things that change it in a battle.
     private val shares = DoubleArray(4 * PLACES)
-    private val accuracies = DoubleArray(4 * PLACES) { 1.0 }
-    private val berries = DoubleArray(4 * PLACES) { 1.0 }
-    private fun place(i: Int, mv: Int, t: Int) = (i * MOVES + mv) * 32 + t * 8
+    private val accuracies = DoubleArray(4 * PAIRS) { 1.0 }
+    private val berries = DoubleArray(4 * PAIRS) { 1.0 }
+    private fun pair(i: Int, mv: Int, t: Int) = (i * MOVES + mv) * 4 + t
+    private fun place(i: Int, mv: Int, t: Int) = pair(i, mv, t) * 8
 
     init {
         for (u in units) if (u != null) for (t in 0..3) if (t != u.i && m[t] != null) for (flags in 0..3) {
@@ -282,11 +342,35 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
                 val to = at + (if (multi) MULTI else 0) + if (flags and 2 != 0) SCREENED else 0
                 shares[to] = row.first[mv] * cut
                 shares[to + TOUCHED] = row.after[mv] * cut
-                accuracies[at] = row.accuracy[mv]
-                berries[at] = row.berry[mv]
+                accuracies[pair(u.i, mv, t)] = row.accuracy[mv]
+                berries[pair(u.i, mv, t)] = row.berry[mv]
             }
         }
     }
+
+    private val bits = IntArray(4 * MOVES) { at ->
+        val u = units[at / MOVES]
+        val mv = at % MOVES
+        if (u == null || mv >= u.moves.size) 0 else
+            bit(u.attacks[mv], IS_ATTACK) or bit(u.moves[mv].category == "Status", IS_STATUS) or bit(u.spread[mv], SPREAD) or bit(u.hitsPartner[mv], HITS_PARTNER) or
+                bit(u.sucker[mv], SUCKER) or bit(u.firstTurn[mv], FIRST_TURN) or bit(u.physical[mv], PHYSICAL) or bit(u.hpPowered[mv], HP_POWERED_BIT) or
+                bit(u.recharges[mv], RECHARGES) or bit(u.powerHerb[mv], POWER_HERB) or bit(u.pierces[mv], PIERCES) or bit(u.foul[mv], FOUL) or
+                bit(u.hitsDef[mv], HITS_DEF) or bit(u.crits[mv], CRITS) or bit(u.wide[mv], STOPPED_WIDE) or bit(u.quick[mv], STOPPED_QUICK) or
+                bit(u.touches[mv], TOUCHES) or bit(u.sideEffect[mv], SIDE_EFFECT) or bit(u.drain[mv] > 0 || u.recoil[mv] > 0, PAYS) or
+                bit(u.own[mv] != null || u.cost[mv] > 0 || u.orb[mv] > 0 || u.powerHerb[mv] || u.recharges[mv], OWN_EFFECT) or
+                bit(u.partnerStops[mv].any { it }, TAILED) or bit(u.drawnTo[mv] < 0 && (0..3).none { it shr 1 != u.i shr 1 && u.pulls(it, mv) }, STRAIGHT) or
+                bit(u.play[mv] == Play.PROTECT, IS_PROTECT) or bit(u.play[mv] == Play.HELPING_HAND || u.moves[mv].id == COACHING, NEEDS_PARTNER) or (u.scale[mv] shl SCALE_SHIFT)
+    }
+    private val traits = IntArray(4) { t ->
+        units[t]?.let {
+            bit(it.disguise, HAS_DISGUISE) or bit(it.sash, HAS_SASH) or bit(it.sturdy, HAS_STURDY) or bit(it.thorns > 0, HAS_THORNS) or bit(units[t xor 1]?.friendGuard == true, FRIEND_GUARDED)
+        } ?: 0
+    }
+    private val guards = units.any { u -> u != null && u.play.any { it == Play.WIDE_GUARD || it == Play.QUICK_GUARD } }
+    /** The attacks each place can use after turn 1, in [Mon.order]. */
+    private val steady = Array(4) { i -> units[i]?.let { u -> u.order.filter { u.attacks[it] && !u.firstTurn[it] }.toIntArray() } ?: IntArray(0) }
+    private fun bit(on: Boolean, bit: Int) = if (on) bit else 0
+    private fun bitsOf(i: Int, mv: Int) = bits[i * MOVES + mv]
 
     private fun screenSide(t: Int): Boolean = listOf(t, t xor 1).any { s -> m[s]?.moves?.any { it.id in SCREEN_MOVES } == true }
 
@@ -297,8 +381,8 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
             s[HP + i] = 1.0; s[ALIVE + i] = 1.0; s[LANDED + i] = 1.0; s[SURE + i] = 1.0
             if (it.itemGoneAtStart) s[GONE + i] = 1.0
         }
-        for (i in 0..3) { s[ATK + i] = 1.0; s[SPA + i] = 1.0 }
         s[TURN] = 1.0
+        pace(s)
     }
 
     fun faint(s: DoubleArray, i: Int) { s[HP + i] = 0.0; s[ALIVE + i] = 0.0 }
@@ -317,14 +401,17 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         for (i in 0..1) for (j in 2..3) {
             val w = s[ALIVE + i] * s[ALIVE + j]
             if (w <= EPS) continue
-            val d = speed(s, i) - speed(s, j)
+            val d = s[PACE + i] - s[PACE + j]
             all += w
-            if (d != 0) sum += if ((d > 0) != (s[ROOM] > 0)) w else -w
+            if (d != 0.0) sum += if ((d > 0) != (s[ROOM] > 0)) w else -w
         }
         return if (all <= EPS) 0.0 else sum / all
     }
 
-    private fun speed(s: DoubleArray, i: Int): Int = units[i]!!.speed(s[STAGE + i].toInt(), s[WIND + (i shr 1)] > 0, s[GONE + i] > 0)
+    /** Reads every Speed again: after anything that changes one. */
+    private fun pace(s: DoubleArray) {
+        for (i in 0..3) units[i]?.let { s[PACE + i] = it.speed(s[SPE + i].toInt(), s[WIND + (i shr 1)] > 0, s[GONE + i] > 0, s[PARA + i] >= LIKELY).toDouble() }
+    }
 
     /** What [side] weighs its actions by: the value, plus a little for each Pokémon standing. */
     private fun score(s: DoubleArray, side: Int): Double {
@@ -348,9 +435,12 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
     // --- One turn --------------------------------------------------------------------------------------------------------------------
 
     private val group = IntArray(4)
-    private val groupActs = IntArray(4)
-    private val groupWeight = DoubleArray(4)
-    private val dry = DoubleArray(STATE)
+    private val keys = LongArray(4)
+    /** Something that sets the order changed (Speed, Trick Room, an Encored move), so [keys] need another look. */
+    private var stale = true
+    /** Unburden and Gale Wings turn on HP and items, so with one here [keys] are read again before every action. */
+    private val restless = units.any { it != null && (it.me.ability == "unburden" || it.me.ability == "galewings") }
+    private val other = DoubleArray(STATE)
 
     /** Plays one turn of [acts] (a code per place) on [s]; [log] gets the turn's line. */
     fun turn(s: DoubleArray, acts: IntArray, log: MutableList<String>? = null) {
@@ -359,134 +449,297 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
             val rests = s[RECHARGE + i] > 0
             s[RECHARGE + i] = 0.0
             s[CHOICE + i] = (if (rests) IDLE else acts[i]).toDouble()
-            s[MOVED + i] = if (s[CHOICE + i] == IDLE.toDouble()) 1.0 else 0.0
+            s[MOVED + i] = if (s[CHOICE + i] < 0) 1.0 else 0.0
         }
+        for (side in 0..1) { s[WIDE + side] = 0.0; s[QUICK + side] = 0.0 }
         val words = if (log != null) ArrayList<String>() else null
-        while (true) {
-            // Speed is read again before every action: a Tailwind counts on the turn it goes up.
-            var best = Long.MIN_VALUE
+        // Speed counts as it is now, before every action: a Tailwind works on the turn it goes up.
+        sort(s)
+        stale = false
+        var at = 0
+        while (at < 4 && keys[at] != NOBODY) {
+            val key = keys[at]
             var n = 0
-            for (i in 0..3) {
-                val code = s[CHOICE + i].toInt()
-                if (code < 0 || s[MOVED + i] > 0 || s[ALIVE + i] <= EPS) continue
-                val key = orderKey(s, i, moveOf(code))
-                if (key > best) { best = key; n = 0 }
-                if (key == best) group[n++] = i
+            while (at < 4 && keys[at] shr 2 == key shr 2) {
+                val i = 3 - (keys[at++] and 3).toInt()
+                if (s[ALIVE + i] > EPS) group[n++] = i
             }
-            if (n == 0) break
-            if (n == 1 || group[0] shr 1 == group[n - 1] shr 1) {
-                val i = group[0]
-                act(s, i, s[CHOICE + i].toInt(), s[ALIVE + i] * s[ACT + i], 0, words)
-                act(s, i, s[CHOICE + i].toInt(), s[ALIVE + i] * s[ACT + i], 1, words)
-                s[MOVED + i] = 1.0
-            } else tie(s, n, words)
+            if (n == 0) continue
+            if (n == 1 || group[0] shr 1 == group[n - 1] shr 1) { act(s, group[0], words); at = at - n + 1 } else tie(s, n, words)
+            if (stale || restless) { pace(s); sort(s); stale = false; at = 0 }
         }
-        for (i in 0..3) s[PROTECTED + i] = if (s[GUARD + i] > 0) 1.0 else 0.0
+        for (i in 0..3) if (s[ALIVE + i] > EPS) {
+            // A turn with nothing to do is slept through too.
+            if (s[SLEEP + i] > 0 && s[CHOICE + i] == IDLE.toDouble()) wake(s, i)
+            after(s, i, words)
+        }
+        // A Berry eaten at the end of the turn sets off Unburden too.
+        if (restless) pace(s)
+        for (i in 0..3) { s[PROTECTED + i] = if (s[GUARD + i] > 0 || guarded(s, i)) 1.0 else 0.0; s[HELPED + i] = 0.0 }
         if (log != null) log += "Turn ${s[TURN].toInt()}: ${words!!.joinToString("; ").ifEmpty { "nothing happens" }}. Left: ${left(s, 0)} against ${left(s, 1)}."
         s[TURN] += 1.0
+    }
+
+    /** Fills [keys] with who still has to move, first mover first: the order key, then the place. */
+    private fun sort(s: DoubleArray) {
+        for (i in 0..3) keys[i] = if (s[MOVED + i] > 0 || s[ALIVE + i] <= EPS) NOBODY else (orderKey(s, i, moveOf(s[CHOICE + i].toInt())) shl 2) or (3L - i)
+        order(0, 1); order(2, 3); order(0, 2); order(1, 3); order(1, 2)
+    }
+    private fun order(x: Int, y: Int) {
+        val a = keys[x]
+        val b = keys[y]
+        keys[x] = max(a, b)
+        keys[y] = min(a, b)
+    }
+
+    /** Wide Guard and Quick Guard count towards a Protect the turn after failing. */
+    private fun guarded(s: DoubleArray, i: Int): Boolean {
+        if (!guards) return false
+        val c = s[CHOICE + i].toInt()
+        return c >= 0 && units[i]!!.play[moveOf(c)].let { it == Play.WIDE_GUARD || it == Play.QUICK_GUARD }
+    }
+
+    /** The end of the turn: sand, then Grassy Terrain and Leftovers, then a burn. */
+    private fun after(s: DoubleArray, i: Int, words: MutableList<String>?) {
+        val u = units[i]!!
+        if (u.sandy) harm(s, i, SIXTEENTH, 1.0)
+        if (u.mends > 0) heal(s, i, u.mends)
+        if (s[BURN + i] > EPS && !u.proof) {
+            val before = s[HP + i]
+            val stood = s[ALIVE + i]
+            harm(s, i, SIXTEENTH, s[BURN + i])
+            if (words != null) loss(before - s[HP + i], stood - s[ALIVE + i], s[ALIVE + i])?.let { words += "${who(i)} $it from its burn" }
+        }
     }
 
     private fun orderKey(s: DoubleArray, i: Int, mv: Int): Long {
         val u = units[i]!!
         val prio = if (s[HP + i] >= s[ALIVE + i] - EPS) u.prio[mv] else u.prioHurt[mv]
-        val sp = speed(s, i)
+        val sp = s[PACE + i].toLong()
         return prio * 100_000L + if (s[ROOM] > 0) -sp else sp
     }
 
-    /**
-     * Foes at the same Speed: half the time each goes first. Each one's action counts in full when it survives the other's, and half as
-     * much for the share of it the other's would have stopped.
-     */
+    /** Foes at the same Speed: half the time each goes first, so the turn goes on from the mean of both orders. */
     private fun tie(s: DoubleArray, n: Int, words: MutableList<String>?) {
-        for (k in 0 until n) {
-            val i = group[k]
-            groupActs[k] = s[CHOICE + i].toInt()
-            // A Taunt from before this group already stopped a status move.
-            groupWeight[k] = if (stoppedByTaunt(s, i, moveOf(groupActs[k]))) 0.0 else s[ALIVE + i] * s[ACT + i]
-        }
-        System.arraycopy(s, 0, dry, 0, STATE)
-        for (part in 0..1) for (k in 0 until n) act(dry, group[k], groupActs[k], groupWeight[k], part, null)
-        for (k in 0 until n) if (groupWeight[k] > EPS) {
-            val kept = (dry[ALIVE + group[k]] * dry[ACT + group[k]] / groupWeight[k]).coerceIn(0.0, 1.0)
-            groupWeight[k] *= 0.5 + 0.5 * kept
-        }
-        // Hits on foes first, then on partners, so neither side's order matters.
-        for (part in 0..1) for (k in 0 until n) act(s, group[k], groupActs[k], groupWeight[k], part, words, tied = true)
-        for (k in 0 until n) s[MOVED + group[k]] = 1.0
+        val mine = (0 until n).count { group[it] < 2 }
+        val room = s[ROOM]
+        System.arraycopy(s, 0, other, 0, STATE)
+        words?.add("a Speed tie, told with yours first")
+        for (k in 0 until n) act(s, group[k], words)
+        for (k in mine until n) act(other, group[k], null)
+        for (k in 0 until mine) act(other, group[k], null)
+        blend(s, other, room)
+        stale = true
     }
 
-    private fun stoppedByTaunt(s: DoubleArray, i: Int, mv: Int) = s[TAUNTED + i] > 0 && units[i]!!.moves[mv].category == "Status"
+    /** [s] becomes the mean of [s] and [o], the same whichever comes first. [room]: Trick Room before the two. */
+    private fun blend(s: DoubleArray, o: DoubleArray, room: Double) {
+        for (i in 0..3) {
+            val a = s[ALIVE + i]
+            val b = o[ALIVE + i]
+            // Chances that only mean something while it stands are weighed by how often it does.
+            for (k in STANDING_ONLY) if (s[k + i] != o[k + i]) s[k + i] = if (a + b <= EPS) 0.0 else (s[k + i] * a + o[k + i] * b) / (a + b)
+            for (k in STAGE until STAGE + STAGED.size * 4 step 4) if (s[k + i] != o[k + i]) s[k + i] = if (a > b) s[k + i] else if (b > a) o[k + i] else ((s[k + i] + o[k + i]) / 2).toInt().toDouble()
+            for (k in FLAGS) s[k + i] = larger(s[k + i], o[k + i])
+            for (k in MEANS) s[k + i] = (s[k + i] + o[k + i]) / 2
+        }
+        for (k in WIND until WIDE) s[k] = larger(s[k], o[k])
+        for (k in WIDE until ROOM) s[k] = (s[k] + o[k]) / 2
+        if (s[ROOM] != o[ROOM]) s[ROOM] = 1.0 - room
+    }
 
-    /** [i]'s action [code] with chance [w] of getting there; [part] 0: everything but the hit on its own partner, 1: that hit. */
-    private fun act(s: DoubleArray, i: Int, code: Int, w: Double, part: Int, words: MutableList<String>?, tied: Boolean = false) {
+    private fun stoppedByTaunt(s: DoubleArray, i: Int, mv: Int) = s[TAUNTED + i] > 0 && bitsOf(i, mv) and IS_STATUS != 0
+
+    /** The chance [i] is awake for this turn's move, one more turn slept through. */
+    private fun wake(s: DoubleArray, i: Int): Double {
+        when (s[NAPS + i]) { 0.0 -> Unit; 1.0 -> s[SLEEP + i] *= 1.0 - WAKES_SECOND; else -> s[SLEEP + i] = 0.0 }
+        s[NAPS + i] += 1.0
+        return 1.0 - s[SLEEP + i]
+    }
+
+    /** [i] moves: first everything but the hit on its own partner, then that hit (Earthquake). */
+    private fun act(s: DoubleArray, i: Int, words: MutableList<String>?) {
+        val code = s[CHOICE + i].toInt()
         val u = units[i]!!
         val mv = moveOf(code)
-        if (part == 1) {
-            // Earthquake on its own partner.
-            if (u.hitsPartner[mv] && w > EPS && !(u.firstTurn[mv] && s[TURN] != 1.0) && s[ALIVE + (i xor 1)] > EPS) hit(s, i, mv, i xor 1, w, s[ALIVE + u.foe0] > LIKELY || s[ALIVE + u.foe0 + 1] > LIKELY, words)
-            return
-        }
+        s[MOVED + i] = 1.0
+        if (s[ALIVE + i] <= EPS) { words?.add("${who(i)} faints before it moves"); return }
+        var w = s[ALIVE + i] * s[ACT + i] * (1.0 - PARALYSIS_STOPS * s[PARA + i])
+        if (s[SLEEP + i] > 0) w *= wake(s, i)
+        if (w <= EPS) { words?.add(if (s[SLEEP + i] > LIKELY) "${who(i)} is asleep" else "${who(i)} flinches"); return }
+        if (stoppedByTaunt(s, i, mv)) { words?.add("${who(i)} can't use ${u.moves[mv].name} (Taunt)"); return }
+        val awake = if (s[ALIVE + i] == 1.0) w else w / s[ALIVE + i]
         val name = if (words == null) "" else "${who(i)} uses ${u.moves[mv].name}"
-        if (w <= EPS) { if (words != null) words += if (s[ALIVE + i] <= EPS) "${who(i)} faints before it moves" else "${who(i)} flinches"; return }
-        if (!tied && stoppedByTaunt(s, i, mv)) { words?.add("${who(i)} can't use ${u.moves[mv].name} (Taunt)"); return }
         s[LAST + i] = code + 1.0
         if (u.locks && s[STUCK + i] == 0.0) s[STUCK + i] = mv + 1.0
+        if (bitsOf(i, mv) and IS_ATTACK != 0) strike(s, i, u, mv, targetOf(code), w, awake, name, words) else use(s, i, u, mv, targetOf(code), w, awake, name, words)
+        if (bitsOf(i, mv) and HITS_PARTNER != 0 && !(u.firstTurn[mv] && s[TURN] != 1.0) && s[ALIVE + (i xor 1)] > EPS) hit(s, i, mv, i xor 1, w, awake, s[ALIVE + u.foe0] > LIKELY || s[ALIVE + u.foe0 + 1] > LIKELY, words)
+    }
+
+    /** [i]'s move [mv] at place [t], with chance [w] of getting there ([awake]: the same while [i] stands). */
+    private fun use(s: DoubleArray, i: Int, u: Mon, mv: Int, t: Int, w: Double, awake: Double, name: String, words: MutableList<String>?) {
         val side = i shr 1
-        val t = targetOf(code)
         when (u.play[mv]) {
-            Play.PROTECT -> if (s[PROTECTED + i] > 0) words?.add("$name, which fails twice in a row") else { s[GUARD + i] = w / s[ALIVE + i]; words?.add(name) }
+            Play.PROTECT -> if (s[PROTECTED + i] > 0) words?.add("$name, which fails twice in a row") else { s[GUARD + i] = awake; words?.add(name) }
             Play.REDIRECT -> { s[PULL + i] = w; words?.add(name) }
-            Play.TAILWIND -> { if (w >= LIKELY) s[WIND + side] = 1.0; words?.add(name) }
-            Play.TRICK_ROOM -> { if (w >= LIKELY) s[ROOM] = 1.0 - s[ROOM]; words?.add(if (s[ROOM] > 0) name else "$name, which ends it") }
+            Play.TAILWIND -> { if (w >= LIKELY) { s[WIND + side] = 1.0; stale = true }; words?.add(name) }
+            Play.TRICK_ROOM -> { if (w >= LIKELY) { s[ROOM] = 1.0 - s[ROOM]; stale = true }; words?.add(if (s[ROOM] > 0) name else "$name, which ends it") }
             Play.REFLECT -> { if (w >= LIKELY) s[REFLECTED + side] = 1.0; words?.add(name) }
             Play.LIGHT_SCREEN -> { if (w >= LIKELY) s[LIT + side] = 1.0; words?.add(name) }
             Play.VEIL -> { if (w >= LIKELY) { s[REFLECTED + side] = 1.0; s[LIT + side] = 1.0 }; words?.add(name) }
             Play.TAUNT, Play.ENCORE -> disrupt(s, u, mv, aim(s, i, mv, t), w, name, words)
+            Play.HELPING_HAND -> { s[HELPED + (i xor 1)] = w; words?.add(name) }
+            Play.WIDE_GUARD -> { s[WIDE + side] = w; words?.add(name) }
+            Play.QUICK_GUARD -> { s[QUICK + side] = w; words?.add(name) }
+            Play.SETUP -> {
+                words?.add(name)
+                val on = if (u.moves[mv].id == COACHING) i xor 1 else i
+                if (w >= LIKELY && s[ALIVE + on] > EPS) u.own[mv]?.let { change(s, on, it) }
+                if (u.cost[mv] > 0) harm(s, i, u.cost[mv], awake)
+            }
+            Play.HEAL -> { heal(s, i, awake / 2); words?.add(name) }
+            Play.STATUS, Play.DROP -> {
+                val at = aim(s, i, mv, t)
+                words?.add(if (at < 0) name else "$name on ${who(at)}")
+                if (at < 0) return
+                weaken(s, u, mv, at, w, words)
+                val read = readTo(s, i, at)
+                if (read >= 0) weaken(s, u, mv, read, w * PROTECT_READ, words)
+            }
             Play.FAKE_OUT -> {
                 if (s[TURN] != 1.0 || t < 0) { words?.add("$name, which fails"); return }
                 val at = aim(s, i, mv, t)
                 words?.add(name)
-                val stop = max(s[GUARD + at], if (u.partnerStops[mv][at]) s[ALIVE + (at xor 1)] else 0.0)
-                hit(s, i, mv, at, w, false, words)
+                val stop = shield(s, u, mv, at)
+                hit(s, i, mv, at, w, awake, false, words)
                 if (u.flinches[at] && s[MOVED + at] == 0.0) s[ACT + at] *= 1.0 - w * (1.0 - stop)
                 val read = readTo(s, i, at)
                 if (read >= 0) {
-                    val held = if (u.partnerStops[mv][read]) s[ALIVE + at] else 0.0
-                    hit(s, i, mv, read, w * PROTECT_READ, false, words)
+                    val held = shield(s, u, mv, read)
+                    hit(s, i, mv, read, w * PROTECT_READ, awake * PROTECT_READ, false, words)
                     if (u.flinches[read] && s[MOVED + read] == 0.0) s[ACT + read] *= 1.0 - w * PROTECT_READ * (1.0 - held)
                 }
             }
-            Play.ATTACK -> {
-                if (u.firstTurn[mv] && s[TURN] != 1.0) { words?.add("$name, which fails"); return }
-                words?.add(name)
-                if (u.powerHerb[mv]) s[GONE + i] = 1.0
-                if (u.recharges[mv]) s[RECHARGE + i] = 1.0
-                if (u.spread[mv]) {
-                    val a = s[ALIVE + u.foe0] > EPS
-                    val b = s[ALIVE + u.foe0 + 1] > EPS
-                    val multi = a && b || u.hitsPartner[mv] && s[ALIVE + (i xor 1)] > EPS
-                    if (a) hit(s, i, mv, u.foe0, w, multi, words)
-                    if (b) hit(s, i, mv, u.foe0 + 1, w, multi, words)
-                } else if (t >= 0) {
-                    val at = aim(s, i, mv, t)
-                    val standing = s[ALIVE + at]
-                    if (standing > EPS) hit(s, i, mv, at, w, false, words)
-                    val read = readTo(s, i, at)
-                    if (read >= 0) hit(s, i, mv, read, w * PROTECT_READ, false, words)
-                    // A target that already fainted: the move goes to its partner.
-                    val rest = 1.0 - standing
-                    if (at shr 1 != side && rest > EPS && s[ALIVE + (at xor 1)] > EPS) hit(s, i, mv, at xor 1, w * rest, false, words)
-                }
-                if (u.scale[mv] >= 0 && u.drop[mv] != 1.0) s[u.scale[mv] + i] *= 1.0 - w + w * u.drop[mv]
-                if (u.spendsHerb[mv] && w >= LIKELY) s[GONE + i] = 1.0
-            }
-            Play.NONE -> words?.add("$name (not modelled)")
+            Play.ATTACK, Play.NONE -> words?.add("$name (not modelled)")
+        }
+    }
+
+    /** [i]'s attack [mv] at [t], and what it does to [i] itself. */
+    private fun strike(s: DoubleArray, i: Int, u: Mon, mv: Int, t: Int, w: Double, awake: Double, name: String, words: MutableList<String>?) {
+        val side = i shr 1
+        val bits = bitsOf(i, mv)
+        if (bits and FIRST_TURN != 0 && s[TURN] != 1.0) { words?.add("$name, which fails"); return }
+        words?.add(name)
+        val pays = bits and OWN_EFFECT != 0
+        if (bits and POWER_HERB != 0) s[GONE + i] = 1.0
+        if (bits and RECHARGES != 0) s[RECHARGE + i] = 1.0
+        val own = if (pays) u.own[mv] else null
+        if (own != null && u.raisesFirst[mv] && w >= LIKELY) change(s, i, own)
+        val hp = s[HP + i]
+        val stood = s[ALIVE + i]
+        var landed = 0.0
+        if (bits and SPREAD != 0) {
+            val a = s[ALIVE + u.foe0] > EPS
+            val b = s[ALIVE + u.foe0 + 1] > EPS
+            val multi = a && b || bits and HITS_PARTNER != 0 && s[ALIVE + (i xor 1)] > EPS
+            if (a) landed = hit(s, i, mv, u.foe0, w, awake, multi, words)
+            if (b) landed = larger(landed, hit(s, i, mv, u.foe0 + 1, w, awake, multi, words))
+        } else if (t >= 0) {
+            val at = aim(s, i, mv, t)
+            val standing = s[ALIVE + at]
+            if (standing > EPS) landed = hit(s, i, mv, at, w, awake, false, words)
+            val read = readTo(s, i, at)
+            if (read >= 0) landed += hit(s, i, mv, read, w * PROTECT_READ, awake * PROTECT_READ, false, words)
+            // A target that already fainted: the move goes to its partner.
+            val rest = 1.0 - standing
+            if (at shr 1 != side && rest > EPS && s[ALIVE + (at xor 1)] > EPS) landed += hit(s, i, mv, at xor 1, w * rest, awake * rest, false, words)
+        }
+        if (own != null && !u.raisesFirst[mv] && landed >= LIKELY) change(s, i, own)
+        if (pays && u.cost[mv] > 0) harm(s, i, u.cost[mv], awake)
+        if (pays && u.orb[mv] > 0 && landed > EPS) harm(s, i, u.orb[mv], smaller(1.0, landed / stood))
+        if (words != null) tellOwn(s, i, hp, stood, words)
+    }
+
+    /** What the move cost or gave its own user. */
+    private fun tellOwn(s: DoubleArray, i: Int, hp: Double, stood: Double, words: MutableList<String>) {
+        if (s[HP + i] > hp + SMALL) words += "${who(i)} heals ${pct(s[HP + i] - hp)}"
+        else loss(hp - s[HP + i], stood - s[ALIVE + i], s[ALIVE + i])?.let { words += "it costs ${who(i)} ${it.removePrefix("takes ").replace("is KO'd", "its last HP")}" }
+    }
+
+    /** The chance something other than a miss stops [u]'s [mv] at [t]: Protect, the side guards, a partner's Armor Tail. */
+    private fun shield(s: DoubleArray, u: Mon, mv: Int, t: Int, bits: Int = bitsOf(u.i, mv)): Double {
+        val side = t shr 1
+        var g = s[GUARD + t]
+        if (bits and STOPPED_WIDE != 0 && s[WIDE + side] > g) g = s[WIDE + side]
+        if (bits and STOPPED_QUICK != 0 && s[QUICK + side] > g) g = s[QUICK + side]
+        if (bits and TAILED != 0 && u.partnerStops[mv][t]) g = larger(g, s[ALIVE + (t xor 1)])
+        return g
+    }
+
+    /** [change] in stages on [t]; a White Herb undoes the drops once. */
+    private fun change(s: DoubleArray, t: Int, change: IntArray) {
+        val herb = units[t]!!.whiteHerb && s[GONE + t] == 0.0 && change.any { it < 0 }
+        if (herb) s[GONE + t] = 1.0
+        stale = true
+        for (k in change.indices) if (change[k] > 0 || change[k] < 0 && !herb) s[STAGE + k * 4 + t] = (s[STAGE + k * 4 + t] + change[k]).coerceIn(-6.0, 6.0)
+    }
+
+    /** A status or stat-drop move reaches [t]. */
+    private fun weaken(s: DoubleArray, u: Mon, mv: Int, t: Int, w: Double, words: MutableList<String>?) {
+        val p = if (u.statusStops[mv][t] || s[ALIVE + t] <= EPS) 0.0 else w * accuracy(u.i, mv, t) * (1.0 - shield(s, u, mv, t))
+        if (p <= EPS) { words?.add("it fails on ${who(t)}"); return }
+        if (p >= LIKELY) u.drops[mv][t]?.let { change(s, t, it) }
+        if (u.ails[mv][t] != 0) inflict(s, t, u.ails[mv][t], p, words)
+    }
+
+    /** [t] gets the status at offset [ail] with chance [p], unless it has one. */
+    private fun inflict(s: DoubleArray, t: Int, ail: Int, p: Double, words: MutableList<String>?) {
+        if (units[t]!!.lum && s[GONE + t] == 0.0) {
+            if (p >= LIKELY) s[GONE + t] = 1.0
+            return
+        }
+        if (ail == SLEEP && s[SLEEP + t] == 0.0) s[NAPS + t] = 0.0
+        val q = smaller(1.0, p) * (1.0 - s[BURN + t] - s[PARA + t] - s[SLEEP + t])
+        s[ail + t] += q
+        stale = true
+        if (words != null && q > SMALL) words += "${who(t)} ${when (ail) { BURN -> "is burned"; PARA -> "is paralyzed"; else -> "falls asleep" }}${if (q < 1 - SMALL) " ${pct(q)} of the time" else ""}"
+    }
+
+    private fun tellNothing(s: DoubleArray, t: Int, shield: Double, words: MutableList<String>) {
+        words += if (shield > 0) "${who(t)} is ${if (s[GUARD + t] >= shield) "behind Protect" else "guarded"}" else "nothing to ${who(t)}"
+    }
+
+    private fun tellLoss(s: DoubleArray, t: Int, hp: Double, stood: Double, words: MutableList<String>) {
+        loss(hp - s[HP + t], stood - s[ALIVE + t], s[ALIVE + t])?.let { words += "${who(t)} $it" }
+    }
+
+    private fun heal(s: DoubleArray, i: Int, share: Double) {
+        s[HP + i] = smaller(s[ALIVE + i], s[HP + i] + share * s[ALIVE + i])
+        s[LANDED + i] = smaller(1.0, s[LANDED + i] + share)
+    }
+
+    /** [t] loses [d] of its full HP with chance [p]; its Sitrus Berry answers. */
+    private fun harm(s: DoubleArray, t: Int, d: Double, p: Double) {
+        val alive = s[ALIVE + t]
+        if (alive <= EPS) return
+        val before = s[HP + t]
+        val cond = if (alive == 1.0) before else before / alive
+        val ko = if (d >= cond - EPS) p else if (d >= s[LANDED + t] - EPS) p * s[SURE + t] else 0.0
+        val stands = alive * (1.0 - ko)
+        if (stands <= 1e-6) { s[HP + t] = 0.0; s[ALIVE + t] = 0.0; return }
+        s[ALIVE + t] = stands
+        s[HP + t] = smaller(stands, larger(0.0, before - alive * p * smaller(d, cond)))
+        if (ko > 0) { s[LANDED + t] = s[HP + t] / stands; s[SURE + t] = 1.0 } else { s[LANDED + t] -= d; s[SURE + t] *= p }
+        if (units[t]!!.sitrus && s[GONE + t] == 0.0 && s[HP + t] <= stands / 2) {
+            s[GONE + t] = 1.0
+            s[HP + t] += SITRUS_HEAL * stands
+            s[LANDED + t] += SITRUS_HEAL
         }
     }
 
     /** Where a single-target move aimed at [t] lands: a Follow Me or Rage Powder that pulls it, then Lightning Rod or Storm Drain. */
     private fun aim(s: DoubleArray, i: Int, mv: Int, t: Int): Int {
-        if (t < 0) return t
+        if (t < 0 || bitsOf(i, mv) and STRAIGHT != 0) return t
         val u = units[i]!!
         for (r in u.foe0..u.foe0 + 1) if (s[PULL + r] >= LIKELY && s[ALIVE + r] >= LIKELY && u.pulls(r, mv)) return r
         val rod = u.drawnTo[mv]
@@ -501,8 +754,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
 
     private fun disrupt(s: DoubleArray, u: Mon, mv: Int, t: Int, w: Double, name: String, words: MutableList<String>?) {
         val encore = u.play[mv] == Play.ENCORE
-        val works = t >= 0 && s[ALIVE + t] >= LIKELY && w >= LIKELY && s[GUARD + t] < LIKELY && !u.statusStops[mv][t] &&
-            !(u.partnerStops[mv][t] && s[ALIVE + (t xor 1)] >= LIKELY) && (!encore || s[LAST + t] > 0 && s[STUCK + t] == 0.0)
+        val works = t >= 0 && s[ALIVE + t] >= LIKELY && w >= LIKELY && !u.statusStops[mv][t] && shield(s, u, mv, t) < LIKELY && (!encore || s[LAST + t] > 0 && s[STUCK + t] == 0.0)
         val on = if (words != null && t >= 0) " on ${who(t)}" else ""
         if (!works) { words?.add("$name$on, which fails"); return }
         if (m[t]!!.slot.item == MENTAL_HERB && s[GONE + t] == 0.0) {
@@ -514,82 +766,113 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         if (!encore) { s[TAUNTED + t] = 1.0; return }
         val last = s[LAST + t].toInt() - 1
         s[STUCK + t] = moveOf(last) + 1.0
-        if (s[MOVED + t] == 0.0) s[CHOICE + t] = last.toDouble()
+        if (s[MOVED + t] == 0.0) { s[CHOICE + t] = last.toDouble(); stale = true }
     }
 
     /** What [i]'s [mv] would take off [t] now as a share of full HP, if it lands; Protect and misses not counted. */
-    private fun damage(s: DoubleArray, i: Int, mv: Int, t: Int, multi: Boolean): Double {
-        val u = units[i]!!
-        var at = place(i, mv, t) + if (multi) MULTI else 0
-        if (s[HP + t] < s[ALIVE + t] - EPS) at += TOUCHED
-        if ((if (u.physical[mv]) s[REFLECTED + (t shr 1)] else s[LIT + (t shr 1)]) > 0) at += SCREENED
-        var d = shares[at]
+    private fun damage(s: DoubleArray, i: Int, mv: Int, t: Int, multi: Boolean, bits: Int = bitsOf(i, mv)): Double {
+        var d = shares[place(i, mv, t) + rowOf(s, t, bits, multi)]
         if (d == 0.0) return 0.0
-        if (u.scale[mv] >= 0) d *= s[u.scale[mv] + i]
-        if (berries[place(i, mv, t)] != 1.0 && s[GONE + t] > 0) d *= berries[place(i, mv, t)]
-        if (u.hpPowered[mv]) d *= s[HP + i] / s[ALIVE + i]
-        if (units[t xor 1]?.friendGuard == true && !u.mold && t xor 1 != i) d *= 1.0 - FRIEND_GUARD_CUT * s[ALIVE + (t xor 1)]
+        val scale = bits ushr SCALE_SHIFT and 7
+        val who = if (bits and FOUL != 0) t else i
+        val raised = s[STAGE + scale * 4 + who]
+        val guard = if (bits and HITS_DEF != 0) 2 else 3
+        val braced = s[STAGE + guard * 4 + t]
+        if (raised != 0.0 || braced != 0.0) d *= staged(i, t, bits, scale, who, raised, guard, braced)
+        if (s[BURN + i] > 0 && bits and PHYSICAL != 0) d *= 1.0 + if (units[i]!!.guts) s[BURN + i] * BURN_CUT else if (units[i]!!.moves[mv].id == "facade") 0.0 else -s[BURN + i] * BURN_CUT
+        if (s[HELPED + i] > 0) d *= 1.0 + HELPING_HAND_BOOST * s[HELPED + i]
+        if (s[GONE + t] > 0) d *= berries[pair(i, mv, t)]
+        if (bits and HP_POWERED_BIT != 0) d *= s[HP + i] / s[ALIVE + i]
+        if (traits[t] and FRIEND_GUARDED != 0 && !units[i]!!.mold && t xor 1 != i) d *= 1.0 - FRIEND_GUARD_CUT * s[ALIVE + (t xor 1)]
         return d
     }
 
-    private fun accuracy(i: Int, mv: Int, t: Int): Double = accuracies[place(i, mv, t)]
+    /** Which of a pair's eight rows counts for a move with [bits] on [t] now. */
+    private fun rowOf(s: DoubleArray, t: Int, bits: Int, multi: Boolean): Int {
+        var at = if (multi) MULTI else 0
+        if (s[HP + t] < s[ALIVE + t] - EPS) at += TOUCHED
+        if (s[(if (bits and PHYSICAL != 0) REFLECTED else LIT) + (t shr 1)] > 0) at += SCREENED
+        return at
+    }
 
-    private fun hit(s: DoubleArray, i: Int, mv: Int, t: Int, w: Double, multi: Boolean, words: MutableList<String>?) {
+    /** What the stages both sides built up do to [i]'s hit on [t]; a crit and Unaware skip some of them. */
+    private fun staged(i: Int, t: Int, bits: Int, scale: Int, who: Int, raised: Double, guard: Int, braced: Double): Double {
         val u = units[i]!!
-        val foe = units[t] ?: return
+        val foe = units[t]!!
+        val crit = bits and CRITS != 0
+        var f = 1.0
+        if (!foe.unaware || u.mold) f = ratio(units[who]!!.base[scale], raised).let { if (crit) larger(1.0, it) else it }
+        if (!u.unaware) f /= ratio(foe.base[guard], braced).let { if (crit) smaller(1.0, it) else it }
+        return f
+    }
+
+    private fun accuracy(i: Int, mv: Int, t: Int): Double = accuracies[pair(i, mv, t)]
+
+    /**
+     * [i]'s [mv] on [t] with chance [w] of coming ([awake]: the same while [i] stands, for what the hit costs or gives it back); returns
+     * the chance it lands.
+     */
+    private fun hit(s: DoubleArray, i: Int, mv: Int, t: Int, w: Double, awake: Double, multi: Boolean, words: MutableList<String>?): Double {
+        val u = units[i]!!
+        val foe = units[t] ?: return 0.0
         val alive = s[ALIVE + t]
-        if (alive <= EPS) return
+        if (alive <= EPS) return 0.0
+        val bits = bitsOf(i, mv)
         // Sucker Punch needs a target that is about to attack.
-        if (u.sucker[mv]) {
+        if (bits and SUCKER != 0) {
             val c = s[CHOICE + t].toInt()
-            val attacks = c == SOME_ATTACK || c >= 0 && s[MOVED + t] == 0.0 && foe.moves[moveOf(c)].category != "Status"
-            if (!attacks) { words?.add("it fails on ${who(t)}"); return }
+            val attacks = c == SOME_ATTACK || c >= 0 && s[MOVED + t] == 0.0 && bitsOf(t, moveOf(c)) and IS_STATUS == 0
+            if (!attacks) { words?.add("it fails on ${who(t)}"); return 0.0 }
         }
-        var d = damage(s, i, mv, t, multi)
-        var p = w * accuracy(i, mv, t)
-        if (s[GUARD + t] > 0) if (u.pierces[mv]) d *= THROUGH_PROTECT_SHARE else p *= 1.0 - s[GUARD + t]
-        if (u.partnerStops[mv][t]) p *= 1.0 - s[ALIVE + (t xor 1)]
+        var d = damage(s, i, mv, t, multi, bits)
+        var lands = accuracy(i, mv, t)
+        val shield = shield(s, u, mv, t, bits)
+        if (shield > 0) if (bits and PIERCES != 0 && s[GUARD + t] > 0) d *= THROUGH_PROTECT_SHARE else lands *= 1.0 - shield
+        val p = w * lands
         if (d <= 0.0 || p <= EPS) {
-            words?.add(if (s[GUARD + t] > 0 && d > 0.0) "${who(t)} is behind Protect" else "nothing to ${who(t)}")
-            return
+            if (words != null) tellNothing(s, t, if (d > 0.0) shield else 0.0, words)
+            return 0.0
         }
         val before = s[HP + t]
-        val cond = before / alive
-        if (foe.disguise && s[BUSTED + t] == 0.0 && !u.mold) { d = DISGUISE_CHIP; s[BUSTED + t] = 1.0 }
-        if (d >= cond && cond >= 1.0 - EPS && u.oneHit[mv]) {
+        val cond = if (alive == 1.0) before else before / alive
+        if (traits[t] and HAS_DISGUISE != 0 && s[BUSTED + t] == 0.0 && !u.mold) { d = DISGUISE_CHIP; s[BUSTED + t] = 1.0 }
+        if (d >= cond && traits[t] and (HAS_SASH or HAS_STURDY) != 0 && cond >= 1.0 - EPS && u.oneHit[mv]) {
             val sash = foe.sash && s[GONE + t] == 0.0
             if (sash || foe.sturdy && !u.mold) { d = cond - 1.0 / foe.maxHp; if (sash) s[GONE + t] = 1.0 }
         }
-        val ko = if (d >= cond - EPS) p else if (d >= s[LANDED + t] - EPS) p * s[SURE + t] else 0.0
-        val stands = alive * (1.0 - ko)
-        if (stands <= 1e-6) { s[HP + t] = 0.0; s[ALIVE + t] = 0.0 } else {
-            s[ALIVE + t] = stands
-            s[HP + t] = min(stands, max(0.0, before - alive * p * min(d, cond)))
-            if (ko > 0) { s[LANDED + t] = s[HP + t] / stands; s[SURE + t] = 1.0 } else { s[LANDED + t] -= d; s[SURE + t] *= p }
-            if (berries[place(i, mv, t)] != 1.0 && p >= LIKELY) s[GONE + t] = 1.0
-            if (foe.sitrus && s[GONE + t] == 0.0 && s[HP + t] <= stands / 2) {
-                s[GONE + t] = 1.0
-                s[HP + t] += SITRUS_HEAL * stands
-                s[LANDED + t] += SITRUS_HEAL
-            }
-            if (u.sideEffect[mv] && p >= LIKELY) {
-                s[STAGE + t] = (s[STAGE + t] + u.slows[mv][t]).coerceIn(-6.0, 6.0)
-                s[SPA + t] *= u.weakens[mv][t]
-            }
+        if (berries[pair(i, mv, t)] != 1.0 && p >= LIKELY) s[GONE + t] = 1.0
+        harm(s, t, d, p)
+        if (words != null) tellLoss(s, t, before, alive, words)
+        if (bits and SIDE_EFFECT != 0 && s[ALIVE + t] > EPS) {
+            if (p >= LIKELY) u.drops[mv][t]?.let { change(s, t, it) }
+            if (u.ails[mv][t] != 0) inflict(s, t, u.ails[mv][t], p, words)
         }
-        if (words != null) loss(before - s[HP + t], alive - s[ALIVE + t], s[ALIVE + t])?.let { words += "${who(t)} $it" }
+        val back = awake * lands
+        if (bits and TOUCHES != 0 && traits[t] and HAS_THORNS != 0) harm(s, i, foe.thorns, back)
+        // Recoil and drain follow the HP taken, not the damage rolled.
+        if (bits and PAYS != 0) {
+            val taken = smaller(d, cond) * alive * foe.maxHp / u.maxHp
+            if (u.drain[mv] > 0) heal(s, i, u.drain[mv] * taken * back)
+            if (u.recoil[mv] > 0) harm(s, i, u.recoil[mv] * taken, back)
+        }
+        return p
     }
 
     // --- Choosing --------------------------------------------------------------------------------------------------------------------
 
-    private val options = Array(4) { IntArray(16) }
-    private val counts = IntArray(4)
+    /** Every action worth trying this turn per place, and the attacks alone. Both sides choose from the same state, so once a turn is enough. */
+    private val all = Array(4) { IntArray(16) }
+    private val allCounts = IntArray(4)
+    private val attacksOnly = Array(4) { IntArray(16) }
+    private val attackCounts = IntArray(4)
     private val trial = DoubleArray(STATE)
     private val tryActs = IntArray(4)
+    /** Each side's own best plain attacks this turn, before a Follow Me is read into them. */
+    private val plainOwn = IntArray(4)
     private val followActs = IntArray(4)
     private var bestScore = 0.0
-    /** The battle goes on after the last turn, so a Protect there would only hide damage: it isn't offered. */
-    private var lastTurn = false
+    /** The turn being chosen for, from 1. */
+    private var now = 1
 
     /** Three turns with both sides choosing; [log] gets a line per turn. */
     fun playOut(s: DoubleArray, log: MutableList<String>?) {
@@ -597,10 +880,12 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         val first = IntArray(4)
         val acts = IntArray(4)
         repeat(PAIR_TURNS) { n ->
-            if (s[ALIVE] + s[ALIVE + 1] <= EPS || s[ALIVE + 2] + s[ALIVE + 3] <= EPS) return
+            if (over(s)) return
             val after = PAIR_TURNS - 1 - n
-            lastTurn = after == 0
+            now = n + 1
+            for (i in 0..3) list(s, i)
             for (side in 0..1) plainAttacks(s, side, plain)
+            plain.copyInto(plainOwn)
             // A Follow Me used last turn is expected again.
             for (i in 0..3) if (s[LAST + i] > 0 && s[TAUNTED + i] == 0.0 && s[ALIVE + i] > EPS && s[ALIVE + (i xor 1)] > EPS) {
                 val last = s[LAST + i].toInt() - 1
@@ -620,60 +905,86 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
 
     private val tryResult = IntArray(4)
 
+    /** A side has nothing left. */
+    private fun over(s: DoubleArray) = s[ALIVE] + s[ALIVE + 1] <= EPS || s[ALIVE + 2] + s[ALIVE + 3] <= EPS
+
     private fun isDisrupt(i: Int, code: Int) = code >= 0 && units[i]!!.play[moveOf(code)].let { it == Play.TAUNT || it == Play.ENCORE }
-    private fun isProtect(i: Int, code: Int) = code >= 0 && units[i]!!.play[moveOf(code)] == Play.PROTECT
-    private fun hasDisrupt(side: Int) = (0..1).any { k -> val i = side * 2 + k; (0 until counts[i]).any { isDisrupt(i, options[i][it]) } }
+    private fun isProtect(i: Int, code: Int) = code >= 0 && bitsOf(i, moveOf(code)) and IS_PROTECT != 0
+    private fun hasDisrupt(side: Int) = (0..1).any { k -> val i = side * 2 + k; (0 until allCounts[i]).any { isDisrupt(i, all[i][it]) } }
 
     /** [side]'s best joint attacks this turn if the foes only stood there, into [out]. */
     private fun plainAttacks(s: DoubleArray, side: Int, out: IntArray) {
         val a = side * 2
-        list(s, a, true)
-        list(s, a + 1, true)
         for (t in 0..1) { val f = (a xor 2) + t; tryActs[f] = if (units[f]?.attacker == true) SOME_ATTACK else IDLE }
-        joint(s, side, 0, out)
+        joint(s, side, 0, out, attacksOnly, attackCounts)
     }
 
     /** [side]'s best joint action against [foeActs], into [out]; true when it could Taunt or Encore. */
     private fun choose(s: DoubleArray, side: Int, foeActs: IntArray, after: Int, out: IntArray): Boolean {
         val a = side * 2
-        list(s, a, false)
-        list(s, a + 1, false)
         for (t in 0..1) tryActs[(a xor 2) + t] = foeActs[(a xor 2) + t]
-        joint(s, side, after, out)
+        joint(s, side, after, out, all, allCounts)
         return hasDisrupt(side)
     }
 
-    private fun joint(s: DoubleArray, side: Int, after: Int, out: IntArray) {
+    private fun joint(s: DoubleArray, side: Int, after: Int, out: IntArray, options: Array<IntArray>, counts: IntArray) {
         val a = side * 2
         bestScore = Double.NEGATIVE_INFINITY
+        // The plain attacks set a mark first: a look-ahead that can't reach it any more stops early, and the choice stays the same.
+        var mark = Double.NEGATIVE_INFINITY
+        if (after > 0) {
+            tryActs[a] = plainOwn[a]
+            tryActs[a + 1] = plainOwn[a + 1]
+            mark = look(s, side, after, 0.0, mark)
+        }
         for (x in 0 until counts[a]) for (y in 0 until counts[a + 1]) {
             tryActs[a] = options[a][x]
             tryActs[a + 1] = options[a + 1][y]
             val protects = (if (isProtect(a, tryActs[a])) 1 else 0) + if (isProtect(a + 1, tryActs[a + 1])) 1 else 0
-            // Both protecting is a turn handed over.
-            if (protects == 2) continue
-            System.arraycopy(s, 0, trial, 0, STATE)
-            turn(trial, tryActs)
-            repeat(after) {
-                for (i in 0..3) followActs[i] = follow(trial, i)
-                turn(trial, followActs)
-            }
-            val v = score(trial, side) - PROTECT_COST * protects
+            // Both protecting is a turn handed over, and Helping Hand or Coaching needs a partner that attacks.
+            if (protects == 2 || !helps(a, tryActs[a], tryActs[a + 1]) || !helps(a + 1, tryActs[a + 1], tryActs[a])) continue
+            val v = look(s, side, after, PROTECT_COST * protects, larger(mark, bestScore))
             // Options run by move id, then target, so an equal later one never replaces an earlier one.
             if (v > bestScore + EPS) { bestScore = v; out[a] = tryActs[a]; out[a + 1] = tryActs[a + 1] }
         }
     }
 
-    /** Fills [options] for place [i]: every action worth trying ([plain]: attacks only), or [IDLE]. */
-    private fun list(s: DoubleArray, i: Int, plain: Boolean) {
-        counts[i] = 0
+    /** [side]'s score for [tryActs] on [s] with [after] more turns of plain attacks, less [cost]; far below [mark] once it can't reach it. */
+    private fun look(s: DoubleArray, side: Int, after: Int, cost: Double, mark: Double): Double {
+        System.arraycopy(s, 0, trial, 0, STATE)
+        turn(trial, tryActs)
+        for (n in 0 until after) {
+            if (over(trial)) break
+            if (most(trial, side) - cost < mark - 2 * EPS) return Double.NEGATIVE_INFINITY
+            for (i in 0..3) followActs[i] = follow(trial, i)
+            turn(trial, followActs)
+        }
+        return score(trial, side) - cost
+    }
+
+    /** The most [score] can still reach for [side]: both foes gone, nothing more lost, everything healed that can be, and first to move. */
+    private fun most(s: DoubleArray, side: Int): Double {
+        var v = 4 * SPEED_CONTROL_VALUE
+        for (i in side * 2..side * 2 + 1) if (s[ALIVE + i] > 0) v += STANDING * s[ALIVE + i] + if (units[i]!!.heals) s[ALIVE + i] else s[HP + i]
+        return v
+    }
+
+    private fun helps(i: Int, code: Int, partner: Int): Boolean {
+        if (code < 0 || bitsOf(i, moveOf(code)) and NEEDS_PARTNER == 0) return true
+        return partner >= 0 && bitsOf(i xor 1, moveOf(partner)) and IS_ATTACK != 0
+    }
+
+    /** Fills [all] and [attacksOnly] for place [i], [IDLE] where there is nothing. */
+    private fun list(s: DoubleArray, i: Int) {
+        allCounts[i] = 0
+        attackCounts[i] = 0
         val u = units[i]
         if (u != null && s[ALIVE + i] > EPS && s[RECHARGE + i] == 0.0) for (mv in u.order) {
             if (!allowed(s, i, u, mv)) continue
             when (u.play[mv]) {
-                Play.ATTACK -> if (u.spread[mv]) add(i, codeOf(mv, -1)) else for (t in u.foe0..u.foe0 + 1) if (s[ALIVE + t] > EPS && !beaten(s, i, u, mv, t)) add(i, codeOf(mv, t))
+                Play.ATTACK -> if (u.spread[mv]) attack(i, codeOf(mv, -1)) else for (t in u.foe0..u.foe0 + 1) if (s[ALIVE + t] > EPS && !beaten(s, i, u, mv, t)) attack(i, codeOf(mv, t))
                 Play.NONE -> Unit
-                else -> if (!plain) when (u.play[mv]) {
+                else -> when (u.play[mv]) {
                     Play.FAKE_OUT -> for (t in u.foe0..u.foe0 + 1) if (s[ALIVE + t] > EPS && damage(s, i, mv, t, false) > 0) add(i, codeOf(mv, t))
                     Play.TAUNT, Play.ENCORE -> for (t in u.foe0..u.foe0 + 1) {
                         val ready = if (u.play[mv] == Play.TAUNT) s[TAUNTED + t] == 0.0 && units[t]?.hasStatus == true else s[LAST + t] > 0 && s[STUCK + t] == 0.0
@@ -683,24 +994,41 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
                     Play.REFLECT -> if (s[REFLECTED + (i shr 1)] == 0.0) add(i, codeOf(mv, -1))
                     Play.LIGHT_SCREEN, Play.VEIL -> if (s[LIT + (i shr 1)] == 0.0) add(i, codeOf(mv, -1))
                     Play.REDIRECT -> if (s[ALIVE + (i xor 1)] > EPS) add(i, codeOf(mv, -1))
-                    Play.PROTECT -> if (s[PROTECTED + i] == 0.0 && !lastTurn) add(i, codeOf(mv, -1))
+                    Play.HELPING_HAND -> if (s[ALIVE + (i xor 1)] > EPS) add(i, codeOf(mv, -1))
+                    Play.WIDE_GUARD -> if (threatens(s, u) { it.wide }) add(i, codeOf(mv, -1))
+                    Play.QUICK_GUARD -> if (threatens(s, u) { it.quick }) add(i, codeOf(mv, -1))
+                    // A raise pays from the next turn, or this one when the partner gets it.
+                    Play.SETUP -> if (if (u.moves[mv].id == COACHING) s[ALIVE + (i xor 1)] > EPS else now < PAIR_TURNS) add(i, codeOf(mv, -1))
+                    Play.HEAL -> if (s[HP + i] < s[ALIVE + i] - EPS) add(i, codeOf(mv, -1))
+                    Play.STATUS, Play.DROP -> for (t in u.foe0..u.foe0 + 1) {
+                        val open = u.play[mv] == Play.DROP || s[BURN + t] + s[PARA + t] + s[SLEEP + t] < LIKELY
+                        if (s[ALIVE + t] > EPS && open && !u.statusStops[mv][t]) add(i, codeOf(mv, t))
+                    }
+                    Play.PROTECT -> if (s[PROTECTED + i] == 0.0 && now <= PROTECT_LAST_TURN) add(i, codeOf(mv, -1))
                     else -> add(i, codeOf(mv, -1))
                 }
             }
         }
         // Nothing to do, or only a Protect: standing there is a choice too.
-        if (counts[i] == 0 || counts[i] == 1 && isProtect(i, options[i][0])) add(i, IDLE)
+        if (allCounts[i] == 0 || allCounts[i] == 1 && isProtect(i, all[i][0])) add(i, IDLE)
+        if (attackCounts[i] == 0) attacksOnly[i][attackCounts[i]++] = IDLE
     }
 
-    private fun add(i: Int, code: Int) { options[i][counts[i]++] = code }
+    /** A foe of [u] that still stands has a move [which] picks. */
+    private inline fun threatens(s: DoubleArray, u: Mon, which: (Mon) -> BooleanArray): Boolean =
+        (u.foe0..u.foe0 + 1).any { t -> s[ALIVE + t] > EPS && which(units[t]!!).any { it } }
+
+    private fun add(i: Int, code: Int) { all[i][allCounts[i]++] = code }
+    private fun attack(i: Int, code: Int) { add(i, code); attacksOnly[i][attackCounts[i]++] = code }
 
     /** [mv] can be picked at all: not Taunted, not stuck with another move, a first-turn move only on turn 1. */
     private fun allowed(s: DoubleArray, i: Int, u: Mon, mv: Int): Boolean {
         if (s[STUCK + i] > 0 && s[STUCK + i].toInt() - 1 != mv) return false
         if (stoppedByTaunt(s, i, mv)) return false
-        if (u.firstTurn[mv] && s[TURN] != 1.0) return false
-        if (u.powerHerb[mv] && s[GONE + i] > 0) return false
-        return !(u.play[mv] == Play.PROTECT && u.locks)
+        val bits = bitsOf(i, mv)
+        if (bits and FIRST_TURN != 0 && s[TURN] != 1.0) return false
+        if (bits and POWER_HERB != 0 && s[GONE + i] > 0) return false
+        return !(u.locks && u.play[mv] == Play.PROTECT)
     }
 
     /** Another single-target attack does everything [mv] does to [t] at least as well, so trying both is a waste. */
@@ -711,39 +1039,54 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         for (o in u.moves.indices) {
             if (o == mv || u.play[o] != Play.ATTACK || u.spread[o] || u.sucker[o] || u.recharges[o] || !allowed(s, i, u, o)) continue
             val e = damage(s, i, o, t, false)
-            if (e < d || accuracy(i, o, t) < accuracy(i, mv, t) || u.prio[o] < u.prio[mv] || u.drop[o] < u.drop[mv]) continue
-            if (e > d || accuracy(i, o, t) > accuracy(i, mv, t) || u.prio[o] > u.prio[mv] || u.drop[o] > u.drop[mv] || u.moves[o].id < u.moves[mv].id) return true
+            if (e < d || accuracy(i, o, t) < accuracy(i, mv, t) || u.prio[o] < u.prio[mv] || u.burden[o] > u.burden[mv]) continue
+            if (e > d || accuracy(i, o, t) > accuracy(i, mv, t) || u.prio[o] > u.prio[mv] || u.burden[o] < u.burden[mv] || u.moves[o].id < u.moves[mv].id) return true
         }
         return false
     }
 
     /** A quick plain attack for the look-ahead: the most expected damage, a KO worth half a Pokémon more. */
     private fun follow(s: DoubleArray, i: Int): Int {
-        val u = units[i] ?: return IDLE
         if (s[ALIVE + i] <= EPS) return IDLE
+        val foe0 = (i and 2) xor 2
+        val foe1 = foe0 + 1
+        val stuck = s[STUCK + i].toInt() - 1
+        val quiet0 = quiet(s, i, foe0)
+        val quiet1 = quiet(s, i, foe1)
         var best = 0.0
         var code = IDLE
-        for (mv in u.order) {
-            if (u.play[mv] != Play.ATTACK || !allowed(s, i, u, mv)) continue
-            if (u.spread[mv]) {
-                val multi = s[ALIVE + u.foe0] > EPS && s[ALIVE + u.foe0 + 1] > EPS || u.hitsPartner[mv] && s[ALIVE + (i xor 1)] > EPS
-                var g = gain(s, i, mv, u.foe0, multi) + gain(s, i, mv, u.foe0 + 1, multi)
-                if (u.hitsPartner[mv]) g -= gain(s, i, mv, i xor 1, multi)
+        for (mv in steady[i]) {
+            val bits = bitsOf(i, mv)
+            if (stuck >= 0 && stuck != mv || bits and POWER_HERB != 0 && s[GONE + i] > 0) continue
+            if (bits and SPREAD != 0) {
+                val multi = s[ALIVE + foe0] > EPS && s[ALIVE + foe1] > EPS || bits and HITS_PARTNER != 0 && s[ALIVE + (i xor 1)] > EPS
+                var g = gain(s, i, mv, foe0, bits, multi, quiet0) + gain(s, i, mv, foe1, bits, multi, quiet1)
+                if (bits and HITS_PARTNER != 0) g -= gain(s, i, mv, i xor 1, bits, multi, false)
                 if (g > best + EPS) { best = g; code = codeOf(mv, -1) }
-            } else for (t in u.foe0..u.foe0 + 1) {
-                val g = gain(s, i, mv, t, false)
-                if (g > best + EPS) { best = g; code = codeOf(mv, t) }
+            } else {
+                val g = gain(s, i, mv, foe0, bits, false, quiet0)
+                if (g > best + EPS) { best = g; code = codeOf(mv, foe0) }
+                val h = gain(s, i, mv, foe1, bits, false, quiet1)
+                if (h > best + EPS) { best = h; code = codeOf(mv, foe1) }
             }
         }
         return code
     }
 
-    private fun gain(s: DoubleArray, i: Int, mv: Int, t: Int, multi: Boolean): Double {
+    /** Nothing in the battle so far changes what [i] does to [t], beyond the rows: no stages, burn, eaten Berry or Friend Guard. */
+    private fun quiet(s: DoubleArray, i: Int, t: Int): Boolean =
+        s[STAGE + i] == 0.0 && s[STAGE + 4 + i] == 0.0 && s[STAGE + 8 + i] == 0.0 && s[STAGE + t] == 0.0 && s[STAGE + 8 + t] == 0.0 && s[STAGE + 12 + t] == 0.0 &&
+            s[BURN + i] == 0.0 && s[HELPED + i] == 0.0 && s[GONE + t] == 0.0 && traits[t] and FRIEND_GUARDED == 0
+
+    private fun gain(s: DoubleArray, i: Int, mv: Int, t: Int, bits: Int, multi: Boolean, quiet: Boolean): Double {
         val alive = s[ALIVE + t]
         if (alive <= EPS) return 0.0
-        val cond = s[HP + t] / alive
-        val d = damage(s, i, mv, t, multi)
-        return accuracy(i, mv, t) * alive * (min(d, cond) + if (d >= cond - EPS) LIKELY else 0.0)
+        val at = pair(i, mv, t)
+        val d = if (quiet && bits and HP_POWERED_BIT == 0) shares[at * 8 + rowOf(s, t, bits, multi)] else damage(s, i, mv, t, multi, bits)
+        if (d == 0.0) return 0.0
+        // d against HP / alive, both times alive.
+        val all = d * alive
+        return accuracies[at] * if (all >= s[HP + t] - EPS) s[HP + t] + alive * LIKELY else all
     }
 
     // --- Words ----------------------------------------------------------------------------------------------------------------------
@@ -759,11 +1102,4 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
     }
     private fun left(s: DoubleArray, side: Int) = (0..1).mapNotNull { k -> m[side * 2 + k]?.let { "${it.name} ${pct(s[HP + side * 2 + k])}" } }.joinToString(" and ")
 
-    private fun terrainKind(t: Terrain): FieldKind? = when (t) {
-        Terrain.ELECTRIC -> FieldKind.ELECTRIC
-        Terrain.GRASSY -> FieldKind.GRASSY
-        Terrain.PSYCHIC -> FieldKind.PSYCHIC
-        Terrain.MISTY -> FieldKind.MISTY
-        Terrain.NONE -> null
-    }
 }

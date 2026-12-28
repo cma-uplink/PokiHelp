@@ -6,10 +6,11 @@ import app.pokihelp.core.domain.damage.DamageResult
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.RESIST_BERRIES
-import app.pokihelp.core.domain.damage.SELF_LOWERING
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.core.domain.damage.moveAccuracy
+import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.pro.live.accuracyOf
 import app.pokihelp.core.domain.pro.live.meanDamage
 
@@ -21,8 +22,6 @@ internal class PairRow(size: Int) {
     val after = DoubleArray(size)
     /** Chance to hit, the field and both items counted. */
     val accuracy = DoubleArray(size) { 1.0 }
-    /** What the user's next hits are worth after this move lowers its own attacking stat (Draco Meteor), else 1. */
-    val drop = DoubleArray(size) { 1.0 }
     /** How much more the move does once the target's resist Berry is eaten, else 1. */
     val berry = DoubleArray(size) { 1.0 }
     /** One hit: a Focus Sash or Sturdy holds. */
@@ -34,12 +33,28 @@ internal class PairRow(size: Int) {
  * turns only read this. Thread-safe and least-recently-used; [cap] counts single move entries (four to a row).
  */
 class PairTable(private val data: GameData, private val cap: Int = 60_000) {
-    private data class Key(
-        val attacker: TeamSlot, val target: TeamSlot, val weather: Weather, val terrain: Terrain, val flags: Int,
-    )
+    /** A number per build, so a row's key is one number and a build is hashed once a battle, not once a row. Never used again once dropped. */
+    private val ids = object : LinkedHashMap<TeamSlot, Int>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TeamSlot, Int>) = size > BUILDS
+    }
+    private var next = 0
 
-    private val rows = object : LinkedHashMap<Key, PairRow>(1024, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, PairRow>) = size * MOVES_PER_ROW > cap
+    private val rows = object : LinkedHashMap<Long, PairRow>(1024, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, PairRow>) = size * MOVES_PER_ROW > cap
+    }
+
+    /** [slot]'s number for [row]. */
+    internal fun idOf(slot: TeamSlot): Int = synchronized(rows) { ids.getOrPut(slot) { next++ } }
+
+    private val solos = object : LinkedHashMap<Long, PairSolo>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, PairSolo>) = size > BUILDS
+    }
+
+    /** [member]'s own facts on this field; [id] is its [idOf]. */
+    internal fun solo(id: Int, member: Member, weather: Weather, terrain: Terrain): PairSolo {
+        val key = (id.toLong() shl 6) or (weather.ordinal.toLong() shl 3) or terrain.ordinal.toLong()
+        synchronized(rows) { solos[key] }?.let { return it }
+        return PairSolo(member, weather, terrain).also { synchronized(rows) { solos[key] = it } }
     }
 
     /**
@@ -48,9 +63,11 @@ class PairTable(private val data: GameData, private val cap: Int = 60_000) {
      */
     internal fun row(
         attacker: Member, target: Member, weather: Weather, terrain: Terrain, spread: Boolean, screens: Boolean, intimidated: Boolean, hampered: Boolean,
+        attackerId: Int = idOf(attacker.slot), targetId: Int = idOf(target.slot),
     ): PairRow {
         val flags = (if (spread) 1 else 0) or (if (screens) 2 else 0) or (if (intimidated) 4 else 0) or (if (hampered) 8 else 0)
-        val key = Key(attacker.slot, target.slot, weather, terrain, flags)
+        // 26 bits a build, 3 each for the weather and terrain, 4 flags.
+        val key = (attackerId.toLong() shl 36) or (targetId.toLong() shl 10) or (weather.ordinal.toLong() shl 7) or (terrain.ordinal.toLong() shl 4) or flags.toLong()
         synchronized(rows) { rows[key] }?.let { return it }
         val row = work(attacker, target, Field(true, weather, terrain, reflect = screens, lightScreen = screens, spreadHitsMultiple = spread), intimidated, hampered)
         synchronized(rows) { rows[key] = row }
@@ -63,7 +80,11 @@ class PairTable(private val data: GameData, private val cap: Int = 60_000) {
         val user = (if (intimidated) attacker.attackerIntimidated else attacker.attacker).let { if (drawback?.halfAtkSpe == true) it.copy(abilityOn = true) else it }
         val power = drawback?.duelPower ?: 1.0
         attacker.moves.forEachIndexed { i, move ->
-            if (move !in attacker.damaging) return@forEachIndexed
+            if (move !in attacker.damaging) {
+                // Thunder Wave is the one status move here that a type's immunity to damage stops too.
+                row.accuracy[i] = if (move.id == "thunderwave" && multiplier(data.typeChart, move.type, target.types) == 0.0) 0.0 else (moveAccuracy(move, user, target.defender, field) ?: 100).coerceIn(0, 100) / 100.0
+                return@forEachIndexed
+            }
             val d = calcMoveDamage(user, target.defender, move, field, data.typeChart)
             row.accuracy[i] = accuracyOf(d)
             if (d.effectiveness == 0.0) return@forEachIndexed
@@ -74,8 +95,6 @@ class PairTable(private val data: GameData, private val cap: Int = 60_000) {
             row.oneHit[i] = d.hits.size == 1
             val berry = target.defender.item?.takeIf { b -> b in RESIST_BERRIES && d.struck.any { r -> r.effects.any { it.id == b } } }
             if (berry != null) row.berry[i] = if (target.ability == "ripen") 4.0 else 2.0
-            // The calc's later use has the drop in it (White Herb, Contrary and Simple counted) and no Berry left.
-            if (move.id in SELF_LOWERING && struck > 0.0) row.drop[i] = mean(d, d.later) / (struck * row.berry[i])
         }
         return row
     }
@@ -92,5 +111,6 @@ class PairTable(private val data: GameData, private val cap: Int = 60_000) {
 
     private companion object {
         const val MOVES_PER_ROW = 4
+        const val BUILDS = 5_000
     }
 }
