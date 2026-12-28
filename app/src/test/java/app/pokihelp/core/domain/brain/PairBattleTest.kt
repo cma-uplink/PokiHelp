@@ -539,11 +539,12 @@ class PairBattleTest {
         val pairs = (0 until 100).map { i -> listOf(top[i % 40], top[(i * 3 + 1) % 40]) to listOf(top[(i * 7 + 2) % 40], top[(i * 11 + 5) % 40]) }
         // The compiler needs about 20,000 plays to finish its work on the turn engine.
         repeat(300) { pairs.forEach { (a, b) -> battle.play(a, b) } }
-        // The best of three: other test forks share the machine.
+        // This thread's CPU time, best of three: other test forks share the machine, and waiting for a core is not the engine's cost.
+        val clock = java.lang.management.ManagementFactory.getThreadMXBean()
         val ms = (1..3).minOf {
-            val start = System.nanoTime()
+            val start = clock.currentThreadCpuTime
             repeat(100) { pairs.forEach { (a, b) -> battle.play(a, b) } }
-            (System.nanoTime() - start) / 1e6
+            (clock.currentThreadCpuTime - start) / 1e6
         }
         println("pairBattleIsFast: 10,000 warm plays in ${"%.0f".format(ms)} ms")
         assertTrue("$ms ms", ms < 2000)

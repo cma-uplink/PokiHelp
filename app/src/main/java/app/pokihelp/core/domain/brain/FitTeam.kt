@@ -146,7 +146,7 @@ fun fitTeam(
 
 private class FitSearch(
     val b: DefaultTeamBrain, val team: List<TeamSlot>, val index: Int, val species: Species, val rules: FitRules,
-    budgetMs: Long, val checkCancel: () -> Unit, seeds: List<TeamSlot> = emptyList(),
+    private val budgetMs: Long, val checkCancel: () -> Unit, seeds: List<TeamSlot> = emptyList(),
 ) {
     val data = b.data
     val now = team[index]
@@ -156,9 +156,15 @@ private class FitSearch(
     val megaStone = now.item?.takeIf { it in b.megaStones }
     val form = battleSpecies(data, now)!!
     val usage = b.builds.usageOf(now)
-    private val end = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
+    private var end = 0L
     /** The climb's own end: the rest of the budget is for the full scores of its best sets. */
-    private val deadline = end - (budgetMs.coerceAtLeast(0) * (1 - SEARCH_SHARE) * 1_000_000).toLong()
+    private var deadline = 0L
+
+    /** Starts the budget: after the team's own score, which on a cold brain can take longer than all of it. */
+    private fun startClock() {
+        end = System.nanoTime() + budgetMs.coerceAtLeast(0) * 1_000_000
+        deadline = end - (budgetMs.coerceAtLeast(0) * (1 - SEARCH_SHARE) * 1_000_000).toLong()
+    }
 
     fun tick() { checkCancel(); if (System.nanoTime() > deadline) throw FitTimeUp() }
     fun on(x: TeamSlot) = team.toMutableList().also { it[index] = x }
@@ -492,13 +498,21 @@ private class FitSearch(
 
     fun run(): FitResult {
         val before = b.score(team).total
+        startClock()
         var timedOut = false
         try {
             mostUsed = popular()?.let(::repair)
             val starts = listOfNotNull(mostUsed) + listOfNotNull(proposal(b.builds), proposal(b.fixedBuilds)).map(::repair) +
                 listOfNotNull(now.takeIf { rules.problems(it).isEmpty() }) + metaSets
-            // The cleanest start wins, then the highest aim; a tie keeps the earlier (what players run first).
-            val scored = starts.distinct().map { tick(); val v = quick(it); Triple(it, rules.problems(it).size, v to v + quality(it)) }
+            // The cleanest start wins, then the highest aim; a tie keeps the earlier (what players run first). The first of the cleanest
+            // is scored whatever the clock says, so a slow phone never leaves an empty slot empty.
+            val scored = ArrayList<Triple<TeamSlot, Int, Pair<Double, Double>>>()
+            for (x in starts.distinct().sortedBy { rules.problems(it).size }) {
+                checkCancel()
+                if (scored.isNotEmpty() && System.nanoTime() > deadline) break
+                val v = quick(x)
+                scored += Triple(x, rules.problems(x).size, v to v + quality(x))
+            }
             scored.forEach { (x, _, v) -> weighed[x] = v.second }
             val first = scored.minWith(compareBy<Triple<TeamSlot, Int, Pair<Double, Double>>>({ it.second }, { -it.third.second }))
             cur = first.first
