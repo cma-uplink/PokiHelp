@@ -21,12 +21,12 @@ internal val BY_BUILD: Comparator<Member> = compareBy<Member> { it.id }.thenBy {
 /**
  * The played 2v2s, shared by every brain of the session as [DuelCache] is: a pair against a pair does not depend on the Top N, the
  * owned list or the teammates left out. Best 6's finalists share most of their members, so most of their plays are already here.
- * LRU-capped; cleared when the game data changes. Doubles only.
+ * LRU-capped; cleared when the game data changes. Doubles only. [everyRow]: see [PairTable].
  */
-class PairCache(private val cap: Int = PAIR_CACHE) {
+class PairCache(private val cap: Int = PAIR_CACHE, private val everyRow: Boolean = false) {
     private data class Key(val a: Int, val b: Int, val c: Int, val d: Int, val stop: PlanStop)
-    private class Model(val data: GameData) {
-        val table = PairTable(data)
+    private class Model(val data: GameData, everyRow: Boolean) {
+        val table = PairTable(data, everyRow = everyRow)
         val battle = PairBattle(data, table)
     }
 
@@ -39,7 +39,7 @@ class PairCache(private val cap: Int = PAIR_CACHE) {
     @Volatile internal var plays = 0L
 
     private fun modelFor(data: GameData): Model = synchronized(this) {
-        model?.takeIf { it.data === data } ?: Model(data).also { map.clear(); model = it }
+        model?.takeIf { it.data === data } ?: Model(data, everyRow).also { map.clear(); model = it }
     }
 
     /** The one 2v2 model for [data], for what is not a plain result (turn lines, whether a Taunt lands). */

@@ -103,6 +103,21 @@ class PairPlayTest {
         assertTrue("$first plays", first <= 15L * 2 * refs.size)
     }
 
+    /** [PairTable] leaves out damage it takes to be the same or unused; a row wrongly left out moves a value here. */
+    @Test fun skippedRowsChangeNothing() {
+        val library = MetaBrainFixture.tournaments.tournaments.flatMap { t -> t.teams.filter { it.placing <= 4 } }.map { it.slots }
+            .filter { s -> s.count { it.speciesId != null } == 6 }.distinct()
+        assertTrue("${library.size}", library.size >= 60)
+        val every = newPlay(PairCache(everyRow = true))
+        for (slots in library) {
+            val team = brain.membersOf(slots)
+            val a = every.read(team)
+            val b = play.read(team)
+            assertEquals(team.joinToString { it.name }, a.value, b.value, 0.0)
+            assertEquals(a.matches.map { ids(it.lead) }, b.matches.map { ids(it.lead) })
+        }
+    }
+
     @Test fun foeLeadsCostFewDuels() {
         val duels = DuelCache()
         val p = PairPlay(data, proof, refs, shared, duels)

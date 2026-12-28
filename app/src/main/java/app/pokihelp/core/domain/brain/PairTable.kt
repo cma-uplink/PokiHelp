@@ -31,8 +31,11 @@ internal class PairRow(size: Int) {
 /**
  * Mean damage shares for [PairBattle], from the calc, kept per (attacker build, target build, field, spread, screens, Intimidate): the
  * turns only read this. Thread-safe and least-recently-used; [cap] counts single move entries (four to a row).
+ *
+ * Two kinds of damage are never worked out: a spread hit of a move that isn't one, and Intimidate on a Pokémon none of whose attacks
+ * feel it. [everyRow] works them out too, for the test that leaving them out changes nothing.
  */
-class PairTable(private val data: GameData, private val cap: Int = 60_000) {
+class PairTable(private val data: GameData, private val cap: Int = 60_000, internal val everyRow: Boolean = false) {
     /** A number per build, so a row's key is one number and a build is hashed once a battle, not once a row. Never used again once dropped. */
     private val ids = object : LinkedHashMap<TeamSlot, Int>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TeamSlot, Int>) = size > BUILDS
@@ -65,21 +68,25 @@ class PairTable(private val data: GameData, private val cap: Int = 60_000) {
         attacker: Member, target: Member, weather: Weather, terrain: Terrain, spread: Boolean, screens: Boolean, intimidated: Boolean, hampered: Boolean,
         attackerId: Int = idOf(attacker.slot), targetId: Int = idOf(target.slot),
     ): PairRow {
-        val flags = (if (spread) 1 else 0) or (if (screens) 2 else 0) or (if (intimidated) 4 else 0) or (if (hampered) 8 else 0)
+        val solo = solo(attackerId, attacker, weather, terrain)
+        val dropped = intimidated && (everyRow || solo.feelsIntimidate)
+        val flags = (if (spread) 1 else 0) or (if (screens) 2 else 0) or (if (dropped) 4 else 0) or (if (hampered) 8 else 0)
         // 26 bits a build, 3 each for the weather and terrain, 4 flags.
         val key = (attackerId.toLong() shl 36) or (targetId.toLong() shl 10) or (weather.ordinal.toLong() shl 7) or (terrain.ordinal.toLong() shl 4) or flags.toLong()
         synchronized(rows) { rows[key] }?.let { return it }
-        val row = work(attacker, target, Field(true, weather, terrain, reflect = screens, lightScreen = screens, spreadHitsMultiple = spread), intimidated, hampered)
+        val row = work(attacker, target, Field(true, weather, terrain, reflect = screens, lightScreen = screens, spreadHitsMultiple = spread), dropped, hampered, if (spread && !everyRow) solo.spread else null)
         synchronized(rows) { rows[key] = row }
         return row
     }
 
-    private fun work(attacker: Member, target: Member, field: Field, intimidated: Boolean, hampered: Boolean): PairRow {
+    private fun work(attacker: Member, target: Member, field: Field, intimidated: Boolean, hampered: Boolean, only: BooleanArray?): PairRow {
         val row = PairRow(attacker.moves.size)
         val drawback = attacker.drawback?.takeIf { hampered }
         val user = (if (intimidated) attacker.attackerIntimidated else attacker.attacker).let { if (drawback?.halfAtkSpe == true) it.copy(abilityOn = true) else it }
         val power = drawback?.duelPower ?: 1.0
         attacker.moves.forEachIndexed { i, move ->
+            // A row for a spread hit holds only the moves that make one.
+            if (only != null && !only.getOrElse(i) { false }) return@forEachIndexed
             if (move !in attacker.damaging) {
                 // Thunder Wave is the one status move here that a type's immunity to damage stops too.
                 row.accuracy[i] = if (move.id == "thunderwave" && multiplier(data.typeChart, move.type, target.types) == 0.0) 0.0 else (moveAccuracy(move, user, target.defender, field) ?: 100).coerceIn(0, 100) / 100.0
