@@ -17,5 +17,9 @@ internal fun FewPicksNote(data: GameData) {
     val container = LocalAppContainer.current
     val brain by remember(container, data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
     val line = remember(brain) { brain?.let(::fewPicksLine) } ?: return
-    ReasonLine(Reason("few-picks", line), oneLine = false)
+    FewPicksLine(line)
 }
+
+/** The note itself: it wraps, as it says what to do. */
+@Composable
+internal fun FewPicksLine(line: String) = ReasonLine(Reason("few-picks", line), oneLine = false)

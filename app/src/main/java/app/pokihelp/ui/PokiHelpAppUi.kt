@@ -602,7 +602,7 @@ fun PokiHelpAppUi(
     )
 
     val topBarHelp = remember { TopBarHelp() }
-    val dontSuggest = remember(container) { DontSuggest(container.blocks, scope, snackbar) }
+    val dontSuggest = remember(container) { DontSuggest(container.blocks, scope) }
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }

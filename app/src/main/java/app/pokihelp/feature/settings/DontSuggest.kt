@@ -50,6 +50,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelDialog
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelSnackbarWindow
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.showResult
@@ -102,9 +103,10 @@ internal fun putBack(now: List<Block>, before: List<Block>, t: BlockTarget): Lis
 
 /**
  * "Don't suggest", app wide: any menu calls [ask]; [DontSuggestHost], drawn once by the app, asks "This team" or "Every team" and
- * says it with Undo. The team is the one whose page is open ([SuggestionsForTeam]); with none, only "Every team" is offered.
+ * says it with Undo, over any sheet still open. The team is the one whose page is open ([SuggestionsForTeam]); with none, only "Every team" is offered.
  */
-class DontSuggest internal constructor(private val store: BlocksStore, private val scope: CoroutineScope, private val snackbar: SnackbarHostState) {
+class DontSuggest internal constructor(internal val store: BlocksStore, private val scope: CoroutineScope) {
+    internal val snackbar = SnackbarHostState()
     internal val teams = mutableStateListOf<String>()
     internal val teamId: String? get() = teams.lastOrNull()
     internal var asking by mutableStateOf<List<BlockTarget>?>(null)
@@ -149,6 +151,7 @@ fun SuggestionsForTeam(teamId: String?) {
 /** The sheets of [DontSuggest]: which one (from a menu with several), then for which teams. */
 @Composable
 internal fun DontSuggestHost(dont: DontSuggest, state: BlocksState) {
+    PixelSnackbarWindow(dont.snackbar)
     val targets = dont.asking ?: return
     val team = dont.teamId
     key(targets) {

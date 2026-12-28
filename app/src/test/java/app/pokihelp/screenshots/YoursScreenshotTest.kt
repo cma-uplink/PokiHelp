@@ -1,5 +1,36 @@
 package app.pokihelp.screenshots
 
+import android.view.WindowManager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import app.pokihelp.MemoryPrefsStore
+import app.pokihelp.core.data.BlocksStore
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.MetaBrainFixture
+import app.pokihelp.core.domain.brain.fewPicksLine
+import app.pokihelp.feature.settings.BlockTarget
+import app.pokihelp.feature.settings.DontSuggest
+import app.pokihelp.feature.settings.DontSuggestHost
+import app.pokihelp.feature.settings.EVERY_TEAM
+import app.pokihelp.feature.settings.LocalDontSuggest
+import app.pokihelp.feature.settings.SuggestionsForTeam
+import app.pokihelp.feature.teams.brainui.FewPicksLine
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.robolectric.shadows.ShadowDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,6 +62,53 @@ import org.junit.Test
 /** 0.50.0, "yours": weights learned from the match log, and the Don't suggest list. */
 class YoursScreenshotTest(look: Look) : ScreenshotTest(look) {
     private val foes = listOf("Sneasler" to 1.6, "Kingambit" to 1.4, "Garchomp" to 1.2, "Incineroar" to 1.1)
+
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val dont = DontSuggest(BlocksStore(MemoryPrefsStore(), io = Dispatchers.Unconfined), scope)
+    private val protect = BlockTarget(BlockKind.MOVE, "protect", "Protect")
+
+    @After fun stop() = scope.cancel()
+
+    /** Which teams a block is for, over the page it was asked from. */
+    @Test fun scopeSheet() = snapScreen("dont_suggest_scope") {
+        SuggestionsHere("t1") { DontSuggestHost(dont.also { it.ask(listOf(protect)) }, BlocksState(emptyList())) }
+    }
+
+    /** The message with Undo stands over a sheet that is still open, and its Undo works there. */
+    @Test fun undoOverAnOpenSheet() {
+        val store = dont.store
+        show {
+            ActionSheet("Garchomp", listOf(SheetAction("Edit set", PixelIcons.swap, "Moves, item and Stat Points") {}, SheetAction("Remove", PixelIcons.cross, "Take it off the team") {}, SheetAction(DONT_SUGGEST, PixelIcons.cross, "Leave it out of suggestions") {})) {}
+            DontSuggestHost(dont, BlocksState(emptyList()))
+        }
+        compose.runOnIdle { dont.choose(protect, EVERY_TEAM, null) }
+        compose.waitForIdle()
+        captureScreenRoboImage("$GOLDENS/dont_suggest_undo-${look.tag}.png")
+        assertEquals(1, runBlocking { store.state.first().blocks.size })
+        val window = ShadowDialog.getLatestDialog().window!!.attributes
+        val through = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        assertEquals("the sheet behind still takes touches", through, window.flags and through)
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForIdle()
+        assertEquals(0, runBlocking { store.state.first().blocks.size })
+    }
+
+    /** Under six Pokémon left: said before a build. */
+    @Test fun fewPicksLeft() = snap("dont_suggest_few_picks") {
+        Column(Modifier.padding(16.dp)) { FewPicksLine(fewPicksLine(brainWithFourLeft)!!) }
+    }
+
+    private val brainWithFourLeft by lazy {
+        val b = MetaBrainFixture.brain
+        val keep = b.roster.distinctBy { it.num }.take(4).mapTo(HashSet()) { it.num }
+        DefaultTeamBrain(b.context.copy(blocks = b.roster.filter { it.num !in keep }.mapTo(HashSet()) { Block(BlockKind.POKEMON, it.id) }), MetaBrainFixture.duels)
+    }
+
+    @Composable
+    private fun SuggestionsHere(team: String, content: @Composable () -> Unit) = CompositionLocalProvider(LocalDontSuggest provides dont) {
+        SuggestionsForTeam(team)
+        content()
+    }
 
     /** The Top N dialog with "Learn from my games" under its sizes. */
     @Test fun topFoesDialog() = snap("top_foes_learn") {
