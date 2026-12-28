@@ -12,7 +12,9 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.AnchorProfile
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.BestTeam
+import app.pokihelp.core.domain.brain.BuildSource
 import app.pokihelp.core.domain.brain.Candidate
+import app.pokihelp.core.domain.brain.WhyNot
 import app.pokihelp.core.domain.brain.MemberPick
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.diffReasons
@@ -220,6 +222,8 @@ class BestSixViewModel(
     private val baseOf: (String) -> String = { it },
 ) : ViewModel() {
     private val brain = brains.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** The engine, for "Why not this one?"; null until it is ready. */
+    val engine: StateFlow<TeamBrain?> get() = brain
 
     /** The most used team species, most used first; empty with no usage (the switch then has nothing to skip). */
     val topUsage: StateFlow<List<String>> = usageIds.catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -389,12 +393,44 @@ class BestSixViewModel(
             val b = brain.filterNotNull().first()
             val team = try { withContext(dispatcher) { swappedTeam(b, done.team, index, pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
             if (_state.value !== done) return@launch // a new build or a cancel came first
+            val before = SwapUndo(done.team.slots[index].speciesId, pick.speciesId, done, _swapped.value, _savedId.value)
             // Clear the saved state before the swap shows, so no one sees the edited six with the old saved id.
             _saveFailed.value = false
             _savedId.value = null
             _state.value = BestSixState.Done(team)
             _swapped.update { it + index }
+            _undo.value = before
         }
+    }
+
+    /** What the last swap changed, so the screen can offer Undo: [out] left, [into] came in. */
+    class SwapUndo(val out: String?, val into: String, internal val state: BestSixState.Done, internal val swapped: Set<Int>, internal val savedId: String?)
+
+    private val _undo = MutableStateFlow<SwapUndo?>(null)
+    /** The last swap ("Other picks" or "Use it anyway") while it can be taken back; a new swap replaces it, a new build clears it. */
+    val undo: StateFlow<SwapUndo?> = _undo.asStateFlow()
+
+    /** Takes [swap] back: the team, its hand swaps and its saved state as they were. Does nothing once another change came. */
+    fun undoSwap(swap: SwapUndo) {
+        if (_undo.value !== swap) return
+        clearSwaps()
+        _savedId.value = swap.savedId
+        _swapped.value = swap.swapped
+        _state.value = swap.state
+    }
+
+    /** The bar about [swap] is gone: nothing to undo any more. */
+    fun swapSeen(swap: SwapUndo) { if (_undo.value === swap) _undo.value = null }
+
+    /** The places "Why not this one?" leaves alone: the anchor and the must-haves of the build on screen. */
+    fun keptSlots(team: BestTeam): Set<Int> = team.slots.indices.filterTo(HashSet()) { isAnchorSlot(it) || team.slots[it].speciesId in last.mustInclude }
+
+    /** "Use it anyway": puts [why]'s Pokémon in with its set, as a hand swap. */
+    fun useAnyway(why: WhyNot) {
+        val index = why.replaced ?: return
+        val slot = why.slots?.getOrNull(index) ?: return
+        val owned = brain.value?.context?.owned.orEmpty().any { it.speciesId == slot.speciesId }
+        swapIn(index, OtherPick(Candidate(slot, owned, BuildSource.PROPOSED), ((why.after ?: why.before) - why.before).roundToInt(), why.wins.firstOrNull()))
     }
 
     private fun resetAlternatives() {
@@ -422,6 +458,7 @@ class BestSixViewModel(
         swapJob = null
         resetAlternatives()
         _swapped.value = emptySet()
+        _undo.value = null
     }
 
     /** Adds the result as a new team named "Best 6" (or "Built around <Name>") at the top of the list, then hands its id back to open it. */

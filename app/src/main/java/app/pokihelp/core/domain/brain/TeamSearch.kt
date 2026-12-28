@@ -205,6 +205,19 @@ class TeamSearch(private val brain: DefaultTeamBrain, private val evaluator: Tea
             .mapNotNull { (u, stone) -> build(Form(id, data.speciesById.getValue(id).num, u, stone, 0.0, null), emptyList(), 1)?.slot }
     }
 
+    /**
+     * [id]'s sets beside [rest] as the search builds them, one per usage row; a Mega form gives only its own, with the stone. [usual]: its
+     * top set as players run it, whatever [rest] holds. Empty when none is legal (a Mega form beside another Mega).
+     */
+    internal fun setsFor(id: String, rest: List<TeamSlot>, usual: Boolean = false): List<TeamSlot> {
+        val t = anchorTarget(data, id)?.takeIf { it.speciesId in rosterIds } ?: return emptyList()
+        val num = data.speciesById.getValue(t.speciesId).num
+        val others = if (usual) emptyList() else rest.mapNotNull { fixedCand(it) }
+        val rows = usageRows(t.speciesId).filter { t.megaStone == null || it.second == t.megaStone }
+            .ifEmpty { listOf(usageRows(t.speciesId).first().first to t.megaStone) }
+        return rows.mapNotNull { (u, stone) -> buildFor(Form(t.speciesId, num, u, stone, 0.0, null), others, 1)?.slot }
+    }
+
     /** [f]'s set beside [others] under the format and the team's job rules: Fake Out goes when another member has it. */
     private fun buildFor(f: Form, others: List<Cand>, maxMegas: Int): Cand? {
         val drop = if (others.any { Role.FAKE_OUT in it.m.roles }) setOf(FAKE_OUT) else emptySet()

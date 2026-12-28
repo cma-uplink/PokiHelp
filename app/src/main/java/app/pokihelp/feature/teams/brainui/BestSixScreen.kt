@@ -3,7 +3,11 @@ package app.pokihelp.feature.teams.brainui
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pixelClickable
@@ -139,6 +143,15 @@ fun BestSixScreen(
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val savedId by vm.savedId.collectAsStateWithLifecycle()
     val swapped by vm.swapped.collectAsStateWithLifecycle()
+    val engine by vm.engine.collectAsStateWithLifecycle()
+    val undo by vm.undo.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    // A hand swap says what changed and can be taken back; a newer one replaces the bar.
+    LaunchedEffect(undo) {
+        val swap = undo ?: return@LaunchedEffect
+        val text = swapText(swap.into, swap.out) { displayName(data, it) }
+        if (snackbar.showSnackbar(text, "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.undoSwap(swap) else vm.swapSeen(swap)
+    }
     var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
     val leaveOut by vm.leaveOut.collectAsStateWithLifecycle()
     val mustHave by vm.mustHave.collectAsStateWithLifecycle()
@@ -209,6 +222,7 @@ fun BestSixScreen(
                         s.team, data, saveFailed, anchored = anchor != null, swapped, vm::alternatives, vm::swapIn, onPick = { picking = it }, onCore = vm::showCore,
                         // Wisp idea 16: a team built around a Pokémon shares as a card. Secondary: Save team stays the gold action.
                         onShare = if (anchor != null) ({ sharing = true }) else null,
+                        whyNot = { WhyNotRow(engine, data, s.team.slots, null, vm.keptSlots(s.team), onUse = vm::useAnyway) },
                     )
                 }
             }
@@ -228,6 +242,7 @@ fun BestSixScreen(
                 if (onStepByStep != null) PixelButton(STEP_BY_STEP, { onStepByStep(anchor) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Build step by step")
             }
         }
+        PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = barPad))
     }
     val done = (state as? BestSixState.Done)?.team
     val shareAnchor = anchor
@@ -254,6 +269,9 @@ fun BestSixScreen(
         SpeciesPickerSheet(roster, { id -> choosing = false; vm.setAnchor(id) }, { choosing = false })
     }
 }
+
+/** The bar after a hand swap: "Sylveon is in for Politoed". */
+internal fun swapText(into: String, out: String?, nameOf: (String) -> String): String = if (out == null) "${nameOf(into)} is in" else "${nameOf(into)} is in for ${nameOf(out)}"
 
 private enum class PickMode { WITHOUT, KEEP }
 
@@ -321,7 +339,7 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = Sectio
 private fun Result(
     team: BestTeam, data: GameData, saveFailed: Boolean, anchored: Boolean, swapped: Set<Int>,
     alternatives: (Int) -> StateFlow<Load<List<OtherPick>>>, onSwap: (Int, OtherPick) -> Unit, onPick: (PickMode) -> Unit,
-    onShare: (() -> Unit)? = null, onCore: (Int) -> Unit = {},
+    onShare: (() -> Unit)? = null, onCore: (Int) -> Unit = {}, whyNot: @Composable () -> Unit = {},
 ) {
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
@@ -344,6 +362,7 @@ private fun Result(
             }
         }
     } else members.forEach { Card(it) }
+    whyNot()
     if (team.alternatives.isNotEmpty()) OtherCores(team.alternatives, data, onCore)
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

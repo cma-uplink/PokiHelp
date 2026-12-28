@@ -8,8 +8,8 @@ import app.pokihelp.core.data.TEAM_SIZE
  * and two Tailwind setters won by 0.4 points (0.48.0 on the live ladder of 27 Dec 2026).
  */
 
-/** A job a team wants at most [limit] members for: one slot does it, a second is a wasted slot. */
-private class CrowdedJob(val limit: Int, val does: (Member) -> Boolean)
+/** A job a team wants at most [limit] members for: one slot does it, a second is a wasted slot. [extra]: one too many, in plain words. */
+private class CrowdedJob(val limit: Int, val extra: String, val does: (Member) -> Boolean)
 
 private const val MAX_SUPPORT = 2
 
@@ -17,13 +17,13 @@ private const val MAX_SUPPORT = 2
 internal const val TAILWIND_JOB = 1 shl 5
 
 private val CROWDED_JOBS = listOf(
-    CrowdedJob(1) { Role.FAKE_OUT in it.roles },
-    CrowdedJob(1) { Role.REDIRECTION in it.roles },
-    CrowdedJob(2) { Role.INTIMIDATE in it.roles },
-    CrowdedJob(1) { m -> m.moveIds.any { it in SCREEN_MOVES } },
-    CrowdedJob(MAX_SUPPORT) { it.support },
-    CrowdedJob(1) { Role.TAILWIND in it.roles },
-    CrowdedJob(1) { FIELD_SETTER_ABILITIES[it.ability]?.weather == true },
+    CrowdedJob(1, "Second Fake Out user") { Role.FAKE_OUT in it.roles },
+    CrowdedJob(1, "Second redirector") { Role.REDIRECTION in it.roles },
+    CrowdedJob(2, "Third Intimidate user") { Role.INTIMIDATE in it.roles },
+    CrowdedJob(1, "Second screens setter") { m -> m.moveIds.any { it in SCREEN_MOVES } },
+    CrowdedJob(MAX_SUPPORT, "Third support Pokémon") { it.support },
+    CrowdedJob(1, "Second Tailwind setter") { Role.TAILWIND in it.roles },
+    CrowdedJob(1, "Second weather setter") { FIELD_SETTER_ABILITIES[it.ability]?.weather == true },
 )
 
 /** The first bit after the ones [crowdedJobs] uses, for callers that add rules of their own. */
@@ -39,6 +39,13 @@ internal fun limitedJobs(m: Member): Int = CROWDED_JOBS.foldIndexed(0) { i, v, j
 internal fun crowdedJobs(jobs: List<Int>, fixed: List<Int> = emptyList()): Int = CROWDED_JOBS.foldIndexed(0) { i, v, j ->
     val n = jobs.count { it shr i and 1 == 1 }
     if (n > j.limit && n > fixed.count { it shr i and 1 == 1 }) v or (1 shl i) else v
+}
+
+/** The first crowded job [m] would join [others] in, in plain words ("Second Fake Out user"); null when it joins none. */
+internal fun crowdedJobLine(others: List<Member>, m: Member): String? {
+    val own = limitedJobs(m)
+    val bits = crowdedJobs(others.map(::limitedJobs) + own) and own
+    return CROWDED_JOBS.filterIndexed { i, _ -> bits shr i and 1 == 1 }.firstOrNull()?.extra
 }
 
 /**

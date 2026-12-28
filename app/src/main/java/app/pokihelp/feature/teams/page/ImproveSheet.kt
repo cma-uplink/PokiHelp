@@ -60,6 +60,7 @@ import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.brainui.WhyNotRow
 import app.pokihelp.feature.teams.brainui.builtAroundName
 import app.pokihelp.feature.teams.brainui.gradedAgainst
 import app.pokihelp.feature.teams.megaTeamForm
@@ -173,6 +174,8 @@ internal fun ImproveSheet(brain: TeamBrain, data: GameData, slots: List<TeamSlot
                     fixOn = fixOn, onFix = { i, tick -> fixOn = if (tick) fixOn + i else fixOn - i },
                 )
             }
+            // The anchor of a "Built around" team stays; "Use it anyway" is one undo step, as Apply is.
+            if (result != null) WhyNotRow(brain, data, slots, null, slots.indices.filterTo(HashSet()) { anchor != null && slots[it].speciesId == anchor }) { w -> w.slots?.let(onApply) }
             TopScopeRow(source)
         }
     }

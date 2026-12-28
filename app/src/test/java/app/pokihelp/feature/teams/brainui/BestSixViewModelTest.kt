@@ -415,6 +415,28 @@ class BestSixViewModelTest {
         assertEquals((vm.state.value as BestSixState.Done).team.slots, saved.slots)
     }
 
+    @Test fun aSwapCanBeTakenBack() = runBlocking {
+        val vm = BestSixViewModel(flowOf(Fixed()), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore())).also { made += it }
+        vm.build()
+        val built = withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        vm.save { }
+        val id = withTimeout(5_000) { vm.savedId.first { it != null } }
+        val into = picksFor(vm, 2).first { it.speciesId == "sneasler" }.candidate.slot
+        val before = (built as BestSixState.Done).team
+        val slots = before.slots.mapIndexed { i, s -> if (i == 2) into else s }
+        vm.useAnyway(app.pokihelp.core.domain.brain.WhyNot(slots, 2, before.score.total, before.score.total - 1, emptyList(), emptyList(), null))
+        val undo = withTimeout(5_000) { vm.undo.first { it != null } }!!
+        assertEquals("sneasler", undo.into)
+        assertEquals(slots, (vm.state.value as BestSixState.Done).team.slots)
+        vm.undoSwap(undo)
+        assertEquals(built, vm.state.value)
+        assertEquals("the saved team is on screen again", id, vm.savedId.value)
+        assertEquals(emptySet<Int>(), vm.swapped.value)
+        assertEquals(null, vm.undo.value)
+        vm.undoSwap(undo) // too late: nothing happens
+        assertEquals(built, vm.state.value)
+    }
+
     @Test fun buildAgainClearsTheSwaps() = runBlocking {
         val brain = Fixed()
         val vm = BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), TeamsStore(MemoryPrefsStore())).also { made += it }
