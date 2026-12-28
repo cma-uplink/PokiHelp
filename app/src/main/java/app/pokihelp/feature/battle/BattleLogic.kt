@@ -5,6 +5,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.core.domain.brain.GridSide
 import app.pokihelp.core.designsystem.percentText
@@ -54,9 +55,12 @@ fun samplePreset(metaTeams: List<MetaTeam>, index: Int?): List<TeamSlot>? = inde
 
 data class AnswerTag(val text: String, val tone: StatusTone)
 
-/** "Beaten by Rotom-Wash" GOOD, "Speed tie with Garchomp" WARN, "No answer" BAD (spec 9.2). [mine]: the user's six. */
+/**
+ * "Beaten by Rotom-Wash" GOOD, "Speed tie with Garchomp" WARN, "No answer" BAD (spec 9.2). [mine]: the user's six. Your own
+ * six hold one of each species, so the tag keeps the short name and stays on the row's line.
+ */
 fun answerTag(data: GameData, answer: OpponentAnswer, mine: List<TeamSlot>): AnswerTag {
-    val best = answer.bestSlot?.let(mine::getOrNull)?.takeIf { it.speciesId != null }?.let { nameOf(data, it) }
+    val best = answer.bestSlot?.let(mine::getOrNull)?.speciesId?.let { displayName(data, it) }
     return when {
         best != null && answer.outcome == Matchup.WINS -> AnswerTag("Beaten by $best", StatusTone.GOOD)
         best != null && answer.outcome == Matchup.SPEED_TIE -> AnswerTag("Speed tie with $best", StatusTone.WARN)
