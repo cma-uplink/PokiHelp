@@ -62,7 +62,7 @@ class PeekAndCompareTest {
     }
 
     private fun show(peek: ((String) -> Unit)? = null, content: @Composable () -> Unit) = compose.setContent {
-        CompositionLocalProvider(LocalInspectionMode provides true, LocalSpritePeek provides peek) {
+        CompositionLocalProvider(LocalInspectionMode provides true, LocalSpritePeek provides peek?.let { open -> { id, _ -> open(id) } }) {
             PokiHelpTheme(darkTheme = false) { Surface(Modifier.fillMaxSize()) { content() } }
         }
     }

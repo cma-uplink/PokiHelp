@@ -85,6 +85,7 @@ import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.SmallChipIcon
 import app.pokihelp.core.designsystem.components.CompactFilterRow
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 
 private enum class DamageSheet { ANY_FOE, WEATHER, TERRAIN }
@@ -267,15 +268,17 @@ private fun FoeRow(foes: List<Foe>, picked: String?, onPick: (String) -> Unit, o
  * still peeks.
  */
 @Composable
-private fun PickTile(species: Species, shiny: Boolean, selected: Boolean, spoken: String, onClick: () -> Unit) {
+internal fun PickTile(species: Species, shiny: Boolean, selected: Boolean, spoken: String, onClick: () -> Unit) {
     val pick = MaterialTheme.selection
     val peek = LocalSpritePeek.current
+    // The long press keeps its first lambda: read what the tile shows now.
+    val openPeek by rememberUpdatedState { peek?.invoke(species.spriteId, shiny) }
     Box(Modifier.size(PICK_TILE)) {
         SpriteSlot(species.spriteId, species.types.first(), PICK_TILE, shiny = shiny, contentDescription = null, containerColor = if (selected) pick.fill else null, peekable = false)
         if (selected) SelectedNotch(pick.notch)
         Box(
             Modifier.matchParentSize()
-                .then(if (peek != null) Modifier.peekOnLongPress { peek(species.spriteId) } else Modifier)
+                .then(if (peek != null) Modifier.peekOnLongPress { openPeek() } else Modifier)
                 .selectable(selected, interactionSource = null, indication = null, role = Role.RadioButton, onClick = onClick)
                 .semantics { contentDescription = spoken },
         )
