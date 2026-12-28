@@ -477,6 +477,33 @@ open class VgcSanityTest {
         return d.minPercent to d.maxPercent
     }
 
+    /**
+     * One rule for every engine (owner 2026-12-27: Best 6's Careful, 0 Attack Salamence with three physical attacks): what an engine
+     * brings to these teams has no [setProblems], beyond one the user's own set had already. [SetSenseEnginesTest] runs more anchors.
+     */
+    @Test fun everyEngineProposesSetsThatMakeSense() {
+        fun sound(what: String, s: TeamSlot, was: TeamSlot? = null) {
+            val had = was?.takeIf { it.speciesId == s.speciesId }?.let { setProblems(data, it) }.orEmpty().toSet()
+            assertEquals("$what: ${s.speciesId} @ ${s.item} ${s.nature} ${s.sp} ${s.moves}", emptyList<String>(), setProblems(data, s) - had)
+        }
+        val best = brain.bestSix(BestSixOptions(ownedOnly = false, anchor = "salamence"))
+        (listOf(best) + best.alternatives).forEach { t -> t.slots.forEach { sound("Build around", it) } }
+        for ((label, team) in archetypes) {
+            for (i in team.indices) {
+                val a = brain.buildFor(team, i)
+                val moves = team[i].moves.toMutableList().also { m -> a.changes.forEach { c -> c.replaceIndex?.let { m[it] = c.moveId } } }
+                sound("$label tips", team[i].copy(item = null, moves = moves, nature = a.nature, sp = a.sp))
+                fitTeam(brain, team, i)?.let { sound("$label Fit", it.slot) }
+                val open = team.toMutableList().also { it[i] = TeamSlot() }
+                brain.fillGaps(open, limit = 5).let { it.owned + it.notOwned }.forEach { sound("$label slot pick", it.candidate.slot) }
+            }
+            val r = improveTeam(brain, team, emptySet(), null, budgetMs = 2000) {}
+            val end = applyChanges(team, r.changes)
+            end.forEachIndexed { i, s -> sound("$label Improve", s, team[i]) }
+            r.options.forEach { c -> sound("$label Improve option", c.apply(end[c.slot]), end[c.slot]) }
+        }
+    }
+
     /** Proven cores (coach): each core's count is the real number of that style's tournament teams holding all of it, at least 2, with its engine. */
     @Test fun coresComeFromRealCounts() {
         val teams = TeamCoachTest.coachTeams()

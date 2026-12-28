@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.47.3
+
+- Suggested sets make sense: physical attackers get Attack points and a matching nature, special attackers get Sp. Atk, and items fit the moves. One check covers Best 6, Build around, Step by step, Fit, Optimize vs meta, Improve team, Check gaps and slot picks. A Pokémon with Tailwind, Trick Room or Follow Me and three attacks is now built as the attacker it is.
+- Long-press preview: a sparkle button at the top right switches between normal and shiny, and tapping the picture opens it big, with the same button and its Mega forms. Holding a shiny row opens the preview shiny. The Pokémon page uses the same big picture window.
+- Other picks asks for the same job only when the replaced Pokémon had it.
+
 ## 0.47.2
 
 - Step by step follows your anchor's speed plan in every step: on a Trick Room team, picks come with a Trick Room set (a Speed-lowering nature and 0 Speed points into bulk, same moves and item). A pick that still doesn't fit ranks last and says why, such as "Fast: for after Trick Room ends".

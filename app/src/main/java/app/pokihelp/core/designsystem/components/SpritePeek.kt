@@ -22,10 +22,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 const val PEEK_ACTION = "Peek"
 
 /**
- * Opens the peek card for a sprite id, set once at the app root where the game data is known. Null (previews, tests, a screen
+ * Opens the peek card for a sprite id, in the colours the held row shows (shiny or normal). Set once at the app root where the game data is known. Null (previews, tests, a screen
  * outside the app root) leaves every [SpriteSlot] without a long press.
  */
-val LocalSpritePeek: ProvidableCompositionLocal<((spriteId: String) -> Unit)?> = staticCompositionLocalOf { null }
+val LocalSpritePeek: ProvidableCompositionLocal<((spriteId: String, shiny: Boolean) -> Unit)?> = staticCompositionLocalOf { null }
 
 /**
  * A long press that leaves taps, scrolls and drags to the parents. It only watches the press: nothing is taken until the press
@@ -69,15 +69,16 @@ private var lastPeekDown = -1L
 /**
  * Item 22: a long press anywhere on a Pokémon row opens its peek card, with the same haptic as the sprite tile, and TalkBack
  * offers it as the row's long-click action [PEEK_ACTION]. The row's tap stays its own. Nothing without a peek host
- * ([LocalSpritePeek]) or a sprite. Don't use it on a row whose long press already means something (a drag, "Compare as You").
+ * ([LocalSpritePeek]) or a sprite. [shiny] is what the row's own sprite shows. Don't use it on a row whose long press already means something (a drag, "Compare as You").
  */
 @Composable
-fun Modifier.peekOnRow(spriteId: String?): Modifier {
+fun Modifier.peekOnRow(spriteId: String?, shiny: Boolean = false): Modifier {
     val peek = LocalSpritePeek.current
     val fire by rememberUpdatedState(rememberFeedback())
     val latest by rememberUpdatedState(peek)
+    val latestShiny by rememberUpdatedState(shiny)
     val row = remember(spriteId) {
-        if (spriteId == null) Modifier else Modifier.peekOnLongPress { latest?.let { open -> fire(Feedback.LongPress); open(spriteId) } }
+        if (spriteId == null) Modifier else Modifier.peekOnLongPress { latest?.let { open -> fire(Feedback.LongPress); open(spriteId, latestShiny) } }
     }
     return if (peek == null || spriteId == null) this else this then row
 }

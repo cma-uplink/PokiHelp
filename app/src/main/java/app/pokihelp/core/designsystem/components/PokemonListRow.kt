@@ -102,7 +102,7 @@ fun PokemonListRow(
     // A plain Box, not BoxWithConstraints: no subcomposition per row. What the width decides is decided in [FitRowLayout]'s measure.
     Box(modifier.fillMaxWidth()) {
         Box(
-            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick).peekOnRow(spriteId.takeIf { rowPeek }) else Modifier)
+            Modifier.fillMaxWidth().heightIn(min = size.height).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick).peekOnRow(spriteId.takeIf { rowPeek }, shiny) else Modifier)
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
             contentAlignment = Alignment.CenterStart,
         ) {

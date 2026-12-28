@@ -1,6 +1,8 @@
 package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.data.meta.liveNatures
+import app.pokihelp.core.domain.brain.SetContext
+import app.pokihelp.core.domain.brain.repairSet
 import app.pokihelp.core.domain.isNeutral
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
@@ -91,6 +93,20 @@ fun resetToMostUsed(slot: TeamSlot, used: MostUsed, otherItems: Set<String>): Te
         moves = moves,
     )
     return reset.takeIf { it != slot }
+}
+
+/**
+ * [filled], what Autofill or Reset makes of [slot], with its parts made to agree ([repairSet]): each part is the most used on its own,
+ * and together they can fight (Choice Scarf with Protect). A part the user chose never changes, so Autofill's result is repaired only
+ * for a set with no moves, item, nature or Stat Points of its own yet; [all] (Reset, which keeps the Stat Points) swaps only an item that
+ * fights the moves. Null when that is [slot].
+ */
+fun soundMostUsed(data: GameData, slot: TeamSlot, filled: TeamSlot?, used: MostUsed, otherItems: Set<String>, all: Boolean): TeamSlot? {
+    if (filled == null) return null
+    val blank = slot.moves.all { it == null } && slot.item == null && slot.nature.isNeutral && slot.sp == Stats.ZERO
+    if (!all && !blank) return filled
+    val sound = repairSet(data, filled, SetContext(taken = otherItems, usual = used.items.map { it.first.id }))
+    return (if (all) filled.copy(item = sound.item) else sound).takeIf { it != slot }
 }
 
 /** One "Most used" chip: the name, its share (0..1), whether the slot has it now, and what a tap does. */

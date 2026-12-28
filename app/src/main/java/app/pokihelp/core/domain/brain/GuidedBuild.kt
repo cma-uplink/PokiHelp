@@ -151,7 +151,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
 
     /**
      * [species]' live top set: the top four moves it can learn, its top legal ability, its top spread, and [stone] or the most used legal item
-     * none of [held] (Item Clause); a Mega Stone only as [stone]. Null when it has no move.
+     * none of [held] (Item Clause); a Mega Stone only as [stone]. A mix that makes no sense together is repaired ([repairSet]). Null when it has no move.
      */
     internal fun liveSlot(species: Species, u: SlotUsage, stone: String?, held: Set<String>, ability: String? = null): TeamSlot? {
         val moves = u.moves.map { it.first.id }.filter { it in species.learnset }.distinct().take(4)
@@ -160,7 +160,7 @@ class GuidedBuild(val b: DefaultTeamBrain) {
         val ab = ability?.takeIf { it in legal } ?: u.abilities.map { it.first.id }.firstOrNull { it in legal } ?: species.abilities.slot0
         val (nature, sp) = u.spreads.firstOrNull() ?: ((u.natures.firstOrNull()?.first ?: Nature.SERIOUS) to b.proposed(species).sp)
         val item = stone ?: u.items.map { it.first.id }.firstOrNull { it !in held && it !in b.megaStones && it in data.itemsById && it !in data.notInChampionsItems }
-        return TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null })
+        return repairSet(data, TeamSlot(species.id, ab, item, nature, legalSp(data, sp), moves + List(4 - moves.size) { null }), SetContext(null, held, u.items.map { it.first.id }))
     }
 
     /** Step 2: the anchor's attacking types and its best attack into each Top N foe. */
@@ -270,7 +270,8 @@ class GuidedBuild(val b: DefaultTeamBrain) {
      */
     private fun trickRoomSet(m: Member, plan: SpeedPlan): Member? {
         if (plan != SpeedPlan.TRICK_ROOM || !guidedSpeedMisfit(m, plan) || m.scarf || m.planSpeed >= TRICK_ROOM_TOO_FAST) return null
-        return b.member(m.slot.copy(nature = trickRoomNature(m), sp = speedToBulk(m.slot.sp, 0, data.rules.maxSpPerStat)))
+        val slow = m.slot.copy(nature = trickRoomNature(m), sp = speedToBulk(m.slot.sp, 0, data.rules.maxSpPerStat))
+        return b.member(repairSet(data, slow, SetContext(plan, keepItem = true)))
     }
 
     /** The pool beside the gap filler's own: the live sets of the Pokémon people use (with a redirecting ability where one fits) and TeamSearch's partners. */
