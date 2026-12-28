@@ -31,10 +31,10 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.ChangeKind
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
+import app.pokihelp.core.domain.brain.FixSearch
 import app.pokihelp.core.domain.brain.FoeMatchup
 import app.pokihelp.core.domain.brain.MatchupFix
 import app.pokihelp.core.domain.brain.applyChanges
-import app.pokihelp.core.domain.brain.fixFor
 import app.pokihelp.core.domain.brain.worstMatchups
 import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.NoteRow
@@ -71,7 +71,7 @@ internal fun fixScoreLine(f: MatchupFix): String = "Score ${oneDecimal(f.before)
 private fun oneDecimal(x: Double): String = ((x * 10).roundToInt() / 10.0).toString()
 
 /**
- * One change that beats the foe [name] ([foe]: its form id), worked out when the sheet opens ([fixFor]) and stopped when it closes. A
+ * One change that beats the foe [name] ([foe]: its form id), worked out when the sheet opens ([FixSearch]) and stopped when it closes. A
  * changed team or brain starts it again, and an answer for the old one is not shown. [onApply] gets the whole team with the change, for
  * one Undo step.
  */
@@ -79,12 +79,13 @@ private fun oneDecimal(x: Double): String = ((x * 10).roundToInt() / 10.0).toStr
 internal fun MatchupFixSheet(brain: DefaultTeamBrain, slots: List<TeamSlot>, anchor: String?, foe: String, name: String, onApply: (List<TeamSlot>) -> Unit, onDismiss: () -> Unit) {
     val request = remember(brain, slots, anchor, foe) { FixRequest(brain, slots, anchor, foe) }
     var runs by remember(request) { mutableIntStateOf(0) }
+    val search = remember(request) { FixSearch(brain, slots, anchor) } // "Keep looking" carries on from its caches
     val answer by produceState<Pair<FixRequest, FixUi>?>(null, request, runs) {
         value = null
         value = request to try {
             withContext(Dispatchers.Default) {
                 var late = false
-                FixUi.Done(matchupOf(brain, slots, foe)?.let { m -> fixFor(brain, slots, m, { ensureActive() }, anchor = anchor, onTimeOut = { late = true }) }, late)
+                FixUi.Done(matchupOf(brain, slots, foe)?.let { m -> search.fix(m, { ensureActive() }, onTimeOut = { late = true }) }, late)
             }
         } catch (e: CancellationException) {
             throw e

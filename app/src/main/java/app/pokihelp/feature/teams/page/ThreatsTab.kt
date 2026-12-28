@@ -181,11 +181,11 @@ internal fun threatSpoken(r: ThreatRow): String {
     val b = r.best
     fun words(h: Hit?, hp: Int, other: Hit?, none: String) = h?.let { "${it.move.name}, ${wholeRange(it).replace("–", " to ")}" + hitNote(it, hp, other)?.let { n -> ", $n" }.orEmpty() } ?: none
     return "${displayName(r.species)}. ${threatLabel(r)}. Your best, ${displayName(b.species)}: ${words(b.mine, b.mineHp, b.theirs, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, b.mine, "no attack")}." +
-        b.needs?.let { " ${needsWords(it)}" }.orEmpty() + r.sets?.let { " ${it.replace(" · ", ". ")}." }.orEmpty() + r.turnNote?.let { " Turn 1: $it." }.orEmpty()
+        needsWords(b)?.let { " $it" }.orEmpty() + r.sets?.let { " ${it.replace(" · ", ". ")}." }.orEmpty() + r.turnNote?.let { " Turn 1: $it." }.orEmpty()
 }
 
-/** Under a row whose win depends on it: "Only in Torkoal's Sun." */
-private fun needsWords(needs: String) = "Only in $needs."
+/** Under a row whose win depends on it: "Only in Torkoal's Sun."; or whose duel turns on Trick Room: "Under your Trick Room." */
+private fun needsWords(b: Duelist): String? = listOfNotNull(b.needs?.let { "Only in $it." }, "Under your Trick Room.".takeIf { b.trickRoom }).joinToString(" ").ifEmpty { null }
 
 /** Room at the end of a row's first line for its chevron, which "Fix" stands beside. */
 private val CHEVRON_ROOM = 28.dp
@@ -221,7 +221,7 @@ private fun Threat(r: ThreatRow, onFix: (() -> Unit)?, onOpen: () -> Unit) = Box
             val b = r.best
             HitLine("You", displayName(b.species), b.mine, b.mineHp, b.theirs, "no attack it can use")
             HitLine("Foe", null, b.theirs, b.theirsHp, b.mine, "no attack")
-            b.needs?.let { Text(needsWords(it), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            needsWords(b)?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             r.sets?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             r.turnNote?.let { Text("Turn 1: $it.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

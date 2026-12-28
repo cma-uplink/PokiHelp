@@ -6,7 +6,9 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.FoeSet
+import app.pokihelp.core.domain.brain.TeamMatchups
 import app.pokihelp.core.domain.brain.answerOf
 import app.pokihelp.core.domain.brain.beats
 import app.pokihelp.core.domain.brain.foeSets
@@ -23,10 +25,13 @@ import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.threatOf
 import app.pokihelp.feature.teams.usageMon
 
-/** A member's duel with one foe. [slot] is its place in the team. [mineHp], [theirsHp]: and [needs]: see [Judged]. */
+/**
+ * A member's duel with one foe. [slot] is its place in the team. [mineHp], [theirsHp]: and [needs]: see [Judged]. [trickRoom]: judged
+ * under the team's own Trick Room, which decides it.
+ */
 data class Duelist(
     val slot: Int, val species: Species, val mine: Hit?, val mineHp: Int, val theirs: Hit?, val theirsHp: Int, val order: Order, val matchup: Matchup,
-    val needs: String? = null,
+    val needs: String? = null, val trickRoom: Boolean = false,
 )
 
 /**
@@ -62,6 +67,9 @@ private fun buildsOf(data: GameData, foes: Foes, foe: Foe): List<FoeBuild> {
     return sets.mapIndexed { i, s -> FoeBuild(s, if (i == 0) foe.threat else threatOf(data, s.slot) ?: return alone) }
 }
 
+/** The cache's mark for a duel under the team's own Trick Room. */
+private const val UNDER_TRICK_ROOM = "trickroom"
+
 private fun valueOf(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEED_TIE -> 0.5; Matchup.LOSES -> 0.0 }
 
 /** Best first: a win, then the fewest turns to the KO, then the longest time to fall, then the most damage. */
@@ -69,22 +77,30 @@ private val BEST_DUEL: Comparator<Judged> = compareBy(
     { it.bout.matchup }, { it.bout.mine?.turns ?: Int.MAX_VALUE }, { -(it.bout.theirs?.turns ?: Int.MAX_VALUE) }, { -(it.mine?.damage?.maxPercent ?: 0.0) },
 )
 
+/**
+ * Each foe with how the team answers it. A foe of the top list on its usual set is read from the brain's own cells ([TeamMatchups]), as
+ * the team score, "Worst matchup" and Fix read it, so a fix that beats a foe moves it here too. A foe whose set the player changed, a
+ * team's foe, and every foe while there is no brain keep this tab's own duel ([judge]).
+ */
 fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), checkCancel: () -> Unit): ThreatsPart {
     val data = input.data
     val team = input.slots.mapIndexedNotNull { i, slot -> threatOf(data, slot)?.let { Member(i, battleSpecies(data, slot)!!, slot, it) } }
     if (team.isEmpty()) return ThreatsPart(input.foes, false, emptyList())
     val list = cache.foes(input)
     val mine = team.mapTo(HashSet()) { it.species.id }
+    val scored = (input.brain as? DefaultTeamBrain)?.takeIf { input.foes is Foes.Top && it.doubles == input.doubles }?.let { TeamMatchups(it, input.slots) }
     return ThreatsPart(input.foes, true, list.mapIndexed { place, foe ->
         // An answer counts in the field the two bring, never a teammate's: the safe side. Turn 1's field only adds a line.
         val turn = turnOneFor(data, input.slots, turnOneFoes(input, list, foe))
-        val builds = buildsOf(data, input.foes, foe)
+        val known = if (foe.edited) null else scored?.of(foe.species.id)
+        val builds = if (known != null) emptyList() else buildsOf(data, input.foes, foe)
         // Each member's result against every common set of the foe, in [builds]' order.
         val values = HashMap<Int, List<Double>>()
         val duels = team.map { m ->
             checkCancel()
             val own = broughtField(data, m.threat.side, foe.threat.side, input.doubles)
-            val honest = cache.pair(m.build, foe.slot, input.doubles) { judge(data, m.threat, foe.threat, own) }
+            val reversed = known != null && scored!!.underTrickRoom(m.build)
+            val honest = cache.pair(m.build, foe.slot, input.doubles, UNDER_TRICK_ROOM.takeIf { reversed }) { judge(data, m.threat, foe.threat, own, trickRoom = reversed) }
             values[m.slot] = builds.mapIndexed { i, b ->
                 valueOf((if (i == 0) honest else cache.pair(m.build, b.set.slot, input.doubles) {
                     judge(data, m.threat, b.threat, broughtField(data, m.threat.side, b.threat.side, input.doubles))
@@ -93,14 +109,18 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
             // A teammate's Armor Tail (or theirs) changes the duel too, as turn 1's field does: it only adds a line.
             val guards = input.doubles && (turn.guardFor(m.species.id, true) != null || turn.guardFor(foe.species.id, false) != null)
             val other = turnField(turn, input.doubles).let { t -> if (t.weather == own.weather && t.terrain == own.terrain && !guards) null else t }
-            Triple(m, honest, other?.let { f -> TurnDuel(cache.pair(m.build, foe.slot, input.doubles, turn) { judge(data, m.threat, foe.threat, f, turn) }.bout.matchup, f, own) })
+            Triple(m, honest, other?.let { f -> TurnDuel(cache.pair(m.build, foe.slot, input.doubles, turn to reversed) { judge(data, m.threat, foe.threat, f, turn, reversed) }.bout.matchup, f, own) })
         }
-        fun share(m: Member) = values.getValue(m.slot).withIndex().sumOf { (i, v) -> v * builds[i].set.share }
+        fun share(m: Member) = known?.let { scored!!.cell(m.build, it) } ?: values.getValue(m.slot).withIndex().sumOf { (i, v) -> v * (builds.getOrNull(i)?.set?.share ?: 1.0) }
         val (m, best) = duels.minWith(compareBy<Triple<Member, Judged, TurnDuel?>> { -answerOf(share(it.first)) }.thenComparing({ it.second }, BEST_DUEL)).let { it.first to it.second }
-        ThreatRow(foe.key, foe.species, duels.count { beats(share(it.first)) }, duelist(m.slot, m.species, best), turnNote(duels, turn, mine, foe.species.id),
-            setsLine(data, values.getValue(m.slot), builds.map { it.set }),
+        // Trick Room is named only when the duel turns on it.
+        val byTrickRoom = known != null && scored!!.underTrickRoom(m.build) && best.bout.matchup !=
+            cache.pair(m.build, foe.slot, input.doubles) { judge(data, m.threat, foe.threat, broughtField(data, m.threat.side, foe.threat.side, input.doubles)) }.bout.matchup
+        ThreatRow(foe.key, foe.species, known?.beatenBy?.size ?: duels.count { beats(share(it.first)) }, duelist(m.slot, m.species, best).copy(trickRoom = byTrickRoom),
+            turnNote(duels, turn, mine, foe.species.id),
+            if (known != null) scored!!.setsLine(m.build, known) else setsLine(data, values.getValue(m.slot), builds.map { it.set }),
             // A team's foes weigh the same: only the top list is in usage order.
-            trouble = (if (input.foes is Foes.Top) threatWeight(place) else 1.0) *
+            trouble = known?.trouble ?: (if (input.foes is Foes.Top) threatWeight(place) else 1.0) *
                 (1 - handledShare(duels.sumOf { answerOf(share(it.first)) }, duels.count { loses(share(it.first)) }, team.size)))
     }.sortedWith(compareBy({ it.level }, { -it.trouble })), assumedAbilities(data, input.slots))
 }

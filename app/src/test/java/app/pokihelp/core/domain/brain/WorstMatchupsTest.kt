@@ -86,6 +86,43 @@ class WorstMatchupsTest {
     }
 
     @Test
+    fun theOnlyMegaAndTheMainSameTypeAttackStay() {
+        for (team in listOf(owner, tournament(0), tournament(4), tournament(9))) {
+            println("SETS " + team.joinToString(" | ") { "${it.speciesId} @${it.item}: ${it.moves}" })
+            val had = brain.membersOf(team).count { it.isMega }
+            for (m in worstMatchups(brain, team)) {
+                val f = fixFor(brain, team, m) ?: continue
+                val next = applyChanges(team, listOf(f.change))
+                val i = f.change.slot
+                if (had > 0) assertTrue(f.line, brain.membersOf(next).any { it.isMega })
+                assertEquals(f.line, null, coreLoss(brain.member(team[i])!!, brain.member(next[i])!!, brain.membersOf(team - team[i])))
+            }
+        }
+    }
+
+    @Test
+    fun coreLossNamesTheMegaAndTheAttack() {
+        val glide = tournament(9).first { it.speciesId == "rillaboom" }.copy(moves = listOf("woodhammer", "fakeout", "uturn", "protect"))
+        val one = brain.member(glide)!!
+        assertEquals("Wood Hammer goes, no other Grass attack stays", coreLoss(one, brain.member(glide.copy(moves = listOf("highhorsepower", "fakeout", "uturn", "protect")))!!, emptyList()))
+        assertEquals(null, coreLoss(one, brain.member(glide.copy(moves = listOf("grassyglide", "fakeout", "uturn", "protect")))!!, emptyList()))
+        val mega = brain.membersOf(owner).first { it.isMega }
+        assertEquals("${mega.name} is your only Mega", coreLoss(mega, one, listOf(one)))
+        assertEquals(null, coreLoss(mega, one, listOf(mega)))
+    }
+
+    /** A search cut short says so and gives the full answer when it goes on. */
+    @Test
+    fun keepLookingCarriesOn() {
+        val m = worstMatchups(brain, owner).first { it.foe.name == "Rillaboom" }
+        val search = FixSearch(brain, owner)
+        var late = false
+        assertEquals(null, search.fix(m, budgetMs = 1, onTimeOut = { late = true }))
+        assertTrue(late)
+        assertEquals(fixFor(brain, owner, m)?.line, search.fix(m)?.line)
+    }
+
+    @Test
     fun aLockedMemberAndKeptMovesStay() {
         val team = owner.mapIndexed { i, s -> if (i == 0) s.copy(keep = setOf(0, 1, 2, 3)) else s }
         val locked = setOf(1, 2, 3)

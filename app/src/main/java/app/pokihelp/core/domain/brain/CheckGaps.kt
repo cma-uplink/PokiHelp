@@ -279,11 +279,12 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     /**
      * One matchup's fixes ([fixFor]): the changes of a member's own set that add an answer to threat [k], else the swaps that do, best
      * team score first. None costs the team score anything. [ok]: the caller's rules on the changed slot, read before the full score;
-     * [locked] members never change. Null when [GAP_TOTAL_MS] ran out first.
+     * [locked] members never change. Null when [budgetMs] ran out first: the next call carries on from the caches.
      */
-    fun fixesFor(k: Int, locked: Set<Int>, checkCancel: () -> Unit, ok: (Int, TeamSlot) -> Boolean): List<GapFix>? {
+    @Synchronized
+    fun fixesFor(k: Int, locked: Set<Int>, budgetMs: Long, checkCancel: () -> Unit, ok: (Int, TeamSlot) -> Boolean): List<GapFix>? {
         this.checkCancel = checkCancel
-        deadline = System.nanoTime() + GAP_TOTAL_MS * 1_000_000
+        deadline = System.nanoTime() + budgetMs * 1_000_000
         val threat = b.threats[k]
         val hits = threat.damaging.map { AbilityEffects.typeAfterAbility(threat.ability, it) }
         val g = threatGap(k, "", 0.0, minGain = -1e-9,
@@ -294,11 +295,11 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
                 (team[i].moves[p] in PROTECT_MOVES || !keyMove(data, mm, team[i], p)) && !repeatsType(data, mm, team[i], p, m)
             })
         // The one duel that matters before the member's other duels: a change that doesn't win it is dropped here.
-        fun wins(o: Option): Boolean {
+        fun wins(o: Option): Boolean = winsCache.getOrPut(Triple(k, o.slot, o.next)) {
             tick()
-            val m = bare(o.next) ?: return false
-            if (m.speedWeather != null || m.drawback != null) return true // its duels depend on its teammates
-            return beats(weighted(foeCells(data, m, threat, b.doubles), threat)[if (m.slow && with(o.slot, o.next).any { "trickroom" in it.moves }) 1 else 0])
+            val m = bare(o.next) ?: return@getOrPut false
+            if (m.speedWeather != null || m.drawback != null) return@getOrPut true // its duels depend on its teammates
+            beats(weighted(foeCells(data, m, threat, b.doubles), threat)[if (m.slow && with(o.slot, o.next).any { "trickroom" in it.moves }) 1 else 0])
         }
         fun best(options: List<Option>): List<GapFix> {
             val left = options.distinctBy { it.slot to it.next }.filter { it.slot !in locked && wins(it) && ok(it.slot, it.next) }.mapNotNull { o ->
@@ -316,6 +317,8 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
             null
         }
     }
+
+    private val winsCache = HashMap<Triple<Int, Int, TeamSlot>, Boolean>()
 
     fun gaps(): List<Gap> = buildList {
         val n = ms.size
@@ -433,7 +436,7 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
     fun candidates(g: Gap): List<Option> {
         val out = ArrayList<Option>()
         fun allowed(i: Int) = g.slots == null || i in g.slots
-        fun ruleOk(i: Int, s: TeamSlot) = noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true
+        fun ruleOk(i: Int, s: TeamSlot) = noNewProblem(data, team[i], s) && rules[i]?.let { r -> r.problems(team[i]).containsAll(r.problems(s)) } ?: true && !losesCore(i, s)
         g.moveFits?.let { fits ->
             val moves = ArrayList<Pair<Option, Double>>()
             for (i in filled) {
@@ -532,8 +535,11 @@ internal class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, anch
             .sortedByDescending { it.second }.distinctBy { it.first.next.speciesId }.let { gainOf(g, it) }
     }
 
+    /** Slot [i] as [s] costs the team its only Mega or the member its main same-type attack ([coreLoss]). */
+    fun losesCore(i: Int, s: TeamSlot): Boolean = coreLoss(members[i] ?: return false, bare(s) ?: return false, filled.filter { it != i }.map { members[it]!! }) != null
+
     fun swapOption(g: Gap, i: Int, s: TeamSlot): Pair<Option, Double>? {
-        if (improveClash(data, with(i, s), team) != null) return null
+        if (improveClash(data, with(i, s), team) != null || losesCore(i, s)) return null
         g.cheapFixed?.let { closes -> tick(); cheap(i, s)?.let { if (!closes(it)) return null } }
         val e = full(i, s)
         val gain = e.score.total - quick.total
