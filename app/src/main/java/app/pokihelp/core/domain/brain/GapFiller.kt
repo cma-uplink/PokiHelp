@@ -48,7 +48,7 @@ class GapFiller(private val brain: DefaultTeamBrain) {
         fun PickFit.order() = if (clashes) rank - CLASH_COST else rank
         val heldBy = othersSlots.mapNotNull { it.item }.toSet()
         // Item Clause: no Iron Ball pick when a teammate holds one.
-        val ballOpen = (plan == SpeedPlan.TRICK_ROOM || plan == SpeedPlan.DUAL) && IRON_BALL in data.itemsById && IRON_BALL !in heldBy
+        val ballOpen = (plan == SpeedPlan.TRICK_ROOM || plan == SpeedPlan.DUAL) && IRON_BALL in data.itemsById && IRON_BALL !in heldBy && IRON_BALL !in brain.bans.items
         val ballLine by lazy { ironBallSpeedLine(others, brain.threats) }
         // Its Speed with the ball comes from its stats alone: one still too fast is left out before its duels are worked out.
         fun ballFits(m: Member) = ballOpen && ironBallPickFits(m, plan, brain.megaStones) &&
@@ -60,7 +60,7 @@ class GapFiller(private val brain: DefaultTeamBrain) {
         fun firstPass(pool: List<PoolEntry>): List<First> = pool.mapNotNull { e ->
             checkCancel()
             val species = data.speciesById[e.candidate.speciesId] ?: return@mapNotNull null
-            if (species.num in nums || only != null && species.id !in only) return@mapNotNull null
+            if (species.num in nums || species.id in brain.bans.pokemon || only != null && species.id !in only) return@mapNotNull null
             val m = brain.member(e.candidate.slot) ?: return@mapNotNull null
             if (!keep(m)) return@mapNotNull null
             val gain = brain.scorer.rank(others + m) - beforeFast

@@ -91,7 +91,7 @@ private fun itemClash(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Memb
         val text = if (item == "assaultvest") "$name blocks status moves: ${mv.name} can't be chosen"
         else "$name and ${mv.name} clash: once it uses ${mv.name} it is locked into it"
         // Players' own choice decides the fix: keep the item when it is the species' most used one (or there is no usage), else keep the move.
-        val usageTop = b.builds.usageOf(slot)?.items?.firstOrNull()?.first?.id
+        val usageTop = b.rawBuilds.usageOf(slot)?.items?.firstOrNull()?.first?.id
         val keepItem = usageTop == null || usageTop == item
         if (!keepItem) {
             val other = usageItem(b, team, i) { it !in CHOICE_ITEMS && it != "assaultvest" }
@@ -176,7 +176,7 @@ private fun speedPoints(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Me
 
 private fun rareMoves(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Member, ms: List<Member>): List<SetFlag> {
     val slot = team[i]
-    val usage = b.builds.usageOf(slot) ?: return emptyList()
+    val usage = b.rawBuilds.usageOf(slot) ?: return emptyList()
     val ranked = usage.moves.sortedByDescending { it.second }
     if (ranked.size < RARE_LIST_MIN) return emptyList()
     val species = b.data.speciesById[slot.speciesId] ?: return emptyList()
@@ -194,7 +194,7 @@ private fun rareMoves(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Memb
         val name = moveName(b, id)
         val where = if (rank < 0) "not in ${m.name}'s ${ranked.size} most used moves ($src)" else "#${rank + 1} of ${m.name}'s moves ($src)"
         val status = b.data.movesById[id]?.category == "Status"
-        val pick = ranked.map { it.first }.firstOrNull { mv -> mv.id in species.learnset && mv.id !in slot.moves && (mv.category == "Status") == status }
+        val pick = ranked.map { it.first }.firstOrNull { mv -> mv.id in species.learnset && mv.id !in slot.moves && mv.id !in b.bans.moves && (mv.category == "Status") == status }
         val fix = pick?.let { slot.copy(moves = slot.moves.toMutableList().also { it[place] = pick.id }) }
         flag(b, team, i, SetFlagKind.RARE_MOVE, "$name is rare on ${m.name}: $where", fix, pick?.let { "$name → ${it.name} (most used)" }, listOf("Loses: $name"))
     }

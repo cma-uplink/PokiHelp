@@ -84,7 +84,7 @@ fun MetaCheckScreen(
         key = "metacheck-$teamId-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                MetaCheckViewModel(savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), teamId, container.meta.tournaments)
+                MetaCheckViewModel(savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data, teamId), teamId, container.meta.tournaments)
             }
         },
     )

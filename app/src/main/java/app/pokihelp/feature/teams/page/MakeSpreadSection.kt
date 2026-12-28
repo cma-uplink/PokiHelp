@@ -255,7 +255,7 @@ internal fun TopCountButton(count: Int, onCount: (Int) -> Unit) {
     )
     if (open) app.pokihelp.core.designsystem.components.OptionsDialog("Top foes", app.pokihelp.core.data.TEAM_FOE_COUNTS.map { n ->
         app.pokihelp.core.designsystem.components.FilterOption("Top $n", n == count, { onCount(n); open = false }, role = Role.RadioButton)
-    }, single = true, onDismiss = { open = false })
+    }, single = true, onDismiss = { open = false }, below = { LearnRow() })
 }
 
 /**

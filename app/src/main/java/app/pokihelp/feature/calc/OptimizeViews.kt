@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.brain.Bans
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.BestUsage
@@ -72,9 +73,11 @@ fun vsMetaMoves(data: GameData, side: Side, format: UsageFormat?): List<String> 
 /**
  * The calc attacker as an Optimize vs meta setup (S5: the same fields the team's [app.pokihelp.core.domain.pro.prep.metaSetupFor] fills):
  * its moves, the calc's speed mode, whether its job needs Speed, S4's move choice and what players run on it ([usage], else [format]'s row).
+ * [bans]: what the user asked not to be suggested for every team.
  */
 fun calcMetaSetup(
     data: GameData, inputs: CalcInputs, format: UsageFormat?, keepMoves: Boolean, usage: app.pokihelp.core.domain.brain.SlotUsage? = null,
+    bans: Bans = Bans.NONE,
 ): MetaSetup {
     val side = inputs.attacker
     val moves = vsMetaMoves(data, side, format)
@@ -83,6 +86,7 @@ fun calcMetaSetup(
     return MetaSetup(
         side, moves, speed, inputs.field.doubles, speedNeeded = speedNeeded, chooseMoves = !keepMoves,
         usage = usage ?: myUsageMon(data, side, format)?.let { slotUsageFromMon(data, it, live = false) },
+        bannedItems = bans.items - setOfNotNull(side.item), bannedMoves = bans.moves,
     )
 }
 
@@ -131,14 +135,14 @@ fun metaBuildLine(data: GameData, nature: Nature, sp: Stats, item: String?): Str
 /** Optimize vs meta for the calc attacker of [inputs] against the top [n] of [usage]; null without usage, a move or foes. */
 fun vsMetaView(
     data: GameData, inputs: CalcInputs, usage: BestUsage?, n: Int, checkCancel: () -> Unit = {}, progress: (Float) -> Unit = {},
-    keepMoves: Boolean = false,
+    keepMoves: Boolean = false, bans: Bans = Bans.NONE,
 ): VsMetaView? {
     // Live first (the speed tiers' usage: ranks as soon as shown), a ranked Pokémon without a live set on its Smogon one.
     val format = usage?.let(::setsWithFallback) ?: return null
     val threats = threatSets(format, data, n)
     val speedWords = vsMetaSpeed(inputs).second
     val side = inputs.attacker
-    val setup = calcMetaSetup(data, inputs, format, keepMoves)
+    val setup = calcMetaSetup(data, inputs, format, keepMoves, bans = bans)
     val r: MetaOptimum = optimizeVsMeta(data, setup, threats, CALC_META_ROLES, checkCancel, progress) ?: return null
     fun view(p: MetaPlan): VsMetaPlanView {
         val newMoves = p.moves.takeIf { p.moveChanges.isNotEmpty() }

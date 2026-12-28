@@ -345,7 +345,7 @@ fun switchRankWeight(k: Int, n: Int): Double = if (n <= 1) 1.0 else 1.0 - 0.5 * 
 /** The brain's top [top] threats (up to 50) with their live attacks and [weights] (by threat order), else [switchRankWeight]. */
 fun switchThreats(b: DefaultTeamBrain, top: Int = b.threats.size, weights: List<Double>? = null): List<SwitchThreat> {
     val ms = topThreats(b, top)
-    return ms.mapIndexed { k, m -> SwitchThreat(m, weights?.getOrNull(k) ?: threatWeight(k), liveAttacks(b, m)) }
+    return ms.mapIndexed { k, m -> SwitchThreat(m, weights?.getOrNull(k) ?: if (top <= b.threats.size) b.weights[k] else threatWeight(k) * (b.context.learned[m.slot.speciesId] ?: 1.0), liveAttacks(b, m)) }
 }
 
 private val models = WeakHashMap<DefaultTeamBrain, SwitchInModel>()

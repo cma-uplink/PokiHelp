@@ -47,7 +47,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
     }
 
     private fun names(list: List<Slot>) = list.joinToString(", ") { it.m.name }
-    private fun learns(m: Member, id: String) = id in m.species.learnset && id in data.movesById
+    private fun learns(m: Member, id: String) = id in m.species.learnset && id in data.movesById && id !in brain.bans.moves
     private fun moveName(id: String) = data.movesById[id]?.name ?: id
 
     /** A Teach fix, or null when the slot has no place for it (every place is a role move or kept): never a fix with nowhere to go. */

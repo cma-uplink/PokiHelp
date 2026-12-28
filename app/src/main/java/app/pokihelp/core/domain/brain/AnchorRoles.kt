@@ -29,10 +29,10 @@ private val OPENERS = setOf(Role.FAKE_OUT, Role.TAILWIND, Role.TRICK_ROOM, Role.
 private val ROLE_SUPPORT_MOVES: Set<String> = SCREEN_MOVES + REDIRECT_MOVES + DISRUPT_MOVES + ALLY_MOVES + SPEED_DROP_MOVES + MORE_SPEED_DROPS + PARALYSIS_MOVES +
     setOf(FAKE_OUT, "tailwind", "trickroom", "partingshot", "charm", "raindance", "sunnyday")
 
-/** What players run on the anchor [id] (its Mega's own row first), and its team species' id and stone. */
-private fun roleUsage(b: DefaultTeamBrain, id: String): Pair<AnchorTarget, SlotUsage>? {
+/** What players run on the anchor [id] (its Mega's own row first), and its team species' id and stone. [usageFor]: the brain's own leaves blocked moves and items out. */
+private fun roleUsage(b: DefaultTeamBrain, id: String, usageFor: (String) -> SlotUsage?): Pair<AnchorTarget, SlotUsage>? {
     val t = anchorTarget(b.data, id) ?: return null
-    val u = (b.context.usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: b.context.usageFor(t.speciesId)?.takeIf { it.moves.isNotEmpty() }) ?: return null
+    val u = (usageFor(id)?.takeIf { it.moves.isNotEmpty() } ?: usageFor(t.speciesId)?.takeIf { it.moves.isNotEmpty() }) ?: return null
     return t to u
 }
 
@@ -45,10 +45,11 @@ private fun setupOf(played: List<Pair<Move, Double>>): Move? = played.firstOrNul
  * The anchor [id]'s set for [role], from what players run on it; null for [AnchorRole.AUTO] (the searches' own set) and for a species with
  * no usage. Sweep late: a boosting move when it is really played, with the attacks it boosts, or its most used attacks. Lead hard: its
  * usual set without the boosting move. Support: up to two support moves first, then its best attack. The spread and item fit the moves.
+ * The user chose the anchor, so it may be blocked itself; its set still uses no blocked move or item.
  */
 internal fun anchorRoleSet(b: DefaultTeamBrain, id: String, role: AnchorRole): TeamSlot? {
     if (role == AnchorRole.AUTO) return null
-    val (t, u) = roleUsage(b, id) ?: return null
+    val (t, u) = roleUsage(b, id, b.usageFor) ?: return null
     val species = b.data.speciesById[t.speciesId] ?: return null
     val played = u.moves.filter { it.first.id in species.learnset }.distinctBy { it.first.id }
     val protect = played.firstOrNull { it.first.id in PROTECT_MOVES && it.second >= ROLE_PROTECT_SHARE }?.first
@@ -82,14 +83,14 @@ internal fun anchorRoleSet(b: DefaultTeamBrain, id: String, role: AnchorRole): T
         .let { l -> if (support) l.filter { it != "lifeorb" && it !in CHOICE_ITEMS } else l }
     val ability = u.abilities.map { it.first.id }.firstOrNull { it in app.pokihelp.feature.teams.abilityIds(species) } ?: species.abilities.slot0
     val ids = moves.map { it.id }
-    val slot = TeamSlot(species.id, ability, t.megaStone ?: items.firstOrNull(), spread.first, legalSp(b.data, spread.second), ids + List(4 - ids.size) { null })
-    return repairSet(b.data, slot, SetContext(null, emptySet(), items, keepItem = t.megaStone != null))
+    val slot = b.refilled(TeamSlot(species.id, ability, t.megaStone ?: items.firstOrNull(), spread.first, legalSp(b.data, spread.second), ids + List(4 - ids.size) { null }))
+    return repairSet(b.data, slot, SetContext(null, b.bans.items, items, keepItem = t.megaStone != null))
 }
 
 /** Why the anchor does not suit [role] ("Kingambit has no support moves"), or null. The choice stays open: the user may know better. */
 fun roleWarning(brain: DefaultTeamBrain, speciesId: String, role: AnchorRole): String? {
     if (role == AnchorRole.AUTO) return null
-    val (t, u) = roleUsage(brain, speciesId) ?: return "No sets on record for it, so its usual build is used"
+    val (t, u) = roleUsage(brain, speciesId, brain.context.usageFor) ?: return "No sets on record for it, so its usual build is used"
     val usual = GuidedBuild(brain).liveSlot(brain.data.speciesById.getValue(t.speciesId), u, t.megaStone, emptySet())?.let(brain::member) ?: return null
     val played = u.moves.filter { it.second >= ROLE_MOVE_SHARE }
     return when (role) {

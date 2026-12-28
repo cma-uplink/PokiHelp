@@ -50,12 +50,13 @@ internal fun moveSmallLines(m: Move): List<String> = listOf("Priority ${priority
 
 /**
  * The one move sheet (frame 105), drawn by both the Dex and the Pokémon page. [onOpen] null: the learner rows are not tappable.
- * [onClose] non-null: a close button beside the name.
+ * [onClose] non-null: a close button beside the name. [action]: a button under the description.
  */
 @Composable
 internal fun MoveSheetContent(
     m: Move, learners: List<Species>, onOpen: ((String) -> Unit)?, notes: List<String> = emptyList(),
     onClose: (() -> Unit)? = null, shinyIds: Set<String> = emptySet(),
+    action: (@Composable () -> Unit)? = null,
 ) {
     val t = MaterialTheme.pokiType
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
@@ -100,6 +101,7 @@ internal fun MoveSheetContent(
             else Text("No description in the game data yet.", style = t.bodyLarge, color = ink)
         }
         items(notes) { InfoCallout(it) }
+        if (action != null) item(key = "action") { action() }
         item(key = "learned") {
             Column(Modifier.padding(top = 8.dp)) {
                 Row(

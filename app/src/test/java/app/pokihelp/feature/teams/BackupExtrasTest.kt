@@ -18,6 +18,8 @@ import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
 import app.pokihelp.releaseMain
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.Block
+import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Preferences
@@ -72,7 +74,7 @@ class BackupExtrasTest {
 
     private class Phone(
         val settings: DataStore<Prefs> = MemoryPrefsStore(), val matchesDs: DataStore<Prefs> = MemoryPrefsStore(), teamsDs: DataStore<Prefs> = MemoryPrefsStore(),
-        historyDs: DataStore<Prefs> = MemoryPrefsStore(), work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined,
+        historyDs: DataStore<Prefs> = MemoryPrefsStore(), blocksDs: DataStore<Prefs> = MemoryPrefsStore(), work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined,
     ) {
         val scope = CoroutineScope(Dispatchers.Default)
         val teams = TeamsStore(teamsDs)
@@ -82,7 +84,8 @@ class BackupExtrasTest {
         val seasons = SeasonStore(MemoryPrefsStore())
         val drills = DrillScoreStore(MemoryPrefsStore())
         val history = TeamHistoryStore(historyDs, emptyFlow(), scope)
-        val vm = TeamsViewModel(RealData.data, teams, TeamSaver(teams, scope), owned, BackupStores(prefs, matches, seasons, drills, history), work = work)
+        val blocks = app.pokihelp.core.data.BlocksStore(blocksDs, io = Dispatchers.Unconfined)
+        val vm = TeamsViewModel(RealData.data, teams, TeamSaver(teams, scope), owned, BackupStores(prefs, matches, seasons, drills, history, blocks), work = work)
         suspend fun restore(json: String): String { vm.restoreBackup(json); return withTimeout(10_000) { vm.messages.first() } }
     }
 
@@ -213,6 +216,33 @@ class BackupExtrasTest {
         val phone = Phone()
         assertEquals("Restored 1 team. 3 couldn't be read. Added 1 season.", phone.restore(json))
         assertEquals(listOf("ok"), phone.seasons.state.first().seasons.map { it.id })
+    }
+
+    private val chomp = Block(BlockKind.POKEMON, "garchomp")
+    private val noProtect = Block(BlockKind.MOVE, "protect", "a")
+
+    @Test fun theDontSuggestListIsBackedUpAndRestoredOnce() = runBlocking<Unit> {
+        val from = Phone()
+        from.teams.update { listOf(Team("a", "A")) }
+        from.blocks.update { listOf(chomp, noProtect) }
+        val json = from.vm.backupJson().json
+        val phone = Phone()
+        assertTrue(phone.restore(json).contains("2 Don't suggest entries"))
+        assertEquals(listOf(chomp, noProtect), phone.blocks.state.first().blocks)
+        assertFalse("restored twice adds nothing", "Added" in phone.restore(json))
+        assertEquals(listOf(chomp, noProtect), phone.blocks.state.first().blocks)
+    }
+
+    @Test fun aMergeKeepsThePhonesBlocksAndAnOldBackupChangesNothing() = runBlocking<Unit> {
+        val phone = Phone()
+        phone.teams.update { listOf(Team("a", "A")) }
+        val mine = listOf(noProtect.copy(teamId = null), Block(BlockKind.ITEM, "lifeorb"))
+        phone.blocks.update { mine }
+        phone.restore(encodeBackup(listOf(Team("a", "A")), extras = BackupExtras(favorites = setOf("garchomp"))))
+        assertEquals(mine, phone.blocks.state.first().blocks)
+        // Theirs for one team is covered by the phone's for every team; a block of a team that isn't here is left out.
+        phone.restore(encodeBackup(listOf(Team("a", "A")), extras = BackupExtras(blocks = listOf(noProtect, chomp, chomp.copy(id = "pelipper", teamId = "gone")))))
+        assertEquals(mine + chomp, phone.blocks.state.first().blocks)
     }
 
     @Test fun aRestoreNeverReplacesASeason() = runBlocking<Unit> {

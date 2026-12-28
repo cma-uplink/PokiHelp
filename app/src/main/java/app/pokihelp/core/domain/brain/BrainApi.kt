@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.Block
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Stats
@@ -33,10 +34,23 @@ data class BrainContext(
     val threats: BrainThreats? = null,
     val usageFor: (speciesId: String) -> SlotUsage? = NoUsage,
     val topN: Int = SCORED_THREATS,
+    /** From the match log ([learnedWeights]): per foe species, the factor on its usage weight. Empty: every score is the plain one. */
+    val learned: Map<String, Double> = emptyMap(),
+    /** Sets for [learned] foes that may lie outside the Top N ([joinedFoes] picks the ones that are scored too). */
+    val learnedFoes: List<TeamSlot> = emptyList(),
+    /** The "Don't suggest" list, every team's. No suggestion of [TeamBrain] holds a blocked thing; scores and foes never read it. */
+    val blocks: Set<Block> = emptySet(),
+    /** The team whose own [blocks] hold too ([TeamBrain.forTeam]); null: only those for every team. */
+    val teamId: String? = null,
 )
 
+/** [baseThreats], its labels saying so when the user's own games add foes to them ([joinedFoes]). */
+fun BrainContext.threatSource(): BrainThreats = baseThreats().let { t ->
+    if (joinedFoes().isEmpty()) t else t.copy(short = "${t.short} + your games", line = "${t.line} + your games")
+}
+
 /** The threats the brain uses and their source: [BrainContext.threats], else the species of the meta teams, labelled Sample. */
-fun BrainContext.threatSource(): BrainThreats =
+internal fun BrainContext.baseThreats(): BrainThreats =
     threats ?: BrainThreats(metaThreats(metaTeams), "Sample", "Sample teams, not real usage", isSample = true, fromTeams = true)
 
 enum class Tone { GOOD, WARN, BAD, INFO }
@@ -250,6 +264,8 @@ data class MetaMatchup(val index: Int, val team: MetaTeam, val verdict: MatchVer
  */
 interface TeamBrain {
     val context: BrainContext
+    /** This brain with the blocks of team [teamId] as well ([BrainContext.blocks]); the same brain when that team has none of its own. */
+    fun forTeam(teamId: String?): TeamBrain = this
     fun score(slots: List<TeamSlot>): TeamScore
     /** [score] that stops when [checkCancel] throws: for a screen whose team can change while it runs. */
     fun score(slots: List<TeamSlot>, checkCancel: () -> Unit): TeamScore = score(slots)

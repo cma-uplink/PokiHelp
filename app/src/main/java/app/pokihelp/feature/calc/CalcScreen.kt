@@ -107,6 +107,7 @@ fun CalcScreen(
                 data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory,
                 usage = container.meta.speedUsageFlow(data, META_SPEED_TOP), // live as soon as ranks show, not once all 50 sets are held
                 loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
+                blocks = container.blocks.state.map { it.blocks.toSet() },
             )
         }
     }

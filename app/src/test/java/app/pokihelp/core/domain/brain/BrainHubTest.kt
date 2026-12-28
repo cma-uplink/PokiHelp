@@ -5,6 +5,9 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.CollectionState
 import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.sample.MetaTeam
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -93,5 +96,30 @@ class BrainHubTest {
         val (first, second) = two.await()
         assertEquals("Limitless top 8", first.context.threats!!.short)
         assertEquals("Battle Data top 12", second.context.threats!!.short)
+    }
+
+    private val now = 100 * 86_400_000L
+    private fun lost(i: Int, foe: String) = MatchRecord("l$i", now, BattleFormat.DOUBLES, MatchResult.LOSS, oppPreview = listOf(foe))
+    private val games = List(5) { lost(it, "sneasler") } + List(5) { lost(it + 5, "kingambit").copy(result = MatchResult.WIN) }
+
+    @Test fun aSavedMatchGivesANewBrainWithItsWeights() = runBlocking {
+        val log = MutableStateFlow(games.drop(1))
+        val asked = ArrayList<Collection<String>>()
+        val hub = BrainHub(
+            flowOf(CollectionState(emptyList())), flowOf(BattleFormat.DOUBLES), flowOf(meta), games = log, now = { now },
+            foeSets = { _, _, ids -> asked += ids; listOf(TeamSlot("sneasler")) },
+        )
+        val first = hub.brains(data).first()
+        log.value = games
+        val second = hub.brains(data).first()
+        assertEquals("nine games teach nothing: the plain context", BrainContext(data, true, emptyList(), meta), first.context)
+        assertEquals(mapOf("sneasler" to 1.5), second.context.learned)
+        assertEquals(listOf(setOf("sneasler")), asked.map { it.toSet() })
+        assertSame("the duels are kept", (first as DefaultTeamBrain).duels, (second as DefaultTeamBrain).duels)
+    }
+
+    @Test fun anUnreadableMatchLogTeachesNothing() = runBlocking {
+        val hub = BrainHub(flowOf(CollectionState(emptyList())), flowOf(BattleFormat.DOUBLES), flowOf(meta), games = flow { throw IOException("log unreadable") })
+        assertEquals(BrainContext(data, true, emptyList(), meta), hub.brains(data).first().context)
     }
 }
