@@ -85,6 +85,20 @@ fun byTeam(matches: List<MatchRecord>) = groupStats(matches) { listOf(listOf(it.
 /** Key: the team hash at the time ("" when unknown). Use on one team's matches. */
 fun byVersion(matches: List<MatchRecord>) = groupStats(matches) { listOf(listOf(it.teamHash)) }
 
+/**
+ * "This version: 6-2. Before: 9-7": the record of the team version [match] was played with, against that team's earlier versions in the
+ * same format. Null without a team or its version. Before is left out when there is none.
+ */
+fun versionRecord(matches: List<MatchRecord>, match: MatchRecord): String? {
+    if (match.teamId == null || match.teamHash.isBlank()) return null
+    val games = matches.filter { it.teamId == match.teamId && it.format == match.format }
+    val now = games.filter { it.teamHash == match.teamHash }.ifEmpty { return null }
+    val since = now.minOf { it.at }
+    fun words(l: List<MatchRecord>) = winLoss(l).let { w -> "${w.wins}-${w.losses}" + if (w.ties > 0) " (${w.ties} tied)" else "" }
+    val before = games.filter { it.teamHash != match.teamHash && it.at < since }
+    return "This version: ${words(now)}." + if (before.isEmpty()) "" else " Before: ${words(before)}."
+}
+
 /** Opponent preview species with 5+ games, by win rate up (all-tie rows count as 50%), then games down, then id; top 5. */
 fun worstMatchups(preview: List<StatRow>): List<StatRow> = preview.filter { it.wl.games >= WORST_MIN_GAMES }
     .sortedWith(compareBy<StatRow> { it.wl.rate ?: 0.5 }.thenByDescending { it.wl.games }.thenBy { it.key })

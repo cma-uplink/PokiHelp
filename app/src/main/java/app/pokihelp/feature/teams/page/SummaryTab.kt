@@ -11,7 +11,10 @@ import app.pokihelp.feature.teams.brainui.ScoreDetailsCard
 import androidx.compose.runtime.produceState
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.GamePlan
+import app.pokihelp.core.domain.brain.Invite
+import app.pokihelp.core.domain.brain.Invites
 import app.pokihelp.core.domain.brain.gamePlan
+import app.pokihelp.core.domain.brain.invites
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -233,7 +236,18 @@ internal fun SummaryTab(
             value = coach?.let { b -> withContext(Dispatchers.Default) { runCatching { gamePlan(b, slots) { ensureActive() } }.getOrNull() } }
         }
         val working = coach != null && plan == null && slots.count { it.speciesId != null } >= 4
-        WinPlansSection(part.plans, pilot, plan, working, plan?.let { gamePlanSource(it, part.threats) })
+        // Its own pass, so the plan never waits for it.
+        val invited by produceState<Invites?>(null, coach, slots) {
+            value = null
+            value = coach?.let { b -> withContext(Dispatchers.Default) { runCatching { invites(b, slots) { ensureActive() } }.getOrNull() } }
+        }
+        var fixing by rememberSaveable { mutableStateOf<String?>(null) }
+        WinPlansSection(part.plans, pilot, plan, working, invited, { fixing = it.foe.form.id }, plan?.let { gamePlanSource(it, part.threats) })
+        val foe = fixing
+        if (foe != null && coach != null && data != null) {
+            val anchor = remember(data, state.team.name, slots) { anchorFromName(data, state.team.name, slots) }
+            MatchupFixSheet(coach, slots, anchor, foe, displayName(data, foe), { next -> actions.onReplaceTeam(state.team.copy(slots = next)); fixing = null }) { fixing = null }
+        }
     }
     TodoSection(part.todo, data, state, actions, nav, onEdit)
     part.score?.let { ScoreDetailsCard(it, part.threats) }
@@ -324,7 +338,7 @@ private fun JobsSection(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?
  * and the duel counts come from.
  */
 @Composable
-private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel, plan: GamePlan?, working: Boolean, source: String?) {
+private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel, plan: GamePlan?, working: Boolean, invited: Invites?, onFix: (Invite) -> Unit, source: String?) {
     var why by rememberSaveable { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     PixelDivider()
@@ -333,7 +347,10 @@ private fun WinPlansSection(plans: List<WinPlan>, pilot: PilotLevel, plan: GameP
             if (plans.isNotEmpty() || plan != null) PilotBadge(pilot) { why = true } // "Easy" beside "No clear plan yet" read as a contradiction
             HelpButton(PILOT_HELP, boxed = false)
         }
-        GamePlanRows(plan, plans, working)
+        Column {
+            GamePlanRows(plan, plans, working)
+            if (plan != null) InviteRows(invited, onFix = onFix)
+        }
         source?.let { OneLineText(it, Modifier.fillMaxWidth(), style = MaterialTheme.pokiType.caption, color = muted) }
     }
     if (why) PixelBottomSheet(onDismissRequest = { why = false }, title = "${pilot.level.label} to play") {

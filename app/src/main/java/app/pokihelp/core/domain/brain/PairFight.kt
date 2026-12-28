@@ -119,6 +119,11 @@ private const val NEEDS_PARTNER = 1 shl 26
 private const val STRAIGHT = 1 shl 21
 /** Three bits from here: the stat it hits with, by [STAGED]. */
 private const val SCALE_SHIFT = 22
+/** A partner's Steely Spirit raises it. */
+private const val STEELED = 1 shl 27
+/** Knock Off, and a Dark attack for Justified. */
+private const val KNOCKS = 1 shl 28
+private const val IS_DARK = 1 shl 29
 
 // One number per place for what a Pokémon does when it is hit.
 private const val HAS_DISGUISE = 1
@@ -127,6 +132,12 @@ private const val HAS_STURDY = 1 shl 2
 private const val HAS_THORNS = 1 shl 3
 /** Its partner has Friend Guard. */
 private const val FRIEND_GUARDED = 1 shl 4
+/** It holds a Weakness Policy; it has Justified; Knock Off can take its item ([ONE_USE_ITEMS]). */
+private const val HAS_POLICY = 1 shl 5
+private const val HAS_JUSTIFIED = 1 shl 6
+private const val LOSES_ITEM = 1 shl 7
+/** Any of the three, so a plain hit reads one number. */
+private const val REACTS = HAS_POLICY or HAS_JUSTIFIED or LOSES_ITEM
 
 // How [PairFight.blend] joins the two orders of a Speed tie.
 private val STANDING_ONLY = intArrayOf(LANDED, SURE, ACT, BURN, PARA, SLEEP, GUARD)
@@ -153,8 +164,11 @@ private const val PARALYSIS_STOPS = 1.0 / 8
 private const val WAKES_SECOND = 1.0 / 3
 private const val BURN_CUT = 0.5
 private const val HELPING_HAND_BOOST = 0.5
+private const val STEELY_SPIRIT_BOOST = 0.5
 private const val STAGES = 13
 private const val NOBODY = Long.MIN_VALUE
+private val BEAT_UP_RAISE = IntArray(STAGED.size) { if (STAGED[it] == Stat.ATK) BEAT_UP_HITS else 0 }
+private val JUSTIFIED_RAISE = IntArray(STAGED.size) { if (STAGED[it] == Stat.ATK) 1 else 0 }
 
 /** What going from stage [from] to [from]+[by] multiplies a stat by, for both from -6 to 6. */
 private val STAGE_RATIO = DoubleArray(STAGES * STAGES) { stageMultiplier((it / STAGES - 6 + it % STAGES - 6).coerceIn(-6, 6)) / stageMultiplier(it / STAGES - 6) }
@@ -206,7 +220,11 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         val thorns = solo.thorns
         val sandy = solo.sandy
         val mends = solo.mends
-        val lum = solo.lum
+        val lum = solo.lum && m[foe0]?.ability != UNNERVE && m[foe0 + 1]?.ability != UNNERVE
+        val selfKo = solo.selfKo
+        /** What its Beat Up takes off a Justified partner, as a share of its HP; 0 when it has neither. */
+        val beatUp: Double = moves.firstOrNull { it.id == BEAT_UP }?.let { move -> partner?.takeIf { it.ability == JUSTIFIED }?.let { table.beatUp(me, it, move) } } ?: 0.0
+        val steeled = partner?.ability == STEELY_SPIRIT
         val whiteHerb = solo.whiteHerb
         val guts = solo.guts
         val burden = solo.burden
@@ -294,7 +312,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         }
         fun pulls(r: Int, mv: Int) = pulledBy[r] && !free[mv]
 
-        val sitrus = me.slot.item == SITRUS && m[foe0]?.ability != "unnerve" && m[foe0 + 1]?.ability != "unnerve"
+        val sitrus = me.slot.item == SITRUS && m[foe0]?.ability != UNNERVE && m[foe0 + 1]?.ability != UNNERVE
         /** Its HP can go up while it only attacks. */
         val heals = sitrus || mends > 0 || drain.any { it > 0 }
         private val speeds = IntArray(STAGES * 8) { -1 }
@@ -327,6 +345,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
     private val shares = DoubleArray(4 * PLACES)
     private val accuracies = DoubleArray(4 * PAIRS) { 1.0 }
     private val berries = DoubleArray(4 * PAIRS) { 1.0 }
+    private val weak = BooleanArray(4 * PAIRS)
     private fun pair(i: Int, mv: Int, t: Int) = (i * MOVES + mv) * 4 + t
     private fun place(i: Int, mv: Int, t: Int) = pair(i, mv, t) * 8
 
@@ -337,14 +356,18 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
             for (mv in u.moves.indices) {
                 if (multi && !u.spread[mv] && !table.everyRow) continue
                 val at = place(u.i, mv, t)
-                // Telepathy takes nothing from its partner.
-                if (t == u.i xor 1 && AbilityEffects.partnerImmuneTo(m[t]!!.ability, u.moves[mv].type)) continue
+                // Telepathy takes nothing from its partner; every other immunity (Levitate without Iron Ball...) is in the row.
+                if (t == u.i xor 1 && m[t]!!.ability == "telepathy") continue
                 val cut = seedCut[t][if (defenseStat(u.moves[mv]) == Stat.DEF) 0 else 1]
                 val to = at + (if (multi) MULTI else 0) + if (flags and 2 != 0) SCREENED else 0
-                shares[to] = row.first[mv] * cut
-                shares[to + TOUCHED] = row.after[mv] * cut
+                // A partner's Unnerve keeps the foes from their Berries; the user's own is in the row.
+                val nerved = t shr 1 != u.i shr 1 && m[u.i xor 1]?.ability == UNNERVE
+                val fed = if (nerved) row.berry[mv] else 1.0
+                shares[to] = row.first[mv] * cut * fed
+                shares[to + TOUCHED] = row.after[mv] * cut * fed
                 accuracies[pair(u.i, mv, t)] = row.accuracy[mv]
-                berries[pair(u.i, mv, t)] = row.berry[mv]
+                berries[pair(u.i, mv, t)] = if (nerved) 1.0 else row.berry[mv]
+                weak[pair(u.i, mv, t)] = row.weak[mv]
             }
         }
     }
@@ -360,16 +383,19 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
                 bit(u.touches[mv], TOUCHES) or bit(u.sideEffect[mv], SIDE_EFFECT) or bit(u.drain[mv] > 0 || u.recoil[mv] > 0, PAYS) or
                 bit(u.own[mv] != null || u.cost[mv] > 0 || u.orb[mv] > 0 || u.powerHerb[mv] || u.recharges[mv], OWN_EFFECT) or
                 bit(u.partnerStops[mv].any { it }, TAILED) or bit(u.drawnTo[mv] < 0 && (0..3).none { it shr 1 != u.i shr 1 && u.pulls(it, mv) }, STRAIGHT) or
-                bit(u.play[mv] == Play.PROTECT, IS_PROTECT) or bit(u.play[mv] == Play.HELPING_HAND || u.moves[mv].id == COACHING, NEEDS_PARTNER) or (u.scale[mv] shl SCALE_SHIFT)
+                bit(u.play[mv] == Play.PROTECT, IS_PROTECT) or bit(u.play[mv] == Play.HELPING_HAND || u.play[mv] == Play.BEAT_UP || u.moves[mv].id == COACHING, NEEDS_PARTNER) or
+                bit(u.steeled && u.solo.steel[mv], STEELED) or bit(u.moves[mv].id == KNOCK_OFF, KNOCKS) or bit(u.solo.dark[mv], IS_DARK) or (u.scale[mv] shl SCALE_SHIFT)
     }
     private val traits = IntArray(4) { t ->
         units[t]?.let {
-            bit(it.disguise, HAS_DISGUISE) or bit(it.sash, HAS_SASH) or bit(it.sturdy, HAS_STURDY) or bit(it.thorns > 0, HAS_THORNS) or bit(units[t xor 1]?.friendGuard == true, FRIEND_GUARDED)
+            bit(it.disguise, HAS_DISGUISE) or bit(it.sash, HAS_SASH) or bit(it.sturdy, HAS_STURDY) or bit(it.thorns > 0, HAS_THORNS) or bit(units[t xor 1]?.friendGuard == true, FRIEND_GUARDED) or
+                bit(it.me.slot.item == WEAKNESS_POLICY, HAS_POLICY) or bit(it.me.ability == JUSTIFIED, HAS_JUSTIFIED) or bit(it.me.slot.item in ONE_USE_ITEMS && it.me.ability != "stickyhold", LOSES_ITEM)
         } ?: 0
     }
+    private val policyRaise = Array(4) { t -> if (traits[t] and HAS_POLICY == 0) IntArray(0) else policyStages(m[t]!!.ability) }
     private val guards = units.any { u -> u != null && u.play.any { it == Play.WIDE_GUARD || it == Play.QUICK_GUARD } }
-    /** The attacks each place can use after turn 1, in [Mon.order]. */
-    private val steady = Array(4) { i -> units[i]?.let { u -> u.order.filter { u.attacks[it] && !u.firstTurn[it] }.toIntArray() } ?: IntArray(0) }
+    /** The attacks each place can use after turn 1, in [Mon.order]; none its user faints from, which nobody plays turn after turn. */
+    private val steady = Array(4) { i -> units[i]?.let { u -> u.order.filter { u.attacks[it] && !u.firstTurn[it] && !u.selfKo[it] }.toIntArray() } ?: IntArray(0) }
     private fun bit(on: Boolean, bit: Int) = if (on) bit else 0
     private fun bitsOf(i: Int, mv: Int) = bits[i * MOVES + mv]
 
@@ -599,6 +625,16 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
                 if (u.cost[mv] > 0) harm(s, i, u.cost[mv], awake)
             }
             Play.HEAL -> { heal(s, i, awake / 2); words?.add(name) }
+            Play.BEAT_UP -> {
+                words?.add(name)
+                val on = i xor 1
+                if (s[ALIVE + on] <= EPS) return
+                val hp = s[HP + on]
+                val stood = s[ALIVE + on]
+                harm(s, on, u.beatUp, w)
+                if (words != null) tellLoss(s, on, hp, stood, words)
+                if (w >= LIKELY && s[ALIVE + on] > EPS) change(s, on, BEAT_UP_RAISE)
+            }
             Play.STATUS, Play.DROP -> {
                 val at = aim(s, i, mv, t)
                 words?.add(if (at < 0) name else "$name on ${who(at)}")
@@ -606,6 +642,8 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
                 weaken(s, u, mv, at, w, words)
                 val read = readTo(s, i, at)
                 if (read >= 0) weaken(s, u, mv, read, w * PROTECT_READ, words)
+                // Memento: its user faints when it works. A Protect saves both.
+                if (u.selfKo[mv]) harm(s, i, 1.0, awake * (1.0 - shield(s, u, mv, at)))
             }
             Play.FAKE_OUT -> {
                 if (s[TURN] != 1.0 || t < 0) { words?.add("$name, which fails"); return }
@@ -782,6 +820,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         if (raised != 0.0 || braced != 0.0) d *= staged(i, t, bits, scale, who, raised, guard, braced)
         if (s[BURN + i] > 0 && bits and PHYSICAL != 0) d *= 1.0 + if (units[i]!!.guts) s[BURN + i] * BURN_CUT else if (units[i]!!.moves[mv].id == "facade") 0.0 else -s[BURN + i] * BURN_CUT
         if (s[HELPED + i] > 0) d *= 1.0 + HELPING_HAND_BOOST * s[HELPED + i]
+        if (bits and STEELED != 0) d *= 1.0 + STEELY_SPIRIT_BOOST * s[ALIVE + (i xor 1)]
         if (s[GONE + t] > 0) d *= berries[pair(i, mv, t)]
         if (bits and HP_POWERED_BIT != 0) d *= s[HP + i] / s[ALIVE + i]
         if (traits[t] and FRIEND_GUARDED != 0 && !units[i]!!.mold && t xor 1 != i) d *= 1.0 - FRIEND_GUARD_CUT * s[ALIVE + (t xor 1)]
@@ -848,6 +887,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
             if (p >= LIKELY) u.drops[mv][t]?.let { change(s, t, it) }
             if (u.ails[mv][t] != 0) inflict(s, t, u.ails[mv][t], p, words)
         }
+        if (traits[t] and REACTS != 0 && p >= LIKELY) react(s, i, mv, t, bits)
         val back = awake * lands
         if (bits and TOUCHES != 0 && traits[t] and HAS_THORNS != 0) harm(s, i, foe.thorns, back)
         // Recoil and drain follow the HP taken, not the damage rolled.
@@ -857,6 +897,16 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
             if (u.recoil[mv] > 0) harm(s, i, u.recoil[mv] * taken, back)
         }
         return p
+    }
+
+    /** What a hit that landed sets off on [t] while it stands: its Weakness Policy, Justified, then a Knock Off takes a one-use item. */
+    private fun react(s: DoubleArray, i: Int, mv: Int, t: Int, bits: Int) {
+        val traits = traits[t]
+        if (s[ALIVE + t] > EPS) {
+            if (traits and HAS_POLICY != 0 && s[GONE + t] == 0.0 && weak[pair(i, mv, t)]) { s[GONE + t] = 1.0; change(s, t, policyRaise[t]) }
+            if (traits and HAS_JUSTIFIED != 0 && bits and IS_DARK != 0) change(s, t, JUSTIFIED_RAISE)
+        }
+        if (bits and KNOCKS != 0 && traits and LOSES_ITEM != 0 && s[GONE + t] == 0.0) { s[GONE + t] = 1.0; stale = true }
     }
 
     // --- Choosing --------------------------------------------------------------------------------------------------------------------
@@ -998,6 +1048,8 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
                     Play.HELPING_HAND -> if (s[ALIVE + (i xor 1)] > EPS) add(i, codeOf(mv, -1))
                     Play.WIDE_GUARD -> if (threatens(s, u) { it.wide }) add(i, codeOf(mv, -1))
                     Play.QUICK_GUARD -> if (threatens(s, u) { it.quick }) add(i, codeOf(mv, -1))
+                    // Beat Up is only ever aimed at a Justified partner that isn't at the most Attack already.
+                    Play.BEAT_UP -> if (u.beatUp > 0 && s[ALIVE + (i xor 1)] > EPS && s[STAGE + (i xor 1)] < STAGES / 2) add(i, codeOf(mv, -1))
                     // A raise pays from the next turn, or this one when the partner gets it.
                     Play.SETUP -> if (if (u.moves[mv].id == COACHING) s[ALIVE + (i xor 1)] > EPS else now < PAIR_TURNS) add(i, codeOf(mv, -1))
                     Play.HEAL -> if (s[HP + i] < s[ALIVE + i] - EPS) add(i, codeOf(mv, -1))
@@ -1083,7 +1135,7 @@ internal class PairFight(private val table: PairTable, mine: List<Member>, foes:
         val alive = s[ALIVE + t]
         if (alive <= EPS) return 0.0
         val at = pair(i, mv, t)
-        val d = if (quiet && bits and HP_POWERED_BIT == 0) shares[at * 8 + rowOf(s, t, bits, multi)] else damage(s, i, mv, t, multi, bits)
+        val d = if (quiet && bits and (HP_POWERED_BIT or STEELED) == 0) shares[at * 8 + rowOf(s, t, bits, multi)] else damage(s, i, mv, t, multi, bits)
         if (d == 0.0) return 0.0
         // d against HP / alive, both times alive.
         val all = d * alive

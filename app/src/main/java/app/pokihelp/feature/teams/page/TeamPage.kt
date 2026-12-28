@@ -384,7 +384,10 @@ private fun OpenTab(
                     MatchupFixSheet(brain, slots, anchor, foe, displayName(data, foe), { next -> actions.onReplaceTeam(state.team.copy(slots = next)); fixing = null }) { fixing = null }
                 }
             }
-            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, onSpeedSwitches, against) { onEdit(it, null) }
+            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, onSpeedSwitches, against,
+                // The points alone, on the slot as it is now: an edit made since the answer stays.
+                onOrder = { f -> actions.onReplaceTeam(state.team.copy(slots = state.team.slots.mapIndexed { i, s -> if (i == f.slot && s.speciesId == f.next.speciesId) s.copy(sp = f.next.sp) else s })) },
+            ) { onEdit(it, null) }
             TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage, againstSheet, onOpenFoeSet, pair)
         }
     }

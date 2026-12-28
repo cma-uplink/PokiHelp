@@ -21,7 +21,7 @@ class DefaultTeamBrain(
     /** Duel cells shared across the session's brains (a new Top N reuses the foes both lists hold). */
     internal val duels: DuelCache = DuelCache(),
     /** Played 2v2s, shared the same way: they depend on neither the Top N nor the owned list. */
-    private val pairCache: PairCache = PairCache(),
+    internal val pairCache: PairCache = PairCache(),
 ) : TeamBrain {
     internal val data = context.data
     internal val doubles = context.doubles
@@ -36,6 +36,11 @@ class DefaultTeamBrain(
         { id -> rows.getOrPut(id) { java.util.Optional.ofNullable(context.usageFor(id)?.let(bans::filter)) }.orElse(null) }
     }
     private val byTeam = HashMap<String, DefaultTeamBrain>()
+
+    /** This brain without the "Don't suggest" list, for a foe's sets: what the user blocks for themselves does not bind the foe. */
+    internal val unblocked: DefaultTeamBrain by lazy {
+        if (context.blocks.isEmpty()) this else DefaultTeamBrain(context.copy(blocks = emptySet(), teamId = null), duels, pairCache)
+    }
 
     override fun forTeam(teamId: String?): TeamBrain {
         if (teamId == context.teamId) return this
@@ -129,6 +134,8 @@ class DefaultTeamBrain(
     val switches: SwitchScore by lazy { switchScoreOf(this) }
     /** How a team's pairs play against the top teams: the Pair play part, Plan B and the Battle plan's leads. Null without top teams. */
     internal val pairs: PairPlay? by lazy { metaProof?.let { PairPlay(data, it, metaTeamRefs, pairCache, duels) } }
+    /** The top teams that answer this brain's teams at preview ([invites]). */
+    internal val inviteBoard by lazy { InviteBoard(this) }
     internal val scorer by lazy { TeamScorer(data, doubles, threats, metaTeamRefs, { switches }, metaProof, pairs, weights) }
 
     /**
