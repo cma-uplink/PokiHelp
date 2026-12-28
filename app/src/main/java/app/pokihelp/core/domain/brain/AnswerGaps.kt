@@ -135,6 +135,32 @@ internal fun answerWhy(data: app.pokihelp.core.data.GameData, team: List<app.pok
     return "None of your $count learns a $types attack that fits its set; a $types type would answer ${g.foe.name}."
 }
 
+/**
+ * The move place a one-move answer goes in (Improve and Check gaps alike): [s]'s least valued move for the rest of [team] that is
+ * neither kept nor a key move ([keyMove]). Null when every place must stay.
+ */
+internal fun answerPlace(b: DefaultTeamBrain, team: List<Member>, s: app.pokihelp.core.data.TeamSlot, m: Member): Int? {
+    val data = b.data
+    val needs = b.builds.needs(team.filter { it !== m })
+    return s.moves.indices.filter { p -> p !in s.keep && !keyMove(data, m, s, p) }
+        .minByOrNull { p -> s.moves[p]?.let(data.movesById::get)?.let { b.builds.valueOnSlot(s, it, needs) } ?: Double.NEGATIVE_INFINITY }
+}
+
+/**
+ * True when [mv] in move place [place] of [s] would be a second attack of a type another of its attacks already has, the type as
+ * [m]'s ability makes it (Pixilate Hyper Voice is Fairy). Fit's rule: Golisopod keeps Close Combat rather than add a second Bug hit.
+ */
+internal fun repeatsType(data: app.pokihelp.core.data.GameData, m: Member, s: app.pokihelp.core.data.TeamSlot, place: Int, mv: Move): Boolean {
+    val type = AbilityEffects.typeAfterAbility(m.ability, mv)
+    return s.moves.withIndex().any { (p, id) ->
+        p != place && id != null && data.movesById[id]?.let { it.category != "Status" && AbilityEffects.typeAfterAbility(m.ability, it) == type } == true
+    }
+}
+
+/** Answers best first: fewest expected uses to KO (accuracy counted), then the most damage a use lands on average (damage × accuracy). */
+internal val ANSWER_ORDER: Comparator<AnswerHit> =
+    compareBy<AnswerHit>({ it.hits ?: Int.MAX_VALUE }, { -it.percent * hitChance(it.move, it.member.ability) })
+
 /** Move options Improve adds per run at most (guided spec G4). */
 const val ANSWER_MOVE_OPTIONS = 2
 /** Moves tried per member for one foe: the ones that hit it hardest. */
@@ -164,15 +190,11 @@ internal fun answerMoveOptions(
             val species = s.speciesId?.let(data.speciesById::get) ?: continue
             val rules = b.fitRules(end, i) ?: continue
             val kinds = s.moves.mapNotNull { id -> id?.let(data.movesById::get)?.category?.takeIf { it != "Status" } }.toSet()
-            val needs = b.builds.needs(ms.filter { it !== m })
-            val place = s.moves.indices.filter { p -> p !in s.keep && !keyMove(data, m, s, p) }
-                .minByOrNull { p -> s.moves[p]?.let(data.movesById::get)?.let { b.builds.valueOnSlot(s, it, needs) } ?: Double.NEGATIVE_INFINITY } ?: continue
-            // No second attack of a type the set already has for the move it gives up (Fit's rule: Golisopod keeps Close Combat).
-            val otherTypes = s.moves.filterIndexed { p, _ -> p != place }.mapNotNull { id -> id?.let(data.movesById::get)?.takeIf { it.category != "Status" }?.type }.toSet()
+            val place = answerPlace(b, ms, s, m) ?: continue
             val tries = b.builds.learnable(species).asSequence()
-                .filter { mv -> mv.id !in s.moves && mv.type !in otherTypes && rules.moveAllowed(mv) && (kinds.size != 1 || mv.category in kinds) }
+                .filter { mv -> mv.id !in s.moves && !repeatsType(data, m, s, place, mv) && rules.moveAllowed(mv) && (kinds.size != 1 || mv.category in kinds) }
                 .mapNotNull { mv -> moveAnswer(model, m, g.foe, mv)?.let { mv to it } }
-                .sortedWith(compareBy({ it.second.hits ?: Int.MAX_VALUE }, { -it.second.percent })).take(ANSWER_MOVES_PER_MEMBER).toList()
+                .sortedWith(compareBy(ANSWER_ORDER) { it.second }).take(ANSWER_MOVES_PER_MEMBER).toList()
             for ((mv, hit) in tries) {
                 checkCancel()
                 val next = s.copy(moves = s.moves.toMutableList().also { it[place] = mv.id })

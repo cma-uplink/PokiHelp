@@ -229,6 +229,8 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         val explain: (Gap) -> String? = { null },
         /** A move change never takes out a key move ([keyMove]: Protect, a job move, the last same-type attack of a type). */
         val keepKeyMoves: Boolean = false,
+        /** Whether member [Int]'s new [Move] may go in move place [Int] (null: any place); Improve's rules for an answer gap. */
+        val placeFits: ((Int, Move, Int) -> Boolean)? = null,
     ) {
         /** Members with a legal move change for this gap (some came up, none raised the score): read by [explain]. */
         val fitting = HashSet<Int>()
@@ -313,12 +315,26 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
         }
         // Answer for everything (guided spec G3): the most used foes no member hits super effectively or 2HKOs. One move that hits it
         // super effectively (learnable, on its side, keeping Protect, its job moves and its STAB) or a swap closes it, and may cost up to
-        // [OPTION_SLACK], as Improve's options that answer a top threat do.
+        // [OPTION_SLACK], as Improve's options that answer a top threat do. The one-move fixes follow Improve's rules ([answerMoveOptions]):
+        // the calc must call it an answer (ability and accuracy counted), it goes in the member's least valued place that is not a key
+        // move ([answerPlace]), it is never a second attack of a type the set already has ([repeatsType]), and the answers rank by
+        // fewest expected uses to KO, then damage × accuracy ([ANSWER_ORDER]).
         val model = switchInModel(b)
+        val places = HashMap<Int, Int?>()
         answerGaps(b, ms).take(ANSWER_GAPS).forEach { ag ->
             val foe = ag.foe
             add(Gap("hit:${foe.id}", answerGapLine(ag), ANSWER_SEVERITY + ag.weight, fixed = { e -> answers(model, e.members, foe) },
-                moveFits = { i, m -> m.category != "Status" && m.power > 0 && foe.takesFrom(AbilityEffects.typeAfterAbility(members[i]?.ability, m)) > 1.0 },
+                moveFits = { i, m -> members[i]?.let { mm -> moveAnswer(model, mm, foe, m) } != null },
+                placeFits = { i, m, p ->
+                    val mm = members[i]!!
+                    places.getOrPut(i) { answerPlace(b, ms, team[i], mm) } == p && !repeatsType(data, mm, team[i], p, m)
+                },
+                moveFirst = { i, next ->
+                    val mv = next.moves.firstOrNull { it != null && it !in team[i].moves }?.let(data.movesById::get)
+                    val hit = mv?.let { members[i]?.let { mm -> moveAnswer(model, mm, foe, it) } }
+                    // Higher is better: fewer uses first, then damage × accuracy (as [ANSWER_ORDER]).
+                    hit?.let { -1000.0 * (it.hits ?: 99) + it.percent * hitChance(it.move, it.member.ability) }
+                },
                 moveWhy = { i, m -> members[i]?.let { mm -> moveAnswer(model, mm, foe, m) }?.let { answerAddsLine(foe, it) } ?: "hits ${foe.name} super effectively" },
                 minGain = -OPTION_SLACK, keepKeyMoves = true,
                 swapKeep = { _, m -> answerHit(model, m, foe) != null },
@@ -372,6 +388,7 @@ private class GapSearch(val b: DefaultTeamBrain, val team: List<TeamSlot>, ancho
                 for (m in pool) for (p in s.moves.indices) {
                     if (p in s.keep) continue
                     if (g.keepKeyMoves && keyMove(data, members[i]!!, s, p)) continue
+                    if (g.placeFits?.invoke(i, m, p) == false) continue
                     val next = s.copy(moves = s.moves.toMutableList().also { it[p] = m.id })
                     if (!ruleOk(i, next) || improveClash(data, with(i, next), team) != null) continue
                     g.fitting += i
