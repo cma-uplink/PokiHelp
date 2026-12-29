@@ -208,42 +208,54 @@ All of it stays (answer 5), tucked into menus or behind arrows.
 
 | ID | Board | App file | State | What changes or is missing | Done |
 |---|---|---|---|---|---|
-| P1 | P1-pokemon-header | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | Same parts and five tiles; the Shiny chip becomes a switch button and Owned reads "Have it" when on. | no |
-| P1a | P1a-pokemon-header-small | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | Exists as a fade, not a gradual shrink; the More menu with Add, Save, Compare and Calc is not drawn. | no |
-| P1b | P1b-pokemon-header-forms | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | Three or more forms are segments today; select row and pop-up with pictures and types are new. | no |
-| P1c | P1c-pokemon-header-upcoming | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | State exists; the app hides "Have it" for upcoming Pokémon, the board draws it as working. | no |
-| P2 | P2-pokemon-stats | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt, ui/PokiHelpAppUi.kt | change | Order changes, Mega ability becomes a row, and the build button opens the guided build instead of Best 6. | no |
-| P2 | P2-pokemon-stats-font-1.3 | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt | change | As P2; tile labels shrink today instead of stopping at a size. | no |
-| P2 | P2-pokemon-stats-tablet | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt, ui/Panes.kt | change | Page beside the list exists and opens with the small header; design opens it with the full header. | no |
-| P2a | P2a-pokemon-stats-spread | feature/dex/DetailTabs.kt, feature/dex/DetailViewModel.kt | change | One stat picker with one slider becomes six sliders; limits 66 and 32 come from the rules data. | no |
-| P3 | P3-pokemon-usage | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt, feature/dex/RankTrend.kt | change | Percent, change, spreads, teammates and percent trend exist only with Smogon data; live gives rank, set shares and a rank trend. | no |
-| P3a | P3a-pokemon-usage-none | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | change | Two empty states exist, one with a Data status link; design has one shorter text. | no |
-| P3b | P3b-pokemon-usage-tournament | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | needs logic | Only the team count and best places exist; item and teammate shares from tournament teams are not calculated. | no |
-| P3c | P3c-pokemon-usage-rank-only | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | change | Live data has no usage percent but does have set shares, which the app shows; the board hides them. | no |
-| P4 | P4-pokemon-matchups | feature/dex/DetailTabs.kt, feature/dex/MetaTargets.kt, feature/dex/DetailLogic.kt | change | App lists five from the top 40 with types only; move is known, the multiplier is calculated but not kept. | no |
-| P4a | P4a-pokemon-matchups-threatened | feature/dex/DetailTabs.kt, feature/dex/MetaTargets.kt, feature/dex/DetailLogic.kt | needs logic | App counts only the foe's own types; its best move and multiplier are missing here. | no |
-| P5 | P5-matchup-detail | feature/dex/MatchupDetail.kt, feature/dex/MatchupDetailSheet.kt | change | Damage bar and HP numbers are added; several best hits, Trick Room line and field notes are not drawn. | no |
-| P6 | P6-pokemon-moves | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | needs logic | Sorting by PP is missing; the rest exists. "Common" means the eight most used moves. | no |
-| P6a | P6a-pokemon-moves-filtered | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | needs logic | "Common" is only a tag and a sort order today, not a filter. | no |
-| P6b | P6b-pokemon-moves-none | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | change | Empty text exists without a "Clear filters" button. | no |
-| P7 | P7-peek | feature/dex/PokemonPeek.kt, feature/settings/DontSuggest.kt | change | Don't suggest exists since 0.50.0 as a button. Percent only with Smogon; the shiny toggle and source line are not drawn. | no |
-| P8 | P8-add-to-team | feature/dex/AddToTeam.kt | needs logic | Order by last opened is not stored, only last edited; sprites and dimmed full teams are new looks. | no |
-| P8a | P8a-add-to-team-done | feature/dex/AddToTeam.kt, feature/dex/DetailScreen.kt | needs logic | Message is text only; it needs an Open action that opens the team on the new slot. | no |
-| P9 | P9-counters | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | needs logic | "Best counters" from all Pokémon does not exist; only team members are tested. Quick team, Draw and Showdown are not drawn. | no |
-| P9d | P9d-counters-two-items | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | change | Compare exists with full verdicts; design shows two narrow columns. A row opens the calc today, not P5. | no |
-| P9a | P9a-counters-choose | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | needs logic | The last three threats are not stored; percentages only with Smogon data. | no |
-| P9b | P9b-counters-edit-set | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | change | Set opens inside the card and applies at once; design uses a sheet with Done. | no |
-| P9c | P9c-counters-sp | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | change | Six sliders exist; level 50 values and the nature row are added. | no |
-| P10 | P10-my-pokemon | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | change | Order is by date added, design draws A to Z; "Add from my teams" and the counts are not drawn. | no |
-| P10 | P10-my-pokemon-tablet | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt, ui/Panes.kt | change | No panes for this screen today; the entry sheet moves into a right pane. | no |
-| P10a | P10a-my-pokemon-empty | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | change | Same sentence; the button moves into the page and "Add from my teams" is not drawn. | no |
-| P10b | P10b-my-pokemon-progress | feature/collection/CollectionViewModel.kt, feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | needs logic | Missing picks come from the team engine with reasons, not by usage; usable Megas total is missing. The Unmarked card is not drawn. | no |
-| P10c | P10c-my-pokemon-entry | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | change | Same actions; set in two lines with Stat Points; the shiny mark button is not drawn. | no |
-| P10d | P10d-my-pokemon-remove | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt, feature/collection/OwnedToggle.kt | change | Sheet becomes a dialog; the app asks only when builds exist and names their number. | no |
-| P11 | P11-add-many | feature/collection/BulkAddScreen.kt, feature/collection/BulkAddLogic.kt | change | Type chips become one picker; Save is always drawn today, disabled without changes. Counting changes exists. | no |
-| P11a | P11a-add-many-leave | feature/collection/BulkAddScreen.kt, feature/collection/BulkAddLogic.kt | change | Today Discard or Keep editing; design Leave or Save. Leaving by a tab in the bar is not caught today. | no |
-| P12 | P12-my-build-editor | feature/collection/OwnedBuildScreen.kt, feature/collection/OwnedBuildViewModel.kt | needs logic | App saves every change at once; a draft with Save build is missing. An empty name shows "Build 2", not the item. | no |
-| P12a | P12a-use-my-build | feature/collection/OwnedBuildActions.kt | change | Same picker; two lines per build with Stat Points, which today's summary leaves out. | no |
+| P1 | P1-pokemon-header | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | Garchomp has three forms in the data, so the form control is a "Form" select instead of two segments. | yes |
+| P1a | P1a-pokemon-header-small | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | A More button at the end keeps Add, Save, Compare and Calc within reach. The small bar replaces the header in one step. | yes |
+| P1b | P1b-pokemon-header-forms | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | Data only. | yes |
+| P1c | P1c-pokemon-header-upcoming | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | Data only: the data knows Mega Zeraora, not its base form. | yes |
+| P2 | P2-pokemon-stats | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt, ui/PokiHelpAppUi.kt | change | Data only. | yes |
+| P2 | P2-pokemon-stats-font-1.3 | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt | change | Data only. | yes |
+| P2 | P2-pokemon-stats-tablet | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt, ui/Panes.kt | change | Data only. | yes |
+| P2a | P2a-pokemon-stats-spread | feature/dex/DetailTabs.kt, feature/dex/DetailViewModel.kt | change | A "?" beside the Stat Points count explains the limits. | yes |
+| P3 | P3-pokemon-usage | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt, feature/dex/RankTrend.kt | change | Data only. "Best places" and the rank trend are extra sections of the app. | yes |
+| P3a | P3a-pokemon-usage-none | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | change | The mascot is a little smaller (whole pixels). | yes |
+| P3b | P3b-pokemon-usage-tournament | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | needs logic | Abilities, moves and best places follow the two lists drawn. | yes |
+| P3c | P3c-pokemon-usage-rank-only | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | change | Abilities, spreads and teammates are listed too, in order and without a percentage. | yes |
+| P4 | P4-pokemon-matchups | feature/dex/DetailTabs.kt, feature/dex/MetaTargets.kt, feature/dex/DetailLogic.kt | change | A "?" at both section labels explains the numbers. The mark and word are centred in their tag (shared badge). | yes |
+| P4a | P4a-pokemon-matchups-threatened | feature/dex/DetailTabs.kt, feature/dex/MetaTargets.kt, feature/dex/DetailLogic.kt | needs logic | As P4. | yes |
+| P5 | P5-matchup-detail | feature/dex/MatchupDetail.kt, feature/dex/MatchupDetailSheet.kt | change | The verdict sentence is the app's own, from its duel judge. | yes |
+| P6 | P6-pokemon-moves | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | needs logic | Sort "Power" puts same-type moves first, as the app always did. | yes |
+| P6a | P6a-pokemon-moves-filtered | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | needs logic | As P6. | yes |
+| P6b | P6b-pokemon-moves-none | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | change | The mascot is a little smaller. | yes |
+| P7 | P7-peek | feature/dex/PokemonPeek.kt, feature/settings/DontSuggest.kt | change | A Shiny button in the title and the source line are kept. Neutral Speed counts full Speed SP. | yes |
+| P8 | P8-add-to-team | feature/dex/AddToTeam.kt | needs logic | Data only. | yes |
+| P8a | P8a-add-to-team-done | feature/dex/AddToTeam.kt, feature/dex/DetailScreen.kt | needs logic | Data only. | yes |
+| P9 | P9-counters | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | needs logic | Data only. The start without a threat and the quick team are in the notes. | yes |
+| P9d | P9d-counters-two-items | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | change | Data only. | yes |
+| P9a | P9a-counters-choose | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | needs logic | The list goes on with all other Pokémon. | yes |
+| P9b | P9b-counters-edit-set | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | change | A More button in the title holds the Showdown copy and paste. | yes |
+| P9c | P9c-counters-sp | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | change | A "?" beside the Stat Points count. | yes |
+| P10 | P10-my-pokemon | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | change | Sort, "Add from my teams" and the counts stand under the list. | yes |
+| P10 | P10-my-pokemon-tablet | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt, ui/Panes.kt | change | The top bar spans both panes (shell), so "Add" is at its far end. A Shiny button beside the name. | yes |
+| P10a | P10a-my-pokemon-empty | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | change | "Add from my teams" under the button; the mascot is a little smaller. | yes |
+| P10b | P10b-my-pokemon-progress | feature/collection/CollectionViewModel.kt, feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | needs logic | Usable Megas opens a list. "In your teams, not marked" and "Strong picks for teams" are closed rows. | yes |
+| P10c | P10c-my-pokemon-entry | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | change | A Shiny button in the title. | yes |
+| P10d | P10d-my-pokemon-remove | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt, feature/collection/OwnedToggle.kt | change | The page behind is dimmed in black, not in the ink colour (shared dialog). | yes |
+| P11 | P11-add-many | feature/collection/BulkAddScreen.kt, feature/collection/BulkAddLogic.kt | change | Data only. | yes |
+| P11a | P11a-add-many-leave | feature/collection/BulkAddScreen.kt, feature/collection/BulkAddLogic.kt | change | As P10d. | yes |
+| P12 | P12-my-build-editor | feature/collection/OwnedBuildScreen.kt, feature/collection/OwnedBuildViewModel.kt | needs logic | The ability effect is the game data's own sentence, on two lines. Move rows are 52 high instead of 48 (whole-pixel type pictures). | yes |
+| P12a | P12a-use-my-build | feature/collection/OwnedBuildActions.kt | change | Data only. | yes |
+
+**Batch 3: differences and notes**
+
+- Everywhere: the type and category pictures are the app's own drawings; a sub page's title starts 4 dp further right, and the bottom bar and the bar over two panes are the shell's (batch 1). Possessives use the straight apostrophe.
+- Percentages: shares of sets and teams are whole ("49%"), the share of all teams keeps one decimal ("17.3%"). With live data no percentage and no change in points shows, only the rank, the order and places moved.
+- Usage: tournament shares are counted from the top teams of the stored tournaments. A tab with too few teams says so.
+- Kept, and where it is now: Add, Save, Compare and Calc from the small header (More); Trick Room line and field notes of a matchup (under its numbers); rank trend, usage trend and best places (end of the Usage tab); "Common" as a tag, a sort order and a filter; the start of Counters without a threat, the quick team (behind "Your team"), Showdown copy and paste (More in the set sheet), the verdict "Draw"; My Pokémon: sort, "Add from my teams" and counts (under the list), shiny mark (title of the entry), "Mark all" and strong picks (closed rows on Progress), an unreadable file with "Start fresh".
+- Best counters: every allowed Pokémon with its most used set, judged as the team's rows are. Wins by a move that lands 30% of the time or less, and Pokémon marked "Don't suggest", stay out. Three show; "Show all" opens up to ten.
+- Counters: while the Stat Points sheet is open the set sheet is away, and it returns after "Done".
+- My builds: nothing is stored before "Save build". A draft survives a rotation and the app being closed by the system. Leaving with changes asks "Leave" or "Save". No tab bar shows on this page, so leaving by a tab does not occur.
+- Add Pokémon opens the team on the new slot through "Open"; teams last opened come first.
+- Not checked: a real phone, TalkBack by ear, live data on a device.
 
 ## 4. Calc (41)
 
