@@ -9,9 +9,11 @@ data class Notice(val name: String, val artifacts: List<String>, val license: St
 
 fun parseNotices(json: String): List<Notice> = Json { ignoreUnknownKeys = true }.decodeFromString(json)
 
-fun noticesByLicense(n: List<Notice>): Map<String, List<Notice>> = n.groupBy { it.license }
-
 const val SPRITE_CREDIT = "Pokémon sprites and item icons are loaded from Pokémon Showdown."
+
+/** The end of Settings, one short paragraph; [disclaimer] on the Credits page is the whole text. */
+fun shortDisclaimer(appName: String): String =
+    "$appName is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company."
 
 fun disclaimer(appName: String): String =
     "$appName is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company, " +
@@ -34,9 +36,9 @@ private val TERMS_URLS = mapOf(
     "Android Software Development Kit License" to "https://developer.android.com/studio/terms.html",
 )
 
-/** Label for a license group row: "Apache 2.0 · 11 libraries", or "Pokémon Showdown data (MIT)" for a group of data sources. */
-fun licenseGroupLabel(license: String, group: List<Notice>): String {
-    if (group.all { it.artifacts.isEmpty() }) return "${group.joinToString { it.name }} ($license)"
-    val name = if (license == "Apache-2.0") "Apache 2.0" else license
-    return "$name · ${group.size} librar${if (group.size == 1) "y" else "ies"}"
+/** "Apache License 2.0", "MIT License", else the name as the library gives it. */
+internal fun licenseName(license: String): String = when (license) {
+    "Apache-2.0" -> "Apache License 2.0"
+    "MIT" -> "MIT License"
+    else -> license
 }

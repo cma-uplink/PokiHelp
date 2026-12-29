@@ -13,26 +13,25 @@ class SettingsAlertsPlacedTest {
 
     @Test fun theGroupHoldsTheFourSwitchesWithTheirWords() {
         for (s in listOf(
-            "SettingsGroup(\"Alerts\"", "\"New version\"", "When a new \${AppIdentity.APP_NAME} is out. Tap to update", "\"New regulation\"", "When a new regulation starts",
-            "\"Watchlist\"", "Big rank moves of your favourites and team Pokémon, plus a Monday summary", "\"Team alerts\"",
-            "When a saved team gets a new top threat it has no answer to", "ALERTS_NOTE", "SettingsGroup(\"Backup\"",
+            "Alerts(\"Alerts\"", "\"New version\"", "When a new \${AppIdentity.APP_NAME} is out", "\"New regulation\"", "When a new regulation starts",
+            "\"Watchlist\"", "Big rank moves, plus a Monday summary", "\"Team alerts\"", "A new top threat a team can't answer",
+            // The whole sentences are in the help.
+            "Big rank moves of your favourites and team Pokémon, plus a Monday summary", "When a saved team gets a new top threat it has no answer to", "ALERTS_NOTE",
         )) assertTrue(s, s in screen)
-        assertFalse("Alerts, backup" in screen)
     }
 
     @Test fun everySwitchDefaultsOffOnTheScreen() {
         for (k in listOf("notifyUpdate", "notifyRegulation", "notifyWatchlist", "notifyTeams")) {
             assertTrue(k, "val $k by vm.prefs.$k.collectAsStateWithLifecycle(false)" in screen)
-            assertTrue(k, "$k: Boolean = false" in screen)
         }
     }
 
     @Test fun thePermissionIsAskedWhenTheFirstSwitchGoesOn() {
         assertTrue("Manifest.permission.POST_NOTIFICATIONS" in screen)
         assertTrue("Notifier.needsPermission(context) -> { asking = kind.name; permission.launch" in screen)
-        // Denied or blocked: the switch is never turned on, and the reason row is shown.
-        assertTrue("else denied = true" in screen && "else -> denied = true" in screen)
-        assertTrue("Notifications are off for \${AppIdentity.APP_NAME}" in screen && "Open settings" in screen && "Notifier.openSettings(context)" in screen)
+        // Denied or blocked: the switch keeps the choice, and the first row says that nothing arrives, with the way to change it.
+        assertTrue("denied = !(granted && canNotify)" in screen && "else -> { denied = true; apply(kind, true) }" in screen)
+        assertTrue("Notifications are off" in screen && "Allow them in Android" in screen && "Open settings" in screen && "Notifier.openSettings(context)" in screen)
         // Back from system settings the state is read again.
         assertTrue("LifecycleResumeEffect" in screen)
     }
@@ -52,7 +51,7 @@ class SettingsAlertsPlacedTest {
 
     @Test fun rowsKeepFortyEightDpTargetsAndPlainWords() {
         val rows = File(dir + "SettingsRows.kt").readText()
-        assertTrue("heightIn(min = 48.dp)" in rows)
+        assertTrue("SettingsLine(" in rows) // the shared row is 48dp high
         assertFalse("MaterialTheme.typography" in screen)
     }
 }

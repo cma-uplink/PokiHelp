@@ -1,28 +1,29 @@
 package app.pokihelp.feature.datastatus
 
-import app.pokihelp.core.designsystem.components.StatusTone
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.pokihelp.feature.settings.RowMark
 
 /** Wave 3: Data status rows are one status line each, the details behind a tap, the explainers behind the "?". */
 class DataStatusRowsTest {
     private val hour = 3_600_000L
     private val now = 1_798_286_400_000L
 
-    @Test fun summaryIsTheWordAndTheAge() {
-        assertEquals("Live · Fetched 3 h ago", sourceSummary(SourceStatus("Live rankings · Doubles", SourceState.LIVE, listOf("Built 25 Dec 2026 · Fetched 3 h ago", "Ranks only"))))
-        assertEquals("Built in · Nov 2026", sourceSummary(SourceStatus("Smogon usage file", SourceState.BUILT_IN, listOf("Smogon · Reg M-C · Nov 2026", "Built into this version of the app"))))
-        assertEquals("Not loaded", sourceSummary(SourceStatus("Live rankings · Singles", SourceState.NONE, listOf("Nothing fetched yet. The Smogon file is shown until it arrives."))))
-        assertEquals("Too old", sourceSummary(SourceStatus("x", SourceState.OLD, emptyList())))
+    @Test fun marksFollowTheOneStatusSet() {
+        assertEquals(RowMark.Good, stateMark(SourceState.LIVE))
+        assertEquals(RowMark.Look, stateMark(SourceState.OLD))
+        assertEquals(RowMark.Missing, stateMark(SourceState.NONE))
+        for (s in listOf(SourceState.SAVED, SourceState.BUILT_IN)) assertEquals(RowMark.Plain, stateMark(s))
     }
 
-    @Test fun tonesFollowTheOneStatusSet() {
-        assertEquals(StatusTone.GOOD, sourceTone(SourceState.LIVE))
-        assertEquals(StatusTone.BAD, sourceTone(SourceState.OLD))
-        for (s in listOf(SourceState.SAVED, SourceState.BUILT_IN, SourceState.NONE)) assertEquals(StatusTone.NEUTRAL, sourceTone(s))
+    /** Under Try again while it is off: only when, the reason is in the words before it. */
+    @Test fun aHeldBackRetrySaysWhenItMaySend() {
+        assertEquals("Next check in 21 h.", liveRetryWait(LiveRetry.FetchedToday(21 * hour)))
+        assertEquals("Next try in 25 min.", liveRetryWait(LiveRetry.BackingOff(25 * 60_000L)))
+        assertEquals(null, liveRetryWait(LiveRetry.Allowed))
     }
 
     @Test fun theFilesRowIsOneLineAndTheAutoCheckGoesToHelp() {
@@ -40,7 +41,7 @@ class DataStatusRowsTest {
 
     @Test fun noOpenParagraphOrBlueInfoOnThePage() {
         val screen = File("src/main/java/app/pokihelp/feature/datastatus/DataStatusScreen.kt").readText()
-        assertTrue("HelpInTopBar(DATA_STATUS_HELP)" in screen)
+        assertTrue("help = DATA_STATUS_HELP" in screen)
         assertFalse("PixelIcons.info" in screen)
         assertFalse("PixelIcons.warn" in screen)
     }

@@ -168,7 +168,6 @@ import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.feature.collection.BulkAddScreen
 import app.pokihelp.feature.collection.CollectionScreen
 import app.pokihelp.feature.collection.OwnedBuildScreen
-import app.pokihelp.feature.datastatus.DATA_STATUS_TITLE
 import app.pokihelp.feature.datastatus.DataStatusScreen
 import app.pokihelp.feature.datastatus.LocalOpenDataStatus
 import app.pokihelp.feature.dex.AbilityPage
@@ -253,6 +252,12 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.RowScope
+import app.pokihelp.feature.backup.BackupHost
+import app.pokihelp.feature.settings.CreditsScreen
+import app.pokihelp.feature.settings.DontSuggestScreen
+import app.pokihelp.feature.settings.LastCrashScreen
+import app.pokihelp.feature.settings.SettingsDetail
 
 /**
  * A handoff into a tab (Open in calc, Open teams...) pushes the tab on top when it starts from a pushed sub-screen, so Back returns there.
@@ -280,6 +285,16 @@ fun pushedTabCopiesOnTop(stackRoutes: List<String>, tabRoutes: Set<String>): Int
 fun isPushedTabCopy(top: String?, below: String?, tabRoutes: Set<String>): Boolean =
     top != null && below != null && top in tabRoutes && below != Routes.HOME
 
+/** The page of its own a settings row opens on a phone. */
+internal fun settingsRoute(page: SettingsDetail): String = when (page) {
+    SettingsDetail.DontSuggest -> Routes.DONT_SUGGEST
+    SettingsDetail.DataStatus -> Routes.DATA_STATUS
+    SettingsDetail.LastCrash -> Routes.LAST_CRASH
+    SettingsDetail.Terms -> Routes.TERMS
+    SettingsDetail.Privacy -> Routes.PRIVACY
+    SettingsDetail.Credits -> Routes.CREDITS
+}
+
 object Routes {
     const val HOME = "home"
     const val DEX = "dex"
@@ -293,6 +308,11 @@ object Routes {
     const val TERMS = "terms"
     const val PRIVACY = "privacy"
     const val DATA_STATUS = "datastatus"
+    const val DONT_SUGGEST = "dontsuggest"
+    const val LAST_CRASH = "lastcrash"
+    const val CREDITS = "credits"
+    /** The settings pages draw their own top bar. */
+    val SETTINGS_PAGES = setOf(SETTINGS, TERMS, PRIVACY, DATA_STATUS, DONT_SUGGEST, LAST_CRASH, CREDITS)
     const val SPEED = "speed"
     const val TYPE_CHART = "typechart"
     const val POKEMON = "pokemon/{id}"
@@ -446,7 +466,7 @@ fun PokiHelpAppUi(
     val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = true) } /* every launch asks update.json (one small file), so a new release shows at once */) } })
     val settingsVm: SettingsViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow, container.sprites::stop, container::syncNotifyJobs, container::resetAlertState) }
+            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container::downloadPictures, container::stopPictures, container::syncNotifyJobs, container::resetAlertState) }
         },
     )
     val dataState by appVm.state.collectAsStateWithLifecycle()
@@ -618,9 +638,22 @@ fun PokiHelpAppUi(
         list = list,
     )
 
+    // Through the back dispatcher, so a page's own BackHandler sees the arrow too.
+    val pageBack = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val goBack: () -> Unit = { pageBack?.onBackPressed() ?: nav.popBackStack() }
+    /** A settings page: pushed on a phone, or beside the settings list on a tablet. */
+    @Composable fun settingsPage(page: SettingsDetail, onBack: () -> Unit) = when (page) {
+        SettingsDetail.DontSuggest -> DontSuggestScreen(data, onBack)
+        SettingsDetail.DataStatus -> DataStatusScreen(data, onBack)
+        SettingsDetail.LastCrash -> { val say = { m: String -> scope.launch { snackbar.showSnackbar(m) }; Unit }; LastCrashScreen(rememberIssueOpener(say), say, onBack) }
+        SettingsDetail.Terms -> LegalScreen(LegalPage.Terms, onBack)
+        SettingsDetail.Privacy -> LegalScreen(LegalPage.Privacy, onBack)
+        SettingsDetail.Credits -> CreditsScreen(onBack)
+    }
+
     val topBarHelp = remember { TopBarHelp() }
     val barHidden = remember { BottomBarHidden() }
-    val dontSuggest = remember(container) { DontSuggest(container.blocks, scope) }
+    val dontSuggest = remember(container) { DontSuggest(container.blocks, scope) { nav.navigate(Routes.DONT_SUGGEST) { launchSingleTop = true } } }
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
     val topBarTitle = remember { TopBarTitle() }
@@ -640,6 +673,7 @@ fun PokiHelpAppUi(
           ProvidePokemonPeek(data, format == BattleFormat.DOUBLES, container.meta::shownUsage, container.meta.usage, { id -> nav.navigate(Routes.pokemon(id)) { launchSingleTop = true } }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
             onCompare = { id -> nav.navigate(Routes.compare(id)) { launchSingleTop = true } }) {
             DontSuggestHost(dontSuggest, blocks)
+            if (!firstRun) BackupHost(container.backup)
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             val bar = !firstRun && showsTabs(route) && barHidden.by == 0
@@ -662,7 +696,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), and Home its two panes, so they take the whole width.
-                modifier = if (detail || ((opensBeside(route) || route == Routes.HOME) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (detail || ((opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -685,12 +719,8 @@ fun PokiHelpAppUi(
                             { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                         } else null,
                         regulationDates = remember(regulationFile, data?.regulation) { regulationFile?.regulations?.firstOrNull { it.name == data?.regulation }?.let { regulationDates(it.start, it.end) } },
-                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
+                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH && route !in Routes.SETTINGS_PAGES) { // these draw their own bar
                         val subTitle = when (route) {
-                            Routes.SETTINGS -> "Settings"
-                            Routes.TERMS -> "Terms"
-                            Routes.PRIVACY -> "Privacy"
-                            Routes.DATA_STATUS -> DATA_STATUS_TITLE
                             Routes.SPEED -> "Stat tiers"
                             Routes.COUNTERS -> "Counters"
                             Routes.TYPE_CHART -> "Type chart"
@@ -727,7 +757,7 @@ fun PokiHelpAppUi(
                             Routes.MOVE -> "Move"
                             else -> "Regulation"
                         }
-                        SubTopBar(subTitle, topBarHelp.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
+                        SubTopBar(subTitle, topBarHelp.current, onBack = { backDispatcher?.onBackPressed() ?: nav.popBackStack() })
                     }
                 },
                 bottomBar = {
@@ -845,13 +875,12 @@ fun PokiHelpAppUi(
                             } }
                             composable(Routes.SETTINGS) { entry -> Dissolving {
                                 SettingsScreen(
-                                    settingsVm, data, onOpenTerms = { open(entry, Routes.TERMS) }, onOpenPrivacy = { open(entry, Routes.PRIVACY) },
+                                    settingsVm, data, onBack = goBack, onOpen = { open(entry, settingsRoute(it)) },
                                     onOpenUpdate = updateRequests::show, onAppCheckAsked = { updateRequests.checkAsked = true },
+                                    detail = { page, close -> settingsPage(page, close) },
                                 )
                             } }
-                            composable(Routes.TERMS) { Dissolving { LegalScreen(LegalPage.Terms) } }
-                            composable(Routes.PRIVACY) { Dissolving { LegalScreen(LegalPage.Privacy) } }
-                            composable(Routes.DATA_STATUS) { Dissolving { DataStatusScreen(data) } }
+                            SettingsDetail.entries.forEach { page -> composable(settingsRoute(page)) { Dissolving { settingsPage(page, goBack) } } }
                             composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { handoff(entry, Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,
@@ -1047,7 +1076,7 @@ fun PokiHelpAppUi(
                                 FirstRunStep.PICTURES -> FirstRunPicturesScreen(
                                     OFFLINE_PICTURES_APPROX_MB,
                                     // Offered first, so the answer is kept even if starting the download fails.
-                                    onDownload = { scope.launch { prefs.setPicturesOffered(); container.sprites.downloadNow() } },
+                                    onDownload = { scope.launch { prefs.setPicturesOffered(); container.downloadPictures() } },
                                     onLater = { scope.launch { prefs.setPicturesOffered() } }, onBack = { backTo = stepBefore(at) },
                                 )
                                 else -> Unit
@@ -1071,7 +1100,8 @@ fun PokiHelpAppUi(
             // Remembered here, outside the sheets: the feedback sheet closes before its link opens.
             val openIssue = rememberIssueOpener { m -> scope.launch { snackbar.showSnackbar(m) } }
             if (!firstRun && (whatsNewOpen || newerNotes != null)) WhatsNewHost(BuildConfig.VERSION_NAME, openIssue, newerNotes) { whatsNewOpen = false; newerNotes = null }
-            if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost(openIssue) { crashNotice = it } // once after a crash: Report bug or Not now
+            // Once after a crash: Report bug opens the log's page, or Not now.
+            if (!firstRun) app.pokihelp.core.crash.CrashNoticeHost({ nav.navigate(Routes.LAST_CRASH) { launchSingleTop = true } }) { crashNotice = it }
             // Wave 2 item 13: three quick cards once first run is over, once (Settings › Show tour again brings them back).
             FirstRunTourHost(prefs, firstRunDone = step == FirstRunStep.DONE, upgrade = isUpgrade(firstInstallTime, lastUpdateTime)) { spot ->
                 // Check gaps is shown on a real team when there is one with enough members; everything else from Home.
@@ -1287,8 +1317,8 @@ private suspend fun offerUndoDelete(snackbar: SnackbarHostState, removed: Remove
 }
 
 @Composable
-private fun SubTopBar(title: String, help: HelpTopic?, onBack: () -> Unit) {
-    PixelTopAppBar(title, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
+internal fun SubTopBar(title: String, help: HelpTopic?, actions: @Composable RowScope.() -> Unit = {}, onBack: () -> Unit) {
+    PixelTopAppBar(title, help = help, actions = actions, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =

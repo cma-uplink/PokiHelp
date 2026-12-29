@@ -9,37 +9,27 @@ class OfflineStatusTest {
     private val mb = 1_048_576L
 
     @Test fun partlySaved() = assertEquals(
-        OfflineStatus(
-            OfflineIcon.Waiting, "38% · 612 of 1580 · 31.0 MB", canDownload = true,
-            progress = PictureProgressLine(612 / 1580f, "38% · 612 of 1580 · 31.0 MB", null),
-        ),
+        OfflineStatus("612 of 1580 saved", canDownload = true),
         offlineStatus(SpriteProgress(saved = 612, total = 1580, bytes = 31 * mb, running = false)),
     )
 
-    /** The phone's row: a bar, the percent, the count and the size, the time left, and Stop instead of Download now. */
-    @Test fun downloading() = assertEquals(
-        OfflineStatus(
-            OfflineIcon.Downloading, "38% · 612 of 1580 · 31.0 MB", canDownload = false, canStop = true,
-            progress = pictureProgressLine(612, 1580, 31 * mb, 100_000, waitingForWifi = false),
-        ),
-        offlineStatus(SpriteProgress(612, 1580, 31 * mb, running = true, bytesPerSec = 100_000)),
-    )
-
-    @Test fun downloadingShowsTimeLeft() =
-        assertEquals("About 9 min left", offlineStatus(SpriteProgress(612, 1580, 31 * mb, running = true, bytesPerSec = 100_000)).progress?.detail)
-
-    @Test fun theAutomaticPassWaitsForWifiAndDownloadNowSaysItUsesMobileData() {
-        val s = offlineStatus(SpriteProgress(418, 800, 700_000, running = false, waitingForWifi = true, metered = true))
-        assertEquals(OfflineIcon.Waiting, s.icon)
-        assertEquals("Waiting for Wi-Fi", s.progress?.detail)
-        assertEquals(true, s.canDownload)
-        assertEquals("Download now uses mobile data.", s.note)
+    /** The phone's row: a bar, the percent, the count, the time left, and Stop instead of Download. */
+    @Test fun downloading() {
+        val line = pictureProgressLine(612, 1580, 31 * mb, 100_000)
+        assertEquals(OfflineStatus(line.text, canStop = true, progress = line), offlineStatus(SpriteProgress(612, 1580, 31 * mb, running = true, bytesPerSec = 100_000)))
+        assertEquals("612 of 1580 · 9 minutes left", line.text)
     }
 
-    @Test fun theLargePicturesRowSaysMobileDataWhenMetered() = assertEquals(
-        "Large pictures · 16 MB · mobile data",
-        offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 800 * HOME_AVG_BYTES, metered = true)).large,
-    )
+    @Test fun theAutomaticPassWaitsForWifi() {
+        val s = offlineStatus(SpriteProgress(418, 800, 700_000, running = false, waitingForWifi = true, metered = true))
+        assertEquals("418 of 800 · Waiting for Wi-Fi", s.text)
+        assertEquals(true, s.canDownload)
+    }
+
+    @Test fun aDownloadOnMobileDataIsSaidBeforeTheTap() {
+        assertEquals("418 of 800 saved · mobile data", offlineStatus(SpriteProgress(418, 800, 700_000, running = false, metered = true)).text)
+        assertEquals("Large pictures · 16 MB · mobile data", offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 800 * HOME_AVG_BYTES, metered = true)).text)
+    }
 
     @Test fun stopWhileThePassForTheLargePicturesRuns() {
         val s = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = true, extraBytes = 800 * HOME_AVG_BYTES))
@@ -48,29 +38,27 @@ class OfflineStatusTest {
     }
 
     @Test fun dataCheckEndsInWords() {
-        assertEquals("Up to date", dataCheckText(DataCheckState.UpToDate))
-        assertEquals("Updated", dataCheckText(DataCheckState.Updated))
-        assertEquals("Couldn't check for new data", dataCheckText(DataCheckState.Failed))
+        assertEquals("Reg M-D · built 13 Dec", dataCheckText(DataCheckState.Idle, "Reg M-D · built 13 Dec"))
+        assertEquals("Up to date · Reg M-D", dataCheckText(DataCheckState.UpToDate, "Reg M-D"))
+        assertEquals("Updated · Reg M-D", dataCheckText(DataCheckState.Updated, "Reg M-D"))
     }
 
-    @Test fun allSaved() = assertEquals(
-        OfflineStatus(OfflineIcon.Saved, "All saved · 58 MB", canDownload = false),
-        offlineStatus(SpriteProgress(1580, 1580, 58 * mb, running = false)),
-    )
+    @Test fun newDataIsNamedByItsDay() {
+        assertEquals("New data, 27 Dec", foundText(202612271))
+        assertEquals("New data", foundText(7))
+    }
 
-    /** The measured sizes: 1.3 MB of pixel sprites, 16.4 MB more behind Download now. */
+    @Test fun allSaved() = assertEquals(OfflineStatus("All saved · 58 MB", saved = true), offlineStatus(SpriteProgress(1580, 1580, 58 * mb, running = false)))
+
+    /** The measured size: 16.4 MB more behind Download. */
     @Test fun pixelSpritesSavedOffersTheLargePicturesWithTheirSize() = assertEquals(
-        OfflineStatus(OfflineIcon.Saved, "Pixel sprites saved · 2 MB", canDownload = true, large = "Large pictures · 16 MB"),
+        OfflineStatus("Large pictures · 16 MB", canDownload = true),
         offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 800 * HOME_AVG_BYTES)),
     )
 
-    @Test fun allSavedWinsWhileThePassWindsDown() =
-        assertEquals(OfflineIcon.Saved, offlineStatus(SpriteProgress(1580, 1580, 58 * mb, running = true)).icon)
+    @Test fun allSavedWinsWhileThePassWindsDown() = assertEquals(true, offlineStatus(SpriteProgress(1580, 1580, 58 * mb, running = true)).saved)
 
-    @Test fun beforeTheFirstPass() = assertEquals(
-        OfflineStatus(OfflineIcon.Waiting, "Checking…", canDownload = false),
-        offlineStatus(SpriteProgress()),
-    )
+    @Test fun beforeTheFirstPass() = assertEquals(OfflineStatus("Checking…"), offlineStatus(SpriteProgress()))
 
     @Test fun megabytesRoundUp() {
         assertEquals("0 MB", megabytes(0))

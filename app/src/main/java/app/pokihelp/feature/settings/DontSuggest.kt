@@ -2,14 +2,10 @@ package app.pokihelp.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -17,20 +13,15 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.Block
@@ -41,13 +32,8 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.withBlock
 import app.pokihelp.core.designsystem.ResultKind
-import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.PickerDialog
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelDialog
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSnackbarWindow
@@ -56,12 +42,26 @@ import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.dex.ButtonPair
-import app.pokihelp.feature.ranked.OneLineText
 import app.pokihelp.feature.teams.StartFreshButton
 import app.pokihelp.feature.teams.teamLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.components.ConfirmDialog
+import app.pokihelp.core.designsystem.components.ItemTile
+import app.pokihelp.core.designsystem.components.NothingSelected
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TextLink
+import app.pokihelp.core.domain.brain.fewPicksLine
+import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.flow.flowOf
 
 internal const val DONT_SUGGEST = "Don't suggest"
 internal const val SUGGEST_AGAIN = "Suggest again"
@@ -105,7 +105,7 @@ internal fun putBack(now: List<Block>, before: List<Block>, t: BlockTarget): Lis
  * "Don't suggest", app wide: any menu calls [ask]; [DontSuggestHost], drawn once by the app, asks "This team" or "Every team" and
  * says it with Undo, over any sheet still open. The team is the one whose page is open ([SuggestionsForTeam]); with none, only "Every team" is offered.
  */
-class DontSuggest internal constructor(internal val store: BlocksStore, private val scope: CoroutineScope) {
+class DontSuggest internal constructor(internal val store: BlocksStore, private val scope: CoroutineScope, /** Opens the list's page. */ val openList: () -> Unit = {}) {
     internal val snackbar = SnackbarHostState()
     internal val teams = mutableStateListOf<String>()
     internal val teamId: String? get() = teams.lastOrNull()
@@ -120,19 +120,39 @@ class DontSuggest internal constructor(internal val store: BlocksStore, private 
                 before = now
                 if (choice == SUGGEST_AGAIN) suggestedAgain(now, t, team) else withBlock(now, Block(t.kind, t.id, team.takeIf { choice == THIS_TEAM }))
             }
-            snackbar.currentSnackbarData?.dismiss()
-            if (!ok) { snackbar.showResult(BLOCK_NOT_SAVED, ResultKind.Failure); return@launch }
             val said = when (choice) {
                 SUGGEST_AGAIN -> "${t.name} can be suggested again"
                 THIS_TEAM -> "${t.name} won't be suggested for this team"
                 else -> "${t.name} won't be suggested"
             }
-            if (snackbar.showResult(said, ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
-                if (!store.update { now -> putBack(now, before, t) }) snackbar.showResult(BLOCK_NOT_SAVED, ResultKind.Failure)
-            }
+            say(ok, said) { now -> putBack(now, before, t) }
+        }
+    }
+
+    /** The ✕ of the list: that one block goes, a block of the same thing for another team stays. */
+    internal fun remove(b: Block, name: String) {
+        scope.launch { say(store.update { it - b }, "$name can be suggested again") { now -> if (b in now) now else now + b } }
+    }
+
+    /** Clear all, once confirmed. */
+    internal fun clear() {
+        scope.launch {
+            var before: List<Block> = emptyList()
+            say(store.update { now -> before = now; emptyList() }, "List cleared") { now -> allPutBack(now, before) }
+        }
+    }
+
+    private suspend fun say(ok: Boolean, said: String, undo: (List<Block>) -> List<Block>) {
+        snackbar.currentSnackbarData?.dismiss()
+        if (!ok) { snackbar.showResult(BLOCK_NOT_SAVED, ResultKind.Failure); return }
+        if (snackbar.showResult(said, ResultKind.Neutral, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && !store.update(undo)) {
+            snackbar.showResult(BLOCK_NOT_SAVED, ResultKind.Failure)
         }
     }
 }
+
+/** The list with every block of [before] that is gone from [now], after what was added since. */
+internal fun allPutBack(now: List<Block>, before: List<Block>): List<Block> = before + now.filterNot { it in before }
 
 internal const val BLOCK_NOT_SAVED = "Your Don't suggest list couldn't be saved"
 
@@ -177,84 +197,102 @@ private fun kindIcon(kind: BlockKind) = when (kind) { BlockKind.POKEMON -> Pixel
 private fun kindLabel(kind: BlockKind) = when (kind) { BlockKind.POKEMON -> "Pokémon"; BlockKind.MOVE -> "Move"; BlockKind.ITEM -> "Item" }
 private fun kindTitle(kind: BlockKind) = when (kind) { BlockKind.POKEMON -> "Pokémon"; BlockKind.MOVE -> "Moves"; BlockKind.ITEM -> "Items" }
 
-/** Settings › Suggestions, the row's second line: "3 Pokémon · 1 move · 2 items". */
-internal fun blocksLine(state: BlocksState): String {
-    if (state.error) return "Your list can't be read"
-    if (state.blocks.isEmpty()) return "Nothing: the app may suggest everything"
-    fun n(kind: BlockKind) = state.blocks.filter { it.kind == kind }.distinctBy { it.id }.size
-    val p = n(BlockKind.POKEMON); val m = n(BlockKind.MOVE); val i = n(BlockKind.ITEM)
-    return listOfNotNull(
-        "$p Pokémon".takeIf { p > 0 }, (if (m == 1) "1 move" else "$m moves").takeIf { m > 0 }, (if (i == 1) "1 item" else "$i items").takeIf { i > 0 },
-    ).joinToString(" · ")
+/** What of a kind the list holds: "3 Pokémon, 1 move and 2 items"; null when it is empty. Each thing counts once, whatever teams it is blocked for. */
+internal fun blockedWords(blocks: List<Block>): String? {
+    fun n(kind: BlockKind, one: String, many: String) = blocks.filter { it.kind == kind }.distinctBy { it.id }.size.takeIf { it > 0 }?.let { "$it ${if (it == 1) one else many}" }
+    val parts = listOfNotNull(n(BlockKind.POKEMON, "Pokémon", "Pokémon"), n(BlockKind.MOVE, "move", "moves"), n(BlockKind.ITEM, "item", "items"))
+    return if (parts.isEmpty()) null else (listOf(parts.dropLast(1).joinToString()) + parts.last()).filter { it.isNotEmpty() }.joinToString(" and ")
 }
 
-/** One row of the list: a block with its name and "Every team" or its team's name. */
-internal data class BlockRow(val block: Block, val name: String, val where: String)
+/** Settings › Suggestions, the row's second line: "4 Pokémon blocked". */
+internal fun blocksLine(state: BlocksState): String = if (state.error) "Your list can't be read" else blockedWords(state.blocks)?.let { "$it blocked" } ?: "Nothing blocked"
 
-/** The list by kind, each by name. A thing the data no longer has shows its id, a deleted team "Deleted team". */
+/** One row of the list: a block with its name, its picture's id and type, and "Every team" or its team's name. */
+internal data class BlockRow(val block: Block, val name: String, val where: String, val spriteId: String? = null, val type: String = "Normal")
+
+/** The list by kind: what holds for every team first, then team by team, each by name. A thing the data no longer has shows its id, a deleted team "Deleted team". */
 internal fun blockRows(data: GameData?, blocks: List<Block>, teamNames: Map<String, String>?): List<Pair<BlockKind, List<BlockRow>>> = BlockKind.entries.mapNotNull { kind ->
     blocks.filter { it.kind == kind }.map { b ->
-        val name = when (kind) {
-            BlockKind.POKEMON -> data?.speciesById?.get(b.id)?.let { displayName(it) }
-            BlockKind.MOVE -> data?.movesById?.get(b.id)?.name
-            BlockKind.ITEM -> data?.itemsById?.get(b.id)?.name
-        } ?: b.id
-        BlockRow(b, name, b.teamId?.let { id -> if (teamNames == null) "One team" else teamNames[id]?.let(::teamLabel) ?: "Deleted team" } ?: EVERY_TEAM)
-    }.sortedWith(compareBy({ it.name }, { it.where })).takeIf { it.isNotEmpty() }?.let { kind to it }
+        val where = b.teamId?.let { id -> if (teamNames == null) "One team" else teamNames[id]?.let(::teamLabel) ?: "Deleted team" } ?: EVERY_TEAM
+        when (kind) {
+            BlockKind.POKEMON -> data?.speciesById?.get(b.id).let { BlockRow(b, it?.let { s -> displayName(s) } ?: b.id, where, it?.spriteId, it?.types?.firstOrNull() ?: "Normal") }
+            BlockKind.MOVE -> data?.movesById?.get(b.id).let { BlockRow(b, it?.name ?: b.id, where, type = it?.type ?: "Normal") }
+            BlockKind.ITEM -> BlockRow(b, data?.itemsById?.get(b.id)?.name ?: b.id, where)
+        }
+    }.sortedWith(compareBy({ it.block.teamId != null }, { if (it.block.teamId == null) "" else it.where }, { it.name })).takeIf { it.isNotEmpty() }?.let { kind to it }
 }
 
-/** Settings › Suggestions › Don't suggest: the list with a remove on each row, and Clear all, which asks first. */
+/** The Don't suggest page: what the app leaves out, with a ✕ on each row, and Clear all, which asks first. */
 @Composable
-internal fun BlocksDialog(data: GameData?, state: BlocksState, teamNames: Map<String, String>?, store: BlocksStore, onMessage: (String) -> Unit, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var clearing by remember { mutableStateOf(false) }
-    fun change(edit: (List<Block>) -> List<Block>) { scope.launch { if (!store.update(edit)) onMessage(BLOCK_NOT_SAVED) } }
-    PickerDialog(DONT_SUGGEST, onDismiss) {
-        BlocksBody(state, blockRows(data, state.blocks, teamNames), onRemove = { b -> change { it - b } }, onClear = { clearing = true }, onStartFresh = store::startFresh)
-    }
-    if (clearing) PixelDialog({ clearing = false }) { ClearBlocksBody(state.blocks.size, { clearing = false }) { clearing = false; change { emptyList() } } }
+internal fun DontSuggestScreen(data: GameData?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val container = LocalAppContainer.current
+    val dont = LocalDontSuggest.current
+    val state by container.blocks.state.collectAsStateWithLifecycle(null)
+    val teams by container.teams.teams.collectAsStateWithLifecycle(null)
+    val brain by remember(container, data) { data?.let(container.brainHub::brains) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
+    val names = teams?.teams?.associate { it.id to it.name }
+    val shown = state
+    val rows = remember(data, shown, names) { shown?.let { blockRows(data, it.blocks, names) } }
+    DontSuggestPage(shown, rows, remember(brain) { brain?.let(::fewPicksLine) }, onBack, { r -> dont?.remove(r.block, r.name) }, { dont?.clear() }, container.blocks::startFresh, modifier)
 }
 
+/** [state] null: still loading. [warning]: fewer Pokémon are left than a team needs. */
 @Composable
-internal fun ColumnScope.BlocksBody(
-    state: BlocksState, rows: List<Pair<BlockKind, List<BlockRow>>>, onRemove: (Block) -> Unit, onClear: () -> Unit, onStartFresh: suspend () -> Boolean = { false },
+internal fun DontSuggestPage(
+    state: BlocksState?, rows: List<Pair<BlockKind, List<BlockRow>>>?, warning: String?, onBack: () -> Unit, onRemove: (BlockRow) -> Unit, onClear: () -> Unit,
+    onStartFresh: suspend () -> Boolean, modifier: Modifier = Modifier,
 ) {
-    val t = MaterialTheme.pokiType
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val canClear = state != null && !state.error && state.blocks.isNotEmpty()
+    SettingsPage(
+        DONT_SUGGEST, onBack, modifier,
+        action = if (canClear) ({ TextLink("Clear all", { asking = true }, spoken = "Clear the whole $DONT_SUGGEST list") }) else null,
     ) {
         when {
-            state.error -> {
-                Text("Your list can't be read, so nothing is left out and changes can't be saved.", style = t.body)
-                StartFreshButton("list", "your Don't suggest list", onStartFresh)
+            state == null || rows == null -> Unit
+            state.error -> Column(Modifier.padding(settingsPadding()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Your list can't be read, so nothing is left out and changes can't be saved.", style = MaterialTheme.pokiType.body)
+                StartFreshButton("list", "your $DONT_SUGGEST list", onStartFresh)
             }
-            rows.isEmpty() -> Text("Nothing here. Hold a Pokémon, a move or a suggested item and choose Don't suggest.", style = t.body, color = muted)
-            else -> rows.forEach { (kind, list) ->
-                SectionLabel(kindTitle(kind))
-                list.forEachIndexed { i, r ->
-                    if (i > 0) PixelDivider()
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        OneLineText(r.name, Modifier.weight(1f), style = t.body.copy(fontWeight = FontWeight.Medium))
-                        OneLineText(r.where, Modifier.widthIn(max = 140.dp), style = t.caption, color = muted)
-                        PixelIconButton(PixelIcons.cross, "Suggest ${r.name} again", onClick = { onRemove(r.block) }, boxed = false)
-                    }
+            rows.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { NothingSelected("Hold a Pokémon and choose $DONT_SUGGEST to add it here.") }
+            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = settingsPadding()) {
+                if (warning != null) item(key = "few") { FewLeft(warning) }
+                rows.forEachIndexed { i, (kind, list) ->
+                    if (rows.size > 1) item(key = kind) { SectionLabel(kindTitle(kind), Modifier.padding(top = if (i == 0) 4.dp else 16.dp)) }
+                    items(list, key = { "${it.block.kind}-${it.block.id}-${it.block.teamId}" }) { BlockLine(it) { onRemove(it) } }
                 }
             }
         }
     }
-    if (!state.error && rows.isNotEmpty()) PixelButton(
-        "Clear all", onClear, Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm), style = PixelButtonStyle.Secondary, spokenText = "Clear the whole Don't suggest list",
-    )
+    if (asking && canClear) ClearBlocksDialog(state!!.blocks, onClear) { asking = false }
 }
 
 @Composable
-internal fun ColumnScope.ClearBlocksBody(count: Int, onCancel: () -> Unit, onClear: () -> Unit) {
-    Text("Clear the list?", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-    Text(if (count == 1) "The app may suggest it again." else "The app may suggest all $count again. This can't be undone.", style = MaterialTheme.pokiType.body)
-    ButtonPair(Modifier) { m ->
-        PixelButton("Keep", onCancel, m, style = PixelButtonStyle.Secondary)
-        PixelButton("Clear all", onClear, m)
+internal fun ClearBlocksDialog(blocks: List<Block>, onClear: () -> Unit, onDismiss: () -> Unit) =
+    ConfirmDialog("Clear the whole list?", "Clear all", { onDismiss(); onClear() }, onDismiss, "${blockedWords(blocks)} can be suggested again.", delete = true, bin = false)
+
+@Composable
+private fun FewLeft(warning: String) = Column(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 47.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        RowMarkGlyph(RowMark.Look)
+        Text(warning, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
     }
+    PixelDivider()
+}
+
+@Composable
+private fun BlockLine(row: BlockRow, onRemove: () -> Unit) = Column(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 55.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        when (row.block.kind) {
+            BlockKind.POKEMON -> SpriteSlot(row.spriteId, row.type, 40.dp, contentDescription = null)
+            BlockKind.MOVE -> Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { TypeIcon(row.type) }
+            BlockKind.ITEM -> ItemTile(row.block.id, null)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(row.name, style = MaterialTheme.pokiType.cardTitle)
+            Text(row.where, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        PixelIconButton(PixelIcons.cross, "Remove ${row.name}", onRemove, Modifier.offset(x = 12.dp), boxed = false, glyphSize = 16.dp)
+    }
+    PixelDivider()
 }

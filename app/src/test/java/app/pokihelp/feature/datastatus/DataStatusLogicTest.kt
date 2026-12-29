@@ -10,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneOffset
+import app.pokihelp.core.data.sprites.SpriteProgress
 
 class DataStatusLogicTest {
     private val utc = ZoneOffset.UTC
@@ -71,11 +72,12 @@ class DataStatusLogicTest {
         val fresh = liveRankingsStatus("Doubles", LiveCacheInfo(now - 3 * hour, now - 10 * hour, 0, null), now)
         assertEquals(SourceState.LIVE, fresh.state)
         assertEquals("Live rankings · Doubles", fresh.title)
-        assertEquals(listOf("Built 26 Dec 2026 · Fetched 3 h ago", "Ranks only, no usage percentages"), fresh.lines)
+        assertEquals("3 h ago", fresh.tail)
+        assertEquals(listOf("Used for" to "Ranks, no usage percentages", "Built" to "26 Dec 2026"), fresh.facts.take(2))
         assertEquals(SourceState.SAVED, liveRankingsStatus("Singles", LiveCacheInfo(now - 2 * day, now - 2 * day, 0, null), now).state)
         val old = liveRankingsStatus("Doubles", LiveCacheInfo(now - 8 * day, now - 9 * day, 0, null), now)
         assertEquals(SourceState.OLD, old.state)
-        assertTrue(old.lines.last().contains("Smogon"))
+        assertTrue(old.note!!.contains("Smogon"))
     }
 
     /** Live data is ranks only: no live line ever offers a usage percent. */
@@ -83,7 +85,7 @@ class DataStatusLogicTest {
         val lines = listOf(
             liveRankingsStatus("Doubles", LiveCacheInfo(now - hour, now - hour, 5, now - hour), now),
             liveSetsStatus("Doubles", LiveCacheInfo(now - hour, now - hour, 5, now - hour), now),
-        ).flatMap { it.lines }
+        ).flatMap { it.facts.map { (k, v) -> "$k $v" } + listOfNotNull(it.tail, it.note) }
         assertFalse(lines.toString(), lines.any { '%' in it })
     }
 
@@ -91,23 +93,52 @@ class DataStatusLogicTest {
         assertEquals(SourceState.NONE, liveSetsStatus("Doubles", LiveCacheInfo(now, now, 0, null), now).state)
         val s = liveSetsStatus("Doubles", LiveCacheInfo(now, now, 18, now - 2 * hour), now)
         assertEquals(SourceState.LIVE, s.state)
-        assertEquals("Sets for 18 Pokémon · newest 2 h ago", s.lines.first())
+        assertEquals("2 h ago", s.tail)
+        assertTrue("Holds" to "18 Pokémon" in s.facts)
         assertEquals(SourceState.SAVED, liveSetsStatus("Doubles", LiveCacheInfo(now, now, 3, now - 2 * day), now).state)
     }
 
     @Test fun gameDataSaysDownloadedOrBuiltIn() {
         val built = gameDataStatus(202612132, "Reg M-D", downloadSavedAt = null, lastCheckAt = now - hour, now = now)
         assertEquals(SourceState.BUILT_IN, built.state)
-        assertEquals(listOf("Version 202612132 · Reg M-D", "Built into this version of the app", "Last checked 1 h ago"), built.lines)
+        assertEquals("Reg M-D", built.tail)
+        assertEquals(listOf("Version" to "202612132", "Newest" to "Built into this version", "Checked" to "1 h ago"), built.facts.drop(1))
         val down = gameDataStatus(202612140, "Reg M-D", downloadSavedAt = now - 2 * day, lastCheckAt = null, now = now)
-        assertEquals(SourceState.LIVE, down.state)
-        assertEquals("Downloaded 2 days ago", down.lines[1])
+        assertEquals(SourceState.SAVED, down.state)
+        assertEquals(dayAndTime(now - 2 * day, now), down.facts.toMap()["Newest"])
         assertEquals(SourceState.NONE, gameDataStatus(null, null, null, null, now).state)
     }
 
-    @Test fun filesCheckedUsesTheNewerCheck() {
-        assertEquals("Checked 1 h ago. The app checks by itself every 6 hours.", filesCheckedLine(now - 5 * hour, now - hour, now))
-        assertEquals("Not checked yet. The app checks by itself every 6 hours.", filesCheckedLine(null, null, now))
+    @Test fun sizesAndTimes() {
+        assertEquals("1 KB", sizeText(200))
+        assertEquals("40 KB", sizeText(40_960))
+        assertEquals("1.2 MB", sizeText(1_258_291))
+        assertEquals("26 Dec, 12:00", dayAndTime(now, now, utc))
+        assertEquals("26 Dec 2025, 12:00", dayAndTime(now - 365 * day, now, utc))
+    }
+
+    @Test fun theSizeIsShownWhenKnown() {
+        assertEquals("40 KB", liveRankingsStatus("Doubles", LiveCacheInfo(now - hour, now - hour, 0, null, rankingsBytes = 40_960), now).facts.toMap()["Size"])
+        assertNull(liveRankingsStatus("Doubles", LiveCacheInfo(now - hour, now - hour, 0, null), now).facts.toMap()["Size"])
+    }
+
+    /** Settings › Data status: what the app shows now, in one line. */
+    @Test fun theSettingsLineNamesTheLadderElseTheFile() {
+        assertEquals("Live, updated 26 Dec 2026", dataStatusLine(LiveCacheInfo(now - hour, now - 2 * hour, 0, null), null, true, now))
+        assertEquals("Saved, updated 24 Dec 2026", dataStatusLine(LiveCacheInfo(now - 2 * day, now - 2 * day, 0, null), null, true, now))
+        assertEquals("Not loaded", dataStatusLine(null, null, true, now))
+        assertEquals("too old to show: the file", "Not loaded", dataStatusLine(LiveCacheInfo(now - 9 * day, now - 9 * day, 0, null), null, true, now))
+    }
+
+    @Test fun picturesAreTwoSources() {
+        fun states(p: SpriteProgress) = pictureStatus(p).map { Triple(it.title, it.state, it.tail) }
+        assertEquals(listOf(Triple("Pixel sprites", SourceState.NONE, "Checking…")), states(SpriteProgress()))
+        assertEquals(listOf(Triple("Pixel sprites", SourceState.NONE, "612 of 800 saved")), states(SpriteProgress(612, 800, 1_000_000, running = false)))
+        assertEquals(
+            listOf(Triple("Pixel sprites", SourceState.SAVED, "2 MB"), Triple("Large pictures", SourceState.NONE, "16 MB")),
+            states(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_000_000)),
+        )
+        assertEquals(listOf(SourceState.SAVED, SourceState.SAVED), pictureStatus(SpriteProgress(800, 800, 18_000_000, running = false)).map { it.state })
     }
 
     @Test fun smogonAndTournamentsWithoutFilesAreNotLoaded() {

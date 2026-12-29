@@ -15,6 +15,10 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import app.pokihelp.core.data.sprites.SpriteProgress
+import app.pokihelp.feature.settings.megabytes
+import app.pokihelp.feature.settings.offlineStatus
+import app.pokihelp.feature.settings.tenthsOfMegabytes
 
 private const val MINUTE_MS = 60_000L
 private const val HOUR_MS = 60 * MINUTE_MS
@@ -69,6 +73,13 @@ fun liveRetry(fetchedAt: Long?, backoffUntil: Long?, now: Long): LiveRetry {
     return LiveRetry.Allowed
 }
 
+/** Under a live row's Try again while it is off: only when it may send again. */
+fun liveRetryWait(r: LiveRetry): String? = when (r) {
+    LiveRetry.Allowed -> null
+    is LiveRetry.FetchedToday -> "Next check ${waitText(r.waitMs)}."
+    is LiveRetry.BackingOff -> "Next try ${waitText(r.waitMs)}."
+}
+
 /** The note under a live row's Retry: why it is off, or null when it may send. */
 fun liveRetryNote(r: LiveRetry): String? = when (r) {
     LiveRetry.Allowed -> null
@@ -97,11 +108,26 @@ enum class SourceState(val word: String) {
     NONE("Not loaded"),
 }
 
-/** One source on the page: its [title], [state], and up to three plain [lines]. */
-data class SourceStatus(val title: String, val state: SourceState, val lines: List<String>)
+/**
+ * One source on the page: its [title], its [state] and the [tail] after it ("3 h ago", "Nov 2026"). [facts] and [note] show once the row
+ * is open: label and value, then a sentence.
+ */
+data class SourceStatus(val title: String, val state: SourceState, val tail: String? = null, val facts: List<Pair<String, String>> = emptyList(), val note: String? = null)
 
 /** "22 Dec 2026" for an epoch ms (UTC, the day the site gives). */
 private fun dayText(ms: Long): String = dateText(Instant.ofEpochMilli(ms).atOffset(ZoneOffset.UTC).toLocalDate().toString())
+
+/** "28 Dec, 09:41", with the year when it is not this year's. */
+fun dayAndTime(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+    val then = Instant.ofEpochMilli(at).atZone(zone)
+    val year = if (then.year == Instant.ofEpochMilli(now).atZone(zone).year) "" else " yyyy"
+    return then.format(DateTimeFormatter.ofPattern("d MMM$year, HH:mm", Locale.ENGLISH))
+}
+
+/** "40 KB", "1.2 MB": a file's size on the phone. */
+fun sizeText(bytes: Long): String = if (bytes < 1_000_000) "${maxOf(1, (bytes + 512) / 1024)} KB" else tenthsOfMegabytes(bytes)
+
+private fun facts(vararg f: Pair<String, String?>): List<Pair<String, String>> = f.mapNotNull { (k, v) -> v?.let { k to it } }
 
 /**
  * The live ladder for one format: Live when fetched under a day ago, Saved when older but built under 7 days ago (still shown),
@@ -113,81 +139,108 @@ fun liveRankingsStatus(formatName: String, info: LiveCacheInfo?, now: Long, sele
     val title = "Live rankings · $formatName"
     val fetched = info?.rankingsFetchedAt
     val built = info?.rankingsBuiltAt
-    if (info == null || fetched == null) return SourceStatus(title, SourceState.NONE, if (selected) listOf("Nothing fetched yet. The Smogon file is shown until it arrives.") else notChosenLines(formatName))
-    val fetchedLine = "Fetched ${ageText(fetched, now)}"
+    if (info == null || fetched == null) return SourceStatus(
+        title, SourceState.NONE, facts = facts("Used for" to RANKS_USE),
+        note = if (selected) "Nothing fetched yet. The Smogon file is shown until it arrives." else notChosenNote(formatName),
+    )
+    val facts = facts("Used for" to RANKS_USE, "Built" to built?.let(::dayText), "Size" to info.rankingsBytes?.let(::sizeText), "Newest" to dayAndTime(fetched, now))
     if (built == null || now - built !in -HOUR_MS until LIVE_USABLE_MS) {
-        return SourceStatus(title, SourceState.OLD, listOfNotNull(built?.let { "Built ${dayText(it)}, over 7 days ago" } ?: "The saved copy can't be read", fetchedLine, "The Smogon file is shown instead."))
+        val why = if (built != null) "Built over 7 days ago." else "The saved copy can't be read."
+        return SourceStatus(title, SourceState.OLD, built?.let(::dayText), facts, "$why The Smogon file is shown instead.")
     }
-    val state = if (now - fetched in 0 until LIVE_FRESH_MS) SourceState.LIVE else SourceState.SAVED
-    return SourceStatus(title, state, listOf("Built ${dayText(built)} · $fetchedLine", "Ranks only, no usage percentages"))
+    return SourceStatus(title, if (now - fetched in 0 until LIVE_FRESH_MS) SourceState.LIVE else SourceState.SAVED, ageText(fetched, now), facts)
 }
 
+private const val RANKS_USE = "Ranks, no usage percentages"
+
 /** Why the other format's ladder is not loaded, and when it is. */
-internal fun notChosenLines(formatName: String) =
-    listOf("Loads when you choose $formatName as the format, or now with Try again.", "Until then $formatName uses the Smogon file.")
+internal fun notChosenNote(formatName: String) =
+    "Loads when you choose $formatName as the format, or now with Try again. Until then $formatName uses the Smogon file."
 
 /** The live sets cache for one format: each species' sets are fetched when a screen opens it, kept a day. */
 fun liveSetsStatus(formatName: String, info: LiveCacheInfo?, now: Long): SourceStatus {
     val title = "Live sets · $formatName"
     val n = info?.setsCached ?: 0
     val newest = info?.setsNewestAt
-    if (n == 0 || newest == null) return SourceStatus(title, SourceState.NONE, listOf("No sets saved yet.", LIVE_SETS_NOTE))
-    val state = if (now - newest in 0 until LIVE_FRESH_MS) SourceState.LIVE else SourceState.SAVED
-    return SourceStatus(title, state, listOf("Sets for $n Pokémon · newest ${ageText(newest, now)}", LIVE_SETS_NOTE))
+    val use = "Used for" to "Items, moves and spreads"
+    if (n == 0 || newest == null) return SourceStatus(title, SourceState.NONE, facts = facts(use), note = LIVE_SETS_NOTE)
+    return SourceStatus(
+        title, if (now - newest in 0 until LIVE_FRESH_MS) SourceState.LIVE else SourceState.SAVED, ageText(newest, now),
+        facts(use, "Holds" to "$n Pokémon", "Size" to info?.setsBytes?.let(::sizeText), "Newest" to dayAndTime(newest, now)),
+    )
 }
 
 /** How live sets load (the existing limits, said once). */
 const val LIVE_SETS_NOTE = "Loaded when you open a Pokémon or a team: kept a day, at most 4 at once."
 
-/** Downloaded (with its age) or built into the app, for one of our own files. */
-private fun originLine(origin: MetaFileOrigin?, now: Long): String = when {
-    origin?.downloaded == true -> "Downloaded" + (origin.savedAt?.let { " ${ageText(it, now)}" } ?: "")
-    else -> "Built into this version of the app"
-}
+/** Downloaded (and when) or built into the app, for one of our own files. */
+private fun originText(downloadedAt: Long?, now: Long): String = downloadedAt?.let { dayAndTime(it, now) } ?: "Built into this version"
 
-private fun originState(origin: MetaFileOrigin?): SourceState = if (origin?.downloaded == true) SourceState.LIVE else SourceState.BUILT_IN
+private fun originState(origin: MetaFileOrigin?): SourceState = if (origin?.downloaded == true) SourceState.SAVED else SourceState.BUILT_IN
 
 /** The monthly Smogon usage file: its month for [doubles], and where the copy came from. */
 fun smogonStatus(file: UsageFile?, origin: MetaFileOrigin?, doubles: Boolean, now: Long): SourceStatus {
     val title = "Smogon usage file"
-    if (file == null) return SourceStatus(title, SourceState.NONE, listOf("Not loaded yet."))
+    if (file == null) return SourceStatus(title, SourceState.NONE)
     val f = if (doubles) file.doubles else file.singles
-    val what = when {
-        file.label == SAMPLE_LABEL -> "Sample numbers, not real usage"
-        f == null -> "${file.label} · no ${if (doubles) "Doubles" else "Singles"} numbers"
+    val sample = file.label == SAMPLE_LABEL
+    val holds = when {
+        sample -> "Sample numbers, not real usage"
+        f == null -> "No ${if (doubles) "Doubles" else "Singles"} numbers"
         else -> "${file.label} · ${f.regulation} · ${monthText(f.month)}"
     }
-    return SourceStatus(title, originState(origin), listOf(what, originLine(origin, now)))
+    return SourceStatus(
+        title, originState(origin), if (sample) "sample" else f?.let { monthText(it.month) },
+        facts("Used for" to "Usage percentages", "Holds" to holds, "Size" to origin?.bytes?.let(::sizeText), "Newest" to originText(origin?.savedAt?.takeIf { origin.downloaded }, now)),
+    )
 }
 
 /** Tournament teams: how many events, up to which day, and where the copy came from; the team lists' range when present. */
 fun tournamentStatus(file: TournamentFile?, lists: TeamListFile?, origin: MetaFileOrigin?, now: Long): SourceStatus {
     val title = "Tournament teams"
-    if (file == null) return SourceStatus(title, SourceState.NONE, listOf("Not loaded yet."))
-    val events = file.tournaments.size
+    if (file == null) return SourceStatus(title, SourceState.NONE)
+    fun events(n: Int) = if (n == 1) "1 event" else "$n events"
+    val sample = file.label == SAMPLE_LABEL
     val newest = file.tournaments.maxOfOrNull { it.date }
-    val first = if (file.label == SAMPLE_LABEL) "Sample teams, not real results"
-    else "${file.label} · $events ${if (events == 1) "event" else "events"}" + (newest?.let { " · up to ${dateText(it)}" } ?: "")
-    val listLine = lists?.takeIf { it.events > 0 }?.let { "Team lists: ${it.events} ${if (it.events == 1) "event" else "events"}, ${dateText(it.from)} to ${dateText(it.to)}" }
-    return SourceStatus(title, originState(origin), listOfNotNull(first, listLine, originLine(origin, now)))
-}
-
-/** The game data (Pokémon, moves, items, rules): its version and regulation, where it came from, and the last check. */
-fun gameDataStatus(dataVersion: Long?, regulation: String?, downloadSavedAt: Long?, lastCheckAt: Long?, now: Long): SourceStatus {
-    val title = "Game data"
-    if (dataVersion == null) return SourceStatus(title, SourceState.NONE, listOf("Loading…"))
     return SourceStatus(
-        title, if (downloadSavedAt != null) SourceState.LIVE else SourceState.BUILT_IN,
-        listOfNotNull(
-            "Version $dataVersion" + (regulation?.let { " · $it" } ?: ""),
-            downloadSavedAt?.let { "Downloaded ${ageText(it, now)}" } ?: "Built into this version of the app",
-            lastCheckAt?.let { "Last checked ${ageText(it, now)}" },
+        title, originState(origin), if (sample) "sample" else newest?.let { "up to ${dateText(it)}" },
+        facts(
+            "Used for" to "Meta teams and checks", "Holds" to if (sample) "Sample teams, not real results" else "${file.label} · ${events(file.tournaments.size)}",
+            "Team lists" to lists?.takeIf { it.events > 0 }?.let { "${events(it.events)}, ${dateText(it.from)} to ${dateText(it.to)}" },
+            "Size" to origin?.bytes?.let(::sizeText), "Newest" to originText(origin?.savedAt?.takeIf { origin.downloaded }, now),
         ),
     )
 }
 
-/** When our own files (game data, usage, tournaments) were last checked: the newer of the two checks, in words. */
-fun filesCheckedLine(gameCheck: Long?, metaCheck: Long?, now: Long): String = filesCheckedShort(gameCheck, metaCheck, now) + ". $AUTO_CHECK_NOTE"
+/** The game data (Pokémon, moves, items, rules): its version and regulation, where it came from, and the last check. */
+fun gameDataStatus(dataVersion: Long?, regulation: String?, downloadSavedAt: Long?, lastCheckAt: Long?, now: Long, bytes: Long? = null): SourceStatus {
+    val title = "Game data"
+    if (dataVersion == null) return SourceStatus(title, SourceState.NONE)
+    return SourceStatus(
+        title, if (downloadSavedAt != null) SourceState.SAVED else SourceState.BUILT_IN, regulation,
+        facts(
+            "Used for" to "Pokémon, moves, items, rules", "Version" to "$dataVersion", "Size" to bytes?.let(::sizeText),
+            "Newest" to originText(downloadSavedAt, now), "Checked" to lastCheckAt?.let { ageText(it, now) },
+        ),
+    )
+}
+
+/**
+ * The pictures as two sources: the pixel sprites every screen draws, and the large ones a tap on Download adds. While something
+ * loads the [SourceStatus.tail] is its progress line.
+ */
+fun pictureStatus(p: SpriteProgress): List<SourceStatus> {
+    val small = SourceStatus("Pixel sprites", SourceState.SAVED, facts = facts("Used for" to "Lists, teams and pages"))
+    val large = SourceStatus("Large pictures", SourceState.SAVED, facts = facts("Used for" to "The picture viewer"))
+    val running = offlineStatus(p).text.takeIf { p.running }
+    return when {
+        p.total == 0 -> listOf(small.copy(state = SourceState.NONE, tail = "Checking…"))
+        p.saved < p.total -> listOf(small.copy(state = SourceState.NONE, tail = running ?: offlineStatus(p).text))
+        p.extraBytes > 0 -> listOf(small.copy(tail = megabytes(p.bytes)), large.copy(state = SourceState.NONE, tail = running ?: megabytes(p.extraBytes)))
+        // One size for both: the phone counts them together once all are saved.
+        else -> listOf(small, large.copy(tail = "${megabytes(p.bytes)} with the sprites"))
+    }
+}
 
 /** Wave 3 item 8: the row's one line, "Checked 1 h ago" or "Not checked yet"; [AUTO_CHECK_NOTE] goes in the page's help. */
 fun filesCheckedShort(gameCheck: Long?, metaCheck: Long?, now: Long): String =
@@ -195,19 +248,11 @@ fun filesCheckedShort(gameCheck: Long?, metaCheck: Long?, now: Long): String =
 
 const val AUTO_CHECK_NOTE = "The app checks by itself every 6 hours."
 
-/**
- * Wave 3 item 8: a source row's one status line, "Live · Fetched 6 min ago": the badge word, then the last part of the first
- * line (its age or month). The full lines open under it.
- */
-fun sourceSummary(status: SourceStatus): String {
-    val first = status.lines.firstOrNull()
-    val tail = first?.takeIf { " · " in it }?.substringAfterLast(" · ")
-    return if (tail == null) status.state.word else "${status.state.word} · $tail"
-}
-
-/** The badge's tone in the one status set: Live is good, Too old a problem, the rest neutral (a word, no glyph). */
-fun sourceTone(state: SourceState): app.pokihelp.core.designsystem.components.StatusTone = when (state) {
-    SourceState.LIVE -> app.pokihelp.core.designsystem.components.StatusTone.GOOD
-    SourceState.OLD -> app.pokihelp.core.designsystem.components.StatusTone.BAD
-    else -> app.pokihelp.core.designsystem.components.StatusTone.NEUTRAL
+/** Settings › Data › Data status: "Live, updated 26 Dec 2026", from the ladder the app shows, else the Smogon file's month. */
+fun dataStatusLine(info: LiveCacheInfo?, usage: UsageFile?, doubles: Boolean, now: Long): String {
+    val live = liveRankingsStatus("", info, now)
+    val built = info?.rankingsBuiltAt
+    if (built != null && (live.state == SourceState.LIVE || live.state == SourceState.SAVED)) return "${live.state.word}, updated ${dayText(built)}"
+    val month = (if (doubles) usage?.doubles else usage?.singles)?.let { monthText(it.month) }
+    return if (month == null) SourceState.NONE.word else "Smogon file, $month"
 }
