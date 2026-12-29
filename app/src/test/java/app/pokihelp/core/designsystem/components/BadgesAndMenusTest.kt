@@ -48,10 +48,13 @@ class BadgesAndMenusTest {
 
     @Test fun confirmSheetsPutTheDestructiveRowBelowKeep() {
         val root = "src/main/java/app/pokihelp/feature/"
-        listOf("collection/BulkAddScreen.kt" to "SheetAction(\"Remove\"", "collection/OwnedToggle.kt" to "SheetAction(\"Remove\"", "teams/TeamDataUi.kt" to "SheetAction(\"Yes, start fresh\"").forEach { (f, key) ->
+        listOf("collection/BulkAddScreen.kt" to "SheetAction(\"Remove\"", "collection/OwnedToggle.kt" to "SheetAction(\"Remove\"").forEach { (f, key) ->
             val line = File(root + f).readLines().first { key in it }
             assertTrue("$f: $line", "destructive = true" in line)
         }
+        // Start fresh asks in the delete dialog.
+        val fresh = File(root + "teams/TeamDataUi.kt").readLines().first { "ConfirmDialog(\"Start fresh?\"" in it }
+        assertTrue(fresh, "delete = true" in fresh)
     }
 
     @Test fun badgeBandFollowsKindAndHits() {

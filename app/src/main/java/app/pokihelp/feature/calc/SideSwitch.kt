@@ -157,7 +157,7 @@ private val SWAP_COLUMN = 40.dp
 
 @Composable
 private fun SideSwapButton(enabled: Boolean, onSwap: () -> Unit) = Box(Modifier.width(SWAP_COLUMN), contentAlignment = Alignment.Center) {
-    PixelIconButton(PixelIcons.compare, "Swap attacker and defender", onSwap, Modifier.requiredWidth(48.dp), enabled = enabled, boxed = false, glyphSize = Dense.glyph)
+    PixelIconButton(PixelIcons.compare, "Swap attacker and defender", onSwap, Modifier.requiredWidth(48.dp), enabled = enabled, boxed = false, iconSize = Dense.glyph)
 }
 
 @Composable

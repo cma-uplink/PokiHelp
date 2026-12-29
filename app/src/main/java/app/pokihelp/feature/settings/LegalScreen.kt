@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,9 +27,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.screenPadding
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.fillMaxSize
 
 sealed interface LegalBlock {
     data class Heading(val level: Int, val text: String) : LegalBlock
@@ -65,13 +63,13 @@ fun parseLegal(md: String): List<LegalBlock> {
 }
 
 @Composable
-fun LegalScreen(page: LegalPage, modifier: Modifier = Modifier) {
+fun LegalScreen(page: LegalPage, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val blocks = remember(page) {
         runCatching { context.assets.open(page.asset).bufferedReader().use { parseLegal(it.readText()) } }
             .getOrElse { listOf(LegalBlock.Paragraph("This page could not be loaded. It is also at https://github.com/cma-uplink/PokiHelp/tree/main/docs/legal")) }
     }
-    LegalContent(blocks, modifier)
+    SettingsPage(page.name, onBack, modifier) { LegalContent(blocks, contact = page == LegalPage.Terms) }
 }
 
 /** The top bar already says Terms or Privacy, so the page's own "#" title is not drawn again. */
@@ -80,31 +78,39 @@ internal fun shownLegalBlocks(blocks: List<LegalBlock>): List<LegalBlock> = bloc
 /** The "Effective <date>" line is drawn quietly, under the title. */
 internal fun isEffectiveLine(text: String): Boolean = text.startsWith("Effective ")
 
+/** Room above block [i]: 16 before a section, 4 under its heading, 8 between the parts of one section. */
+internal fun legalGap(blocks: List<LegalBlock>, i: Int): Int = when {
+    i == 0 -> 0
+    isEffectiveBlock(blocks[i - 1]) -> 12
+    blocks[i] is LegalBlock.Heading -> 16
+    blocks[i - 1] is LegalBlock.Heading -> 4
+    else -> 8
+}
+
+private fun isEffectiveBlock(b: LegalBlock) = b is LegalBlock.Paragraph && isEffectiveLine(b.text)
+
+/** [contact]: the last line says where to write from inside the app. */
 @Composable
-fun LegalContent(blocks: List<LegalBlock>, modifier: Modifier = Modifier) {
+fun LegalContent(blocks: List<LegalBlock>, modifier: Modifier = Modifier, contact: Boolean = false) {
     val t = MaterialTheme.pokiType
-    LazyColumn(
-        modifier, contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = 4.dp, bottom = Spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        items(shownLegalBlocks(blocks)) { b ->
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    val shown = remember(blocks) { shownLegalBlocks(blocks) }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = settingsPadding()) {
+        itemsIndexed(shown) { i, b ->
+            val gap = Modifier.padding(top = legalGap(shown, i).dp)
             when (b) {
-                is LegalBlock.Heading -> Text(
-                    b.text, Modifier.semantics { heading() }.padding(top = 12.dp),
-                    style = t.textHeading,
-                )
-                is LegalBlock.Paragraph ->
-                    if (isEffectiveLine(b.text)) Text(b.text, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else LegalText(b.text)
-                is LegalBlock.Bullet -> Row(Modifier.padding(start = 18.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    // A drawn square (frames 130/131): the pixel font has no "▪", and PixelFontTest checks every literal.
+                is LegalBlock.Heading -> Text(b.text, gap.semantics { heading() }, style = t.textHeading)
+                is LegalBlock.Paragraph -> if (isEffectiveBlock(b)) Text(b.text, gap, style = t.caption, color = soft) else LegalText(b.text, gap)
+                is LegalBlock.Bullet -> Row(gap.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // A drawn square: the pixel font has no "▪", and PixelFontTest checks every literal.
                     Box(Modifier.height(with(LocalDensity.current) { t.textBody.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(5.dp).background(MaterialTheme.colorScheme.onSurface))
+                        Box(Modifier.size(4.dp).background(MaterialTheme.colorScheme.onSurface))
                     }
                     LegalText(b.text, Modifier.weight(1f))
                 }
             }
         }
+        if (contact) item { Text("Contact: Settings, Send feedback", Modifier.padding(top = 20.dp), style = t.caption, color = soft) }
     }
 }
 

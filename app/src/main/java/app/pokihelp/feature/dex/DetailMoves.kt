@@ -3,8 +3,6 @@ package app.pokihelp.feature.dex
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -328,9 +326,8 @@ private fun SpeciesLine(species: Species) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MoveSheet(move: Move, data: GameData, species: Species, action: (@Composable () -> Unit)? = null, onDismiss: () -> Unit) {
-    val learners = remember(move.id, data) { moveLearners(data, move.id) }
-    val notes = remember(move.id, species.id, data) { listOfNotNull(spreadNote(move.target), calcSupportNote(data, species, move)) }
-    PixelBottomSheet(onDismiss) { MoveSheetContent(move, learners, onOpen = null, notes = notes, onClose = onDismiss, action = action) }
+    val support = remember(move.id, species.id, data) { calcSupportNote(data, species, move) }
+    MoveHalfSheet(move, data, notes = listOfNotNull(support), action = action, onDismiss = onDismiss)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

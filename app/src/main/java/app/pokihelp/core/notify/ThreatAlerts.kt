@@ -13,9 +13,9 @@ fun threatAlerts(prev: TeamThreatMemory?, now: TeamThreatMemory): List<String> {
     return now.unanswered.filter { it !in before }
 }
 
-/** "Rain has no answer to Kingambit" or "... to Kingambit and 2 others". */
-fun threatText(teamName: String, names: List<String>): String {
+/** "No answer to Kingambit" or "No answer to Kingambit and 2 others", under the team's name. */
+fun threatText(names: List<String>): String {
     val rest = names.size - 1
     val tail = when { rest <= 0 -> ""; rest == 1 -> " and 1 other"; else -> " and $rest others" }
-    return "$teamName has no answer to ${names.first()}$tail"
+    return "No answer to ${names.first()}$tail"
 }

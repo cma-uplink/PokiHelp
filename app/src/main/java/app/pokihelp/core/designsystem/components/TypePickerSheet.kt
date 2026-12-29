@@ -1,5 +1,10 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -9,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,38 +52,33 @@ fun typeFilterLabel(selected: Set<String>): String =
     if (selected.isEmpty()) "All types" else "Types: " + ALL_TYPES.filter { it in selected }.joinToString(", ")
 
 /**
- * A centred picker ([PickerDialog]) with a grid of the 18 types (3 columns, 2 on narrow screens with large text) (type-coloured tiles with their symbols and names), multi-select up to [max] (with [max]
- * 1 a tap swaps the pick), and "Clear" and "Done" buttons. [onDone] gets the new set; dismissing the picker returns
+ * A centred picker ([PickerDialog]) with the 18 types ([TypeChoiceGrid]). [max] 1: a tap picks and closes, and "Clear" shows only when
+ * a type is set. More: up to [max] are picked, then "Clear" or "Done". [onDone] gets the new set; dismissing the picker returns
  * [selected] unchanged. The caller shows the sheet while its own flag is set and clears that flag in [onDone].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TypePickerSheet(selected: Set<String>, max: Int, onDone: (Set<String>) -> Unit) = PickerDialog(if (max == 1) "Pick a type" else "Pick up to $max types", { onDone(selected) }) {
+fun TypePickerSheet(selected: Set<String>, max: Int, onDone: (Set<String>) -> Unit) = PickerDialog(typePickerTitle(max), { onDone(selected) }) { TypePickerBody(selected, max, onDone) }
+
+internal fun typePickerTitle(max: Int): String = if (max == 1) "Pick a type" else "Pick up to $max types"
+
+/** The [TypePickerSheet]'s content without the window. */
+@Composable
+internal fun ColumnScope.TypePickerBody(selected: Set<String>, max: Int, onDone: (Set<String>) -> Unit) {
     var picked by rememberSaveable { mutableStateOf(selected.toList()) }
     val set = picked.toSet()
-    val t = MaterialTheme.pokiType
-    val c = MaterialTheme.colorScheme
     // The grid scrolls inside the card when it must (large text); Clear and Done stay in view under it.
-    Column(
-        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        Text("${set.size} of $max picked", style = t.body, color = c.onSurfaceVariant)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ALL_TYPES.chunked(typeTileColumns()).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    row.forEach { type ->
-                        val on = type in set
-                        TypePickTile(type, on, { picked = toggleType(set, type, max).toList() }, Modifier.weight(1f), enabled = on || max == 1 || set.size < max)
-                    }
-                }
-            }
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg)) {
+        if (max > 1) Box(Modifier.heightIn(min = 24.dp), contentAlignment = Alignment.TopStart) {
+            Text("${set.size} of $max picked", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        TypeChoiceGrid(set, { if (max == 1) onDone(setOf(it)) else picked = toggleType(set, it, max).toList() }, max = max)
     }
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = Spacing.sm + Spacing.xs, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val buttons = Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg)
+    if (max > 1) Row(buttons.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         PixelButton("Clear", { picked = emptyList() }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, enabled = set.isNotEmpty())
-        PixelButton("Done", { onDone(set) }, Modifier.weight(1f), icon = PixelIcons.check)
-    }
+        PixelButton("Done", { onDone(set) }, Modifier.weight(1f))
+    } else if (selected.isNotEmpty()) Box(buttons.padding(top = Spacing.sm)) { PixelButton("Clear", { onDone(emptySet()) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary) }
+    else Spacer(Modifier.height(Spacing.lg))
 }
 
 /** Type tiles in a row: six, or three with large text. */

@@ -2,11 +2,9 @@ package app.pokihelp.feature.drills
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.data.editFully
 import app.pokihelp.core.domain.drills.DRILL_COUNT
 import app.pokihelp.core.domain.drills.DrillMode
@@ -15,11 +13,10 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+import app.pokihelp.core.data.startsOverWhenDamaged
 
-// Scores are cheap to lose: a corrupt file starts over empty instead of failing every read and write.
-val Context.drillsDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "drills", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-)
+// Scores never stop the user: a damaged file starts over by itself.
+val Context.drillsDataStore: DataStore<Preferences> by startsOverWhenDamaged("drills")
 
 /** Daily scores older than this many days are deleted on the next save. */
 const val DAILY_KEEP_DAYS = 30

@@ -99,7 +99,7 @@ class MetaFilesTest {
     @Test fun onlyHttpsLinksToKnownHostsAreKept() {
         listOf(
             "https://www.smogon.com/stats/2026-11/", "https://smogon.com/stats/", "https://play.limitlesstcg.com/tournament/x/standings",
-            "https://replay.pokemonshowdown.com/gen9-1",
+            "https://replay.pokemonshowdown.com/gen9-1", BATTLE_DATA_SITE,
         ).forEach { assertEquals(it, it, safeLink(it)) }
         listOf(
             "http://www.smogon.com/stats/", "intent://smogon.com#Intent;end", "javascript:alert(1)", "https://smogon.com.evil.com/",

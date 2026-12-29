@@ -55,7 +55,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,6 +64,12 @@ import org.junit.Test
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import app.pokihelp.feature.backup.BackupService
+import app.pokihelp.feature.backup.NOTHING_READ
+import app.pokihelp.feature.backup.NOTHING_YET
+import app.pokihelp.feature.backup.TOO_MUCH_SAVED
+import app.pokihelp.feature.backup.backupMessage
+import app.pokihelp.feature.backup.restoreSentence
 
 /** The whole backup, from one phone's stores to another's (J7a). */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,8 +90,8 @@ class BackupExtrasTest {
         val drills = DrillScoreStore(MemoryPrefsStore())
         val history = TeamHistoryStore(historyDs, emptyFlow(), scope)
         val blocks = app.pokihelp.core.data.BlocksStore(blocksDs, io = Dispatchers.Unconfined)
-        val vm = TeamsViewModel(RealData.data, teams, TeamSaver(teams, scope), owned, BackupStores(prefs, matches, seasons, drills, history, blocks), work = work)
-        suspend fun restore(json: String): String { vm.restoreBackup(json); return withTimeout(10_000) { vm.messages.first() } }
+        val backup = BackupService(teams, TeamSaver(teams, scope), owned, BackupStores(prefs, matches, seasons, drills, history, blocks), work)
+        suspend fun restore(json: String): String = restoreSentence(backup.restore(json))
     }
 
     private fun match(id: String, at: Long) = MatchRecord(id, at, BattleFormat.DOUBLES, MatchResult.WIN, teamId = "a", note = "gg")
@@ -116,7 +121,7 @@ class BackupExtrasTest {
         assertEquals(emptySet<String>(), decodeExtras(kotlinx.serialization.json.JsonObject(encodeExtras(BackupExtras(favorites = setOf("x"))))).extras.shinySpecies)
 
     @Test fun everythingTheUserSavesComesBackOnANewPhone() = runBlocking<Unit> {
-        val b = full().vm.backupJson()
+        val b = full().backup.backupJson()
         assertEquals(emptyList<String>(), b.missing)
         assertFalse("a leftover Showdown name stays on the phone", "showdown_name" in b.json)
         val new = Phone()
@@ -141,7 +146,7 @@ class BackupExtrasTest {
     }
 
     @Test fun aRestoreNeverChangesWhatThisPhoneHas() = runBlocking<Unit> {
-        val b = full().vm.backupJson()
+        val b = full().backup.backupJson()
         val mine = Phone()
         val myMatch = match("m1", 9).copy(note = "mine")
         mine.matches.update { listOf(myMatch) }
@@ -158,7 +163,7 @@ class BackupExtrasTest {
     }
 
     @Test fun fullListsKeepTheirOwnEntries() = runBlocking<Unit> {
-        val b = full().vm.backupJson()
+        val b = full().backup.backupJson()
         val phone = Phone()
         val own = List(MAX_MATCHES - 1) { match("own$it", 1_000L + it) }
         phone.matches.update { own }
@@ -174,10 +179,10 @@ class BackupExtrasTest {
     }
 
     @Test fun partsThatCantBeReadOrSavedAreNamed() = runBlocking<Unit> {
-        val b = full().vm.backupJson()
+        val b = full().backup.backupJson()
         val broken = Phone(MemoryPrefsStore().also { ds -> ds.edit { it[stringPreferencesKey("saved_calcs")] = "not json" } }, FlakyStore(failReads = true))
         broken.teams.update { listOf(Team("a", "Rain")) }
-        assertEquals(listOf("matches", "saved calcs"), broken.vm.backupJson().missing)
+        assertEquals(listOf("matches", "saved calcs"), broken.backup.backupJson().missing)
         val target = Phone(MemoryPrefsStore().also { ds -> ds.edit { it[stringPreferencesKey("saved_calcs")] = "not json" } }, FlakyStore(failWrites = 1))
         val message = target.restore(b.json)
         assertTrue(message, message.endsWith("Couldn't restore matches and saved calcs."))
@@ -186,10 +191,10 @@ class BackupExtrasTest {
 
     @Test fun aBackupNeedsNoTeams() = runBlocking<Unit> {
         val phone = Phone()
-        assertEquals(NOTHING_YET, phone.vm.backupJson().problem) // checked before the file picker opens, so no empty file is made
+        assertEquals(NOTHING_YET, phone.backup.backupJson().problem) // checked before the file picker opens, so no empty file is made
         phone.matches.update { listOf(match("m1", 1)) }
-        assertEquals(null, phone.vm.backupJson().problem)
-        assertEquals("No new teams. Added 1 match.", Phone().restore(phone.vm.backupJson().json))
+        assertEquals(null, phone.backup.backupJson().problem)
+        assertEquals("No new teams. Added 1 match.", Phone().restore(phone.backup.backupJson().json))
     }
 
     private suspend fun textStore(key: String, value: String) = MemoryPrefsStore().also { ds -> ds.edit { it[stringPreferencesKey(key)] = value } }
@@ -225,7 +230,7 @@ class BackupExtrasTest {
         val from = Phone()
         from.teams.update { listOf(Team("a", "A")) }
         from.blocks.update { listOf(chomp, noProtect) }
-        val json = from.vm.backupJson().json
+        val json = from.backup.backupJson().json
         val phone = Phone()
         assertTrue(phone.restore(json).contains("2 Don't suggest entries"))
         assertEquals(listOf(chomp, noProtect), phone.blocks.state.first().blocks)
@@ -246,7 +251,7 @@ class BackupExtrasTest {
     }
 
     @Test fun aRestoreNeverReplacesASeason() = runBlocking<Unit> {
-        val json = full().vm.backupJson().json
+        val json = full().backup.backupJson().json
         val auto = defaultSeason(LocalDate.parse("2026-12-15"), "auto") // or one the user started on Dec 1: they look the same
         val phone = Phone()
         phone.seasons.update { listOf(auto) }
@@ -282,7 +287,7 @@ class BackupExtrasTest {
         val damaged = Phone(teamsDs = textStore("teams_json", "not json"))
         damaged.matches.update { listOf(match("m1", 1)) }
         damaged.history.merge(mapOf("a" to listOf(version)))
-        val b = damaged.vm.backupJson()
+        val b = damaged.backup.backupJson()
         assertEquals(listOf("teams"), b.missing)
         val r = decodeBackup(b.json) as BackupRead.Ok
         assertEquals(listOf("m1"), r.extras.matches.map { it.id })
@@ -291,7 +296,7 @@ class BackupExtrasTest {
         val target = Phone(teamsDs = textStore("teams_json", "not json"))
         assertEquals(
             "Added 1 Pokémon to My Pokémon. Added 2 matches, 1 season, 1 saved calc, 1 favorite, settings and drill scores. Couldn't restore teams and team versions.",
-            target.restore(full().vm.backupJson().json),
+            target.restore(full().backup.backupJson().json),
         )
         assertEquals(2, target.matches.state.first().matches.size)
     }
@@ -333,9 +338,9 @@ class BackupExtrasTest {
     @Test fun unreadableVersionsAndSettingsAreNamed() = runBlocking<Unit> {
         val phone = Phone(historyDs = textStore("h_a", "[7]"))
         phone.teams.update { listOf(team) }
-        assertEquals(listOf("team versions"), phone.vm.backupJson().missing)
+        assertEquals(listOf("team versions"), phone.backup.backupJson().missing)
         val onlyDamaged = Phone(matchesDs = textStore("matches_json", "not json"))
-        assertEquals("damaged data is not \"nothing\"", NOTHING_READ, onlyDamaged.vm.backupJson().problem)
+        assertEquals("damaged data is not \"nothing\"", NOTHING_READ, onlyDamaged.backup.backupJson().problem)
         val json = encodeBackup(listOf(team), extras = BackupExtras(favorites = setOf("garchomp"), settings = mapOf("theme_mode" to "DARK")))
         assertEquals("Restored 1 team. Couldn't restore favorites and settings.", Phone(settings = FlakyStore(failWrites = 1)).restore(json))
         assertEquals("Restored 1 team. Added 1 favorite and settings.", Phone().restore(json))
@@ -345,18 +350,18 @@ class BackupExtrasTest {
         val phone = Phone()
         phone.teams.update { listOf(team) }
         phone.history.merge(mapOf("a" to List(30) { TeamVersion("u$it", it.toLong(), team) } + version))
-        val whole = phone.vm.backupJson()
+        val whole = phone.backup.backupJson()
         assertFalse(whole.versionsLeftOut)
-        val trimmed = phone.vm.backupJson(maxBytes = whole.json.length - 1)
+        val trimmed = phone.backup.backupJson(maxBytes = whole.json.length - 1)
         assertTrue(trimmed.versionsLeftOut)
         assertEquals(emptyList<String>(), trimmed.missing) // they were readable: the message must not say otherwise
         assertEquals(listOf("v"), (decodeBackup(trimmed.json) as BackupRead.Ok).extras.history.getValue("a").map { it.id })
-        assertEquals(TOO_MUCH_SAVED, phone.vm.backupJson(maxBytes = 10).problem)
+        assertEquals(TOO_MUCH_SAVED, phone.backup.backupJson(maxBytes = 10).problem)
         assertEquals("Backup saved. Some team versions were left out: the file would be too big to restore.", backupMessage(0, versionsLeftOut = true))
     }
 
     @Test fun nothingReadableMakesNoBackup() = runBlocking<Unit> {
-        assertEquals(NOTHING_READ, Phone(teamsDs = textStore("teams_json", "not json")).vm.backupJson().problem)
+        assertEquals(NOTHING_READ, Phone(teamsDs = textStore("teams_json", "not json")).backup.backupJson().problem)
     }
 
     @Test fun aTeamRestoredAsACopyKeepsItsOwnVersionsAndMatches() = runBlocking<Unit> {
@@ -405,7 +410,7 @@ class BackupExtrasTest {
         val phone = Phone()
         phone.teams.update { List(1_001) { Team("t$it", "T$it") } }
         phone.seasons.update { List(201) { season.copy(id = "s$it") } }
-        val b = phone.vm.backupJson()
+        val b = phone.backup.backupJson()
         assertEquals(null, b.problem)
         val r = decodeBackup(b.json) as BackupRead.Ok
         assertEquals(1_001 to 201, r.teams.size to r.extras.seasons.size)
@@ -416,7 +421,7 @@ class BackupExtrasTest {
         val phone = Phone(historyDs = textStore("h_a", many)) // more than a team may keep: only possible by hand
         phone.teams.update { listOf(team) }
         phone.matches.update { listOf(match("m1", 1)) }
-        val b = phone.vm.backupJson()
+        val b = phone.backup.backupJson()
         assertEquals(null, b.problem)
         assertTrue(b.versionsLeftOut)
         assertEquals(listOf("m1"), (decodeBackup(b.json) as BackupRead.Ok).extras.matches.map { it.id })

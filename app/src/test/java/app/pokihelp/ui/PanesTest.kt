@@ -42,7 +42,8 @@ class PanesTest {
         assertFalse(opensBeside(Routes.POKEMON))
         assertFalse(opensBeside(null))
         assertTrue(usesWholeWidth(Routes.CALC)) // its two panes
-        assertFalse(usesWholeWidth(Routes.HOME))
+        assertTrue(usesWholeWidth(Routes.HOME))
+        assertFalse(usesWholeWidth(Routes.KO_ODDS)) // a page of one column
     }
 
     private class Probe : ViewModel() { var cleared = false; override fun onCleared() { cleared = true } }
@@ -87,7 +88,9 @@ class PanesTest {
         assertTrue("LocalPageBeside.current" in header)
         assertTrue("openedCollapsed" in java.io.File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText())
         assertTrue("LocalPageBeside.current) null" in java.io.File("src/main/java/app/pokihelp/feature/teams/page/TeamPage.kt").readText())
-        for (f in listOf("dex/DexScreen.kt", "teams/TeamsScreen.kt", "meta/MetaScreen.kt")) {
+        // The Dex row draws the open Pokémon itself, in the selection ink.
+        assertTrue("chosen = LocalOpenBeside.current == s.id" in java.io.File("src/main/java/app/pokihelp/feature/dex/DexRows.kt").readText())
+        for (f in listOf("teams/TeamsScreen.kt", "meta/MetaScreen.kt")) {
             assertTrue(f, "openBesideMark(" in java.io.File("src/main/java/app/pokihelp/feature/$f").readText())
         }
     }

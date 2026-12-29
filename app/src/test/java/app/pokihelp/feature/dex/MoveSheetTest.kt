@@ -10,24 +10,25 @@ import java.io.File
 class MoveSheetTest {
     private val eq = RealData.data.movesById.getValue("earthquake")
 
-    @Test fun factsAreBigNumbersWithLabels() {
+    @Test fun factsAreFiveColumnsWithLabels() {
         val f = moveFacts(eq)
-        assertEquals(listOf("${eq.power}", "${eq.accuracy}", "${eq.pp}"), listOf(f.power, f.accuracy, f.pp))
-        assertEquals("Power ${eq.power}, accuracy ${eq.accuracy}, ${eq.pp} PP", f.spoken)
+        assertEquals(listOf("${eq.power}" to "Power", "${eq.accuracy}%" to "Accuracy", "${eq.pp}" to "PP", "0" to "Priority", "All others" to "Target"), f.columns)
+        assertEquals("Power ${eq.power}, accuracy ${eq.accuracy} percent, ${eq.pp} PP, priority 0, target: ${targetLabel(eq.target)}", f.spoken)
         val protect = moveFacts(RealData.data.movesById.getValue("protect"))
-        assertEquals("—", protect.power); assertEquals("—", protect.accuracy)
+        assertEquals(listOf("–", "–"), protect.columns.take(2).map { it.first })
         assertTrue("Power none" in protect.spoken && "never misses" in protect.spoken)
+        val quick = RealData.data.movesById.values.first { it.priority > 0 }
+        assertEquals("+${quick.priority}" to "Priority", moveFacts(quick).columns[3])
     }
 
-    @Test fun priorityAndTargetAreSmallLines() {
-        assertEquals(listOf("Priority 0", "Target: ${targetLabel(eq.target)}"), moveSmallLines(eq))
-        val quick = RealData.data.movesById.values.first { it.priority > 0 }
-        assertEquals("Priority +${quick.priority}", moveSmallLines(quick)[0])
-    }
+    /** The column is a fifth of a phone: every target the game has gets a word or two, and no raw id shows. */
+    @Test fun everyTargetHasAShortName() = RealData.data.moves.map { it.target }.distinct().forEach { assertTrue(it, targetShort(it).length <= 12 && targetShort(it)[0].isUpperCase()) }
 
     @Test fun bothSheetsDrawTheSameContent() {
         fun read(f: String) = File("src/main/java/app/pokihelp/feature/dex/$f").readText()
-        assertTrue("MoveSheetContent(" in read("DexScreen.kt")); assertTrue("MoveSheetContent(" in read("DetailMoves.kt"))
+        assertTrue("MoveSheetContent(" in read("DexScreen.kt")); assertTrue("MoveHalfSheet(" in read("DetailMoves.kt"))
+        // The page and the half sheet count the same learners: Champions Pokémon only.
+        assertTrue("legalLearners(" in read("DexScreen.kt")); assertTrue("legalLearners(" in read("MoveSheetContent.kt")); assertFalse("moveLearners(" in read("DetailMoves.kt"))
         // DetailPreviewData keeps a real move description with the same words, so only the sheet files are read.
         val dir = File("src/main/java/app/pokihelp/feature/dex").listFiles()!!.filter { it.extension == "kt" }
         assertFalse("MoveSheetBody" in dir.joinToString("\n") { it.readText() })

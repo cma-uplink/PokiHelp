@@ -24,6 +24,6 @@ class DexPagesStillPlacedTest {
 
     @Test fun itemPageKeepsEveryPart() {
         for (piece in listOf("Item not found", "HelpInTopBar(ITEM_USAGE_HELP)", "NotInChampionsTag()", "No description yet.", "\"Top users\"",
-            "No top users yet.", "shareText(", "\"SETS\"", "BestSourceLine(", "rememberBestUsage(")) assertTrue("ItemPage lost $piece", piece in item)
+            "No top users yet.", "shareText(", "of its sets", "shareSource(", "rememberPageUsage(")) assertTrue("ItemPage lost $piece", piece in item)
     }
 }

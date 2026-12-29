@@ -149,13 +149,17 @@ fun PixelButton(
     ) {
         @Composable
         fun Label(label: String, lead: (@Composable () -> Unit)?) = Row(horizontalArrangement = Arrangement.spacedBy(ICON_GAP), verticalAlignment = Alignment.CenterVertically) {
+            if (label.isEmpty()) { // the dots alone
+                Box(Modifier.semantics { contentDescription = spoken }) { lead?.invoke() }
+                return@Row
+            }
             lead?.invoke()
             PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label, groupPixel).copy(textAlign = TextAlign.Center), maxLines = maxLines, spokenText = spoken)
         }
         @Composable
         fun Face(label: String) {
             val rest: @Composable () -> Unit = {
-                Label(label, icon?.let { { if (loading) LoadingDots() else Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
+                Label(label, icon?.let { { if (loading) LoadingDots() else if (it === Glyphs.external.icon) LinkGlyph(colors.ink, quiet = style == PixelButtonStyle.Secondary && enabled) else Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
             }
             // A disabled tile has no step; its words stay where they were on the one that has.
             val face = Modifier.align(Alignment.Center).padding(bottom = if (enabled) 0.dp else 3.dp).padding(horizontal = padH, vertical = Spacing.xs)
@@ -189,6 +193,10 @@ fun PixelButton(
     }
 }
 
+/** The mark of a button that opens the browser: its own 13dp size without a column, quieter than the label on a plain button. */
+@Composable
+private fun LinkGlyph(ink: Color, quiet: Boolean) = PixelGlyph(Glyphs.external, 13.dp, tint = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else ink)
+
 /** A loading button without an icon: as wide as its [rest] face, showing the first of [withLabel] that fits it. When none does it takes the width the last one needs, and only without that room shows [dots] alone. */
 @Composable
 private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Composable () -> Unit, withLabel: List<@Composable () -> Unit>, dots: @Composable () -> Unit) = Layout(
@@ -212,7 +220,7 @@ private fun LoadingFace(modifier: Modifier, widthGiven: () -> Boolean, rest: @Co
  * 48dp (Pro 36dp) c4 tile with a 3dp step, or no tile at all ([boxed] false, the design's form for bars). Selected = the selection ink with a corner notch (UI audit A1);
  * the default tile is neutral. A close or dismiss cross ([PixelIcons.cross]) is drawn as the ink [PixelIcons.close] (A7: red
  * is only for destructive actions, which are labelled buttons or sheet rows, never a bare cross).
- * [glyphSize] is the glyph's height without a tile: 24dp in bars, 16dp beside a line of text.
+ * [iconSize] is the glyph's height without a tile: 24dp in bars, 16dp beside a line of text.
  * [feedback] fires once per click on both the boxed tile and the bar glyph; null when the caller fires its own (a toggle).
  */
 @Composable
@@ -227,7 +235,7 @@ fun PixelIconButton(
     container: Color = MaterialTheme.pokiColors.tileFill,
     boxed: Boolean = true,
     feedback: Feedback? = Feedback.Tap,
-    glyphSize: Dp = Dense.glyphButton,
+    iconSize: Dp = Dense.glyphButton, // the drawing (16dp for the cross at the end of a list row); the tile and its target keep their size
 ) {
     val glyph = closeGlyph(icon)
     val pick = MaterialTheme.selection
@@ -246,7 +254,7 @@ fun PixelIconButton(
         ) {
             if (selected) Box(Modifier.size(40.dp).background(pick.fill, PixelShapes.c4)) { SelectedNotch(pick.notch) }
             val ink = if (selected) pick.content else LocalContentColor.current
-            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else glyphSize, ink, onTile = selected) }
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { BarGlyph(glyph, if (selected) AppIconSize.tile else iconSize, ink, onTile = selected) }
         }
         return
     }
@@ -260,13 +268,14 @@ fun PixelIconButton(
         tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
-        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph) }
+        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph, iconSize) }
     }
 }
 
-/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22; at most [ON_TILE] on an ink tile. */
+/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22, the bell 21, the gear 22, a card's small cross 12; at most [ON_TILE] on an ink tile. */
 private val BAR_GLYPHS: List<Triple<ImageVector, Glyph, Dp>> by lazy {
-    listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp))
+    listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp),
+        Triple(PixelIcons.bell, Glyphs.bell, 21.dp), Triple(Glyphs.gear.icon, Glyphs.gear, 22.dp), Triple(Glyphs.clear.icon, Glyphs.clear, 12.dp))
 }
 
 private val ON_TILE = 20.dp
@@ -276,7 +285,7 @@ private val ON_TILE = 20.dp
 internal fun BarGlyph(icon: ImageVector, box: Dp = Dense.glyphButton, tint: Color = LocalContentColor.current, onTile: Boolean = false) {
     val drawn = BAR_GLYPHS.firstOrNull { it.first === icon }
     if (drawn == null) PixelIcon(icon, null, size = box, tint = tint, fine = box != Dense.glyph) // at 16dp the 16-grid drawing, as the design has it
-    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else drawn.third, tint = tint) }
+    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else minOf(drawn.third, box), tint = tint) }
 }
 
 /** A disabled bar glyph (Undo with nothing to undo). */

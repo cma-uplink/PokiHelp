@@ -53,7 +53,7 @@ import app.pokihelp.core.designsystem.components.notchCells
 val PANE_MIN_WIDTH = 360.dp
 
 /** The list pane's widest: past it the page beside gets the room. */
-val LIST_PANE_MAX_WIDTH = 420.dp
+val LIST_PANE_MAX_WIDTH = 440.dp
 
 /**
  * Wave 3 item 3: the shortest window that gets two panes. A phone held sideways (about 360-412 dp tall) has room for a header,
@@ -89,7 +89,7 @@ fun paneLayoutFor(widthClass: WidthClass, contentWidth: Dp, windowHeight: Dp = D
 internal fun opensBeside(route: String?): Boolean = route == Routes.DEX || route == Routes.TEAMS || route == Routes.META
 
 /** Tabs that use the whole width off a phone: a page beside the list, or Calc's two panes. */
-internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.CALC || route == Routes.MASS_CALC
+internal fun usesWholeWidth(route: String?): Boolean = opensBeside(route) || route == Routes.HOME || route in Routes.SETTINGS_PAGES || route == Routes.CALC || route == Routes.MASS_CALC
 
 /** Provided by the app shell: the current window's pane layout. Phones always get [PaneLayout.Single]. */
 val LocalPaneLayout = staticCompositionLocalOf { PaneLayout.Single }

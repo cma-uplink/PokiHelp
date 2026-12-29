@@ -24,8 +24,8 @@ class ThreatAlertTest {
         assertEquals(listOf("k", "m"), threatAlerts(mem(listOf("a"), emptySet()), mem(listOf("a", "k", "m"), linkedSetOf("k", "m"))))
 
     @Test fun textPlurals() {
-        assertEquals("Rain has no answer to Kingambit", threatText("Rain", listOf("Kingambit")))
-        assertEquals("Rain has no answer to Kingambit and 1 other", threatText("Rain", listOf("Kingambit", "Garchomp")))
-        assertEquals("Rain has no answer to Kingambit and 2 others", threatText("Rain", listOf("Kingambit", "A", "B")))
+        assertEquals("No answer to Kingambit", threatText(listOf("Kingambit")))
+        assertEquals("No answer to Kingambit and 1 other", threatText(listOf("Kingambit", "Garchomp")))
+        assertEquals("No answer to Kingambit and 2 others", threatText(listOf("Kingambit", "A", "B")))
     }
 }

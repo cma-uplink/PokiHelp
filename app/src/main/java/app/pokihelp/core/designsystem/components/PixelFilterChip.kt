@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -55,8 +56,9 @@ fun PixelFilterChip(
     role: Role = Role.Checkbox, // Role.RadioButton for one choice of several
     maxLines: Int = Int.MAX_VALUE, // 1 in a row that must stay one line
     spoken: String? = null, // what TalkBack says in place of the label
-    pad: Dp = CHIP_PAD, // its side padding; the calc's Field rows take 8dp beside their 24dp glyphs
     onRemove: (() -> Unit)? = null, // a removable chip: a tap anywhere on it takes it away, and a small cross says so
+    pad: Dp = CHIP_PAD, // its side padding: less in a grid of equal chips, and 8dp beside the 24dp glyphs of the calc's Field rows
+    gap: Dp = 6.dp, // between the label and what stands beside it
 ) {
     val c = MaterialTheme.colorScheme
     val pick = MaterialTheme.selection
@@ -69,7 +71,7 @@ fun PixelFilterChip(
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
-        Row(Modifier.align(Alignment.Center).padding(start = pad, end = if (onRemove != null) 14.dp else pad, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(start = pad, end = if (onRemove != null) 14.dp else pad, top = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
             val style = MaterialTheme.pokiType.tag.forLabel(label, LocalLabelGroupPixel.current)
             // With its own [spoken] words the chip is described as a whole, so its label must not be read as a second description.

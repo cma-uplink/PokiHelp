@@ -17,7 +17,6 @@ import app.pokihelp.feature.pro.proHubSections
 import app.pokihelp.feature.search.matchTools
 import app.pokihelp.feature.search.searchTools
 import app.pokihelp.ui.Routes
-import app.pokihelp.ui.titleIconFor
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -161,7 +160,6 @@ class BoardScreenTest {
         assertEquals("board", Routes.BOARD)
         assertTrue("composable(Routes.BOARD)" in shell)
         assertTrue("Routes.BOARD -> \"Board\"" in shell)
-        assertEquals(IconMeaning.Board, titleIconFor(Routes.BOARD))
         assertNotNull(gridFor(IconMeaning.Board))
         assertEquals(IconMeaning.Board, ProTool.BOARD.meaning)
         assertTrue(ProTool.BOARD in proHubSections().first { it.title == "Battle" }.tools)

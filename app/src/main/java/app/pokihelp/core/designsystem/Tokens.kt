@@ -62,6 +62,33 @@ object Sprites {
     val hero = 56.dp
 }
 
+/** Compare's rows and columns (D15). */
+object CompareSizes {
+    /** Between its sections. */
+    val section = 20.dp
+    /** A stat's row, and a row with a badge or large numbers. */
+    val line = 24.dp
+    val tallLine = 32.dp
+    /** The damage list's type column, and what a badge adds to its words: its mark, gap and padding. */
+    val typeColumn = 108.dp
+    val badgeExtra = 36.dp
+    /** Between symbols and the words or numbers beside them. */
+    val gap = 6.dp
+}
+
+/** The picture viewer (D16). */
+object ViewerSizes {
+    /** The frame is never larger (tablets) or smaller. */
+    val maxFrame = 480.dp
+    val minFrame = 96.dp
+    /** The line of types over the frame, and its glyph for a missing picture. */
+    val typesLine = 32.dp
+    val glyph = 36.dp
+    val largeBar = 60.dp
+    /** A window lower than this has the controls beside the picture. */
+    val lowWindow = 360.dp
+}
+
 object Motion {
     val standard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     const val standardMs = 300

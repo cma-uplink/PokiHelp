@@ -161,7 +161,7 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions,
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    PixelIconButton(PixelIcons.copy, "Paste, copy or fill the $who's set", { menu = true }, modifier, boxed = false, glyphSize = Dense.glyph)
+    PixelIconButton(PixelIcons.copy, "Paste, copy or fill the $who's set", { menu = true }, modifier, boxed = false, iconSize = Dense.glyph)
     if (menu) ActionSheet(
         "${displayName(view.species)}'s set",
         listOfNotNull(

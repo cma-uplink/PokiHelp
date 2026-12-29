@@ -8,7 +8,7 @@ import app.pokihelp.core.designsystem.art.ItemIcons
  * picker's one-line filter row; every one but [POPULAR] is also a section of the list ([itemCategory] puts each item in one).
  * [POPULAR] is the live or Smogon top items for this Pokémon, by rank.
  */
-internal enum class ItemCategory(val label: String) {
+enum class ItemCategory(val label: String) {
     POPULAR("Popular"), MEGA_STONE("Mega Stone"), CHOICE("Choice"), BERRIES("Berries"), BOOSTING("Boosting"), DEFENSIVE("Defensive"),
     SPEED("Speed"), FIELD("Weather/Terrain"), OTHER("Other"),
 }

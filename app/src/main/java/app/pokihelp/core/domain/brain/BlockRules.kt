@@ -69,6 +69,6 @@ fun legalPicksLeft(brain: TeamBrain): Int? {
     return b.roster.filter { it.id !in b.bans.pokemon }.distinctBy { it.num }.size
 }
 
-/** Under six legal picks: "Your Don't suggest list leaves 4 Pokémon. Lift some blocks in Settings > Suggestions."; else null. */
+/** Under six legal picks: "Your Don't suggest list leaves 4 Pokémon."; else null. */
 fun fewPicksLine(brain: TeamBrain): String? = legalPicksLeft(brain)?.takeIf { it < TEAM_SIZE }
-    ?.let { "Your Don't suggest list leaves $it Pokémon. Lift some blocks in Settings > Suggestions." }
+    ?.let { "Your Don't suggest list leaves $it Pokémon." }

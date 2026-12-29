@@ -38,6 +38,16 @@ import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
 
 /** The heads over a table's columns: 24dp (28 with large text), captions in soft ink on a 1dp outline line. */
 @Composable
@@ -114,17 +124,81 @@ fun GoalLine(name: String, value: String, target: String, fraction: Float, modif
     PixelProgressBar(fraction, color = if (reached) MaterialTheme.pokiColors.success else MaterialTheme.pokiColors.value)
 }
 
-/** One line of Settings: 48dp with its divider, the name over one caption, then its switch, value or button. */
+/**
+ * One line of Settings: 48dp with its divider, the name over one caption, then its switch, value or button. [captionMark]: a small
+ * glyph before the caption (✓ up to date, ! could not check). [under]: a control or bar below the line, above the divider.
+ */
 @Composable
-fun SettingsLine(name: String, modifier: Modifier = Modifier, caption: String? = null, trailing: (@Composable () -> Unit)? = null) = Column(modifier.fillMaxWidth()) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 47.dp).padding(top = 3.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.pokiType.cardTitle)
-            if (caption != null) Text(caption, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun SettingsLine(
+    name: String, modifier: Modifier = Modifier, caption: String? = null, captionMark: (@Composable () -> Unit)? = null,
+    under: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
+) = Column(modifier.fillMaxWidth()) {
+    // A name with nothing beside it stands close over its control.
+    val over = under != null && trailing == null && caption == null
+    Row(Modifier.fillMaxWidth().heightIn(min = if (over) 34.dp else 47.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        LineText(name, caption?.let(::AnnotatedString), captionMark, Modifier.weight(1f).padding(top = if (over) 6.dp else 3.dp, bottom = if (over) 2.dp else 4.dp))
+        trailing?.invoke()
+    }
+    under?.invoke()
+    PixelDivider()
+}
+
+@Composable
+private fun LineText(name: String, caption: AnnotatedString?, captionMark: (@Composable () -> Unit)?, modifier: Modifier) = Column(modifier) {
+    Text(name, style = MaterialTheme.pokiType.cardTitle)
+    if (caption != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        captionMark?.invoke()
+        Text(caption, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * A [SettingsLine] whose details open under it: the text and the chevron open and close it, [trailing] (a button) does its own thing. [state]
+ * leads the caption in ink ("Live · 3 h ago"). [note] stays under the line. [content] fills a tinted block that reaches [edge] past
+ * the line on both sides, to the page's edges; [lined] keeps the line between the name and the block.
+ */
+@Composable
+fun FoldLine(
+    name: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, state: String? = null, caption: String? = null,
+    captionMark: (@Composable () -> Unit)? = null, note: String? = null, edge: Dp = 16.dp, lined: Boolean = false, trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(modifier.fillMaxWidth()) {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().heightIn(min = 47.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).heightIn(min = 47.dp).pixelClickable(role = Role.Button, onClick = onToggle).semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" }
+                .padding(top = 3.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val said = if (state == null) caption?.let(::AnnotatedString) else buildAnnotatedString {
+                withStyle(SpanStyle(color = c.onSurface, fontWeight = FontWeight.SemiBold)) { append(state) }
+                if (caption != null) append(" · $caption")
+            }
+            LineText(name, said, captionMark, Modifier.weight(1f))
+            PixelGlyph(if (open) Glyphs.chevronUp else Glyphs.chevronDown, tint = c.onSurfaceVariant)
         }
         trailing?.invoke()
     }
-    PixelDivider()
+    if (note != null) Text(note, Modifier.padding(start = 16.dp, bottom = 8.dp), style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+    if (open) {
+        val wide = Modifier.layout { m, k ->
+            val more = edge.roundToPx() * 2
+            val p = m.measure(k.copy(minWidth = k.maxWidth + more, maxWidth = k.maxWidth + more))
+            layout(p.width - more, p.height) { p.place(-more / 2, 0) }
+        }
+        if (lined) PixelDivider()
+        Column(wide.background(c.surfaceContainer).padding(start = edge, top = 8.dp, end = edge, bottom = 12.dp), content = content)
+        PixelDivider(wide)
+    } else PixelDivider()
+}
+
+/** One fact of an opened [FoldLine]: a 76dp label column, then the value, 24dp a line. */
+@Composable
+fun FactLine(label: String, value: String) = Row(
+    Modifier.fillMaxWidth().heightIn(min = 24.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(label, Modifier.width(with(LocalDensity.current) { maxOf(76.dp, 76.sp.toDp()) }), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(value, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
 }
 
 /** Settings and text pages are at most this wide on a tablet. */

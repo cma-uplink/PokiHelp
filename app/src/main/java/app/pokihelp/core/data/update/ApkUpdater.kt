@@ -62,8 +62,8 @@ sealed class UpdateFailure(val message: String) {
 /** One in-app update, from download to install. */
 sealed interface UpdateRun {
     data object Idle : UpdateRun
-    /** [total] is -1 when unknown; [bytesPerSec] is a moving average, 0 until the first sample. */
-    data class Downloading(val bytes: Long, val total: Long, val bytesPerSec: Long) : UpdateRun
+    /** [total] is -1 when unknown. */
+    data class Downloading(val bytes: Long, val total: Long) : UpdateRun
     /** Downloaded and verified. */
     data class Ready(val file: File, val release: AppRelease) : UpdateRun
     data object Installing : UpdateRun
@@ -93,20 +93,8 @@ fun verifyUpdate(
     else -> null
 }
 
-/** Seconds left, rounded up. Null when the total or the speed is unknown. */
-fun etaSeconds(bytes: Long, total: Long, bytesPerSec: Long): Long? {
-    if (total <= 0 || bytesPerSec <= 0) return null
-    val left = (total - bytes).coerceAtLeast(0)
-    return (left + bytesPerSec - 1) / bytesPerSec
-}
-
-/** "12.4 of 18.5 MB · 8s left"; the time is left out until there is a speed, the total until it is known. */
-fun progressLine(bytes: Long, total: Long, bytesPerSec: Long): String {
-    if (total <= 0) return "${mb(bytes)} MB"
-    val sizes = "${mb(bytes)} of ${mb(total)} MB"
-    val eta = etaSeconds(bytes, total, bytesPerSec) ?: return sizes
-    return "$sizes · ${timeLeft(eta)}"
-}
+/** "12.4 of 18.5 MB"; the total is left out until it is known. */
+fun progressLine(bytes: Long, total: Long): String = if (total <= 0) "${mb(bytes)} MB" else "${mb(bytes)} of ${mb(total)} MB"
 
 /** Whole percent, 0..100. Null when the total is unknown. */
 fun progressPercent(bytes: Long, total: Long): Int? =
@@ -116,12 +104,6 @@ fun progressPercent(bytes: Long, total: Long): Int? =
 private fun mb(bytes: Long): String {
     val tenths = (bytes.coerceAtLeast(0) + 50_000) / 100_000
     return "${tenths / 10}.${tenths % 10}"
-}
-
-private fun timeLeft(s: Long): String = when {
-    s < 60 -> "${s}s left"
-    s < 3600 -> if (s % 60 == 0L) "${s / 60}m left" else "${s / 60}m ${s % 60}s left"
-    else -> "${s / 3600}h ${s % 3600 / 60}m left"
 }
 
 /** What an APK says about itself, as the platform reads it. */
@@ -208,7 +190,7 @@ class ApkUpdater(
             _state.value = when {
                 url == null -> UpdateRun.Failed(UpdateFailure.NoDownload)
                 release.sha256 == null -> UpdateRun.Failed(UpdateFailure.NoChecksum)
-                else -> UpdateRun.Downloading(0, if (release.apkSize > 0) release.apkSize else -1, 0)
+                else -> UpdateRun.Downloading(0, if (release.apkSize > 0) release.apkSize else -1)
             }
             if (url == null || release.sha256 == null) return
             job = scope.launch(io) { download(gen, url, release) }
@@ -399,10 +381,9 @@ class ApkUpdater(
         val body = r.body
         val total = if (release.apkSize > 0) release.apkSize else body.contentLength().takeIf { it > 0 } ?: -1
         val limit = if (release.apkSize > 0) release.apkSize else MAX_APK_BYTES
-        val meter = SpeedMeter()
         var bytes = 0L
         var lastEmit = 0L
-        set(gen, UpdateRun.Downloading(0, total, 0))
+        set(gen, UpdateRun.Downloading(0, total))
         body.byteStream().use { input ->
             part.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024)
@@ -414,16 +395,15 @@ class ApkUpdater(
                     if (bytes > limit) throw Stop(UpdateFailure.Damaged)
                     out.write(buf, 0, n)
                     val now = System.nanoTime() / 1_000_000
-                    meter.sample(now, bytes)
                     if (now - lastEmit >= EMIT_MS) {
                         lastEmit = now
-                        set(gen, UpdateRun.Downloading(bytes, total, meter.bytesPerSec))
+                        set(gen, UpdateRun.Downloading(bytes, total))
                     }
                 }
             }
         }
         if (release.apkSize > 0 && bytes != release.apkSize) throw Stop(UpdateFailure.Damaged)
-        set(gen, UpdateRun.Downloading(bytes, total, meter.bytesPerSec))
+        set(gen, UpdateRun.Downloading(bytes, total))
     }
 
     /** Hash, then what the platform reads from the APK. An unreadable APK has no package and no certificates, so it fails. */
@@ -461,28 +441,6 @@ fun sha256Hex(file: File): String {
 }
 
 internal fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
-
-/** Moving average of the download speed, sampled at most twice a second so one burst doesn't swing the time left. */
-private class SpeedMeter {
-    var bytesPerSec = 0L
-        private set
-    private var lastAt = -1L
-    private var lastBytes = 0L
-
-    fun sample(nowMs: Long, bytes: Long) {
-        if (lastAt < 0) {
-            lastAt = nowMs
-            lastBytes = bytes
-            return
-        }
-        val dt = nowMs - lastAt
-        if (dt < 500) return
-        val instant = (bytes - lastBytes) * 1000 / dt
-        bytesPerSec = if (bytesPerSec == 0L) instant else (bytesPerSec * 7 + instant * 3) / 10
-        lastAt = nowMs
-        lastBytes = bytes
-    }
-}
 
 /** Thrown by [TrustedHops]; an IOException so OkHttp ends the call cleanly. */
 internal class UntrustedHop(url: String) : IOException("untrusted download host: $url")

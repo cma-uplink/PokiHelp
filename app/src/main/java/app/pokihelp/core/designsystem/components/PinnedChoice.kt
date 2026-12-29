@@ -89,7 +89,7 @@ fun SelectedRow(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { content(pick.content.copy(alpha = 0.8f)) }
                 trailing?.invoke()
             }
-            if (onClear != null) PixelIconButton(PixelIcons.close, clearSpoken, onClear, boxed = false, glyphSize = Dense.glyph)
+            if (onClear != null) PixelIconButton(PixelIcons.close, clearSpoken, onClear, boxed = false, iconSize = Dense.glyph)
         }
     }
 }

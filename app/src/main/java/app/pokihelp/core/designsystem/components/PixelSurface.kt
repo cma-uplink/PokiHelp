@@ -111,7 +111,7 @@ fun PixelSurface(
 }
 
 /**
- * c8 card (wardeko.css c8). Flat by default (1dp outlineVariant edge); tappable cards sit on the slab with an outline edge and,
+ * c6 card (wardeko.css c6). Flat by default (1dp outlineVariant edge); tappable cards sit on the slab with an outline edge and,
  * with [chevron], a trailing chevron; a Hero card is flat with a [band]-coloured 5dp leading edge and content 18dp in.
  * Selected item cards get the ink border and the selection's corner notch (UI audit A1: no gold for selection).
  */
@@ -134,7 +134,7 @@ fun PixelCard(
     val fill = if (color != Color.Unspecified) color else if (kind == CardKind.Hero) c.surfaceContainer else MaterialTheme.pokiColors.cardFill
     val edge = if (selected) c.onSurface else if (kind == CardKind.Flat) c.outlineVariant else c.outline
     PixelSurface(
-        modifier.fillMaxWidth(), shape = PixelShapes.c8, color = fill, contentColor = c.onSurface,
+        modifier.fillMaxWidth(), shape = PixelShapes.c6, color = fill, contentColor = c.onSurface,
         border = edge, depth = look.depth, onClick = onClick,
     ) {
         if (selected) SelectedNotch(c.onSurface)
@@ -145,7 +145,7 @@ fun PixelCard(
             Modifier.drawBehind {
                 val w = look.bandWidth.toPx()
                 val b = PixelLines.outline.toPx()
-                clipPath(PixelShapes.c8.sharedPath(size, density, inset = b)) {
+                clipPath(PixelShapes.c6.sharedPath(size, density, inset = b)) {
                     val r = bandRect(size, w, b, layoutDirection == LayoutDirection.Rtl)
                     drawRect(band, topLeft = r.topLeft, size = r.size)
                 }

@@ -32,7 +32,9 @@ class SettingsViewModel(
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** One-shot snackbar messages. */
     val messages: Flow<String> = _messages.receiveAsFlow()
-    private val dataChecks = DataCheckController(viewModelScope, check = { repo.checkForUpdate(force = true) })
+    private val dataChecks = DataCheckController(viewModelScope, check = { if (repo.found.value != null) repo.loadFound() else repo.findUpdate() })
+    /** Newer game data that "Check data" found and the button now loads; null without any. */
+    val dataFound: StateFlow<Long?> = repo.found
     /** The Check data row: always ends in Up to date, Updated or Failed (with Retry), within [DATA_CHECK_TIMEOUT_MS]. */
     val dataCheck: StateFlow<DataCheckState> = dataChecks.state
 
@@ -64,46 +66,28 @@ class SettingsViewModel(
     /** A one-off snackbar line from the screen (Report a problem with no browser). */
     fun say(message: String) { viewModelScope.launch { _messages.send(message) } }
 
-    /** Forced check from the Settings button and its Retry; the outcome shows on the row ([dataCheck]). */
+    /** The Settings button: Check data, Load once newer data is found ([dataFound]), or Try again; the outcome shows on the row ([dataCheck]). */
     fun checkData() = dataChecks.check()
 }
 
-enum class OfflineIcon { Saved, Downloading, Waiting }
-
 /**
- * The Offline pictures row: an icon plus words, never colour alone. Download now only when something is left and no pass runs;
- * Stop while one runs. [note]: what Download now would add, and that it uses mobile data when the network is metered.
- * [progress]: the bar, its line and the time left or "Waiting for Wi-Fi", while pictures are still to come.
+ * The Offline pictures row: [text] names what is still missing or how far a download is. [saved]: everything is on the phone (a ✓).
+ * [canDownload] only when something is left and no pass runs; [canStop] while one runs. [progress]: the bar and its percent.
  */
 data class OfflineStatus(
-    val icon: OfflineIcon, val text: String, val canDownload: Boolean, val note: String? = null,
-    val progress: PictureProgressLine? = null, val canStop: Boolean = false,
-    /** B36: "Large pictures · 16 MB" (", mobile data" when metered), its own row with Download, once the pixel sprites are saved. */
-    val large: String? = null,
+    val text: String, val saved: Boolean = false, val canDownload: Boolean = false, val canStop: Boolean = false, val progress: PictureProgressLine? = null,
 )
 
 fun offlineStatus(p: SpriteProgress): OfflineStatus {
-    val large = if (p.extraBytes > 0) "Download now adds the large pictures, about ${megabytes(p.extraBytes)}" else null
-    val note = when {
-        p.running -> null
-        p.metered -> large?.let { "$it, over mobile data." } ?: "Download now uses mobile data."
-        else -> large?.let { "$it." }
-    }
+    val mobile = if (p.metered) " · mobile data" else ""
     return when {
-        p.total == 0 -> OfflineStatus(OfflineIcon.Waiting, "Checking…", canDownload = false)
-        p.saved >= p.total && p.extraBytes == 0L -> OfflineStatus(OfflineIcon.Saved, "All saved · ${megabytes(p.bytes)}", canDownload = false)
-        // The pixel sprites are everything the app needs offline; a re-check of old 404s runs unseen.
-        p.saved >= p.total -> OfflineStatus(
-            OfflineIcon.Saved, "Pixel sprites saved · ${megabytes(p.bytes)}", canDownload = !p.running, canStop = p.running,
-            large = "Large pictures · ${megabytes(p.extraBytes)}" + if (p.metered) " · mobile data" else "",
-        )
-        else -> {
-            val line = pictureProgressLine(p.saved, p.total, p.bytes, p.bytesPerSec, p.waitingForWifi)
-            OfflineStatus(
-                if (p.running) OfflineIcon.Downloading else OfflineIcon.Waiting, line.text,
-                canDownload = !p.running, note = note, progress = line, canStop = p.running,
-            )
-        }
+        p.total == 0 -> OfflineStatus("Checking…")
+        p.saved >= p.total && p.extraBytes == 0L -> OfflineStatus("All saved · ${megabytes(p.bytes)}", saved = true)
+        // The pixel sprites are everything the app needs offline; the large pictures come only with a tap.
+        p.saved >= p.total -> OfflineStatus("Large pictures · ${megabytes(p.extraBytes)}$mobile", canDownload = !p.running, canStop = p.running)
+        p.running -> pictureProgressLine(p.saved, p.total, p.bytes, p.bytesPerSec).let { OfflineStatus(it.text, canStop = true, progress = it) }
+        p.waitingForWifi -> OfflineStatus("${p.saved} of ${p.total} · $WAITING_FOR_WIFI", canDownload = true)
+        else -> OfflineStatus("${p.saved} of ${p.total} saved$mobile", canDownload = true)
     }
 }
 
