@@ -55,7 +55,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -139,19 +138,19 @@ fun Modifier.intoPadding(top: Dp = 0.dp, bottom: Dp = 0.dp, end: Dp = 0.dp): Mod
 /**
  * A question before something that cannot be undone: [title] (the question), at most one [text] line, and two equal buttons with Cancel at
  * the left. [delete]: the main button is never gold but a plain one with the bin and its label in the problem colour. Back, a tap
- * outside and Cancel are the same.
+ * outside and Cancel are the same, unless the left button does something of its own ([cancel], [onCancel]: "Leave").
  */
 @Composable
-fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false) =
-    PixelDialog(onDismiss, Modifier.semantics { paneTitle = title }) { ConfirmDialogBody(title, confirm, onConfirm, onDismiss, text, delete) }
+fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false, cancel: String = "Cancel", onCancel: () -> Unit = onDismiss) =
+    PixelDialog(onDismiss, Modifier.semantics { paneTitle = title }) { ConfirmDialogBody(title, confirm, onConfirm, onCancel, text, delete, cancel) }
 
 /** The [ConfirmDialog]'s content, for screenshots in a [PixelDialogSurface]. */
 @Composable
-fun ConfirmDialogBody(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false) = Column {
+fun ConfirmDialogBody(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false, cancel: String = "Cancel") = Column {
     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-    if (text != null) Text(text, Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (text != null) Text(text, Modifier.padding(top = 4.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().padding(top = 16.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelButton("Cancel", onDismiss, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Secondary)
+        PixelButton(cancel, onDismiss, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Secondary)
         PixelButton(confirm, onConfirm, Modifier.weight(1f).fillMaxHeight(), style = if (delete) PixelButtonStyle.Delete else PixelButtonStyle.Primary)
     }
 }

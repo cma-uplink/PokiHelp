@@ -1,12 +1,10 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.art.typeIconSide
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -27,8 +25,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -38,6 +38,8 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.art.CategoryBadge
 import app.pokihelp.core.designsystem.art.TypeIcon
+import app.pokihelp.core.designsystem.art.typeIconSide
+import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -100,30 +102,33 @@ internal fun Modifier.moveSpoken(name: String, type: String, category: String): 
  * [stacked]: the numbers move to a second line under the name, so a narrow row gives the name its full width.
  * [columns]: how many of BP / Acc / PP show (3, 2 drops PP, 1 keeps BP, 0 none), for a one-line row that is narrow; all are still read aloud.
  * [iconTips] false: no name tips on the two icons, where a long press on the row means something else (drag to reorder).
- * [typeSize]: the type symbol, 32dp where a whole list is moves (the Dex).
+ * [typeSize]: the type symbol, big where a whole list is moves (the Dex).
+ * [endRoom]: room kept free after the numbers, inside the row (a drag grip).
+ * [tight]: the slot editor's row, with 8dp gaps and the narrower number columns ([tightNumberCell]).
  * [under]: a small tag under the name, inside the row's 48dp (the Pokémon page's "Common"), so the row keeps its height.
  */
 @Composable
 fun MoveRow(
     name: String, type: String, category: String, power: Int, accuracy: Int?, pp: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
     stacked: Boolean = false, columns: Int = 3, iconTips: Boolean = true, caption: String? = null, used: String? = null, under: (@Composable () -> Unit)? = null,
-    typeSize: Dp = Dense.glyph,
+    typeSize: Dp = Dense.glyph, endRoom: Dp = 0.dp, tight: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Row(
-        modifier.fillMaxWidth().heightIn(min = 47.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) {}.padding(top = 7.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier.fillMaxWidth().heightIn(min = if (tight) 48.dp else 47.dp).then(if (onClick != null) Modifier.pixelClickable(role = Role.Button, onClick = onClick) else Modifier)
+            .semantics(mergeDescendants = true) {}.padding(top = if (tight) 5.dp else 7.dp, bottom = if (tight) 6.dp else 8.dp, end = endRoom),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 8.dp else 12.dp),
     ) {
         MoveTypeTile(type, Modifier.size(typeSlot(typeSize)), size = typeSize, nameOnLongPress = iconTips)
+        val twoLines = tight && isLargeText() // the slot editor lets a long name take a second line instead of shrinking it
         val nameAndCategory: @Composable (Modifier) -> Unit = { m ->
             Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // One line, never split mid-word ("Flamethrow/er" at 360 dp x 1.3): shrink to the caption size, then "…".
                 Text(
                     name, Modifier.weight(1f, fill = false).moveSpoken(name, type, category), style = t.cardTitle,
-                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.cardTitle.fontSize, stepSize = 0.5.sp),
+                    maxLines = if (twoLines) 2 else 1, softWrap = twoLines, overflow = TextOverflow.Ellipsis,
+                    autoSize = if (twoLines) null else TextAutoSize.StepBased(minFontSize = t.caption.fontSize, maxFontSize = t.cardTitle.fontSize, stepSize = 0.5.sp),
                 )
                 MoveCategorySymbol(category, nameOnLongPress = iconTips)
             }
@@ -131,8 +136,8 @@ fun MoveRow(
         val label = listOfNotNull(if (columns > 0) moveNumbersSpoken(power, accuracy, pp) else null, used?.let { "used $it" }).joinToString()
         val numbers: @Composable (Modifier) -> Unit = { m ->
             // A text, not a description, so TalkBack keeps the order: name, type, category, then the numbers.
-            Row(m.clearAndSetSemantics { this[SemanticsProperties.Text] = listOf(AnnotatedString(label)) }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val w = Modifier.width(moveNumberCell())
+            Row(m.clearAndSetSemantics { this[SemanticsProperties.Text] = listOf(AnnotatedString(label)) }, horizontalArrangement = Arrangement.spacedBy(if (tight) 8.dp else 12.dp)) {
+                val w = Modifier.width(if (tight) tightNumberCell() else moveNumberCell())
                 if (columns >= 1) Text(if (power > 0) power.toString() else "–", w, style = t.numberDense, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 if (columns >= 2) Text(accuracy?.toString() ?: "–", w, style = t.numberDense, color = c.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 if (used != null) Text(used, Modifier.width(moveUsedCell()), style = t.numberDense, color = MaterialTheme.pokiColors.value, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
@@ -156,6 +161,10 @@ internal fun moveNumbersSpoken(power: Int, accuracy: Int?, pp: Int): String =
 /** A move row's number column: 28dp, wider in step with large text, so "100" never breaks into "10" over "0". */
 @Composable
 internal fun moveNumberCell(): Dp = 28.dp * maxOf(1f, LocalDensity.current.fontScale)
+
+/** The number column of a tight row: 24dp, and 32dp at large text. */
+@Composable
+internal fun tightNumberCell(): Dp = if (isLargeText()) 32.dp else 24.dp
 
 /** The PP column: 24dp, for two digits. */
 @Composable

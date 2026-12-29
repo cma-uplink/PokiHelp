@@ -293,7 +293,7 @@ private val ON_TILE = 20.dp
 internal fun BarGlyph(icon: ImageVector, box: Dp = Dense.glyphButton, tint: Color = LocalContentColor.current, onTile: Boolean = false) {
     val drawn = BAR_GLYPHS.firstOrNull { it.first === icon }
     if (drawn == null) PixelIcon(icon, null, size = box, tint = tint, fine = box != Dense.glyph) // at 16dp the 16-grid drawing, as the design has it
-    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, if (onTile) minOf(drawn.third, ON_TILE) else drawn.third, tint = tint) }
+    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PixelGlyph(drawn.second, minOf(drawn.third, if (onTile) ON_TILE else box), tint = tint) }
 }
 
 /** A disabled bar glyph (Undo with nothing to undo). */
