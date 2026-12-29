@@ -54,11 +54,11 @@ fun placeCard(hole: List<Int>?, room: CardRoom, cardW: Int, cardH: Int, beside: 
     if (top - gap - cardH >= safeTop) return at(top - gap - cardH, false, hole)
     val above = safeTop + cardH + gap // the first line that stays free under a card at the top
     val under = lastY - gap // the last line that stays free over a card at the bottom
-    fun most(px: Int) = px * 100 >= (bottom - top) * 85
-    val start = under - top >= bottom - above || (!most(bottom - above) && (under - top) * 5 >= (bottom - top) * 2)
+    fun keeps(percent: Int, px: Int) = px * 100 >= (bottom - top) * percent
+    val start = under - top >= bottom - above || (!keeps(92, bottom - above) && keeps(40, under - top))
     val besideX = width - margin - cardW
     val kept = if (start) under - top else bottom - above
-    if (aside != null && !most(kept) && besideX - gap - left >= aside) {
+    if (aside != null && !keeps(85, kept) && besideX - gap - left >= aside) {
         val y = ((top + bottom) / 2 - cardH / 2).coerceIn(safeTop, lastY)
         val beak = ((max(top, safeTop) + min(bottom, safeBottom)) / 2).coerceIn(y + inset, max(y + inset, y + cardH - inset))
         return CardPlace(besideX, y, CardSide.RIGHT, beak, listOf(left, top, min(right, besideX - gap), bottom))
