@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,18 +54,19 @@ private val STAT_WORDS = listOf("HP", "Attack", "Defense", "Special Attack", "Sp
  * number ([number] null: no such column), the name with its types and [tag] ("+1 form") on one line, and one value at the end. [share]:
  * the value is a share of sets, in the value colour. [stats]: the Pro row, the number small before the name and the six base stats on a
  * second line. [chosen]: the row whose page is open beside the list, in the selection ink with its notch. A long name ends in "…" before
- * a symbol or the value is touched. TalkBack reads the name first, then number, types, tag, value ([spokenValue]) and "owned".
+ * a symbol or the value is touched; before that the tag and the value turn into [shortTag] ("+1") and [shortValue] ("31%"). TalkBack reads the name first, then number, types, tag, value ([spokenValue]) and "owned".
  */
 @Composable
 fun DexRow(
     name: String, types: List<String>, spriteId: String?, modifier: Modifier = Modifier, number: Int? = null, tag: String? = null,
     value: String? = null, spokenValue: String? = value, share: Boolean = false, stats: List<Int>? = null, owned: Boolean = false, shiny: Boolean = false,
     chosen: Boolean = false, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier, divider: Boolean = true,
+    shortTag: String? = null, shortValue: String? = null,
 ) {
     val t = MaterialTheme.pokiType
     val pick = MaterialTheme.selection
     val soft = if (chosen) pick.content else MaterialTheme.colorScheme.onSurfaceVariant
-    val spoken = listOfNotNull(if (shiny) "$name, shiny" else name, number?.let { "number $it" }, types.joinToString(" and ").ifEmpty { null })
+    val spoken = listOfNotNull(if (shiny) "$name, shiny" else name, number?.let { "number $it" }, types.joinToString(" and ").ifEmpty { null }, tag)
     CompositionLocalProvider(LocalContentColor provides if (chosen) pick.content else LocalContentColor.current) {
         Column(modifier.fillMaxWidth()) {
             Box(if (chosen) Modifier.wider(CHOSEN_REACH).pixelSurface(PixelShapes.c4, pick.fill, pick.fill) else Modifier) {
@@ -84,21 +87,23 @@ fun DexRow(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (stats != null && number != null) Text("$number", Modifier.clearAndSetSemantics {}, style = t.caption, color = soft, maxLines = 1, softWrap = false)
-                            Text(
-                                name, Modifier.weight(1f, fill = false).clearAndSetSemantics { this[SemanticsProperties.Text] = spoken.map { AnnotatedString(it) } },
+                            NameLine({ Text(
+                                name, Modifier.clearAndSetSemantics { this[SemanticsProperties.Text] = spoken.map { AnnotatedString(it) } },
                                 style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            )
-                            types.forEach { TypeIcon(it, Modifier.clearAndSetSemantics {}) }
-                            if (tag != null) MiniTag(tag)
+                            ) }, { types.forEach { TypeIcon(it, Modifier.clearAndSetSemantics {}) } }, listOfNotNull(tag, shortTag.takeIf { tag != null }), Modifier.weight(1f, fill = false))
                         }
                         if (stats != null) DexStatCells(
                             stats.map { "$it" }, Modifier.clearAndSetSemantics { text = AnnotatedString(STAT_WORDS.zip(stats).joinToString { (w, n) -> "$w $n" }) }, color = soft,
                         )
                     }
-                    if (value != null) Text(
-                        value, Modifier.widthIn(min = VALUE_CELL).clearAndSetSemantics { contentDescription = spokenValue ?: value }, style = t.numberDense, fontWeight = FontWeight.SemiBold,
-                        color = if (share && !chosen) MaterialTheme.pokiColors.value else Color.Unspecified, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
-                    )
+                    if (value != null) FirstWithRoom(NAME_ROOM * LocalDensity.current.fontScale, Modifier.clearAndSetSemantics { contentDescription = spokenValue ?: value }) {
+                        listOfNotNull(value, shortValue).forEach {
+                            Text(
+                                it, Modifier.widthIn(min = VALUE_CELL), style = t.numberDense, fontWeight = FontWeight.SemiBold,
+                                color = if (share && !chosen) MaterialTheme.pokiColors.value else Color.Unspecified, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+                            )
+                        }
+                    }
                 }
                 // Last in the merged row, so TalkBack reads "..., owned".
                 if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })
@@ -107,6 +112,29 @@ fun DexRow(
         }
     }
 }
+
+/** The first of [forms] that leaves [room] of the width free, else the last one. */
+@Composable
+private fun FirstWithRoom(room: Dp, modifier: Modifier, forms: @Composable () -> Unit) = Layout(forms, modifier) { ms, k ->
+    val m = ms.firstOrNull { it.maxIntrinsicWidth(k.maxHeight) + room.roundToPx() <= k.maxWidth } ?: ms.last()
+    val p = m.measure(k.copy(minWidth = 0, minHeight = 0))
+    layout(p.width, p.height) { p.placeRelative(0, 0) }
+}
+
+/** A name with its symbols and the first of [tags] that leaves the name whole (the last one when none does); only then the name ends in "…". */
+@Composable
+private fun NameLine(name: @Composable () -> Unit, symbols: @Composable () -> Unit, tags: List<String>, modifier: Modifier) =
+    Layout(listOf(name, symbols, { tags.forEach { MiniTag(it, Modifier.clearAndSetSemantics {}) } }), modifier) { (n, s, t), k ->
+        val gap = 6.dp.roundToPx()
+        val loose = k.copy(minWidth = 0, minHeight = 0)
+        val icons = s.map { it.measure(loose) }
+        val left = k.maxWidth - icons.sumOf { it.width + gap }
+        val whole = n[0].maxIntrinsicWidth(k.maxHeight)
+        val tag = (t.firstOrNull { whole + gap + it.maxIntrinsicWidth(k.maxHeight) <= left } ?: t.lastOrNull())?.measure(loose)
+        val all = listOf(n[0].measure(loose.copy(maxWidth = (left - (tag?.let { it.width + gap } ?: 0)).coerceAtLeast(0)))) + icons + listOfNotNull(tag)
+        val h = all.maxOf { it.height }
+        layout(all.sumOf { it.width } + gap * (all.size - 1), h) { var x = 0; all.forEach { it.placeRelative(x, (h - it.height) / 2); x += it.width + gap } }
+    }
 
 /** The heads over [DexRow]s: "No.", "Name" and [value]; [stats] in Pro mode, over their own columns. */
 @Composable
@@ -135,6 +163,8 @@ private fun RowScope.NumberCell(text: String, color: Color, style: androidx.comp
 private val DEX_GAP = 12.dp
 private val NUMBER_CELL = 28.dp
 private val VALUE_CELL = 32.dp
+/** What the value leaves for the name and its symbols before it takes its short form. */
+private val NAME_ROOM = 128.dp
 private val STAT_CELL = 36.dp
 
 /** How far the chosen row's ink reaches past the list's own column on each side. */

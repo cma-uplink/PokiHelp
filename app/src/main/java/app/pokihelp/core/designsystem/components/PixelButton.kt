@@ -226,6 +226,7 @@ fun PixelIconButton(
     container: Color = MaterialTheme.pokiColors.tileFill,
     boxed: Boolean = true,
     feedback: Feedback? = Feedback.Tap,
+    iconSize: Dp = Dense.glyphButton, // a boxed tile's drawing; the tile and its target keep their size
 ) {
     val glyph = closeGlyph(icon)
     val pick = MaterialTheme.selection
@@ -258,7 +259,7 @@ fun PixelIconButton(
         tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
         if (selected && enabled) SelectedNotch(pick.notch)
-        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph) }
+        Box(Modifier.align(Alignment.Center)) { BarGlyph(glyph, iconSize) }
     }
 }
 
