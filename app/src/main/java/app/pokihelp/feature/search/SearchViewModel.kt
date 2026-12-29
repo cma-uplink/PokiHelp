@@ -19,9 +19,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,16 +29,16 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
@@ -53,6 +53,8 @@ data class SearchUiState(
     val ranks: Map<String, Int> = emptyMap(),
     /** Grades of the found teams by id, filled in one after the other. */
     val grades: Map<String, GradeView> = emptyMap(),
+    /** Found teams that could not be graded: their tile stays empty instead of loading for ever. */
+    val ungraded: Set<String> = emptySet(),
 )
 
 class SearchSources(
@@ -92,14 +94,19 @@ class SearchViewModel(
         // A failed read leaves the recent row empty; it isn't worth an error.
         from.recent.onEach { ids -> _state.update { it.copy(recent = ids.mapNotNull(data.speciesById::get)) } }.catch { }.launchIn(viewModelScope)
         from.ranking.onEach { f -> _state.update { s -> s.copy(ranks = f?.pokemon?.associate { it.id to it.rank }.orEmpty()) } }.catch { }.launchIn(viewModelScope)
-        // Off the main thread, one team after the other; another search or a new brain starts afresh, a team already graded is kept.
-        combine(_state.map { s -> s.foundTeams.map { it.team.id } }.distinctUntilChanged(), from.brains) { ids, brain -> ids to brain }.mapLatest { (ids, brain) ->
+        // Off the main thread, one team after the other; another search, an edited team or a new brain starts afresh, slots already graded are kept.
+        combine(_state.map { s -> s.foundTeams.map { it.team.id } }.distinctUntilChanged(), teams, from.brains) { ids, all, brain ->
+            brain to ids.mapNotNull { id -> all.firstOrNull { it.first.id == id }?.let { id to it.first.slots } }
+        }.distinctUntilChanged { a, b -> a.first === b.first && a.second == b.second }.mapLatest { (brain, found) ->
             if (gradedBy !== brain) { gradedBy = brain; graded.clear() }
-            ids.mapNotNull { id -> teams.value.firstOrNull { it.first.id == id }?.first }.forEach { team ->
-                val grade = graded.getOrPut(team.slots) { withContext(work) { val context = currentCoroutineContext(); gradeView(brain.score(team.slots) { context.ensureActive() }) } }
-                _state.update { it.copy(grades = it.grades + (team.id to grade)) }
+            found.forEach { (id, slots) ->
+                // One team that cannot be scored must not stop the next ones.
+                val grade = try {
+                    graded.getOrPut(slots) { withContext(work) { val context = currentCoroutineContext(); gradeView(brain.score(slots) { context.ensureActive() }) } }
+                } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                _state.update { if (grade == null) it.copy(grades = it.grades - id, ungraded = it.ungraded + id) else it.copy(grades = it.grades + (id to grade), ungraded = it.ungraded - id) }
             }
-        }.catch { if (it is CancellationException) throw it }.launchIn(viewModelScope) // no grade: the row stays without one
+        }.catch { if (it is CancellationException) throw it }.launchIn(viewModelScope) // the brain could not be read: no grades
         // The ranking can come in after the search: the same words are then looked up again, in its order.
         combine(queries.debounce(150), _state.map { it.ranks }.distinctUntilChanged()) { q, ranks -> q to ranks }
             .mapLatest { (q, ranks) ->
