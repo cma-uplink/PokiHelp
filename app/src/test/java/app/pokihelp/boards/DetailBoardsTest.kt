@@ -1,5 +1,6 @@
 package app.pokihelp.boards
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.platform.LocalInspectionMode
 import app.pokihelp.feature.dex.addRows
 import app.pokihelp.feature.dex.metaRowHits
@@ -104,8 +105,10 @@ class DetailBoardsTest(look: String) : BoardTest(look) {
             }
         }
         compose.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Garchomp"))
-        compose.onNodeWithText("Try a spread").performClick(); save()
+        openSpread()
     }
+    /** Opens the spread and lets the tap's ripple end. */
+    private fun openSpread() { compose.onNodeWithText("Try a spread").performClick(); compose.waitForIdle(); compose.mainClock.advanceTimeBy(1000); save() }
     private val usage by lazy { parseUsageFile(File("src/test/resources/meta/real_usage_2026-12-21.json").readText()) }
     private val cups by lazy { parseTournamentFile(File("src/test/resources/meta/real_tournaments_2026-12-21.json").readText()) }
     private val smogon by lazy { DetailMeta(usage = usage, tournaments = cups, shown = ShownUsage(usage.doubles, live = false, updated = null)) }
@@ -125,13 +128,14 @@ class DetailBoardsTest(look: String) : BoardTest(look) {
     private fun host(s: DetailUiState) = MatchupSheetHost(data, s.species, s.matchupSets, {}, work = Dispatchers.Unconfined)
 
     @Test @Board("P3-pokemon-usage") fun usageTab() = board { DexSubPage(bar = false) { Page(state("garchomp", DetailTab.USAGE, meta = smogon)) } }
-    @Test @Board("P3a-pokemon-usage-none") fun usageNone() { tab(state("beedrill", DetailTab.USAGE, meta = smogon.copy(shown = ShownUsage(usage.doubles!!.let { f -> f.copy(pokemon = f.pokemon.filter { it.id != "beedrill" }) }, false, null), usage = usage.copy(doubles = usage.doubles!!.let { f -> f.copy(pokemon = f.pokemon.filter { it.id != "beedrill" }) })))); save() }
+    @Test @Board("P3a-pokemon-usage-none") fun usageNone() { tab(state("beedrill", DetailTab.USAGE, meta = smogon.copy(shown = ShownUsage(usage.doubles!!.let { f -> f.copy(pokemon = f.pokemon.filter { it.id != "beedrill" }) }, false, null), tournaments = null, usage = usage.copy(doubles = usage.doubles!!.let { f -> f.copy(pokemon = f.pokemon.filter { it.id != "beedrill" }) })))); save() }
     @Test @Board("P3b-pokemon-usage-tournament") fun usageTournament() { tab(state("garchomp", DetailTab.USAGE, meta = smogon)); compose.onNodeWithText("Tournament").performClick(); save() }
     @Test @Board("P3c-pokemon-usage-rank-only") fun usageRankOnly() { tab(state("garchomp", DetailTab.USAGE, meta = live)); save() }
     @Test @Board("P4-pokemon-matchups") fun matchups() = board { DexSubPage(bar = false) { Page(state("garchomp", DetailTab.MATCHUPS, meta = smogon)) } }
     @Test @Board("P4a-pokemon-matchups-threatened") fun threatened() {
         val s = state("garchomp", DetailTab.MATCHUPS, meta = smogon)
-        show { Column { DetailTabRow(DetailTab.MATCHUPS) {}; MatchupsTab(emptyList(), s.name, {}, s.attackers, s.targets, host(s)) } }
+        // Scrolled past the damage it takes, as the board is.
+        show { Column { DetailTabRow(DetailTab.MATCHUPS) {}; Column(Modifier.verticalScroll(remember { ScrollState(460) })) { MatchupsTab(s.matchups, s.name, {}, s.attackers, s.targets, host(s)) } } }
         compose.onNodeWithText("Threatened by").performClick(); save()
     }
     @Test @Board("P5-matchup-detail") fun matchupDetail() {
@@ -168,6 +172,6 @@ class DetailBoardsTest(look: String) : BoardTest(look) {
 
     @Test @Board("P2a-pokemon-stats-spread") fun spread() {
         show { Column(Modifier.verticalScroll(rememberScrollState())) { StatsTab(state("garchomp", sp = jolly, nature = Nature.JOLLY), none) {} } }
-        compose.onNodeWithText("Try a spread").performClick(); save()
+        openSpread()
     }
 }

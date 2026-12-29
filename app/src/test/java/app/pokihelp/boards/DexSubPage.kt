@@ -1,5 +1,11 @@
 package app.pokihelp.boards
 
+import app.pokihelp.ui.BarTab
+import app.pokihelp.ui.fillsWindow
+import app.pokihelp.core.designsystem.MaxContentWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.Alignment
 import app.pokihelp.core.designsystem.components.LocalTopBarEnd
 import app.pokihelp.core.designsystem.components.TopBarEnd
 import app.pokihelp.core.designsystem.components.TopBarHelp
@@ -14,22 +20,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.components.LocalTopBarTitle
-import app.pokihelp.core.designsystem.components.PixelNavItem
-import app.pokihelp.core.designsystem.components.PixelNavigationBar
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.core.designsystem.components.TopBarTitle
 import app.pokihelp.ui.SubTopBar
 
-private val TABS = listOf(
-    PixelNavItem("Home", IconMeaning.Home), PixelNavItem("Dex", IconMeaning.Dex), PixelNavItem("Calc", IconMeaning.Calc),
-    PixelNavItem("Teams", IconMeaning.Teams), PixelNavItem("Meta", IconMeaning.Meta),
-)
-
-/** A page opened from the Dex as the shell draws it: its bar with Back and [title] (null: the page's own; [bar] false: the page draws its header itself), and the tabs below or, with [rail], beside it. */
+/** A page opened from the Dex as the shell draws it: its bar with Back and [title] (null: the page's own; [bar] false: the page draws its header itself), and the tabs below or, with [rail], beside it. As wide as the shell lets [route] be. */
 @Composable
-internal fun DexSubPage(title: String? = null, rail: Boolean = false, bar: Boolean = true, tabs: Boolean = true, content: @Composable () -> Unit) {
+internal fun DexSubPage(title: String? = null, rail: Boolean = false, bar: Boolean = true, tabs: Boolean = true, route: String? = null, content: @Composable () -> Unit) {
     val own = remember { TopBarTitle() }
     val help = remember { TopBarHelp() } // the "?" of the page itself
     val end = remember { TopBarEnd() }
@@ -37,11 +35,13 @@ internal fun DexSubPage(title: String? = null, rail: Boolean = false, bar: Boole
         LocalTopBarTitle provides own, LocalTopBarHelp provides help, LocalTopBarEnd provides end, LocalWidthClass provides if (rail) WidthClass.Expanded else WidthClass.Compact,
     ) {
         Row(Modifier.fillMaxSize()) {
-            if (rail) PixelNavigationRail(TABS, 1, {})
-            Column(Modifier.weight(1f)) {
-                if (bar) SubTopBar(title ?: own.current.orEmpty(), help.current, end.current) {}
-                Box(Modifier.weight(1f)) { content() }
-                if (tabs && !rail) PixelNavigationBar(TABS, 1, {})
+            if (rail) PixelNavigationRail(NAV, 1, {})
+            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                Column(if (fillsWindow(route, LocalWidthClass.current, Dp.Infinity)) Modifier else Modifier.widthIn(max = MaxContentWidth)) {
+                    if (bar) SubTopBar(title ?: own.current.orEmpty(), help.current, end.current) {}
+                    Box(Modifier.weight(1f)) { content() }
+                    if (tabs && !rail) BottomBar(BarTab.Dex)
+                }
             }
         }
     }

@@ -248,12 +248,12 @@ Not checked
 | P1a | P1a-pokemon-header-small | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | A More button at the end keeps Add, Save, Compare and Calc within reach. The small bar replaces the header in one step. | yes |
 | P1b | P1b-pokemon-header-forms | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | Data only. | yes |
 | P1c | P1c-pokemon-header-upcoming | feature/dex/DetailHeader.kt, feature/dex/DetailScreen.kt | change | Data only: the data knows Mega Zeraora, not its base form. | yes |
-| P2 | P2-pokemon-stats | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt, ui/PokiHelpAppUi.kt | change | Data only. | yes |
+| P2 | P2-pokemon-stats | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt, ui/PokiHelpAppUi.kt | change | The ability effect is the game data's own sentence, on up to two lines. Garchomp has two Megas in the data, so four abilities show. | yes |
 | P2 | P2-pokemon-stats-font-1.3 | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt | change | Data only. | yes |
-| P2 | P2-pokemon-stats-tablet | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt, ui/Panes.kt | change | Data only. | yes |
+| P2 | P2-pokemon-stats-tablet | feature/dex/DetailTabs.kt, feature/dex/StatBlock.kt, ui/Panes.kt | change | Garchomp has three forms in the data, so a select row stands where the board has Base and Mega. The app's top bar spans both panes (shell). A "?" beside the Stat Points count. | yes |
 | P2a | P2a-pokemon-stats-spread | feature/dex/DetailTabs.kt, feature/dex/DetailViewModel.kt | change | A "?" beside the Stat Points count explains the limits. | yes |
 | P3 | P3-pokemon-usage | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt, feature/dex/RankTrend.kt | change | Data only. "Best places" and the rank trend are extra sections of the app. | yes |
-| P3a | P3a-pokemon-usage-none | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | change | The mascot is a little smaller (whole pixels). | yes |
+| P3a | P3a-pokemon-usage-none | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | change | The source line is kept. A Pokémon missing from the live list says so instead; with tournament teams the Tournament view is offered. The mascot is a little smaller (whole pixels). | yes |
 | P3b | P3b-pokemon-usage-tournament | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | needs logic | Abilities, moves and best places follow the two lists drawn. | yes |
 | P3c | P3c-pokemon-usage-rank-only | feature/dex/DetailUsage.kt, feature/dex/DetailLogic.kt | change | Abilities, spreads and teammates are listed too, in order and without a percentage. | yes |
 | P4 | P4-pokemon-matchups | feature/dex/DetailTabs.kt, feature/dex/MetaTargets.kt, feature/dex/DetailLogic.kt | change | A "?" at both section labels explains the numbers. The mark and word are centred in their tag (shared badge). | yes |
@@ -262,7 +262,7 @@ Not checked
 | P6 | P6-pokemon-moves | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | needs logic | Sort "Power" puts same-type moves first, as the app always did. | yes |
 | P6a | P6a-pokemon-moves-filtered | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | needs logic | As P6. | yes |
 | P6b | P6b-pokemon-moves-none | feature/dex/DetailMoves.kt, feature/dex/DetailLogic.kt | change | The mascot is a little smaller. | yes |
-| P7 | P7-peek | feature/dex/PokemonPeek.kt, feature/settings/DontSuggest.kt | change | A Shiny button in the title and the source line are kept. Neutral Speed counts full Speed SP. | yes |
+| P7 | P7-peek | feature/dex/PokemonPeek.kt, feature/settings/DontSuggest.kt | change | A Shiny button in the title and the source line are kept. The Speeds count 32 SP, and the label says so. | yes |
 | P8 | P8-add-to-team | feature/dex/AddToTeam.kt | needs logic | Data only. | yes |
 | P8a | P8a-add-to-team-done | feature/dex/AddToTeam.kt, feature/dex/DetailScreen.kt | needs logic | Data only. | yes |
 | P9 | P9-counters | feature/teams/CounterScreen.kt, feature/teams/TeamCounters.kt | needs logic | Data only. The start without a threat and the quick team are in the notes. | yes |
@@ -275,9 +275,9 @@ Not checked
 | P10a | P10a-my-pokemon-empty | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | change | "Add from my teams" under the button; the mascot is a little smaller. | yes |
 | P10b | P10b-my-pokemon-progress | feature/collection/CollectionViewModel.kt, feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | needs logic | Usable Megas opens a list. "In your teams, not marked" and "Strong picks for teams" are closed rows. | yes |
 | P10c | P10c-my-pokemon-entry | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt | change | A Shiny button in the title. | yes |
-| P10d | P10d-my-pokemon-remove | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt, feature/collection/OwnedToggle.kt | change | The page behind is dimmed in black, not in the ink colour (shared dialog). | yes |
+| P10d | P10d-my-pokemon-remove | feature/collection/CollectionScreen.kt, feature/collection/CollectionLogic.kt, feature/collection/OwnedToggle.kt | change | Data only. | yes |
 | P11 | P11-add-many | feature/collection/BulkAddScreen.kt, feature/collection/BulkAddLogic.kt | change | Data only. | yes |
-| P11a | P11a-add-many-leave | feature/collection/BulkAddScreen.kt, feature/collection/BulkAddLogic.kt | change | As P10d. | yes |
+| P11a | P11a-add-many-leave | feature/collection/BulkAddScreen.kt, feature/collection/BulkAddLogic.kt | change | Data only. | yes |
 | P12 | P12-my-build-editor | feature/collection/OwnedBuildScreen.kt, feature/collection/OwnedBuildViewModel.kt | needs logic | The ability effect is the game data's own sentence, on two lines. Move rows are 52 high instead of 48 (whole-pixel type pictures). | yes |
 | P12a | P12a-use-my-build | feature/collection/OwnedBuildActions.kt | change | Data only. | yes |
 
@@ -287,9 +287,9 @@ Not checked
 - Percentages: shares of sets and teams are whole ("49%"), the share of all teams keeps one decimal ("17.3%"). With live data no percentage and no change in points shows, only the rank, the order and places moved.
 - Usage: tournament shares are counted from the top teams of the stored tournaments. A tab with too few teams says so.
 - Kept, and where it is now: Add, Save, Compare and Calc from the small header (More); Trick Room line and field notes of a matchup (under its numbers); rank trend, usage trend and best places (end of the Usage tab); "Common" as a tag, a sort order and a filter; the start of Counters without a threat, the quick team (behind "Your team"), Showdown copy and paste (More in the set sheet), the verdict "Draw"; My Pokémon: sort, "Add from my teams" and counts (under the list), shiny mark (title of the entry), "Mark all" and strong picks (closed rows on Progress), an unreadable file with "Start fresh".
-- Best counters: every allowed Pokémon with its most used set, judged as the team's rows are. Wins by a move that lands 30% of the time or less, and Pokémon marked "Don't suggest", stay out. Three show; "Show all" opens up to ten.
+- Best counters: every allowed Pokémon with its most used set, judged as the team's rows are. A Pokémon whose best hit lands 30% of the time or less is tested again with its other moves. Pokémon marked "Don't suggest" for every team stay out. Three show; "Show all" opens up to ten.
 - Counters: while the Stat Points sheet is open the set sheet is away, and it returns after "Done".
-- My builds: nothing is stored before "Save build". A draft survives a rotation and the app being closed by the system. Leaving with changes asks "Leave" or "Save". No tab bar shows on this page, so leaving by a tab does not occur.
+- My builds: nothing is stored before "Save build". A draft survives a rotation and the app being closed by the system. Leaving with changes asks "Leave" or "Save". This page and Add Pokémon have no tab bar (they are in NO_BOTTOM_BAR), so a tap on a tab cannot drop a draft. When new game data arrives the draft stays, without what the new data no longer allows. A build without a name goes by its item; no name is stored for it.
 - Add Pokémon opens the team on the new slot through "Open"; teams last opened come first.
 - Not checked: a real phone, TalkBack by ear, live data on a device.
 

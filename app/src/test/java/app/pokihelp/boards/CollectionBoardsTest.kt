@@ -1,6 +1,7 @@
 package app.pokihelp.boards
 
-import app.pokihelp.feature.collection.missingMostUsed
+import app.pokihelp.ui.Routes
+import app.pokihelp.feature.collection.missingPicks
 import app.pokihelp.feature.collection.collectionProgress
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +22,6 @@ import app.pokihelp.feature.collection.CollectionContent
 import app.pokihelp.feature.collection.OwnedBuildState
 import app.pokihelp.feature.collection.Removal
 import app.pokihelp.feature.collection.RemoveDialog
-import app.pokihelp.feature.teams.rankedThreats
 import app.pokihelp.feature.teams.teamRoster
 import java.io.File
 import org.junit.Test
@@ -43,12 +43,12 @@ class CollectionBoardsTest(look: String) : BoardTest(look) {
 
     @Composable
     private fun Page(owned: List<OwnedEntry> = entries, tab: Int = 0, open: String? = null) = CollectionContent(
-        data, owned, collectionProgress(data, owned, emptyList(), roster), missingMostUsed(rankedThreats(best, roster), owned.map { it.speciesId }.toSet()), emptyList(), none, tab, open,
+        data, owned, collectionProgress(data, owned, emptyList(), roster), missingPicks(data, best, owned.map { it.speciesId }.toSet()), emptyList(), none, tab, open,
     )
     private fun page(owned: List<OwnedEntry> = entries, tab: Int = 0, open: String? = null) = show { DexSubPage("My Pokémon") { Page(owned, tab, open) } }
 
     @Test @Board("P10-my-pokemon") fun list() { page(); save() }
-    @Test @Board("P10-my-pokemon-tablet") fun tablet() = board { DexSubPage("My Pokémon", rail = true) { Page(open = "garchomp") } }
+    @Test @Board("P10-my-pokemon-tablet") fun tablet() = board { DexSubPage("My Pokémon", rail = true, route = Routes.COLLECTION) { Page(open = "garchomp") } }
     @Test @Board("P10a-my-pokemon-empty") fun empty() = board { DexSubPage("My Pokémon", tabs = false) { Page(emptyList()) } }
     @Test @Board("P10b-my-pokemon-progress") fun progress() { page(roster.filterIndexed { i, s -> i % 5 < 2 && s.id != "whimsicott" }.map { OwnedEntry(it.id) }, 1); save() }
     @Test @Board("P10c-my-pokemon-entry") fun entry() { page(open = "garchomp"); save() }
