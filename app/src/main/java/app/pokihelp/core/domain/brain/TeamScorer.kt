@@ -409,7 +409,7 @@ class TeamScorer(
 
     /**
      * A clear way to win (owner 2026-12-26 videos): a speed-control window (a Trick Room setter with 2 slow attackers, a Tailwind setter
-     * with 2 attackers) or a late-game anchor (an attacker that beats [ANCHOR_SHARE] of the top threats).
+     * with 2 attackers, or both), Perish Song with a Pokémon that keeps the foes in ([perishPlan]), or a late-game anchor (an attacker that beats [ANCHOR_SHARE] of the top threats).
      */
     private fun winCondition(ms: List<Member>, cells: List<DoubleArray>, max: Double, r: MutableList<Reason>?): Double {
         val attackers = ms.filter { !it.support }
@@ -417,7 +417,11 @@ class TeamScorer(
         val tw = ms.firstOrNull { Role.TAILWIND in it.roles }
         val slow = attackers.filter { it.slow && it !== tr }
         val fast = attackers.filter { it !== tw }
+        val perish = perishPlan(ms)
+        val dual = dualModes(ms)
         val window = when {
+            perish != null -> "Perish Song: ${perish.singer.name} sings, ${if (perish.singer === perish.trapper) "and keeps the foes in" else "${perish.trapper.name} keeps ${if (perish.holdsBoth) "the foes" else "one foe"} in"}"
+            dual != null -> "Two speed windows: Tailwind from ${dual.tailwind.setter.name}, Trick Room from ${dual.trickRoom.setter.name}"
             tr != null && slow.size >= 2 -> "Trick Room window: ${tr.name} sets it for ${inWords(slow.take(2).map { it.name })}"
             tw != null && fast.size >= 2 -> "Tailwind window: ${tw.name} sets it for ${inWords(fast.take(2).map { it.name })}"
             else -> null
@@ -444,8 +448,10 @@ class TeamScorer(
     /**
      * 0..1: the best source counts [ONE_SOURCE] of its credit and a second adds half of its own. Only sources that help [plan] count
      * (spec 2026-12-24): on a Trick Room team Icy Wind or Tailwind earns nothing, a second Trick Room setter is the backup.
+     * A team that plays both modes ([dualModes]) is read mode by mode ([modeScore]), and takes the mean.
      */
     fun speedScore(ms: List<Member>, plan: SpeedPlan = speedPlan(ms)): Double {
+        if (plan == SpeedPlan.NONE) dualModes(ms)?.let { d -> return (modeScore(d.tailwind, SpeedPlan.TAILWIND) + modeScore(d.trickRoom, SpeedPlan.TRICK_ROOM)) / 2 }
         val slow = ms.count { it.slow }
         val credits = ms.mapNotNull { speedCredit(it, slow, plan)?.second }.sortedDescending()
         if (credits.isEmpty()) {
@@ -457,6 +463,31 @@ class TeamScorer(
         return minOf(1.0, ONE_SOURCE * credits[0] + 0.5 * credits.getOrElse(1) { 0.0 })
     }
 
+    /**
+     * One mode of a team that plays both: its own four judged by that mode's rules, the other mode as its second way to control speed, less
+     * a quarter for each of the four that moves last in it.
+     */
+    private fun modeScore(mode: ModeFour, plan: SpeedPlan): Double =
+        minOf(1.0, speedScore(mode.four, plan) + 1 - ONE_SOURCE) * (1 - mode.misfits.size.toDouble() / mode.four.size)
+
+    /** The Speed control lines of a team that plays both modes: each mode's setter and four, and what a mode costs. */
+    private fun dualLines(d: DualModes, max: Double, r: MutableList<Reason>) {
+        for ((mode, plan) in listOf(d.tailwind to SpeedPlan.TAILWIND, d.trickRoom to SpeedPlan.TRICK_ROOM)) {
+            val name = if (plan == SpeedPlan.TAILWIND) "Tailwind" else "Trick Room"
+            val key = if (plan == SpeedPlan.TAILWIND) "tailwind" else "trickroom"
+            r += Reason("speed:mode:$key", "$name from ${mode.setter.name}: bring ${inWords(mode.four.map { it.name })}", 0.0, Tone.GOOD)
+            val cost = max * (1 - modeScore(mode, plan)) / 2
+            if (cost <= 0.0) continue
+            val slow = inWords(mode.misfits.map { it.name })
+            val text = when {
+                mode.misfits.isEmpty() -> "Too few slow Pokémon beside ${mode.setter.name}'s $name"
+                plan == SpeedPlan.TAILWIND -> "Its Tailwind four needs $slow, slow even with Tailwind"
+                else -> "Its Trick Room four needs $slow, too fast to move first under Trick Room"
+            }
+            r += Reason("speed:mode:$key:cost", text, -cost, Tone.WARN)
+        }
+    }
+
     /** Fast members of a Trick Room team that neither set it nor redirect: they move last while it is up. */
     private fun tooFast(ms: List<Member>, plan: SpeedPlan): List<Member> = if (plan != SpeedPlan.TRICK_ROOM) emptyList()
     else ms.filter { it.planSpeed >= TRICK_ROOM_TOO_FAST && Role.TRICK_ROOM !in it.roles && Role.REDIRECTION !in it.roles }
@@ -465,6 +496,7 @@ class TeamScorer(
         val plan = speedPlan(ms)
         val s = speedScore(ms, plan)
         if (r == null) return max * s
+        dualModes(ms)?.let { dualLines(it, max, r); return max * s }
         val slow = ms.count { it.slow }
         val sources = ms.mapNotNull { m -> speedCredit(m, slow, plan)?.let { m to it } }
         sources.forEach { (m, c) -> r += Reason("speed:${c.first.label}:${m.id}", "${c.first.label}: ${m.name}", 0.0, Tone.GOOD) }
