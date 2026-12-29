@@ -75,7 +75,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.META_SPEED_TOP
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.calc.icon
 import app.pokihelp.feature.calc.previewCalcData
 import app.pokihelp.feature.home.recentTeams
 import app.pokihelp.feature.meta.loadWhenRanked
