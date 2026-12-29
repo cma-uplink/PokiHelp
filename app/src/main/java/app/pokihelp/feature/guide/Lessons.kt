@@ -76,7 +76,7 @@ private val findYourWay = Lesson(
 )
 
 private val buildATeam = Lesson(
-    LESSON_BUILD, "Build a team around a Pokémon", "Step by step, with Mega Pinsir", IconMeaning.BestSix,
+    LESSON_BUILD, "Build a team around a Pokémon", "From the first pick to a saved team", IconMeaning.BestSix,
     listOf(
         GuideCard("Start here", "On Teams, tap Build. The app then helps you find five partners for one Pokémon.", GuidePage.TEAMS, TourSpot.BuildButton),
         GuideCard("Who is it about?", "Search a Pokémon you like, or pick one from the list. A Mega counts as its own choice.", GuidePage.BUILD_START, TourSpot.BuilderSearch),
