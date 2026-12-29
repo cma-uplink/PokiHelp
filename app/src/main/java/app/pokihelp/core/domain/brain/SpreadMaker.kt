@@ -83,7 +83,7 @@ private fun withSp(b: DefaultTeamBrain, slot: TeamSlot, sp: Stats): Member? = me
 internal fun memberSpeedMode(me: Member, ms: List<Member>): SpeedMode = when (speedPlan(ms)) {
     SpeedPlan.TRICK_ROOM -> if (me.planSpeed < TRICK_ROOM_TOO_FAST || Role.TRICK_ROOM in me.roles) SpeedMode.TRICK_ROOM else SpeedMode.PLAIN
     SpeedPlan.TAILWIND -> SpeedMode.TAILWIND
-    else -> SpeedMode.PLAIN
+    else -> if (!isDual(ms)) SpeedMode.PLAIN else if (me.slow) SpeedMode.TRICK_ROOM else SpeedMode.TAILWIND
 }
 
 private class SpeedGoal(val label: String, val met: Boolean, val reach: Boolean, val why: String)

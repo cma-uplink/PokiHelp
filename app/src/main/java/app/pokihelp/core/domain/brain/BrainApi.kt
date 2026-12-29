@@ -83,11 +83,12 @@ enum class Role(val label: String) {
     TRICK_ROOM("Trick Room"), SPEED_DROP("Speed drop"), PARALYSIS("Paralysis"), PRIORITY("Priority"),
     SPREAD("Spread moves"), PROTECT("Protect"), WEATHER("Weather"), TERRAIN("Terrain"),
     PHYSICAL("Physical attacker"), SPECIAL("Special attacker"), SUPPORT("Support"),
+    PERISH_SONG("Perish Song"), /** Its ability or a move of its set stops foes from switching ([TRAP_ABILITIES], [TRAP_MOVES]). */ TRAP("Keeps foes in"),
 }
 
 /** The label inside a sentence ("Brings spread moves"): move and ability names keep their capitals, plain words do not. */
 val Role.inSentence: String get() = when (this) {
-    Role.FAKE_OUT, Role.INTIMIDATE, Role.TAILWIND, Role.TRICK_ROOM -> label
+    Role.FAKE_OUT, Role.INTIMIDATE, Role.TAILWIND, Role.TRICK_ROOM, Role.PERISH_SONG -> label
     else -> label.lowercase()
 }
 

@@ -131,3 +131,9 @@
 - [ ] **Step 3:** a test that no screen offers an old tool name; every way in opens the builder with the right task.
 - [ ] **Step 4:** full logic tests, pictures and boards, each once, at the same time where memory allows. Boards of removed screens go; a list of them goes in the changelog notes for the owner.
 - [ ] **Step 5:** judge it as a player on the four example teams on the emulator; send pictures; version 0.53.0, changelog, R8 release build check, merge, tag.
+
+## Rulings during the build
+
+- A suggestion that makes a team "both modes" shows that team's new real score, so it may rank lower than before. Scores of teams that are neither new style stay identical (254 teams compared). (Task 5)
+- Watch in the full run: `FitTeamTest` c and f are sensitive to a busy PC (f also fails there on the unchanged base).
+- Before release: time "Finish it for me" on the emulator; check that asking twice inside the time limit gives the same teams.

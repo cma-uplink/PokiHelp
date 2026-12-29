@@ -80,13 +80,49 @@ value class PlanCounts private constructor(private val packed: Int) {
     }
 }
 
-/** [pick]'s fit with [others]: its speed against [plan], its Iron Ball, and the team's weather. Notes: weather first, at most two. */
-fun pickFit(data: GameData, others: List<Member>, pick: Member, plan: SpeedPlan = pickPlan(others)): PickFit {
+/** Per piece of the wanted style a pick brings that the team lacks, how far it rises (team score points). */
+const val STYLE_PIECE_RANK = 4.0
+
+/**
+ * [pick]'s fit with [others]: its speed against [plan], its Iron Ball, and the team's weather. Notes: weather first, at most two. [style]:
+ * the style the user asked for. For [TeamStyle.BOTH] and [TeamStyle.PERISH_SONG] a pick that brings a missing piece says so first and
+ * rises, and with both modes no Speed is wrong; every other style, and null, changes nothing.
+ */
+fun pickFit(data: GameData, others: List<Member>, pick: Member, plan: SpeedPlan = pickPlan(others), style: TeamStyle? = null): PickFit {
+    if (style == TeamStyle.BOTH || style == TeamStyle.PERISH_SONG) {
+        val fit = pickFit(data, others, pick, if (style == TeamStyle.BOTH) SpeedPlan.DUAL else plan)
+        val pieces = styleGaps(style, others) - styleGaps(style, others + pick)
+        val line = (if (pieces <= 0) null else stylePiece(style, others, pick)) ?: return fit
+        return PickFit((listOf(Reason("fit:style", line, 0.0, Tone.GOOD)) + fit.notes).take(2), fit.rank + STYLE_PIECE_RANK * pieces)
+    }
     val weather = weatherFit(data, others, pick)
     val speed = speedFit(plan, pick)
     val grounded = GROUNDED_NOTE.takeIf { pick.ironBall && pick.airborne }
     val notes = (listOfNotNull(weather?.first) + speed.notes + listOfNotNull(grounded)).distinctBy { it.text }.take(2)
     return PickFit(notes, (weather?.second ?: 0.0) + speed.rank)
+}
+
+/** How many pieces of [style] [ms] lack: only both modes ([dualGaps]) and Perish Song ([perishGaps]) are built of pieces; 0 for the rest. */
+internal fun styleGaps(style: TeamStyle, ms: List<Member>): Int = when (style) {
+    TeamStyle.BOTH -> dualGaps(ms)
+    TeamStyle.PERISH_SONG -> perishGaps(ms)
+    else -> 0
+}
+
+/** The piece of [style] that [pick] brings and [others] lack, in plain words. */
+private fun stylePiece(style: TeamStyle, others: List<Member>, pick: Member): String? {
+    fun new(r: Role) = r in pick.roles && others.none { r in it.roles }
+    return if (style == TeamStyle.BOTH) when {
+        new(Role.TRICK_ROOM) -> "Sets Trick Room, your second mode"
+        new(Role.TAILWIND) -> "Sets Tailwind, your second mode"
+        pick.slow -> "A slow attacker for Trick Room"
+        else -> "A fast attacker for Tailwind"
+    } else when {
+        pick.holdsAll && new(Role.PERISH_SONG) -> "Sings Perish Song and keeps the foes in"
+        pick.holdsAll -> "Keeps the foes in for Perish Song"
+        new(Role.PERISH_SONG) -> "Sings Perish Song"
+        else -> "Buys turns for Perish Song"
+    }
 }
 
 /**

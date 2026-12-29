@@ -58,8 +58,8 @@ internal fun requestFromJson(text: String): BuilderRequest? = try {
 internal val RequestSaver: Saver<BuilderRequest, String> = Saver(save = { it.toJson() }, restore = { requestFromJson(it) })
 
 /** One lockable part of a member; [MOVE1]..[MOVE4] are [TeamSlot.keep]. */
-internal enum class LockPart(val label: String) {
-    POKEMON("Pokémon"), ITEM("Item"), ABILITY("Ability"), NATURE("Nature"), POINTS("Points"), MOVE1("Move 1"), MOVE2("Move 2"), MOVE3("Move 3"), MOVE4("Move 4"),
+enum class LockPart(val label: String) {
+    POKEMON("Pokémon"), ITEM("Item"), ABILITY("Ability"), NATURE("Nature"), POINTS("Stat Points"), MOVE1("Move 1"), MOVE2("Move 2"), MOVE3("Move 3"), MOVE4("Move 4"),
 }
 
 private val MOVE_PARTS = LockPart.entries.drop(LockPart.entries.size - MOVES_PER_SLOT)

@@ -8,21 +8,22 @@ import app.pokihelp.feature.teams.inWords
 
 /**
  * A team's style as a player names it (owner 2026-12-26 videos; split per coordinator 2026-12-27): one speed style (Trick Room,
- * Tailwind, hyper offense or balance), plus the weather it builds around. A team can be two at once ("Sun" and "Tailwind").
+ * Tailwind, both, hyper offense or balance), plus the weather it builds around, plus Perish Song. A team can be two at once ("Sun" and
+ * "Tailwind"). [BOTH]: [isDual]; [PERISH_SONG]: [perishPlan]. New ones go last.
  */
 enum class TeamStyle(val label: String) {
     TRICK_ROOM("Trick Room"), TAILWIND("Tailwind"), HYPER_OFFENSE("Hyper offense"), SUN("Sun"), RAIN("Rain"), SAND("Sand"), SNOW("Snow"),
-    BALANCE("Balance"),
+    BALANCE("Balance"), BOTH("Tailwind and Trick Room"), PERISH_SONG("Perish Song"),
 }
 
 /** The weather styles and the field each needs. */
 private val WEATHER_STYLES = listOf(TeamStyle.SUN to FieldKind.SUN, TeamStyle.RAIN to FieldKind.RAIN, TeamStyle.SAND to FieldKind.SAND, TeamStyle.SNOW to FieldKind.SNOW)
 
 /**
- * [slots]' styles. One speed style: Trick Room when it sets Trick Room for 2 slow members ([speedPlan]); Tailwind when a member sets
+ * [slots]' styles. One speed style: both when it plays both modes ([isDual]); Trick Room when it sets Trick Room for 2 slow members ([speedPlan]); Tailwind when a member sets
  * Tailwind; hyper offense with no speed-control setter and 4 attackers, 3 of them fast (base Speed [TAILWIND_FAST] and up), or Fake Out
  * and 4 attackers with no Intimidate, redirection or pivot; balance otherwise. Plus Sun, Rain, Sand or Snow when a setter and another
- * member that gains from it are both on the team. Empty for fewer than 4 members.
+ * member that gains from it are both on the team, and Perish Song when it can play that out ([perishPlan]). Empty for fewer than 4 members.
  */
 fun stylesOf(data: GameData, slots: List<TeamSlot>): Set<TeamStyle> {
     val ms = slots.mapNotNull { s -> s.speciesId?.let { memberFacts(data, s) } }
@@ -30,10 +31,12 @@ fun stylesOf(data: GameData, slots: List<TeamSlot>): Set<TeamStyle> {
     return buildSet {
         add(speedStyle(ms))
         for ((style, f) in WEATHER_STYLES) if (setsWeather(ms, f)) add(style)
+        if (perishPlan(ms) != null) add(TeamStyle.PERISH_SONG)
     }
 }
 
 private fun speedStyle(ms: List<Member>): TeamStyle {
+    if (isDual(ms)) return TeamStyle.BOTH
     if (speedPlan(ms) == SpeedPlan.TRICK_ROOM) return TeamStyle.TRICK_ROOM
     if (ms.any { Role.TAILWIND in it.roles }) return TeamStyle.TAILWIND
     val attackers = ms.filter { !it.support }
@@ -50,7 +53,7 @@ internal fun setsWeather(ms: List<Member>, f: FieldKind): Boolean =
 
 /** "Sun · Hyper offense", "Trick Room": the styles in reading order (weather first, as players say "sun hyper offense"). */
 fun styleLabel(styles: Set<TeamStyle>): String =
-    (WEATHER_STYLES.map { it.first }.filter { it in styles } + listOf(TeamStyle.TRICK_ROOM, TeamStyle.TAILWIND, TeamStyle.HYPER_OFFENSE, TeamStyle.BALANCE).filter { it in styles })
+    (WEATHER_STYLES.map { it.first }.filter { it in styles } + listOf(TeamStyle.PERISH_SONG, TeamStyle.BOTH, TeamStyle.TRICK_ROOM, TeamStyle.TAILWIND, TeamStyle.HYPER_OFFENSE, TeamStyle.BALANCE).filter { it in styles })
         .let { s -> if (s.size > 1 && TeamStyle.BALANCE in s) s - TeamStyle.BALANCE else s }
         .joinToString(" · ") { it.label }
 
@@ -60,11 +63,13 @@ data class PlanPair(val slots: List<Int>, val names: String, val why: String)
 /**
  * The Game plan (coach item 1): the team's [style], its [winCondition] with [winDetail] behind the ▾, the two leads the brain picks most
  * often against the top teams (by how they play their likely leads) and the back pair that most often goes with the first, each with its reason. [teams]: how many top teams
- * the leads were read against; [threats]: how many top threats the duel counts are out of.
+ * the leads were read against; [threats]: how many top threats the duel counts are out of. [modes]: the four for Tailwind and the four for
+ * Trick Room of a team that plays both, the setter first; empty for every other team.
  */
 data class GamePlan(
     val style: String, val winCondition: String, val winDetail: List<String>,
     val leads: List<PlanPair>, val back: PlanPair?, val teams: Int, val threats: Int,
+    val modes: List<PlanPair> = emptyList(),
 )
 
 /**
@@ -85,9 +90,14 @@ internal fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, hold: RoleHold
     val th = b.threats
     val tr = speedPlan(ms) == SpeedPlan.TRICK_ROOM
     val style = styleLabel(stylesOf(b.data, slots)).ifEmpty { TeamStyle.BALANCE.label }
+    val dual = dualModes(ms)
+    val perish = perishPlan(ms)
+    val modes = dual?.let { d -> listOf(d.tailwind to false, d.trickRoom to true) }.orEmpty().map { (four, room) ->
+        PlanPair(four.four.map { filled[ms.indexOf(it)] }, inWords(four.four.map { it.name }), modeWhy(b, ms, four, room))
+    }
     val planner = BattlePlanner(b)
     val teams = b.context.metaTeams.filter { t -> t.slots.count { it.speciesId != null } >= 4 }
-    if (teams.isEmpty()) return winCondition(b, ms, tr, emptyList(), emptyList()).let { (win, detail) -> GamePlan(style, win, detail, emptyList(), null, 0, th.size) }
+    if (teams.isEmpty()) return winCondition(b, ms, tr, emptyList(), emptyList()).let { (win, detail) -> GamePlan(style, win, detail, emptyList(), null, 0, th.size, modes) }
     val plans = teams.map { t -> checkCancel(); planner.bringFour(slots, t.slots, others = 0, hold, checkCancel) }
     val leadCounts = plans.groupingBy { it.lead.sorted() }.eachCount().entries.sortedWith(compareBy({ -it.value }, { it.key.joinToString() }))
     fun name(slot: Int) = ms[idx.getValue(slot)].name
@@ -120,7 +130,35 @@ internal fun gamePlan(b: DefaultTeamBrain, slots: List<TeamSlot>, hold: RoleHold
     val (win, detail) = winCondition(b, ms, tr, first?.map { ms[idx.getValue(it)] }.orEmpty(), back?.slots?.map { ms[idx.getValue(it)] }.orEmpty())
     // Plan B: what a Taunt on the setter leaves, as the Speed control part charges it.
     val planB = b.pairs?.let { planB(it, ms, checkCancel) }?.line
-    return GamePlan(style, win, detail + listOfNotNull(planB) + combosOf(b, ms).take(PLAN_COMBO_LINES).map { it.line }, leads, back, teams.size, th.size)
+    return GamePlan(style, win, detail + listOfNotNull(planB) + combosOf(b, ms).take(PLAN_COMBO_LINES).map { it.line }, leads, back, teams.size, th.size, modes)
+        .let { if (perish == null) it else perishLeads(it, ms, filled, perish) }
+}
+
+/** What [four] beats in its mode, and who in it moves last there. */
+private fun modeWhy(b: DefaultTeamBrain, ms: List<Member>, four: ModeFour, trickRoom: Boolean): String {
+    val hitters = four.four.filter { !it.support }
+    val beat = b.threats.indices.count { k -> hitters.any { beats(it.cellsOn(ms, trickRoom, b.doubles).getOrElse(k) { 0.0 }) } }
+    val when_ = if (trickRoom) "under it" else "even before it"
+    val slow = if (four.misfits.isEmpty()) "" else "; ${inWords(four.misfits.map { it.name })} ${if (trickRoom) "moves last under Trick Room" else "is slow even with Tailwind"}"
+    return "$when_, ${coveredWords(beat, b.threats.size)} by at least one of them$slow"
+}
+
+/**
+ * [plan] with the song's own lead first (the one that keeps the foes in, beside the singer or the partner that covers the song), the team's
+ * usual lead as the second, and two in the back that buy the last turns.
+ */
+private fun perishLeads(plan: GamePlan, ms: List<Member>, filled: List<Int>, p: PerishPlan): GamePlan {
+    fun slots(two: List<Member>) = two.map { filled[ms.indexOf(it)] }.sorted()
+    fun names(two: List<Member>) = two.sortedBy { ms.indexOf(it) }.joinToString(" + ") { it.name }
+    val alone = p.singer === p.trapper
+    val lead = listOf(p.trapper, if (alone) p.stallers.first() else p.singer)
+    val back = (p.stallers + ms.filter { it !in p.stallers }.sortedWith(compareByDescending<Member> { m -> m.cells.count(::beats) }.then(BY_BUILD))).filter { it !in lead }.take(2)
+    val why = if (alone) "for the song: ${p.stallers.first().name} covers the turn ${p.singer.name} sings" else "for the song: ${p.trapper.name} keeps a foe in, ${p.singer.name} sings"
+    val first = PlanPair(slots(lead), names(lead), why)
+    return plan.copy(
+        leads = listOf(first) + plan.leads.filter { it.slots.sorted() != first.slots }.take(1),
+        back = PlanPair(slots(back), names(back), "they come in for the turns after the song"),
+    )
 }
 
 /** "each of the top 20 is beaten", "15 of the top 20 are beaten": a union count read as what it is, never as one member's count. */
@@ -131,7 +169,8 @@ internal fun coveredWords(n: Int, of: Int): String = if (n >= of) "each of the t
  * beats under it (each member's own count behind the ▾), what covers the Trick Room turn in the recommended [lead], and who carries the
  * game once it ends. Tailwind: the setter and the attackers. Else the anchor: the attacker that beats the most top threats. Every
  * count is a duel count against the live top threats. The setter named is the one the [lead] brings; a Tailwind setter in the [back]
- * says so, and one the recommended four leaves home is no plan. With no lead read (no top teams), the team's first setter.
+ * says so, and one the recommended four leaves home is no plan. A team that plays both modes names both setters and a four for each; a
+ * Perish Song team tells the song and its three turns. With no lead read (no top teams), the team's first setter.
  */
 private fun winCondition(b: DefaultTeamBrain, ms: List<Member>, tr: Boolean, lead: List<Member>, back: List<Member>): Pair<String, List<String>> {
     val th = b.threats
@@ -142,6 +181,20 @@ private fun winCondition(b: DefaultTeamBrain, ms: List<Member>, tr: Boolean, lea
     val attackers = ms.filter { !it.support }
     val anchor = attackers.maxByOrNull { m -> m.cellsOn(ms, false, b.doubles).count(::beats) }
     val anchorLine = anchor?.let { a -> "${a.name} beats ${a.cellsOn(ms, false, b.doubles).count(::beats)} $of without speed control" }
+    perishPlan(ms)?.let { return perishWin(b, it) to perishTurns(b, it) }
+    dualModes(ms)?.let { d ->
+        val (wind, room) = d.tailwind.setter to d.trickRoom.setter
+        val beat = th.indices.count { k ->
+            d.tailwind.four.any { !it.support && beats(it.cellsOn(ms, false, b.doubles).getOrElse(k) { 0.0 }) } || d.trickRoom.four.any { !it.support && beats(it.cellsOn(ms, true, b.doubles).getOrElse(k) { 0.0 }) }
+        }
+        val who = if (wind === room) "${wind.name} sets either one" else "${wind.name} sets one, ${room.name} the other"
+        return "Tailwind or Trick Room: $who. ${coveredWords(beat, th.size).replaceFirstChar { it.uppercase() }} by one of the two fours" to listOfNotNull(
+            "Tailwind four: ${inWords(d.tailwind.four.map { it.name })}: ${modeWhy(b, ms, d.tailwind, false)}",
+            "Trick Room four: ${inWords(d.trickRoom.four.map { it.name })}: ${modeWhy(b, ms, d.trickRoom, true)}",
+            "Trick Room against faster foes or their own Tailwind, Tailwind against the rest. Never both at once",
+            anchorLine?.let { "Late game: $it" },
+        )
+    }
     val setter = (lead + ms).firstOrNull { Role.TRICK_ROOM in it.roles }
     if (tr && setter != null) {
         val users = attackers.filter { it !== setter && it.planSpeed < TRICK_ROOM_TOO_FAST }
