@@ -48,10 +48,10 @@ fun bestSixViaSearch(
  */
 fun improveTargetViaSearch(
     brain: DefaultTeamBrain, slots: List<TeamSlot>, locked: Set<Int>, anchorSlot: Int?, maxSwaps: Int = 2, search: TeamSearch = TeamSearch(brain),
-    budgetMs: Long = SearchTuning().budgetMs, checkCancel: () -> Unit = {},
+    budgetMs: Long = SearchTuning().budgetMs, checkCancel: () -> Unit = {}, only: Set<String>? = null,
 ): List<TeamSlot>? {
     val keep = (locked + listOfNotNull(anchorSlot)).mapNotNull { slots.getOrNull(it)?.takeIf { s -> s.speciesId != null } }
-    val r = search.run(SearchConstraints(start = slots, locked = keep, maxSwaps = maxSwaps), SearchTuning(maxEvals = 3000, budgetMs = budgetMs), checkCancel)
+    val r = search.run(SearchConstraints(start = slots, locked = keep, maxSwaps = maxSwaps, only = only), SearchTuning(maxEvals = 3000, budgetMs = budgetMs), checkCancel)
     val best = r.best ?: return null
     // In the places of [slots]: a member the search kept stays where it was, new members take the places it left.
     val found = best.slots.filter { it.speciesId != null }

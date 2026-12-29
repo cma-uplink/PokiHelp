@@ -121,20 +121,22 @@ private const val EPS = 1e-9
 private class TimeUp : RuntimeException(null, null, false, false)
 
 /** What a change to the team [start] must keep, in Improve team and in a matchup's one fix ([fixFor]). [facts]: member facts, no duels needed. */
-internal class ImproveRules(private val data: GameData, private val start: List<TeamSlot>, private val facts: (TeamSlot) -> Member?, private val bans: Bans = Bans.NONE) {
+internal class ImproveRules(
+    private val data: GameData, private val start: List<TeamSlot>, private val facts: (TeamSlot) -> Member?, private val bans: Bans = Bans.NONE, private val maxSwaps: Int = MAX_MEMBER_SWAPS,
+) {
     private val startPlan = archetypeOf(data, start)
     val megaAt: Int? = start.indices.firstOrNull { battleSpecies(data, start[it])?.isMega == true }
 
     /**
      * The team rules, no set that makes no sense ([noNewProblem]), plus Improve's own (owner 2026-12-26 hard rules): the Mega stays a Mega (another Mega only, for
      * [MEGA_TRADE_MIN]), the plan stays, every job stays on the team ([jobBreak]: no only setter, Fake Out or screens taken away,
-     * attacker for attacker, no fast Pokémon into Trick Room), at most [MAX_MEMBER_SWAPS] new members. Nothing the user blocked comes in ([bans]).
+     * attacker for attacker, no fast Pokémon into Trick Room), at most [maxSwaps] new members. Nothing the user blocked comes in ([bans]).
      */
     fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true): Boolean {
         if (improveClash(data, next, start) != null || next.indices.any { bans.adds(start[it], next[it]) }) return false
         if (next.indices.any { !noNewProblem(data, start[it], next[it]) }) return false
         if (megaAt != null && battleSpecies(data, next[megaAt])?.isMega != true) return false
-        if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > MAX_MEMBER_SWAPS) return false
+        if (capSwaps && next.indices.count { next[it].speciesId != start[it].speciesId && start[it].speciesId != null } > maxSwaps) return false
         // The plan stays the plan (2026-12-26): a balance team is not made a Tailwind team either.
         if (archetypeOf(data, next) != startPlan) return false
         for (j in next.indices) {
@@ -162,10 +164,11 @@ private data class Tried(val slot: Int, val next: TeamSlot)
  * say what else could be done and what holds the score back, so a filled team never gets an empty answer.
  *
  * [checkCancel] runs between units of work; its exception (a cancelled coroutine) ends the run. [watch] shows what is tried and can stop
- * the search with what it has. CPU work: call it off the main thread.
+ * the search with what it has. [guard]: the player's locks and change limit; no candidate, change or option breaks it, and its limit
+ * takes the place of [MAX_MEMBER_SWAPS]. CPU work: call it off the main thread.
  */
 fun improveTeam(
-    brain: TeamBrain, slots: List<TeamSlot>, locked: Set<Int>, anchor: String?, budgetMs: Long = IMPROVE_BUDGET_MS, watch: ImproveWatch? = null, checkCancel: () -> Unit,
+    brain: TeamBrain, slots: List<TeamSlot>, locked: Set<Int>, anchor: String?, budgetMs: Long = IMPROVE_BUDGET_MS, watch: ImproveWatch? = null, guard: ChangeGuard? = null, checkCancel: () -> Unit,
 ): Improvement {
     val data = brain.context.data
     val start = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
@@ -180,9 +183,10 @@ fun improveTeam(
     var timedOut = false
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val facts: (TeamSlot) -> Member? = (brain as? DefaultTeamBrain)?.let { db -> { s: TeamSlot -> db.member(s) } } ?: { s: TeamSlot -> memberFacts(data, s) }
-    val rules = ImproveRules(data, start, facts, (brain as? DefaultTeamBrain)?.bans ?: Bans.NONE)
+    val maxSwaps = guard?.maxSwaps ?: MAX_MEMBER_SWAPS
+    val rules = ImproveRules(data, start, facts, (brain as? DefaultTeamBrain)?.bans ?: Bans.NONE, maxSwaps)
     val megaAt = rules.megaAt
-    fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true) = rules.allowed(next, capSwaps)
+    fun allowed(next: List<TeamSlot>, capSwaps: Boolean = true) = guard?.allows(next) != false && rules.allowed(next, capSwaps)
     // Every change scored in the running pass: when the pass kept none, all of them were scored against the team as it is.
     val tried = ArrayList<Pair<Tried, Double>>()
     // Every change ever scored, for the options and the held-back parts (scored again against the end team).
@@ -206,7 +210,7 @@ fun improveTeam(
     /** The option for slot [i] that scores highest, kept by [keepBest]; false when none is. */
     fun tryBest(i: Int, options: List<TeamSlot>): Boolean {
         val open = ArrayList<Pair<List<TeamSlot>, Double>>()
-        for (s in options.distinct()) {
+        for (s in options.map { guard?.hold(i, it) ?: it }.distinct()) {
             if (s == team[i]) continue
             val next = team.toMutableList().also { it[i] = s }
             if (!allowed(next, capSwaps = false)) continue
@@ -231,7 +235,7 @@ fun improveTeam(
     fun pass(): Boolean {
         var moved = false
         val first = swapFirst(brain, team)
-        val order = team.indices.filter { it !in frozen && team[it].keep.isEmpty() }
+        val order = team.indices.filter { it !in frozen && team[it].keep.isEmpty() && (team[it].speciesId == null || guard == null || it !in guard.stay && maxSwaps > 0) }
             .sortedWith(compareBy({ team[it].speciesId != null }, { it !in first }, { i -> if (team[i].speciesId == null) 0.0 else contribution(brain, team, i) }))
         for (i in order) {
             tick()
@@ -290,10 +294,11 @@ fun improveTeam(
     // in, at most [MAX_MEMBER_SWAPS]. It is kept only under Improve's own rules ([allowed], [fitsPlan]) and only when it beats what
     // the local search found, so every floor and line below still applies to it.
     val searchLeft = if (watch?.stop == true) 0L else (deadline - System.nanoTime()) / 1_000_000
-    if (brain is DefaultTeamBrain && searchLeft >= SEARCH_MIN_MS && start.all { it.speciesId != null }) {
-        val held = frozen + start.indices.filter { start[it].keep.isNotEmpty() }
-        val target = runCatching { improveTargetViaSearch(brain, start, held, null, MAX_MEMBER_SWAPS, budgetMs = searchLeft, checkCancel = { checkCancel(); if (watch?.stop == true) throw TimeUp() }) }
+    if (brain is DefaultTeamBrain && searchLeft >= SEARCH_MIN_MS && maxSwaps > 0 && start.all { it.speciesId != null }) {
+        val held = frozen + guard?.stay.orEmpty() + start.indices.filter { start[it].keep.isNotEmpty() }
+        val target = runCatching { improveTargetViaSearch(brain, start, held, null, maxSwaps, budgetMs = searchLeft, checkCancel = { checkCancel(); if (watch?.stop == true) throw TimeUp() }, only = guard?.only) }
             .getOrElse { e -> if (e is kotlinx.coroutines.CancellationException) throw e; null }
+            ?.let { t -> if (guard == null) t else t.mapIndexed(guard::hold) }
         if (target != null && target.size == TEAM_SIZE && allowed(target)) {
             val changed = target.indices.filter { target[it].speciesId != start[it].speciesId }
             val v = brain.score(target).total
@@ -411,7 +416,7 @@ fun improveTeam(
     val scored = quick.filter { it.second.total >= finalQuick.total - 2 * OPTION_SLACK }.sortedByDescending { it.second.total }.take(FINALISTS)
         .map { (t, _) -> checkCancel(); t to brain.score(with(t)) }
     // Fix by a move (guided spec G4): a foe nothing on the end team hits super effectively, answered by one move on a member, beside the swaps.
-    val moveOptions = b?.let { answerMoveOptions(it, end, final, frozen, checkCancel) }.orEmpty()
+    val moveOptions = b?.let { answerMoveOptions(it, end, final, frozen, checkCancel) }.orEmpty().filter { guard?.allows(applyChanges(end, listOf(it))) != false }
     val options = optionsFor(brain, end, final, scored, sources, megaAt).let { o -> o + moveOptions.filter { m -> o.none { it.slot == m.slot && it.kind == ChangeKind.SET } } }
     return Improvement(
         before, if (explained.isEmpty()) before else final.total, explained, timedOut,
@@ -424,7 +429,7 @@ fun improveTeam(
  * "Nothing clears the bar. Beats 14 of the top 20 in duels; risk: their Sylveon beats 5 of your 6": what the team does well and
  * the threat that beats most of it, when Improve has nothing worth suggesting.
  */
-private fun verdictLine(brain: TeamBrain, end: List<TeamSlot>): String? {
+internal fun verdictLine(brain: TeamBrain, end: List<TeamSlot>): String? {
     val b = brain as? DefaultTeamBrain ?: return null
     val ms = b.membersOf(end)
     if (ms.size < TEAM_SIZE || b.threats.isEmpty()) return null
@@ -442,7 +447,7 @@ private fun sourceOf(sources: Map<TeamSlot, String>, slot: TeamSlot): String? =
     sources[slot] ?: sources.entries.firstOrNull { it.key.speciesId == slot.speciesId }?.value
 
 /** A swap's source line: where it shows up in real play ([DefaultTeamBrain.useLine]) first, then its pairing line. */
-private fun swapSource(b: DefaultTeamBrain?, sources: Map<TeamSlot, String>, slot: TeamSlot): String? =
+internal fun swapSource(b: DefaultTeamBrain?, sources: Map<TeamSlot, String>, slot: TeamSlot): String? =
     listOfNotNull(slot.speciesId?.let { b?.useLine(it) }, sourceOf(sources, slot)).joinToString(" · ").ifEmpty { null }
 
 /** "Gives up the Mega: Meganium adds the least to this team", or "Trades Mega Meganium for Mega Charizard Y". */
@@ -653,7 +658,7 @@ internal fun partners(brain: TeamBrain, team: List<TeamSlot>, i: Int, tick: () -
 }
 
 /** Slot by slot, what changed from [start] to [end]: one row for a new Pokémon, else a set row and an item row. Reasons come later. */
-private fun changesBetween(data: GameData, start: List<TeamSlot>, end: List<TeamSlot>): List<Change> = start.indices.flatMap { i ->
+internal fun changesBetween(data: GameData, start: List<TeamSlot>, end: List<TeamSlot>): List<Change> = start.indices.flatMap { i ->
     val a = start[i]
     val b = end[i]
     when {

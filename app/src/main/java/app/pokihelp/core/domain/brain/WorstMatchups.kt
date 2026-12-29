@@ -106,10 +106,12 @@ fun fixFor(
 class FixSearch(
     private val brain: DefaultTeamBrain, slots: List<TeamSlot>, private val anchor: String? = null,
     private val judge: DefaultTeamBrain = brain, private val slack: Double = 0.0, private val stay: Set<Int> = emptySet(),
+    /** The player's locks and change limit: no fix breaks them. */
+    private val guard: ChangeGuard? = null,
 ) {
     private val data = brain.data
     private val team = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
-    private val search by lazy { GapSearch(brain, team, anchor) }
+    private val search by lazy { GapSearch(brain, team, anchor, guard) }
 
     fun fix(m: FoeMatchup, checkCancel: () -> Unit = {}, locked: Set<Int> = emptySet(), budgetMs: Long = FIX_BUDGET_MS, skip: Set<String> = emptySet(), onTimeOut: () -> Unit = {}): MatchupFix? {
         val k = brain.threats.indexOfFirst { it.slot == m.foe.slot }.takeIf { it >= 0 } ?: return null
@@ -135,7 +137,7 @@ class FixSearch(
         }
         fun ok(i: Int, next: TeamSlot): Boolean {
             val after = team.toMutableList().also { it[i] = next }
-            if (!rules.allowed(after) || !fitsPlan(data, after, i, team)) return false
+            if (guard?.allows(after) == false || !rules.allowed(after) || !fitsPlan(data, after, i, team)) return false
             val inc = brain.member(next) ?: return false
             if (next.speciesId != team[i].speciesId && crowdedJobs(before.filter { it.slot != team[i] }.map(::limitedJobs) + limitedJobs(inc)) and crowded.inv() != 0) return false
             return win(i, next) != null

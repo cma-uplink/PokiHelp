@@ -137,7 +137,7 @@ internal typealias ImproveSearch = (brain: TeamBrain, slots: List<TeamSlot>, anc
 
 /** [improveTeam], then each member's set check fixes (coach item 3), as unticked rows of their own; a stopped search leaves out those not read yet. */
 internal fun improveSearch(brain: TeamBrain, slots: List<TeamSlot>, anchor: String?, watch: ImproveWatch, checkCancel: () -> Unit): Improvement {
-    val r = improveTeam(brain, slots, emptySet(), anchor, IMPROVE_BUDGET_MS, watch, checkCancel)
+    val r = improveTeam(brain, slots, emptySet(), anchor, IMPROVE_BUDGET_MS, watch, checkCancel = checkCancel)
     val b = brain as? DefaultTeamBrain ?: return r
     val fixes = ArrayList<Change>()
     try {
