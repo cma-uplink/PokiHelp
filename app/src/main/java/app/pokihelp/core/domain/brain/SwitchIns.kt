@@ -136,8 +136,8 @@ data class SwitchInReport(
         .sortedWith(compareBy<ThreatSwitchIns> { if (it.covered) 1 else 0 }.thenByDescending { it.threat.weight })
 }
 
-/** One attack into one member: mean and top roll in % of HP, the chance to hit and the expected uses to KO (null above [MAX_HITS]). */
-internal class HitFacts(val mean: Double, val top: Double, val effectiveness: Double, val immunity: String?, val accuracy: Double, val uses: Int?)
+/** One attack into one member: mean, top and lowest ([low]) roll in % of HP, the chance to hit and the expected uses to KO (null above [MAX_HITS]). */
+internal class HitFacts(val mean: Double, val top: Double, val effectiveness: Double, val immunity: String?, val accuracy: Double, val uses: Int?, val low: Double = 0.0)
 
 /** Entries kept by [keep]: a Best 6 run needs about 10,000 hits, so a long session of searches is what reaches it. */
 internal const val SWITCH_CACHE = 60_000
@@ -312,7 +312,7 @@ class SwitchInModel(val data: GameData, val doubles: Boolean) {
         val expected = mean * acc
         var uses = ceil(hp / expected).toInt()
         if (uses > 1 && def.slot.item == SITRUS) uses = ceil((hp + hp / 4) / expected).toInt()
-        return HitFacts(mean * 100 / hp, d.maxPercent, d.effectiveness, null, acc, uses.takeIf { it <= MAX_HITS })
+        return HitFacts(mean * 100 / hp, d.maxPercent, d.effectiveness, null, acc, uses.takeIf { it <= MAX_HITS }, d.minPercent)
     }
 
     private companion object {
