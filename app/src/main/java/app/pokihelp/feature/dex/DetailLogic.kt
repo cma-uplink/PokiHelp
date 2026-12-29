@@ -238,21 +238,40 @@ data class DetailUiState(
 ) {
     /** The base form's id: favourites and the form switcher hang off it. */
     val rootId: String get() = group.first().id
+    /** What "Calc" opens: the Pokémon itself, or the base of a battle form. */
+    val calcId: String get() = species.outOfBattleId
 }
 
-/** The default forme plus its Megas. Other formes, and Megas whose base isn't in the data, stand alone. */
+/** The default forme plus its Megas and the forms it takes in battle. Other formes, and Megas whose base isn't in the data, stand alone. */
 fun formGroup(data: GameData, species: Species): List<Species> {
     val baseId = species.baseSpecies
-    val root = if (species.isMega) data.speciesById[baseId]?.takeIf { !it.isMega } else species
+    val inBattle = species.isMega || species.isBattleOnly
+    val root = if (inBattle) data.speciesById[baseId]?.takeIf { !it.isMega } else species
     if (root != null && root.id != baseId) return listOf(root)
-    return listOfNotNull(root) + data.species.filter { it.isMega && it.baseSpecies == baseId }
+    return listOfNotNull(root) + data.species.filter { (it.isMega || it.isBattleOnly) && it.baseSpecies == baseId }
 }
 
 /** Whether a team can be built around [species]: Champions legal and not a battle-only forme (a Mega form is fine). */
 fun canBuildAround(species: Species): Boolean = species.status == "legal" && !species.isBattleOnly
 
 /** "Base", "Mega", "Mega X", "Curly Mega"... */
-fun formLabel(species: Species): String = if (!species.isMega) "Base" else species.forme.orEmpty().replace('-', ' ')
+fun formLabel(species: Species): String = when {
+    species.isMega || species.isBattleOnly -> species.forme.orEmpty().replace('-', ' ')
+    species.id == "aegislash" -> "Shield"
+    else -> "Base"
+}
+
+/** When a Pokémon takes the battle form [species], for the top of its Stats tab; null for every other Pokémon. */
+fun battleFormNote(species: Species): String? = if (!species.isBattleOnly) null else when (species.id) {
+    "aegislashblade" -> "Aegislash turns into this form when it attacks. King's Shield turns it back."
+    "mimikyubusted" -> "Mimikyu looks like this once a hit has broken its Disguise. Its stats stay the same."
+    "palafinhero" -> "Palafin comes back in this form after it has switched out once."
+    "morpekohangry" -> "Morpeko changes form at the end of each turn. Aura Wheel is Dark-type in this one."
+    "castformsunny" -> "Castform takes this form in sun."
+    "castformrainy" -> "Castform takes this form in rain."
+    "castformsnowy" -> "Castform takes this form in snow."
+    else -> "This form only appears in battle."
+}
 
 /** "#445", "#3": no leading zeros (B7). */
 fun dexNumber(num: Int): String = "#$num"
@@ -342,7 +361,7 @@ private const val SPARE_POINTS = 2
 fun tourPresence(file: TournamentFile?, species: Species, data: GameData): TourPresence? {
     val all = file?.tournaments?.flatMap { t -> t.teams.map { t to it } } ?: return null
     if (all.isEmpty()) return null
-    fun mine(s: TeamSlot) = if (species.isMega) s.speciesId == species.baseSpecies && s.item == species.megaItem else s.speciesId == species.id
+    fun mine(s: TeamSlot) = if (species.isMega) s.speciesId == species.baseSpecies && s.item == species.megaItem else s.speciesId == species.outOfBattleId
     val hits = all.filter { (_, team) -> team.slots.any(::mine) }
     /** The share of its teams each id is on, most first; [line] is null for an id the data does not know. */
     fun shares(ids: (TourTeam) -> List<String>, line: (String, Double) -> ShareLine?): List<ShareLine> =
@@ -382,7 +401,7 @@ private fun UsageMon.hasSets() = moves.isNotEmpty() || items.isNotEmpty() || abi
 /** [species]' live entry, with or without its sets; null when live ranks aren't shown or don't list it (a Mega: live data has none). */
 private fun liveRanked(meta: DetailMeta, species: Species): Pair<ShownUsage, UsageMon>? {
     val shown = meta.shown?.takeIf { it.live } ?: return null
-    return shown.format?.pokemon?.firstOrNull { it.id == species.id }?.let { shown to it }
+    return shown.format?.pokemon?.firstOrNull { it.id == species.outOfBattleId }?.let { shown to it }
 }
 
 /** The id to ask live sets for: on the Usage tab, while live ranks are shown and list this species without its sets. */
@@ -402,7 +421,7 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
     }
     val file = meta.usage ?: return null
     val f = (if (meta.doubles) file.doubles else file.singles) ?: return null
-    val entry = f.pokemon.firstOrNull { it.id == species.id }?.let { usageEntry(f, it, meta, data) }
+    val entry = f.pokemon.firstOrNull { it.id == species.outOfBattleId }?.let { usageEntry(f, it, meta, data) }
     return UsageView(
         formatName = if (meta.doubles) "Doubles" else "Singles", label = file.label, source = usageSourceText(file.label, f), url = file.sourceUrl,
         updated = file.generatedAt, regulationNote = usageRegulationNote(f.regulation, data.regulation),
@@ -454,7 +473,7 @@ fun buildDetail(
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),
         usage = usageView,
-        canOpenInCalc = species.id in calcAttackers,
+        canOpenInCalc = species.outOfBattleId in calcAttackers,
         favorite = group.first().id in favorites,
         commonMoves = common,
         attackers = metaAttackers(meta, species, data),

@@ -226,7 +226,7 @@ private fun speciesByName(line: String, data: GameData): Species? {
     val wanted = line.trim().trimStart('-', '*', '•').replace(Regex("^\\s*\\d+[.)]"), "").trim()
     if (normalizeForSearch(wanted).isEmpty()) return null
     val slot = parseShowdownSet(wanted, data).slot?.speciesId?.let(data.speciesById::get)
-    return slot ?: rankByName(data.species.filter { it.inDex && !it.isMega }, wanted, 1) { it.name }.firstOrNull()?.takeIf { sp -> wanted.length > 2 && matchRank(sp.name, wanted)?.let(::isDirect) == true }
+    return slot ?: rankByName(data.species.filter { it.inDex && !it.isMega && !it.isBattleOnly }, wanted, 1) { it.name }.firstOrNull()?.takeIf { sp -> wanted.length > 2 && matchRank(sp.name, wanted)?.let(::isDirect) == true }
 }
 
 /** A list of names without any set: one to a line, or with commas or slashes between them. */

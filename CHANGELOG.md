@@ -10,6 +10,7 @@
 - Survive / KO takes the place of the reverse calc. Choose "Survive a hit" or "Knock it out", answer the questions, and see the Stat Points it takes.
 - Each Pokémon in the Calc shows its set in one line. "Edit set" opens the whole set in place.
 - Natures as one table, like in the game: the stat that goes up down the side, the stat that goes down across the top. It fits upright and sideways without scrolling.
+- Battle forms in the Dex: Aegislash-Blade, Mimikyu-Busted, Palafin-Hero, Morpeko-Hangry and the Castform forms each have a page with their own stats, and say when they appear.
 
 ### Better
 
@@ -21,6 +22,7 @@
 ### Fixed
 
 - The search bar no longer slides behind the status bar.
+- Aegislash now attacks with its Blade Forme stats, in the Calc and in every team score. It still takes hits as Shield.
 
 ## 0.53.0
 

@@ -130,7 +130,7 @@ fun DetailScreen(
     DetailContent(
         state, data, vm, onBack,
         onOpenInCalc = {
-            if (state.canOpenInCalc) onOpenInCalc(state.species.id)
+            if (state.canOpenInCalc) onOpenInCalc(state.calcId)
             else onMessage("${state.name} can't be used in the Damage Calc yet.")
         },
         onCompare = { comparePicker = true },

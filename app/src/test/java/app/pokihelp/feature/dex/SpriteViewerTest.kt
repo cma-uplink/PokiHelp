@@ -15,7 +15,7 @@ class SpriteViewerTest {
     @Test fun `base first then Megas then the other forms`() {
         assertEquals(listOf("slowbro", "slowbromega", "slowbrogalar"), forms("slowbro"))
         assertEquals(listOf("Base", "Mega X", "Mega Y"), labels("charizard"))
-        assertEquals(listOf("Base", "Blade"), labels("aegislash")) // battle-only forms, which the page's switcher leaves out
+        assertEquals(listOf("Shield", "Blade"), labels("aegislash"))
     }
 
     @Test fun `any form lists the same family`() {

@@ -69,6 +69,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onBuildAroun
     val nature = state.inputs.picked ?: state.nature
     Column(Modifier.fillMaxWidth().padding(start = detailPad(), end = detailPad(), top = if (LocalWideDetail.current) Spacing.lg else 12.dp)) {
         if (state.species.isUpcoming) NotInChampionsNote(modifier = Modifier.padding(bottom = Spacing.sm))
+        battleFormNote(state.species)?.let { Text(it, Modifier.padding(bottom = Spacing.sm), style = MaterialTheme.pokiType.body) }
         StatBlock(state.stats, state.bst, spread = spreadOpen || state.inputs.sp.total > 0 || nature != null)
         PixelDivider()
         LeadRow("Try a spread", { spreadOpen = !spreadOpen }, value = if (spreadOpen) null else spreadSummary(state.maxSpTotal - state.spLeft, state.maxSpTotal, nature), open = spreadOpen)

@@ -159,7 +159,7 @@ fun dexRows(
 }
 
 /**
- * Legal species only: upcoming ones and battle-only formes are hidden (Megas stay, as in Calc). The query may hold filters.
+ * Legal species only: upcoming ones are hidden. Megas and battle forms stay, folded into their base while "Show forms" is off. The query may hold filters.
  * [DexFilters.ownedOnly] keeps species whose [ownedKey] is in [owned], so an owned Pokémon's Megas show too; [DexFilters.favouritesOnly]
  * does the same with [favourites].
  */

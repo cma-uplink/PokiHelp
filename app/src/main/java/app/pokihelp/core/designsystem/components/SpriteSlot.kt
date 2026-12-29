@@ -194,15 +194,15 @@ fun SpriteSlot(
         }
         val living = if (uncropped) Modifier.requiredSize(box) else if (bobUp == null) Modifier else Modifier
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
-        // The picture's own middle goes to the middle of the tile's face (over its coloured foot). The viewer keeps the ground line.
-        val centred = if (uncropped) null else with(LocalDensity.current) { (size * 0.4f + FOOT / 2).toPx() }
+        // The picture's own middle goes to the middle of the tile's face (the frame keeps its coloured foot clear). The viewer keeps the ground line.
+        val centred = !uncropped
         // An ani still has no margin left to crop, so it may stand up into the tile's own margin (the tile still clips it).
-        val clip = if (stage == STAGE_ANI || centred != null) Modifier else Modifier.clip(RectangleShape)
+        val clip = if (stage == STAGE_ANI || centred) Modifier else Modifier.clip(RectangleShape)
         Box(
-            // The viewer's picture stands just clear of the tile's lower edge; elsewhere the ground margin is cropped off.
-            (if (uncropped) Modifier.padding(bottom = size * 0.02f).size(box) else Modifier.size(box).padding(bottom = size * 0.1f))
+            // The viewer's picture stands just clear of the tile's lower edge.
+            (if (uncropped) Modifier.padding(bottom = size * 0.02f) else Modifier.align(Alignment.Center)).size(box)
                 .then(living).then(clip),
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = if (centred) Alignment.Center else Alignment.BottomCenter,
         ) {
             if (spriteId == null || id == null || url == null) { quiet(); return@Box }
             if (stage == STAGE_ANI && aniUrl != null) {
@@ -309,7 +309,7 @@ internal fun showCrystal(stage: Int, gen5Failed: Boolean, homeFailed: Boolean): 
  * opaque area and stood on the slot's ground line at [aniScale], so it matches the gen5 sprites around it.
  */
 @Composable
-private fun AniStill(url: String, box: Dp, centred: Float?, loading: @Composable () -> Unit, onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
+private fun AniStill(url: String, box: Dp, centred: Boolean, loading: @Composable () -> Unit, onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
     val context = LocalPlatformContext.current
     // The same AsyncImage path as the gen5 sprites (network, disk cache, saved files), at the original size; a software
     // bitmap, because the opaque area is read from its pixels.
@@ -321,7 +321,7 @@ private fun AniStill(url: String, box: Dp, centred: Float?, loading: @Composable
         still = withContext(Dispatchers.Default) { image.toBitmap().let { b -> b to (opaqueBounds(b) ?: Rect(0, 0, b.width, b.height)) } }
     }
     val density = LocalDensity.current
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize(), contentAlignment = if (centred) Alignment.Center else Alignment.BottomCenter) {
         val (bitmap, cut) = still ?: run {
             loading()
             // Laid out (invisibly) while it loads, so it is measured like any other slot picture.
@@ -343,8 +343,7 @@ private fun AniStill(url: String, box: Dp, centred: Float?, loading: @Composable
         }
         Image(
             painter, null,
-            Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true)
-                .graphicsLayer { translationY = centred?.let { (size.height / 2 - it).roundToInt().toFloat() } ?: 0f }
+            Modifier.wrapContentSize(if (centred) Alignment.Center else Alignment.BottomCenter, unbounded = true)
                 .size(with(density) { (cut.width() * scale).toDp() }, with(density) { (cut.height() * scale).toDp() }),
             contentScale = ContentScale.FillBounds,
         )
@@ -376,9 +375,6 @@ internal fun opaqueBounds(b: Bitmap): Rect? {
     return if (r < 0) null else Rect(l, t, r + 1, bt + 1)
 }
 
-/** The tile's coloured foot, which its face stops above. */
-private val FOOT = 3.dp
-
 /** Where the middle of each loaded picture's visible part is, by address: the files leave uneven margins around the Pokémon. */
 private val spriteMiddles = java.util.concurrent.ConcurrentHashMap<String, Offset>()
 
@@ -390,7 +386,7 @@ internal fun spriteMiddle(b: Bitmap): Offset =
 @Composable
 private fun SpriteLayers(
     model: String, modifier: Modifier, contentScale: ContentScale, filterQuality: FilterQuality, shadow: Color, dxPx: Float,
-    centred: Float?, // how far over the ground line the picture's middle goes, in px; null: it stands on the line, centred across only
+    centred: Boolean, // the visible part's middle goes to the middle of the tile's face; else it stands on the ground line, centred across only
     onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit, loadingContent: @Composable () -> Unit,
 ) {
     var loaded by remember(model) { mutableStateOf(false) }
@@ -398,26 +394,27 @@ private fun SpriteLayers(
     var picture by remember(model) { mutableStateOf<Painter?>(null) }
     var middle by remember(model) { mutableStateOf(spriteMiddles[model]) }
     fun moveX(w: Float) = middle?.let { ((0.5f - it.x) * w).roundToInt().toFloat() } ?: 0f
-    fun moveY(h: Float) = middle?.let { m -> centred?.let { ((1f - m.y) * h - it).roundToInt().toFloat() } } ?: 0f
+    fun moveY(h: Float) = if (centred) ((0.5f - (middle?.y ?: 0.5f)) * h).roundToInt().toFloat() else 0f
+    val align = if (centred) Alignment.Center else Alignment.BottomCenter
     val context = LocalPlatformContext.current
     // A software bitmap, because the middle is read from its pixels.
     val request = remember(model) { ImageRequest.Builder(context).data(model).allowHardware(false).build() }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize(), contentAlignment = align) {
         val shadowModifier = modifier.graphicsLayer { scaleY = 0.25f; translationX = dxPx + moveX(size.width); translationY = moveY(size.height); transformOrigin = TransformOrigin(0.5f, 1f) }
         val p = picture
         // A bitmap painter takes the tint per draw. Anything else (a drawable) would be re-tinted by both draws in turn, so it
         // keeps its own request as before.
         if (loaded && p is BitmapPainter) Image(
-            p, null, shadowModifier, alignment = Alignment.BottomCenter, contentScale = contentScale,
+            p, null, shadowModifier, alignment = align, contentScale = contentScale,
             colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
         ) else if (loaded) AsyncImage(
             model = request, contentDescription = null, modifier = shadowModifier,
-            contentScale = contentScale, alignment = Alignment.BottomCenter, filterQuality = filterQuality,
+            contentScale = contentScale, alignment = align, filterQuality = filterQuality,
             colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
         ) else if (!loaded) loadingContent()
         AsyncImage(
             model = request, contentDescription = null, modifier = modifier.graphicsLayer { translationX = moveX(size.width); translationY = moveY(size.height) }, contentScale = contentScale,
-            alignment = Alignment.BottomCenter, filterQuality = filterQuality,
+            alignment = align, filterQuality = filterQuality,
             onState = {
                 if (it is AsyncImagePainter.State.Success) {
                     if (middle == null) middle = spriteMiddle(it.result.image.toBitmap()).also { m -> spriteMiddles[model] = m }

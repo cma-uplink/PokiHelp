@@ -214,7 +214,7 @@ private fun PhoneHero(state: DetailUiState, actions: DetailActions, taps: HeroTa
                 HeroSprite(state, taps.onViewer)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } }
-                    LegalLine(state.species.isUpcoming, if (fit.numberInTitle) null else number, numberColor)
+                    LegalLine(state.species.isUpcoming, state.species.isBattleOnly, if (fit.numberInTitle) null else number, numberColor)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -237,7 +237,7 @@ private fun WideHero(state: DetailUiState, actions: DetailActions, taps: HeroTap
             NameAndNumber(state, dexNumber(state.species.num), MaterialTheme.pokiType.title, headerSoftInk(state))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 TypeChipFlow(gap = 8.dp, lineGap = 6.dp) { state.species.types.forEach { TypeChip(it) } }
-                LegalLine(state.species.isUpcoming, null, LocalContentColor.current)
+                LegalLine(state.species.isUpcoming, state.species.isBattleOnly, null, LocalContentColor.current)
             }
         }
         if (state.group.size > 1) FormControl(state, actions, Modifier.width(176.dp), labelShown = false) // so the types and "Champions legal" keep one line
@@ -282,13 +282,13 @@ private fun PageBackArrow(onBack: () -> Unit) {
 /** The number when the title has no room for it, then a mark and the words. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LegalLine(upcoming: Boolean, number: String?, numberColor: Color) =
+private fun LegalLine(upcoming: Boolean, battleOnly: Boolean, number: String?, numberColor: Color) =
     // A flow: in a narrow column (Tatsugiri at 360 dp x 1.3) the number takes its own line instead of squeezing the words letter by letter.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (number != null) Text(number, style = MaterialTheme.pokiType.body, color = numberColor)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PixelGlyph(if (upcoming) Glyphs.watch else Glyphs.check, tint = if (upcoming) MaterialTheme.pokiColors.warning else MaterialTheme.pokiColors.success)
-            Text(if (upcoming) "Upcoming" else "Champions legal", Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label)
+            Text(if (upcoming) "Upcoming" else if (battleOnly) "In battle only" else "Champions legal", Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label)
         }
     }
 

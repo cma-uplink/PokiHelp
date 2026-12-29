@@ -95,6 +95,8 @@ data class Species(
     val isUpcoming: Boolean get() = status == "upcoming"
     /** Forms that exist only mid-battle (Aegislash-Blade, Mimikyu-Busted...); Megas are excluded because they're chosen via a Mega Stone. */
     val isBattleOnly: Boolean get() = battleOnly != null && !isMega
+    /** The Pokémon a team holds for a form it only takes in battle (Aegislash for Aegislash-Blade); its own id for every other one. */
+    val outOfBattleId: String get() = if (isBattleOnly) baseSpecies else id
 }
 
 @Serializable

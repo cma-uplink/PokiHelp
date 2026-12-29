@@ -130,7 +130,7 @@ class UxTeamWaveTest {
             hardMoves(brain, slots, type).forEach { m ->
                 assertFalse(m.move.name, m.move.id in setOf("explosion", "selfdestruct", "mistyexplosion", "finalgambit", "steelbeam", "mindblown", "chloroblast"))
                 assertFalse("${m.form.name} against $type", m.form.id in hitters)
-                assertTrue(m.move.name, onItsStat(m.move, brain.member(slots[m.slot])!!.stats))
+                assertTrue(m.move.name, onItsStat(m.move, brain.member(slots[m.slot])!!.hitStats))
             }
         }
         assertEquals("one a member", moves.size, moves.map { it.slot }.distinct().size)

@@ -423,6 +423,10 @@ private fun physical(move: Move) = move.category == "Physical"
 internal fun statsOf(data: GameData, side: Side, species: Species) =
     statsAt50(species.baseStats, side.sp, side.nature, data.rules.maxSpPerStat)
 
+/** The form [species] attacks in: Aegislash turns into its Blade Forme before the hit (Stance Change); itself for every other one. */
+fun attackForm(data: GameData, species: Species): Species =
+    if (species.id == "aegislash") data.speciesById["aegislashblade"] ?: species else species
+
 /** The parts of a [Battler] both sides share: stats, item, ability, status, HP, weight. Levitate and Air Balloon act in the engine. */
 private fun battlerOf(data: GameData, side: Side, speed: Int? = null): Battler {
     val species = data.speciesById.getValue(side.speciesId)
@@ -449,7 +453,9 @@ fun attackerBattler(
     if (side.boost != 0 && move.id !in TARGET_ATTACK && (!side.atkOnly || offenseStat(move) == Stat.ATK)) boosts[offenseStat(move)] = side.boost
     // The tracker's drops already taken count like the defender's Intimidate, each through the attacker's ability.
     dropBoosts(data, side, if (opponentIntimidate) 1 else 0).forEach { (stat, n) -> boosts.merge(stat, n, Int::plus) }
+    val own = data.speciesById.getValue(side.speciesId)
     return battlerOf(data, side, speed).copy(
+        stats = statsOf(data, side, attackForm(data, own)),
         boosts = boosts.mapValues { it.value.coerceIn(-6, 6) }, abilityOn = side.abilityOn, alliesFainted = side.fainted,
         timesHit = side.timesHit, otherRaises = side.otherRaises, movesLast = movesLast,
     )
@@ -538,8 +544,8 @@ private val FIELD_NAMES = mapOf(
  * "Applied: Sun: Fire ×1.5, Tough Claws ×1.3, Life Orb ×1.3" from the effects that changed the result, by their names in the data.
  * [intimidate]: the defender's Intimidate entry, when it changed the rolls (see [intimidateEffect]).
  */
-fun appliedLine(data: GameData, damage: MoveDamage, intimidate: Effect? = null): String? {
-    val effects = listOfNotNull(intimidate) + damage.effects
+fun appliedLine(data: GameData, damage: MoveDamage, intimidate: Effect? = null, stance: Boolean = false): String? {
+    val effects = listOfNotNull(Effect("stancechange", "(Blade Forme stats)").takeIf { stance }, intimidate) + damage.effects
     val parts = effects.map { e ->
         FIELD_NAMES[e.id]?.let { return@map "$it: ${e.note}" }
         val name = data.abilitiesById[e.id]?.name ?: data.itemsById[e.id]?.name ?: data.movesById[e.id]?.name ?: e.id.replaceFirstChar { it.uppercase() }
@@ -730,7 +736,7 @@ fun buildState(
     return CalcUiState(
         inputs = inputs,
         attacker = SideView(
-            aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) },
+            aSpecies, statsOf(data, a, attackForm(data, aSpecies)), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) },
             calcMegaStones(data, aSpecies), stoneTypes(data, aSpecies), popularItems(data, format, aSpecies),
         ),
         defender = SideView(
@@ -763,7 +769,7 @@ fun buildState(
         ),
         hitsRandom = a.hits == null && result.counts.size > 1 && raw.id !in MULTI_ACCURACY,
         accuracyLine = accuracyLine(result, ko, sitrus),
-        applied = appliedLine(data, result, intimidated),
+        applied = appliedLine(data, result, intimidated, stance = attackForm(data, aSpecies) !== aSpecies),
         warning = (listOfNotNull(
             listOf(aAbility, dAbility).distinct().filter { it in data.notInChampionsAbilities }
                 .takeIf { it.isNotEmpty() }?.joinToString(" and ") { abilityById(data, it).name }?.let { "$it: not in Champions yet" },
