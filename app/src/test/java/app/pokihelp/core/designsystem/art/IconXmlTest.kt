@@ -40,13 +40,12 @@ class IconXmlTest {
         assertTrue(IconXml.header("x").contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
     }
 
-    /** The ball fills the 72dp a launcher shows and the digits, the part that must be read, lie inside the 66dp circle no mask cuts. */
-    @Test fun ballFillsTheIconAndDigitsStayInTheSafeCircle() {
+    /** The ball takes 48 of the 72dp a launcher shows, as the picture of H9b draws it: all of it lies inside the 66dp circle no mask cuts. */
+    @Test fun ballStandsInsideTheSafeCircle() {
         val dp = IconXml.ICON_DP / IconXml.ICON_VIEWPORT.toDouble()
-        assertEquals(72.0, DataOrbIcon.SIZE * dp, 0.01)
-        assertTrue(farthest { x, y -> IconXml.FG[y][x] != '.' } * dp <= 36.0)
-        val far = farthest(::digit) * dp
-        assertTrue("farthest digit corner is ${far}dp from the centre", far in 10.0..33.0)
+        assertEquals(48.0, DataOrbIcon.SIZE * dp, 0.01)
+        val far = farthest { x, y -> IconXml.FG[y][x] != '.' } * dp
+        assertTrue("farthest corner is ${far}dp from the centre", far in 20.0..33.0)
     }
 
     /** Never a Poke Ball: no seam runs far across the ball, none comes near its middle, and no colour is red. */
@@ -80,7 +79,7 @@ class IconXmlTest {
         assertTrue("android:fillColor=\"#1A1D40\"" in IconXml.background())
     }
 
-    /** The share cards' copy is the visible 72dp: the background at a corner, the light gold on the ball. */
+    /** The share cards' copy is the ball on its background: the background at a corner, the light gold on the ball. */
     @Test fun shareCardPictureIsTheVisibleIcon() {
         val px = DataOrbIcon.pixels
         assertEquals(DataOrbIcon.SIZE * DataOrbIcon.SIZE, px.size)
