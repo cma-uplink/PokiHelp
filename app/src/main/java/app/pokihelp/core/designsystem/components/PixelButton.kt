@@ -262,9 +262,10 @@ fun PixelIconButton(
     }
 }
 
-/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22; at most [ON_TILE] on an ink tile. */
+/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22, Share as image 12; at most [ON_TILE] on an ink tile. */
 private val BAR_GLYPHS: List<Triple<ImageVector, Glyph, Dp>> by lazy {
-    listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp))
+    listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp),
+        Triple(Glyphs.picture.icon, Glyphs.picture, 12.dp))
 }
 
 private val ON_TILE = 20.dp
