@@ -92,6 +92,13 @@ private const val POWER_HERB = "powerherb"
 internal fun misplacedMove(id: String, share: Double, rain: Boolean?, item: String?): Boolean =
     id in LOCK_MOVES && share < LOCK_SHARE || id == ELECTRO_SHOT && rain == false && item != POWER_HERB
 
+/** The kind of attack [item] raises while it locks its holder in: "Physical" for a Choice Band, "Special" for Choice Specs, else null. */
+private fun boostedKind(item: String?): String? = when (item) { "choiceband" -> "Physical"; "choicespecs" -> "Special"; else -> null }
+
+/** An attack of the kind [item] does not raise, on a set the item locks in: a Choice Band Shadow Ball. Moves that switch out are fine. */
+internal fun unboostedMove(m: Move, item: String?): Boolean =
+    boostedKind(item).let { it != null && m.category != "Status" && m.category != it && m.id !in PIVOT_MOVES }
+
 /** Whether a team of [members] brings rain; null while it has none and is not full, as a later pick may bring it. */
 internal fun rainOf(members: List<Member>): Boolean? = when {
     members.any { FIELD_SETTER_ABILITIES[it.ability] == FieldKind.RAIN || it.moveIds.any { m -> FIELD_SETTER_MOVES[m] == FieldKind.RAIN } } -> true
@@ -100,7 +107,7 @@ internal fun rainOf(members: List<Member>): Boolean? = when {
 }
 
 /**
- * [slot] with each [misplacedMove] replaced: by the most used move of the same type and category, else by the next most used one, else by
+ * [slot] with each [misplacedMove] and each move the app never suggests ([NEVER_SUGGESTED]) replaced, and each [unboostedMove] of a set that has two attacks its item does raise: by the most used move of the same type and category, else by the next most used one, else by
  * the strongest attack of that type and category it learns. Kept places and the user's own moves ([SetContext.ownMoves]) stay. A
  * replacement never makes the item senseless while another one doesn't.
  */
@@ -108,15 +115,21 @@ private fun repairedMoves(data: GameData, slot: TeamSlot, c: SetContext): TeamSl
     val shares = c.moves ?: return slot
     val learnset = slot.speciesId?.let(data.speciesById::get)?.learnset ?: return slot
     var out = slot
+    val raised = boostedKind(slot.item)
+    // With fewer than two attacks the item raises, the item is what does not fit.
+    val itemFits = raised != null && slot.moves.count { id -> id != null && data.movesById[id]?.let { it.category == raised && it.power > 0 } == true } >= 2
     for (p in slot.moves.indices) {
         val id = slot.moves[p] ?: continue
-        if (p in slot.keep || id in c.ownMoves || !misplacedMove(id, shares[id] ?: 0.0, c.rain, slot.item)) continue
         val old = data.movesById[id] ?: continue
+        val unboosted = itemFits && unboostedMove(old, slot.item)
+        if (p in slot.keep || id in c.ownMoves || !unboosted && id !in NEVER_SUGGESTED && !misplacedMove(id, shares[id] ?: 0.0, c.rain, slot.item)) continue
+        val covered = out.moves.mapNotNullTo(HashSet()) { m -> m?.let(data.movesById::get)?.takeIf { it.category == raised }?.type }
         fun with(m: Move) = out.copy(moves = out.moves.toMutableList().also { it[p] = m.id })
-        fun usable(m: Move) = m.id in learnset && m.id !in c.bannedMoves && m.id !in out.moves && !misplacedMove(m.id, shares[m.id] ?: 0.0, c.rain, slot.item)
-        fun alike(m: Move) = m.type == old.type && m.category == old.category
+        fun usable(m: Move) = m.id in learnset && m.id !in NEVER_SUGGESTED && m.id !in c.bannedMoves && m.id !in out.moves && !misplacedMove(m.id, shares[m.id] ?: 0.0, c.rain, slot.item) &&
+            (!unboosted || m.category == raised && m.power > 0 && m.id != FAKE_OUT)
+        fun alike(m: Move) = if (unboosted) m.type !in covered else m.type == old.type && m.category == old.category
         val used = shares.entries.sortedByDescending { it.value }.mapNotNull { data.movesById[it.key] }.filter(::usable)
-        val learned = learnset.mapNotNull(data.movesById::get).filter { usable(it) && alike(it) && it.power > 0 && it.id !in NEVER_SUGGESTED && it.id !in AWKWARD_MOVES }
+        val learned = learnset.mapNotNull(data.movesById::get).filter { usable(it) && alike(it) && it.power > 0 && it.id !in AWKWARD_MOVES }
             .sortedWith(compareBy({ -it.power * (it.accuracy ?: 100) }, { it.id }))
         val order = used.filter { alike(it) && (shares[it.id] ?: 0.0) >= RARE_SHARE } + used + learned
         val next = order.firstOrNull { m -> with(m).let { itemProblem(data, SetRead(data, it), it.item) == null } } ?: order.firstOrNull() ?: continue
@@ -125,8 +138,11 @@ private fun repairedMoves(data: GameData, slot: TeamSlot, c: SetContext): TeamSl
     return out
 }
 
-/** Why [item] makes no sense on the set, or null. */
-private fun itemProblem(data: GameData, r: SetRead, item: String?): String? {
+/** Moves that make use of an Iron Ball on a fast set: they throw it or hand it over. */
+private val BALL_MOVES = setOf("fling", "trick", "switcheroo")
+
+/** Why [item] makes no sense on the set, or null. With the team's [plan], an Iron Ball on a set built for Speed needs Trick Room. */
+private fun itemProblem(data: GameData, r: SetRead, item: String?, plan: SpeedPlan? = null): String? {
     if (item == null) return null
     val name = data.itemsById[item]?.name ?: item
     val physical = r.attacks.any { it.category == "Physical" }
@@ -136,6 +152,8 @@ private fun itemProblem(data: GameData, r: SetRead, item: String?): String? {
         item in setOf("choicespecs", "wiseglasses") && !special -> "$name with no special attack"
         item in setOf("choiceband", "muscleband") && !physical -> "$name with no physical attack"
         item in CHOICE_ITEMS && r.moves.any { it.id in NEVER_LOCKED } -> "$name locks it into ${r.moves.first { it.id in NEVER_LOCKED }.name}"
+        item == IRON_BALL && plan != null && plan != SpeedPlan.TRICK_ROOM && plan != SpeedPlan.DUAL && !r.trickRoom &&
+            (r.slot.sp.spe > 0 || r.slot.nature.plus == Stat.SPE) && r.moves.none { it.id in BALL_MOVES } -> "$name halves the Speed the set is built for"
         item in setOf("lifeorb", "expertbelt") && r.attacks.isEmpty() -> "$name with no attacks"
         else -> null
     }
@@ -175,7 +193,7 @@ fun setProblems(data: GameData, slot: TeamSlot, plan: SpeedPlan? = null, bulkRol
         val main = r.main
         // A set with no Stat Points at all is unfinished, not senseless.
         if (!bulkRole && noPower(r)) add("No Stat Points in ${statName(main!!)}, which its attacks use")
-        itemProblem(data, r, slot.item)?.let(::add)
+        itemProblem(data, r, slot.item, plan)?.let(::add)
         if (fastForNothing(r)) add("${slot.nature.displayName} raises Speed with no Speed Stat Points on a Trick Room set")
         if (fastBall(r, plan)) add("Speed raised beside an Iron Ball on a Trick Room team")
         if (slowInTailwind(r, plan)) add("${slot.nature.displayName} lowers Speed on a Tailwind attacker")
@@ -216,7 +234,7 @@ fun repairSet(data: GameData, proposed: TeamSlot, context: SetContext = SetConte
     val r = SetRead(data, slot)
     val sp = repairedSp(r, data.rules.maxSpPerStat, context.bulkRole, fastBall(r, context.plan))
     val fixed = slot.copy(sp = sp, nature = repairedNature(r, sp, context.plan, context.bulkRole))
-    if (context.keepItem || itemProblem(data, r, slot.item) == null) return fixed
+    if (context.keepItem || itemProblem(data, r, slot.item, context.plan) == null) return fixed
     return fixed.copy(item = repairedItem(data, r, context))
 }
 
@@ -275,7 +293,7 @@ private fun repairedItem(data: GameData, r: SetRead, c: SetContext): String? {
     val stones = data.species.mapNotNullTo(HashSet()) { it.megaItem }
     val mirror = mapOf("choicespecs" to "choiceband", "choiceband" to "choicespecs", "wiseglasses" to "muscleband", "muscleband" to "wiseglasses")[r.slot.item]
     return (listOfNotNull(mirror) + c.usual + PLAIN_ITEMS).firstOrNull {
-        it !in c.taken && it !in stones && it != r.slot.item && it in data.itemsById && it !in data.notInChampionsItems && itemProblem(data, r, it) == null
+        it !in c.taken && it !in stones && it != r.slot.item && it in data.itemsById && it !in data.notInChampionsItems && itemProblem(data, r, it, c.plan) == null
     }
 }
 

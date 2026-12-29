@@ -17,7 +17,7 @@ class SetBuilderPiecesTest {
         val lines = placed(PAGE)
         val pieces = listOf(
             "slotLook(", "megaAbilityLabel(", "onShiny(", "LocalSlotShiny provides", "LocalSlotShiny.current(", // Mega and shiny
-            "onKeep(", "SetMoveRows(", "stoneNote", "itemsForSlot(", "WhichMegaDialog(", "ReplaceMoveDialog(", "SlotTipsBody(", "SetCheckBody(", "MakeSpreadPart(", // locks, stones, 2+ Megas, tips, check, spread
+            "onKeep(", "SetMoveRows(", "stoneNote", "itemsForSlot(", "WhichMegaDialog(", "ReplaceMoveDialog(", "SlotTipsBody(", "SetCheckBody(", "MakeSpreadPart(", "TuneSetSheet(", // locks, stones, 2+ Megas, tips, check, spread, the one way to tune
         )
         assertEquals(emptyList<String>(), pieces.filter { p -> lines.none { p in it } })
         assertTrue("sources.LoadSets(slot, data)" in File("$PAGE/PokemonSheet.kt").readText()) // the on-open fetch stays in the editor

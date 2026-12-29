@@ -38,7 +38,19 @@ data class TeamSlot(
     val moves: List<String?> = List(MOVES_PER_SLOT) { null },
     val shiny: Boolean = false,
     val keep: Set<Int> = emptySet(),
+    val locks: SlotLocks = SlotLocks.NONE,
 )
+
+/**
+ * What else of a member is locked beside [TeamSlot.keep]: the builder never changes it. Any lock here, and any kept move, also keeps the
+ * Pokémon; [pokemon] keeps it with its Mega Stone while the rest of its set may be tuned.
+ */
+@Serializable
+data class SlotLocks(
+    val pokemon: Boolean = false, val item: Boolean = false, val ability: Boolean = false, val nature: Boolean = false, val points: Boolean = false,
+) {
+    companion object { val NONE = SlotLocks() }
+}
 
 /** [note] and [folder] have defaults so teams saved before they existed still load. A null [folder] is "No folder". */
 @Serializable
@@ -48,6 +60,8 @@ data class Team(
     val slots: List<TeamSlot> = List(TEAM_SIZE) { TeamSlot() },
     val note: String = "",
     val folder: String? = null,
+    /** The main Pokémon the team is built around (its team species); null: the Mega. Ignored once it is off the team. */
+    val main: String? = null,
 )
 
 val Context.teamsDataStore: DataStore<Prefs> by preferencesDataStore(name = "teams")

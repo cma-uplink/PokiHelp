@@ -69,7 +69,7 @@ import kotlinx.coroutines.launch
 private data class TourFlag(val seen: Boolean?)
 
 /**
- * The first-run tour over the app: three short cards (Best 6, Check gaps, Calc), once, after the first-run screens. Skip, Done and
+ * The first-run tour over the app: three short cards (Build a team, Improve this team, Calc), once, after the first-run screens. Skip, Done and
  * system back all close it for good; Settings › Show tour again brings it back. Nothing shows while the flag loads. Each card points at
  * its real button or tab. [onSpot] opens the page that has it, and is called with null when the tour closes.
  */

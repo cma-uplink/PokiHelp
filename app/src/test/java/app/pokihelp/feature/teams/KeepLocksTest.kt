@@ -21,7 +21,6 @@ import app.pokihelp.feature.teams.brainui.STALE_FIX
 import app.pokihelp.feature.teams.brainui.applyFix
 import app.pokihelp.feature.teams.brainui.moveTarget
 import app.pokihelp.feature.teams.page.AnalysisRunner
-import app.pokihelp.feature.teams.weakness.applyFix as applyWeaknessFix
 import app.pokihelp.releaseMain
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -34,7 +33,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -108,10 +106,8 @@ class KeepLocksTest {
         val fix = Fix.AddMove(0, "stoneedge", 2, Reason("fix", "Garchomp learns Stone Edge"))
         assertNull(moveTarget(kept, "stoneedge", 2))
         assertEquals(STALE_FIX, applyFix(fix, slots, data, object : TeamEditorActions {}))
-        assertNull(applyWeaknessFix(data, Team("a", "A", slots), fix))
         // Control: an unkept place still takes it.
         assertEquals(1, moveTarget(kept, "stoneedge", 1))
-        assertNotNull(applyWeaknessFix(data, Team("a", "A", slots), fix.copy(replaceIndex = 1)))
     }
 
     @Test fun useAllGetsTheSlotsLocks() = assertTrue(Regex("""useAll\([^\n]*keep\s*=\s*slot\.keep""").containsMatchIn(File("src/main/java/app/pokihelp/feature/teams/brainui/SlotTipRows.kt").readText()))

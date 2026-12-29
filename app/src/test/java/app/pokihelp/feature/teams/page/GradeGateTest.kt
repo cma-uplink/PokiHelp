@@ -21,8 +21,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /**
- * One grade everywhere: an 86-point team whose Top teams part is 0.80 (below [S_META_PROOF]) is A in the Summary, in the Fit preview
- * and in Check gaps. No screen derives a grade from the total alone, so none can show "S" while the Summary shows A.
+ * One grade everywhere: an 86-point team whose Top teams part is 0.80 (below [S_META_PROOF]) is A in the Summary and in every
+ * engine that shows a grade. No screen derives a grade from the total alone, so none can show "S" while the Summary shows A.
  */
 class GradeGateTest {
     private val real: TeamBrain = BrainFixtures.brain()
@@ -49,6 +49,8 @@ class GradeGateTest {
         assertEquals(Grade.S, gradeOf(86.0, 6, S_META_PROOF))
         assertEquals(Grade.S, gradeOf(86.0, 6, null as Double?))
         assertEquals(null, gradeOf(86.0, 5, 0.80))
+        assertEquals("the grade fits the number on the screen", Grade.A, gradeOf(74.6, 6, null as Double?))
+        assertEquals(Grade.B, gradeOf(74.4, 6, null as Double?))
     }
 
     @Test fun summaryFitPreviewAndGapsAllShowA() {

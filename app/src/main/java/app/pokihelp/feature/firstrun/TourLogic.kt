@@ -20,15 +20,15 @@ fun shouldShowTour(firstRunDone: Boolean, tourSeen: Boolean?, upgrade: Boolean):
  */
 data class TourCard(val title: String, val body: String, val icon: IconMeaning, val spot: TourSpot, val instead: TourSpot? = null)
 
-/** The three cards, in order: Best 6, Check gaps, Calc. */
+/** The three cards, in order: Build a team, Improve this team, Calc. */
 val TOUR_CARDS = listOf(
     TourCard(
-        "Best 6", "Builds the strongest team from the Pokémon you have, or from all Pokémon, and says why.",
+        "Build a team", "Builds a team around a Pokémon you like, or a strong one from scratch, and says why.",
         IconMeaning.BestSix, TourSpot.BestSix, instead = TourSpot.AllTools, // only the first-team card has the button
     ),
     TourCard(
-        "Check gaps", "Lists the weak spots of your team, with the best fix for each.",
-        IconMeaning.Teams, TourSpot.CheckGaps, instead = TourSpot.Teams,
+        "Improve this team", "Finds the best changes for your team. You see what each one does and pick.",
+        IconMeaning.Teams, TourSpot.Improve, instead = TourSpot.Teams,
     ),
     TourCard(
         "Calc", "Shows how much one hit does, with real stats, items, abilities and the field.",

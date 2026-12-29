@@ -16,7 +16,7 @@ import java.util.regex.Pattern
 
 /**
  * Walks the paths a player uses most: start, Home, Dex (scroll), a Pokémon page (each tab), Calc, Teams, then the team tools:
- * Best 6 (build and save), every tab of the saved team, Check gaps, a member's Fit team and Choose Pokémon. Run it with
+ * Build a team (a strong one, saved), every tab of the saved team, Improve this team, a member's Tune this set and Choose Pokémon. Run it with
  * `./gradlew :app:generateReleaseBaselineProfile` on an API 28+ device (see README.md). Most missing controls
  * are skipped; the way to a saved team is not, or the profile would leave out the page used most without anyone noticing.
  */
@@ -48,29 +48,33 @@ class BaselineProfileGenerator {
         device.tapTab("Home")
     }
 
-    /** Best 6 builds and saves a team (the brain's heaviest path), then the team page's tabs, Check gaps, Fit team and the picker. */
+    /** The builder finds a strong team and saves it (the brain's heaviest path), then the team page's tabs, Improve this team, Tune this set and the picker. */
     private fun UiDevice.teamTools() {
-        check(tap(By.desc("Build the best 6"))) { "No Best 6 button on Teams: the walk no longer fits the app" }
+        check(tap(By.desc("Build a team"))) { "No Build a team button on Teams: the walk no longer fits the app" }
         waitForIdle()
-        tap(By.text("Build team"))
-        // The result stays between visits: one saved on an earlier round only opens.
-        check(waitFor(By.desc(Pattern.compile("Save as new team|Open the saved team")), 180_000) != null) { "Best 6 gave no team to save" }
-        tap(By.desc("Save as new team"), 1_000)
+        check(tap(By.text(Pattern.compile("Build me a strong team|Strong team")))) { "The builder has no strong team to offer" }
+        // Saving opens the team at once.
+        check(tap(By.text(Pattern.compile("Save( team)?")), 180_000)) { "The builder gave no team to save" }
         waitForIdle()
-        check(tap(By.desc("Open the saved team"), 5_000)) { "The saved team can't be opened" }
+        check(waitFor(By.text("Threats"), 5_000) != null) { "The saved team can't be opened" }
         waitForIdle()
         listOf("Defense", "Offense", "Threats", "Speed", "Damage", "Summary").forEach { tab ->
             tap(By.text(tab))
             waitForIdle()
         }
-        if (tap(By.text("Check gaps"))) {
-            wait(Until.findObject(By.text("Apply")), 15_000)
+        if (tap(By.text("Improve this team"))) {
+            waitForIdle()
+            if (tap(By.text("Start"))) wait(Until.findObject(By.text("Apply")), 30_000)
             pressBack()
             waitForIdle()
         }
         if (tap(By.descStartsWith("Slot 1"))) {
             waitForIdle()
-            if (tap(By.text("Fit team"))) wait(Until.findObject(By.text("Fit team")), 10_000)
+            if (tap(By.text("Tune this set"))) {
+                waitForIdle()
+                pressBack()
+                waitForIdle()
+            }
             if (tap(By.text("Change"))) {
                 waitForIdle()
                 scrollList()

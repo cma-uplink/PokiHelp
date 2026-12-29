@@ -91,6 +91,12 @@ class LossSearch(private val brain: DefaultTeamBrain, slots: List<TeamSlot>, pri
         Trouble(mine, all.filter { read.lost(it) > read.won(it) || read.won(it) == 0 }.sortedWith(compareBy({ read.won(it) - read.lost(it) }, { it.rank })))
     }
 
+    /** The foes as they were seen: only the ones brought, where the log knows them. */
+    fun seen(): List<TeamSlot> {
+        val theirs = (match.oppBrought + match.oppLeads).toSet()
+        return foes.filter { theirs.isEmpty() || it.speciesId in theirs }.ifEmpty { foes }
+    }
+
     /** What [run] says of the loss before it looks for a fix: the worst foe, without one. Null where [run] is null. */
     fun worst(): LossReport? = trouble?.let { t -> t.foes.firstOrNull().let { w -> LossReport(w?.foe, w?.let(t::lost) ?: 0, t.mine.size, null) } }
 

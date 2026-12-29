@@ -234,7 +234,7 @@ private fun LazyListScope.doNext(
         when (val t = page.teams) {
             HomeTeams.Error -> TeamsErrorCard(onRetryTeams, h)
             is HomeTeams.Loaded ->
-                if (t.teams.isEmpty()) FirstTeamCard(onNewTeam, onPaste, { onOpen(Routes.bestSix()) }, enabled = !writing, modifier = h)
+                if (t.teams.isEmpty()) FirstTeamCard(onNewTeam, onPaste, { onOpen(Routes.build()) }, enabled = !writing, modifier = h)
                 else TeamPager(t.teams, page.glances, data, onOpen, pad, mascot)
         }
     }

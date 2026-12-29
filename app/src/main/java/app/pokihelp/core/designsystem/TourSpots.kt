@@ -13,7 +13,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 
 /** What a first-run tour card points at (wave 3 item 15): the button or tab it is about. */
-enum class TourSpot { BestSix, AllTools, CheckGaps, Teams, Calc }
+enum class TourSpot { BestSix, AllTools, Improve, Teams, Calc }
 
 /**
  * Where each [TourSpot] is on screen right now, in root coordinates, so the tour can cut it out of its scrim and put its card

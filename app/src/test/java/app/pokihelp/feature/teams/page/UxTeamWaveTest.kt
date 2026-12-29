@@ -7,20 +7,12 @@ import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.statusName
 import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.Change
-import app.pokihelp.core.domain.brain.ChangeKind
-import app.pokihelp.core.domain.brain.FixKind
-import app.pokihelp.core.domain.brain.GapFix
-import app.pokihelp.core.domain.brain.GapReport
-import app.pokihelp.core.domain.brain.GapStage
-import app.pokihelp.core.domain.brain.Grade
 import app.pokihelp.core.domain.brain.SetFlag
 import app.pokihelp.core.domain.brain.SetFlagKind
-import app.pokihelp.core.domain.brain.TeamGap
 import app.pokihelp.feature.teams.ThreatLevel
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,21 +33,6 @@ class UxTeamWaveTest {
         val part = defensePart(pageInput())
         val h = defenseHeadline(part)
         assertEquals(defenseWord(part.open.size), h.word)
-    }
-
-    // B19: gold only while something found raises the score, and then on Improve team alone.
-    @Test fun improveTeamIsGoldOnlyWhenTheScoreCanRise() {
-        fun fix(gain: Double) = GapFix(FixKind.MOVE, "x", "y", gain, Change(0, ChangeKind.SET, "Garchomp", "a", "b", "c") { it })
-        fun found(vararg gains: Double) = GapsUi.Done(GapReport(70.0, listOf(TeamGap("k", "t", 1.0, gains.map(::fix)))), running = false)
-        fun check(gain: Double?) = TeamCheck(SetFlag(0, SetFlagKind.RARE_MOVE, "x", null, null, null, emptyList()), "", null, gain)
-        assertFalse(scoreCanRise(GapsUi.Working, emptyList()))
-        assertFalse(scoreCanRise(found(), listOf(check(null), check(-1.0))))
-        assertTrue(scoreCanRise(found(0.0, 0.4), emptyList()))
-        assertTrue(scoreCanRise(GapsUi.Idle, listOf(check(1.1))))
-        val blocks = source("SummaryBlocks.kt")
-        assertEquals("one gold button", 1, Regex("PixelButtonStyle\\.Primary").findAll(blocks).count())
-        assertTrue(blocks.contains("button(IMPROVE_TITLE, IMPROVE_TITLE, onImprove, gold && onImprove != null, m)"))
-        assertFalse(source("SummaryTab.kt").contains("PixelButtonStyle.Primary"))
     }
 
     // A4 + A5: the jobs in two columns, what nobody needs in one line.
@@ -192,44 +169,8 @@ class UxTeamWaveTest {
         val page = source("TeamPage.kt")
         assertTrue(page.contains("if (!empty) TeamTabs(tab, onTab, wide)"))
         assertEquals(1, Regex("PixelButtonStyle\\.Primary").findAll(page.substringAfter("private fun EmptyTeam(").substringBefore("\n}\n")).count())
-        listOf(EMPTY_TEAM_TITLE, EMPTY_TEAM_ADD, EMPTY_TEAM_AROUND, EMPTY_TEAM_BEST_SIX).forEach { assertTrue(it, it.isNotBlank()) }
+        listOf(EMPTY_TEAM_TITLE, EMPTY_TEAM_ADD, BUILD_TEAM).forEach { assertTrue(it, it.isNotBlank()) }
         assertEquals("Start your team", EMPTY_TEAM_TITLE)
-        assertTrue(page.contains("Routes.bestSix(id)") && page.contains("Routes.bestSix()"))
-    }
-
-    private fun fix(line: String, gain: Double, why: String = "", kind: FixKind = FixKind.SWAP, grade: Grade? = null) =
-        GapFix(kind, line, why, gain, Change(0, ChangeKind.SWAP, "A", "A", "B", why) { it }, grade = grade)
-
-    // B30 + A8: Check gaps.
-    @Test fun checkGapsSortsByGainAndNamesTheBestFix() {
-        val tinkaton = fix("Baxcalibur → Tinkaton", 13.2, "Adds Fake Out")
-        val raichu = fix("Baxcalibur → Raichu", 10.5)
-        val mime = fix("Salamence → Mr. Mime", 3.7, "Dragon: 3\u00A0weak now (was 4)")
-        val ice = fix("Regidrago → Raichu", 15.0)
-        val report = GapReport(
-            88.0,
-            listOf(
-                TeamGap("fakeout", "No Fake Out", 5.0, listOf(raichu, tinkaton)),
-                TeamGap("weak:Dragon", "Weak to Dragon: 4 of 6", 4.0, listOf(mime)),
-                TeamGap("weak:Ice", "Weak to Ice: 3 of 6", 3.0, listOf(ice)),
-                TeamGap("weak:Fairy", "Weak to Fairy: 4 of 6", 2.0, emptyList(), GapStage.DONE, "Baxcalibur → Tinkaton above also helps here.", tinkaton.line),
-                TeamGap("threat:raichu", "One answer to Raichu", 1.5, emptyList(), GapStage.DONE, "x", tinkaton.line),
-                TeamGap("redirect", "No redirection", 1.0, emptyList(), GapStage.SWAPS),
-            ),
-        )
-        val shown = shownGaps(report)
-        // Folded: the gaps whose only answer is a fix above. The rest: best fix first, unsearched last.
-        assertEquals(listOf("weak:Ice", "fakeout", "weak:Dragon", "redirect"), shown.map { it.key })
-        assertEquals(listOf(tinkaton, raichu), shown[1].fixes) // best first within a gap
-        assertEquals(listOf("Open to Fairy", "One answer to Raichu"), alsoFixes(tinkaton, report, report.gaps[0]))
-        assertEquals("Also fixes: Open to Fairy, One answer to Raichu", alsoFixesLine(alsoFixes(tinkaton, report, report.gaps[0])))
-        assertNull(alsoFixesLine(alsoFixes(raichu, report, report.gaps[0])))
-        assertNull(shownWhy(tinkaton)) // only restates the gap's title
-        assertEquals("Dragon: 3\u00A0weak now (was 4)", shownWhy(mime))
-        // One gold at a time: only the open row has one, its Apply.
-        val gaps = source("GapsSheet.kt")
-        assertEquals(1, Regex("EngineApply\\(").findAll(gaps).count())
-        assertFalse(gaps.contains("PixelButton("))
     }
 
     @Test fun theCompactStripCarriesUndo() {

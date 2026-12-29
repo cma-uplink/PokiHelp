@@ -61,7 +61,7 @@ class ShellScreenshotTest(look: Look) : ScreenshotTest(look) {
         TourOverlay(TourSpots.boundsOf(TOUR_CARDS[index].spot), {}, {}) { TourCardContent(index, {}, {}) }
     }
 
-    @Test fun tourPointsAtBestSix() = snap("tour_best6") { HomeWithTour(0) }
+    @Test fun tourPointsAtBuildATeam() = snap("tour_build") { HomeWithTour(0) }
 
     @Test fun tourPointsAtTheCalcTab() = snap("tour_calc") { HomeWithTour(2) }
 

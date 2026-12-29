@@ -29,8 +29,6 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.core.domain.brain.Change
-import app.pokihelp.core.domain.brain.ChangeKind
 import app.pokihelp.core.domain.brain.Invite
 import app.pokihelp.core.domain.brain.Invites
 import app.pokihelp.core.domain.brain.OrderFix
@@ -51,7 +49,6 @@ import app.pokihelp.feature.teams.page.LearnState
 import app.pokihelp.feature.teams.page.MetaShiftBlock
 import app.pokihelp.feature.teams.page.PlanExtras
 import app.pokihelp.feature.teams.page.SheetField
-import app.pokihelp.feature.teams.page.ShiftShown
 import app.pokihelp.feature.teams.page.StatusRow
 import app.pokihelp.feature.teams.page.SummarySkeleton
 import app.pokihelp.feature.teams.page.SwitchInsBlock
@@ -155,10 +152,10 @@ class TeamSummaryBoardsTest(look: String) : BoardTest(look) {
         }
     }
     @Test @Board("T3g-summary-checks-open") fun checksOpen() = board {
-        val shift = ShiftShown(ShiftNote(-1.8, "2026-12-20", "Mega Floette is used more now", "floettemega", "Mega Floette"), Change(1, ChangeKind.SET, "Archaludon", "Protect", "Flash Cannon", "beats Mega Floette", 1.1) { it }, false)
+        val shift = ShiftNote(-1.8, "2026-12-20", "Mega Floette is used more now", "floettemega", "Mega Floette")
         fun check(slot: Int, text: String, from: String, to: String, gain: Double) = TeamCheck(SetFlag(slot, SetFlagKind.RARE_MOVE, text, f.rain[slot], "$from → $to", null, emptyList()), from, to, gain)
         Part {
-            MetaShiftBlock(shift, "", startOpen = true) {}
+            MetaShiftBlock(shift, "", startOpen = true, onFix = {})
             PixelDivider()
             ChecksBlock(listOf(check(1, "nothing hits Fairy", "Protect", "Flash Cannon", 1.1), check(3, "two Ground moves", "Stomping Tantrum", "Poison Jab", 0.6)), f.rain, f.data, startOpen = true) {}
             PixelDivider()

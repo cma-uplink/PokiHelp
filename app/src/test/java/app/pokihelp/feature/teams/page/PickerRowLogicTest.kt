@@ -63,6 +63,6 @@ class PickerRowLogicTest {
     @Test fun theSlotMenuKeepsItsOrder() {
         val builds = listOf(SheetAction("Save as my build", Glyphs.folder.icon) {}, SheetAction("Use my build", Glyphs.folder.icon) {})
         assertEquals(listOf("Save as my build", "Use my build", "Optimize SP", "Vs the meta", "Don’t suggest", "Remove"), slotMenu("t", 0, {}, {}, builds, {}).map { it.label.replace('\'', '’') })
-        assertEquals(listOf("Optimize SP", "Vs the meta", "Fit team", "Reset to most used", "Remove"), slotMenu("t", 0, {}, {}, fitTeam = {}, reset = {}).map { it.label })
+        assertEquals(listOf(MAIN_ON, "Optimize SP", "Vs the meta", "Remove"), slotMenu("t", 0, {}, {}, onMain = {}).map { it.label })
     }
 }

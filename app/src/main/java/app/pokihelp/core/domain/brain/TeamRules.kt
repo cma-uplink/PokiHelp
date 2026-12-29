@@ -17,6 +17,9 @@ private const val MAX_SUPPORT = 2
 /** [limitedJobs]' Tailwind bit: [BestSix] lets a second setter in at a cost ([ruleCost]), for a small collection with little else. */
 internal const val TAILWIND_JOB = 1 shl 5
 
+/** [limitedJobs]' Fake Out bit: a Perish Song team wants two. */
+internal const val FAKE_OUT_JOB = 1
+
 private val CROWDED_JOBS = listOf(
     CrowdedJob(1, "Second Fake Out user") { Role.FAKE_OUT in it.roles },
     CrowdedJob(1, "Second redirector") { Role.REDIRECTION in it.roles },

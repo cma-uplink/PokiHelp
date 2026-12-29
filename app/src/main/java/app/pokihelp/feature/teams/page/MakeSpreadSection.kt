@@ -45,7 +45,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TEAM_FOE_COUNT_DEFAULT
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.Glyphs
@@ -60,8 +59,6 @@ import app.pokihelp.core.designsystem.components.PixelButtonSize
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCheckbox
 import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.PixelFilterChip
-import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.components.SelectRow
@@ -85,7 +82,6 @@ import app.pokihelp.core.domain.brain.threat
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.core.domain.brain.tradeHit
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.core.domain.pro.prep.RoleChoice
 import app.pokihelp.feature.calc.BadgeLine
 import app.pokihelp.feature.calc.SmallSwitch
 import app.pokihelp.feature.calc.tradeQuestion
@@ -98,7 +94,6 @@ import kotlinx.coroutines.withContext
 
 /** The one action of a made spread. */
 internal const val APPLY_SPREAD = "Apply spread"
-internal const val OPTIMIZE_BY_ROLE = "Or optimize by role"
 internal const val PICK_A_GOAL = "Pick a goal first"
 internal const val ADD_AS_GOAL = "Add as goal"
 internal const val SPREAD_FAILED = "No spread could be worked out for these goals. Change or remove one."
@@ -116,16 +111,13 @@ internal data class SpreadStart(val goals: List<SpreadGoal> = emptyList(), val a
 /** The goals and foes of one slot, read once per team, slot and Top N. */
 internal class SpreadChoices(val options: List<GoalOption>, val foes: List<SpreadFoe>)
 
-/** The three roles offered in place, with the words the calculator uses. */
-private val ROLE_CHIPS = listOf("Attack" to RoleChoice.OFFENSE, "Balanced" to RoleChoice.BALANCED, "Bulk" to RoleChoice.DEFENSIVE)
-
 /**
- * "Make spread" under its foldable row (T19): the goal rows, the result counted at once, and the way into Optimize by role. [onApply] gets the
- * new Stat Points, [onRole] the whole set Optimize made for this Pokémon; both are one Undo step. The goals survive a rotation.
+ * The exact goals (T19): the goal rows and the result counted at once. [onApply] gets the new Stat Points, one Undo step. The goals survive a
+ * rotation.
  */
 @Composable
 internal fun MakeSpreadPart(
-    brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, index: Int, onRole: (TeamSlot) -> Unit, onApply: (Stats) -> Unit, start: SpreadStart = SpreadStart(),
+    brain: TeamBrain?, data: GameData, slots: List<TeamSlot>, index: Int, onApply: (Stats) -> Unit, start: SpreadStart = SpreadStart(),
 ) {
     val b = brain as? DefaultTeamBrain
     if (b == null) {
@@ -149,8 +141,6 @@ internal fun MakeSpreadPart(
     }
     val now = counted?.first == asked
     MakeSpreadBody(b, slots, index, choices, goals, { goals = it }, counted?.second.takeIf { goals.isNotEmpty() }, onApply, start, counting = !now, failed = now && counted?.second == null)
-    PixelDivider()
-    RolePart(b, slots, index, count, onCount, onRole, container?.let { c -> { optimizeThreats(c, b.doubles, b.data, count) } } ?: { emptyList() })
     var more by rememberSaveable(index) { mutableStateOf(false) }
     PixelDivider()
     LeadRow(MORE_GOALS, { more = !more }, open = more)
@@ -425,45 +415,6 @@ internal fun ColumnScope.GoalListBody(row: GoalRow, choices: SpreadChoices?, goa
 
 /** How strong a row that can't be picked now still shows. */
 internal const val DIMMED = 0.5f
-
-/**
- * "Or optimize by role": Attack, Balanced and Bulk in place, one tap runs Optimize vs meta for this Pokémon and shows its preview; "More"
- * opens the whole setup (every role, Keep my moves, Top N).
- */
-@Composable
-private fun RolePart(b: DefaultTeamBrain, slots: List<TeamSlot>, index: Int, count: Int, onCount: (Int) -> Unit, onRole: (TeamSlot) -> Unit, foes: () -> List<ThreatSet>) {
-    val run = rememberTeamOptimizeRun()
-    var open by rememberSaveable(index) { mutableStateOf(false) }
-    val start: (Map<Int, RoleChoice>, Set<Int>) -> Unit = { chosen, keep ->
-        val threats = foes()
-        if (threats.isEmpty()) { run.setup = false; run.message = "No usage data yet: the top foes are needed" } else run.start(b.data, slots, chosen, threats, b.doubles, keep, b)
-    }
-    LeadRow(OPTIMIZE_BY_ROLE, { open = !open }, open = open)
-    if (open) Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ROLE_CHIPS.forEach { (label, role) ->
-                PixelFilterChip(label, false, { start(mapOf(index to role), emptySet()) }, enabled = !run.running, role = Role.Button, spoken = "Optimize for $label", maxLines = 1)
-            }
-            PixelFilterChip("More", false, { run.setup = true }, enabled = !run.running, opensList = true, role = Role.Button, spoken = "More roles and settings", maxLines = 1)
-        }
-        run.progress?.let { (who, f) ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Optimizing $who", Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextLink("Stop", run::stop, spoken = "Stop optimizing")
-            }
-            PixelProgressBar(f)
-        }
-        run.message?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-    if (run.setup) OptimizeSetupDialog(b.data, slots, count, onCount, { run.setup = false }, only = index, onPreview = start)
-    run.preview?.let { p ->
-        OptimizePreviewSheet(p, b.data, { chosen ->
-            run.preview = null
-            if (slots == p.original && index in chosen) onRole(p.team(chosen)[index])
-            else if (slots != p.original) run.message = "The team changed meanwhile: run it again"
-        }, { run.preview = null }, scoreOf = { t -> b.score(t).total })
-    }
-}
 
 /** Where the goals come from: "Goals vs the top 20 of Battle data · updated 22 Dec 2026 …". */
 internal fun makeSpreadSource(b: TeamBrain, top: Int = TEAM_FOE_COUNT_DEFAULT): String = "Goals vs the top $top of ${b.context.threatSource().line}"

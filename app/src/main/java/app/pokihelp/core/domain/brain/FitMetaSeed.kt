@@ -15,7 +15,7 @@ import app.pokihelp.feature.teams.battleSpecies
 
 /**
  * The brain's own top N as the optimizer's foes: the same sets the team score duels (live first, Smogon fallback, as the brain read
- * them). Used when the caller has no list of its own (the Calc and team Optimize read [app.pokihelp.feature.teams.page.optimizeThreats]).
+ * them). Used when the caller has no list of its own (the Calc has its own).
  */
 internal fun brainMetaThreats(b: DefaultTeamBrain): List<ThreatSet> =
     b.allThreats.take(b.context.topN).mapIndexed { i, s ->
@@ -52,7 +52,9 @@ fun fitMetaSeeds(brain: TeamBrain, team: List<TeamSlot>, index: Int, threats: Li
     val keep = keptMoves(b.data, ids, b.doubles) + slot.keep.mapNotNull { slot.moves.getOrNull(it) }
     val setup = metaSetupFor(b.data, team, index, plan, b.doubles, chooseMoves = true, usage = b.builds.usageOf(slot), bans = b.bans)?.copy(keep = keep) ?: return emptyList()
     val key = SeedKey(setup, foes.map { it.slot }, roles)
-    synchronized(seedCache) { seedCache[key] }?.let { return it }
+    // The cached sets may have been made for another team's copy of this Pokémon: what is the player's own (locks, shiny) is this slot's.
+    fun own(sets: List<TeamSlot>) = sets.map { it.copy(shiny = slot.shiny, keep = slot.keep, locks = slot.locks) }
+    synchronized(seedCache) { seedCache[key] }?.let { return own(it) }
     val r = optimizeVsMeta(b.data, setup, foes, roles, checkCancel) ?: return emptyList()
     val out = roles.mapNotNull { r.plans[it] }.map { applyPlan(slot, it) }.distinct()
     synchronized(seedCache) { seedCache[key] = out }

@@ -1,5 +1,6 @@
 package app.pokihelp
 
+import app.pokihelp.feature.builder.BuildSearch
 import app.pokihelp.feature.ranked.linkVersions
 import android.util.Log
 import app.pokihelp.core.data.update.DownloadNotice
@@ -21,15 +22,8 @@ import app.pokihelp.core.data.meta.refreshOnForeground
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
+import app.pokihelp.core.domain.builder.BuilderHub
 import app.pokihelp.core.domain.brain.UsageInputs
-import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.teams.brainui.BestSixSearch
-import app.pokihelp.feature.teams.brainui.BestSixSession
-import app.pokihelp.feature.teams.brainui.GuidedDrafts
-import app.pokihelp.feature.teams.brainui.decodeDraft
-import app.pokihelp.feature.teams.brainui.encodeDraft
-import app.pokihelp.feature.teams.brainui.teamSpeciesOf
-import app.pokihelp.feature.teams.brainui.topUsageIds
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.feature.tracker.TrackerStore
@@ -68,7 +62,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -177,12 +170,15 @@ class AppContainer(context: Context) {
     val teamSaver = TeamSaver(teams, appScope)
     /** The Board's one writer: the newest board goes to settings, so it comes back on the next visit. */
     val boardSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setLastBoard(it) } }
-    /** Step by step's one writer, as the Board's; blank forgets the draft. */
-    private val guidedSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setGuidedDraft(it) } }
-    val guidedDrafts by lazy {
-        GuidedDrafts(
-            read = { decodeDraft(guidedSaver.pending ?: preferences.guidedDraft.catch { emit(null) }.first(), repository.data.filterNotNull().first()) },
-            save = { guidedSaver.save(it?.let(::encodeDraft).orEmpty()) },
+    private val buildSaver by lazy { app.pokihelp.feature.board.BoardSaver(appScope) { preferences.setBuildDraft(it) } }
+    /** Building around a Pokémon: its one kept draft; the old Step by step's opens here until there is a new one. */
+    val buildDrafts by lazy {
+        app.pokihelp.feature.builder.BuildDrafts(
+            read = {
+                val old = preferences.guidedDraft.catch { emit(null) }.first()
+                app.pokihelp.feature.builder.decodeBuildDraft(buildSaver.pending ?: preferences.buildDraft.catch { emit(null) }.first(), old, repository.data.filterNotNull().first())
+            },
+            save = { buildSaver.save(it?.let { d -> app.pokihelp.feature.builder.encodeBuildDraft(d) }.orEmpty()) },
         )
     }
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
@@ -269,22 +265,10 @@ class AppContainer(context: Context) {
             library = { meta.tournaments.value },
         )
     }
-    /** The Best 6 searches: they go on when their page is left, so they live here. */
-    val bestSixSearch by lazy {
-        val data = repository.data
-        fun team(id: String) = data.value?.let { teamSpeciesOf(it, id) } ?: id
-        BestSixSearch(appScope) { around, scope, onStart, onEnd ->
-            BestSixSession(
-                scope, data.filterNotNull().flatMapLatest { brainHub.brains(it) }, collection.state, teams,
-                initialAnchor = around?.takeIf { data.value?.speciesById?.containsKey(it) != false }, nameOf = { id -> data.value?.let { displayName(it, id) } ?: id },
-                // "Skip the 10 most used": the usage the other screens read, for the format in Settings, Megas as their team species.
-                usageIds = data.filterNotNull().flatMapLatest { d ->
-                    combine(meta.bestUsageFlow(d), preferences.format) { pair, f -> topUsageIds(pair.of(f == BattleFormat.DOUBLES).format, { teamSpeciesOf(d, it) }) }
-                },
-                baseOf = ::team, known = { data.value?.speciesById?.containsKey(it) != false }, onStart = onStart, onEnd = onEnd,
-            )
-        }
-    }
+    /** The one builder, for every screen that asks it. */
+    val builderHub by lazy { BuilderHub({ data, teamId -> brainHub.brains(data, teamId) }) }
+    /** The finishing of teams goes on when its page is left, so it lives here. */
+    val buildSearch by lazy { BuildSearch(appScope) }
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
     // The updaters are lazy too: the first screen or receiver that needs one builds it.

@@ -375,7 +375,7 @@ fun betterButTakenText(advice: ItemAdvice, slots: List<TeamSlot>, data: GameData
     return "${data.itemName(b.itemId)} would fit better, but $holder holds it (Item Clause)."
 }
 
-/** "Life Orb · Adamant · Earthquake, Rock Slide, Protect, Dragon Claw" for a Best 6 member. */
+/** "Life Orb · Adamant · Earthquake, Rock Slide, Protect, Dragon Claw" for a member of a built team. */
 fun buildSummary(slot: TeamSlot, data: GameData): String = listOfNotNull(
     slot.item?.let { data.itemName(it) },
     slot.nature.displayName,

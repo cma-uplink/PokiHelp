@@ -3,7 +3,6 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.domain.brain.SetFlag
 import app.pokihelp.core.domain.brain.SetFlagKind
 import org.junit.Assert.assertEquals
@@ -59,12 +58,5 @@ class TeamReviewTest {
         assertFalse(onItsStat(move("flamethrower"), physical))
         assertTrue(onItsStat(move("bodypress"), physical.copy(atk = 60, spa = 150)))
         assertTrue(onItsStat(move("flamethrower"), physical.copy(spa = 140))) // nearly as good
-    }
-
-    @Test fun theSearchForAnotherFixSaysHowItEnded() {
-        assertEquals(NextFix.FAILED, nextFix(FixUi.Failed))
-        assertEquals(NextFix.TIMED_OUT, nextFix(FixUi.Done(null, timedOut = true)))
-        assertEquals(NextFix.NONE, nextFix(FixUi.Done(null)))
-        assertEquals(NextFix.NONE, nextFix(null))
     }
 }

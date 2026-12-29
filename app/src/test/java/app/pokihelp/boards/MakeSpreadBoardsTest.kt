@@ -12,7 +12,7 @@ import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.page.ADD_AS_GOAL
 import app.pokihelp.feature.teams.page.GoalListBody
 import app.pokihelp.feature.teams.page.GoalRow
-import app.pokihelp.feature.teams.page.MAKE_SPREAD
+import app.pokihelp.feature.teams.page.EXACT_GOALS
 import app.pokihelp.feature.teams.page.PICK_A_GOAL
 import app.pokihelp.feature.teams.page.SlotEditorPage
 import app.pokihelp.feature.teams.page.SlotStart
@@ -50,12 +50,12 @@ class MakeSpreadBoardsTest(look: String) : BoardTest(look) {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SlotEditorPage(
                     TeamFixtures.state(slots), at, object : TeamEditorActions {}, f.data, f.used(slots[at]), TeamPageNav(), {}, {}, {}, canUndo = true, brain = b, sources = SlotFixtures.Sources,
-                    start = SlotStart(spread = true, make = start),
+                    start = SlotStart(goals = true, make = start),
                 )
             }
         }
         compose.waitUntil(120_000) { compose.onAllNodes(hasText(ready, substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        bringUp(if (start.ask == null) MAKE_SPREAD else if (start.ask == SpreadAsk.HIT_BACK) "Live it, then OHKO back" else "Live two hits in one turn")
+        bringUp(if (start.ask == null) EXACT_GOALS else if (start.ask == SpreadAsk.HIT_BACK) "Live it, then OHKO back" else "Live two hits in one turn")
     }
 
     @Test @Board("T19-make-spread") fun goals() { part(SpreadStart(three), "goals met"); save() }

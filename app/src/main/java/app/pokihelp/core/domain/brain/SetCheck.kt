@@ -54,12 +54,17 @@ private fun moveName(b: DefaultTeamBrain, id: String) = b.data.movesById[id]?.na
 
 /** The flag with its fix's duel facts: the first gain line and up to two cost lines ([extraCost] first), or "Loses: no top-N matchup". */
 private fun flag(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, kind: SetFlagKind, text: String, fix: TeamSlot?, fixText: String?, extraCost: List<String> = emptyList()): SetFlag {
-    if (fix == null) return SetFlag(i, kind, text, null, null, null, emptyList())
+    // What the player locked is theirs: the problem is still named, but no tap changes it.
+    if (fix == null || changesLocked(team[i], fix)) return SetFlag(i, kind, text, null, null, null, emptyList())
     val after = team.toMutableList().also { it[i] = fix }
     val facts = matchupFacts(b, team, after, i)
     val cost = (extraCost + facts.costLines).take(2).ifEmpty { listOf(facts.noCost) }
     return SetFlag(i, kind, text, fix, fixText, facts.gainLines.firstOrNull(), cost)
 }
+
+/** Whether [fix] changes a detail the player locked on [was]. */
+private fun changesLocked(was: TeamSlot, fix: TeamSlot): Boolean = was.locks.item && fix.item != was.item || was.locks.ability && fix.ability != was.ability ||
+    was.locks.nature && fix.nature != was.nature || was.locks.points && fix.sp != was.sp || was.keep.any { was.moves.getOrNull(it) != null && fix.moves.getOrNull(it) != was.moves[it] }
 
 /** The most used item for [slot]'s species that no teammate holds and that passes [ok]; null without usage. */
 private fun usageItem(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, ok: (String) -> Boolean): String? {
@@ -72,10 +77,10 @@ private fun usageItem(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, ok: (St
  * The attack that best takes move place [place] for [slot]: its species' most used attack not on the set, else the brain's own top
  * option for that place (Mega Launcher, STAB and coverage counted); null when there is none.
  */
-private fun attackFor(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, place: Int): String? {
+internal fun attackFor(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, place: Int): String? {
     val slot = team[i]
     val species = b.data.speciesById[slot.speciesId] ?: return null
-    fun attack(id: String) = b.data.movesById[id]?.let { it.category != "Status" && it.power > 0 && it.id != FAKE_OUT } == true
+    fun attack(id: String) = b.data.movesById[id]?.let { it.category != "Status" && it.power > 0 && it.id != FAKE_OUT && !unboostedMove(it, slot.item) } == true
     b.builds.usageOf(slot)?.moves?.map { it.first.id }?.firstOrNull { it in species.learnset && it !in slot.moves && attack(it) }?.let { return it }
     return b.buildFor(team, i).options.firstOrNull { it.place == place }?.options?.map { it.moveId }?.firstOrNull { it !in slot.moves && attack(it) }
 }
@@ -185,6 +190,7 @@ private fun rareMoves(b: DefaultTeamBrain, team: List<TeamSlot>, i: Int, m: Memb
     return slot.moves.withIndex().mapNotNull { (place, id) ->
         id ?: return@mapNotNull null
         if (keyMoveGroup(id) != null) return@mapNotNull null
+        if ((id == PERISH_SONG || id in TRAP_MOVES) && perishPlan(ms) != null) return@mapNotNull null
         val rank = ranked.indexOfFirst { it.first.id == id }
         if (rank in 0 until 8 || (rank >= 0 && ranked[rank].second >= RARE_MOVE_SHARE)) return@mapNotNull null
         // The team's only source of a job (speed control, Fake Out…) is never rare enough to drop.

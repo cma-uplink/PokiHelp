@@ -20,7 +20,6 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.components.MoreAction
-import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.feature.export.SheetBar
 import app.pokihelp.feature.export.SheetFonts
 import app.pokihelp.feature.export.SheetPage
@@ -47,9 +46,6 @@ import app.pokihelp.feature.teams.NOT_A_TEAM_TITLE
 import app.pokihelp.feature.teams.NO_CONNECTION
 import app.pokihelp.feature.teams.NO_CONNECTION_TITLE
 import app.pokihelp.feature.teams.TeamsContent
-import app.pokihelp.feature.teams.brainui.aroundCardContent
-import app.pokihelp.feature.teams.brainui.aroundThreats
-import app.pokihelp.feature.teams.brainui.renderAroundCard
 import app.pokihelp.feature.teams.parseShowdownTeam
 import app.pokihelp.feature.teams.page.TeamPageMenu
 import app.pokihelp.feature.teams.share.CardShareSheet
@@ -96,11 +92,6 @@ class ShareBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("V7b-share-picture-tiers") fun tiers() = picture(runBlocking { renderTierCard(app, tierCardInput(tiersByRank(meta.rows), tierCardSubLine(meta), tierCardSource(meta), dark)) })
     @Test @Board("V7c-share-picture-meta") fun week() = picture(runBlocking { renderMetaWeekCard(app, metaWeekOf(meta)!!, dark) })
 
-    @Test @Board("V7d-share-picture-build-around") fun around() {
-        val card = aroundCardContent(archaludon, f.data, "Archaludon", aroundThreats(f.brain, archaludon.slots[0]), sub)!!
-        picture(runBlocking { renderAroundCard(app, card, dark) })
-    }
-
     @Test @Board("V8-qr-sheet") fun qr() = board { TeamPageBoard(bars = false); QrSheet(f.team, f.data, {}) {} }
 
     /** A code only outgrows a QR code with far more text in it than a real team has. */
@@ -115,7 +106,7 @@ class ShareBoardsTest(look: String) : BoardTest(look) {
 
     @Composable private fun Import(state: IncomingState) = TabPage(BarTab.Teams, bars = false, more = MoreAction("More") {}) {
         Box(Modifier.fillMaxSize()) {
-            TeamsContent(f.list, 0, {}, {}, {}, {}, {}, {}, onBackup = {}, onRestore = {}, onOpenCollection = {}, onOpenBestSix = {}, battleActions = { emptyList() })
+            TeamsContent(f.list, 0, {}, {}, {}, {}, {}, {}, onBackup = {}, onRestore = {}, onOpenCollection = {}, onBuild = {}, battleActions = { emptyList() })
             IncomingSheet(state, "Import this team?", "Import", {}, {}, {}, {}, {})
         }
     }
@@ -167,8 +158,6 @@ class ShareBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("V9c-import-no-connection") fun offline() = board { Import(IncomingState.Problem(NO_CONNECTION_TITLE, NO_CONNECTION, "https://pokepast.es/0123456789abcdef")) }
 
     private companion object {
-        /** The app's own search, once for light and dark. */
-        val archaludon by lazy { TeamFixtures.brain.bestSix(BestSixOptions(ownedOnly = false, anchor = "archaludon", budgetMs = 20_000)) }
     }
 
     private val fonts = SheetFonts()

@@ -82,8 +82,6 @@ import app.pokihelp.core.domain.brain.Bans
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.battleAbility
-import app.pokihelp.core.domain.brain.fitLine
-import app.pokihelp.core.domain.brain.fitTeam
 import app.pokihelp.core.domain.brain.roleOf
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.collection.USE_MY_BUILD
@@ -123,6 +121,7 @@ internal fun SlotEditorPage(
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
     doubles: Boolean = true, brain: TeamBrain? = null, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>? = { null },
     incoming: String? = null, // a move to put in: the page opens on the choice of its place
+    onTune: (() -> Unit)? = null, // the builder on this Pokémon alone; null for a team that is not saved yet
     sources: SlotSources = AppSlotSources, start: SlotStart = SlotStart(),
 ) {
     TakeWholeWindow()
@@ -132,35 +131,20 @@ internal fun SlotEditorPage(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).imePadding(),
     ) {
-        SlotEditorContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, doubles, brain, mostUsedOf, sources, if (incoming != null) start.copy(replace = incoming) else start, messages, incoming)
+        SlotEditorContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, doubles, brain, mostUsedOf, sources, if (incoming != null) start.copy(replace = incoming) else start, messages, incoming, onTune)
         PixelSnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
     }
 }
 
 /** What stands open when the editor opens, for the boards: a stat's slider, or a foldable part. */
-internal data class SlotStart(val stat: Stat? = null, val spread: Boolean = false, val tips: Boolean = false, val check: Boolean = false, val menu: Boolean = false, val make: SpreadStart = SpreadStart(), val replace: String? = null)
+internal data class SlotStart(val stat: Stat? = null, val tune: Boolean = false, val goals: Boolean = false, val tips: Boolean = false, val check: Boolean = false, val menu: Boolean = false, val make: SpreadStart = SpreadStart(), val replace: String? = null)
 
-internal const val FIT_TEAM = "Fit team"
-/** How long the sheet waits before warming Optimize vs meta's sets for Fit team (edits in between restart the wait). */
-internal const val FIT_WARM_DELAY_MS = 1500L
-internal const val FIT_WORKING = "Fitting…"
-internal const val FIT_SPOKEN = "Fill this Pokémon for your team"
-internal const val FIT_FAILED = "Fit team can't run right now. Your Pokémon is not changed."
-internal const val FIT_MOVED = "Your team changed meanwhile, so nothing was applied."
-internal const val FIT_ALREADY = "Fit team: this set already fits your team"
-
-internal const val AUTOFILL = "Autofill"
-internal const val AUTOFILL_SPOKEN = "Fill the empty parts from most used"
-internal const val RESET_MOST_USED = "Reset to most used"
-internal const val RESET_SPOKEN = "Reset moves, item, ability and nature to the most used set"
-
-/** Fit team shows once slot [index] has at least one teammate: with none there is no team to fit, and Autofill stays the gold action. */
-internal fun fitTeamShown(slots: List<TeamSlot>, index: Int): Boolean =
-    slots.getOrNull(index)?.speciesId != null && slots.withIndex().any { it.index != index && it.value.speciesId != null }
-internal const val MAKE_SPREAD = "Make spread"
+/** The builder tunes slot [index] once it has a teammate and a move: with none there is nothing to tune it to, or nothing to tune. */
+internal fun tuneShown(slots: List<TeamSlot>, index: Int): Boolean =
+    slots.getOrNull(index)?.let { s -> s.speciesId != null && s.moves.any { it != null } } == true && slots.withIndex().any { it.index != index && it.value.speciesId != null }
 internal const val SLOT_TIPS = "Tips for this slot"
 
-/** A set nobody has started: no item and no move, so Autofill comes before Fit team. */
+/** A set nobody has started: no item and no move, so it is filled before anything is checked. */
 internal fun untouched(slot: TeamSlot): Boolean = slot.item == null && slot.moves.all { it == null }
 /** A nature nobody has chosen: a neutral one while no Stat Points are spent (what [filledFromMostUsed] fills too). */
 internal fun natureOpen(slot: TeamSlot): Boolean = slot.nature.plus == null && slot.sp.total == 0
@@ -171,7 +155,7 @@ internal fun lockedLine(moveName: String): String = "$moveName is locked. Unlock
 private fun SlotEditorContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData, used: Pair<MostUsed, String>?, nav: TeamPageNav,
     onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField?, canUndo: Boolean,
-    doubles: Boolean, brain: TeamBrain?, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>?, sources: SlotSources, start: SlotStart, messages: SnackbarHostState, incoming: String?,
+    doubles: Boolean, brain: TeamBrain?, mostUsedOf: (TeamSlot) -> Pair<MostUsed, String>?, sources: SlotSources, start: SlotStart, messages: SnackbarHostState, incoming: String?, onTune: (() -> Unit)?,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -257,17 +241,22 @@ private fun SlotEditorContent(
         val open = u.first.without(bans)
         soundMostUsed(data, slot, autofillFor(slot, open, others), open, others, all = false)
     } }
-    // A full set gets "Reset to most used"; it does not show once the set is the most used one.
+    // A full set gets "Back to the most used set"; it does not show once the set is the most used one.
     val reset = if (filled != null) null else used?.let { u -> remember(slot, u, others) { soundMostUsed(data, slot, resetToMostUsed(slot, u.first, others), u.first, others, all = true) } }
     // Its builds in My Pokémon. A saved build whose item a teammate holds goes through the same Item Clause move (one change with the build).
     val builds = sources.builds(slot, data, { b ->
         val move = itemMoveFor(b.item, slots, index, b)
         if (move == null) actions.onApplySlot(index, b) else moving = move
     }, tell)
-    val fit = rememberFitTeam(brain, state, index, tell)
     val hints = sources.hints(data, slots, index, doubles)
     val check = if (untouched(slot)) SlotCheck.NONE else sources.check(brain, slots, index)
-    var spreadOpen by rememberSaveable(index) { mutableStateOf(start.spread) }
+    val isMain = state.team.main == species.id // what "main" the builder keeps; without a mark it is the Mega
+    var tuning by rememberSaveable(index) { mutableStateOf(start.tune) }
+    var goalsOpen by rememberSaveable(index) { mutableStateOf(start.goals) }
+    val ways = TuneWays(
+        onTeam = onTune?.takeIf { tuneShown(slots, index) }, onFill = filled?.let { f -> { saying("Filled from the most used set") { actions.onApplySlot(index, f) } } },
+        onMostUsed = reset?.let { r -> { saying("Back to the most used set") { actions.onApplySlot(index, r) } } }, onGoals = { goalsOpen = true },
+    )
     var checkOpen by rememberSaveable(index) { mutableStateOf(start.check) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -322,24 +311,10 @@ private fun SlotEditorContent(
                 if (!untouched(slot) || slot.sp.total > 0) SlotHintRows(hints) { sp -> actions.onApplySlot(index, slot.copy(sp = sp)) }
             }
         }
-        // One gold action: Fit team, or Autofill while the set is untouched or there is no team to fit. Beside it Autofill for what is
-        // empty, then the way back to the most used set; an untouched set offers a saved build instead.
+        // One gold action with every way to tune the set behind it; an untouched set offers a saved build beside it.
         val buttons: @Composable () -> Unit = {
-            val fill = filled?.let { f -> SlotButton(AUTOFILL, AUTOFILL_SPOKEN) { actions.onApplySlot(index, f) } }
-            val back = reset?.let { r -> SlotButton(RESET_MOST_USED, RESET_SPOKEN) { saying("$RESET_MOST_USED: done") { actions.onApplySlot(index, r) } } }
-            val build = builds.firstOrNull { it.label == USE_MY_BUILD }?.let { b -> SlotButton(b.label, b.label, b.onClick) }
-            val fitting = fit?.let { f -> SlotButton(if (f.working) FIT_WORKING else FIT_TEAM, FIT_SPOKEN, enabled = !f.working, onClick = f.start) }
-            val gold = if (fill != null && (untouched(slot) || fitting == null)) fill else fitting
-            val plain = when { gold == fill -> build ?: fitting.takeIf { untouched(slot) }; else -> fill ?: back }
-            if (gold != null || plain != null || back != null) SlotButtons(gold, plain ?: back.takeIf { gold == null })
-        }
-        val spreadPart: @Composable () -> Unit = {
-            LeadRow(MAKE_SPREAD, { spreadOpen = !spreadOpen }, open = spreadOpen)
-            if (spreadOpen) MakeSpreadPart(
-                brain, data, slots, index,
-                onRole = { next -> actions.onApplySlot(index, next); fire(Feedback.Success) },
-                onApply = { sp -> saying("Spread applied") { actions.onApplySlot(index, slot.copy(sp = sp)) } }, start = start.make,
-            )
+            val build = builds.firstOrNull { it.label == USE_MY_BUILD }?.takeIf { untouched(slot) }?.let { b -> SlotButton(b.label, b.label, b.onClick) }
+            SlotButtons(SlotButton(TUNE_SET, TUNE_SET) { tuning = true }, build)
         }
         val checkPart: @Composable () -> Unit = {
             if (check.flags.isNotEmpty()) {
@@ -377,7 +352,7 @@ private fun SlotEditorContent(
                 view, look, compact, canUndo, actions::onUndo, pickItem, { picker = Picker.MEGA }, { actions.onShiny(index, it) }, { picker = Picker.MORE },
                 onBack = onDismiss, onChange = onChange, onCalc = { onDismiss(); nav.onOpenInCalc(slot) },
                 onOpenPage = { onDismiss(); nav.onOpenPokemon(form.id) }, // the form shown: Mega Meganium opens Mega Meganium
-                stoneName = stoneName, baseName = displayName(species), side = side, pad = pad,
+                stoneName = stoneName, baseName = displayName(species), side = side, pad = pad, main = isMain,
             )
         }
 
@@ -399,7 +374,6 @@ private fun SlotEditorContent(
             PixelVerticalDivider()
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) { // bounded: as above
                 pointsSection(true)
-                spreadPart()
                 PixelDivider()
                 checkPart()
                 if (check.flags.isNotEmpty()) PixelDivider()
@@ -425,8 +399,6 @@ private fun SlotEditorContent(
                 movesSection()
                 pointsSection(true)
                 buttons()
-                PixelDivider()
-                spreadPart()
                 PixelDivider()
                 tipsPart()
                 if (check.flags.isNotEmpty()) PixelDivider()
@@ -464,8 +436,7 @@ private fun SlotEditorContent(
                     dontSuggest = if (dont != null) { { dont.ask(blockTargets(data, slot)) } } else null,
                     // Scrolled, the compact header has no Mega or Shiny buttons: they head the menu instead.
                     first = if (compact) headerToggleActions(view, stoneName, pickItem, { picker = Picker.MEGA }, { actions.onShiny(index, it) }) else emptyList(),
-                    fitTeam = fit?.takeIf { filled != null && untouched(slot) }?.start,
-                    reset = reset?.takeIf { fit == null }?.let { r -> { actions.onApplySlot(index, r) } },
+                    main = isMain, onMain = if (onTune == null) null else ({ actions.onReplaceTeam(state.team.copy(main = if (isMain) null else species.id)) }),
                 ),
                 close,
             )
@@ -479,7 +450,10 @@ private fun SlotEditorContent(
                 onUnlock = if (id == incoming) ({ at -> actions.onKeep(index, at, false) }) else null,
             ) { replacement = null }
         }
-        fit?.Preview(data, brain, slots) { p -> saying(fitLine(p.result, p.team[index])) { actions.onApplySlot(index, p.result.slot) } }
+        if (tuning) TuneSetSheet(ways) { tuning = false }
+        if (goalsOpen) GoalsSheet({ goalsOpen = false }) {
+            MakeSpreadPart(brain, data, slots, index, onApply = { sp -> goalsOpen = false; saying("Spread applied") { actions.onApplySlot(index, slot.copy(sp = sp)) } }, start = start.make)
+        }
         moving?.let { m ->
             ItemMoveDialog(
                 m, slots, data, brain, state.megaTypes, mostUsedOf,

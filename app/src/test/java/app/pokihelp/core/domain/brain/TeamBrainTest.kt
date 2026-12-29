@@ -122,11 +122,11 @@ class TeamBrainTest {
         assertTrue(fresh.member(slots.last()) === fresh.member(slots.last())) // recent entries stay cached
     }
 
-    @Test fun aFullTeamsResisterGainIsForTheMemberTheScreenSwapsOut() {
+    @Test fun aFullTeamsResisterGainIsForTheMostExposedMember() {
         // Sun resists Fire; nobody is weak, so "most exposed" is the highest multiplier, earliest slot, not simply slot 0.
         listOf("Fire", "Ground").forEach { type ->
             val w = b.weakness(sun, type)
-            val out = app.pokihelp.feature.teams.weakness.mostExposed(w.members)!!
+            val out = w.members.maxWith(compareBy<MemberExposure> { it.multiplier }.thenByDescending { it.slot }).slot
             val before = b.score(sun).total
             w.fixes.resisters.forEach { r ->
                 val after = b.score(sun.toMutableList().also { it[out] = r.candidate.slot }).total

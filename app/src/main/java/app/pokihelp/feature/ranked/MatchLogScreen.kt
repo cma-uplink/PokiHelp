@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -58,6 +57,7 @@ import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchLogState
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.domain.builder.BuilderProblem
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.teamHash
 import app.pokihelp.core.data.pro.versionKey
@@ -242,7 +242,7 @@ private const val PANE_SEASONS = "seasons"
 @Composable
 fun MatchLogScreen(
     data: GameData, teamId: String?, onOpenMatch: (String) -> Unit, onOpenStats: (String?) -> Unit, onOpenSeasons: () -> Unit, onTrack: () -> Unit,
-    onOpenTeam: (String) -> Unit = {}, onOpenPokemon: (String) -> Unit = {}, onDeleted: (MatchRecord, Int) -> Unit = { _, _ -> },
+    onOpenTeam: (String) -> Unit = {}, onFix: (match: MatchRecord, teamId: String, problem: BuilderProblem) -> Unit = { _, _, _ -> }, onOpenPokemon: (String) -> Unit = {}, onDeleted: (MatchRecord, Int) -> Unit = { _, _ -> },
 ) {
     val container = LocalAppContainer.current
     val state by remember(container) { container.matches.state }.collectAsStateWithLifecycle(null)
@@ -302,13 +302,7 @@ fun MatchLogScreen(
         val lostTeam = lost?.let { m -> teams.firstOrNull { it.id == m.teamId } }
         if (lost != null && lostTeam != null) AfterLossSheet(
             data, lost, s.matches, lostTeam, onOpenTeam = { fixing = null; onOpenTeam(lostTeam.id) }, onDismiss = { fixing = null },
-            onResult = { text, undo ->
-                fixing = null
-                scope.launch {
-                    if (undo == null) snackbar.showResult(text, ResultKind.Failure)
-                    else if (snackbar.showResult(text, ResultKind.Success, "Undo") == SnackbarResult.ActionPerformed && !undo()) snackbar.showResult(CHANGE_FAILED, ResultKind.Failure)
-                }
-            },
+            onFix = { problem -> fixing = null; onFix(lost, lostTeam.id, problem) },
         )
         PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }

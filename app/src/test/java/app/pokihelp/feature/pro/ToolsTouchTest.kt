@@ -56,13 +56,11 @@ import app.pokihelp.feature.teams.weakness.FinderChoice
 import app.pokihelp.feature.teams.weakness.FinderMode
 import app.pokihelp.feature.teams.weakness.FinderPick
 import app.pokihelp.feature.teams.weakness.FinderSuggestions
-import app.pokihelp.feature.teams.weakness.FoundFixes
 import app.pokihelp.feature.teams.weakness.MatchFinderContent
 import app.pokihelp.feature.teams.weakness.PickBasis
 import app.pokihelp.feature.teams.weakness.WeaknessContent
 import app.pokihelp.feature.teams.weakness.WeaknessUi
 import app.pokihelp.feature.teams.weakness.finderUi
-import app.pokihelp.feature.teams.weakness.fixLines
 import app.pokihelp.feature.typechart.ChartView
 import app.pokihelp.feature.typechart.TypeChartContent
 import app.pokihelp.installFakeSprites
@@ -106,9 +104,7 @@ class ToolsTouchTest {
     private fun weakness(): @Composable () -> Unit {
         val brain = BrainFactory.create(BrainContext(data, true, emptyList(), emptyList()))
         val detail = brain.weakness(rain.slots, "Ground")
-        // Every row the page can have, whatever the score says.
-        val lines = fixLines(data, rain, detail)
-        return { WeaknessContent(data, WeaknessUi.Ready(rain, detail, listOf("Ground", "Ice", "Fairy"), true), FoundFixes(lines, lines.all.mapNotNull { it.fix }.associateWith { 1.0 }, true), best, {}, {}, {}, {}) }
+        return { WeaknessContent(data, WeaknessUi.Ready(rain, detail, listOf("Ground", "Ice", "Fairy"), true), best, {}, {}, {}, {}) }
     }
 
     private fun rules(): @Composable () -> Unit {

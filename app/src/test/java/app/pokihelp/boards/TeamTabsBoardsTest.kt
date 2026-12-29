@@ -8,15 +8,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,17 +25,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.components.PixelBottomSheet
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.teams.page.AnalysisCache
 import app.pokihelp.feature.teams.page.DamagePair
-import app.pokihelp.feature.teams.page.FixUi
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeSetPage
 import app.pokihelp.feature.teams.page.FoesChip
-import app.pokihelp.feature.teams.page.MatchupFixBody
-import app.pokihelp.feature.teams.page.MatchupFixSheet
 import app.pokihelp.feature.teams.page.SpeedLineCaption
 import app.pokihelp.feature.teams.page.SpeedLinePage
 import app.pokihelp.feature.teams.page.SpeedLineSize
@@ -94,30 +85,6 @@ class TeamTabsBoardsTest(look: String) : BoardTest(look) {
             ) {}
         }
     }
-
-    private fun fix(ui: FixUi) = board {
-        CompositionLocalProvider(LocalInspectionMode provides true) {
-            TeamPageBoard(TeamTab.THREATS, bars = false)
-            PixelBottomSheet({}, title = "Fix Mega Floette") {
-                Column(Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)) { MatchupFixBody(ui, f.data, f.rain, onImprove = {}) {} }
-            }
-        }
-    }
-    @Test @Board("T7a-fix-looking") fun fixLooking() = fix(FixUi.Working)
-    /** The app's own sheet and search, on a foe that one change answers. */
-    @Test @Board("T7b-fix-found") fun fixFound() {
-        val foe = f.fixable.foe
-        show {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
-                TeamPageBoard(TeamTab.THREATS, bars = false)
-                MatchupFixSheet(f.brain, f.rain, null, foe.form.id, displayName(foe.form), {}, {}) {}
-            }
-        }
-        compose.waitUntil(120_000) { compose.onAllNodes(hasText("Next fix") or hasText("no other", substring = true, ignoreCase = true)).fetchSemanticsNodes().isNotEmpty() || compose.onAllNodesWithText("Apply").fetchSemanticsNodes().isNotEmpty() }
-        save()
-    }
-    @Test @Board("T7c-fix-none") fun fixNone() = fix(FixUi.Done(null))
-    @Test @Board("T7d-fix-timeout") fun fixOutOfTime() = fix(FixUi.Done(null, timedOut = true))
 
     private fun conditions(vararg taps: String) {
         compose.onNodeWithText("Conditions").performClick()

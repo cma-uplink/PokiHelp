@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PickerDialogPreview
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.GoalState
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.SpreadGoal
@@ -22,8 +21,6 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.pro.prep.OptimizeFixtures
-import app.pokihelp.core.domain.pro.prep.RoleChoice
-import app.pokihelp.core.domain.pro.prep.optimizeTeam
 import app.pokihelp.feature.calc.BothHitsAnswer
 import app.pokihelp.feature.calc.CalcActions
 import app.pokihelp.feature.calc.CalcInputs
@@ -35,9 +32,8 @@ import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.liveThenKo
 import app.pokihelp.feature.calc.secondFoe
 import app.pokihelp.feature.calc.twoHitSurvive
-import app.pokihelp.feature.teams.page.MAKE_SPREAD
+import app.pokihelp.feature.teams.page.EXACT_GOALS
 import app.pokihelp.feature.teams.page.MakeSpreadBody
-import app.pokihelp.feature.teams.page.OptimizePreviewList
 import app.pokihelp.feature.teams.page.SpreadAsk
 import app.pokihelp.feature.teams.page.SpreadChoices
 import app.pokihelp.feature.teams.page.SpreadStart
@@ -67,13 +63,8 @@ class SurviveScreenshotTest(look: Look) : ScreenshotTest(look) {
         }
     }
 
-    @Test fun teamMoves() = snap("survive_team_moves") {
-        val f = SurviveFixtures.team
-        OptimizePreviewList(f.first, OptimizeFixtures.data, emptySet(), { _, _ -> }, 0, {}, scores = f.second, tableRows = 3)
-    }
-
     @Test fun makeSpreadTrade() = snap("survive_makespread") {
-        PickerDialogPreview(MAKE_SPREAD, look.dark) {
+        PickerDialogPreview(EXACT_GOALS, look.dark) {
             val s = SurviveFixtures.spread
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp)) {
                 MakeSpreadBody(MetaBrainFixture.brain, OptimizeFixtures.ownerTeam, 5, SpreadChoices(s.options, emptyList()), s.chosen, {}, s.made, {})
@@ -127,18 +118,6 @@ internal object SurviveFixtures {
         val chomp = OptimizeFixtures.usual("garchomp").copy(moveId = "earthquake")
         val zard = OptimizeFixtures.zard.copy(moveId = "heatwave")
         Two(CalcInputs(chomp, me, sun), secondFoe(data, zard), twoHitSurvive(data, me, chomp, zard, sun))
-    }
-
-    /** The owner's Trick Room team: Mega Meganium Balanced and Clawitzer Hyper offense, moves chosen, with the team score line. */
-    val team by lazy {
-        val brain = BrainFixtures.usageBrain()
-        val t = OptimizeFixtures.ownerTeam
-        val r = optimizeTeam(
-            data, t, mapOf(0 to RoleChoice.BALANCED, 1 to RoleChoice.OFFENSE), OptimizeFixtures.top(20),
-            chooseMoves = setOf(0, 1), usageOf = { brain.builds.usageOf(it) }, teamScore = { brain.score(it).total },
-        )
-        val chosen = r.members.filter { it.changed }.map { it.slot }.toSet()
-        r to (brain.score(t).total to brain.score(r.team(chosen)).total)
     }
 
     class Spread(val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?)

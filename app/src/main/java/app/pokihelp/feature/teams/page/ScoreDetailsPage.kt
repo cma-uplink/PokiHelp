@@ -109,11 +109,11 @@ private val SCORE_HELP = HelpTopic(
 /**
  * What the grade is made of (B13), a page in the team page's place: the score, the parts that lost points, the parts at full points, every
  * reason, and what it was judged by. A tap on a part opens its tab ([onTab]). [left]: choices still open, so the grade isn't final.
- * [onFit]: Fit whole team, null when it can't run. [against]: the "vs Top 20" button. [sources]: the credits under it all.
+ * [onBuild]: the builder, null while it is not there. [against]: the "vs Top 20" button. [sources]: the credits under it all.
  */
 @Composable
 internal fun ScoreDetailsPage(
-    score: TeamScore, threats: BrainThreats?, left: Int, teams: List<Pair<String, String>>, onFit: (() -> Unit)?, onTab: (TeamTab) -> Unit, onBack: () -> Unit,
+    score: TeamScore, threats: BrainThreats?, left: Int, teams: List<Pair<String, String>>, onBuild: (() -> Unit)?, onTab: (TeamTab) -> Unit, onBack: () -> Unit,
     sources: List<SourceParts> = emptyList(), against: @Composable () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
@@ -149,7 +149,7 @@ internal fun ScoreDetailsPage(
                 }
             }
             if (usesSampleThreats(score) && teamsRowShows(threats, teams.size, sample)) { PixelDivider(); TeamsRow(threats, teams) }
-            if (onFit != null) PixelButton(FIT_ALL, onFit, Modifier.fillMaxWidth().padding(top = Spacing.sm), PixelButtonStyle.Secondary, spokenText = FIT_ALL_SPOKEN)
+            if (onBuild != null) PixelButton(IMPROVE_TEAM, onBuild, Modifier.fillMaxWidth().padding(top = Spacing.sm), PixelButtonStyle.Secondary)
             sources.forEach { SourceLine(it.label, it.source, it.url, Modifier.padding(top = Spacing.sm)) }
         }
     }

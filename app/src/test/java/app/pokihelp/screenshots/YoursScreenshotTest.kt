@@ -3,8 +3,6 @@ package app.pokihelp.screenshots
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.pokihelp.MemoryPrefsStore
@@ -12,16 +10,12 @@ import app.pokihelp.core.data.BlocksStore
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.core.designsystem.components.SheetAction
-import app.pokihelp.core.domain.brain.DefaultTeamBrain
-import app.pokihelp.core.domain.brain.MetaBrainFixture
-import app.pokihelp.core.domain.brain.fewPicksLine
 import app.pokihelp.feature.settings.BlockTarget
 import app.pokihelp.feature.settings.DontSuggest
 import app.pokihelp.feature.settings.DontSuggestHost
 import app.pokihelp.feature.settings.EVERY_TEAM
 import app.pokihelp.feature.settings.LocalDontSuggest
 import app.pokihelp.feature.settings.SuggestionsForTeam
-import app.pokihelp.feature.teams.brainui.FewPicksLine
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,17 +84,6 @@ class YoursScreenshotTest(look: Look) : ScreenshotTest(look) {
         compose.onNodeWithText("Undo").performClick()
         compose.waitForIdle()
         assertEquals(0, runBlocking { store.state.first().blocks.size })
-    }
-
-    /** Under six Pokémon left: said before a build. */
-    @Test fun fewPicksLeft() = snap("dont_suggest_few_picks") {
-        Column(Modifier.padding(16.dp)) { FewPicksLine(fewPicksLine(brainWithFourLeft)!!) }
-    }
-
-    private val brainWithFourLeft by lazy {
-        val b = MetaBrainFixture.brain
-        val keep = b.roster.distinctBy { it.num }.take(4).mapTo(HashSet()) { it.num }
-        DefaultTeamBrain(b.context.copy(blocks = b.roster.filter { it.num !in keep }.mapTo(HashSet()) { Block(BlockKind.POKEMON, it.id) }), MetaBrainFixture.duels)
     }
 
     @Composable

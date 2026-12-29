@@ -1,8 +1,11 @@
 package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.domain.damage.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.inWords
@@ -197,12 +200,42 @@ class DefaultTeamBrain(
 
     internal fun cachedMembers(): Int = synchronized(lock) { members.size }
 
-    /** A context-free proposed build (no item) for [species], cached. */
-    internal fun proposed(species: Species): TeamSlot {
-        synchronized(lock) { proposals[species.id]?.let { return it } }
-        val slot = builds.propose(slotWithSpecies(TeamSlot(), species), emptyList()).slot
-        synchronized(lock) { proposals.putIfAbsent(species.id, slot) }
+    /**
+     * A context-free proposed build for [species], cached: with no item, or with its Mega [stone]. A Mega fights with another ability, other
+     * types and stats, so its set is read with the stone on: Aerilate wants a Normal move that plain Pinsir has no use for.
+     */
+    internal fun proposed(species: Species, stone: String? = null): TeamSlot {
+        val key = if (stone == null) species.id else "${species.id}@$stone"
+        synchronized(lock) { proposals[key]?.let { return it } }
+        val slot = builds.propose(slotWithSpecies(TeamSlot(), species).copy(item = stone), emptyList()).slot.let { if (stone == null) it else provenMega(species, it) }
+        synchronized(lock) { proposals.putIfAbsent(key, slot) }
         return slot
+    }
+
+    /**
+     * The Mega's proposed set [slot] with its attacks chosen by what they win against the top threats. What people run on the plain form says
+     * little about the Mega, and nobody's usage says it for the Mega itself. Protect stays; the ability, nature and points follow the moves.
+     */
+    private fun provenMega(species: Species, slot: TeamSlot): TeamSlot {
+        val form = battleSpecies(data, slot)?.takeIf { it.isMega } ?: return slot
+        if (threats.isEmpty() || usageFor(form.id)?.moves.orEmpty().isNotEmpty()) return slot
+        val needs = builds.needs(emptyList())
+        val ability = battleAbility(slot, form)
+        val pool = builds.learnable(species).filter { it.category != "Status" && it.power > 0 && it.id !in FIRST_TURN_MOVES && it.id !in AWKWARD_MOVES }
+            .sortedWith(compareBy({ -builds.damageUtility(it, emptyList(), form, ability, needs, slower = false, explain = false).value }, { it.id })).take(MEGA_ATTACKS)
+        val guard = slot.moves.firstOrNull { it in PROTECT_MOVES } ?: "protect".takeIf { it in species.learnset }
+        fun built(attacks: List<Move>) = builds.completeBuild(slot, attacks + listOfNotNull(guard?.let(data.movesById::get)), needs).slot.copy(item = slot.item)
+        fun worth(s: TeamSlot) = member(s)?.let(::soloValue) ?: 0.0
+        var attacks = emptyList<Move>()
+        var best = 0.0
+        repeat(MOVES_PER_SLOT - if (guard == null) 0 else 1) {
+            val types = attacks.map { AbilityEffects.typeAfterAbility(ability, it) }
+            val (m, v) = pool.filter { it !in attacks }.map { m -> m to worth(built(attacks + m)) + if (AbilityEffects.typeAfterAbility(ability, m) in types) 0.0 else NEW_TYPE }.maxByOrNull { it.second } ?: return@repeat
+            attacks = attacks + m
+            best = v
+        }
+        val made = built(attacks)
+        return if (attacks.size >= 2 && worth(made) >= worth(slot)) made else slot
     }
 
     /**
@@ -407,6 +440,10 @@ internal fun shortTeamName(name: String): String {
 }
 
 private const val TEAM_NAME_MAX = 24
+/** Attacks tried for a Mega nobody has usage for, the strongest first. */
+private const val MEGA_ATTACKS = 14
+/** What an attack of a type the set lacks is worth beside the threats it wins (0 to 1). */
+private const val NEW_TYPE = 0.03
 
 /** A meta team counts for the Top teams part with at least this many members among the scored threats. */
 internal const val META_TEAM_MIN = 3

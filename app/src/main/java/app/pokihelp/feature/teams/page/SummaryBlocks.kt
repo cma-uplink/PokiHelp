@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.brain.ShiftNote
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,7 +76,6 @@ import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.PartScore
 import app.pokihelp.core.domain.brain.SetFlag
@@ -205,7 +205,7 @@ internal fun SummarySkeleton(still: Boolean = LocalInspectionMode.current) {
     Column(Modifier.semantics(mergeDescendants = true) { contentDescription = SKELETON_SPOKEN }) {
         GradeRowSkeleton()
         PixelDivider()
-        ActionButtons(null, null, null, false)
+        BuilderButtons(null, null)
         listOf(TeamTab.DEFENSE, TeamTab.OFFENSE, TeamTab.THREATS).forEach { PixelDivider(); StatusRow(Headline(it, CHECKING, StatusTone.NEUTRAL, "")) {} }
         PixelDivider()
     }
@@ -213,28 +213,21 @@ internal fun SummarySkeleton(still: Boolean = LocalInspectionMode.current) {
 
 private const val SKELETON_AFTER_MS = 200L
 
-/** T3 3: Check gaps, Improve team and Optimize as three equal small buttons, one under the other with large text. A null action is not ready yet. [gold]: Improve team is the screen's one gold button, only while the score can rise. */
+/**
+ * T3 3: the one way to change the team, gold: [IMPROVE_TEAM]. While [empties] places are free, "Fill the empty place" stands beside it
+ * ([onFill]); with large text or on a narrow page one under the other. A null [onImprove] is not ready yet.
+ */
 @Composable
-internal fun ActionButtons(onGaps: (() -> Unit)?, onImprove: (() -> Unit)?, onOptimize: (() -> Unit)?, gold: Boolean, gaps: Modifier = Modifier) {
-    val button: @Composable (String, String, (() -> Unit)?, Boolean, Modifier) -> Unit = { label, spoken, act, primary, m ->
-        PixelButton(
-            label, { act?.invoke() }, m, if (primary) PixelButtonStyle.Primary else PixelButtonStyle.Secondary, enabled = act != null, maxLines = 1,
-            spokenText = spoken, size = PixelButtonSize.Compact, pad = 0.dp,
-        )
+internal fun BuilderButtons(onImprove: (() -> Unit)?, onFill: (() -> Unit)?, empties: Int = 0, modifier: Modifier = Modifier) {
+    val improve: @Composable (Modifier) -> Unit = { m ->
+        PixelButton(IMPROVE_TEAM, { onImprove?.invoke() }, m.then(modifier), enabled = onImprove != null, maxLines = 1, size = PixelButtonSize.Compact, pad = 0.dp)
     }
-    val all: @Composable (Modifier) -> Unit = { m ->
-        button(GAPS_BUTTON, "Check gaps and fixes", onGaps, false, m.then(gaps))
-        button(IMPROVE_TITLE, IMPROVE_TITLE, onImprove, gold && onImprove != null, m)
-        button("Optimize", "Optimize spreads against the top foes", onOptimize, false, m)
-    }
-    if (isLargeText()) Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) { // the targets touch, the buttons stand 8dp apart
-         all(Modifier.fillMaxWidth()) }
-    else Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { all(Modifier.weight(1f)) }
+    val fill: (@Composable (Modifier) -> Unit)? = onFill?.let { act -> { m -> PixelButton(if (empties > 1) FILL_A_PLACE else FILL_PLACE, act, m, PixelButtonStyle.Secondary, maxLines = 1, size = PixelButtonSize.Compact, pad = 0.dp) } }
+    if (fill == null) improve(Modifier.fillMaxWidth().padding(vertical = Spacing.xs))
+    else if (isLargeText() || LocalNarrowWindow.current) Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) { // the targets touch, the buttons stand 8dp apart
+        improve(Modifier.fillMaxWidth()); fill(Modifier.fillMaxWidth())
+    } else Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { improve(Modifier.weight(1f)); fill(Modifier.weight(1f)) }
 }
-
-/** Something found that raises the score: a Check gaps fix or a set check fix. Until one is found Improve team stays plain. */
-internal fun scoreCanRise(gaps: GapsUi, checks: List<TeamCheck>): Boolean =
-    (gaps as? GapsUi.Done)?.report?.gaps.orEmpty().any { g -> g.fixes.any { it.gain > 0 } } || checks.any { (it.gain ?: 0.0) >= MIN_SHOWN_GAIN }
 
 /** T3 4: a check's name and one line, its badge and the arrow to its tab. Still on its way: the same row with empty boxes. */
 @Composable
@@ -285,6 +278,10 @@ internal fun EndButton(label: String, spoken: String, onClick: () -> Unit, modif
 @Composable
 internal fun SmallAction(label: String, spoken: String, onClick: () -> Unit, modifier: Modifier = Modifier, feedback: Feedback = Feedback.Success) =
     PixelButton(label, onClick, modifier.drawnHeight(40.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)), PixelButtonStyle.Secondary, maxLines = 1, spokenText = spoken, size = PixelButtonSize.Compact, feedback = feedback)
+
+internal const val FIX_BUTTON = "Fix"
+internal const val FIX_WEAKNESS = "Fix this weakness"
+internal const val FIND_FIX = "Find a fix"
 
 /** "Fix": narrower than its 48dp target, so the target reaches over the page's edge and the button ends on it. */
 @Composable
@@ -362,33 +359,16 @@ private fun CheckRow(c: TeamCheck, slots: List<TeamSlot>, data: GameData, onAppl
     if (f.fix != null) EndButton(SET_FIX, "Apply fix: ${f.fixText}", { onApply(f) }, Modifier.padding(bottom = Spacing.sm))
 }
 
-/** T3 5: "Meta shift: score −1.8 since 20 Dec"; open, the cause in one line and, for a drop, the change that answers it. */
+/** T3 5: "Meta shift: score −1.8 since 20 Dec"; open, the cause in one line and, for a drop, the way to the builder with that cause filled in ([onFix]). */
 @Composable
-internal fun MetaShiftBlock(s: ShiftShown, source: String, startOpen: Boolean = false, onApply: (Change) -> Unit) {
+internal fun MetaShiftBlock(note: ShiftNote, source: String, startOpen: Boolean = false, onFix: (() -> Unit)?) {
     var open by rememberSaveable { mutableStateOf(startOpen) }
     val t = MaterialTheme.pokiType
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    FoldRow("$META_SHIFT: score ${shiftHead(s.note) { shortDate(it) }}", open, { open = !open }, strong = false)
+    FoldRow("$META_SHIFT: score ${shiftHead(note) { shortDate(it) }}", open, { open = !open }, strong = false)
     if (open) Column(Modifier.padding(bottom = Spacing.sm)) {
-        Text(s.note.cause, style = t.body, color = soft)
-        val fix = s.fix?.takeUnless { lowers(it.gain) }
-        when {
-            s.fixing -> Text(FIX_WORKING, style = t.body, color = soft)
-            fix != null -> {
-                // A fix that names the cause answers it; else it is said plainly that this is only the best change found.
-                val answers = s.note.threatName.isNotEmpty() && s.note.threatName in fix.reason
-                if (!answers) Text("No change answers ${s.note.threatName.ifEmpty { "it" }}. Best change:", style = t.body, color = soft)
-                Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        BeforeAfter(if (fix.from == SET_CHECK) "" else fix.from, fix.to, fix.gain)
-                        Text(fix.who, style = t.caption, color = soft)
-                        if (fix.reason.isNotBlank()) Text(fix.reason.replaceFirstChar(Char::uppercase), style = t.caption, color = soft)
-                    }
-                    SmallAction(SET_FIX, "Apply fix: ${changeLine(fix)}", { onApply(fix) })
-                }
-            }
-            s.note.delta < 0 -> Text("Improve team found no single change that wins the points back.", style = t.body, color = soft)
-        }
+        Text(note.cause, style = t.body, color = soft)
+        if (note.delta < 0 && onFix != null) EndButton(FIND_FIX, listOf(FIND_FIX, note.threatName).filter { it.isNotEmpty() }.joinToString(" for "), onFix)
         if (source.isNotBlank()) Text(source, Modifier.padding(top = Spacing.xs), style = t.caption, color = soft)
     }
 }

@@ -101,7 +101,8 @@ class SlotEditorFlowTest {
         val was = f.garchomp.copy(ability = "sandveil", moves = listOf("aerialace", "dragonclaw", "rockslide", "stompingtantrum"), keep = emptySet())
         slots = f.team(was)
         show()
-        compose.onNodeWithText(RESET_MOST_USED).performScrollTo().performClick()
+        compose.onNode(hasText(TUNE_SET) and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText(BACK_TO_MOST_USED) and hasClickAction()).performClick()
         assertNotEquals(was, slots[3])
         wait(hasText("Undo") and hasClickAction())
         val others = slots.toMutableList().also { it[0] = it[0].copy(nature = Nature.HARDY) } // a teammate changes meanwhile
@@ -120,7 +121,7 @@ class SlotEditorFlowTest {
     }
 
     @Test fun aTapOnAGoalRowOpensItsListAndPicks() {
-        show(start = SlotStart(spread = true))
+        show(start = SlotStart(goals = true))
         compose.onNode(hasContentDescription("Survive", substring = true) and hasClickAction()).performScrollTo().performClick()
         wait(hasText("0 of 3"))
         wait(hasContentDescription("already met", substring = true) and hasClickAction())

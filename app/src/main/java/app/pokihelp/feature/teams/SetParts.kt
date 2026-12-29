@@ -146,7 +146,7 @@ private val LOCK_ROOM = LOCK_CELL + 28.dp
 private val LOCK_END = 10.dp
 
 /** What the lock does, said aloud with the move's name: Fit team, Autofill and the tips leave a locked move where it is. */
-internal fun lockSpoken(moveName: String): String = "Lock $moveName: Fit team won't change it"
+internal fun lockSpoken(moveName: String): String = "Lock $moveName: it always stays on this set"
 
 /** The padlock beside a move: shut in ink, open in soft ink, in a 48dp target. */
 @Composable

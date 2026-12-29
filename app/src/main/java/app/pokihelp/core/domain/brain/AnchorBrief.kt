@@ -26,7 +26,7 @@ fun anchorBuild(b: DefaultTeamBrain, id: String, role: AnchorRole): TeamSlot? {
     val species = b.data.speciesById[t.speciesId]?.takeIf { s -> b.roster.any { it.id == s.id } } ?: return null
     val saved = b.ownedPool.filter { it.candidate.speciesId == species.id && it.candidate.source == BuildSource.OWNED_BUILD }
         .mapNotNull { e -> b.member(e.candidate.slot)?.let { e.candidate.slot to b.soloValue(it) } }.maxByOrNull { it.second }?.first
-    return (saved ?: b.proposed(species)).let { s -> if (t.megaStone != null) s.copy(item = t.megaStone) else s }
+    return (saved ?: b.proposed(species, t.megaStone)).let { s -> if (t.megaStone != null) s.copy(item = t.megaStone) else s }
 }
 
 /** [m]'s duels against the Top N as its [plan] has them: with Speed reversed under Trick Room. */

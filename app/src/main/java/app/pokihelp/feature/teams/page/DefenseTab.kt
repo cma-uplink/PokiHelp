@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.teams.brainui.EngineLinkRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,10 +89,11 @@ internal fun exposureNote(h: Exposure): String? {
 /**
  * Defense (T4): "Open to" and its types, then the 18 attacking types as tiles with how many of the six are weak: a red edge with a
  * triangle for a shared weakness, a teal one with a check for a shared resist. A tile opens who is weak, neutral or resists (T4a);
- * a picture there opens that Pokémon's slot ([onEdit]), Find fixes the weakness screen with its fixes and who walls the type.
+ * a picture there opens that Pokémon's slot ([onEdit]), "Fix this weakness" the builder with the type filled in ([onFix], null while it is not
+ * there), and the row under it the weakness page: who carries the type and who walls it.
  */
 @Composable
-internal fun DefenseTab(part: DefensePart, updating: Boolean, onEdit: (Int) -> Unit = {}, onOpenWeakness: (type: String) -> Unit) {
+internal fun DefenseTab(part: DefensePart, updating: Boolean, onEdit: (Int) -> Unit = {}, onFix: ((type: String) -> Unit)? = null, onOpenWeakness: (type: String) -> Unit) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     if (part.filled == 0) {
         Muted("Add Pokémon to see which types your team is open to.", Modifier.padding(top = Spacing.lg))
@@ -105,12 +107,12 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onEdit: (Int) -> U
     )
     TypeCountGrid(gridTiles(part).map(::defenseCell)) { type -> opened = type }
     if (part.noAbility.isNotEmpty()) Muted("${nameList(part.noAbility)}: no ability chosen yet, so only types are counted.", Modifier.padding(top = Spacing.sm))
-    part.types.firstOrNull { it.type == opened }?.let { tile -> ExposureSheet(tile, { opened = null }, { opened = null; onEdit(it) }) { opened = null; onOpenWeakness(tile.type) } }
+    part.types.firstOrNull { it.type == opened }?.let { tile -> ExposureSheet(tile, { opened = null }, { opened = null; onEdit(it) }, onFix?.let { f -> { opened = null; f(tile.type) } }) { opened = null; onOpenWeakness(tile.type) } }
 }
 
 /** T4a: the type, then a row each for who is weak, neutral and resists. */
 @Composable
-internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (Int) -> Unit, onFix: () -> Unit) = TypeSheet(tile.type, onDismiss) {
+internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (Int) -> Unit, onFix: (() -> Unit)?, onOpenWeakness: () -> Unit) = TypeSheet(tile.type, onDismiss) {
     exposureGroups(tile).forEachIndexed { i, (word, hits) ->
         if (i > 0) PixelDivider()
         val tone = when (word) { "Weak" -> StatusTone.BAD; "Resists" -> StatusTone.GOOD; else -> StatusTone.NEUTRAL }
@@ -135,5 +137,6 @@ internal fun ExposureSheet(tile: DefenseTile, onDismiss: () -> Unit, onEdit: (In
             hits.mapNotNull(::exposureNote).forEach { Text(it, Modifier.padding(top = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    PixelButton("Find fixes", onFix, Modifier.fillMaxWidth().padding(top = Spacing.md), spokenText = "Fixes for ${tile.type}")
+    if (onFix != null) PixelButton(FIX_WEAKNESS, onFix, Modifier.fillMaxWidth().padding(top = Spacing.md), spokenText = "$FIX_WEAKNESS: ${tile.type}")
+    EngineLinkRow("Who attacks with ${tile.type}", null, onOpenWeakness)
 }

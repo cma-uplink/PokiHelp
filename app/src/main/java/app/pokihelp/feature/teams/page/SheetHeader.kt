@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.designsystem.components.MiniTag
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -76,7 +77,7 @@ internal fun SheetHeader(
     view: SlotView, look: SlotLook, compact: Boolean, canUndo: Boolean,
     onUndo: () -> Unit, onMega: (String?) -> Unit, onChooseMega: () -> Unit, onShiny: (Boolean) -> Unit, onMore: () -> Unit,
     onBack: () -> Unit, onChange: () -> Unit, onCalc: () -> Unit, onOpenPage: () -> Unit,
-    stoneName: (String) -> String = { it }, baseName: String = look.name, side: Dp = 4.dp, pad: Dp = screenPadding(),
+    stoneName: (String) -> String = { it }, baseName: String = look.name, side: Dp = 4.dp, pad: Dp = screenPadding(), /** The team's main Pokémon: a small tag says so. */ main: Boolean = false,
 ) {
     val t = MaterialTheme.pokiType
     val reduced = rememberReducedMotion()
@@ -105,7 +106,7 @@ internal fun SheetHeader(
                     SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, toPage, shiny = look.shiny, contentDescription = null)
                     Column(Modifier.weight(1f).padding(start = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FitText(look.name, t.title, Modifier.fillMaxWidth().padding(end = ACTIONS_ROOM).realName(look.name)) // one line, clear of Undo and the menu
-                        TypeChipFlow(gap = 8.dp) { look.types.forEach { TypeChip(it, size = ChipSize.Full) } }
+                        TypeChipFlow(gap = 8.dp) { look.types.forEach { TypeChip(it, size = ChipSize.Full) }; if (main) MiniTag("Main") }
                     }
                 }
                 Row(Modifier.align(Alignment.TopEnd).padding(end = side)) { actions() }

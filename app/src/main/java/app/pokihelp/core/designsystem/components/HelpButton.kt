@@ -97,7 +97,7 @@ fun MoreInTopBar(action: MoreAction) {
     }
 }
 
-/** A sub-screen's title when it changes with the screen's own state (Best 6 becomes "Build around"): set by that screen, read by the shell. */
+/** A sub-screen's title when it changes with the screen's own state ("Build a team" becomes "Build around a Pokémon"): set by that screen, read by the shell. */
 class TopBarTitle {
     var current: String? by mutableStateOf(null)
         internal set

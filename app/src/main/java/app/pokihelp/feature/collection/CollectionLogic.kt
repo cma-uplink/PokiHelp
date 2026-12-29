@@ -6,6 +6,7 @@ import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.SlotLocks
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
@@ -68,7 +69,7 @@ fun buildName(data: GameData, build: OwnedBuild, index: Int): String =
  * a team, so the saved slot has none; a shiny build marks the Pokémon shiny (never clears it).
  */
 fun upsertBuild(entries: List<OwnedEntry>, key: String, build: OwnedBuild, now: Long): List<OwnedEntry> {
-    val b = build.copy(slot = build.slot.copy(speciesId = key, keep = emptySet()))
+    val b = build.copy(slot = build.slot.copy(speciesId = key, keep = emptySet(), locks = SlotLocks.NONE))
     return addOwned(entries, key, now).map { e ->
         val marked = if (b.slot.shiny) e.copy(shiny = true) else e
         if (e.speciesId != key) e
@@ -79,7 +80,7 @@ fun upsertBuild(entries: List<OwnedEntry>, key: String, build: OwnedBuild, now: 
 
 /** True when [key] already has a build equal to [slot]. */
 fun hasBuild(entries: List<OwnedEntry>, key: String, slot: TeamSlot): Boolean =
-    entries.firstOrNull { it.speciesId == key }?.builds.orEmpty().any { it.slot == slot.copy(speciesId = key, keep = emptySet()) }
+    entries.firstOrNull { it.speciesId == key }?.builds.orEmpty().any { it.slot == slot.copy(speciesId = key, keep = emptySet(), locks = SlotLocks.NONE) }
 
 fun deleteBuild(entries: List<OwnedEntry>, key: String, buildId: String): List<OwnedEntry> =
     entries.map { e -> if (e.speciesId == key) e.copy(builds = e.builds.filterNot { it.id == buildId }) else e }

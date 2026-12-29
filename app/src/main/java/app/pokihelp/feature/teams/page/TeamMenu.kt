@@ -30,13 +30,13 @@ import app.pokihelp.ui.Routes
 
 enum class TeamMenuPick { REDO, IMPROVE, RENAME, SHARE, NOTES, HISTORY, TOOLS, FOLDER, PRINT, DELETE }
 
-/** The bar's one menu. Undo has its own button beside it. [canImprove]: the team brain is ready and the team has a Pokémon. */
-internal fun teamMenu(canRedo: Boolean, canImprove: Boolean = false, onPick: (TeamMenuPick) -> Unit): List<SheetAction> {
+/** The bar's one menu. Undo has its own button beside it. [build]: the builder's words for this team, null while it is not there. */
+internal fun teamMenu(canRedo: Boolean, build: String? = null, onPick: (TeamMenuPick) -> Unit): List<SheetAction> {
     fun row(label: String, glyph: Glyph, pick: TeamMenuPick, destructive: Boolean = false) =
         SheetAction(label, glyph.icon, null, null, destructive = destructive) { onPick(pick) }
     return listOfNotNull(
         if (canRedo) row("Redo", Glyphs.redo, TeamMenuPick.REDO) else null,
-        if (canImprove) SheetAction(IMPROVE_TITLE, PixelIcons.starFilled) { onPick(TeamMenuPick.IMPROVE) } else null,
+        build?.let { SheetAction(it, PixelIcons.starFilled) { onPick(TeamMenuPick.IMPROVE) } },
         row("Rename", Glyphs.pencil, TeamMenuPick.RENAME),
         row("Share", Glyphs.external, TeamMenuPick.SHARE),
         row("Notes", Glyphs.note, TeamMenuPick.NOTES),
@@ -82,18 +82,22 @@ internal fun TeamMenuSheet(title: String, menu: (onTools: () -> Unit) -> List<Sh
 /** A row that closes the sheet before it does its work, for rows drawn without the sheet's own closing. */
 internal fun List<SheetAction>.closing(close: () -> Unit): List<SheetAction> = map { a -> a.withClick { close(); a.onClick() } }
 
+internal const val MAIN_ON = "Make it the main Pokémon"
+internal const val MAIN_OFF = "Not the main Pokémon"
+internal const val MAIN_HELP = "The builder keeps it and builds around it"
+
 /**
  * The slot editor's menu (T10d): its builds ([builds]), Optimize SP, Vs the meta, Don't suggest, then Remove under a line of its own.
- * [first] heads it (Mega and Shiny while the header is small); [fitTeam] and [reset] stand here while the page's buttons are taken by others.
+ * [first] heads it (Mega and Shiny while the header is small). [main]: this is the team's main Pokémon, the one the builder never takes
+ * out; [onMain] marks or unmarks it, null where there is no saved team.
  */
 internal fun slotMenu(
     teamId: String, slot: Int, onOpen: (String) -> Unit, onRemove: () -> Unit, builds: List<SheetAction> = emptyList(), dontSuggest: (() -> Unit)? = null,
-    first: List<SheetAction> = emptyList(), fitTeam: (() -> Unit)? = null, reset: (() -> Unit)? = null,
+    first: List<SheetAction> = emptyList(), main: Boolean = false, onMain: (() -> Unit)? = null,
 ): List<SheetAction> = first + builds + listOfNotNull(
+    onMain?.let { SheetAction(if (main) MAIN_OFF else MAIN_ON, PixelIcons.starFilled, if (main) null else MAIN_HELP, onClick = it) },
     if (PREP_READY) SheetAction("Optimize SP", PixelIcons.starFilled) { onOpen(Routes.optimizer(teamId, slot)) } else null,
     if (PREP_READY) SheetAction("Vs the meta", IconMeaning.VsMeta) { onOpen(Routes.massCalc(teamId, slot)) } else null,
-    fitTeam?.let { SheetAction(FIT_TEAM, PixelIcons.starFilled, onClick = it) },
-    reset?.let { SheetAction(RESET_MOST_USED, Glyphs.undo.icon, onClick = it) },
     dontSuggest?.let { SheetAction(DONT_SUGGEST, Glyphs.ban.icon, onClick = it) },
     SheetAction("Remove", Glyphs.trash.icon, null, null, destructive = true, onClick = onRemove),
 )

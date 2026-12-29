@@ -14,15 +14,12 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.brain.DefaultTeamBrain
 import app.pokihelp.core.domain.brain.ImproveOwnerTeamTest
-import app.pokihelp.core.domain.brain.Improvement
 import app.pokihelp.core.domain.brain.MetaBrainFixture
 import app.pokihelp.core.domain.brain.ShiftSnapshot
 import app.pokihelp.core.domain.brain.SpreadGoal
 import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.brain.makeSpread
 import app.pokihelp.core.domain.brain.metaShiftNote
-import app.pokihelp.core.domain.brain.setFixChange
-import app.pokihelp.core.domain.brain.shiftFix
 import app.pokihelp.core.domain.brain.shiftSnapshot
 import app.pokihelp.core.domain.brain.spreadGoals
 import app.pokihelp.core.domain.brain.teamSetCheck
@@ -38,14 +35,12 @@ import app.pokihelp.feature.battle.teamsToCheck
 import app.pokihelp.feature.battle.topMatchups
 import app.pokihelp.feature.teams.page.CORES_TITLE
 import app.pokihelp.feature.teams.page.GamePlanBlock
-import app.pokihelp.feature.teams.page.ImproveBody
-import app.pokihelp.feature.teams.page.MAKE_SPREAD
+import app.pokihelp.feature.teams.page.EXACT_GOALS
 import app.pokihelp.feature.teams.page.MakeSpreadBody
 import app.pokihelp.feature.teams.page.MetaShiftBlock
 import app.pokihelp.feature.teams.page.PlanExtras
 import app.pokihelp.feature.teams.page.ProvenCoresBody
 import app.pokihelp.feature.teams.page.SetCheckBody
-import app.pokihelp.feature.teams.page.ShiftShown
 import app.pokihelp.feature.teams.page.SlotCheck
 import app.pokihelp.feature.teams.page.SpreadChoices
 import app.pokihelp.feature.teams.page.coresSource
@@ -78,12 +73,8 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
 
     @Test fun setCheck() = snap("coach_set_check") { Body { SetCheckBody(SlotCheck(CoachFixtures.flags, emptyList(), setCheckSource(CoachFixtures.brain))) {} } }
 
-    @Test fun improveSetFixes() = snap("coach_improve_set_fixes") {
-        Body { ImproveBody(CoachFixtures.fixes, emptySet(), emptySet(), CoachFixtures.fixes.after, { _, _ -> }, { _, _ -> }, {}) }
-    }
-
     @Test fun makeSpread() = snap("coach_make_spread") {
-        PickerDialogPreview(MAKE_SPREAD, look.dark) {
+        PickerDialogPreview(EXACT_GOALS, look.dark) {
             val s = CoachFixtures.spread
             Column(Modifier.padding(16.dp)) { MakeSpreadBody(CoachFixtures.brain, CoachFixtures.owner, s.slot, SpreadChoices(s.options, emptyList()), s.chosen, {}, s.made, {}) }
         }
@@ -94,7 +85,7 @@ class CoachScreenshotTest(look: Look) : ScreenshotTest(look) {
     }
 
     @Test fun metaShift() = snap("coach_meta_shift") {
-        Body { MetaShiftBlock(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}", startOpen = true) {} }
+        Body { MetaShiftBlock(CoachFixtures.shift, "Live ranks: ${CoachFixtures.brain.context.threatSource().line}", startOpen = true, onFix = {}) }
     }
 }
 
@@ -130,11 +121,6 @@ private object CoachFixtures {
 
     val flags by lazy { teamSetCheck(brain, owner) }
 
-    val fixes by lazy {
-        val score = brain.score(owner).total
-        Improvement(score, score, emptyList(), setFixes = flags.mapNotNull { setFixChange(brain, owner, it) })
-    }
-
     class Spread(val slot: Int, val options: List<app.pokihelp.core.domain.brain.GoalOption>, val chosen: List<SpreadGoal>, val made: app.pokihelp.core.domain.brain.MadeSpread?)
 
     /** Primarina (slot 6): the member with all three kinds of goal; one of each picked. */
@@ -153,7 +139,6 @@ private object CoachFixtures {
     val shift by lazy {
         val now = shiftSnapshot(brain, owner, "2026-12-27")
         val prev = ShiftSnapshot(now.key, "2026-12-26", now.total + 3.0, now.ranks + ("sneasler" to 9))
-        val note = metaShiftNote(brain, owner, prev, now)!!
-        ShiftShown(note, shiftFix(brain, owner, note, budgetMs = 120_000L), fixing = false)
+        metaShiftNote(brain, owner, prev, now)!!
     }
 }

@@ -83,6 +83,7 @@ class Preferences(
     private val lastCalcKey = stringPreferencesKey("last_calc")
     private val lastBoardKey = stringPreferencesKey("last_board")
     private val guidedDraftKey = stringPreferencesKey("guided_draft")
+    private val buildDraftKey = stringPreferencesKey("build_draft")
     private val savedCalcsKey = stringPreferencesKey("saved_calcs")
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
@@ -136,8 +137,11 @@ class Preferences(
     /** The Board as last left, as JSON (see feature/board/BoardSave.kt); null when none was saved. */
     val lastBoard: Flow<String?> = data.map { it[lastBoardKey] }.distinctUntilChanged()
 
-    /** The step-by-step build that is not saved yet, as JSON (see feature/teams/brainui/GuidedDraft.kt); null or blank when none. */
+    /** The unsaved build of the old Step by step, as JSON (see feature/teams/brainui/GuidedDraft.kt), which goes on in the new page; null or blank when none. */
     val guidedDraft: Flow<String?> = data.map { it[guidedDraftKey] }.distinctUntilChanged()
+
+    /** The team being built around a Pokémon that is not saved yet, as JSON (see feature/builder/BuildDraft.kt); null: never one, blank: forgotten. */
+    val buildDraft: Flow<String?> = data.map { it[buildDraftKey] }.distinctUntilChanged()
 
     /** Saved calcs and calc history as JSON arrays (see feature/calc/SavedCalcs.kt); null when none. */
     val savedCalcs: Flow<String?> = data.map { it[savedCalcsKey] }.distinctUntilChanged()
@@ -293,7 +297,8 @@ class Preferences(
 
     suspend fun setLastBoard(json: String) = edit { it[lastBoardKey] = json }
 
-    suspend fun setGuidedDraft(json: String) = edit { it[guidedDraftKey] = json }
+    /** The old Step by step's draft is read once ([guidedDraft]) and goes with the first new one. */
+    suspend fun setBuildDraft(json: String) = edit { it[buildDraftKey] = json; it.remove(guidedDraftKey) }
 
     /** Read-change-write in one edit, so two quick saves never lose one. [change] returns null to leave the value alone. */
     suspend fun updateSavedCalcs(change: (String?) -> String?) { store.editFully { p -> change(p[savedCalcsKey])?.let { p[savedCalcsKey] = it } } }
