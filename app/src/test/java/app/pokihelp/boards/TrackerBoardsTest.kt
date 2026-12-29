@@ -1,0 +1,99 @@
+package app.pokihelp.boards
+
+import app.pokihelp.boards.TrackerSample.ideas
+import app.pokihelp.boards.TrackerSample.live
+import app.pokihelp.boards.TrackerSample.read
+import app.pokihelp.boards.TrackerSample.usage
+import app.pokihelp.boards.TrackerSample.second
+import app.pokihelp.boards.TrackerSample.battle
+import app.pokihelp.boards.TrackerSample.setup
+import app.pokihelp.boards.TrackerSample.FOES
+import app.pokihelp.boards.TrackerSample.TEAM
+import app.pokihelp.boards.TrackerSample.NOW
+import app.pokihelp.boards.TrackerSample.data
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.feature.tracker.BattlePage
+import app.pokihelp.feature.tracker.EndGameSheet
+import app.pokihelp.feature.tracker.EndState
+import app.pokihelp.feature.tracker.GameLog
+import app.pokihelp.feature.tracker.IdeasState
+import app.pokihelp.feature.tracker.PasteSheet
+import app.pokihelp.feature.tracker.PlanState
+import app.pokihelp.feature.tracker.PreviewCalls
+import app.pokihelp.feature.tracker.PreviewPage
+import app.pokihelp.feature.tracker.ResumeDialog
+import app.pokihelp.feature.tracker.SetEndSheet
+import app.pokihelp.feature.tracker.SetSheet
+import app.pokihelp.feature.tracker.SetupPage
+import app.pokihelp.feature.tracker.TrackerCalls
+import app.pokihelp.feature.tracker.TrackerSession
+import app.pokihelp.feature.tracker.TrackerStage
+import app.pokihelp.feature.tracker.TrackerState
+import org.junit.Test
+
+/** Batch 11, the battle tracker: K1 to K5c. The battle is a real log, replayed and read by the real engine. */
+class TrackerBoardsTest(look: String) : BoardTest(look) {
+    private fun tap(text: String, last: Boolean = false) { compose.onAllNodesWithText(text).let { if (last) it.onLast() else it.onFirst() }.performClick(); compose.waitForIdle() }
+    private fun tapTile(name: String) { compose.onAllNodesWithContentDescription(name).onFirst().performClick(); compose.waitForIdle() }
+    /** Waits for numbers worked out off the main thread. */
+    private fun settle() { repeat(12) { Thread.sleep(250); compose.waitForIdle() } }
+
+    @Composable
+    private fun Setup(s: TrackerSession = setup) = Column { SetupPage(data, s, listOf(TEAM), true, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) }
+    @Test @Board("K1-tracker-set-up") fun setUp() = board { Setup() }
+    @Test @Board("K1a-tracker-in-progress") fun inProgress() = board { Setup(); ResumeDialog(data, battle.session, NOW, {}, {}) }
+
+    private val preview get() = read(battle.session.copy(stage = TrackerStage.PREVIEW, games = listOf(GameLog(myBrought = listOf(0, 3, 4), myLeads = listOf(0, 4), oppLeads = listOf(0, 2)))))
+    private val plan = PlanState(BringPlan(listOf(0, 4, 3, 1), listOf(0, 4), listOf(3, 1), 0.6, emptyList(), emptyList(), emptyList()), null)
+    @Composable
+    private fun Preview() = Column { PreviewPage(data, preview, plan, usage, 2, PreviewCalls()) }
+    @Test @Board("K2-tracker-team-preview") fun teamPreview() = board { Preview() }
+    @Test @Board("K2a-tracker-guess") fun guess() { show { Preview() }; tap("Whimsicott"); save() }
+
+    @Composable
+    private fun Battle(st: TrackerState = battle, ideas: IdeasState = IdeasState.Closed, over: @Composable () -> Unit = {}) {
+        BattlePage(data, st, live, ideas, usage, object : TrackerCalls {}, {})
+        over()
+    }
+    @Test @Board("K3-tracker-battle") fun battlePage() = board { Battle() }
+    @Test @Board("K3-tracker-battle-font-1.3") fun battleLarge() = board { Battle() }
+    @Test @Board("K3-tracker-battle-tablet") fun battleTablet() = board { Battle(ideas = ideas) }
+    @Test @Board("K3a-tracker-live-calcs") fun liveCalcs() { show { Battle() }; tap("Live calcs"); save() }
+    @Test @Board("K3b-tracker-turn-ideas") fun turnIdeas() { show { Battle(ideas = ideas) }; tap("Turn ideas"); save() }
+    @Test @Board("K3c-tracker-earlier-games") fun earlierGames() { show { Battle(second) }; tap("Seen in game 1"); save() }
+
+    @Test @Board("K4a-log-move-who") fun moveWho() { show { Battle() }; tap("Move"); save() }
+    @Test @Board("K4b-log-move-which") fun moveWhich() { show { Battle() }; tap("Move"); tap("Sneasler", last = true); save() }
+    @Test @Board("K4c-log-move-target") fun moveTarget() { show { Battle() }; tap("Move"); tap("Sneasler", last = true); tap("Close Combat", last = true); save() }
+    @Test @Board("K4d-log-move-hp") fun moveHp() { show { Battle() }; tap("Move"); tap("Sneasler", last = true); tap("Close Combat", last = true); tap("Garchomp", last = true); settle(); save() }
+    @Test @Board("K4e-log-item") fun item() { show { Battle() }; tap("Item"); save() }
+    @Test @Board("K4f-log-ability") fun ability() { show { Battle() }; tap("Ability"); save() }
+    @Test @Board("K4g-log-switch") fun switch() { show { Battle() }; tap("Switch"); tap("Pelipper", last = true); save() }
+    @Test @Board("K4h-log-fainted") fun fainted() { show { Battle() }; tap("Fainted"); save() }
+    @Test @Board("K4i-log-field") fun field() { show { Battle() }; tap("More"); tap("Field", last = true); save() }
+    @Test @Board("K4j-log-more") fun more() { show { Battle() }; tap("More"); save() }
+    @Test @Board("K4k-log-pokemon") fun pokemon() { show { Battle() }; tap("Kingambit"); save() }
+    @Test @Board("K4l-log-matchup") fun matchup() {
+        show { Battle() }
+        compose.onAllNodes(hasContentDescription("Garchomp, Earthquake on Kingambit", substring = true)).onFirst().performClick()
+        settle(); save()
+    }
+    @Test @Board("K4m-log-paste-team") fun paste() = board {
+        Battle { PasteSheet(data, {}, start = "Whimsicott @ Focus Sash\nAbility: Prankster\n- Tailwind\n- Moonblast\n\n" + FOES.filter { it != "whimsicott" }.joinToString("\n\n") { data.speciesById.getValue(it).name + " @ Life Orb" }) {} }
+    }
+
+    @Test @Board("K5-end-game") fun end() { show { Battle { EndGameSheet(data, battle, EndState.Idle, 1612, { _, _, _, _ -> }, {}) {} } }; tap("Win"); save() }
+    private fun won(vararg r: MatchResult) = battle.session.copy(setName = "Winter set", games = r.map { battle.session.game.copy(result = it) })
+    @Test @Board("K5a-end-game-saved") fun saved() = board { Battle { SetSheet(won(MatchResult.WIN), {}, {}) {} } }
+    @Test @Board("K5b-end-set-saved") fun setSaved() = board { Battle { SetEndSheet(won(MatchResult.WIN, MatchResult.LOSS, MatchResult.WIN), {}, {}) {} } }
+    @Test @Board("K5c-end-log-full") fun full() = board { Battle { EndGameSheet(data, battle, EndState.ConfirmDrop, 1612, { _, _, _, _ -> }, {}) {} } }
+}

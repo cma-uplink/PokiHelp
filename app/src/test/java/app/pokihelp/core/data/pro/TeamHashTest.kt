@@ -39,4 +39,13 @@ class TeamHashTest {
         assertNotEquals(h, teamHash(listOf(chomp.copy(item = "choicescarf"), incin)))
         assertNotEquals(h, teamHash(listOf(chomp, incin, TeamSlot()))) // empty slots count
     }
+
+    /** The key a team's record is kept under: a nature or Stat Point change keeps it, anything else starts a new one. */
+    @Test fun theVersionKeyLeavesNatureAndStatPointsOut() {
+        val k = versionKey(listOf(chomp, incin))
+        assertTrue(Regex("[0-9a-f]{12}").matches(k))
+        assertEquals(k, versionKey(listOf(chomp.copy(nature = Nature.ADAMANT, sp = Stats(32, 32, 0, 0, 2, 0)), incin)))
+        for (other in listOf(chomp.copy(item = "choicescarf"), chomp.copy(ability = "sandveil"), chomp.copy(moves = listOf("dragonclaw", null, null, null)), chomp.copy(speciesId = "gible")))
+            assertNotEquals("$other", k, versionKey(listOf(other, incin)))
+    }
 }

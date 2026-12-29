@@ -114,7 +114,7 @@ private fun normalizeMatch(m: MatchRecord) = m.copy(
 
 private fun normalizeSeason(s: Season) = s.copy(
     name = s.name.take(SEASON_NAME_MAX), goals = s.goals.take(SEASON_LIST_MAX).map { it.copy(label = it.label.take(RANK_TEXT_MAX)) },
-    ratings = s.ratings.takeLast(SEASON_RATINGS_MAX),
+    ratings = s.ratings.takeLast(SEASON_RATINGS_MAX), ranks = s.ranks.takeLast(SEASON_RATINGS_MAX),
 )
 
 private fun normalizeVersion(v: TeamVersion) = v.copy(team = normalizeTeam(v.team), label = v.label?.take(VERSION_LABEL_MAX)?.ifBlank { null })
@@ -139,7 +139,7 @@ internal fun hasTooMuch(root: JsonObject): Boolean {
     return PART_LIMITS.any { (key, max) -> size(root[key]) > max } ||
         (root["history"] as? JsonObject)?.values.orEmpty().any { size(it) > VERSIONS_MAX } ||
         (root["owned"] as? JsonArray).orEmpty().any { size((it as? JsonObject)?.get("builds")) > OWNED_BUILDS_MAX } ||
-        (root["seasons"] as? JsonArray).orEmpty().any { s -> (s as? JsonObject).let { size(it?.get("goals")) > SEASON_LIST_MAX || size(it?.get("ratings")) > SEASON_RATINGS_MAX } }
+        (root["seasons"] as? JsonArray).orEmpty().any { s -> (s as? JsonObject).let { size(it?.get("goals")) > SEASON_LIST_MAX || size(it?.get("ratings")) > SEASON_RATINGS_MAX || size(it?.get("ranks")) > SEASON_RATINGS_MAX } }
 }
 
 /**

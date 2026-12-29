@@ -1,5 +1,6 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.data.pro.MatchRecord
 import android.app.Activity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContentScope
@@ -639,7 +640,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), so it takes the whole width; each pane caps its own.
-                modifier = if (detail || (opensBeside(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (detail || ((opensBeside(route) || route == Routes.MATCHES || route == Routes.TRACKER) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -661,7 +662,7 @@ fun PokiHelpAppUi(
                         onBack = if (isPushedTabCopy(route, nav.previousBackStackEntry?.destination?.route, tabRoutes)) {
                             { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                         } else null,
-                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
+                    ) else if (!firstRun && route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH && !drawsOwnBar(route)) { // these three draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
                             Routes.TERMS -> "Terms"
@@ -961,36 +962,37 @@ fun PokiHelpAppUi(
                                     TrackerScreen(
                                         it, entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
                                         onOpenMatch = { id -> open(entry, Routes.match(id)) }, onSwitchTool = { r -> goTool(entry, r) },
+                                        onOpenCalc = { inputs -> handoff(entry, Routes.CALC) { calcMatchups.trySend(inputs) } }, onOpenMatchLog = { open(entry, Routes.matches()) },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
+                            // Deleted at once, with Undo on the shell's snackbar: it shows over the match log.
+                            fun matchDeleted(rec: MatchRecord, at: Int) {
+                                scope.launch {
+                                    val r = snackbar.showSnackbar("Match deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                                    if (r == SnackbarResult.ActionPerformed && !container.matches.update { l -> restoredMatches(l, rec, at) }) snackbar.showSnackbar("Couldn't bring the match back.")
+                                }
+                            }
                             composable(Routes.MATCHES, arguments = listOf(optional("team"))) { entry -> Dissolving {
                                 data?.let {
                                     val team = entry.arg("team")
                                     MatchLogScreen(
                                         it, team, onOpenMatch = { id -> open(entry, Routes.match(id)) }, onOpenStats = { t -> open(entry, Routes.matchStats(t)) },
                                         onOpenSeasons = { open(entry, Routes.SEASONS) }, onTrack = { open(entry, Routes.tracker(team)) },
+                                        onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onDeleted = ::matchDeleted,
                                     )
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.MATCH_EDIT, arguments = listOf(str("id"))) { entry -> Dissolving {
                                 data?.let {
-                                    MatchEditScreen(it, entry.arg("id").orEmpty(), onDone = dropUnlessResumed { nav.popBackStack() }, onDeleted = { rec, at ->
-                                        // Item 32: deleted at once, with Undo on the shell's snackbar (it shows over the match log).
-                                        scope.launch {
-                                            val r = snackbar.showSnackbar("Match deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
-                                            if (r == SnackbarResult.ActionPerformed && !container.matches.update { l -> restoredMatches(l, rec, at) }) {
-                                                snackbar.showSnackbar("Couldn't bring the match back.")
-                                            }
-                                        }
-                                    })
+                                    MatchEditScreen(it, entry.arg("id").orEmpty(), onDone = dropUnlessResumed { nav.popBackStack() }, onDeleted = ::matchDeleted)
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.MATCH_STATS, arguments = listOf(optional("team"))) { entry -> Dissolving {
                                 data?.let { MatchStatsScreen(it, entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.SEASONS) { entry -> Dissolving {
-                                data?.let { SeasonsScreen(it, onOpenMatches = { open(entry, Routes.matches()) }) } ?: LoadingSkeleton()
+                                data?.let { SeasonsScreen(onOpenMatches = { open(entry, Routes.matches()) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.DRILLS, arguments = listOf(optional("mode"))) { entry -> Dissolving {
                                 data?.let { DrillsScreen(it, entry.arg("mode")) } ?: LoadingSkeleton()
@@ -1041,6 +1043,9 @@ fun PokiHelpAppUi(
         }
     }
 }
+
+/** Screens that draw their own top bar (`PageBar`). */
+internal fun drawsOwnBar(route: String?): Boolean = route in setOf(Routes.TRACKER, Routes.MATCHES, Routes.MATCH_EDIT, Routes.MATCH_STATS, Routes.SEASONS)
 
 /** Spec §4: tab switches and the listed pushes and pops dissolve; anything to or from Pokémon detail keeps detail's own flight. */
 internal fun dissolveBetween(from: String?, to: String?): Boolean = from != Routes.POKEMON && to != Routes.POKEMON

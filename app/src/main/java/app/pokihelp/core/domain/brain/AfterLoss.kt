@@ -75,29 +75,40 @@ class LossSearch(private val brain: DefaultTeamBrain, slots: List<TeamSlot>, pri
         )
     }
 
-    /** Null when [canFixLoss] says no, or the team has no Pokémon. */
-    fun run(checkCancel: () -> Unit = {}, budgetMs: Long = FIX_BUDGET_MS): LossReport? {
-        if (!brain.doubles || !canFixLoss(data, match) || foes.size < LOSS_MIN_FOES || brain.membersOf(team).isEmpty()) return null
-        val end = System.nanoTime() + budgetMs * 1_000_000
+    /** The foes that got the better of the team, the worst first, and the user's Pokémon that were read. */
+    private class Trouble(val mine: Set<String>, val foes: List<FoeMatchup>) {
+        fun lost(m: FoeMatchup) = m.losesTo.count { it.id in mine }
+        fun won(m: FoeMatchup) = m.beatenBy.count { it.id in mine }
+    }
+    private val trouble: Trouble? by lazy {
+        if (!brain.doubles || !canFixLoss(data, match) || foes.size < LOSS_MIN_FOES || brain.membersOf(team).isEmpty()) return@lazy null
         val here = team.mapNotNull { it.speciesId }
         // The ones that came, when the log knows them and the team still has them; else all six.
         val mine = (match.myBrought + match.myLeads).toSet().filter { it in here }.ifEmpty { here }.toSet()
         val theirs = (match.oppBrought + match.oppLeads).toSet()
         val all = worstMatchups(board, team).filter { theirs.isEmpty() || it.foe.id in theirs }
-        fun lost(m: FoeMatchup) = m.losesTo.count { it.id in mine }
-        fun won(m: FoeMatchup) = m.beatenBy.count { it.id in mine }
-        val trouble = all.filter { lost(it) > won(it) || won(it) == 0 }.sortedWith(compareBy({ won(it) - lost(it) }, { it.rank }))
-        val worst = trouble.firstOrNull() ?: return LossReport(null, 0, mine.size, null)
+        val read = Trouble(mine, all)
+        Trouble(mine, all.filter { read.lost(it) > read.won(it) || read.won(it) == 0 }.sortedWith(compareBy({ read.won(it) - read.lost(it) }, { it.rank })))
+    }
+
+    /** What [run] says of the loss before it looks for a fix: the worst foe, without one. Null where [run] is null. */
+    fun worst(): LossReport? = trouble?.let { t -> t.foes.firstOrNull().let { w -> LossReport(w?.foe, w?.let(t::lost) ?: 0, t.mine.size, null) } }
+
+    /** Null when [canFixLoss] says no, or the team has no Pokémon. */
+    fun run(checkCancel: () -> Unit = {}, budgetMs: Long = FIX_BUDGET_MS): LossReport? {
+        val end = System.nanoTime() + budgetMs * 1_000_000
+        val worst = worst() ?: return null
+        if (worst.worst == null) return worst
         var late = false
-        for (m in trouble.take(LOSS_FOES_TRIED)) {
+        for (m in trouble!!.foes.take(LOSS_FOES_TRIED)) {
             val left = (end - System.nanoTime()) / 1_000_000
             if (left <= 0) { late = true; break }
             val change = search.fix(m, checkCancel, budgetMs = left) { late = true }
             val spread = spreadFix(m, end, checkCancel)
             val fix = listOfNotNull(change, spread).maxByOrNull { it.after } ?: continue
-            return LossReport(worst.foe, lost(worst), mine.size, fix)
+            return worst.copy(fix = fix)
         }
-        return LossReport(worst.foe, lost(worst), mine.size, null, late)
+        return worst.copy(timedOut = late)
     }
 
     /** The Stat Points of one member, moved so that it beats [m]'s foe: a hit lived, a Speed passed or a KO reached; what was found by [end]. */

@@ -37,18 +37,38 @@ fun currentSeason(seasons: List<Season>, today: LocalDate): Season? =
 fun latestRating(season: Season, inSeason: List<MatchRecord>): Int? =
     (season.ratings.map { it.at to it.value } + inSeason.mapNotNull { m -> m.rating?.let { m.at to it } }).maxByOrNull { it.first }?.second
 
-/**
- * A goal's value split for the season screen: the first word when it starts with a digit, and the rest ("1 of 20" to "1" and "of 20"); else no number
- * ("not logged of 1,700"). The number is drawn big, the rest muted.
- */
-fun goalValueParts(value: String): Pair<String, String> {
-    if (value.firstOrNull()?.isDigit() != true) return "" to value
-    val cut = value.indexOf(' ')
-    return if (cut < 0) value to "" else value.substring(0, cut) to value.substring(cut + 1)
+/** The rank a goal asks for: its number, or the number typed as its text by an older version ("Top 5,000"); null for a word. */
+fun rankTarget(goal: Goal): Int? = if (goal.target > 0) goal.target else goal.label.filter(Char::isDigit).take(6).toIntOrNull()?.takeIf { it > 0 }
+
+/** The newest place logged. */
+fun latestRank(season: Season): Int? = season.ranks.maxByOrNull { it.at }?.value
+
+/** How far the rank came from the first one logged to [target]; a lower number is better. */
+fun rankFraction(ranks: List<RatingPoint>, target: Int): Float {
+    val first = ranks.minByOrNull { it.at }?.value ?: return 0f
+    val now = ranks.maxBy { it.at }.value
+    return if (now <= target) 1f else if (first <= target) 0f else ((first - now).toFloat() / (first - target)).coerceIn(0f, 1f)
 }
 
-/** [text] for the goal row, [fraction] for its bar, and what is left ("12 wins to go"), null when done. */
-data class GoalProgress(val text: String, val fraction: Float, val done: Boolean, val toGo: String?)
+/** The goals in the page's order: rating, rank, wins, matches, win rate. */
+fun goalsInOrder(goals: List<Goal>): List<Goal> = goals.sortedBy { it.kind.ordinal }
+
+/** The kinds a new goal can have: one goal of each. */
+fun freeGoalKinds(goals: List<Goal>): List<GoalKind> = GoalKind.entries.filter { k -> goals.none { it.kind == k } }
+
+fun allGoalsReached(season: Season, inSeason: List<MatchRecord>): Boolean =
+    season.goals.isNotEmpty() && season.goals.all { goalProgress(it, season, inSeason).done }
+
+/** The numbers a goal of [kind] can be. */
+fun goalRange(kind: GoalKind): IntRange = when (kind) { GoalKind.WIN_RATE -> 1..100; GoalKind.RANK -> 1..999_999; else -> 1..99_999 }
+
+/**
+ * [text] is the whole goal in words, [fraction] fills its bar, and [toGo] is what is left ("12 wins to go"), null when done. [value]
+ * ("1612") and [target] ("of 1700") stand at the end of the goal's row.
+ */
+data class GoalProgress(val text: String, val fraction: Float, val done: Boolean, val toGo: String?, val value: String = "", val target: String = "")
+
+private const val NONE_YET = "–"
 
 fun goalProgress(goal: Goal, season: Season, inSeason: List<MatchRecord>): GoalProgress {
     fun of(have: Int, target: Int) = if (target <= 0) 1f else (have.toFloat() / target).coerceIn(0f, 1f)
@@ -59,16 +79,29 @@ fun goalProgress(goal: Goal, season: Season, inSeason: List<MatchRecord>): GoalP
             GoalProgress(
                 "Rating ${r?.let(::n) ?: "not logged"} of ${n(goal.target)}", of(r ?: 0, goal.target), done,
                 if (done) null else if (r == null) "rating ${n(goal.target)} to reach" else "${plural(goal.target - r, "point")} to go",
+                "${r ?: NONE_YET}", "of ${goal.target}",
             )
         }
-        GoalKind.RANK -> GoalProgress("Rank ${goal.label}", if (goal.done) 1f else 0f, goal.done, if (goal.done) null else "reach ${goal.label}")
+        GoalKind.RANK -> {
+            val target = rankTarget(goal)
+            if (target == null) GoalProgress("Rank ${goal.label}", if (goal.done) 1f else 0f, goal.done, if (goal.done) null else "reach ${goal.label}", "", goal.label)
+            else {
+                val now = latestRank(season)
+                // One ticked by hand before the ranks were logged stays reached.
+                val done = if (now == null) goal.done else now <= target
+                GoalProgress(
+                    "Rank ${now?.let(::n) ?: "not logged"} to ${n(target)}", if (done) 1f else rankFraction(season.ranks, target), done, if (done) null else "reach rank ${n(target)}",
+                    now?.let(::n) ?: NONE_YET, "to ${n(target)}",
+                )
+            }
+        }
         GoalKind.WINS -> {
             val w = winLoss(inSeason).wins
-            GoalProgress("Wins ${n(w)} of ${n(goal.target)}", of(w, goal.target), w >= goal.target, if (w >= goal.target) null else "${plural(goal.target - w, "win")} to go")
+            GoalProgress("Wins ${n(w)} of ${n(goal.target)}", of(w, goal.target), w >= goal.target, if (w >= goal.target) null else "${plural(goal.target - w, "win")} to go", n(w), "of ${n(goal.target)}")
         }
         GoalKind.MATCHES -> {
             val m = inSeason.size
-            GoalProgress("Matches ${n(m)} of ${n(goal.target)}", of(m, goal.target), m >= goal.target, if (m >= goal.target) null else "${plural(goal.target - m, "match", "matches")} to go")
+            GoalProgress("Matches ${n(m)} of ${n(goal.target)}", of(m, goal.target), m >= goal.target, if (m >= goal.target) null else "${plural(goal.target - m, "match", "matches")} to go", n(m), "of ${n(goal.target)}")
         }
         GoalKind.WIN_RATE -> {
             val wl = winLoss(inSeason)
@@ -85,12 +118,13 @@ fun goalProgress(goal: Goal, season: Season, inSeason: List<MatchRecord>): GoalP
                     !enough -> "${plural(WIN_RATE_MIN_MATCHES - played, "match", "matches")} to go for a win rate"
                     else -> "win rate up to ${goal.target}%"
                 },
+                wl.rate?.let(::percent1) ?: NONE_YET, "of ${goal.target}%" + if (enough) "" else " · $played of $WIN_RATE_MIN_MATCHES matches",
             )
         }
     }
 }
 
-/** "Ends in 12 days", "Ends tomorrow", "Ends today", "Starts in 3 days", "Ended 30 Nov". */
+/** "12 days left", "1 day left", "Last day", "Starts in 3 days", "Ended 30 Nov". */
 fun daysLeftText(season: Season, today: LocalDate): String {
     val toEnd = ChronoUnit.DAYS.between(today, season.endDate)
     val toStart = ChronoUnit.DAYS.between(today, season.startDate)
@@ -98,9 +132,9 @@ fun daysLeftText(season: Season, today: LocalDate): String {
         toStart > 1 -> "Starts in $toStart days"
         toStart == 1L -> "Starts tomorrow"
         toEnd < 0 -> "Ended ${dateText(season.endDate, today)}"
-        toEnd == 0L -> "Ends today"
-        toEnd == 1L -> "Ends tomorrow"
-        else -> "Ends in $toEnd days"
+        toEnd == 0L -> "Last day"
+        toEnd == 1L -> "1 day left"
+        else -> "$toEnd days left"
     }
 }
 

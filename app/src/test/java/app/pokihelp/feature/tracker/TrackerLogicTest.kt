@@ -1,6 +1,5 @@
 package app.pokihelp.feature.tracker
 
-import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
@@ -8,12 +7,9 @@ import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
 import app.pokihelp.core.domain.damage.Status
-import app.pokihelp.core.domain.pro.LiveHit
 import app.pokihelp.core.domain.pro.Observation
 import app.pokihelp.core.domain.pro.ProFixtures
 import app.pokihelp.core.domain.pro.SpeedRange
-import app.pokihelp.core.domain.pro.infer.DefaultSetInference
-import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.battle.sixSlots
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,7 +163,7 @@ class TrackerLogicTest {
         assertTrue(read.field.isEmpty())
         assertEquals(listOf(GameSummary(1, listOf(0, 1), listOf(0, 1), "Scarf chomp")), read.history)
         assertEquals("They led Garchomp and Kingambit", gameLine(data, g2.oppPreview, read.history.single()))
-        assertEquals("Garchomp: Choice Scarf · Speed 200-205", factLine(data, "garchomp", read.facts[0], SpeedRange(200, 205, 203, 0.5)))
+        assertEquals("choicescarf", read.facts[0].item) // "Seen in game 1" reads it
     }
 
     @Test fun theSessionSurvivesAJsonRoundTrip() {
@@ -230,61 +226,6 @@ class TrackerLogicTest {
         assertEquals(Aim.All(listOf(them0)), aimOf(data, "dragonclaw", me1, listOf(them0, me1))) // one choice: no question
     }
 
-    @Test fun guessWordsAndPercents() {
-        assertEquals("46% (maybe)", guess(0.46))
-        assertEquals("<1%", pct(0.001))
-        assertEquals("0%", pct(0.0))
-        assertEquals("100%", pct(1.0))
-        assertEquals("very likely", sureWord(0.95))
-        assertEquals("90% (very likely)", guess(0.8996)) // the word follows the percent shown
-        assertEquals("85% (very likely)", guess(0.849))
-        assertEquals("84% (likely)", guess(0.844))
-        assertEquals("35% (maybe)", guess(0.35))
-        assertEquals("30% (unlikely)", guess(0.2999))
-        assertEquals("unlikely", sureWord(0.1))
-    }
-
-    @Test fun noGuessContradictsItsPercent() {
-        // A low share that is still the top guess is "unsure", never "unlikely".
-        assertEquals("22% unsure", topGuessText(0.22))
-        assertEquals("42% maybe", topGuessText(0.42))
-        assertEquals("63-112", speedRangeText(SpeedRange(63, 112, 70, 0.22)))
-        assertEquals("Top guess 70: 22% unsure", speedNote(SpeedRange(63, 112, 70, 0.22)))
-        assertEquals("70", speedRangeText(SpeedRange(70, 70, 70, 1.0)))
-        assertEquals("100% very likely", speedNote(SpeedRange(70, 70, 70, 1.0)))
-    }
-
-    @Test fun whoMovesFirstIsNamedFromTheLikelierSide() {
-        assertEquals(FirstRead("You first", "100%", Confidence.VERY_LIKELY), firstRead(0.0))
-        assertEquals(FirstRead("Foe first", "92%", Confidence.VERY_LIKELY), firstRead(0.92))
-        assertEquals(FirstRead("Foe first", "64%", Confidence.LIKELY), firstRead(0.64))
-        assertEquals(FirstRead("Even", "50%", null), firstRead(0.5)) // "Even 50% maybe" says nothing
-        assertEquals(FirstRead("You first", "51%", Confidence.MAYBE), firstRead(0.49))
-    }
-
-    @Test fun damageKeepsTheWiderRangeInSight() {
-        assertEquals("43-51%+", damageText(LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.0, 1.0)))
-        assertEquals("70-83%", damageText(LiveHit("flareblitz", 70.0, 83.0, 70.0, 83.2, 0.0, 1.0)))
-        assertEquals("You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO 46% this hit.", hitSpoken(data, "You hit", LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.46, 1.0)))
-        assertEquals("They hit: no damaging move known.", hitSpoken(data, "They hit", null))
-    }
-
-    @Test fun aHitThatWontKoSaysHowManyItTakes() {
-        fun hit(few: Int, many: Int, ko: Double = 0.0, share: Double = 1.0) = LiveHit("moonblast", 43.0, 51.0, 43.0, 51.0, ko, 1.0, share, few, many)
-        assertNull(koText(hit(2, 3)))
-        assertNull(koText(hit(2, 2, ko = 0.04))) // a sliver doesn't hide the useful answer
-        assertEquals("KO 5%", koText(hit(1, 2, ko = 0.05)))
-        assertEquals("KO 100%", koText(hit(1, 1, ko = 1.0)))
-        assertEquals("KO likely", koText(hit(1, 1, ko = 1.0, share = 0.22)))
-        assertEquals("KO >90%", koText(hit(1, 1, ko = 1.0, share = 0.93)))
-        assertEquals("1 hit", hitsText(hit(1, 1)))
-        assertEquals("2 hits", hitsText(hit(2, 2)))
-        assertEquals("2-3 hits", hitsText(hit(2, 3)))
-        assertEquals("3+ hits", hitsText(hit(3, 5)))
-        assertEquals("5+ hits", hitsText(hit(5, 5)))
-        assertEquals("They hit with Moonblast: 43 to 51%, KO in 2 hits, charges first.", hitSpoken(data, "They hit", hit(2, 2).copy(charges = true)))
-    }
-
     @Test fun everyStatusTheNumbersSkipIsSaidBesideThem() {
         fun warn(status: Status, ref: Ref = them0) = battle().log(LoggedEvent.SetStatus(ref, status)).let { statusWarnings(data, it, readSession(it, data)) }
         assertEquals(emptyList<String>(), warn(Status.PARALYSIS)) // counted
@@ -308,34 +249,12 @@ class TrackerLogicTest {
         assertEquals(listOf("tatsugiridroopymega"), ids("tatsugiridroopy"))
     }
 
-    @Test fun n1AChipThenTypingLogsWhatTheFieldShows() {
-        val chip = HitEntry(me1, "dragonclaw", listOf(them0)).set(them0, 50, 100)
-        assertEquals(listOf(5), chip.type(them0, 5).event().hp) // typed over the chip
-        assertEquals(50, chip.type(them0, 5).hp[them0]) // the field still shows the chip while typing
-        assertEquals(listOf(50), chip.type(them0, 5).type(them0, null).event().hp) // emptied: the chip stays chosen
-        val left = chip.type(them0, 7).commit(them0) // the field loses focus
-        assertEquals(7, left.hp[them0])
-        assertEquals(emptyMap<Ref, Int>(), left.typed)
-        assertEquals(listOf(7), left.event().hp)
-    }
-
     @Test fun n2ASheetRestoredWithoutItsHpStepGoesBackToTheMoves() {
         val all = Aim.All(listOf(them0, them1))
         assertNull(shownMove("earthquake", hitOpen = false, aim = all)) // "Earthquake on" with nothing to pick
         assertEquals("earthquake", shownMove("earthquake", hitOpen = true, aim = all))
         assertEquals("dragonclaw", shownMove("dragonclaw", hitOpen = false, aim = Aim.Pick(listOf(them0, them1))))
         assertNull(shownMove(null, hitOpen = false, aim = null))
-    }
-
-    @Test fun aClearedHpInTheMoveSheetLogsNothing() {
-        var h = HitEntry(me1, "dragonclaw", listOf(them0))
-        for (v in listOf(10, 1)) h = h.type(them0, v)
-        assertNull(h.hp[them0]) // typed digits wait
-        assertEquals(listOf(null), h.type(them0, null).event().hp)
-        assertEquals(listOf(45), h.type(them0, 45).event().hp)
-        assertEquals(46, h.type(them0, 45).step(them0, 1, 100, 100).hp[them0])
-        assertEquals(listOf(75), h.type(them0, 4).set(them0, 75, 100).event().hp) // a chip replaces it
-        assertEquals(listOf(100), h.type(them0, 100).event().hp)
     }
 
     @Test fun onlyStatusesTheGameAllowsAreOffered() {
@@ -351,16 +270,6 @@ class TrackerLogicTest {
         assertNull(statusNote(Status.NONE))
     }
 
-    @Test fun theItemShownIsSeenGoneOrAGuess() {
-        val b = DefaultSetInference(data, ProFixtures.usage).prior("garchomp")
-        val top = b.itemShares().first()
-        assertEquals(ItemRead(top.value, guessItemName(data, top.value), topGuessText(top.p), guessed = true, sure = top.p), itemRead(data, b, SeenFacts()))
-        assertEquals(ItemRead("choicescarf", "Choice Scarf", "seen"), itemRead(data, b, SeenFacts("choicescarf", itemKnown = true)))
-        assertEquals(ItemRead("choicescarf", "Choice Scarf", "gone now"), itemRead(data, b, SeenFacts("choicescarf", itemKnown = true), gone = true))
-        assertEquals(ItemRead(null, "No item", "seen"), itemRead(data, b, SeenFacts(null, itemKnown = true)))
-        assertEquals(ItemRead(null, "Item gone", "not seen"), itemRead(data, b, SeenFacts(), gone = true))
-    }
-
     @Test fun theFieldFitsOneLineOfWords() {
         assertEquals("No field effects", fieldSummary(readSession(battle(), data)))
         val s = battle().logAll(LoggedEvent.Field(FieldKey.WEATHER.key, "SUN"), LoggedEvent.Field(FieldKey.MY_TAILWIND.key, ON)).nextTurn()
@@ -372,18 +281,6 @@ class TrackerLogicTest {
     }
 
     // ---- Review fixes ----
-
-    @Test fun c1ExactHpAfterAHitIsLoggedAsEntered() {
-        var e = HitEntry(me1, "dragonclaw", listOf(them0)).set(them0, 50, 100) // a chip only chooses
-        repeat(6) { e = e.step(them0, 1, now = 100, max = 100) }
-        assertEquals(listOf<Int?>(56), e.event().hp)
-        assertEquals(listOf<Int?>(37), e.set(them0, 37, 100).event().hp) // typed
-        assertEquals(listOf<Int?>(99), HitEntry(me1, "dragonclaw", listOf(them0)).step(them0, -1, now = 100, max = 100).event().hp)
-        assertEquals(listOf<Int?>(null), HitEntry(me1, "dragonclaw", listOf(them0)).event().hp) // not seen: no damage read
-        assertTrue(e.event(missed = true).let { it.missed && it.hp.isEmpty() })
-        val took = readSession(battle().log(e.event()), data).observations[0].filterIsInstance<Observation.TookHit>().single()
-        assertEquals(56.0, took.after, 0.0)
-    }
 
     @Test fun i4AMegaCountsForTheWholeTurnItIsLoggedIn() {
         val zard = battle().copy(oppPreview = listOf("charizard", "kingambit", null, null, null, null))
@@ -484,5 +381,112 @@ class TrackerLogicTest {
         val read = readSession(battle().copy(games = emptyList()), data)
         assertEquals(1, read.turn)
         assertEquals(1, battle().copy(games = emptyList()).log(LoggedEvent.Hp(them0, 5)).games.size)
+    }
+
+    // ---- The HP step of a move (design 0.51: it starts at the calculated number) ----
+
+    @Test fun hpTheUserSetIsLoggedAsSeen() {
+        val start = HitEntry(me1, "dragonclaw", listOf(them0)).calculated(mapOf(them0 to 61))
+        val e = start.set(them0, 56, 100)
+        assertEquals(listOf<Int?>(56), e.event().hp)
+        assertFalse(e.event().calculated)
+        assertEquals("a late number never replaces the user's", 56, e.calculated(mapOf(them0 to 61)).hp[them0])
+        assertEquals(listOf<Int?>(0), start.set(them0, -5, 100).event().hp)
+        val took = readSession(battle().log(e.event()), data).observations[0].filterIsInstance<Observation.TookHit>().single()
+        assertEquals(56.0, took.after, 0.0)
+    }
+
+    @Test fun calculatedHpMovesTheBarButTeachesNothing() {
+        val e = HitEntry(me1, "dragonclaw", listOf(them0)).calculated(mapOf(them0 to 61)).event()
+        assertTrue(e.calculated)
+        val read = readSession(battle().log(e), data)
+        assertEquals(61, read.theirs[0].hp)
+        assertTrue(read.observations[0].none { it is Observation.TookHit })
+    }
+
+    @Test fun aMissOrAnUnknownNumberLogsNoHp() {
+        val miss = HitEntry(me1, "dragonclaw", listOf(them0)).calculated(mapOf(them0 to 61)).copy(missed = true).event()
+        assertTrue(miss.missed && miss.hp.isEmpty() && !miss.calculated)
+        assertEquals(100, readSession(battle().log(miss), data).theirs[0].hp)
+        val unknown = HitEntry(me1, "dragonclaw", listOf(them0)).event()
+        assertEquals(listOf<Int?>(null), unknown.hp)
+        assertFalse(unknown.calculated)
+    }
+
+    @Test fun hpAfterIsTheMiddleOfTheRange() {
+        assertEquals(50, hpAfter(100, 100, 45.0, 55.0))
+        assertEquals(0, hpAfter(30, 100, 45.0, 55.0))
+        assertEquals(100, hpAfter(200, 200, 45.0, 55.0)) // my own HP counts in points
+        assertEquals(80, hpAfter(80, 100, 0.0, 0.0))
+    }
+
+    // ---- Field turns, stages and the log's entries ----
+
+    @Test fun turnsLeftCanBeSetByHand() {
+        var s = battle().log(LoggedEvent.Field(FieldKey.WEATHER.key, "SUN", left = 8))
+        assertEquals(8, readSession(s, data).turnsLeft(FieldKey.WEATHER))
+        repeat(5) { s = s.nextTurn() }
+        assertEquals(3, readSession(s, data).turnsLeft(FieldKey.WEATHER))
+        assertEquals("SUN", readSession(s, data).fieldState(true).weather.name)
+        repeat(3) { s = s.nextTurn() }
+        assertTrue(readSession(s, data).field.none { it.key == FieldKey.WEATHER && readSession(s, data).turnsLeft(it.key) > 0 })
+        val low = battle().logAll(LoggedEvent.Field(FieldKey.WEATHER.key, "SUN", left = 99))
+        assertEquals(FIELD_TURNS_MAX, readSession(low, data).turnsLeft(FieldKey.WEATHER))
+        // Tapping + three times is one entry; without a number an effect keeps its own turns.
+        val steps = battle().logAll(LoggedEvent.Field(FieldKey.WEATHER.key, "SUN"), LoggedEvent.Field(FieldKey.WEATHER.key, "SUN", 6), LoggedEvent.Field(FieldKey.WEATHER.key, "SUN", 7))
+        assertEquals(2, steps.game.turns.last().size)
+        assertEquals(5, readSession(battle().log(LoggedEvent.Field(FieldKey.WEATHER.key, "SUN")), data).turnsLeft(FieldKey.WEATHER))
+    }
+
+    @Test fun allFiveStagesAreKeptUntilItLeaves() {
+        val up = battle().logAll(*STAGES.mapIndexed { i, (stat, _) -> LoggedEvent.Stage(them0, stat, i + 1) }.toTypedArray())
+        assertEquals(listOf(1, 2, 3, 4, 5), STAGES.map { readSession(up, data).theirs[0].stage(it.first) })
+        val back = up.logAll(LoggedEvent.SwitchIn(Ref(false, 2), 0), LoggedEvent.SwitchIn(them0, 0))
+        assertTrue(STAGES.all { readSession(back, data).theirs[0].stage(it.first) == 0 })
+    }
+
+    @Test fun anEarlierEntryCanBeChangedOrTakenOut() {
+        val move = LoggedEvent.Move(me1, "dragonclaw", listOf(them0), listOf(40))
+        val s = battle().logAll(LoggedEvent.Move(me0, "fakeout", listOf(them0), listOf(80)), move).nextTurn().log(LoggedEvent.Hp(them0, 30))
+        val changed = s.changeEntry(0, 1, move.copy(hp = listOf(55)))
+        assertEquals(55, readSession(changed.before(1, 0), data).theirs[0].hp)
+        assertEquals(30, readSession(changed, data).theirs[0].hp) // what came after still counts
+        val gone = s.changeEntry(0, 1, null)
+        assertEquals(listOf(1, 1), gone.game.turns.map { it.size })
+        assertEquals(80, readSession(s.before(0, 1), data).theirs[0].hp)
+        assertEquals(s, s.changeEntry(5, 0, null)) // an entry that is not there
+    }
+
+    /** A battle saved by 0.51, without the new fields: it opens where it stood. */
+    @Test fun aBattleSavedByAnOlderVersionStillOpens() {
+        val s = battle().logAll(LoggedEvent.Move(me1, "dragonclaw", listOf(them0), listOf(40)), LoggedEvent.Field(FieldKey.WEATHER.key, "SUN"), LoggedEvent.Stage(me0, ATK, 1))
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true; ignoreUnknownKeys = true }
+        val old = json.encodeToString(TrackerSession.serializer(), s).replace(",\"calculated\":false", "").replace(",\"left\":null", "")
+        assertFalse("calculated" in old || "\"left\"" in old)
+        assertEquals(s, json.decodeFromString(TrackerSession.serializer(), old))
+    }
+
+    // ---- Their team from a paste ----
+
+    @Test fun aListOfNamesFillsTheirSix() {
+        assertEquals(listOf("garchomp", "kingambit", "incineroar", null, null, null), readTheirTeam("Garchomp, kingambit / Incineroar", data).preview)
+        assertEquals(listOf("garchomp", "kingambit", null, null, null, null), readTheirTeam("1. Garchomp\n2) Kingambit\n\nzzzz", data).preview)
+        assertTrue(readTheirTeam("no such thing", data).preview.all { it == null })
+        assertEquals("a second of the same Pokémon is skipped", 1, readTheirTeam("Garchomp, Garchomp", data).preview.count { it != null })
+        val sheet = readTheirTeam("Garchomp @ Choice Scarf\nAbility: Rough Skin\n- Earthquake", data)
+        assertEquals(3, sheet.facts.size)
+    }
+
+    @Test fun aPasteInTheBattleKeepsTheLogAndFillsEmptyPlaces() {
+        val s = battle().log(LoggedEvent.Move(them1, "kowtowcleave", listOf(me1), listOf(50)))
+        val r = pasteTheirTeam("Kingambit @ Black Glasses\n- Sucker Punch\n\nTalonflame @ Sharp Beak\n- Brave Bird", data)
+        val now = withPasted(s, r, data)
+        assertEquals(listOf("garchomp", "kingambit", "incineroar", "charizard", "talonflame", null), now.oppPreview)
+        assertEquals(s.games, now.games)
+        val read = readSession(now, data)
+        assertEquals("blackglasses", read.facts[1].item)
+        assertEquals("sharpbeak", read.facts[4].item)
+        assertTrue("suckerpunch" in read.facts[1].moves && "kowtowcleave" in read.facts[1].moves)
+        assertEquals("the same paste twice adds nothing", now, withPasted(now, r, data))
     }
 }

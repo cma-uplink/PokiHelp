@@ -1,5 +1,9 @@
 package app.pokihelp.feature.ranked
 
+import java.time.LocalDate
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.pro.versionKey
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
@@ -76,15 +80,15 @@ class MatchStatsTest {
         assertTrue(worst[1].smallSample)
     }
 
-    @Test fun versionLabelsComeFromTheHistoryByHash() {
+    @Test fun versionLabelsComeFromTheHistoryByKey() {
         val v1 = Team("t", "Rain", listOf(TeamSlot("pelipper")))
         val v2 = Team("t", "Rain", listOf(TeamSlot("pelipper", item = "damprock")))
         val v3 = Team("t", "Rain", listOf(TeamSlot("kingdra")))
         val history = listOf(TeamVersion("a", 1_000, v1), TeamVersion("b", 2_000, v2, label = "Damp Rock"), TeamVersion("c", 3_000, v1))
         val time: (Long) -> String = { "T$it" }
-        assertEquals("Current", versionLabel(teamHash(v3.slots), teamHash(v3.slots), history, time))
-        assertEquals("Version from T3000", versionLabel(teamHash(v1.slots), teamHash(v3.slots), history, time))
-        assertEquals("Damp Rock", versionLabel(teamHash(v2.slots), null, history, time))
+        assertEquals("This version", versionLabel(versionKey(v3.slots), versionKey(v3.slots), history, time))
+        assertEquals("Version from T3000", versionLabel(versionKey(v1.slots), versionKey(v3.slots), history, time))
+        assertEquals("Damp Rock", versionLabel(versionKey(v2.slots), null, history, time))
         assertEquals("Earlier version", versionLabel("000000000000", null, history, time))
         assertEquals("Unknown version", versionLabel("", null, history, time))
         assertEquals("12 Dec, 14:32", versionTime(1_765_549_920_000, ZoneId.of("UTC"), true))
@@ -108,5 +112,59 @@ class MatchStatsTest {
         val list = listOf(m(WIN).copy(teamId = "gone", teamName = "Old rain"), m(WIN))
         assertEquals("Old rain", teamNameOf(list, "gone"))
         assertEquals("No team", teamNameOf(list, ""))
+    }
+
+    // ---- Team versions (a new nature or spread is the same version) ----
+
+    private val chomp = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
+    private fun played(r: MatchResult, slots: List<TeamSlot>, key: Boolean, at: Long) =
+        MatchRecord("v$at", at, BattleFormat.DOUBLES, r, teamId = "t", teamHash = teamHash(slots), versionKey = if (key) versionKey(slots) else "")
+
+    @Test fun aNewSpreadKeepsTheRecordAndANewItemStartsOne() {
+        val spread = listOf(chomp.copy(nature = Nature.ADAMANT, sp = Stats(32, 32, 0, 0, 2, 0)))
+        val item = listOf(chomp.copy(item = "choicescarf"))
+        val list = listOf(played(LOSS, item, true, 1), played(WIN, listOf(chomp), true, 2), played(WIN, spread, true, 3))
+        val known = knownVersions(emptyList(), list)
+        assertEquals(WinLoss(2) to WinLoss(0, 1), versionSplit(list, versionKey(spread), known))
+        assertEquals("This version: 2-0. Before: 0-1", versionRecord(list, list[2]))
+    }
+
+    /** Matches saved before the key existed hold only the exact hash: they find their version through the team, its history or a newer match. */
+    @Test fun oldMatchesJoinTheirVersion() {
+        val before = listOf(chomp)
+        val after = listOf(chomp.copy(sp = Stats(32, 32, 0, 0, 2, 0)))
+        val old = List(3) { played(WIN, before, false, it.toLong()) }
+        val new = listOf(played(LOSS, after, true, 10))
+        val known = knownVersions(listOf(after, before), old + new)
+        assertEquals(1, byVersion(old + new, known).size)
+        assertEquals(WinLoss(3, 1), byVersion(old + new, known).single().wl)
+        // Nothing knows that hash any more: its matches stay together under it, and none is lost.
+        val alone = byVersion(old + new, knownVersions(emptyList(), new))
+        assertEquals(listOf(WinLoss(3), WinLoss(0, 1)), alone.map { it.wl })
+        assertEquals(teamHash(before), alone[0].key)
+    }
+
+    // ---- The log's rows ----
+
+    @Test fun theRatingChangeIsAgainstTheMatchBeforeWithOne() {
+        fun r(id: String, at: Long, rating: Int?, f: BattleFormat = BattleFormat.DOUBLES) = MatchRecord(id, at, f, WIN, rating = rating)
+        val list = listOf(r("d", 4, 1_590), r("c", 3, null), r("s", 2, 1_200, BattleFormat.SINGLES), r("b", 2, 1_614), r("a", 1, 1_600))
+        assertEquals(mapOf("b" to 14, "d" to -24), ratingChanges(list))
+    }
+
+    @Test fun daysAreGroupedNewestFirst() {
+        val utc = ZoneId.of("UTC")
+        val today = LocalDate.parse("2026-12-28")
+        fun at(d: String) = LocalDate.parse(d).atTime(12, 0).atZone(utc).toInstant().toEpochMilli()
+        val list = listOf("2026-12-28", "2026-12-28", "2026-12-27", "2025-12-27").mapIndexed { i, d -> MatchRecord("x$i", at(d) - i, BattleFormat.DOUBLES, WIN) }
+        val days = byDay(list, utc)
+        assertEquals(listOf(2, 1, 1), days.map { it.second.size })
+        assertEquals(listOf("Today", "27 Dec", "27 Dec 2025"), days.map { dayHeading(it.first, today) })
+    }
+
+    @Test fun largeTextDropsTheWordMatches() {
+        assertEquals("20 matches · 12-8 · 60.0%", summaryText(WinLoss(12, 8), short = false))
+        assertEquals("20 · 12-8 · 60.0%", summaryText(WinLoss(12, 8), short = true))
+        assertEquals("1 · 1-0 · 100.0%", summaryText(WinLoss(1), short = true))
     }
 }

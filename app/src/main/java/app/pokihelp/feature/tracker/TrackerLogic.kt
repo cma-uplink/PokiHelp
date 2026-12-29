@@ -1,5 +1,6 @@
 package app.pokihelp.feature.tracker
 
+import kotlin.math.roundToInt
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.damage.MULTI_HIT
@@ -28,12 +29,22 @@ data class MonNow(
     val itemGone: Boolean = false, val position: Int? = null, val moved: Boolean = false, val stint: Set<String> = emptySet(),
     val lastMove: String? = null, val lastMoveTurn: Int = 0, val firstActTurn: Int = 0, val manualFrom: Int? = null,
     val intimidated: Int = 0, val intimidateUsed: Boolean = false,
+    /** Kept for the tiles and the log; the live numbers don't read these three. */
+    val def: Int = 0, val spa: Int = 0, val spd: Int = 0,
 ) {
+    /** The stage of [stat], one of [STAGES]. */
+    fun stage(stat: String): Int = when (stat) { SPE -> spe; ATK -> atk; DEF -> def; SPA -> spa; else -> spd }
+    fun withStage(stat: String, v: Int): MonNow = v.coerceIn(-6, 6).let { when (stat) { SPE -> copy(spe = it); ATK -> copy(atk = it); DEF -> copy(def = it); SPA -> copy(spa = it); SPD -> copy(spd = it); else -> this } }
+
     val fainted: Boolean get() = hp <= 0
     val active: Boolean get() = position != null && !fainted
 }
 
-data class FieldEntry(val value: String, val setTurn: Int)
+/** [turns]: how many it lasts from [setTurn] on, when set by hand; null = the effect's own. */
+data class FieldEntry(val value: String, val setTurn: Int, val turns: Int? = null)
+
+/** The longest an effect can be set to by hand: eight turns, as Light Clay and the weather rocks give. */
+const val FIELD_TURNS_MAX = 8
 
 /** What was revealed about one of theirs, across the whole set. [itemKnown] with a null [item] = it holds nothing. */
 data class SeenFacts(val item: String? = null, val itemKnown: Boolean = false, val ability: String? = null, val moves: List<String> = emptyList())
@@ -51,7 +62,7 @@ class TrackerRead(
     val history: List<GameSummary>, val gameStart: List<Int>, val speedEvidence: List<Boolean>,
 ) {
     fun fieldState(doubles: Boolean): FieldState = fieldStateOf(field, doubles)
-    fun turnsLeft(key: FieldKey): Int = field[key]?.let { fieldTurnsLeft(key.turns, it.setTurn, turn) } ?: 0
+    fun turnsLeft(key: FieldKey): Int = field[key]?.let { fieldTurnsLeft(it.turns ?: key.turns, it.setTurn, turn) } ?: 0
 }
 
 fun positions(doubles: Boolean) = if (doubles) 2 else 1
@@ -178,7 +189,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
             // Switching in is the turn, and a replacement for a faint comes in at the end of it: either way it first acts next turn.
             val acts = if (openSlots.remove(r.mine to position)) turn else turn + 1
             // Stages, Intimidate drops included, go when it leaves: it starts fresh each time in.
-            set(r) { it.copy(position = position, moved = false, stint = emptySet(), spe = 0, atk = 0, firstActTurn = acts, manualFrom = null, intimidated = 0, intimidateUsed = false) }
+            set(r) { it.copy(position = position, moved = false, stint = emptySet(), spe = 0, atk = 0, def = 0, spa = 0, spd = 0, firstActTurn = acts, manualFrom = null, intimidated = 0, intimidateUsed = false) }
             if (!r.mine) appeared += r.index
             if (intimidate) intimidate(r)
         }
@@ -207,7 +218,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
             }
         }
 
-        fun activeField(t: Int) = field.filter { (k, e) -> k.turns - (t - e.setTurn) > 0 }
+        fun activeField(t: Int) = field.filter { (k, e) -> (e.turns ?: k.turns) - (t - e.setTurn) > 0 }
 
         /** A Mega logged anywhere in this turn happened before its moves (it evolves at the start of the turn). */
         fun withMega(r: Ref, m: MonNow) = megaThisTurn[r]?.let { m.copy(megaForm = it) } ?: m
@@ -265,8 +276,8 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                     }
                 }
                 is LoggedEvent.SetStatus -> set(e.ref) { it.copy(status = e.status) }
-                is LoggedEvent.Stage -> set(e.ref) { if (e.stat == SPE) it.copy(spe = e.value.coerceIn(-6, 6)) else it.copy(atk = e.value.coerceIn(-6, 6)) }
-                is LoggedEvent.Field -> FieldKey.of(e.key)?.let { k -> if (e.value == null) field.remove(k) else field[k] = FieldEntry(e.value, turn) }
+                is LoggedEvent.Stage -> set(e.ref) { it.withStage(e.stat, e.value) }
+                is LoggedEvent.Field -> FieldKey.of(e.key)?.let { k -> if (e.value == null) field.remove(k) else field[k] = FieldEntry(e.value, turn, e.left?.coerceIn(1, FIELD_TURNS_MAX)) }
             }
         }
 
@@ -302,7 +313,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                 val before = if (after != null && after == target.hp && target.manualFrom != null) target.manualFrom else target.hp
                 if (after != null) {
                     val burnt = user.status == Status.BURN && m?.category == "Physical" // the calc doesn't model burn: a burnt hit would mislead
-                    if (damaging && t.mine != e.user.mine && !burnt && after < before) {
+                    if (damaging && !e.calculated && t.mine != e.user.mine && !burnt && after < before) {
                         if (e.user.mine) snap.mine[e.user.index]?.let { me ->
                             val state = snap.theirs[t.index]?.copy(hpPercent = before.toDouble()) ?: theirStateOf(target.copy(hp = before), snap.field)
                             obs[t.index] += Observation.TookHit(me, e.moveId, snap.field, e.crit, spread, before.toDouble(), after.toDouble(), state)
@@ -351,21 +362,17 @@ fun aimOf(data: GameData, moveId: String, user: Ref, actives: List<Ref>): Aim {
 fun shownMove(move: String?, hitOpen: Boolean, aim: Aim?): String? = move?.takeIf { hitOpen || aim is Aim.Pick }
 
 /**
- * The HP step of the Move sheet: chips, steppers and typing only choose each target's HP after the hit (their percent, my HP);
- * [event] is what "Log hit" logs, with no HP for a target left unset.
+ * The HP step of the Move sheet: one number per target ([hp]: their percent, my HP), starting at the calculated one. [moved]: the user set
+ * a number, so what is saved was seen in the game. [missed] logs no HP at all.
  */
 data class HitEntry(
-    val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false,
-    /** Numbers in the fields, not chosen yet (a "1" on the way to "100" or from deleting it); they count only when logged. */
-    val typed: Map<Ref, Int> = emptyMap(),
+    val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false, val missed: Boolean = false, val moved: Boolean = false,
 ) {
-    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)), typed = typed - target)
-    /** [delta] from the typed or chosen value, or from [now] when there is neither. */
-    fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (typed[target] ?: hp[target] ?: now) + delta, max)
-    /** The field as typed; null = emptied, which falls back to the chosen value (or none). */
-    fun type(target: Ref, value: Int?): HitEntry = copy(typed = if (value == null) typed - target else typed + (target to value))
-    /** The field lost focus: its number becomes the chosen value, so the field and the log agree. */
-    fun commit(target: Ref): HitEntry = typed[target]?.let { copy(hp = hp + (target to it), typed = typed - target) } ?: this
-    fun event(missed: Boolean = false) =
-        LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { typed[it] ?: hp[it] }, crit = crit, missed = missed)
+    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)), moved = true, missed = false)
+    /** The calculated numbers, for the targets the user has not touched. */
+    fun calculated(from: Map<Ref, Int>) = if (moved) this else copy(hp = hp + from)
+    fun event() = LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] }, crit = crit, missed = missed, calculated = !missed && !moved && targets.any { it in hp })
 }
+
+/** The HP [max] a hit of [low] to [high] percent leaves of [now], in the middle of its range. */
+fun hpAfter(now: Int, max: Int, low: Double, high: Double): Int = (now - (low + high) / 2 * max / 100).roundToInt().coerceIn(0, now)

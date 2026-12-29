@@ -45,7 +45,7 @@ data class MatchRecord(
     val result: MatchResult,
     val teamId: String? = null,            // a saved team, or null
     val teamName: String = "",
-    val teamHash: String = "",             // teamHash(slots) at the time; groups team versions
+    val teamHash: String = "",             // teamHash(slots) at the time: the exact six, nature and Stat Points too
     val myBrought: List<String> = emptyList(),   // species ids
     val myLeads: List<String> = emptyList(),
     val oppPreview: List<String> = emptyList(),  // up to 6 species ids
@@ -59,6 +59,7 @@ data class MatchRecord(
     val setId: String? = null,             // Bo3: same id for games of one set
     val game: Int? = null,                 // Bo3: 1..3
     val replayId: String? = null,          // legacy: set only on matches saved by the removed replay review
+    val versionKey: String = "",           // versionKey(slots) at the time; groups team versions. Empty on matches saved by 0.51 and older
 )
 
 // Defaults written, so a later change of a default never changes what a saved record means.
@@ -70,16 +71,30 @@ private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
  * never changes the hash of a stored team. Empty slots count. Every neutral nature hashes as "HARDY", the old default: teams
  * saved before Serious replaced it (Champions has no Hardy) keep their hash.
  */
-fun teamHash(slots: List<TeamSlot>): String {
-    val canonical = buildJsonArray {
-        slots.forEach { s ->
-            addJsonArray {
-                add(s.speciesId); add(s.ability); add(s.item); add(if (s.nature.isNeutral) "HARDY" else s.nature.name)
-                addJsonArray { Stat.entries.forEach { add(s.sp[it]) } }
-                addJsonArray { s.moves.forEach { add(it) } }
-            }
+fun teamHash(slots: List<TeamSlot>): String = shortHash(buildJsonArray {
+    slots.forEach { s ->
+        addJsonArray {
+            add(s.speciesId); add(s.ability); add(s.item); add(if (s.nature.isNeutral) "HARDY" else s.nature.name)
+            addJsonArray { Stat.entries.forEach { add(s.sp[it]) } }
+            addJsonArray { s.moves.forEach { add(it) } }
         }
     }
+})
+
+/**
+ * The team version a match counts for: like [teamHash] without nature and Stat Points, so a new Pokémon, move, item or ability
+ * starts a new record and a new spread does not.
+ */
+fun versionKey(slots: List<TeamSlot>): String = shortHash(buildJsonArray {
+    slots.forEach { s ->
+        addJsonArray {
+            add(s.speciesId); add(s.ability); add(s.item)
+            addJsonArray { s.moves.forEach { add(it) } }
+        }
+    }
+})
+
+private fun shortHash(canonical: JsonArray): String {
     val text = GameJson.encodeToString(JsonArray.serializer(), canonical)
     return MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
 }

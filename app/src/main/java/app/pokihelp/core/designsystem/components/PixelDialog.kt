@@ -81,20 +81,21 @@ fun PixelDialogSurface(modifier: Modifier = Modifier, content: @Composable Colum
 /**
  * A question before something that cannot be undone: [title] (the question), at most one [text] line, and two equal buttons with Cancel at
  * the left. [delete]: the main button is never gold but a plain one with the bin and its label in the problem colour. Back, a tap
- * outside and Cancel are the same.
+ * outside and Cancel are the same. [cancel] words the way back; [deleteIcon] false leaves the bin out ("Discard").
  */
 @Composable
-fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false) =
-    PixelDialog(onDismiss, Modifier.semantics { paneTitle = title }) { ConfirmDialogBody(title, confirm, onConfirm, onDismiss, text, delete) }
+fun ConfirmDialog(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false, cancel: String = "Cancel", deleteIcon: Boolean = true) =
+    PixelDialog(onDismiss, Modifier.semantics { paneTitle = title }) { ConfirmDialogBody(title, confirm, onConfirm, onDismiss, text, delete, cancel, deleteIcon) }
 
 /** The [ConfirmDialog]'s content, for screenshots in a [PixelDialogSurface]. */
 @Composable
-fun ConfirmDialogBody(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false) = Column {
+fun ConfirmDialogBody(title: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, text: String? = null, delete: Boolean = false, cancel: String = "Cancel", deleteIcon: Boolean = true) = Column {
     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
     if (text != null) Text(text, Modifier.padding(top = 8.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().padding(top = 16.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PixelButton("Cancel", onDismiss, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Secondary)
-        PixelButton(confirm, onConfirm, Modifier.weight(1f).fillMaxHeight(), style = if (delete) PixelButtonStyle.Delete else PixelButtonStyle.Primary)
+        PixelButton(cancel, onDismiss, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Secondary)
+        if (delete && !deleteIcon) PixelButton(confirm, onConfirm, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Delete, icon = null)
+        else PixelButton(confirm, onConfirm, Modifier.weight(1f).fillMaxHeight(), style = if (delete) PixelButtonStyle.Delete else PixelButtonStyle.Primary)
     }
 }
 

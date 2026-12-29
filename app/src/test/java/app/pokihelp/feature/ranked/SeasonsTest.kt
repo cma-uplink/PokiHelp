@@ -146,9 +146,9 @@ class SeasonsTest {
     }
 
     @Test fun daysLeftAndDateChecks() {
-        assertEquals("Ends in 16 days", daysLeftText(dec, LocalDate.parse("2026-12-15")))
-        assertEquals("Ends tomorrow", daysLeftText(dec, LocalDate.parse("2026-12-30")))
-        assertEquals("Ends today", daysLeftText(dec, LocalDate.parse("2026-12-31")))
+        assertEquals("16 days left", daysLeftText(dec, LocalDate.parse("2026-12-15")))
+        assertEquals("1 day left", daysLeftText(dec, LocalDate.parse("2026-12-30")))
+        assertEquals("Last day", daysLeftText(dec, LocalDate.parse("2026-12-31")))
         assertEquals("Ended 31 Dec 2026", daysLeftText(dec, LocalDate.parse("2027-01-02")))
         assertEquals("Starts in 3 days", daysLeftText(dec, LocalDate.parse("2026-11-28")))
         assertEquals(END_BEFORE_START, seasonDatesProblem(LocalDate.parse("2026-12-02"), LocalDate.parse("2026-12-01")))
@@ -209,12 +209,58 @@ class SeasonsTest {
         assertTrue(SeasonStore(FlakyStore(failReads = true)).state.first().error)
     }
 
-    @Test fun aGoalSplitsIntoLabelNumberAndRest() {
-        assertEquals("1" to "of 20", goalValueParts("1 of 20"))
-        assertEquals("58.1%" to "of 60% (needs 20 matches, 31 played)", goalValueParts("58.1% of 60% (needs 20 matches, 31 played)"))
-        assertEquals("" to "not logged of 1,700", goalValueParts("not logged of 1,700"))
-        assertEquals("1,540" to "of 1,700", goalValueParts("1,540 of 1,700"))
-        val (label, rest) = app.pokihelp.feature.home.seasonGoalParts("Wins 18 of 30")
-        assertEquals("Wins", label); assertEquals("18" to "of 30", goalValueParts(rest))
+    // ---- The rank goal is a number ----
+
+    private fun ranked(vararg v: Int, goal: Goal = Goal("r", GoalKind.RANK, 500)) =
+        goalProgress(goal, dec.copy(ranks = v.mapIndexed { i, r -> RatingPoint(i.toLong(), r) }), emptyList())
+
+    @Test fun aRankGoalTicksItselfOff() {
+        val none = ranked()
+        assertEquals("Rank not logged to 500", none.text)
+        assertEquals("reach rank 500", none.toGo)
+        assertFalse(none.done)
+        val on = ranked(2_500, 1_500)
+        assertEquals("Rank 1,500 to 500", on.text)
+        assertEquals(0.5f, on.fraction, 1e-6f)
+        assertFalse(on.done)
+        assertTrue(ranked(2_500, 500).done)
+        assertTrue(ranked(2_500, 12).let { it.done && it.fraction == 1f && it.toGo == null })
+        assertFalse("the newest place counts, not the best", ranked(400, 900).done)
+    }
+
+    @Test fun theBarOfARankRunsFromTheFirstPlaceLogged() {
+        fun f(target: Int, vararg v: Int) = rankFraction(v.mapIndexed { i, r -> RatingPoint(i.toLong(), r) }, target)
+        assertEquals(0f, f(500), 0f)
+        assertEquals(0f, f(500, 2_000), 0f)
+        assertEquals(0f, f(500, 2_000, 3_000), 0f) // further away than at the start
+        assertEquals(0f, f(500, 400, 900), 0f)
+        assertEquals(1f, f(500, 2_000, 499), 0f)
+    }
+
+    /** A season as 0.51 saved it: the goal's text was free, and no ranks were kept. */
+    @Test fun oldRankGoalsStillLoad() = runBlocking<Unit> {
+        val ds = MemoryPrefsStore()
+        ds.edit { it[key] = """[{"id":"s","name":"Season Dec 2026","start":"2026-12-01","end":"2026-12-31","goals":[
+            {"id":"a","kind":"RANK","target":0,"label":"Master","done":true},{"id":"b","kind":"RANK","target":0,"label":"Top 5,000","done":false},
+            {"id":"c","kind":"RATING","target":1700,"label":"","done":false}],"ratings":[{"at":5,"value":1500}],"reminder":true}]""" }
+        val store = SeasonStore(ds)
+        val s = store.state.first().seasons.single()
+        assertEquals(0, store.state.first().unreadable)
+        assertEquals(listOf(null, 5_000), s.goals.take(2).map(::rankTarget))
+        assertEquals(listOf(true, false), s.goals.take(2).map { goalProgress(it, s, emptyList()).done })
+        assertEquals("Rank Master", goalProgress(s.goals[0], s, emptyList()).text)
+        val logged = s.copy(ranks = listOf(RatingPoint(9, 4_800)))
+        assertTrue(goalProgress(s.goals[1], logged, emptyList()).done)
+        assertTrue(store.update { listOf(logged) })
+        assertEquals(logged, SeasonStore(ds).state.first().seasons.single()) // goals, rating and reminder all kept
+    }
+
+    @Test fun oneGoalOfEachKindAndAllReached() {
+        assertEquals(GoalKind.entries - GoalKind.WINS, freeGoalKinds(listOf(Goal("a", GoalKind.WINS, 3))))
+        val s = dec.copy(goals = listOf(Goal("a", GoalKind.MATCHES, 1), Goal("b", GoalKind.WINS, 1)))
+        assertEquals(listOf(GoalKind.WINS, GoalKind.MATCHES), goalsInOrder(s.goals).map { it.kind })
+        assertFalse(allGoalsReached(dec, emptyList())) // no goals is not "all"
+        assertFalse(allGoalsReached(s, listOf(m(MatchResult.LOSS, "2026-12-02"))))
+        assertTrue(allGoalsReached(s, listOf(m(MatchResult.WIN, "2026-12-02"))))
     }
 }

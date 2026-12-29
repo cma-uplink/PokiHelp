@@ -1,5 +1,26 @@
 package app.pokihelp.screenshots
 
+import java.time.ZoneId
+import java.time.LocalDate
+import app.pokihelp.feature.ranked.RatingPoint
+import app.pokihelp.feature.ranked.Season
+import app.pokihelp.feature.ranked.Goal
+import app.pokihelp.feature.ranked.GoalKind
+import app.pokihelp.feature.ranked.SeasonsContent
+import app.pokihelp.feature.ranked.MatchEditContent
+import app.pokihelp.feature.ranked.MatchLogContent
+import app.pokihelp.feature.tracker.TrackerCalls
+import app.pokihelp.feature.tracker.IdeasState
+import app.pokihelp.feature.tracker.BattlePage
+import app.pokihelp.feature.tracker.TrackerStage
+import app.pokihelp.feature.tracker.PlanState
+import app.pokihelp.feature.tracker.PreviewCalls
+import app.pokihelp.feature.tracker.PreviewPage
+import app.pokihelp.feature.tracker.SetupPage
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.data.pro.MatchLogState
+import app.pokihelp.boards.TrackerSample
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.onRoot
@@ -116,6 +137,30 @@ class AccessibilityTest(look: Look) : ScreenshotTest(look) {
     @Test fun metaMovers() = check { MoversTab(ScreenFixtures.metaState, rememberLazyListState(), ScreenFixtures.CONTENT_DP - 24f, look.fontScale, false, {}, {}) }
     @Test fun home() = check { HomeContent(previewDetailData, HomeUiState(), ScreenFixtures.homePage, {}, onOpenUpdate = {}) }
     @Test fun pokemonUsage() = check { DetailContent(previewDetailState(DetailTab.USAGE), previewDetailData, object : DetailActions {}, {}, {}, {}) }
+
+    // The tracker and the match log (design 0.51, batch 11).
+    @Test fun trackerSetUp() = check { Column { SetupPage(TrackerSample.data, TrackerSample.setup, listOf(TrackerSample.TEAM), true, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}) } }
+    @Test fun trackerPreview() = check {
+        Column { PreviewPage(TrackerSample.data, TrackerSample.read(TrackerSample.battle.session.copy(stage = TrackerStage.PREVIEW)), PlanState(null, null), TrackerSample.usage, 2, PreviewCalls()) }
+    }
+    @Test fun trackerBattle() = check { BattlePage(TrackerSample.data, TrackerSample.battle, TrackerSample.live, IdeasState.Closed, TrackerSample.usage, object : TrackerCalls {}, {}) }
+    @Test fun matchLog() = check {
+        val m = TrackerSample.record
+        MatchLogContent(
+            TrackerSample.data, MatchLogState(listOf(m, m.copy(id = "b", at = m.at - 90_000_000, result = MatchResult.LOSS, rating = 1_598))), BattleFormat.DOUBLES, null, false,
+            LocalDate.of(2026, 12, 28), ZoneId.of("UTC"), emptyMap(), {}, {}, {}, {}, {}, {}, {}, onFix = {}, onDelete = {},
+        )
+    }
+    @Test fun matchEdit() = check {
+        MatchEditContent(TrackerSample.data, TrackerSample.record, listOf(TrackerSample.TEAM), existing = true, resultChosen = true, {}, {}, {}, {}, today = LocalDate.of(2026, 12, 28))
+    }
+    @Test fun seasons() = check {
+        val goals = GoalKind.entries.map { Goal(it.name, it, if (it == GoalKind.WIN_RATE) 55 else 1_700) }
+        SeasonsContent(
+            listOf(Season("dec", "Season Dec 2026", "2026-12-01", "2026-12-31", goals, ranks = listOf(RatingPoint(1, 9_000), RatingPoint(2, 8_420)))), listOf(TrackerSample.record),
+            LocalDate.of(2026, 12, 28), ZoneId.of("UTC"), false, {}, {}, { _, _, _ -> }, { _, _ -> }, {},
+        )
+    }
 
     private fun team(tab: TeamTab) {
         val analysis = ScreenFixtures.teamAnalysis
