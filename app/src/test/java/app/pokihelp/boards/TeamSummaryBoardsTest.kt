@@ -13,8 +13,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import app.pokihelp.core.data.Stats
@@ -24,6 +31,8 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.Change
 import app.pokihelp.core.domain.brain.ChangeKind
+import app.pokihelp.core.domain.brain.Invite
+import app.pokihelp.core.domain.brain.Invites
 import app.pokihelp.core.domain.brain.OrderFix
 import app.pokihelp.core.domain.brain.OwnOrder
 import app.pokihelp.core.domain.brain.SetFlag
@@ -33,6 +42,7 @@ import app.pokihelp.core.domain.brain.combosOf
 import app.pokihelp.core.domain.brain.gamePlan
 import app.pokihelp.core.domain.brain.invites
 import app.pokihelp.core.domain.brain.ownOrder
+import app.pokihelp.feature.teams.page.AnalysisCache
 import app.pokihelp.feature.teams.page.ChecksBlock
 import app.pokihelp.feature.teams.page.GamePlanBlock
 import app.pokihelp.feature.teams.page.GradeRow
@@ -45,10 +55,12 @@ import app.pokihelp.feature.teams.page.ShiftShown
 import app.pokihelp.feature.teams.page.StatusRow
 import app.pokihelp.feature.teams.page.SummarySkeleton
 import app.pokihelp.feature.teams.page.SwitchInsBlock
+import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamCheck
 import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.feature.teams.page.Todo
 import app.pokihelp.feature.teams.page.TodoBlock
+import app.pokihelp.feature.teams.page.analysisPart
 import app.pokihelp.feature.teams.page.headlines
 import app.pokihelp.feature.teams.page.winPlans
 import org.junit.Test
@@ -71,6 +83,36 @@ class TeamSummaryBoardsTest(look: String) : BoardTest(look) {
         save()
     }
 
+    /**
+     * The same state on the real page, for the boards that draw one block alone: the row with [row] is brought under the header, and
+     * opened when [open].
+     */
+    private fun onPage(row: String, open: Boolean = true, slots: List<TeamSlot> = f.rain, analysis: TeamAnalysis? = null, learn: LearnState = games) {
+        val worked = analysis ?: if (slots === f.rain) f.full else f.analysis(slots)
+        show { TeamPageBoard(slots = slots, analysis = worked, learn = learn, bars = false) }
+        ready(row)
+        compose.waitForIdle()
+        val node = compose.onAllNodesWithText(row, substring = true).onFirst()
+        node.performScrollTo()
+        if (open) node.performClick()
+        compose.waitForIdle()
+        val y = node.fetchSemanticsNode().positionInRoot.y
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollBy) and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, y - 400) }
+        save()
+    }
+    private fun nobodyLeft() = f.rain.mapIndexed { i, s -> when (i) { 0 -> s.copy(item = null); 1 -> s.copy(item = "lifeorb"); 5 -> s.copy(moves = listOf("fakeout", null, null, null)); else -> s } }
+
+    @Test @Board("T3a-summary-game-plan", extra = "page", height = 800) fun gamePlanOnThePage() = onPage("GAME PLAN")
+    @Test @Board("T3a-summary-game-plan", extra = "scrolled") fun gamePlanEnd() = plan(f.rain, atEnd = true)
+    @Test @Board("T3c-summary-calculating", extra = "page", height = 640) fun calculatingOnThePage() = board { CompositionLocalProvider(LocalInspectionMode provides true) { TeamPageBoard(analysis = null, bars = false) } }
+    @Test @Board("T3d-summary-unavailable", extra = "page", height = 640) fun unavailableOnThePage() =
+        onPage("Defense", open = false, analysis = f.full.input.copy(brain = null).let { input -> TeamTab.entries.fold(TeamAnalysis(input, pending = emptySet())) { a, t -> a.with(t, analysisPart(t, input, AnalysisCache()) {}) } })
+    @Test @Board("T3e-summary-game-plan-warning", extra = "page", height = 800) fun warningOnThePage() = onPage("GAME PLAN", slots = slowTeam)
+    @Test @Board("T3f-summary-learn-states", extra = "page", height = 640) fun learnOnThePage() = onPage("Learn from my games", open = false, learn = LearnState(true, 3))
+    @Test @Board("T3g-summary-checks-open", extra = "page", height = 640) fun checksOnThePage() = onPage("to check")
+    @Test @Board("T3h-summary-switch-ins-open", extra = "page", height = 800) fun switchInsOnThePage() = onPage("Switch-ins")
+    @Test @Board("T3i-summary-left-to-do", extra = "page", height = 640) fun leftToDoOnThePage() = onPage("LEFT TO DO", open = false, slots = nobodyLeft())
+
     @Composable private fun Part(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.lg), content = content)
 
     private val slowTeam = listOf(
@@ -81,7 +123,7 @@ class TeamSummaryBoardsTest(look: String) : BoardTest(look) {
     private fun plan(slots: List<TeamSlot>, extras: PlanExtras = PlanExtras(), atEnd: Boolean = false) {
         show {
             Part {
-                GamePlanBlock(gamePlan(f.brain, slots), winPlans(f.data, slots, true), false, PlanExtras(combosOf(f.brain, f.brain.membersOf(slots)).take(1), invites(f.brain, slots), extras.orders), null, startOpen = true)
+                GamePlanBlock(gamePlan(f.brain, slots), winPlans(f.data, slots, true), false, PlanExtras(combosOf(f.brain, f.brain.membersOf(slots)).take(1), extras.invites ?: invites(f.brain, slots), extras.orders), null, startOpen = true)
                 PixelDivider()
             }
         }
@@ -93,6 +135,11 @@ class TeamSummaryBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("T3e-summary-game-plan-warning") fun gamePlanWarning() = plan(
         slowTeam, PlanExtras(orders = ownOrder(f.brain, slowTeam).ifEmpty { listOf(OwnOrder(0, 1, "Farigiraf and Terrakion tie at 73", "", OrderFix(0, slowTeam[0], "1 Speed point less on Farigiraf makes it move first under Trick Room", null))) }), atEnd = true,
     )
+    /** The top foe as one the team draws in and does not beat: the row the board shows with "Fix". */
+    @Test @Board("T3e-summary-game-plan-warning", extra = "fix") fun drawsInUnbeaten() =
+        plan(slowTeam, PlanExtras(invites = Invites(listOf(Invite(f.brain.threats.first(), 18, 20, 0.4, beaten = false, top = true)), emptyList(), 20)), atEnd = true)
+    @Test @Board("T3-summary", extra = "320", width = 320, height = 1300) fun narrow() { page(); ready("Lead"); save() }
+    @Test @Board("T3-summary", extra = "sideways", width = 800, height = 360) fun sideways() { page(); ready("Defense"); save() }
     @Test @Board("T3b-summary-not-complete") fun notComplete() = board { TeamPageBoard(slots = f.four, analysis = f.analysis(f.four), name = "Sand Rush", bars = false) }
     @Test @Board("T3c-summary-calculating") fun calculating() = board { CompositionLocalProvider(LocalInspectionMode provides true) { Part { SummarySkeleton(still = true) } } }
     @Test @Board("T3d-summary-unavailable") fun unavailable() = board {

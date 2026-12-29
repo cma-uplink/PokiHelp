@@ -397,9 +397,16 @@ Differences on several boards
 - Numbers, names, sprites and items are the app's own. The app writes straight apostrophes.
 - The title of a team page starts 8dp further right than on the boards, as on every sub page of the shell.
 - At large text the tab row is 56dp high, as in the other batches.
-- What can be tapped is 48dp high where the board draws rows of 40 or 44dp right under each other: a smaller row leaves a smaller target.
-- Menus use the icon the app already has for a function.
-- Types count as open, resisted and hit hard by the app's own rules, so the colours can differ from a board with the same numbers.
+- What can be tapped is 48dp high where the board draws rows of 34 to 44dp right under each other: the two rows of Learn from my games, the GAME PLAN line and the pairs in Conditions (T8a).
+- The six small sprites of the shrunk header (T2a) are one 48dp target back to the top: no board gives one of them a tap of its own.
+- In the charts of the Speed line sprites can stand closer than 48dp. Each target takes the room its neighbours leave, and a tap goes to the nearest sprite. Every one of yours also has its row under the chart.
+- Menus use the icon the app already has for a function: Battle plan, Meta check, Match stats and Team sheet are drawn with the icons of Season goals, Type chart, Stat tiers and so on, and one icon has one meaning in the app.
+- Types count as open, resisted and hit hard by the app's own rules. A tile on Defense is red only for a type the line above the grid counts as open, and teal only when fewer than two are weak to it.
+- A side that has no room for its whole line says a shorter one instead of ending in dots: "Open to Rock, Ice +2", the closed plan's "Win" line.
+- "Find fixes" on a type (T4a) opens the weakness page. The fix search works against one foe, not against a type, and that page has the changes for a type.
+- The team page uses the whole width where it draws two panes, by the rule of the shell (usesWholeWidth, shellWidth). The slot editor, the foe's set and the Speed line stay one column.
+- "Edited 2 h ago", format and regulation of a team stand at the head of its row menu (T1c).
+- T3a, T3c to T3i show one block alone. The page around it is drawn as extra pictures (T3a-…-page and so on); the Meta shift row needs live ranks and stays a sample.
 
 Controls and pictures left out or changed
 - "12 of 40" while a fix is looked for: the search does not know how many changes it will try.
@@ -422,12 +429,15 @@ New logic
 - The points a set check fix is worth are the difference of two team scores.
 - Every member's duel per foe, the count of common sets beaten and the count of pairs in which you move first are kept for the screen.
 - Icy Wind and paralysis on Speed respect the abilities and items that block them.
-- A change that could not be saved can be tried again at once (TeamSaver.retryNow).
+- A change that could not be saved can be tried again at once (TeamSaver.retryNow), also while an attempt is running.
+- A suggested change that would lower the team score is not offered: set check, meta shift, ties on Speed and in the plan, moves against a type.
+- Moves against a type (T5a) leave out who already hits it hard, moves that cost their user HP, and moves on the weaker attacking stat.
+- A deleted team comes back between its old neighbours, and a renamed folder stays chosen.
 
 Not checked
 - On a phone or emulator, and with TalkBack itself.
 - At 320 dp wide and in landscape: the boards are drawn at their own sizes only.
-- "A tournament team" in the Check against sheet: the sample data of the board test has no tournament teams.
+- "A tournament team" in the Check against sheet with real teams: its picture uses a sample team.
 
 ## 6. Slot editor and pickers (38)
 
