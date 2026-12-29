@@ -66,10 +66,10 @@ private const val TILE_MIN = 96f
 /** Tiles to a row: six where six tiles of [min] dp still fit, else three (two with large text, where a name and its count need the room). */
 internal fun typeGridColumns(width: Float, gap: Float, min: Float = TILE_MIN, large: Boolean = false): Int = if (large && width < min * 6) 2 else if ((width - gap * 5) / 6 >= min) 6 else 3
 
-/** The types named beside the title: all of them up to this many, else one fewer and "+N" for the rest. */
+/** The types named beside the title: all of them up to this many, else two and "+N" for the rest, so the line above the tiles stays two lines on a phone. */
 internal const val SUMMARY_ROWS_MAX = 4
 
-internal fun typesNamed(types: List<String>): List<String> = if (types.size <= SUMMARY_ROWS_MAX) types else types.take(SUMMARY_ROWS_MAX - 1)
+internal fun typesNamed(types: List<String>): List<String> = if (types.size <= SUMMARY_ROWS_MAX) types else types.take(2)
 
 private val CELL_GAP = 8.dp
 
@@ -84,7 +84,7 @@ private fun edgeColour(edge: TileEdge): Color = when (edge) {
 /** T4 and T5's first line: [title], the [types] it is about ("+N" for those after the first few), the badge and the tab's "?". */
 @Composable
 internal fun TypeHeadRow(title: String, types: List<String>, word: String, tone: StatusTone, help: HelpTopic) = Row(
-    Modifier.fillMaxWidth().padding(top = Spacing.sm).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    Modifier.fillMaxWidth().padding(top = Spacing.sm, bottom = Spacing.xs).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
 ) {
     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)

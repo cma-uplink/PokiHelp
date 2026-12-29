@@ -16,10 +16,10 @@ import org.junit.Test
 class TeamReviewTest {
     private val data = RealData.data
 
-    /** Three types are named, then "+N"; four fit as they are. */
+    /** With five or more, two types are named, then "+N"; four fit as they are. */
     @Test fun manyTypesAreNamedShort() {
         assertEquals(listOf("A", "B", "C", "D"), typesNamed(listOf("A", "B", "C", "D")))
-        assertEquals(listOf("A", "B", "C"), typesNamed(listOf("A", "B", "C", "D", "E")))
+        assertEquals(listOf("A", "B"), typesNamed(listOf("A", "B", "C", "D", "E")))
     }
 
     @Test fun theDefenseLineHasShorterWordsForLittleRoom() {
