@@ -12,12 +12,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -34,6 +37,7 @@ import app.pokihelp.core.data.meta.safeLink
 import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
@@ -86,33 +90,35 @@ fun DataSourceFooter(
     collapsed: String? = null, details: List<String> = emptyList(), label: String? = null, format: String? = LocalFormatName.current,
 ) = DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed, details, label, format, style = SourceLineStyle.Footer)
 
+/** The live data's [LinkedSource]: the credit, the format and the date; TalkBack hears both and [BATTLE_DATA_LINK_LABEL]. */
+@Composable
+internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifier) =
+    LinkedSource("${lines.credit} · ${lines.detail}", "${lines.credit}, ${lines.detail}", safeLink(BATTLE_DATA_SITE), BATTLE_DATA_LINK_LABEL, modifier)
+
 /**
- * The footer data line (A9-14): the arrow that says it opens a website, then the credit, underlined, and the format and date, on one
- * line drawn 24dp high in a 48dp target. The whole line is one link to [BATTLE_DATA_SITE]; TalkBack hears both and [BATTLE_DATA_LINK_LABEL].
+ * The footer data line (A9-14): the arrow that says it opens a website, then [text], underlined, on one line drawn 24dp high in a
+ * 48dp target. The whole line is one [link]. A narrow phone wraps it, so the date is never cut off.
  */
 @Composable
-internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifier) {
+private fun LinkedSource(text: String, spoken: String, link: String?, linkLabel: String, modifier: Modifier = Modifier) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    val link = safeLink(BATTLE_DATA_SITE)
     val uri = LocalUriHandler.current
+    var textPx by remember { mutableIntStateOf(0) } // two lines take their own height, so they never touch the line below
     Row(
-        modifier.fillMaxWidth().drawnHeight(24.dp).heightIn(min = 48.dp)
-            .then(if (link != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = BATTLE_DATA_LINK_LABEL) { runCatching { uri.openUri(link) } } else Modifier)
-            .semantics(mergeDescendants = true) { contentDescription = "${lines.credit}, ${lines.detail}" },
+        modifier.fillMaxWidth().drawnHeight(maxOf(24.dp, with(LocalDensity.current) { textPx.toDp() })).heightIn(min = 48.dp)
+            .then(if (link != null) Modifier.pixelClickable(role = Role.Button, onClickLabel = linkLabel) { runCatching { uri.openUri(link) } } else Modifier)
+            .semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PixelGlyph(Glyphs.external, tint = soft)
-        Text(
-            "${lines.credit} · ${lines.detail}", Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = soft,
-            textDecoration = TextDecoration.Underline, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.caption, color = soft, textDecoration = TextDecoration.Underline, onTextLayout = { textPx = it.size.height })
     }
 }
 
 /**
  * One caption line for [sourceLineText] with a warning glyph when [warn]. A tap opens the whole text and the [details] (the
  * wrapped text is the same words); [collapsed] is a shorter form of the source for the closed line. [url] is a separate
- * "Source" link ([label] names it for TalkBack), shown beside the line, or in the open state when the line can open.
+ * link ([label] names it for TalkBack): the whole line when it cannot open, else "Source" in the open state.
  */
 @Composable
 fun DataSourceLine(
@@ -135,6 +141,8 @@ private fun SourceLineBody(
     val c = MaterialTheme.colorScheme
     val link = safeLink(url)
     val uri = LocalUriHandler.current
+    // Nothing to open but the site itself: the same one-line link as the live data's.
+    if (link != null && !expandable) { LinkedSource(text, text, link, if (label == null) "Open the source" else "Open the source: $label", modifier); return }
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
@@ -154,7 +162,7 @@ private fun SourceLineBody(
                 )
                 if (expandable) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
             }
-            if (link != null && (open || !expandable)) Box(
+            if (link != null && open) Box(
                 Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).pixelClickable(role = Role.Button, onClickLabel = if (label == null) "Open the source" else "Open the source: $label") { runCatching { uri.openUri(link) } },
                 contentAlignment = Alignment.Center,
             ) { Text("Source", style = MaterialTheme.pokiType.caption, color = c.primary, textDecoration = TextDecoration.Underline) }

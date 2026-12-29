@@ -155,7 +155,7 @@ fun PixelButton(
         @Composable
         fun Face(label: String) {
             val rest: @Composable () -> Unit = {
-                Label(label, icon?.let { { if (loading) LoadingDots() else Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
+                Label(label, icon?.let { { if (loading) LoadingDots() else if (it === Glyphs.external.icon) LinkGlyph(colors.ink, quiet = style == PixelButtonStyle.Secondary && enabled) else Box(Modifier.width(ICON_COLUMN), contentAlignment = Alignment.Center) { PixelIcon(it, null, size = Dense.glyph, fine = false) } } })
             }
             // A disabled tile has no step; its words stay where they were on the one that has.
             val face = Modifier.align(Alignment.Center).padding(bottom = if (enabled) 0.dp else 3.dp).padding(horizontal = padH, vertical = Spacing.xs)
@@ -188,6 +188,10 @@ fun PixelButton(
         )
     }
 }
+
+/** The mark of a button that opens the browser: its own 13dp size without a column, quieter than the label on a plain button. */
+@Composable
+private fun LinkGlyph(ink: Color, quiet: Boolean) = PixelGlyph(Glyphs.external, 13.dp, tint = if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else ink)
 
 /** A loading button without an icon: as wide as its [rest] face, showing the first of [withLabel] that fits it. When none does it takes the width the last one needs, and only without that room shows [dots] alone. */
 @Composable
@@ -262,9 +266,10 @@ fun PixelIconButton(
     }
 }
 
-/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22; at most [ON_TILE] on an ink tile. */
+/** The bar glyphs the design draws at a size of their own, and their height: Back 18, Search 22, Close 20, "?" 22, the bell 21, the gear 22, a card's small cross 12; at most [ON_TILE] on an ink tile. */
 private val BAR_GLYPHS: List<Triple<ImageVector, Glyph, Dp>> by lazy {
-    listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp))
+    listOf(Triple(PixelIcons.back, Glyphs.back, 18.dp), Triple(PixelIcons.search, Glyphs.search, 22.dp), Triple(PixelIcons.close, Glyphs.close, 20.dp), Triple(HelpGlyph.question, Glyphs.help, 22.dp),
+        Triple(PixelIcons.bell, Glyphs.bell, 21.dp), Triple(Glyphs.gear.icon, Glyphs.gear, 22.dp), Triple(Glyphs.clear.icon, Glyphs.clear, 12.dp))
 }
 
 private val ON_TILE = 20.dp

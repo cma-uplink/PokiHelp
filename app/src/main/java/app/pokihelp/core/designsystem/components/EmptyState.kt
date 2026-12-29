@@ -106,15 +106,15 @@ enum class LoadProblem(val pose: BittoPose, val title: String, val body: String,
 fun LoadProblemState(problem: LoadProblem, onAction: () -> Unit, modifier: Modifier = Modifier) =
     EmptyState(problem.pose, problem.title, problem.body, modifier) { PixelButton(problem.action, onAction, style = PixelButtonStyle.Secondary) }
 
-/** One line under the top bar while there is no network and saved data is shown (Z2): "Offline" and how old the data is. */
+/** One line under the top bar while there is no network and saved data is shown (Z2): "Offline" and how old the data is (null: not known). [divider] false: no line under it (Home). */
 @Composable
-fun OfflineLine(dataFrom: String, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth()) {
+fun OfflineLine(dataFrom: String?, modifier: Modifier = Modifier, divider: Boolean = true) = Column(modifier.fillMaxWidth()) {
     Row(Modifier.heightIn(min = 24.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         PixelGlyph(Glyphs.watch, height = 11.dp, tint = statusInk(StatusTone.WARN))
         PixelText("Offline")
-        Text("Data from $dataFrom", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (dataFrom != null) Text("Data from $dataFrom", style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    PixelDivider()
+    if (divider) PixelDivider()
 }
 
 /** Beside a list with nothing chosen yet (Z13): the mascot and one sentence, in the middle of the empty pane. */

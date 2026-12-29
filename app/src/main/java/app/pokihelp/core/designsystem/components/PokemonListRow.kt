@@ -1,50 +1,50 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.pixelClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.text.AnnotatedString
-import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.PixelIcons
-import androidx.compose.ui.graphics.vector.ImageVector
-import app.pokihelp.core.designsystem.art.VoxelIcons
-import app.pokihelp.core.designsystem.pixelBorder
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.art.typeIconSide
-import app.pokihelp.core.designsystem.Dense
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiTypography
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Sprites
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.art.typeIconSide
+import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.PokiTypography
-import androidx.compose.ui.unit.Density
 
 /** Between the type symbols after a name. */
 private val SYMBOL_GAP = 6.dp
@@ -164,7 +164,7 @@ internal class RowFitCache(private val decide: (rowPx: Int) -> RowFit) {
 /** 14dp green square (Q67: gold is for selection), ink outline, stepped corners, 10dp check, tucked into the sprite's top-end
  * corner so it hides little of the Pokémon (spec 6.3). The row speaks "owned". */
 @Composable
-private fun OwnedBadge(modifier: Modifier) = Box(
+internal fun OwnedBadge(modifier: Modifier) = Box(
     modifier.size(14.dp).background(MaterialTheme.pokiColors.success, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
     contentAlignment = Alignment.Center,
 ) { PixelIcon(PixelIcons.check, null, size = 10.dp, tint = MaterialTheme.pokiColors.onSuccess) }

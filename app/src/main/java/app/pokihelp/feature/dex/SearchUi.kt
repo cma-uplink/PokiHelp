@@ -40,8 +40,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.rankWeight
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -56,12 +54,10 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSearchBar
-import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.StatusMark
 import app.pokihelp.core.designsystem.components.StepButton
 import app.pokihelp.core.designsystem.pixelClickable
-import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.SearchStat
@@ -88,28 +84,11 @@ fun rememberRecentSearches(): RecentSearchesState {
     )
 }
 
-/** The example searches, each a known filter: the search page shows them as buttons and [SEARCH_HINT] as one line. */
+/** The example searches, each a known filter: [SEARCH_HINT] shows them as one line. */
 val SEARCH_TIPS = listOf("type:fire", "speed>100", "move:protect", "ability:intimidate")
 
 /** One-line syntax hint, shown with recent searches and in the filter sheet. */
 val SEARCH_HINT = "Try: " + SEARCH_TIPS.joinToString(" ")
-
-/** The tips as buttons: a tap searches for it. Each is a raised tile at least [LocalDenseTokens]' chip height, 48dp to hit. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun SearchTipChips(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
-    val t = MaterialTheme.pokiType
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SEARCH_TIPS.forEach { tip ->
-            PixelSurface(
-                Modifier.asButton("Search for $tip") { onPick(tip) }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
-                contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = { onPick(tip) }, tileHeight = LocalDenseTokens.current.chipTile,
-            ) {
-                Text(tip, Modifier.align(Alignment.Center).padding(horizontal = 10.dp, vertical = 4.dp), style = t.numberDense)
-            }
-        }
-    }
-}
 
 /** Filters found in the query as chips; tapping one removes its text. Unknown values get a warning icon and word. */
 @OptIn(ExperimentalLayoutApi::class)
