@@ -26,6 +26,7 @@ import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.components.PageTabs
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.domain.brain.BrainFixtures
 import app.pokihelp.core.domain.displayName
@@ -75,7 +76,7 @@ class MetaBoardsTest(look: String) : BoardTest(look) {
     /** The Meta tab as the shell draws it, on [tab]. */
     @Composable
     private fun Meta(tab: Int, content: @Composable () -> Unit) = TabPage(BarTab.Meta) {
-        Column(Modifier.fillMaxSize()) { PixelTabRow(META_TABS, tab, {}); Box(Modifier.weight(1f)) { content() } }
+        Column(Modifier.fillMaxSize()) { PageTabs(META_TABS, tab, {}); Box(Modifier.weight(1f)) { content() } }
     }
 
     @Test @Board("M1-usage") fun usage() = board { Meta(0) { Usage(live) } }
@@ -180,7 +181,7 @@ class MetaBoardsTest(look: String) : BoardTest(look) {
         save()
     }
 
-    private companion object {
+    internal companion object {
         val file by lazy { ScreenFixtures.metaState.file!! }
         val ranks: UsageFormat by lazy { file.doubles!!.let { f -> f.copy(rankOnly = true, pokemon = f.pokemon.map { it.copy(usage = 0.0, prevUsage = null) }) } }
         val shownLive by lazy { ShownUsage(ranks, live = true, updated = "2026-12-26") }

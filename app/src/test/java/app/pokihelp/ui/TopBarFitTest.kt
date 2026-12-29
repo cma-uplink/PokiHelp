@@ -61,7 +61,7 @@ class TopBarFitTest {
 
     /** Home is measured with three actions (search, the bell, Settings), every other tab with two: what the bar draws is what the width model counts. */
     @Test fun theBarListCountsWhatEachTabDraws() {
-        assertEquals(listOf(3, 1, 2, 2, 2), bars(1f).map { it.actions })
+        assertEquals(listOf(3, 1, 2, 2, 0), bars(1f).map { it.actions })
         for ((i, spec) in bars(1f).withIndex()) assertEquals(barActions(BarTab.entries[i]).size, spec.actions)
     }
 

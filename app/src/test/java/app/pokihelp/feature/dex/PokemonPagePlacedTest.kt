@@ -22,7 +22,7 @@ class PokemonPagePlacedTest {
         val pieces = listOf(
             "STAT_BLOCK_HEAD", "totalSpoken(", "Stat Points", "SpSlider(", "spHelp(", "spSpent(",
             "NatureGrid(", "NatureField(", "megaNotes.forEach", "onOpenAbility",
-            "No usage stats yet", "No usage data yet", "isn't in the", " ladder", "::usageSummary", "rankMoveText(",
+            "LoadProblem.Unreadable", "LoadProblem.Offline", "No usage data yet", "NotFoundPage(", " ladder", "::usageSummary", "rankMoveText(",
             "SourceLine(", "LADDER_NOTE", "LIVE_SHARES_NOTE", "TournamentUse(", "No tournament numbers here", "UsageTrend(",
             "Other items", "Other spreads", "Teammates", "\"Ladder\"", "\"Tournament\"",
             "SectionLabel(\"Damage taken\")", "matchupHelp(", "Neutral (×1) from the other", "ABILITY_RULE_NOTE", "Find counters", "Open counter finder",

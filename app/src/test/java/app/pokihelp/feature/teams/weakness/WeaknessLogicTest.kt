@@ -205,10 +205,10 @@ class WeaknessLogicTest {
 
     @Test fun problemsComeInTheSpecOrder() {
         val team = teamOf(mon("heatran"))
-        assertEquals("Team not found", weaknessProblem(null, false, "Ground")?.title)
-        assertEquals("Couldn't read your teams", weaknessProblem(null, true, "Ground")?.title)
-        assertEquals("Unknown type", weaknessProblem(team, false, null)?.title)
-        assertEquals("Add Pokémon to your team first.", weaknessProblem(teamOf(), false, "Ground")?.body)
+        assertEquals(WeaknessUi.NotFound, weaknessProblem(null, false, "Ground"))
+        assertEquals("Couldn't read your teams", (weaknessProblem(null, true, "Ground") as WeaknessUi.Problem).title)
+        assertEquals(WeaknessUi.NotFound, weaknessProblem(team, false, null))
+        assertEquals("Add Pokémon to your team first.", (weaknessProblem(teamOf(), false, "Ground") as WeaknessUi.Problem).body)
         assertNull(weaknessProblem(team, false, "Ground"))
         assertNotNull(knownTypes(listOf("ground")).singleOrNull())
     }
