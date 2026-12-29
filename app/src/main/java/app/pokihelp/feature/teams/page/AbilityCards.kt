@@ -4,15 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.brain.AbilityEffects
-import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.SlotUsage
-import app.pokihelp.core.domain.brain.Tone
-import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.feature.teams.SlotView
-import app.pokihelp.feature.teams.brainui.ReasonLine
 import java.util.IdentityHashMap
 
 /** The pickers' numbers: the very row the "Most used" chips show, so a picker never shows another source's numbers. */
@@ -60,17 +56,12 @@ internal fun recommendedAbility(abilities: List<Ability>, usage: SlotUsage?, mov
 }
 
 /**
- * The slot editor's ability part (wave 4): the species' abilities as one-tap chips with the chosen one's effect and share under
- * them ([AbilityChooser]; a select row and sheet when they don't fit one row), the recommended one starred, then what it does for
- * these moves (the synergy line, a mechanics note the editor keeps). Foe sets ([own] false) show the chosen ability without the tap.
+ * The slot editor's ability part: the species' abilities as one-tap chips ([AbilityChooser]); a long press adds the synergy line, what the
+ * ability does for these moves.
  */
 @Composable
-internal fun AbilityPart(view: SlotView, form: Species, usage: SlotUsage?, moves: List<Move>, data: GameData, own: Boolean, onPick: (String) -> Unit) {
-    val slot = view.slot
+internal fun AbilityPart(view: SlotView, form: Species, usage: SlotUsage?, moves: List<Move>, data: GameData, onPick: (String) -> Unit) {
     val best = remember(view.abilities, usage, moves, form) { recommendedAbility(view.abilities, usage, moves, form) }
     val share = remember(usage) { usage?.abilities.orEmpty().associate { it.first.id to it.second } }
-    AbilityChooser(view.abilities, slot.ability, share, best, if (own) onPick else null)
-    abilitySynergy(battleAbility(slot, form), moves, form, data)?.let { text ->
-        ReasonLine(Reason("ability:synergy", text, tone = if ("boosts none" in text || " but no " in text) Tone.WARN else Tone.GOOD))
-    }
+    AbilityChooser(view.abilities, view.slot.ability, share, best, onPick, source = usage?.let { usedSource(it.live, it.source).label }, note = { a -> abilitySynergy(a.id, moves, form, data) })
 }

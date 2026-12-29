@@ -311,7 +311,9 @@ private fun ConditionChips(now: Conditions, field: Field, doubles: Boolean, brou
             chip(LIGHT_SCREEN, FieldIcons.lightScreen, now.lightScreen, now.copy(lightScreen = !now.lightScreen)),
         ) + Terrain.entries.filter { it != Terrain.NONE }.map(::terrain) +
         listOfNotNull(if (brought && (now.weather != null || now.terrain != null)) chip(BROUGHT, null, false, now.copy(weather = null, terrain = null), Role.Button) else null)
-    CompactFilterRow(null, options, title = CONDITIONS)
+    CompactFilterRow(null, options, title = CONDITIONS, onClear = {
+        onChange(Conditions(weather = Weather.NONE.takeIf { brought }, terrain = Terrain.NONE.takeIf { brought }))
+    })
 }
 
 /** A tapped weather or terrain chip: on, or off again. Off is "none" while abilities would bring one ([brought]), else back to what they set. */

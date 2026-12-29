@@ -1,19 +1,26 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.Saver
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.ItemAdvice
-import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.TeamEditorActions
 import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
  * Item Clause by hand (owner, 2026-12-26): slot [to] picked [itemId], which slot [from] holds now. The item moves; [from] gets a
  * replacement the player confirms first, so the team never holds two of one item. [set]: the whole set [to] takes with it (a saved
  * build from My Pokémon), or null when only the item changes.
  */
+@Serializable
 internal data class ItemMove(val itemId: String, val to: Int, val from: Int, val set: TeamSlot? = null)
+
+/** Keeps an open "Move this item?" question through a rotation. */
+internal val itemMoveSaver: Saver<ItemMove?, String> = Saver({ m -> m?.let { Json.encodeToString(ItemMove.serializer(), it) } }, { Json.decodeFromString(ItemMove.serializer(), it) })
 
 /**
  * The move a pick of [itemId] for slot [to] needs, or null when no other filled slot holds it (then the pick applies as it is).
@@ -70,17 +77,12 @@ internal fun replacementPicks(
     trial: List<TeamSlot>, move: ItemMove, data: GameData, advice: ItemAdvice?, used: MostUsed?, stones: Map<String, Set<String>>,
     limit: Int = REPLACEMENT_PICKS, blocked: Set<String> = emptySet(),
 ): List<ReplacementPick> {
-    val holder = trial.getOrNull(move.from)?.speciesId?.let { displayName(data, it) } ?: return emptyList()
-    val movedName = data.itemsById[move.itemId]?.name ?: move.itemId
+    if (trial.getOrNull(move.from)?.speciesId == null) return emptyList()
     val usedItems = used?.items.orEmpty().map { it.first.id to it.second }
     fun free(id: String) = id != move.itemId && id !in blocked && freeForHolder(id, trial, move.from, data, stones)
     fun usageReason(id: String): String? {
         val at = usedItems.indexOfFirst { it.first == id }.takeIf { it >= 0 } ?: return null
-        return when {
-            at == 0 -> "Most used on $holder"
-            at == 1 && usedItems[0].first == move.itemId -> "Most used on $holder after $movedName"
-            else -> "On ${(usedItems[at].second * 100).roundToInt()}% of $holder's sets"
-        }
+        return "On ${(usedItems[at].second * 100).roundToInt()}% of its sets"
     }
     val out = LinkedHashMap<String, ReplacementPick>()
     fun add(id: String, fallback: String?) {
@@ -91,7 +93,7 @@ internal fun replacementPicks(
     }
     advice?.suggested?.filter { it.takenBySlot == null }?.forEach { s ->
         val rule = s.reasons.firstOrNull { it.key != "usage:item" }?.text
-        add(s.itemId, rule ?: s.usage?.let { "On ${(it * 100).roundToInt()}% of $holder's sets" })
+        add(s.itemId, rule ?: s.usage?.let { "On ${(it * 100).roundToInt()}% of its sets" })
     }
     usedItems.forEach { (id, _) -> add(id, null) }
     return out.values.take(limit)

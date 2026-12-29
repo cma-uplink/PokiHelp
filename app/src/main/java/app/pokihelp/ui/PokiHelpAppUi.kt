@@ -1,6 +1,5 @@
 package app.pokihelp.ui
 
-import app.pokihelp.feature.dex.NO_DATA
 import android.app.Activity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContentScope
@@ -65,8 +64,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -102,16 +103,6 @@ import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.parseReleaseNotes
 import app.pokihelp.core.data.whatsNewDot
-import app.pokihelp.core.designsystem.TourSpot
-import app.pokihelp.core.designsystem.art.Glyphs
-import app.pokihelp.core.designsystem.art.PixelGlyph
-import app.pokihelp.core.designsystem.components.DialogTitle
-import app.pokihelp.core.designsystem.components.PixelDialog
-import app.pokihelp.core.designsystem.components.PixelDialogSurface
-import app.pokihelp.core.designsystem.components.PixelDivider
-import app.pokihelp.core.designsystem.components.intoPadding
-import app.pokihelp.core.designsystem.isLargeText
-import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.LocalProMode
@@ -125,10 +116,14 @@ import app.pokihelp.core.designsystem.ProvidePokiFeedback
 import app.pokihelp.core.designsystem.ProvideReducedMotion
 import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.StandardDense
+import app.pokihelp.core.designsystem.TourSpot
 import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.art.Glyphs
 import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.BottomBarRoom
+import app.pokihelp.core.designsystem.components.DialogTitle
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LocalBottomBarRoom
 import app.pokihelp.core.designsystem.components.LocalFormatName
@@ -138,6 +133,9 @@ import app.pokihelp.core.designsystem.components.LocalTopBarMore
 import app.pokihelp.core.designsystem.components.LocalTopBarTitle
 import app.pokihelp.core.designsystem.components.MoreAction
 import app.pokihelp.core.designsystem.components.NothingSelected
+import app.pokihelp.core.designsystem.components.PixelDialog
+import app.pokihelp.core.designsystem.components.PixelDialogSurface
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
@@ -152,6 +150,7 @@ import app.pokihelp.core.designsystem.components.TopBarActions
 import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.TopBarMore
 import app.pokihelp.core.designsystem.components.TopBarTitle
+import app.pokihelp.core.designsystem.components.intoPadding
 import app.pokihelp.core.designsystem.components.showResult
 import app.pokihelp.core.designsystem.isLargeText
 import app.pokihelp.core.designsystem.isNarrowWindow
@@ -185,6 +184,7 @@ import app.pokihelp.feature.dex.DexScreen
 import app.pokihelp.feature.dex.ItemPage
 import app.pokihelp.feature.dex.LocalRankHistory
 import app.pokihelp.feature.dex.MovePage
+import app.pokihelp.feature.dex.NO_DATA
 import app.pokihelp.feature.dex.ProvidePokemonPeek
 import app.pokihelp.feature.drills.DrillsScreen
 import app.pokihelp.feature.export.TeamSheetScreen
@@ -628,6 +628,7 @@ fun PokiHelpAppUi(
 
     val topBarHelp = remember { TopBarHelp() }
     val barHidden = remember { BottomBarHidden() }
+    val wholeWindow = remember { WholeWindow() }
     val dontSuggest = remember(container) { DontSuggest(container.blocks, scope) }
     val blocks by container.blocks.state.collectAsStateWithLifecycle(BlocksState(emptyList()))
     val topBarMore = remember { TopBarMore() }
@@ -641,7 +642,7 @@ fun PokiHelpAppUi(
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_NAMES[format.ordinal],
         LocalOpenDataStatus provides openDataStatus, LocalRankHistory provides rankHistory,
-        LocalDontSuggest provides dontSuggest, LocalBottomBarRoom provides remember { BottomBarRoom() }, LocalBottomBarHidden provides barHidden,
+        LocalDontSuggest provides dontSuggest, LocalBottomBarRoom provides remember { BottomBarRoom() }, LocalBottomBarHidden provides barHidden, LocalWholeWindow provides wholeWindow,
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
@@ -651,7 +652,7 @@ fun PokiHelpAppUi(
             DontSuggestHost(dontSuggest, blocks)
             val tab = if (firstRun) null else tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
-            val bar = !firstRun && showsTabs(route) && barHidden.by == 0
+            val bar = !firstRun && showsTabs(route) && barHidden.by == 0 && wholeWindow.by == 0
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
               val rail = bar && widthClass != WidthClass.Compact
@@ -671,7 +672,7 @@ fun PokiHelpAppUi(
             Scaffold(
                 // Detail caps its own content so the hero and tab row can span the full width. A list tab off a phone may show
                 // a page beside its list (item 12), and Home, the calc and Vs the meta their two panes, so they take the whole width.
-                modifier = if (detail || (usesWholeWidth(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
+                modifier = if (detail || wholeWindow.by > 0 || (usesWholeWidth(route) && mayShowPageBeside(widthClass, LocalWindowHeight.current))) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 // Tabs let the backdrop show through; the bars stay opaque. Content colour is explicit because
                 // contentColorFor(Transparent) would be Unspecified.
                 containerColor = if (tab != null) Color.Transparent else MaterialTheme.colorScheme.background,

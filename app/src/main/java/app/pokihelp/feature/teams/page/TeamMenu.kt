@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.onClick
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.Glyph
 import app.pokihelp.core.designsystem.art.Glyphs
@@ -22,6 +23,7 @@ import app.pokihelp.feature.battle.BATTLE_READY
 import app.pokihelp.feature.export.SHEET_READY
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.ranked.RANKED_READY
+import app.pokihelp.feature.settings.DONT_SUGGEST
 import app.pokihelp.feature.teams.history.HISTORY_READY
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.Routes
@@ -80,9 +82,18 @@ internal fun TeamMenuSheet(title: String, menu: (onTools: () -> Unit) -> List<Sh
 /** A row that closes the sheet before it does its work, for rows drawn without the sheet's own closing. */
 internal fun List<SheetAction>.closing(close: () -> Unit): List<SheetAction> = map { a -> a.withClick { close(); a.onClick() } }
 
-/** The Pokémon sheet's own menu, after its builds in My Pokémon. */
-internal fun slotMenu(teamId: String, slot: Int, onOpen: (String) -> Unit, onRemove: () -> Unit): List<SheetAction> = listOfNotNull(
-    if (PREP_READY) SheetAction("Optimize SP", IconMeaning.Optimizer, "Stat Points that meet your goals") { onOpen(Routes.optimizer(teamId, slot)) } else null,
-    if (PREP_READY) SheetAction("Vs the meta", IconMeaning.VsMeta, "This Pokémon against the top threats") { onOpen(Routes.massCalc(teamId, slot)) } else null,
-    SheetAction("Remove", PixelIcons.cross, "You can undo it right after.", null, destructive = true, onClick = onRemove),
+/**
+ * The slot editor's menu (T10d): its builds ([builds]), Optimize SP, Vs the meta, Don't suggest, then Remove under a line of its own.
+ * [first] heads it (Mega and Shiny while the header is small); [fitTeam] and [reset] stand here while the page's buttons are taken by others.
+ */
+internal fun slotMenu(
+    teamId: String, slot: Int, onOpen: (String) -> Unit, onRemove: () -> Unit, builds: List<SheetAction> = emptyList(), dontSuggest: (() -> Unit)? = null,
+    first: List<SheetAction> = emptyList(), fitTeam: (() -> Unit)? = null, reset: (() -> Unit)? = null,
+): List<SheetAction> = first + builds + listOfNotNull(
+    if (PREP_READY) SheetAction("Optimize SP", PixelIcons.starFilled) { onOpen(Routes.optimizer(teamId, slot)) } else null,
+    if (PREP_READY) SheetAction("Vs the meta", IconMeaning.VsMeta) { onOpen(Routes.massCalc(teamId, slot)) } else null,
+    fitTeam?.let { SheetAction(FIT_TEAM, PixelIcons.starFilled, onClick = it) },
+    reset?.let { SheetAction(RESET_MOST_USED, Glyphs.undo.icon, onClick = it) },
+    dontSuggest?.let { SheetAction(DONT_SUGGEST, Glyphs.ban.icon, onClick = it) },
+    SheetAction("Remove", Glyphs.trash.icon, null, null, destructive = true, onClick = onRemove),
 )

@@ -12,31 +12,31 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
-import kotlin.math.round
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -45,9 +45,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.widthClassFor
-import app.pokihelp.core.designsystem.selection
 import app.pokihelp.core.designsystem.components.notchCells
+import app.pokihelp.core.designsystem.selection
+import app.pokihelp.core.designsystem.widthClassFor
+import kotlin.math.round
 
 /** Each pane needs this much: the 360 dp every screen is built to fit. */
 val PANE_MIN_WIDTH = 360.dp
@@ -136,16 +137,23 @@ private val OPEN_MARK_BAR = 4.dp
  */
 @Composable
 fun ListDetailPanes(layout: PaneLayout, totalWidth: Dp, list: @Composable () -> Unit, detail: @Composable () -> Unit) {
+    // A detail that takes the whole window (the slot editor) stands alone; the list keeps its state and its scroll for when it is back.
+    val alone = (LocalWholeWindow.current?.by ?: 0) > 0
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.width(layout.listWidth).fillMaxHeight()) {
-            CompositionLocalProvider(LocalWidthClass provides widthClassFor(layout.listWidth)) { list() }
+        Row(if (alone) Modifier.outOfSight() else Modifier) {
+            Box(Modifier.width(layout.listWidth).fillMaxHeight()) {
+                CompositionLocalProvider(LocalWidthClass provides widthClassFor(layout.listWidth)) { list() }
+            }
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            CompositionLocalProvider(LocalWidthClass provides widthClassFor(totalWidth - layout.listWidth)) { detail() }
+            CompositionLocalProvider(LocalWidthClass provides widthClassFor(if (alone) totalWidth else totalWidth - layout.listWidth)) { detail() }
         }
     }
 }
+
+/** Measured as it was, but takes no room and is not drawn. */
+private fun Modifier.outOfSight(): Modifier = layout { m, k -> m.measure(k); layout(0, 0) {} }
 
 /**
  * The view models of what one pane shows. Showing another key clears the last one's, so tapping down a list never piles them

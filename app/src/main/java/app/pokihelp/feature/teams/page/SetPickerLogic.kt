@@ -57,6 +57,33 @@ internal fun itemSectionsFor(
         .filter { it.second.isNotEmpty() }
 }
 
+/** The header over a search's results. */
+internal const val FOUND = "Found"
+
+private val MEGA_INTO = Regex("^If held by an? .+?, this item allows it to Mega Evolve into (Mega .+?)( in battle)?\\.$")
+private val MEGA_OF = Regex("^If held by an? (.+?)( \\(.+\\))?, this item allows it to Mega Evolve( in battle)?\\.$")
+private val HALVES = Regex("^Halves damage taken from a supereffective (.+)-type attack\\. Single use\\.$")
+private val LASTS = Regex("^Holder's use of (.+) lasts 8 turns instead of 5\\.$")
+
+/**
+ * An item's or ability's effect for one line of a list, in fewer words than the data's sentence and with nothing left out: "Turns it into Mega
+ * Garchomp", "Speed is 1.5×, one move only". A long press shows the sentence.
+ */
+internal fun shortEffect(desc: String): String {
+    MEGA_INTO.find(desc)?.let { return "Turns it into ${it.groupValues[1]}" }
+    MEGA_OF.find(desc)?.let { return "Turns it into Mega ${it.groupValues[1]}" }
+    HALVES.find(desc)?.let { return "Halves one super effective ${it.groupValues[1]} hit" }
+    LASTS.find(desc)?.let { return "${it.groupValues[1]} lasts 8 turns, not 5" }
+    val s = desc.trim().removeSuffix(".")
+        .replace(", but it can only select the first move it executes", ", one move only")
+        .replace(", but it can only select damaging moves", ", damaging moves only")
+        .replace(". Single use", ", once")
+        .replace(Regex("^Holder's "), "").replace(Regex("^Holder (is|has|gains|cures|wakes|cannot)"), "$1")
+        .replace(Regex("^This Pokémon's "), "Its ").replace(Regex("^This Pokémon (?=[a-z])"), "")
+        .replace("this Pokémon's", "its").replace("this Pokémon", "it")
+    return s.replaceFirstChar { it.uppercase() }
+}
+
 /** The item search ([searchItems]) without the pinned [current] item. */
 internal fun itemSearch(items: List<Item>, query: String, current: String?): List<Item> = searchItems(items, query).filter { it.id != current }
 

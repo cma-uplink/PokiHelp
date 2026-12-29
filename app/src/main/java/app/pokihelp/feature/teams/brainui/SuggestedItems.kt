@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.BlockKind
@@ -31,11 +33,25 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.SectionLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.domain.brain.ItemAdvice
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.settings.BlockTarget
 import app.pokihelp.feature.settings.DONT_SUGGEST
 import app.pokihelp.feature.settings.LocalDontSuggest
 import app.pokihelp.feature.teams.TeamEditorUiState
+
+/** The brain's own item picks for one slot, with the usage they came from. */
+internal class SuggestedItemsState(val load: Load<ItemAdvice>, val usage: SlotUsage?)
+
+@Composable
+internal fun rememberSuggestedItems(data: GameData, state: TeamEditorUiState, index: Int): SuggestedItemsState? {
+    if (!EDITOR_BRAIN_READY) return null
+    val vm = rememberEditorBrain(data, state)
+    val load by remember(vm, index) { vm.items(index) }.collectAsStateWithLifecycle(Load.Loading)
+    val popular by remember(vm, index) { vm.popular(index) }.collectAsStateWithLifecycle(Load.Loading)
+    return SuggestedItemsState(load, (popular as? Load.Ready)?.value?.usage)
+}
 
 /**
  * H9, the top of the item sheet; the sheet shows it only while its search is empty (spec 8.4). [skip]: items the sheet lists itself
@@ -43,15 +59,11 @@ import app.pokihelp.feature.teams.TeamEditorUiState
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: Int, skip: Set<String> = emptySet(), showSource: Boolean = true, onPick: (String) -> Unit) {
-    val vm = rememberEditorBrain(data, state)
-    val load by remember(vm, index) { vm.items(index) }.collectAsStateWithLifecycle(Load.Loading)
-    // The same usage row the items came from: its source names the shares shown.
-    val popular by remember(vm, index) { vm.popular(index) }.collectAsStateWithLifecycle(Load.Loading)
+internal fun ColumnScope.SuggestedItems(picks: SuggestedItemsState, data: GameData, state: TeamEditorUiState, index: Int, skip: Set<String> = emptySet(), showSource: Boolean = true, onPick: (String) -> Unit) {
     val stones = remember(data) { megaStoneUsers(data) }
     val dont = LocalDontSuggest.current
     val fire = rememberFeedback()
-    val l = load
+    val l = picks.load
     val rows = (l as? Load.Ready)?.value?.let { suggestedItemRows(it, state.team.slots, index, data, stones) }.orEmpty().filter { it.id !in skip } // the picker already lists these, with their shares
     val taken = (l as? Load.Ready)?.value?.let { betterButTakenText(it, state.team.slots, data) }
     if (l is Load.Ready && rows.isEmpty() && taken == null) return
@@ -85,7 +97,7 @@ fun ColumnScope.SuggestedItems(data: GameData, state: TeamEditorUiState, index: 
                 PixelDivider()
             }
             taken?.let { ReasonLine(Reason("taken", it), Modifier.padding(vertical = Spacing.sm)) }
-            val usage = (popular as? Load.Ready)?.value?.usage
+            val usage = picks.usage
             if (anyUsage && usage != null && showSource) {
                 if (usage.live) DataSourceLine(usage.source, null, null, Modifier.padding(vertical = Spacing.sm), url = BATTLE_DATA_SITE)
                 else Text(usage.source, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

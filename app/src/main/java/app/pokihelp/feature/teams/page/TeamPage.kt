@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
@@ -57,7 +58,6 @@ import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -252,7 +252,7 @@ fun TeamPage(
     when (sheet) {
         // An empty slot has no sheet. Right after a pick the new team can arrive a frame later; after an Undo it stays empty, so it closes.
         PageSheet.POKEMON -> if (state.slots[slot].species == null) LaunchedEffect(Unit) { delay(500); close() }
-        else SlotEditorPage(
+        else if (data != null) SlotEditorPage(
             state, slot, actions, data, remember(state.slots[slot].slot.speciesId, state.slots[slot].slot.item, mostUsed) { mostUsed(state.slots[slot].slot) }, nav,
             onChange = { sheet = PageSheet.PICK },
             onRemove = {
@@ -267,6 +267,8 @@ fun TeamPage(
         // Picking goes on to the new Pokémon's own sheet, where its build starts.
         PageSheet.PICK -> if (data != null) PokemonPicker(
             state.roster, owned, data, state.team.slots, slot, brain, picker, { actions.onSpecies(slot, it); field = null; sheet = PageSheet.POKEMON }, close,
+            onWhyNot = { why -> why.slots?.let { actions.onReplaceTeam(state.team.copy(slots = it)) }; close() },
+            onOpenSettings = { close(); nav.onOpenTool(Routes.SETTINGS) },
         )
         PageSheet.MENU -> TeamMenuSheet(
             teamTitle(state.team.name),
@@ -448,10 +450,3 @@ private fun PagePreview(dark: Boolean, tab: TeamTab) = PokiHelpTheme(darkTheme =
 @Preview(showBackground = true, widthDp = 360, heightDp = 900) @Composable private fun PageThreatsMedium() = PagePreview(false, TeamTab.THREATS)
 @Preview(showBackground = true, widthDp = 320, heightDp = 900, fontScale = 1.3f) @Composable private fun PageSpeedSmall() = PagePreview(false, TeamTab.SPEED)
 @Preview(showBackground = true, widthDp = 320, heightDp = 900, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun PageDamageSmallDark() = PagePreview(true, TeamTab.DAMAGE)
-@Preview(showBackground = true, widthDp = 320, heightDp = 1900, fontScale = 1.3f) @Composable private fun SheetSmall() = PokiHelpTheme(darkTheme = false) {
-    Surface {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-            PokemonSheetContent(previewEditorState, 0, object : TeamEditorActions {}, null, null, TeamPageNav(), {}, {}, {})
-        }
-    }
-}

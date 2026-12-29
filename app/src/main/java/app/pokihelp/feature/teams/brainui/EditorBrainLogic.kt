@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import androidx.compose.ui.semantics.error
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
@@ -29,6 +30,7 @@ import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.label
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.megaTeamForm
@@ -268,15 +270,6 @@ fun slotTips(advice: BuildAdvice, slot: TeamSlot): SlotTips = SlotTips(
     sp = advice.sp.takeIf { it != slot.sp },
 )
 
-/** The card's "Moves" heading: only when something sits under it (a move tip, a place's options) or it says the build already fits. */
-fun showMovesSection(tips: SlotTips, optionPlaces: Int): Boolean = tips.moves.isNotEmpty() || optionPlaces > 0 || tips.count == 0
-
-fun tipsHeadline(count: Int, name: String): String = when (count) {
-    0 -> "$name's build already fits its job"
-    1 -> "1 tip for $name's job on this team"
-    else -> "$count tips for $name's job on this team"
-}
-
 /** "62%": a share of sets, whole percent. */
 fun shareText(share: Double): String = "${Math.round(share * 100)}%"
 
@@ -294,9 +287,6 @@ fun popularSpread(p: PopularSet): String? = p.spread?.let { (n, sp) ->
 
 /** "Rare on this Pokémon: Foul Play, Earthquake"; null when the set has no rare move. */
 fun rareLine(p: PopularSet): String? = p.rare.takeIf { it.isNotEmpty() }?.let { r -> "Rare on this Pokémon: ${r.joinToString(", ") { it.first.name }}" }
-
-/** "Popular, not in your set: Trick Room 98%, Helping Hand 62%"; null when the set lacks none. */
-fun missingLine(p: PopularSet): String? = p.missing.takeIf { it.isNotEmpty() }?.let { m -> "Popular, not in your set: ${m.joinToString(", ") { "${it.first.name} ${shareText(it.second)}" }}" }
 
 /** "STAB · Mega Launcher ×1.5 · On 62% of sets": the pieces that added to an option's score. */
 fun partsLine(parts: List<ScorePart>): String = parts.filter { it.points > 0 }.joinToString(" · ") { it.label }
