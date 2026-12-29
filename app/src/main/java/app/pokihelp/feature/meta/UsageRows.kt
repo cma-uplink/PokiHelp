@@ -31,17 +31,24 @@ internal fun setShareText(p: Double): String = if (p > 0 && p < 0.005) "<1%" els
 /**
  * One Usage row (M1): the rank with its places moved, the sprite, the name with its types over its set line, the share over its change
  * in points, and the arrow. A live row has no share, so it ends after the name and its change is the places under the rank. The whole
- * row opens the Pokémon; a long press peeks.
+ * row opens the Pokémon; a long press peeks. [trend] adds the line of its last months before the share, where there is room ([trendFits]).
  */
 @Composable
-internal fun MetaUsageRow(row: UsageRow, setLine: String?, onClick: () -> Unit, modifier: Modifier = Modifier) = RankedPokemonRow(
+internal fun MetaUsageRow(row: UsageRow, setLine: String?, onClick: () -> Unit, modifier: Modifier = Modifier, trend: Boolean = false) = RankedPokemonRow(
     row.mon.rank, row.name, row.species.types, row.species.spriteId, row.spoken + (setLine?.let { ", $it of its sets" } ?: ""), onClick, modifier, setLine,
     rankMove = shownArrow(row)?.let { { RankArrowText(it) } },
+    middle = if (trend && trendPoints(row.mon.trend) != null) { { TrendLine(row.mon.trend) } } else null,
     value = if (row.rankOnly) null else { {
         Text(percentText(row.mon.usage), style = MaterialTheme.pokiType.numberDense, maxLines = 1, softWrap = false)
         row.mover?.let { MoverChange(it) }
     } },
 )
+
+/** Rows this wide have room for the trend line beside the name: a 411dp phone at the normal text size, not a 360dp one. */
+internal fun trendFits(rowDp: Float, fontScale: Float): Boolean = rowDp >= 162 + 215 * fontScale
+
+/** What the share after an item or a move is of. */
+const val SET_SHARE_NOTE = "The item under a name is the one it holds most, with its share of that Pokémon's own sets. It is not a share of all teams."
 
 /** The Usage tab was opened: ask for the live top 20's sets (BattleDataSource keeps it to one request a day each). Nothing on a passive screen calls this. */
 @Composable

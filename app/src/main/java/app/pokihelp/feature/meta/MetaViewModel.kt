@@ -95,15 +95,20 @@ data class FallbackRetry(val doubles: Boolean = true, val running: Boolean = fal
     val note: String? get() = result ?: gate?.let(::liveRetryNote)
 }
 
-/** The open Fix sheet: [options] null while the first ones are worked out; [searching] while the best single change is still looked for. */
-data class FixesUi(val row: WatchRow, val teamId: String, val options: List<FixOption>?, val searching: Boolean = false)
+/**
+ * The open Fix sheet: [options] null while the first ones are worked out; [searching] while the best single change is still looked for.
+ * [ended]: that longer search is over. [late] is that change when it came while options were on screen: it waits for a tap, so no row moves under a finger.
+ */
+data class FixesUi(val row: WatchRow, val teamId: String, val options: List<FixOption>?, val searching: Boolean = false, val late: FixOption? = null, val ended: Boolean = false)
 
 /**
- * A snackbar line. [openTeamId] adds an "Open" action, [undo] an "Undo" that puts that team back. [kind] carries the outcome for the
+ * A snackbar line. [openTeamId] adds an "Open" action, [undo] an "Undo" that puts the changed slot back. [kind] carries the outcome for the
  * result blip; null leaves it to the wording (PixelSnackbarHost).
  */
-data class MetaMessage(val text: String, val openTeamId: String? = null, val kind: ResultKind? = null, val undo: Team? = null)
+data class MetaMessage(val text: String, val openTeamId: String? = null, val kind: ResultKind? = null, val undo: FixUndo? = null)
 
+const val FIX_STALE = "That fix no longer fits the team."
+const val UNDO_STALE = "The team changed since, so this can no longer be undone."
 const val COPIED_MESSAGE = "Copied"
 const val UNUSABLE_MESSAGE = "This team uses something this app's data doesn't have yet, so it can't be copied."
 
@@ -211,7 +216,8 @@ class MetaViewModel(
     format: Flow<BattleFormat>,
     teams: Flow<TeamsState>,
     pending: Flow<Map<String, Team>>,
-    private val brains: Flow<TeamBrain>,
+    /** BrainHub.brains for a team id: the team's own "Don't suggest" entries hold in its fixes. */
+    private val brains: (teamId: String) -> Flow<TeamBrain>,
     private val check: suspend (force: Boolean) -> UpdateResult,
     private val save: suspend ((List<Team>) -> List<Team>) -> Boolean,
     private val applyEdit: (Team) -> Unit,
@@ -351,22 +357,26 @@ class MetaViewModel(
     val fixes: StateFlow<FixesUi?> = _fixes.asStateFlow()
 
     /**
-     * Opens the Fix sheet for [row]: the options against the types that hurt first, then the one change that beats the foe outright
-     * joins them when its longer search ends ([bestFix]).
+     * Opens the Fix sheet for [row]: the options against the types that hurt first, then the one change that beats the foe outright,
+     * whose search takes longer ([bestFix]). With options already on screen it waits as [FixesUi.late] until [onShowLate].
      */
     fun onFixes(row: WatchRow, team: Team) {
         fixJob?.cancel()
         _fixes.value = FixesUi(row, team.id, null, searching = true)
         fixJob = viewModelScope.launch {
-            fun show(options: List<FixOption>, searching: Boolean) =
-                _fixes.update { f -> f?.takeIf { it.row == row && it.teamId == team.id }?.copy(options = options, searching = searching) ?: f }
-            val brain = tryOrNull { brains.first() }
+            fun show(options: List<FixOption>, searching: Boolean, late: FixOption? = null) =
+                _fixes.update { f -> f?.takeIf { it.row == row && it.teamId == team.id }?.copy(options = options, searching = searching, late = late, ended = !searching) ?: f }
+            val brain = tryOrNull { brains(team.id).first() }
             val first = brain?.let { b -> tryOrNull { withContext(work) { fixOptions(b, data, team, row.candidate.threat) { ensureActive() } } } }.orEmpty()
             show(first, searching = brain != null)
             val best = brain?.let { b -> tryOrNull { withContext(work) { bestFix(b, data, team, row.candidate.id) { ensureActive() } } } }
-            show(withBest(first, best), searching = false)
+            if (first.isEmpty()) show(listOfNotNull(best), searching = false)
+            else show(first, searching = false, late = best.takeIf { withBest(first, it) != first })
         }
     }
+
+    /** Puts the change found late in its place, most gained first. */
+    fun onShowLate() = _fixes.update { f -> f?.copy(options = withBest(f.options.orEmpty(), f.late), late = null) }
 
     private var fixJob: Job? = null
 
@@ -384,13 +394,18 @@ class MetaViewModel(
         viewModelScope.launch {
             val team = allTeams.first().teams.firstOrNull { it.id == open.teamId } ?: return@launch
             val done = option.apply(team)
-            if (done == null) { _messages.tryEmit(MetaMessage("That fix no longer fits the team.", kind = ResultKind.Failure)); return@launch }
+            if (done == null) { _messages.tryEmit(MetaMessage(FIX_STALE, kind = ResultKind.Failure)); return@launch }
             applyEdit(done.team)
             onCloseFixes()
-            _messages.tryEmit(MetaMessage(done.message, kind = ResultKind.Success, undo = team))
+            _messages.tryEmit(MetaMessage(done.message, kind = ResultKind.Success, undo = undoOf(team, done.team)))
         }
     }
 
-    /** Undo on the message after [onApply]: [team] as it was. */
-    fun onUndo(team: Team) = applyEdit(team)
+    /** Undo on the message after [onApply]: puts back the one slot on the newest copy of the team, or says that it changed since ([undoFix]). */
+    fun onUndo(undo: FixUndo) {
+        viewModelScope.launch {
+            val back = allTeams.first().teams.firstOrNull { it.id == undo.teamId }?.let { undoFix(data, it, undo) }
+            if (back != null) applyEdit(back) else _messages.tryEmit(MetaMessage(UNDO_STALE, kind = ResultKind.Failure))
+        }
+    }
 }

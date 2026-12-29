@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import app.pokihelp.core.crash.CrashNoticeBody
-import app.pokihelp.core.crash.CrashReportStep
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateRun
 import app.pokihelp.core.data.update.UpdateState
@@ -40,8 +39,6 @@ class UpdateBoardsTest(look: String) : BoardTest(look) {
     @Test @Board("H7d-update-permission") fun permission() = update(UpdateDialogState.NeedsPermission)
     @Test @Board("H7e-update-failed") fun failed() = update(UpdateDialogState.Failed("The download stopped. Check your connection and try again.", canRetry = true))
     @Test @Board("H8-crash-notice") fun crash() = overHome { PixelDialog({}) { CrashNoticeBody({}, {}) } }
-    @Test @Board("H8-crash-notice", extra = "report") fun crashReport() = overHome { PixelDialog({}) { CrashReportStep({}, {}) } }
-    @Test @Board("H8-crash-notice", extra = "report-320-font-1.3", width = 320, font = 1.3f) fun crashReportNarrow() = overHome { PixelDialog({}) { CrashReportStep({}, {}) } }
 
     /** The widest progress text beside the big number, with large text: both on one line, neither cut. */
     private fun widest() {

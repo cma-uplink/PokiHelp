@@ -3,10 +3,6 @@ package app.pokihelp.feature.teams
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.provider.DocumentsContract
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -44,12 +39,11 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.Glyphs
-import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelGlyph
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ActionRow
 import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.LabelGroup
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -64,11 +58,12 @@ import app.pokihelp.core.designsystem.pixelClickable
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.selection
 import app.pokihelp.feature.teams.share.ShareIcons
-import java.io.ByteArrayOutputStream
-import java.time.LocalDate
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import app.pokihelp.core.designsystem.art.Glyphs
+import app.pokihelp.feature.backup.BACK_UP_DETAIL
+import app.pokihelp.feature.backup.RESTORE_DETAIL
+import app.pokihelp.core.designsystem.components.ConfirmDialog
+import app.pokihelp.feature.backup.COPY_KEPT
 
 /**
  * The team's own note (game plan, leads): a field that grows to half the window, then scrolls. Save keeps it, and closing the sheet
@@ -150,72 +145,17 @@ private fun FolderRow(name: String, count: Int, modifier: Modifier, countInk: Co
     Text("$count", style = MaterialTheme.pokiType.numberDense, color = countInk)
 }
 
-class TeamBackupActions(val backup: () -> Unit, val restore: () -> Unit)
-
-/** Back up to and restore from a file the user picks (Storage Access Framework: no storage permission). */
-@Composable
-internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var ready by remember { mutableStateOf<TeamsViewModel.Backup?>(null) } // built before the picker opens
-    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) scope.launch {
-            val b = ready ?: vm.backupJson() // gone if Android closed the app while the picker was open
-            ready = null
-            b.problem?.let {
-                withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } } // no empty file
-                return@launch vm.say(it)
-            }
-            val ok = withContext(Dispatchers.IO) { writeText(context, uri, b.json) }
-            vm.say(if (ok) backupMessage(b.unreadable, b.missing, b.versionsLeftOut) else "Couldn't write the backup file. Try another place.")
-        }
-    }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            when (val r = withContext(Dispatchers.IO) { readCapped(context, uri) }) {
-                null -> vm.say("Couldn't read that file.")
-                TOO_BIG -> vm.say("This file is too big to be a ${AppIdentity.APP_NAME} backup.")
-                else -> vm.restoreBackup(r)
-            }
-        }
-    }
-    fun launch(block: () -> Unit) = try { block() } catch (e: ActivityNotFoundException) { vm.say("This phone has no file picker.") }
-    return TeamBackupActions(
-        backup = {
-            scope.launch {
-                val b = vm.backupJson()
-                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("${AppIdentity.BACKUP_FILE_PREFIX}-${LocalDate.now()}.json") } }
-            }
-        },
-        // Any type: file managers label .json files differently; the content is validated instead.
-        restore = { launch { open.launch(arrayOf("*/*")) } },
-    )
-}
-
-/** [missing]: other parts that couldn't be read in full ("matches"). [versionsLeftOut]: the file would have been too big. */
-internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList(), versionsLeftOut: Boolean = false): String {
-    val left = listOfNotNull(when (unreadable) { 0 -> null; 1 -> "1 team"; else -> "$unreadable teams" }) + missing.map { if (it == "teams") "your teams" else "some $it" } // a damaged teams file: none are in it
-    return listOfNotNull(
-        if (left.isEmpty()) "Backup saved." else "Backup saved, but ${inWords(left)} couldn't be read and aren't in it.",
-        "Some team versions were left out: the file would be too big to restore.".takeIf { versionsLeftOut },
-    ).joinToString(" ")
-}
-
 /** The two backup actions, for any sheet that offers them. */
 internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)?): List<SheetAction> = listOfNotNull(
-    onBackup?.let {
-        SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites, Don't suggest list and settings to a file.", it)
-    },
-    onRestore?.let { SheetAction("Restore", IconMeaning.Restore, "Bring them back from a backup file. What you saved on this phone stays.", it) },
+    onBackup?.let { SheetAction("Back up", Glyphs.raise.icon, BACK_UP_DETAIL, it) },
+    onRestore?.let { SheetAction("Restore", Glyphs.lower.icon, RESTORE_DETAIL, it) },
 )
 
 /** Under "Teams couldn't be read": everything else can still be backed up and restored, and the teams can start over. */
 @Composable
-internal fun DamagedTeamsActions(backup: TeamBackupActions, onStartFresh: suspend () -> Boolean) {
-    var more by rememberSaveable { mutableStateOf(false) }
-    PixelButton("Backup", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, spokenText = "Back up or restore")
+internal fun DamagedTeamsActions(onBackup: () -> Unit, onStartFresh: suspend () -> Boolean) {
+    PixelButton("Backup", onBackup, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, spokenText = "Back up or restore")
     StartFreshButton("teams", "your saved teams", onStartFresh)
-    if (more) ActionSheet("Back up and restore", backupSheetActions(backup.backup, backup.restore)) { more = false }
 }
 
 /**
@@ -227,14 +167,9 @@ internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspe
     var asking by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Start fresh: $what")
+    PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Delete, icon = null, spokenText = "Start fresh: $what")
     if (failed) Text("That didn't work. Nothing was changed.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.error)
-    if (asking) ActionSheet("Start fresh: $what?", listOf(
-        SheetAction("Yes, start fresh", PixelIcons.cross, "This removes $removes from the app. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.", null, destructive = true) {
-            scope.launch { failed = !onStartFresh() }
-        },
-        SheetAction("No, leave it", PixelIcons.check, "Nothing changes.") {},
-    )) { asking = false }
+    if (asking) ConfirmDialog("Start fresh?", "Start fresh", { asking = false; scope.launch { failed = !onStartFresh() } }, { asking = false }, "This removes $removes from the app. $COPY_KEPT", delete = true)
 }
 
 /** The ways to share a team: copy (text or team code), text, picture, QR. */
@@ -245,26 +180,3 @@ internal fun shareActions(onCopy: () -> Unit, onCopyCode: () -> Unit, onShareTex
     SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", onShareImage),
     SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in ${AppIdentity.APP_NAME} to get the team.", onShowQr),
 )
-
-private const val TOO_BIG = "\u0000too big"
-
-private fun writeText(context: Context, uri: Uri, text: String): Boolean = runCatching {
-    // "wt" truncates; some providers only know "w" (the file was just created, so nothing to truncate).
-    val out = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull() ?: context.contentResolver.openOutputStream(uri, "w")
-    out!!.use { it.write(text.toByteArray()) }
-}.isSuccess
-
-/** The file's text, [TOO_BIG] past [BACKUP_MAX_BYTES], or null when it can't be read. */
-private fun readCapped(context: Context, uri: Uri): String? = runCatching {
-    context.contentResolver.openInputStream(uri)!!.use { input ->
-        val out = ByteArrayOutputStream()
-        val chunk = ByteArray(8192)
-        while (true) {
-            val n = input.read(chunk)
-            if (n < 0) break
-            out.write(chunk, 0, n)
-            if (out.size() > BACKUP_MAX_BYTES) return@use TOO_BIG
-        }
-        out.toString(Charsets.UTF_8.name())
-    }
-}.getOrNull()

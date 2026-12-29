@@ -5,8 +5,6 @@ import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
-import app.pokihelp.core.designsystem.components.nameWords
-import app.pokihelp.core.domain.displayName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -51,7 +49,8 @@ class MoverRowsTest {
         assertTrue(moversTooEarly(one))
         val two = buildMetaState(data, usageFile(doubles = f.copy(months = listOf("2026-10", "2026-11"))), null, doubles = true)
         assertFalse(moversTooEarly(two))
-        assertEquals(COMPARED_LAST_MONTH, moversCompare(two))
+        assertEquals("Smogon is named: these are not the live ladder's places", "${two.file!!.label} · compared with last month", moversCompare(two))
+        assertTrue("Smogon" in moversCompare(two))
         val live = LiveMoverState("2026-12-19", "2026-12-26", sections)
         assertFalse(moversTooEarly(one.copy(liveMovers = live))) // the ladder's own week needs no months
         assertEquals("Compared with the ladder on 19 Dec 2026", moversCompare(one.copy(liveMovers = live)))

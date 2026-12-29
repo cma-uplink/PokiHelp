@@ -2,6 +2,21 @@ package app.pokihelp.feature.firstrun
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import app.pokihelp.MemoryPrefsStore
+import app.pokihelp.core.data.BlocksStore
+import app.pokihelp.core.data.CollectionStore
+import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.data.StoreFile
+import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.data.pro.MatchLogStore
+import app.pokihelp.feature.backup.DamageCheck
+import app.pokihelp.feature.backup.DamagedPart
+import app.pokihelp.feature.ranked.SeasonStore
+import app.pokihelp.tempPrefsFile
+import app.pokihelp.tempPrefsStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.io.File
 
 class FirstRunLogicTest {
     @Test fun freshInstallStartsAtFormat() = assertEquals(FirstRunStep.FORMAT, firstRunStep(false, false, false))
@@ -26,6 +41,33 @@ class FirstRunLogicTest {
         assertEquals(false, shouldHandleExternalNav(FirstRunStep.VIEW))
         assertEquals(false, shouldHandleExternalNav(FirstRunStep.PICTURES))
         assertEquals(true, shouldHandleExternalNav(FirstRunStep.DONE))
+    }
+
+    /** The settings of a phone whose settings file is damaged, and the check that finds it. */
+    private fun damagedSettings(): Pair<Preferences, DamageCheck> {
+        val file = tempPrefsFile().apply { writeBytes(ByteArray(40) { 9 }) }
+        val prefs = Preferences(tempPrefsStore(file), StoreFile(file, File(file.path + ".aside")))
+        fun memory() = MemoryPrefsStore()
+        return prefs to DamageCheck(TeamsStore(memory()), MatchLogStore(memory()), CollectionStore(memory()), SeasonStore(memory()), BlocksStore(memory()), prefs)
+    }
+
+    /** A settings file that can't be read asks nothing: no answer could be saved, so the questions would come back at every start. */
+    @Test fun aDamagedSettingsFileIsNoFirstRun() = runBlocking {
+        val (prefs, damage) = damagedSettings()
+        assertEquals(FirstRunStep.DONE, firstRunSteps(prefs).first())
+        assertEquals("the pop-up has its reason", listOf(DamagedPart.Settings), damage.find())
+        // After Start fresh nothing is known about the user, so the questions come once more.
+        assertEquals(emptyList<DamagedPart>(), damage.startFresh(damage.find()))
+        assertEquals(FirstRunStep.FORMAT, firstRunSteps(prefs).first())
+    }
+
+    /** A restore puts the settings back, so nothing is asked again. */
+    @Test fun aRestoreOverDamagedSettingsAsksNothing() = runBlocking {
+        val (prefs, damage) = damagedSettings()
+        assertEquals(emptyList<DamagedPart>(), damage.startFresh(damage.find(), refill = true))
+        assertEquals(false, prefs.unreadable.first())
+        assertEquals(FirstRunStep.DONE, firstRunSteps(prefs).first())
+        assertEquals(true, prefs.tourSeen.first())
     }
 
     /** Back shows the question before; answering it goes on to the next one, and to the stored step once that is reached. */

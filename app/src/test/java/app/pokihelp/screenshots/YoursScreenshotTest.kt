@@ -33,13 +33,11 @@ import org.junit.Assert.assertEquals
 import org.robolectric.shadows.ShadowDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.TEAM_FOE_COUNTS
 import app.pokihelp.core.designsystem.components.FilterOption
 import app.pokihelp.core.designsystem.components.OptionsDialogBody
-import app.pokihelp.core.designsystem.components.PickerDialogLayout
 import app.pokihelp.core.designsystem.components.PixelDialogSurface
 import app.pokihelp.feature.teams.page.LearnRowBody
 import app.pokihelp.feature.teams.page.LearnState
@@ -47,17 +45,18 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Block
 import app.pokihelp.core.data.BlockKind
 import app.pokihelp.core.data.BlocksState
-import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.feature.dex.PeekBody
 import app.pokihelp.feature.dex.peekCard
-import app.pokihelp.feature.settings.BlocksBody
-import app.pokihelp.feature.settings.ClearBlocksBody
 import app.pokihelp.feature.settings.DONT_SUGGEST
 import app.pokihelp.feature.settings.LinkSettingRow
-import app.pokihelp.feature.settings.SettingsGroup
 import app.pokihelp.feature.settings.blockRows
 import app.pokihelp.feature.settings.blocksLine
 import org.junit.Test
+import app.pokihelp.core.designsystem.components.ConfirmDialogBody
+import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
+import app.pokihelp.core.designsystem.mascot.MascotSetting
+import app.pokihelp.feature.settings.DontSuggestPage
+import app.pokihelp.feature.settings.blockedWords
 
 /** 0.50.0, "yours": weights learned from the match log, and the Don't suggest list. */
 class YoursScreenshotTest(look: Look) : ScreenshotTest(look) {
@@ -129,22 +128,21 @@ class YoursScreenshotTest(look: Look) : ScreenshotTest(look) {
         Block(BlockKind.ITEM, "choicescarf", "gone"),
     )
 
-    /** Settings › Suggestions › Don't suggest. */
-    @Test fun blocksList() = snap("dont_suggest_list") {
-        val s = BlocksState(blocks)
-        PickerDialogLayout(DONT_SUGGEST, {}, insets = WindowInsets(0)) { BlocksBody(s, blockRows(RealData.data, blocks, mapOf("t1" to "Rain offense")), {}, {}) }
-    }
+    @Composable
+    private fun BlocksPage(state: BlocksState, warning: String? = null) =
+        DontSuggestPage(state, blockRows(RealData.data, state.blocks, mapOf("t1" to "Rain offense")), warning, {}, {}, {}, { true })
 
-    @Test fun blocksEmpty() = snap("dont_suggest_empty") { PickerDialogLayout(DONT_SUGGEST, {}, insets = WindowInsets(0)) { BlocksBody(BlocksState(emptyList()), emptyList(), {}, {}) } }
+    /** Settings › Suggestions › Don't suggest, with moves and items too. */
+    @Test fun blocksList() = snap("dont_suggest_list") { BlocksPage(BlocksState(blocks)) }
 
-    @Test fun blocksUnreadable() = snap("dont_suggest_unreadable") {
-        PickerDialogLayout(DONT_SUGGEST, {}, insets = WindowInsets(0)) { BlocksBody(BlocksState(emptyList(), error = true), emptyList(), {}, {}) }
-    }
+    @Test fun blocksEmpty() = snap("dont_suggest_empty") { CompositionLocalProvider(LocalMascotSetting provides MascotSetting.QUIET) { BlocksPage(BlocksState(emptyList())) } }
+
+    @Test fun blocksUnreadable() = snap("dont_suggest_unreadable") { BlocksPage(BlocksState(emptyList(), error = true)) }
 
     @Test fun blocksClearAndSettingsRow() = snap("dont_suggest_states") {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelDialogSurface { ClearBlocksBody(5, {}) {} }
-            SettingsGroup("Suggestions", IconMeaning.BestSix) { LinkSettingRow(DONT_SUGGEST, blocksLine(BlocksState(blocks)), {}) }
+            PixelDialogSurface { ConfirmDialogBody("Clear the whole list?", "Clear all", {}, {}, "${blockedWords(blocks)} can be suggested again.", delete = true, bin = false) }
+            LinkSettingRow(DONT_SUGGEST, blocksLine(BlocksState(blocks)), {})
         }
     }
 

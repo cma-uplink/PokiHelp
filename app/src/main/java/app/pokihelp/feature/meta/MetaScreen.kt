@@ -69,6 +69,7 @@ import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -105,7 +106,7 @@ fun MetaScreen(
                 val store = WatchlistStore(context.applicationContext.watchlistDataStore)
                 MetaViewModel(
                     data, container.meta.usage, container.meta.tournaments, container.preferences.format, container.teams.teams,
-                    container.teamSaver.pending, container.brainHub.brains(data), container.meta::checkForUpdate, container.teams::update,
+                    container.teamSaver.pending, { teamId -> container.brainHub.brains(data, teamId) }, container.meta::checkForUpdate, container.teams::update,
                     container.teamEdits::apply, store::seen, store::markSeen, { UUID.randomUUID().toString() },
                     shown = container.meta::shownUsage, // the Usage tab; the file above stays for Movers and the Watchlist's duels
                     refreshLive = { d -> container.meta.refreshLive(d, force = true) }, // Check now skips the back-off
@@ -124,8 +125,8 @@ fun MetaScreen(
     val fallbackRetry by vm.fallbackRetry.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) {
-        vm.messages.collect { m ->
-            // Short even with an action, so later messages (Check now) never wait behind it.
+        // A newer message takes the place of the one on screen, so it never waits behind it. The bar itself gives one with an action 8 seconds.
+        vm.messages.collectLatest { m ->
             val r = snackbar.showResult(m.text, m.kind, actionLabel = if (m.undo != null) "Undo" else if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) m.undo?.let(vm::onUndo) ?: m.openTeamId?.let(onOpenTeam)
         }
